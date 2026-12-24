@@ -8,6 +8,7 @@ import {
   archiveDuerpRisk,
   archiveDuerpUnit,
   duerpPdf,
+  completeDuerpAction,
   duerpReminders,
   getDuerp,
   getDuerpVersion,
@@ -202,6 +203,36 @@ describe("DUERP : versions publiées", () => {
     expect((await duerpReminders(A.ctx.organizationId, paris, nextYear, db)).old).toBe(true);
     // Une autre organisation ne lit rien.
     expect(await duerpReminders(B.ctx.organizationId, paris, T, db)).toMatchObject({ publishedOn: null, late: [] });
+  });
+
+  it("brouillon oublié : rappelé après une semaine, jamais avant ; action terminée en un geste (C06-060, C06-061)", async () => {
+    const R = schema.duerpRisks;
+    const inDays = (n: number) => new Date(Date.parse(T) + n * 86_400_000).toISOString().slice(0, 10);
+    const draft = async (est: string, on: string) => (await duerpReminders(A.ctx.organizationId, est, on, db)).draft;
+    // Paris : modifié depuis la version 2.
+    expect(await draft(paris, inDays(3))).toBeNull();
+    expect(await draft(paris, inDays(7))).toBe("modifie");
+    // Lyon : commencé, jamais publié.
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Bar oublié" });
+    expect(await draft(lyon, inDays(30))).toBeNull();
+    const risk = await saveDuerpRisk(A.ctx, {
+      unitId: u.id,
+      hazard: "coupure",
+      situation: "Verre cassé",
+      plannedAction: "Acheter des gants",
+      actionDue: "2026-01-05",
+    });
+    expect(await draft(lyon, inDays(6))).toBeNull();
+    expect(await draft(lyon, inDays(8))).toBe("jamais");
+    expect((await duerpReminders(A.ctx.organizationId, lyon, T, db)).late).toHaveLength(1);
+    await expect(completeDuerpAction(B.ctx, risk.id)).rejects.toThrow();
+    await Promise.all([completeDuerpAction(A.ctx, risk.id), completeDuerpAction(A.ctx, risk.id)]);
+    expect((await duerpReminders(A.ctx.organizationId, lyon, T, db)).late).toEqual([]);
+    const [row] = await db.select().from(R).where(eq(R.id, risk.id));
+    expect(row).toMatchObject({ actionStatus: "faite", plannedAction: "Acheter des gants", actionDue: "2026-01-05" });
+    expect((await audits("duerp.risk_update")).filter((x) => x.entityId === risk.id)).toHaveLength(1);
+    await archiveDuerpUnit(A.ctx, u.id);
+    expect(await draft(lyon, inDays(30))).toBeNull();
   });
 
   it("ajout seul en base ; PDF avec la mention « à valider »", async () => {

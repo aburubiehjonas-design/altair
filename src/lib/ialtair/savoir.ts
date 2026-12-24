@@ -193,7 +193,7 @@ const CONGES: Definition = {
 
 /** « C'est quoi le SMIC ? », « combien est le SMIC horaire » ; « combien de salariés au SMIC » demande autre chose. */
 export const demandeSmic = (texte: string): boolean =>
-  /^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
+  /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
     texte,
   );
 /** SMIC horaire en vigueur aujourd'hui, avec la date de départ du montant et celle de sa vérification. */
@@ -211,6 +211,49 @@ const MINEURS: Definition = {
   texte:
     "Entre 16 et 18 ans, le travail est interdit de 22 h à 6 h. Dans un restaurant, l'inspection du travail peut autoriser jusqu'à 23 h 30. Avant 16 ans, il est interdit de 20 h à 6 h. Sources : Code du travail, L3163-1, L3163-2 et R3163-2.",
 };
+
+const FETE =
+  "(?:(?:le |les |un |de |du |a |pour |jours? )*(?:feries?|noel|1er mai|1er janvier|1er novembre|14 juillet|15 aout|8 mai|11 novembre|25 decembre|jour de l an|toussaint|ascension|pentecote|paques))";
+const FERIE_OUVRIR = mots(
+  `(?:dois|doit|devons|faut|oblige|obligatoire|droit|peut|peux|puis)(?: \\w+){0,5} (?:fermer|ouvrir|ferme|ouvert)(?: \\w+){0,2} ${FETE}`,
+);
+const FERIE_PAYE = mots(
+  `(?:pay\\w*|major\\w*|double|coute\\w*) (?:\\w+ ){0,7}(?:${FETE}|dimanches?)|${FETE} (?:\\w+ ){0,4}(?:payes?|double|major\\w*)`,
+);
+/** « Je dois fermer le 1er janvier ? », « combien payer un extra le jour de Noël ? » : la règle, avec sa source. */
+export function jourFerie(texte: string): Definition | null {
+  if (FERIE_OUVRIR.test(texte))
+    return {
+      titre: "Ouvrir un jour férié",
+      texte:
+        "Un restaurant peut ouvrir les jours fériés, c'est votre choix. Seul le 1er mai est chômé par la loi ; un restaurant qui ouvre ce jour-là paie double les personnes présentes. Vérifiez un arrêté local et les règles pour les moins de 18 ans.",
+      source: {
+        label: "Code du travail numérique, jours fériés en hôtels, cafés, restaurants",
+        url: "https://code.travail.gouv.fr/contribution/1979-jours-feries-et-ponts-dans-le-secteur-prive",
+      },
+    };
+  if (!FERIE_PAYE.test(texte) || /(?<= |^)(?:factures?|fournisseurs?|tva|urssaf|ca|chiffre|ventes?)(?= |$)/.test(texte))
+    return null;
+  if (/(?<= |^)dimanches?(?= |$)/.test(texte))
+    return {
+      titre: "Travail le dimanche",
+      texte:
+        "La loi ne prévoit pas de salaire plus élevé le dimanche dans un restaurant. Le contrat ou un accord de votre entreprise peut en prévoir un : c'est alors lui qui compte.",
+      source: {
+        label: "Code du travail numérique, travail du dimanche en hôtels, cafés, restaurants",
+        url: "https://code.travail.gouv.fr/contribution/1979-travail-du-dimanche-quelle-contrepartie",
+      },
+    };
+  return {
+    titre: "Jour férié travaillé",
+    texte:
+      "Seul le 1er mai est payé double par la loi. Pour les autres jours fériés, la convention des hôtels, cafés et restaurants prévoit une contrepartie qui dépend surtout de l'ancienneté : lisez la fiche officielle ou demandez à votre cabinet de paie avant de payer.",
+    source: {
+      label: "Code du travail numérique, jours fériés en hôtels, cafés, restaurants",
+      url: "https://code.travail.gouv.fr/contribution/1979-jours-feries-et-ponts-dans-le-secteur-prive",
+    },
+  };
+}
 
 /** Règle HCR demandée (« combien d'heures sup », « temps de pause ») ; `sujets` : la question a déjà un autre sens. */
 export function regleDuTravail(texte: string, sujets = 0): Definition | null {

@@ -62,8 +62,11 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
     expect(keys).toContain("planning-alertes");
     expect(items.find((i) => i.key === "planning-alertes")!.href).toContain(`semaine=${monday}`);
     const past = addDays(today, -1);
-    if (past.slice(0, 7) === today.slice(0, 7) && past !== monday && past !== addDays(monday, 1))
-      expect(keys).toContain("heures-a-confirmer");
+    if (past.slice(0, 7) === today.slice(0, 7) && past !== monday && past !== addDays(monday, 1)) {
+      // Le bouton ouvre une journée passée à confirmer, pas celle du jour.
+      const day = items.find((i) => i.key === "heures-a-confirmer")!.href.match(/&d=(\d{4}-\d{2}-\d{2})$/)?.[1];
+      expect(day && day < today).toBe(true);
+    }
     // Rouge d'abord.
     expect(items[0]!.severity).toBe("rouge");
   });

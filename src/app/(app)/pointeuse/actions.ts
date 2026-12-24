@@ -156,7 +156,9 @@ export type EmargementItem = {
   actualBreakMinutes: number | null;
   meals: number;
 };
-export async function validateEmargementAction(items: EmargementItem[]): Promise<{ ok: boolean; message: string }> {
+export async function validateEmargementAction(
+  items: EmargementItem[],
+): Promise<{ ok: boolean; message: string; failed?: string[] }> {
   const s = await requirePage("clock.manage");
   try {
     const r = await validateEmargement(s.ctx, Array.isArray(items) ? items.slice(0, 200) : []);
@@ -167,7 +169,10 @@ export async function validateEmargementAction(items: EmargementItem[]): Promise
       : "Aucun shift validé.";
     return {
       ok: !r.errors.length,
-      message: r.errors.length ? `${head} À reprendre : ${[...new Set(r.errors)].slice(0, 3).join(" · ")}` : head,
+      failed: r.failed,
+      message: r.errors.length
+        ? `${head} À reprendre : ${[...new Set(r.errors)].slice(0, 3).join(" · ")}${r.errors.length > 3 ? ` · et ${r.errors.length - 3} de plus` : ""}`
+        : head,
     };
   } catch (e) {
     return { ok: false, message: e instanceof EmargementError ? e.message : clockErrorMessage(e, "emargement") };
