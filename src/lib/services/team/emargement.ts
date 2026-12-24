@@ -513,7 +513,14 @@ async function namedRefusals(ctx: AccessContext, failed: { shiftId: string; mess
         })
         .from(S)
         .innerJoin(E, eq(E.id, S.employeeId))
-        .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.id, ids)))
+        .where(
+          and(
+            eq(S.organizationId, ctx.organizationId),
+            inArray(S.id, ids),
+            // Shift d'un établissement hors de l'accès : refusé sans dire de qui il s'agit (audit 360°, C13-055).
+            ctx.establishmentIds ? inArray(S.establishmentId, ctx.establishmentIds) : undefined,
+          ),
+        )
     : [];
   const who = new Map(people.map((p) => [p.id, `${nameOf(p)}, ${p.date.slice(8)}/${p.date.slice(5, 7)}`]));
   return failed.map((x) => (who.has(x.shiftId) ? `${who.get(x.shiftId)} : ${x.message}` : x.message));
