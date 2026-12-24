@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
@@ -39,8 +40,9 @@ export default async function PresencePage({
   const p = await getPresence(s.ctx, est.id, todayParis(), publicOrigin(h));
   const manage = hasPermission(s.ctx, "marketing.manage");
   const others = scope.establishments.filter((e) => e.id !== est.id);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Google"
         title="Présence"
@@ -203,6 +205,6 @@ export default async function PresencePage({
           .
         </p>
       </Card>
-    </>
+    </Fragment>
   );
 }

@@ -253,6 +253,22 @@ describe("dossier et accès du contrôleur", () => {
     expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
   });
 
+  it("impression : une image PNG reçue incomplète ne bloque pas le serveur", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(300, 200);
+    const g = c.getContext("2d");
+    for (let i = 0; i < 300; i++) {
+      g.fillStyle = `rgba(${(i * 37) % 256}, ${(i * 91) % 256}, ${(i * 53) % 256}, 0.7)`;
+      g.fillRect(i, (i * 13) % 150, 40, 50);
+    }
+    const whole = await c.encode("png");
+    async function* list(): AsyncGenerator<ZipEntry> {
+      yield { name: "01/coupe.png", bytes: whole.subarray(0, Math.floor(whole.length / 2)) };
+      yield { name: "02/entiere.png", bytes: whole };
+    }
+    expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
+  });
+
   it("impression : photo de téléphone couchée redressée, WebP imprimé (C05-029)", async () => {
     const { createCanvas } = await import("@napi-rs/canvas");
     const c = createCanvas(40, 20);

@@ -12,10 +12,12 @@ export function EstablishmentSelect({
   action,
   establishments,
   selected,
+  keep,
 }: {
   action: string;
   establishments: { id: string; name: string }[];
   selected: string;
+  keep?: Record<string, string>;
 }) {
   const form = useRef<HTMLFormElement>(null);
   return (
@@ -29,6 +31,9 @@ export function EstablishmentSelect({
       <FormPending />
       {/* Choix fait ici : retenu pour tous les modules (UX-10, lot 2c), pas seulement pour cette page. */}
       <input type="hidden" name="choix" value="1" />
+      {Object.entries(keep ?? {}).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
       <label className="flex min-h-11 min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs focus-within:border-accent focus-within:ring-2 focus-within:ring-accent sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Établissement</span>

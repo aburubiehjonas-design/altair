@@ -1,5 +1,5 @@
-import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { AskForm } from "@/components/ui/ask-form";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";

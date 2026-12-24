@@ -47,6 +47,7 @@ import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
+import { nightWait } from "@/lib/services/core/notification-center";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import {
   isValidAssignee,
@@ -287,6 +288,7 @@ export async function applyReviewRules(
         const publishNote = auto
           ? "La publication automatique des réponses sur Google est activée pour certaines notes : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication)."
           : "ALTAIR ne publie rien : la réponse se prépare dans ALTAIR puis se copie sur la plateforme.";
+        const wait = await nightWait(tx, ctx.organizationId, "avis_alerte");
         for (const p of people) {
           // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.
           const what = one
@@ -298,6 +300,7 @@ export async function applyReviewRules(
             {
               kind: "avis_alerte",
               to: p.email,
+              notBefore: wait(p.id),
               subject: title,
               text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\n${publishNote}\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/reputation/reponses\n\n${cfg.senderName}`,
             },

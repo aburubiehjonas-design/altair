@@ -29,6 +29,7 @@ import {
   type TodoModule,
   type TodoTask,
 } from "@/lib/home/todo";
+import { fromMarketingWaiting, fromThermometers } from "@/lib/home/todo-waiting";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
@@ -49,6 +50,10 @@ import { safetyTodos } from "@/lib/services/administratif/administratif-securite
 import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
+import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
+import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 
 /**
  * Au-delà, l'accueil ne parcourt pas tous les établissements un par un (équipe, HACCP, sécurité) et le dit. Commandes,
@@ -223,6 +228,14 @@ export async function homeTodo(
         );
       }),
     );
+
+  if (packs.includes("haccp") && can("haccp.record"))
+    for (const e of ests)
+      jobs.push(
+        safe("haccp", "thermometres", async () =>
+          fromThermometers(await listThermometers(ctx, e.id, now), now, { id: e.id, name: where(e.name) }),
+        ),
+      );
 
   if (packs.includes("haccp") && can("haccp.view")) {
     const act = can("haccp.record");
@@ -404,6 +417,33 @@ export async function homeTodo(
       }),
     );
   }
+
+  // Marketing : la cloche et la page « Aujourd'hui » du module le disaient, l'accueil non.
+  const publish = can("marketing.view") && can("marketing.manage"),
+    reply = can("reviews.view") && can("reviews.manage"),
+    groups = can("marketing.view") && can("reservations.view") && can("reservations.manage");
+  if (packs.includes("marketing") && (publish || reply || groups))
+    for (const e of ests)
+      jobs.push(
+        safe("marketing", "en-attente", async () => {
+          const [failed, toApprove, broken, club] = await Promise.all([
+            publish ? failedPosts(ctx, e.id, now) : [],
+            publish ? postsToApprove(ctx, e.id, now) : [],
+            reply ? brokenPublishedReplies(ctx, e.id) : [],
+            groups ? listGroupBookings(ctx, e.id, today) : null,
+          ]);
+          const alert = failedPostsAlert(failed, e.id);
+          return fromMarketingWaiting(
+            {
+              failed: alert ? { count: failed.length, href: alert.href } : null,
+              toApprove,
+              broken: broken.length,
+              groups: club?.stats.toValidate ?? 0,
+            },
+            { id: e.id, name: where(e.name) },
+          );
+        }),
+      );
 
   if (packs.includes("finance") && can("finance.view") && can("bank.manage")) {
     jobs.push(

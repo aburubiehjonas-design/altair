@@ -4,6 +4,7 @@ import { zipSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import {
   MAX_IMAGE_PIXELS,
+  completePng,
   embedPngSafe,
   readImageHeader,
   safePngForPdf,
@@ -40,13 +41,14 @@ const chunk = (type: string, data: Buffer) => {
   return Buffer.concat([len, t, data, c]);
 };
 /** PNG noir et blanc (1 bit) de w × h, très petit sur le disque. Seules quelques lignes sont écrites : l'en-tête suffit. */
-function png(w: number, h: number, rows = h): Buffer {
+function png(w: number, h: number, rows = h, noisy = false): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
   ihdr.writeUInt32BE(h, 4);
   ihdr.set([1, 0, 0, 0, 0], 8);
   const line = Buffer.alloc(1 + Math.ceil(w / 8));
-  const raw = Buffer.concat(Array.from({ length: Math.min(rows, h) }, () => line));
+  const noise = (y: number) => Buffer.from(line.map((_, x) => (x ? (x * x * 31 + y * y * 17 + x * y) % 251 : 0)));
+  const raw = Buffer.concat(Array.from({ length: Math.min(rows, h) }, (_, y) => (noisy ? noise(y) : line)));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),
@@ -113,6 +115,29 @@ describe("bombes d'images (CX-05)", () => {
     await expect(embedPngSafe(doc, png(30_000, 30_000, 2))).rejects.toBeInstanceOf(UnsafeImageError);
     const ok = await embedPngSafe(doc, png(40, 20));
     expect(ok.width).toBe(40);
+  });
+
+  it("PDF : un PNG reçu incomplet est refusé (pdf-lib le lirait sans fin, serveur bloqué)", async () => {
+    // Points tous différents : l'image occupe assez d'octets pour être coupée en plein milieu.
+    const whole = png(200, 200, 200, true);
+    expect(await completePng(whole)).not.toBeNull();
+    const doc = await PDFDocument.create();
+    for (const share of [0.3, 0.6, 0.95]) {
+      const cut = whole.subarray(0, Math.floor(whole.length * share));
+      expect(await completePng(cut)).toBeNull();
+      await expect(embedPngSafe(doc, cut)).rejects.toBeInstanceOf(UnsafeImageError);
+    }
+    // Fin de fichier présente, mais image coupée : la longueur annoncée est juste, son contenu ne se déplie pas.
+    const idat = whole.indexOf("IDAT");
+    const half = Math.floor(whole.readUInt32BE(idat - 4) / 2);
+    const holed = Buffer.concat([
+      whole.subarray(0, idat - 4),
+      Buffer.from([half >>> 24, (half >>> 16) & 255, (half >>> 8) & 255, half & 255]),
+      whole.subarray(idat, idat + 4 + half),
+      Buffer.alloc(4),
+      whole.subarray(-12),
+    ]);
+    expect(await completePng(holed)).toBeNull();
   });
 });
 

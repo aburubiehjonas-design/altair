@@ -76,7 +76,7 @@ export default async function Dashboard({
     homeHidden(s0.ctx).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
     ready,
   ]);
-  const showSetup = !!setup && setupNeeded(setup.steps);
+  const showSetup = !!setup && !hidden.has("mise-en-place") && setupNeeded(setup.steps);
   const progress = showSetup ? setupProgress(setup.steps) : null;
   const withFigures = canSeeHomeFigures(s0.ctx, view.packs) && ids.length > 0;
   // Un restaurant qui a déjà des ventes voit ses chiffres d'abord, même si sa mise en place est peu avancée.

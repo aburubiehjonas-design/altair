@@ -1,21 +1,33 @@
 # Feuille de route
 
+**24/12/2026 (v0.1328)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
+
 **24/12/2026 (v0.1326)** : Aide, audit 360°, tour 24 : raison précise d'un chiffre absent dans une trentaine de tableaux.
 
-**24/12/2026 (v0.1299)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
+**24/12/2026 (v0.1279)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
+**24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
 
-**24/12/2026 (v0.1297)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
-
-**24/12/2026 (v0.1296)** : Aide, audit 360°, tour 20 : 11 guides sur les nouveautés récentes.
-
-**24/12/2026 (v0.1291)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
-
-**24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 **24/12/2026 (v0.1257)** : Cybersécurité (audit 360°, chantier 13, tour 18) : un afflux de fichiers, d'e-mails ou de réponses ne peut plus gêner les restaurants.
 
 **24/12/2026 (v0.1259)** : Achats (audit 360°, tours 13 et 14) : contrôle des livraisons et des factures plus juste, fiches techniques, import et pertes plus fiables.
 **24/12/2026 (v0.1262)** : HACCP, audit 360°, tour 16 : allergènes toujours écrits sur les étiquettes, date dépassée signalée, salariés prêtés et homonymes sur la tablette.
+**24/12/2026 (v0.1266)** : Google : un texte commencé pour un restaurant ne suit plus vers un autre, carte d'avis complétée par la fiche Google.
+**24/12/2026 (v0.1269)** : Coûts et devis des pannes (audit 360°, chantier 06, tour 18) : entretien facturé compté une seule fois, factures Pennylane suivies, devis mal saisi retiré.
+
+**24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
+**24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
+**24/12/2026 (v0.1277)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
+**24/12/2026 (v0.1281)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
+
+**24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
+**24/12/2026 (v0.1287)** : Document unique (audit 360°, chantier 06, tour 19) : version publiée qui reste à jour, nouvelle action suivie, échéance passée notable au registre.
+
+**24/12/2026 (v0.1300)** : Coûts et devis des pannes (audit 360°, chantier 06, tour 18) : entretien facturé compté une seule fois, factures Pennylane suivies, devis mal saisi retiré.
+
+**24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
+
+**24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
@@ -33,6 +45,8 @@
 
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
 **24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.
+**24/12/2026 (v0.1288)** : Sécurité (audit 360°, chantier 13, tour 20) : un classeur Excel anormal ne ralentit plus la conversion en PDF.
+
 **24/12/2026 (v0.1243)** : Sécurité (audit 360°, chantier 13, tour 17) : alertes de mot de passe, d'e-mail ou de RIB changé envoyées tout de suite, même la nuit ; AltairPDF rapide même avec un fichier anormal.
 **24/12/2026 (v0.1248)** : Marketing (audit 360°, chantier 04, tour 17) : les pages du client n'annoncent un e-mail que s'il part, et une panne n'est plus présentée comme une absence.
 
@@ -63,6 +77,8 @@
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
+**24/12/2026 (v0.1275)** : AltairPDF : noms à apostrophe noircis par « Caviarder », tableaux Excel ordinaires convertis (montants en euros, colonnes étroites), image abîmée qui ne bloque plus le serveur, liens d'un sommaire gardés après une fusion, copie d'un PDF signé signalée.
+
 **24/12/2026 (v0.1253)** : AltairPDF : classeurs aux feuilles masquées convertis, CSV fidèles, « Réparer » garde les restrictions, images détourées en un fichier, perte de mot de passe signalée ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.
 
 **24/12/2026 (v0.1209)** : AltairPDF : numérotation et filigrane sur les pages choisies ; factures en colonnes, tableaux de TVA et tickets vérifiés ; petites images nettes ; auteur et lieu des photos retirés par « Effacer les métadonnées ».
@@ -78,6 +94,10 @@
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
 **24/12/2026 (v0.1242)** : appli Planning (Mon espace) : semaine lisible sur tablette, postes à pourvoir dans la vue Jour de l'équipe, lien des documents à signer, petit téléphone.
+
+**24/12/2026 (v0.1267)** : appli Planning (Mon espace) : pointage sans réseau ni position refusé tout de suite, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
+
+**24/12/2026 (v0.1289)** : appli Planning (Mon espace) : titres lisibles dans Mes documents sur téléphone, bande d'heures et signature entières sur tablette.
 
 **24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 

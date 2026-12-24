@@ -163,6 +163,21 @@ export async function closeForCancelledSourceTx(
   return open.length;
 }
 
+/**
+ * C01-174 : lots périmés sortis du stock (jetés, rendus, écoulés, saisie erronée). Leur écart « DLC dépassée » demande
+ * exactement ce geste ; il restait ouvert et relancé jusqu'à 72 h. Seul un responsable HACCP clôt un écart (HX-01) : fait
+ * par quelqu'un d'autre, l'écart l'attend.
+ */
+export async function closeForSettledLotsTx(tx: Tx | DB, ctx: AccessContext, lotIds: string[], how: string) {
+  if (!hasPermission(ctx, "haccp.manage")) return 0;
+  return closeForCancelledSourceTx(tx, ctx, {
+    source: "date_limite",
+    sourceIds: lotIds,
+    why: how,
+    label: "Lot sorti du stock",
+  });
+}
+
 export const manualSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(3, "Décrivez l'écart constaté").max(200),
@@ -664,7 +679,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     return true;
   };
 
-  // 1. Sondes muettes (une action par sonde et par jour).
+  // 1. Sondes muettes (un écart ouvert à la fois par sonde ; clos sans réparation, un autre le lendemain).
   const sensors = await dbx
     .select({ s: schema.temperatureSensors, eqName: schema.equipment.name })
     .from(schema.temperatureSensors)
@@ -675,6 +690,20 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       `sonde ${s.id}`,
       async () => {
         if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
+        // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert.
+        const [waiting] = await dbx
+          .select({ id: CA.id })
+          .from(CA)
+          .where(
+            and(
+              eq(CA.organizationId, s.organizationId),
+              eq(CA.source, "sonde_muette"),
+              eq(CA.sourceId, s.id),
+              isNull(CA.closedAt),
+            ),
+          )
+          .limit(1);
+        if (waiting) return;
         if (
           await open({
             organizationId: s.organizationId,

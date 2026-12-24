@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { requestMeta, refusPrenom, requirePage } from "@/lib/auth/session";
 import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
+import { createEmployee, setEmployeeArchived, TeamError } from "@/lib/services/team/team";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
@@ -86,4 +87,44 @@ export async function signHygieneRulesAction(_p: FormState, f: FormData): Promis
     `/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(name)}`,
     RedirectType.replace,
   );
+}
+
+/** Prénom de la tablette, ajouté depuis le HACCP : un restaurant qui n'a que ce module n'ouvre pas la page Équipe (tour 27). */
+export async function ajouterPersonneAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const refus = await refusPrenom("team.manage");
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage("team.manage");
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let prenom: string;
+    try {
+      prenom = (
+        await createEmployee(s.ctx, {
+          establishmentId: str(f, "establishmentId"),
+          firstName: str(f, "firstName"),
+          birthName: str(f, "birthName"),
+          team: str(f, "team"),
+        } as Parameters<typeof createEmployee>[1])
+      ).firstName;
+    } catch (e) {
+      return e instanceof TeamError ? { status: "error", message: e.message } : toHygieneError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return { status: "success", message: `${prenom} est dans l'équipe : son prénom apparaît sur la tablette.` };
+  });
+}
+
+/** Départ d'une personne : son prénom quitte la tablette, ses relevés et signatures restent. */
+export async function retirerPersonneAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const refus = await refusPrenom("team.manage");
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage("team.manage");
+  try {
+    await setEmployeeArchived(s.ctx, str(f, "employeeId"), true);
+  } catch (e) {
+    return e instanceof TeamError ? { status: "error", message: e.message } : toHygieneError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  return { status: "success", message: "Personne retirée de l'équipe. Ses relevés et signatures sont gardés." };
 }

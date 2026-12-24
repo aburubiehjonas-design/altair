@@ -27,7 +27,9 @@ export async function createGroupCampaignAction(_p: FormState, f: FormData): Pro
       const base = `Campagne créée : ${r.created} établissement${r.created > 1 ? "s" : ""} ${r.created > 1 ? "doivent" : "doit"} la valider.`;
       return {
         status: r.notes.length ? "error" : "success",
-        message: r.notes.length ? `${base} Non créée pour : ${r.notes.join(" · ")}` : base,
+        message: r.notes.length
+          ? `${base} À corriger : ${r.notes.join(" · ")}. Renvoyez ensuite seulement ce qui manque, à ces établissements seulement.`
+          : base,
       };
     } catch (e) {
       if (e instanceof CampaignError || e instanceof PermissionDeniedError)

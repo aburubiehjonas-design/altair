@@ -39,6 +39,8 @@ export type PlatformAccount = {
   id: string;
   displayName: string;
   email: string;
+  /** Nom d'utilisateur, s'il y en a un : la recherche le trouve, l'écran le montre. */
+  username: string | null;
   lastLoginAt: Date | null;
   disabled: boolean;
   platformAdmin: boolean;
@@ -131,6 +133,7 @@ export async function searchAccounts(
         id: x.id,
         displayName: x.displayName,
         email: x.email,
+        username: x.username,
         lastLoginAt: x.lastLoginAt,
         disabled: !!x.disabledAt,
         platformAdmin: x.platformAdmin,

@@ -20,8 +20,8 @@ export type SetupFacts = {
     readings: number;
   } | null;
   rh: {
-    /** Mentions employeur qui manquent aux contrats (SIRET, URSSAF, représentant…). */
-    employerMissing: string[];
+    /** Mentions employeur qui manquent aux contrats (SIRET, URSSAF…) ; null : fiche illisible ou interdite, étape non montrée. */
+    employerMissing: string[] | null;
     employees: number;
     shiftTemplates: number;
     shifts: number;
@@ -111,8 +111,9 @@ export function setupSteps(packs: readonly PackCode[], f: SetupFacts, establishm
     }
     if (m === "rh" && f.rh) {
       const r = f.rh;
-      out.push(
-        {
+      // Sans pouvoir lire la fiche employeur, l'étape n'est ni faite ni à faire : on ne la coche pas à tort.
+      if (r.employerMissing)
+        out.push({
           key: "rh-employeur",
           module: m,
           label: "Compléter la fiche employeur",
@@ -122,7 +123,8 @@ export function setupSteps(packs: readonly PackCode[], f: SetupFacts, establishm
           href: `/administration/etablissements/${establishmentId}?onglet=employeur`,
           done: r.employerMissing.length === 0,
           minutes: 3,
-        },
+        });
+      out.push(
         {
           key: "rh-salaries",
           module: m,

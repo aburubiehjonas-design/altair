@@ -192,18 +192,26 @@ export async function setAllergenPageDishes(
   establishmentId: string,
   shownRecipeIds: string[],
   dbx: DB = defaultDb,
+  /** Plats proposés à l'écran, cochés ou non ; sans cette liste, tous les plats actuels. */
+  listedRecipeIds?: string[],
 ) {
   assertPermission(ctx, "recipes.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const { dishes } = await allergenDishesUnchecked(ctx.organizationId, dbx);
   const shown = new Set(shownRecipeIds);
-  const hidden = dishes.filter((d) => !shown.has(d.id)).map((d) => d.id);
+  // C01-164 : un plat ajouté pendant que la page était ouverte n'était pas dans la liste envoyée. Il était masqué aux
+  // clients sans que personne l'ait décoché : seul un plat vu à l'écran peut l'être.
+  const listed = listedRecipeIds ? new Set(listedRecipeIds) : null;
+  const off = dishes.filter((d) => !shown.has(d.id) && (!listed || listed.has(d.id))).map((d) => d.id);
   return dbx.transaction(async (tx) => {
     const [cur] = await tx
       .select()
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
     if (!cur) throw new AllergenPageError("Activez d'abord la page publique de cet établissement.");
+    // Un plat déjà masqué mais absent de l'écran (prix de vente retiré un temps) reste masqué.
+    const kept = listed ? (cur.hiddenRecipeIds ?? []).filter((id) => !listed.has(id)) : [];
+    const hidden = [...new Set([...off, ...kept])];
     const [after] = await tx
       .update(P)
       .set({ hiddenRecipeIds: hidden, updatedAt: new Date() })
