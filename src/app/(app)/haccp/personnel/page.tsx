@@ -68,7 +68,10 @@ export default async function HaccpPersonnelPage({
             <Card id="signer" className="mx-auto max-w-3xl">
               <CardTitle
                 action={
-                  <Link href={`/haccp/personnel${q}`} className="text-sm text-accent hover:underline">
+                  <Link
+                    href={`/haccp/personnel${q}`}
+                    className="inline-flex min-h-11 items-center text-sm text-accent hover:underline"
+                  >
                     Annuler
                   </Link>
                 }

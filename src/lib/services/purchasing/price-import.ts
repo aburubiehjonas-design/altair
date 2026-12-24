@@ -22,7 +22,15 @@ export class PriceImportError extends DomainError {}
 
 export type PriceBasis = "unit" | "pack";
 export type PreviewStatus =
-  "hausse_forte" | "hausse" | "baisse" | "identique" | "nouveau" | "non_reconnu" | "prix_illisible" | "sans_colis";
+  | "hausse_forte"
+  | "hausse"
+  | "baisse"
+  | "identique"
+  | "nouveau"
+  | "non_reconnu"
+  | "prix_illisible"
+  | "sans_colis"
+  | "doublon";
 export interface PreviewLine {
   line: number;
   ref: string | null;
@@ -159,7 +167,18 @@ export async function previewPriceList(
   const prices = await comparisonPrices(ctx, supplierId, items, dbx);
   const threshold = await priceListThreshold(ctx, dbx);
   const used = new Set<string>();
+  // Même désignation et même unité qu'une ligne plus haut : annoncée « nouveau produit », elle remplaçait en silence le prix de
+  // la première. La première ligne au prix lisible l'emporte. Sans prix lisible, la ligne ne prend la place de personne.
+  const seen = new Set<string>();
+  const alreadyRead = (r: PriceListRow) => {
+    if (!r.name || r.price === null) return false;
+    const key = `${normalizeLabel(r.name)}|${guessProductSheet(r.name, r.unit).unit}`;
+    if (seen.has(key)) return true;
+    seen.add(key);
+    return false;
+  };
   return rows.map((r) => {
+    const repeated = alreadyRead(r);
     const refHit = r.ref ? byRef.get(r.ref.trim().toLowerCase()) : undefined;
     const nameHit = r.name ? byName.get(normalizeLabel(r.name)) : undefined;
     // Un rapprochement ambigu (plusieurs produits) ou déjà pris par une autre ligne n'est pas retenu.
@@ -181,6 +200,8 @@ export async function previewPriceList(
     } as const;
     const oldPrice = it ? (prices.get(it.id) ?? null) : null;
     if (r.price === null) return { ...base, newPrice: null, oldPrice, variation: null, status: "prix_illisible" };
+    // Reconnue par sa propre référence, une ligne au même nom reste un autre produit.
+    if (!it && repeated) return { ...base, newPrice: null, oldPrice: null, variation: null, status: "doublon" };
     if (!it) {
       const label = (r.name ?? "").trim();
       const g = guessProductSheet(label, r.unit);

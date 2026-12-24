@@ -32,6 +32,7 @@ import { parseSalesImport } from "@/lib/imports/sales-format";
 import { nextSyncAfter } from "@/lib/integrations/health";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { importParsedSales } from "@/lib/services/finance/sales";
 import { Money, type Figure } from "@/lib/finance";
@@ -230,7 +231,7 @@ export async function testCashpad(
         nextSyncAt: new Date(),
         publicConfig: { ...cfg, sample: sample ?? cfg.sample ?? null },
       })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+      .where(connexionInchangee(c));
     const shown = sample ?? cfg.sample ?? null;
     return {
       ok: true,
@@ -240,10 +241,7 @@ export async function testCashpad(
     };
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
-    await dbx
-      .update(IC)
-      .set({ status: "error", lastError: e.message })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+    await dbx.update(IC).set({ status: "error", lastError: e.message }).where(connexionInchangee(c));
     return { ok: false, error: e.message, closures: 0, sample: null };
   }
 }
@@ -313,6 +311,8 @@ async function runLocked(
       }
       for (const cl of list.slice(0, CLOSURES_PER_RUN)) {
         const a = await fetchArchive(access, cl.sequentialId, fetcher);
+        // Caisse déconnectée ou reliée autrement pendant la lecture (C12-017) : plus aucune vente ajoutée.
+        if (!(await dbx.$count(IC, connexionInchangee(c)))) break;
         const conv = archiveToCsv(a);
         const day = parisDateTime(a.beginsAt ?? cl.beginsAt)?.date ?? null;
         const log: ClosureLog = {
@@ -377,8 +377,9 @@ async function runLocked(
   const failures = okAny ? 0 : c.consecutiveFailures + 1;
   const finished = new Date();
   await dbx.transaction(async (tx) => {
-    const [fresh] = await tx.select({ cfg: IC.publicConfig }).from(IC).where(eq(IC.id, c.id));
-    const cur = (fresh?.cfg ?? c.publicConfig) as Partial<CashpadConfig>;
+    const fresh = await connexionTenue(tx, c);
+    if (!fresh) return;
+    const cur = fresh.publicConfig as Partial<CashpadConfig>;
     await tx
       .update(IC)
       .set({

@@ -43,7 +43,10 @@ export default async function ReceptionPage({
         actions={
           <>
             <PrintButton />
-            <Link href="/haccp/receptions" className="text-sm text-muted hover:text-fg">
+            <Link
+              href="/haccp/receptions"
+              className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
+            >
               Tous les contrôles
             </Link>
           </>

@@ -6,6 +6,9 @@ export const PHOTO_LOT_TAG = "photo en lot";
 /** Images envoyées par appel (sous la limite de 5 Mo d'une action serveur). */
 export const PHOTO_LOT_BATCH_BYTES = 3_500_000;
 export const PHOTO_LOT_MAX_FILES = 2000;
+/** Poids maximal d'une photo de la photothèque ALTAIR (contrôlé par le navigateur, puis par le serveur). */
+export const LIBRARY_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const LIBRARY_PHOTO_TOO_HEAVY = "Image trop lourde : 2 Mo au maximum.";
 const IMAGE_EXT = /\.(webp|jpe?g|png)$/i;
 
 const STOP = new Set([
@@ -156,4 +159,33 @@ export function matchPhotoLot(
     );
   }
   return files.map((f, fi) => out.get(fi) ?? { file: f, status: "aucun_produit" as const });
+}
+
+/** Range les images par envois qui tiennent sous `PHOTO_LOT_BATCH_BYTES`, dans l'ordre reçu. */
+export function photoBatches<T extends { bytes: Uint8Array }>(images: readonly T[]): T[][] {
+  const batches: T[][] = [];
+  let size = 0;
+  for (const image of images) {
+    const last = batches.at(-1);
+    if (!last || size + image.bytes.length > PHOTO_LOT_BATCH_BYTES) {
+      batches.push([image]);
+      size = 0;
+    } else last.push(image);
+    size += image.bytes.length;
+  }
+  return batches;
+}
+
+const plain = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Recherche dans la photothèque : chaque mot tapé se trouve dans le nom ou un autre nom, sans accents ni casse. */
+export function photoMatchesSearch(photo: { name: string; aliases: readonly string[] }, search: string): boolean {
+  const text = plain([photo.name, ...photo.aliases].join(" "));
+  return plain(search)
+    .split(/\s+/)
+    .every((w) => text.includes(w));
 }

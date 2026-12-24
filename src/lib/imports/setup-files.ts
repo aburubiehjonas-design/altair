@@ -176,6 +176,13 @@ export function parseFrDate(raw: string): string | null | undefined {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+/**
+ * Zéros de tête perdus par un tableur (C02-030) : Excel garde « 06 12 34 56 78 » sous la forme 612345678 et « 01000 » sous la
+ * forme 1000. Seuls ces deux cas sans ambiguïté sont complétés ; toute autre écriture reste telle quelle.
+ */
+export const restorePhoneZero = (raw: string) => (/^[1-9]\d{8}$/.test(raw.trim()) ? `0${raw.trim()}` : raw);
+export const restorePostalZero = (raw: string) => (/^[1-9]\d{3}$/.test(raw.trim()) ? `0${raw.trim()}` : raw);
+
 /** Sexe ou civilité → F, M ou null. */
 export function parseGender(raw: string): "F" | "M" | null {
   const v = norm(raw);

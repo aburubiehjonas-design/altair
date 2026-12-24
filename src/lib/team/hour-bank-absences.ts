@@ -18,3 +18,21 @@ export function paidAbsenceTenths(days: readonly PaidAbsenceDay[]): Map<string, 
   }
   return out;
 }
+
+/**
+ * Heures dues sur une semaine, jour par jour : un avenant qui commence en milieu de semaine compte chaque jour avec son
+ * contrat (audit 360°, C02-027). `weeklyMinutes` d'un jour : minutes hebdomadaires du contrat en vigueur ce jour-là, `null` si
+ * le contrat n'a pas de durée, `undefined` sans contrat.
+ */
+export function contractWeek(days: readonly { date: string; weeklyMinutes: number | null | undefined }[]) {
+  const known = days.filter((d) => typeof d.weeklyMinutes === "number");
+  const weeklyOn = new Map(known.map((d) => [d.date, d.weeklyMinutes as number]));
+  return {
+    /** Base de la semaine : 1/7 de la durée hebdomadaire par jour couvert ; null si aucun jour n'a de durée connue. */
+    base: known.length ? Math.round(known.reduce((t, d) => t + (d.weeklyMinutes as number), 0) / 7) : null,
+    /** Minutes créditées pour les dixièmes de semaine d'une absence (`paidAbsenceTenths`), non arrondies ; 0 hors contrat. */
+    credit: (date: string, tenths: number) => ((weeklyOn.get(date) ?? 0) * tenths) / 10,
+    /** Jours sous un contrat sans durée (extra) : ni base ni heures à compter. */
+    unknown: new Set(days.filter((d) => d.weeklyMinutes === null).map((d) => d.date)),
+  };
+}

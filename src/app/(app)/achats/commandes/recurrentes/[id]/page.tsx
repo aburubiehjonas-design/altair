@@ -8,6 +8,8 @@ import { getOrderTemplate, templateItemOptions } from "@/lib/services/purchasing
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { Alert, Card, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../../scope-data";
+import { ActionForm } from "@/components/ui/action-form";
+import { prepareTemplateAction } from "../actions";
 import { TemplateForm } from "../template-form";
 
 export const metadata: Metadata = { title: "Commande récurrente" };
@@ -50,7 +52,18 @@ export default async function OrderTemplatePage({
       />
       {sp.ok && (
         <div className="mb-4">
-          <Alert tone="success" title="Commande récurrente enregistrée." />
+          <Alert tone="success" title="Commande récurrente enregistrée.">
+            {hasPermission(s.ctx, "purchases.manage") && (
+              <ActionForm
+                action={prepareTemplateAction}
+                uneFois
+                hidden={{ id: t.id }}
+                submit="Préparer maintenant"
+                pending="Préparation…"
+                className="mt-2 space-y-1"
+              />
+            )}
+          </Alert>
         </div>
       )}
       {hasPermission(s.ctx, "purchases.manage") && (

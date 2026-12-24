@@ -13,6 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { membersWith } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
@@ -105,9 +106,9 @@ export async function copyPresence(
   await requireEstablishment(ctx, input.from, dbx);
   await requireEstablishment(ctx, input.to, dbx);
   const sp = schema.seoProfiles;
-  const read = async (id: string) =>
+  const read = async (id: string, q: Pick<DB, "select"> = dbx) =>
     (
-      await dbx
+      await q
         .select()
         .from(sp)
         .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, id)))
@@ -115,26 +116,30 @@ export async function copyPresence(
   const src = await read(input.from);
   if (!src) throw new SeoError("La fiche Référencement de l'établissement source est vide.");
   const values = Object.fromEntries(fields.map((f) => [f, src[f]])) as Partial<typeof src>;
-  const cur = await read(input.to);
-  const [row] = cur
-    ? await dbx
-        .update(sp)
-        .set({ ...values, updatedBy: ctx.userId, updatedAt: new Date() })
-        .where(eq(sp.id, cur.id))
-        .returning({ id: sp.id })
-    : await dbx
-        .insert(sp)
-        .values({ organizationId: ctx.organizationId, establishmentId: input.to, ...values, updatedBy: ctx.userId })
-        .returning({ id: sp.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.profile.copy",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { from: input.from, to: input.to, fields },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${input.to}`);
+    const cur = await read(input.to, tx);
+    const [row] = cur
+      ? await tx
+          .update(sp)
+          .set({ ...values, updatedBy: ctx.userId, updatedAt: new Date() })
+          .where(eq(sp.id, cur.id))
+          .returning({ id: sp.id })
+      : await tx
+          .insert(sp)
+          .values({ organizationId: ctx.organizationId, establishmentId: input.to, ...values, updatedBy: ctx.userId })
+          .returning({ id: sp.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.profile.copy",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { from: input.from, to: input.to, fields },
+    });
+    return fields;
   });
-  return fields;
 }
 
 const parisParts = (now: Date) => {
