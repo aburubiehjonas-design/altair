@@ -20,7 +20,7 @@ import { duplicateRecipe, saveRecipe, setRecipeArchived, type RecipeInput } from
 import { ValuationError, setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { MediaError, setRecipePhoto } from "@/lib/services/marketing/media";
 import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories";
-import { ProductError, setProductZone } from "@/lib/services/purchasing/products";
+import { fillProductZones } from "@/lib/services/purchasing/products";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 import { logged } from "@/lib/fallback";
@@ -71,6 +71,14 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
     .map(([k, v]) => ({ itemId: k.slice(2), quantity: String(v) }));
   try {
     const n = await saveInventoryCounts(s.ctx, id, counts, undefined, { merge: true });
+    // Zone choisie en haut du comptage : confort, une erreur ne bloque pas l'inventaire.
+    const zone = String(f.get("zone") ?? "");
+    if (zone)
+      await fillProductZones(
+        s.ctx,
+        counts.filter((c) => c.quantity.trim()).map((c) => c.itemId),
+        zone,
+      ).catch(logged("zone produit", 0));
     if (f.get("intent") === "validate") {
       const total = await validateInventory(s.ctx, id);
       revalidatePath("/stocks", "layout");
@@ -91,19 +99,6 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
     revalidatePath("/stocks", "layout");
     return { status: "success", message: `Inventaire validé : ${pluriel(n, "article")}.` };
   }
-}
-
-/** Range un produit dans une zone depuis l'écran d'inventaire (v0.393) ; une erreur ne bloque pas le comptage. */
-export async function setZoneAction(f: FormData): Promise<StockState> {
-  f = asForm(f);
-  const s = await requirePage("stock.manage");
-  try {
-    await setProductZone(s.ctx, String(f.get("id") ?? ""), String(f.get("zone") ?? ""));
-  } catch (e) {
-    if (e instanceof ProductError) return { status: "error", message: e.message };
-    return toError(e, "zone produit");
-  }
-  return { status: "success", message: null };
 }
 
 export async function deleteDraftAction(f: FormData): Promise<void> {

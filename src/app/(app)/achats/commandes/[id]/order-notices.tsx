@@ -1,3 +1,4 @@
+import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders";
@@ -99,14 +100,7 @@ export function OrderNotices({ v }: { v: OrderView }) {
             canManage={canManage}
           />
         )}
-      {haccpResult === "erreur" && (
-        <div className="mb-4">
-          <Alert tone="warning" title="Températures non versées au registre HACCP">
-            La réception est enregistrée, mais le contrôle HACCP n&apos;a pas pu l&apos;être. Saisissez-le dans HACCP ›
-            Réceptions pour garder la traçabilité.
-          </Alert>
-        </div>
-      )}
+      {haccpResult === "erreur" && <HaccpReceptionAlert />}
       {ok === "recue" && status === "received" && o.receivedHt && (
         <div className="mb-4">
           <Alert

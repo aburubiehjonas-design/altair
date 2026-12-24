@@ -2,6 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
+import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { IconPicker } from "@/components/ui/icon-picker";
@@ -68,30 +69,32 @@ export function CategoriesEditor({
 
   const done = (r: FamilyActionResult) => {
     setMsg(r.ok ? (r.message ? { tone: "success", text: r.message } : null) : { tone: "danger", text: r.message });
+    // Coupure ou refus : l'ordre affiché redevient celui qui est enregistré.
+    if (!r.ok) setOrder(rows);
     router.refresh();
   };
   const move = (i: number, d: -1 | 1) => {
     const next = moveFamily(order, i, d);
     setOrder(next);
-    start(async () => done(await saveFamilyOrderAction(next.map((r) => r.family))));
+    start(async () => done(await gesteSansCoupure(saveFamilyOrderAction(next.map((r) => r.family)))));
   };
   const rename = (from: string) => {
     const to = name.trim();
     setEditing(null);
     if (!to || to === from) return;
-    start(async () => done(await renameFamilyAction(from, to)));
+    start(async () => done(await gesteSansCoupure(renameFamilyAction(from, to))));
   };
   const add = () => {
     const n = adding.trim();
     if (!n) return;
     start(async () => {
-      const r = await createFamilyAction(n);
+      const r = await gesteSansCoupure(createFamilyAction(n));
       if (r.ok) setAdding("");
       done(r);
     });
   };
   // v0.419 : catégories proposées (Vins et champagne, Consommables…) ajoutées en un clic, avec leur icône.
-  const addPreset = (n: string) => start(async () => done(await createFamilyAction(n)));
+  const addPreset = (n: string) => start(async () => done(await gesteSansCoupure(createFamilyAction(n))));
   const askRemove = (r: Row) => {
     setRemoving(r.family);
     setTarget(r.count ? "" : NO_FAMILY);
@@ -99,7 +102,7 @@ export function CategoriesEditor({
   const remove = (family: string) => {
     if (!target) return;
     setRemoving(null);
-    start(async () => done(await deleteFamilyAction(family, target)));
+    start(async () => done(await gesteSansCoupure(deleteFamilyAction(family, target))));
   };
   const pickImage = (family: string) => {
     fileFor.current = family;
@@ -119,7 +122,7 @@ export function CategoriesEditor({
     const f = new FormData();
     f.set("family", family);
     f.set("image", new File([blob], `categorie.${blob.type === "image/webp" ? "webp" : "png"}`, { type: blob.type }));
-    start(async () => done(await setFamilyImageAction(f)));
+    start(async () => done(await gesteSansCoupure(setFamilyImageAction(f))));
   };
 
   return (
@@ -274,7 +277,9 @@ export function CategoriesEditor({
                   value={r.icon}
                   label={`Changer l'icône de ${r.family}`}
                   disabled={pending}
-                  onChange={(icon) => start(async () => done(await setFamilyIconAction(r.family, icon)))}
+                  onChange={(icon) =>
+                    start(async () => done(await gesteSansCoupure(setFamilyIconAction(r.family, icon))))
+                  }
                 />
               </div>
               <button
@@ -292,7 +297,7 @@ export function CategoriesEditor({
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => start(async () => done(await setFamilyIconAction(r.family, "")))}
+                  onClick={() => start(async () => done(await gesteSansCoupure(setFamilyIconAction(r.family, ""))))}
                   aria-label={`Revenir à l'icône automatique pour ${r.family}`}
                   title="Icône automatique"
                   className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"

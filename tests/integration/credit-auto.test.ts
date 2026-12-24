@@ -12,7 +12,13 @@ import {
   listCreditPhotos,
 } from "@/lib/services/finance/credit-requests";
 import { autoCreditFromReception, emailCreditRequest } from "@/lib/services/finance/credit-auto";
-import { recordReceptionTemperatures, TEMPERATURE_ACTION } from "@/lib/services/haccp/reception-haccp";
+import {
+  DATE_ACTION,
+  recordReceptionTemperatures,
+  TEMPERATURE_ACTION,
+  VISUAL_ACTION,
+} from "@/lib/services/haccp/reception-haccp";
+import { createReceptionControl } from "@/lib/services/haccp/haccp";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -230,5 +236,48 @@ describe("températures relevées à la réception → registre HACCP (v0.250)",
       ["Saumon frais", "1.5", "2.0", true],
     ]);
     expect(await recordReceptionTemperatures(A.ctx, po, [])).toBeNull();
+  });
+
+  it("C01-081 : emballage abîmé sans aucune température : au registre, écart ouvert et responsables prévenus", async () => {
+    const { po, lines } = await deliver(sup, { saumon: ["10", "20"], beurre: ["5", "8"] });
+    const c = (await recordReceptionTemperatures(A.ctx, po, [], new Date(), db, {
+      visual: "ko",
+      notes: { [lines[1]!]: "carton éventré" },
+    }))!;
+    expect([c.purchaseOrderId, c.conform, c.declaredConform, c.decision, c.correctiveAction]).toEqual([
+      po,
+      false,
+      false,
+      "accepte_reserve",
+      VISUAL_ACTION,
+    ]);
+    expect(c.problem).toContain("Beurre doux (carton éventré)");
+    const [gap] = await db
+      .select()
+      .from(schema.haccpCorrectiveActions)
+      .where(eq(schema.haccpCorrectiveActions.sourceId, c.id));
+    expect(gap).toMatchObject({ source: "reception", closedAt: null });
+    expect(gap!.detail).toContain("carton éventré");
+    // Rien constaté, rien mesuré : rien n'est écrit à la place de l'équipe.
+    expect(await recordReceptionTemperatures(A.ctx, po, [], new Date(), db, { visual: "ok" })).toBeNull();
+    // Sans commande, un contrôle sans catégorie reste refusé.
+    await expect(
+      createReceptionControl(A.ctx, {
+        establishmentId: est,
+        supplierId: sup,
+        decision: "accepte_reserve",
+        declaredConform: false,
+        problem: "Carton éventré",
+        correctiveAction: "Produits isolés en chambre froide",
+      }),
+    ).rejects.toThrow(/Cochez au moins une catégorie/);
+  });
+
+  it("C01-081 : date dépassée à bonne température : l'action ne parle plus de température", async () => {
+    const { po, lines } = await deliver(sup, { saumon: ["10", "20"], beurre: ["5", "8"] });
+    const c = (await recordReceptionTemperatures(A.ctx, po, [
+      { lineId: lines[0]!, category: "poisson", temperature: "1", dlc: "2020-01-01" },
+    ]))!;
+    expect([c.conform, c.correctiveAction]).toEqual([false, DATE_ACTION]);
   });
 });

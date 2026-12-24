@@ -121,4 +121,34 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
     const bad = await submitChecklist(A.ctx, { ...input, clientRef: "pas-un-uuid" }, db, {}, now);
     expect(bad.clientRef).toBeNull();
   });
+  it("C01-083 : points renommés ou déplacés pendant la saisie, la réponse ne va jamais au mauvais point", async () => {
+    await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Fermeture", items: ["Gaz", "Portes"] });
+    const t = (await listChecklistTemplates(A.ctx, est)).find((x) => x.template.name === "Fermeture")!.template.id;
+    const input = {
+      templateId: t,
+      labels: ["Gaz", "Portes"],
+      answers: [{ answer: "oui" as const }, { answer: "non" as const, comment: "Porte de la réserve refermée" }],
+    };
+    await saveChecklistTemplate(A.ctx, t, { establishmentId: est, name: "Fermeture", items: ["Portes", "Gaz"] });
+    await expect(submitChecklist(A.ctx, input, db, {}, now)).rejects.toThrow(/a changé pendant la saisie/);
+    // Gardée sans réseau : la liste a été faite, elle est enregistrée avec les points que la personne a lus.
+    const kept = await submitChecklist(
+      A.ctx,
+      { ...input, offline: { at: "2026-12-14T14:00:00.000Z", clientRef: "55555555-5555-4555-8555-555555555555" } },
+      db,
+      {},
+      now,
+    );
+    expect(kept.answers.map((a) => [a.label, a.answer])).toEqual([
+      ["Gaz", "oui"],
+      ["Portes", "non"],
+    ]);
+    const [ca] = await db
+      .select()
+      .from(schema.haccpCorrectiveActions)
+      .where(eq(schema.haccpCorrectiveActions.sourceId, kept.id));
+    expect(ca!.title).toContain("Portes");
+    const same = { ...input, labels: ["Portes", "Gaz"] };
+    expect((await submitChecklist(A.ctx, same, db, {}, now)).answers[1]!.label).toBe("Gaz");
+  });
 });
