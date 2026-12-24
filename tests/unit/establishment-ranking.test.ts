@@ -141,4 +141,32 @@ describe("classement des établissements", () => {
     expect(t.text).toContain("Beurre : +12,5 % chez Crèmerie");
     expect(t.text).toContain("AVOIRS EN ATTENTE\n- Donnée manquante.");
   });
+  it("ventes en retard et écart de stock non jugé : dits dans l'e-mail (C19-124, C19-127)", () => {
+    const t = weeklyDigestText(
+      {
+        organizationName: "Groupe",
+        week: P,
+        link: null,
+        supplierGaps: [],
+        priceRises: [],
+        credits: null,
+        establishments: [
+          {
+            name: "A",
+            purchases: fig("10.00"),
+            previousPurchases: fig(null),
+            foodCost: fig("80.0", "percent"),
+            salesLateSince: "2026-12-02",
+            losses: null,
+            stockGap: fig("900.00"),
+            stockGapPeriod: P,
+            stockSalesIncomplete: true,
+          },
+        ],
+      },
+      "Alex",
+    );
+    expect(t.text).toContain("ventes reçues jusqu'au 02/12/2026 seulement : ratio trop haut");
+    expect(t.text).toContain("ventes incomplètes : écart sans doute trop haut");
+  });
 });

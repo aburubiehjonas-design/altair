@@ -188,7 +188,7 @@ export function Sidebar({
           className="nav-item flex min-w-0 items-center rounded-lg"
           title="ALTAIR — accueil"
         >
-          <AltairWordmark />
+          <AltairWordmark repliable />
         </Link>
       </div>
       {tools && <div className="nav-tools space-y-0.5 px-3 pb-3">{tools}</div>}
