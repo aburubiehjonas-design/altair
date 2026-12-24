@@ -1,5 +1,5 @@
 "use client";
-import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
@@ -251,7 +251,7 @@ function FillForm({
                 onChange={(e) => {
                   const taken = Boolean(e.currentTarget.files?.length);
                   setPhotos((x) => x.map((v, k) => (k === i ? taken : v)));
-                  void shrinkInputPhoto(e.currentTarget);
+                  void shrinkInputPhoto(e.currentTarget, LABEL_PHOTO);
                 }}
               />
             </label>
