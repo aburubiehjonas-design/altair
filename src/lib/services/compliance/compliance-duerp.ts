@@ -28,6 +28,7 @@ import {
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DOUBLE_GESTE_SECONDES, dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const U = schema.duerpUnits,
@@ -324,10 +325,10 @@ export async function saveDuerpRisk(
       return row!;
     }
     const u = await loadUnit(ctx, input.unitId, tx);
-    const [row] = await tx
-      .insert(R)
-      .values({ organizationId: ctx.organizationId, establishmentId: u.establishmentId, unitId: u.id, ...v })
-      .returning();
+    const saisie = { organizationId: ctx.organizationId, establishmentId: u.establishmentId, unitId: u.id, ...v };
+    const deja = await dejaSaisi(tx, R, `risque:${u.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(R).values(saisie).returning();
     await audit(tx, ctx, "duerp.risk_create", "duerp_risk", row!.id, null, v);
     return row!;
   });
@@ -412,6 +413,22 @@ export async function publishDuerp(
   return dbx.transaction(async (tx) => {
     // Verrou par établissement : deux publications simultanées ne prennent pas le même numéro.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp:${d.establishment.id}`}))`);
+    // Double appui : la même version, avec le même contenu, n'est figée qu'une fois (elle ne s'efface plus ensuite).
+    const [deja] = await tx
+      .select()
+      .from(V)
+      .where(
+        and(
+          eq(V.organizationId, ctx.organizationId),
+          eq(V.establishmentId, d.establishment.id),
+          eq(V.publishedBy, ctx.userId),
+          eq(V.note, note.slice(0, 500)),
+          eq(V.snapshot, snapshot),
+          sql`${V.publishedAt} >= clock_timestamp() - make_interval(secs => ${DOUBLE_GESTE_SECONDES})`,
+        ),
+      )
+      .limit(1);
+    if (deja) return deja;
     const [{ max }] = (await tx
       .select({ max: sql<number>`coalesce(max(${V.versionNo}), 0)::int` })
       .from(V)
