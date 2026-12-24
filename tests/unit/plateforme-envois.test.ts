@@ -7,6 +7,7 @@ const lire = (f: string) => readFileSync(`src/app/(app)/plateforme/${f}`, "utf8"
 describe("administration : un geste renvoyé après une coupure n'est fait qu'une fois", () => {
   it.each([
     ["demandes/[id]/page.tsx", "demandes/actions.ts", "answerRequestAction"],
+    ["demandes/[id]/page.tsx", "demandes/actions.ts", "closeWithoutAnswerAction"],
     ["groupes/page.tsx", "groupes/actions.ts", "createGroupAction"],
     ["groupes/[id]/page.tsx", "groupes/actions.ts", "addGroupManagerAction"],
     ["comptes/page.tsx", "comptes/actions.ts", "sendAccountResetLinkAction"],

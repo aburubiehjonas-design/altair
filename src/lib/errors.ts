@@ -10,6 +10,8 @@ export type DomainErrorCode =
   | "refus"
   /** La ressource n'existe pas ou n'appartient pas à l'organisation : rien n'est modifié. */
   | "introuvable"
+  /** Quelqu'un d'autre a écrit entre-temps : la page doit se remettre à jour avant de recommencer. */
+  | "conflit"
   /** Écriture dans un mois clôturé (Finance › Clôtures). */
   | "mois_clos";
 

@@ -28,7 +28,7 @@ export const ADMIN_JOURNAL_PREFIXES: Record<Exclude<AdminJournalKind, "actions">
 
 /** Gestes de l'administration dont le code ne commence pas par « platform. » (C14-045) : absents du journal avant. */
 export const ADMIN_JOURNAL_OTHERS: Partial<Record<AdminJournalKind, readonly string[]>> = {
-  clients: ["feedback.answer"],
+  clients: ["feedback.answer", "feedback.close_without_answer"],
   groupes: ["price_list_inbox.create", "price_list_inbox.disable"],
 };
 
