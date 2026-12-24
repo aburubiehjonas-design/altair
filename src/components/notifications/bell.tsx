@@ -83,7 +83,8 @@ export function NotificationBell({ initial, href = "/notifications" }: { initial
         aria-label={n ? `Notifications : ${pluriel(n, "non lue", "non lues")}` : "Notifications"}
         data-bell={n}
       >
-        <Bell className="h-[18px] w-[18px]" aria-hidden />
+        {/* En rem : la cloche grandit avec son compteur, qui la recouvrait en grands textes. */}
+        <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden />
         {n > 0 && (
           <span
             aria-hidden

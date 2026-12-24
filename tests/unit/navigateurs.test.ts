@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Input } from "@/components/ui/primitives";
+import { Card, Input } from "@/components/ui/primitives";
 import { aRefermer, decalage } from "@/lib/web/volets-flottants";
 import { ModuleError } from "@/components/shell/module-error";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -86,6 +86,21 @@ describe("petits volets flottants", () => {
   });
 });
 
+describe("marge d'une carte", () => {
+  const classes = (className?: string) =>
+    renderToStaticMarkup(createElement(Card, { className }))
+      .match(/class="([^"]*)"/)![1]!
+      .split(" ");
+  it("la marge choisie par la page remplace celle de la carte (marge doublée au téléphone)", () => {
+    expect(classes()).toEqual(expect.arrayContaining(["p-4", "sm:p-5"]));
+    expect(classes("mt-4 sm:mt-6")).toContain("sm:p-5");
+    for (const p of ["p-0", "overflow-hidden !p-0", "p-0! sm:p-0!", "p-3.5", "space-y-3 p-3"]) {
+      expect(classes(p)).not.toContain("sm:p-5");
+      expect(classes(p)).not.toContain("p-4");
+    }
+  });
+});
+
 describe("bandeau du haut", () => {
   it("garde sa place au défilement : aucune règle hors calque ne remplace « sticky »", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
@@ -136,5 +151,12 @@ describe("tablette en paysage (1024 px)", () => {
     const { code } = tsx.find(({ f }) => f.endsWith("achats/avoirs/credit-forms.tsx"))!;
     expect(code).toContain('const GRID = "xl:grid-cols-[');
     expect(code).not.toMatch(/lg:col-span|lg:hidden|lg:grid"/);
+  });
+});
+
+describe("texte du téléphone à 200 %", () => {
+  it("la cloche grandit comme son compteur (rem), sinon il la recouvre", () => {
+    const { code } = tsx.find(({ f }) => f.endsWith("notifications/bell.tsx"))!;
+    expect(code).toMatch(/<Bell className="h-\[1\.125rem\] w-\[1\.125rem\]"/);
   });
 });
