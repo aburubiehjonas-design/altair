@@ -32,6 +32,7 @@ import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
+import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
@@ -406,6 +407,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const r = await runDocumentReminders(now, { hour: parisHour(now) });
         if (r.reminders) info(`papiers à renouveler : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
+      },
+    },
+    // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.
+    {
+      name: "contenu des documents",
+      run: async () => {
+        const n = await indexDocumentContents();
+        if (n) info(`contenu des documents : ${n} fichier(s) lu(s)`);
       },
     },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
