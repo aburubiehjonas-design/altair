@@ -37,6 +37,7 @@ import {
   type ReceptionExtra as Extra,
 } from "@/lib/purchasing/reception-draft";
 import { ReceptionMoment } from "./reception-moment";
+import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
@@ -306,10 +307,11 @@ export function OrderEditor({
     : null;
   const below = fst ? !fst.ok : false;
   const progress = group || !fst ? null : fst.progress;
-  const invalid = rows.some((r) => {
+  const faulty = rows.filter((r) => {
     const v = values[r.itemId];
     return v && v.amount !== "" && (!okNum(v.amount) || !okNum(v.price));
   });
+  const invalid = faulty.length > 0;
   const payload = JSON.stringify({
     ...head,
     lines: rows
@@ -325,7 +327,9 @@ export function OrderEditor({
         unitPriceHt: norm(values[r.itemId]!.price || "0"),
       })),
   });
-  const shown = rows.filter((r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r)));
+  const shown = rows.filter(
+    (r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
+  );
   // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
   const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
   const loadSuggestions = () =>
@@ -469,6 +473,7 @@ export function OrderEditor({
               return (
                 <li
                   key={r.itemId}
+                  data-ligne={r.itemId}
                   className={`${GRID} flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 xl:grid ${ht ? "bg-success/8" : ""}`}
                 >
                   <div className="order-1 min-w-0 flex-1 basis-40 xl:order-none">
@@ -540,7 +545,8 @@ export function OrderEditor({
                       value={v.price}
                       onChange={(e) => set(r.itemId, { price: e.target.value })}
                       inputMode="decimal"
-                      className="h-11 w-20! text-right xl:h-8 xl:w-24!"
+                      aria-invalid={(v.amount !== "" && !okNum(v.price)) || undefined}
+                      className="h-11 w-20! text-right aria-[invalid=true]:border-danger xl:h-8 xl:w-24!"
                       placeholder="0,00"
                     />
                     <span className="text-xs text-muted">
@@ -614,7 +620,19 @@ export function OrderEditor({
       {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
       <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         <Result s={s} className="mb-3" />
-        {invalid && <p className="mb-2 text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
+        {faulty[0] && (
+          <NumberFault
+            id={faulty[0].itemId}
+            name={faulty[0].name}
+            why={
+              okNum(values[faulty[0].itemId]!.amount)
+                ? numberFault(values[faulty[0].itemId]!.price, "prix")
+                : numberFault(values[faulty[0].itemId]!.amount, "quantité")
+            }
+            others={faulty.length - 1}
+            reveal={() => setQ("")}
+          />
+        )}
         {!invalid && !filled.length && !group && (
           <p className="mb-2 text-xs text-muted">Notez la quantité d&apos;au moins un produit pour valider.</p>
         )}
@@ -1142,6 +1160,18 @@ export function ReceptionForm({
                     />
                   </div>
                 </details>
+                {(!okNum(v.q) || !okNum(v.p)) && (
+                  <p className="mt-3 text-sm text-danger" role="status" data-reception-fault>
+                    Pour enregistrer :{" "}
+                    {!okNum(v.q) && !v.q.trim()
+                      ? "indiquez la quantité reçue, ou 0 si rien n'est arrivé."
+                      : !okNum(v.q)
+                        ? numberFault(v.q, "quantité")
+                        : !v.p.trim()
+                          ? "indiquez le prix reçu (celui de la commande s'il n'a pas changé)."
+                          : numberFault(v.p, "prix")}
+                  </p>
+                )}
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <Button type="button" variant="secondary" onClick={cancelWindow} data-dialog-close>
                     Annuler
