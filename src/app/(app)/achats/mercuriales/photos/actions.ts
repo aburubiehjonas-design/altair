@@ -45,7 +45,7 @@ export async function planPhotoLotAction(
     };
   } catch (e) {
     if (e instanceof PermissionDeniedError)
-      return { ok: false, message: "Vous n'avez pas le droit de modifier les produits." };
+      return { ok: false, message: "Votre accès ne permet pas de changer les produits. Demandez à la direction." };
     console.error("[photos-en-lot] aperçu", e);
     return { ok: false, message: "Erreur technique : l'aperçu n'a pas pu être préparé. Réessayez dans un instant." };
   }
@@ -59,7 +59,7 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
   try {
     all = files(JSON.parse(String(f.get("all") ?? "[]")));
   } catch {
-    return { ok: false, message: "Lot illisible." };
+    return { ok: false, message: "Ces photos n'ont pas pu être lues : rechargez la page, puis recommencez." };
   }
   let overrides: Record<string, string> = {};
   try {
@@ -71,13 +71,13 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
           .slice(0, PHOTO_LOT_MAX_FILES),
       ) as Record<string, string>;
   } catch {
-    return { ok: false, message: "Lot illisible." };
+    return { ok: false, message: "Ces photos n'ont pas pu être lues : rechargez la page, puis recommencez." };
   }
   let hashes: Record<string, string> = {};
   try {
     hashes = hashMap(JSON.parse(String(f.get("hashes") ?? "{}")));
   } catch {
-    return { ok: false, message: "Lot illisible." };
+    return { ok: false, message: "Ces photos n'ont pas pu être lues : rechargez la page, puis recommencez." };
   }
   const images: { file: string; bytes: Uint8Array }[] = [];
   for (const [k, v] of f.entries())
@@ -96,7 +96,7 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
     return { ok: true, placed: r.placed.length, skipped: r.skipped.length, failed: r.failed };
   } catch (e) {
     if (e instanceof PermissionDeniedError)
-      return { ok: false, message: "Vous n'avez pas le droit de modifier les produits." };
+      return { ok: false, message: "Votre accès ne permet pas de changer les produits. Demandez à la direction." };
     console.error("[photos-en-lot] pose", e);
     return { ok: false, message: "Erreur technique : les photos n'ont pas été posées. Réessayez dans un instant." };
   }

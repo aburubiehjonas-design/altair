@@ -143,7 +143,10 @@ export async function saveNativePushAction(input: { platform: string; token: str
     if (e instanceof NotificationError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     if ((e as { name?: string }).name === "ZodError")
-      return { status: "error", message: "Jeton de notification refusé." };
+      return {
+        status: "error",
+        message: "Ce téléphone n'a pas pu être enregistré. Fermez l'application, rouvrez-la, puis réessayez.",
+      };
     console.error("[notifications app]", e);
     return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
