@@ -67,6 +67,7 @@ import {
   blocChiffres,
   lienPeriode,
   lienSite,
+  moisEntierDe,
   periodeDe,
   references,
   type Demande,
@@ -865,17 +866,20 @@ const manque = (r: OperatingResult) => [
 ];
 const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
 
-/** « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155). */
+/**
+ * « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155).
+ * De même pour « quel sera », « à la fin de l'année », « je vais finir le mois » (C19-168).
+ */
+const PLUS_TARD =
+  /(?<= |^)(?:(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)|sera|seront|aurai|aurons|finirai|finirons|(?:vais|va|vas|allons|vont) (?:\w+ ){0,2}(?:finir|terminer|gagner|perdre|couter|faire|rester|degager)|(?:a|d ici) la fin (?:du mois|de l annee|de la semaine|du trimestre))(?= |$)/;
 const pasPrevu = (d: Demande, p: PeriodeLue) =>
-  !aVenir(d, p) &&
-  p.entiere.to >= d.today &&
-  /(?<= |^)(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)(?= |$)/.test(d.texte)
+  !aVenir(d, p) && p.entiere.to >= d.today && PLUS_TARD.test(d.texte)
     ? "Je ne prévois que le chiffre d'affaires. À ce jour : "
     : "";
 const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
 
 export const personnel: Reponseur = async (d) => {
-  const p = periodeDe(d, "personnel");
+  const p = moisEntierDe(d, "personnel");
   const [{ r, avant, c, k }, seuils] = await Promise.all([
     resultats(d, p),
     laborAlertThresholds(d.ctx, d.ids, d.today),
@@ -1125,15 +1129,7 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
 export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
 export const charges: Reponseur = async (d) => {
-  const lue = periodeDe(d, "charges");
-  // « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159).
-  const p =
-    lue.enCours &&
-    lue.nature === "mois" &&
-    /(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) &&
-    !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
-      ? lirePeriode("le mois dernier", d.today)!
-      : lue;
+  const p = moisEntierDe(d, "charges");
   const { r, avant, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
