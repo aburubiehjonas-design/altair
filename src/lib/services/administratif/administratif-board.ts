@@ -28,6 +28,7 @@ import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/ins
 import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/administratif/administratif-paie";
 import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { registerDigest } from "./administratif-registre";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
@@ -87,6 +88,7 @@ const SOURCE_LABEL: Record<PieceSource, string> = {
   document: "Documents",
   haccp: "Module HACCP",
   rh: "Module RH",
+  registre: "Registre de sécurité",
   affichage: "Affichage",
 };
 type Verdict = Pick<PieceView, "state" | "detail" | "available" | "badge" | "days">;
@@ -337,7 +339,7 @@ export async function adminBoard(
 
   const haccp = modules.haccp && can.haccp;
   const rhNeeded = modules.rh && can.team && need(...Object.keys(RH_CODES));
-  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases] = await Promise.all([
+  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases, register] = await Promise.all([
     haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
     haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
     haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
@@ -347,6 +349,7 @@ export async function adminBoard(
     defs.some((d) => d.postings) ? listPostings(ctx, est.id, dbx, {}, today) : null,
     modules.rh && need("paie") ? listPayslips(ctx, est.id, period, dbx) : [],
     modules.achats && need("fact") ? listPurchases(ctx, est.id, days, dbx) : [],
+    need("secu") ? registerDigest(ctx.organizationId, est.id, dbx) : null,
   ]);
 
   const liveVerdict = (d: PieceDef): Verdict => {
@@ -417,7 +420,10 @@ export async function adminBoard(
 
   const pieces = defs.map((d): PieceView => {
     const isLive = live(d.source);
-    const source: PieceSource = isLive ? d.source : "document";
+    // Registre de sécurité : un registre déposé en PDF l'emporte ; sinon celui tenu dans ALTAIR, dès sa première ligne.
+    const kept =
+      d.code === "secu" && !!register?.count && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
+    const source: PieceSource = isLive ? d.source : kept ? "registre" : "document";
     const mine = isLive
       ? []
       : allDocs.filter((x) => {
@@ -428,6 +434,7 @@ export async function adminBoard(
     let verdict: Verdict;
     if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
+    else if (kept) verdict = v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else verdict = documentVerdict(d, docs, today);
     const mineSlips = d.code === "paie" ? payslips : [];
@@ -450,7 +457,11 @@ export async function adminBoard(
       source,
       sourceLabel: SOURCE_LABEL[source],
       ...verdict,
-      href: isLive ? `${d.href}?e=${est.id}` : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+      href: kept
+        ? `/administratif/securite?e=${est.id}`
+        : isLive
+          ? `${d.href}?e=${est.id}`
+          : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
       docs,
       payslips: mineSlips,
       purchases: mineBuys,

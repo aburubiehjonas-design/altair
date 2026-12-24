@@ -20,6 +20,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { EQUIPMENT_KIND_CODES, sqlInList } from "../value-lists";
+import { sealedText } from "../sealed-text";
 import { bytea, createdAt, money } from "./colonnes";
 import { businessDocuments, establishments, organizations, users } from "./socle";
 import { purchaseItems, purchaseOrders, recipes, stockExpiryLots, suppliers } from "./achats";
@@ -2117,6 +2118,82 @@ export const registerEntries = pgTable(
     ),
     check(
       "register_entries_cancel_ck",
+      sql`${t.cancelledAt} IS NULL OR (${t.cancelledBy} IS NOT NULL AND ${t.cancelReason} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** Moyens de secours du restaurant (registre de sécurité) : extincteurs, alarme, éclairage de sécurité… Archivés, jamais supprimés. */
+export const safetyDevices = pgTable(
+  "safety_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    /** Code de DEVICE_KINDS (src/lib/admin/safety.ts). */
+    kind: text("kind").notNull(),
+    location: text("location").notNull(),
+    detail: text("detail"),
+    installedOn: date("installed_on", { mode: "string" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("safety_devices_est_idx").on(t.organizationId, t.establishmentId, t.kind),
+    index("safety_devices_establishment_fkx").on(t.establishmentId),
+    index("safety_devices_created_by_fkx").on(t.createdBy),
+  ],
+);
+
+/**
+ * Registre des accidents du travail bénins : une ligne par accident, numérotée par restaurant, jamais modifiée (annulée avec
+ * un motif). Les récits touchent à la santé : colonnes chiffrées (`sealedText`), page réservée à la gestion de la conformité.
+ */
+export const accidentRecords = pgTable(
+  "accident_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    recordNo: integer("record_no").notNull(),
+    employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+    /** Nom au moment de l'accident : reste lisible si la fiche du salarié est effacée. */
+    personName: sealedText("person_name").notNull(),
+    occurredOn: date("occurred_on", { mode: "string" }).notNull(),
+    occurredTime: text("occurred_time").notNull(),
+    place: text("place").notNull(),
+    circumstances: sealedText("circumstances").notNull(),
+    injury: sealedText("injury").notNull(),
+    care: sealedText("care"),
+    caregiver: text("caregiver"),
+    witness: text("witness"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [
+    uniqueIndex("accident_records_no_uq").on(t.establishmentId, t.recordNo),
+    index("accident_records_est_idx").on(t.organizationId, t.establishmentId, t.occurredOn),
+    index("accident_records_employee_idx").on(t.employeeId),
+    index("accident_records_created_by_fkx").on(t.createdBy),
+    index("accident_records_cancelled_by_fkx").on(t.cancelledBy),
+    check(
+      "accident_records_cancel_ck",
       sql`${t.cancelledAt} IS NULL OR (${t.cancelledBy} IS NOT NULL AND ${t.cancelReason} IS NOT NULL)`,
     ),
   ],

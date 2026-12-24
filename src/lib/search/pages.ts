@@ -50,6 +50,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/rh/controle": ["urssaf", "inspection du travail"],
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
+  "/administratif/securite": ["registre", "incendie", "extincteur", "evacuation", "accident", "alarme"],
+  "/administratif/pannes": ["panne", "maintenance", "entretien", "reparation", "devis"],
   "/administratif/affichage": ["affiches", "affichage"],
   "/administratif/annuaire": [
     "prestataire",
@@ -113,6 +115,8 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/administratif/controles", label: "Contrôles", permission: "compliance.view" },
     { href: "/administratif/documents", label: "Documents du restaurant", permission: "compliance.view" },
     { href: "/administratif/affichage", label: "Affichage obligatoire", permission: "compliance.view" },
+    { href: "/administratif/securite", label: "Registre de sécurité", permission: "compliance.view" },
+    { href: "/administratif/pannes", label: "Pannes et entretien", permission: "maintenance.view" },
     { href: "/administratif/annuaire", label: "Annuaire des prestataires", permission: "compliance.view" },
     { href: "/administratif/postes", label: "Fiches de poste", permission: "compliance.view" },
     { href: "/administratif/ventes", label: "Étapes de vente", permission: "compliance.view" },

@@ -10,7 +10,8 @@ import { embedPngSafe } from "@/lib/images/safe-image";
 export type Block =
   | { kind: "title"; text: string }
   | { kind: "subtitle"; text: string }
-  | { kind: "heading"; text: string }
+  /** `keep` : hauteur (en points) à garder sur la même page que le titre. */
+  | { kind: "heading"; text: string; keep?: number }
   | { kind: "para"; text: string; bold?: boolean; align?: "left" | "right" | "center"; size?: number }
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
@@ -126,7 +127,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         y -= 8;
         break;
       case "heading":
-        ensure(40);
+        ensure(Math.max(40, Math.min(b.keep ?? 0, A4.h - M.top - M.bottom)));
         y -= 8;
         draw(b.text, bold, 11);
         y -= 2;
