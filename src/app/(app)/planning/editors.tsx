@@ -904,11 +904,20 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
   );
 }
 
-export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
+export function DeleteTemplateButton({ c, id, name }: { c: Ctx; id: string; name: string }) {
   const [s, a, p] = useActionState(sansCoupure(deleteTemplateAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit}>
+    <form
+      action={a}
+      onSubmit={(e) =>
+        confirmSubmit(
+          e,
+          `Supprimer le shift prédéfini « ${name} » ? Les shifts déjà posés au planning restent. Pour le remettre, il faudra le saisir à nouveau.`,
+          aSubmit,
+        )
+      }
+    >
       <Hidden c={c} />
       <input type="hidden" name="id" value={id} />
       <Button type="submit" size="sm" variant="ghost" disabled={p}>
