@@ -22,7 +22,7 @@ export async function saveExpressCountAction(_p: ExpressState, f: FormData): Pro
     } catch (e) {
       if (e instanceof ExpressCountError) return { status: "error", message: e.message };
       if (e instanceof PermissionDeniedError)
-        return { status: "error", message: "Vous n'avez pas le droit de compter le stock de ce restaurant." };
+        return { status: "error", message: "Votre accès ne permet pas de compter ce stock. Demandez à la direction." };
       console.error("[inventaire express]", e);
       return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
     }

@@ -42,7 +42,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     tip: "Une faute de frappe n'empêche pas de trouver.",
     href: "/recherche",
     open: "Recherche",
-    needs: ["dashboard.view"],
+    needs: [],
     words: ["notice", "mode d'emploi", "je suis perdu", "chercher", "loupe", "menu", "perdu", "où est"],
     pages: ["/administration/modules", "/", "/modules"],
   },

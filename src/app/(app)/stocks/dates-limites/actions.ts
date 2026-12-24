@@ -50,5 +50,5 @@ export async function closeExpiryLotAction(_p: FormState, f: FormData): Promise<
   }
   revalidatePath("/stocks", "layout");
   revalidatePath("/alertes");
-  return { status: "success", message: "Lot clos." };
+  return { status: "success", message: "Lot terminé : ALTAIR ne le surveille plus." };
 }

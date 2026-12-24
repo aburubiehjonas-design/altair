@@ -15,8 +15,9 @@ import type { Figure } from "@/lib/finance/data-status";
 import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
 import type { ReadDocument } from "@/lib/maintenance/invoice-text";
 import {
-  autoMatch,
+  autoMatches,
   buildCostReport,
+  htKnown,
   issueStage,
   kindOfIntervention,
   scoreCandidates,
@@ -75,6 +76,12 @@ async function takeDocument(doc: UploadedDocument | null) {
     name: (doc.name ?? "").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 120) || null,
     read,
   };
+}
+
+/** HT au-dessus du TTC : les deux montants sont inversés ou l'un est faux (C06-083). Le coût HT de l'année en dépend. */
+function checkAmounts(amountHt: string | null, amountTtc: string | null) {
+  if (amountHt && amountTtc && toDecimal(amountHt, "Montant HT").gt(toDecimal(amountTtc, "Montant TTC")))
+    throw new MaintenanceError("Le montant HT dépasse le montant TTC : vérifiez les deux montants.");
 }
 
 const extractedJson = (r: ReadDocument | null | undefined) => (r ? { ...r } : null);
@@ -174,6 +181,7 @@ export async function addQuote(
         : "Indiquez le montant du devis ou déposez le PDF.",
     );
   }
+  checkAmounts(amountHt, amountTtc);
   const today = parisDay(now);
   const receivedOn = d.receivedOn ?? (read?.date && read.date <= today ? read.date : today);
   if (receivedOn > today) throw new MaintenanceError("Le devis ne peut pas être daté dans le futur.");
@@ -490,6 +498,8 @@ async function pennylaneCandidates(
         eq(R.kind, "supplier_invoice"),
         // Une facture archivée ou supprimée dans Pennylane n'est plus un coût : jamais rattachée seule (C19-114).
         sql`${R.raw}->>'archived_at' IS NULL`,
+        // Un avoir arrive comme une facture de montant négatif : ce n'est pas le prix de la réparation (C06-081).
+        sql`(${R.amount} IS NULL OR ${R.amount} >= 0)`,
         exclude.length ? notInArray(R.id, exclude) : undefined,
       ),
     )
@@ -501,7 +511,8 @@ async function pennylaneCandidates(
 /**
  * Rattachement automatique (après chaque lecture Pennylane et à la validation d'un devis) : pour chaque panne de
  * l'établissement dont un devis est validé et qui n'a pas encore de facture, la facture Pennylane du même réparateur
- * dont le montant colle au devis (à 10 % près) est rattachée — seulement s'il n'y en a qu'une. Sans personne connectée.
+ * dont le montant colle au devis (à 10 % près) est rattachée, seulement s'il n'y en a qu'une et qu'elle ne va qu'à une
+ * seule panne. Sans personne connectée.
  */
 export async function autoLinkInvoices(
   organizationId: string,
@@ -534,13 +545,19 @@ export async function autoLinkInvoices(
     );
   if (!open.length) return 0;
   let linked = 0;
-  const taken = new Set(await usedRecordIds(dbx, organizationId, false));
-  const all = await pennylaneCandidates(dbx, organizationId, establishmentId, [...taken]);
-  for (const o of open) {
-    const pool = all.filter((c) => !taken.has(c.id));
-    const best = autoMatch(
-      scoreCandidates({ repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn }, pool),
-    );
+  const all = await pennylaneCandidates(
+    dbx,
+    organizationId,
+    establishmentId,
+    await usedRecordIds(dbx, organizationId, false),
+  );
+  const matches = autoMatches(
+    open.map((o) =>
+      scoreCandidates({ repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn }, all),
+    ),
+  );
+  for (const [n, o] of open.entries()) {
+    const best = matches[n];
     if (!best) continue;
     const c = all.find((x) => x.id === best.candidate.id)!;
     const ok = await dbx.transaction(async (tx) => {
@@ -590,10 +607,7 @@ export async function autoLinkInvoices(
       });
       return true;
     });
-    if (ok) {
-      linked++;
-      taken.add(c.id);
-    }
+    if (ok) linked++;
   }
   return linked;
 }
@@ -701,6 +715,8 @@ export async function attachInvoice(
     if (!r)
       throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.", { code: "introuvable" });
     if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id)) throw new MaintenanceError(RECORD_TAKEN);
+    if (r.amount !== null && toDecimal(r.amount, "Montant").isNegative())
+      throw new MaintenanceError("Cette pièce Pennylane est un avoir, pas une facture : choisissez la facture.");
     const a = recordAmounts(r);
     if (!a.amountHt && !a.amountTtc) throw new MaintenanceError("Cette facture Pennylane n'a pas de montant.");
     values = {
@@ -728,6 +744,7 @@ export async function attachInvoice(
           : "Indiquez le montant de la facture ou déposez le PDF.",
       );
     }
+    checkAmounts(amountHt, amountTtc);
     const invoiceDate = d.invoiceDate ?? (read?.date && read.date <= today ? read.date : today);
     if (invoiceDate > today) throw new MaintenanceError("La facture ne peut pas être datée dans le futur.");
     let repairer = d.repairer ?? read?.seller ?? null;
@@ -1135,6 +1152,8 @@ export async function maintenanceCostReport(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "maintenance.view");
+  // L'équipe signale et suit les pannes sans voir les montants : même règle que les devis et les factures.
+  if (!seesRepairCosts(ctx)) throw new PermissionDeniedError("maintenance.manage");
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new MaintenanceError("Année invalide.");
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = parisDay(now);
@@ -1170,16 +1189,15 @@ export async function maintenanceCostReport(
         sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${Q.issueId} AND mi.cancelled_at IS NULL)`,
       ),
     );
-  const src = ["maintenance_invoices", "maintenance_interventions"];
+  const src = ["Factures de réparation et d'entretien", "Interventions chiffrées"];
   const ttcNote = (b: { ttcOnlyCount: number; ttcOnly: string }) =>
     b.ttcOnlyCount
       ? [`${pluriel(b.ttcOnlyCount, "facture")} sans montant HT connu (${eur(b.ttcOnly)} TTC), hors de ce total HT.`]
       : [];
-  const has = (b: { count: number }) => b.count > 0;
   const totalFigure = figure(
     "maintenance_cost_year",
     `Réparations et entretien ${year} (HT)`,
-    has(report.total) ? report.total.totalHt : null,
+    htKnown(report.total) ? report.total.totalHt : null,
     from,
     to,
     "Somme HT des factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture (la facture fait foi)",
@@ -1189,17 +1207,47 @@ export async function maintenanceCostReport(
   const prevFigure = figure(
     "maintenance_cost_prev",
     `Même période ${year - 1}`,
-    has(prevSame.total) ? prevSame.total.totalHt : null,
+    htKnown(prevSame.total) ? prevSame.total.totalHt : null,
     prevFrom,
     prevTo,
     "Même calcul, même période un an avant",
     src,
+    { warnings: ttcNote(prevSame.total) },
+  );
+  const prevFullFigure = figure(
+    "maintenance_cost_prev_full",
+    `Toute l'année ${year - 1} (HT)`,
+    htKnown(prevFull.total) ? prevFull.total.totalHt : null,
+    prevFrom,
+    `${year - 1}-12-31`,
+    "Même calcul sur l'année entière",
+    src,
+    { warnings: ttcNote(prevFull.total) },
+  );
+  // HT seulement : un devis connu en TTC est signalé, jamais ajouté à un total HT.
+  const committedHt = committed.filter((x) => x.amountHt !== null);
+  const committedFigure = figure(
+    "maintenance_cost_committed",
+    "Devis validés, facture attendue (HT)",
+    committedHt.length || !committed.length
+      ? committedHt.reduce((sum, x) => sum.plus(toDecimal(x.amountHt!, "Devis")), toDecimal("0")).toFixed(2)
+      : null,
+    from,
+    to,
+    "Somme HT des devis validés dont la panne n'a pas encore de facture",
+    ["Devis des réparateurs"],
+    {
+      warnings:
+        committed.length > committedHt.length
+          ? [`${pluriel(committed.length - committedHt.length, "devis", "devis")} sans montant HT, hors de ce total.`]
+          : [],
+    },
   );
   const month = Number(to.slice(5, 7)) - 1;
   const monthFigure = figure(
     "maintenance_cost_month",
     "Mois en cours (HT)",
-    has(report.months[month]!) ? report.months[month]!.totalHt : null,
+    htKnown(report.months[month]!) ? report.months[month]!.totalHt : null,
     `${to.slice(0, 7)}-01`,
     to,
     "Même calcul sur le mois",
@@ -1233,5 +1281,32 @@ export async function maintenanceCostReport(
       finance = { revenueHt: null, sharePct: null, chargesMaintenanceHt: null, gapHt: null };
     }
   }
-  return { year, from, to, report, prevSame, prevFull, totalFigure, prevFigure, monthFigure, committed, finance };
+  const shareFigure =
+    finance &&
+    figure(
+      "maintenance_cost_share",
+      "Part du chiffre d'affaires HT",
+      htKnown(report.total) ? finance.sharePct : null,
+      from,
+      to,
+      "Réparations et entretien HT ÷ chiffre d'affaires HT de la même période",
+      [...src, "Chiffre d'affaires importé"],
+      { unit: "percent", warnings: ttcNote(report.total) },
+    );
+  return {
+    year,
+    from,
+    to,
+    report,
+    prevSame,
+    prevFull,
+    totalFigure,
+    prevFigure,
+    prevFullFigure,
+    monthFigure,
+    committed,
+    committedFigure,
+    finance,
+    shareFigure,
+  };
 }

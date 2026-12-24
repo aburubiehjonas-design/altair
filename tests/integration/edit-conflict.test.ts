@@ -10,7 +10,8 @@ import { saveContact, type ContactInput } from "@/lib/services/administratif/adm
 import { saveJobSheet, type JobSheetInput } from "@/lib/services/administratif/administratif-postes";
 import { salesGuide, saveQuestion, saveStep } from "@/lib/services/administratif/administratif-ventes";
 import { saveSalesGoal } from "@/lib/services/finance/budget";
-import { pool } from "@/lib/db/pool";
+import { writeAudit } from "@/lib/services/core/audit";
+import { db, pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audits jamais faits, tour 11 : deux personnes sur la même fiche. Données fictives uniquement.
@@ -63,6 +64,49 @@ describe("fiche modifiée par deux personnes en même temps", () => {
 
   it("une autre société ne voit rien", async () => {
     expect(await changedByOther(B.ctx, what(), form(60_000))).toBeNull();
+  });
+
+  it("un responsable d'un autre restaurant n'apprend ni le changement ni le nom (C13-062)", async () => {
+    const deMarie = { ...A.ctx, userId: marie };
+    const paul = await createUser({
+      email: "paul.conflit@test.local",
+      displayName: "Paul Fictif",
+      password: "Essai-Local-2026",
+    });
+    const chezLui = { ...A.ctx, userId: paul, establishmentIds: [est] };
+    const ailleurs = { ...chezLui, establishmentIds: [supplier] };
+    const guide = { entityType: "sales_guide", entityId: est, action: "sales_guide.step" };
+    await saveStep(
+      deMarie,
+      est,
+      { title: "Accueil fictif", timing: "", instruction: "Saluer", phrase: "" } as never,
+      null,
+    );
+    expect(await changedByOther(chezLui, guide, form(60_000))).toMatch(/^Marie Fictive a/);
+    expect(await changedByOther(ailleurs, guide, form(60_000))).toBeNull();
+    // Fiche commune à la société : le nom reste utile. Fiche sans établissement au journal : pas de nom.
+    expect(await changedByOther(ailleurs, what(), form(600_000))).toMatch(/^Marie Fictive a/);
+    await writeAudit(db, {
+      organizationId: A.ctx.organizationId,
+      userId: marie,
+      action: "employee.update",
+      entityType: "employee",
+      entityId: supplier,
+    });
+    const fiche = { entityType: "employee", entityId: supplier, action: "employee.update" };
+    expect(await changedByOther(ailleurs, fiche, form(60_000))).toMatch(/^Une autre personne a/);
+    expect(await changedByOther(A.ctx, fiche, form(60_000))).toMatch(/^Marie Fictive a/);
+    await writeAudit(db, {
+      organizationId: A.ctx.organizationId,
+      userId: marie,
+      action: "equipment.details",
+      entityType: "equipment",
+      entityId: supplier,
+      establishmentId: est,
+    });
+    const materiel = { entityType: "equipment", entityId: supplier, action: "equipment.details" };
+    expect(await changedByOther(ailleurs, materiel, form(60_000))).toBeNull();
+    expect(await changedByOther(chezLui, materiel, form(60_000))).toMatch(/^Marie Fictive a/);
   });
 
   it("Administratif : document, contact et fiche de poste (v0.983)", async () => {

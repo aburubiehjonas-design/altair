@@ -1,5 +1,4 @@
 import { unitCount } from "@/lib/format/quantite";
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -14,7 +13,6 @@ import { listOffers } from "@/lib/services/purchasing/supplier-offers";
 import { Money, comparisonBase, formatEUR, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardTitle,
@@ -23,7 +21,6 @@ import {
   Label,
   PageHeader,
   buttonClass,
-  tableClass,
 } from "@/components/ui/primitives";
 import { supplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { saveCustomerRefsAction } from "../actions";
@@ -31,11 +28,13 @@ import { SupplierForm } from "../supplier-form";
 import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
 import { SupplierScoreDetail } from "@/components/purchases/supplier-score";
 import { todayParis } from "@/lib/web/scope";
-import { archiveSupplierAction, archiveSupplierOffersAction, deleteProductAction } from "../../achats/actions";
+import { archiveSupplierAction, archiveSupplierOffersAction } from "../../achats/actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { SupplierLogoForm } from "./logo-form";
+import { InvoiceTable, type InvoiceRow } from "./invoice-table";
+import { OfferTable, type OfferRow } from "./offer-table";
 import { PriceImportForm } from "./tarifs/price-import-form";
 import { priceListThreshold } from "@/lib/services/purchasing/price-import";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
@@ -48,6 +47,7 @@ export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
 
 const OFFERS_SHOWN = 20;
+const INVOICES_SHOWN = 20;
 
 export default async function SupplierPage({
   params,
@@ -63,84 +63,55 @@ export default async function SupplierPage({
   if (!sup) notFound();
   // Mercuriale d'un fournisseur de la Base Achats (v0.302) : établissements à cocher.
   const baseId = BASE_ACHATS_ACTIVE && isCentralPurchasing(s.user) ? (sup.platformSupplierId ?? null) : null;
-  const acc = baseId ? await supplierAccounts(s.user.id, baseId) : { accounts: [], usedBy: [] };
-  const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
-  const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx, "purchases.manage");
-  const canChangeShared = canManage && (await coversAllEstablishments(s.ctx));
-  const families = canManage ? await listSupplierFamilies(s.ctx) : [];
   const central = isCentralPurchasing(s.user);
-  const customerRefs = await supplierCustomerRefs(s.ctx, id);
   const canPrices = hasPermission(s.ctx, "stock.manage");
-  const offers = await listOffers(s.ctx, { supplierId: id });
-  const rating = (await supplierRatings(s.ctx, ests, todayParis(), { supplierIds: [id] })).get(id);
-  const logo = (await suppliersWithLogo(s.ctx)).get(id) ?? null;
+  const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
+  // Lectures indépendantes : toutes en même temps (chantier 10, tour 14).
+  const [acc, invoices, coversAll, families, customerRefs, offers, ratings, logos] = await Promise.all([
+    baseId ? supplierAccounts(s.user.id, baseId) : { accounts: [], usedBy: [] },
+    listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id }),
+    canManage && coversAllEstablishments(s.ctx),
+    canManage ? listSupplierFamilies(s.ctx) : [],
+    supplierCustomerRefs(s.ctx, id),
+    listOffers(s.ctx, { supplierId: id }),
+    supplierRatings(s.ctx, ests, todayParis(), { supplierIds: [id] }),
+    suppliersWithLogo(s.ctx),
+  ]);
+  const canChangeShared = canManage && coversAll;
+  const rating = ratings.get(id);
+  const logo = logos.get(id) ?? null;
   const total = Money.sum(
     invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))),
   );
-  const offerTable = (rows: typeof offers) => (
-    <div className="overflow-x-auto">
-      <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
-        <thead>
-          <tr>
-            <th>Produit</th>
-            <th>Référence</th>
-            <th className="text-right">Prix HT</th>
-            <th className="text-right">Contenu</th>
-            <th className="text-right">Prix normalisé</th>
-            <th>Date</th>
-            {canChangeShared && <th className="sr-only">Actions</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ offer, itemName, itemUnit }) => {
-            const base = comparisonBase(itemUnit);
-            const n = normalizedOfferPrice(offer, base);
-            return (
-              <tr key={offer.id}>
-                <td>
-                  <Link href={`/achats/prix/${offer.itemId}`} className="max-md:font-medium hover:text-accent">
-                    {itemName}
-                  </Link>
-                </td>
-                <td className="text-xs" data-label="Référence">
-                  {offer.supplierRef ?? "—"}
-                </td>
-                <td className="num text-right whitespace-nowrap" data-label="Prix HT">
-                  {formatUnitPrice(offer.priceHt)}
-                </td>
-                <td className="num text-right whitespace-nowrap" data-label="Contenu">
-                  {unitCount(offer.contentQuantity, offer.contentUnit)}
-                </td>
-                <td className="num text-right" data-label="Prix normalisé">
-                  {n.value ? (
-                    `${formatUnitPrice(n.value)} ${base.label}`
-                  ) : (
-                    <span className="text-xs text-warning">Donnée manquante ({n.reason})</span>
-                  )}
-                </td>
-                <td className="num text-xs" data-label="Date">
-                  {offer.priceDate ? day(offer.priceDate) : "—"}
-                </td>
-                {canChangeShared && (
-                  <td className="text-right" data-supplier-product-delete>
-                    <ActionForm
-                      action={deleteProductAction}
-                      submit="Supprimer"
-                      hidden={{ itemId: offer.itemId }}
-                      buttonClass="text-xs font-medium text-danger hover:underline"
-                      confirm={`Supprimer le produit « ${itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
-                      className="space-y-0"
-                    />
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+  const invoiceRows: InvoiceRow[] = invoices.map(({ inv, establishmentName }) => {
+    const credit = inv.kind === "credit_note";
+    const amount = (v: string) => formatEUR(credit ? Money.of(v).negate() : Money.of(v));
+    return {
+      id: inv.id,
+      number: inv.invoiceNumber,
+      credit,
+      place: establishmentName,
+      date: day(inv.invoiceDate),
+      ht: amount(inv.totalHt),
+      ttc: amount(inv.totalTtc),
+    };
+  });
+  const offerRows: OfferRow[] = offers.map(({ offer, itemName, itemUnit }) => {
+    const base = comparisonBase(itemUnit);
+    const n = normalizedOfferPrice(offer, base);
+    return {
+      id: offer.id,
+      itemId: offer.itemId,
+      name: itemName,
+      ref: offer.supplierRef ?? "—",
+      price: formatUnitPrice(offer.priceHt),
+      content: unitCount(offer.contentQuantity, offer.contentUnit),
+      normalized: n.value ? `${formatUnitPrice(n.value)} ${base.label}` : null,
+      missing: n.value ? null : n.reason,
+      date: offer.priceDate ? day(offer.priceDate) : "—",
+    };
+  });
   return (
     <>
       <PageHeader
@@ -232,50 +203,7 @@ export default async function SupplierPage({
               Sa première facture s&apos;affichera ici, avec ses avoirs.
             </EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
-                <thead>
-                  <tr>
-                    <th>N°</th>
-                    <th>Date</th>
-                    <th className="text-right">HT</th>
-                    <th className="text-right">TTC</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map(({ inv, establishmentName }) => (
-                    <tr key={inv.id}>
-                      <td className="font-medium">
-                        {central ? (
-                          <Link href={`/achats/factures/${inv.id}`} className="hover:text-accent">
-                            {inv.invoiceNumber}
-                          </Link>
-                        ) : (
-                          inv.invoiceNumber
-                        )}
-                        {inv.kind === "credit_note" && (
-                          <Badge tone="warning" className="ml-2">
-                            Avoir
-                          </Badge>
-                        )}
-                        <span className="block text-xs font-normal text-muted">{establishmentName}</span>
-                      </td>
-                      <td className="num" data-label="Date">
-                        {day(inv.invoiceDate)}
-                      </td>
-                      <td className="num text-right" data-label="HT">
-                        {formatEUR(inv.kind === "credit_note" ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}
-                      </td>
-                      <td className="num text-right text-muted" data-label="TTC">
-                        {formatEUR(
-                          inv.kind === "credit_note" ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc),
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <InvoiceTable rows={invoiceRows} first={INVOICES_SHOWN} linked={central} />
           )}
         </Card>
         <Card className="xl:col-span-2" data-supplier-customer-refs>
@@ -375,17 +303,7 @@ export default async function SupplierPage({
             </EmptyState>
           ) : (
             <>
-              {offerTable(offers.slice(0, OFFERS_SHOWN))}
-              {offers.length > OFFERS_SHOWN && (
-                // Audit Achats 23/12 : 125 produits = 14 000 px au téléphone. Les 20 premiers restent visibles, la suite
-                // se déplie ici (rien n'est retiré) ou s'ouvre dans Mercuriales, filtrée sur ce fournisseur.
-                <details className="mt-3" data-supplier-offers-more>
-                  <summary className="cursor-pointer py-2 text-sm font-semibold text-accent">
-                    Afficher les {offers.length - OFFERS_SHOWN} autres produits
-                  </summary>
-                  {offerTable(offers.slice(OFFERS_SHOWN))}
-                </details>
-              )}
+              <OfferTable rows={offerRows} first={OFFERS_SHOWN} canDelete={canChangeShared} />
               {offers.length > OFFERS_SHOWN && (
                 <Link
                   href={`/achats/mercuriales?fournisseur=${sup.id}`}
