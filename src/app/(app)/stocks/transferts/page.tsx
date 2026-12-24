@@ -39,7 +39,7 @@ export default async function TransfersPage({
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title="Transferts entre établissements"
-        description="Marchandise envoyée d'un établissement à un autre : elle sort du stock de l'un et entre dans celui de l'autre, valorisée au coût de sortie selon la méthode de l'organisation. Un transfert n'est ni un achat ni une perte : la somme sur l'organisation est nulle."
+        description="Ce qu'un restaurant envoie à un autre. Le produit sort d'un stock et entre dans l'autre, au même coût. Ce n'est ni un achat ni une perte."
         actions={
           <div className="flex flex-wrap items-end gap-3">
             <ScopeFilter

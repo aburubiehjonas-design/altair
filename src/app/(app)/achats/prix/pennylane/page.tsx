@@ -70,7 +70,7 @@ export default async function PennylanePricesPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Prix depuis Pennylane"
-        description="Chaque ligne des factures fournisseurs lues dans Pennylane donne le prix de l'article correspondant, ramené à son unité de stock. Le coût des fiches techniques suit donc chaque nouvelle facture, sans saisie. Une ligne douteuse est à confirmer une seule fois : la correspondance sert ensuite pour toutes les factures de ce fournisseur."
+        description="ALTAIR lit les prix dans vos factures Pennylane et met à jour chaque produit. Le coût de vos plats suit donc tout seul. Une ligne douteuse ? Confirmez-la une fois : ALTAIR s'en souvient pour les prochaines factures de ce fournisseur."
         actions={
           <Link href="/achats/prix" className="text-sm text-muted hover:text-fg">
             ← Historique des prix

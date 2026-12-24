@@ -51,7 +51,7 @@ export default async function PennylaneCategoriesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Catégories Pennylane"
-        description="Les factures et opérations lues dans Pennylane arrivent avec leurs catégories (Food, Beverage, Loyers, Énergie…). ALTAIR les range tout seul dans ses postes (achats alimentaires, boissons, loyer, énergie…) pour le résultat et le bénéfice. Vous ne changez une correspondance qu'en secours. Rien n'est jamais modifié dans Pennylane."
+        description="Dans Pennylane, chaque facture a une catégorie. ALTAIR la range tout seul au bon endroit : achats alimentaires, boissons, loyer, énergie… Changez un choix seulement s'il est faux. Rien n'est jamais modifié dans Pennylane."
       />
       {!o.connected ? (
         <EmptyState
@@ -258,7 +258,7 @@ export default async function PennylaneCategoriesPage({
 
           {(review.toConfirm.length > 0 || review.decided.length > 0) && (
             <Card className="mt-6" data-section="pennylane-to-confirm">
-              <CardTitle hint="Factures Pennylane qui ressemblent à une facture d'achat saisie dans ALTAIR sans correspondre exactement. Non comptées tant que ce n'est pas tranché, pour ne jamais compter deux fois la marchandise.">
+              <CardTitle hint="Ces factures Pennylane ressemblent à une facture déjà saisie dans ALTAIR, sans être identiques. Elles ne comptent pas tant que vous n'avez pas choisi, pour ne jamais compter deux fois.">
                 Factures à confirmer ({review.toConfirm.length})
               </CardTitle>
               {review.toConfirm.length === 0 ? (
