@@ -108,6 +108,17 @@ describe("Application salarié « Mon planning » : accès créé par le respons
     const eva = await ctxOf(ids.eva!);
     expect((await myPlanningWeek(eva, MON)).published).toBe(false);
     await setWeekPublished(A.ctx, est, MON, true);
+    // Jours fériés de la semaine, selon le département du restaurant (26 décembre en Alsace-Moselle seulement).
+    expect((await myPlanningWeek(eva, "2026-12-31")).holidays).toEqual({ "2027-01-01": "Jour de l'an" });
+    expect((await myPlanningWeek(eva, "2026-12-23")).holidays).toEqual({ "2026-12-25": "Noël" });
+    const E = schema.establishments;
+    const [home] = await db.select().from(E).where(eq(E.id, est));
+    await db.update(E).set({ postalCode: "67000" }).where(eq(E.id, est));
+    expect((await myPlanningWeek(eva, "2026-12-23")).holidays).toEqual({
+      "2026-12-25": "Noël",
+      "2026-12-26": "Saint-Étienne",
+    });
+    await db.update(E).set({ postalCode: home!.postalCode }).where(eq(E.id, est));
     const w = await myPlanningWeek(eva, MON);
     expect(w.published).toBe(true);
     expect(w.shifts.map((s) => `${s.startTime}-${s.endTime}`)).toEqual(["10:00-15:00"]);

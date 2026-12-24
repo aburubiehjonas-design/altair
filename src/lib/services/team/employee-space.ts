@@ -53,7 +53,7 @@ import {
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { departmentOf } from "@/lib/forecast/calendar";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
 
@@ -301,6 +301,23 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
     }));
 }
 
+/** Jours fériés de la semaine dans le restaurant du salarié (Vendredi saint et 26 décembre en Alsace-Moselle seulement). */
+async function weekHolidays(establishmentId: string, days: string[], dbx: DB): Promise<Record<string, string>> {
+  // Le code postal n'est lu que si la semaine peut contenir un jour férié (Alsace-Moselle : la liste la plus large).
+  if (!days.some((d) => publicHolidayOn(d, "67"))) return {};
+  const [est] = await dbx
+    .select({ postalCode: schema.establishments.postalCode })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, establishmentId));
+  const department = departmentOf(est?.postalCode);
+  return Object.fromEntries(
+    days.flatMap((d) => {
+      const label = publicHolidayOn(d, department);
+      return label ? [[d, label]] : [];
+    }),
+  );
+}
+
 /**
  * Application « Mon planning » (v0.235) : seulement les shifts, absences et notes du jour du salarié lui-même,
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
@@ -337,6 +354,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     firstName: w.me.firstName,
     monday: w.monday,
     days: w.days,
+    holidays: await weekHolidays(w.me.establishmentId, w.days, dbx),
     published: w.published || away.length > 0,
     // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
     ownPublished: w.published,
