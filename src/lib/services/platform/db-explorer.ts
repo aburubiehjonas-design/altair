@@ -406,7 +406,9 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
     const channels = await rows<{ source: string | null; n: number; orgs: number }>(
       tx,
       sql`
-      SELECT source, count(*)::int AS n, count(DISTINCT organization_id)::int AS orgs FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
+      SELECT source, sum(c)::int AS n, count(organization_id)::int AS orgs
+      FROM (SELECT source, organization_id, count(*) AS c FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
+        GROUP BY source, organization_id) x
       GROUP BY source ORDER BY n DESC`,
     );
     const tablets = await rows<{ n: number }>(

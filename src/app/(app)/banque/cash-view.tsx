@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { RefreshCw, Upload } from "lucide-react";
@@ -69,7 +70,7 @@ export async function CashView({
               className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm lg:h-10"
             >
               <RefreshCw className="h-4 w-4" aria-hidden />
-              {p.connected ? "Synchroniser Pennylane" : "Connecter Pennylane"}
+              {p.connected ? "Relire Pennylane" : "Connecter Pennylane"}
             </Link>
             {!p.connected && manage && (
               <Link
@@ -343,7 +344,7 @@ export async function CashView({
           ) : (
             <p className="text-sm text-muted">
               {p.connected
-                ? "Aucune transaction lue (droit « Transactions » manquant sur le jeton ?)."
+                ? "Aucune transaction lue (droit « Transactions » manquant sur la clé Pennylane ?)."
                 : "Connectez Pennylane pour lire les transactions."}
             </p>
           )}
@@ -359,14 +360,14 @@ export async function CashView({
             <ActionForm action={cashSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
               <div>
                 <Label htmlFor="c-reg">Déclaration de TVA</Label>
-                <select id="c-reg" name="vatRegime" defaultValue={p.settings.vatRegime ?? ""} className={sel}>
+                <KeptSelect id="c-reg" name="vatRegime" defaultValue={p.settings.vatRegime ?? ""} className={sel}>
                   <option value="">Non renseignée</option>
                   {VAT_REGIMES.map((r) => (
                     <option key={r.code} value={r.code}>
                       {r.label}
                     </option>
                   ))}
-                </select>
+                </KeptSelect>
               </div>
               <div>
                 <Label htmlFor="c-day">Jour de paiement de la TVA (mois suivant la période)</Label>

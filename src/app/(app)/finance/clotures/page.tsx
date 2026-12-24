@@ -101,7 +101,10 @@ export default async function PeriodClosesPage({
           Mois clôturés ({o.closed.length})
         </CardTitle>
         {o.closed.length === 0 ? (
-          <EmptyState title="Aucun mois clôturé pour l'instant." />
+          <EmptyState title="Aucun mois clôturé pour l'instant.">
+            Quand un mois est terminé et complet, clôturez-le dans « Mois à clôturer », plus bas : ses chiffres ne
+            bougent plus.
+          </EmptyState>
         ) : (
           <div className="space-y-4">
             {o.closed.map((c) => (

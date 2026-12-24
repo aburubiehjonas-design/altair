@@ -99,7 +99,7 @@ export default async function ReputationPage({
         actions={
           inApp ? undefined : (
             <Link
-              href="/reputation/reponses"
+              href={`/reputation/reponses${scope.selection === "all" ? "" : `?e=${scope.selection}`}`}
               className="inline-flex h-11 items-center lg:h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
               data-reply-rules-link
             >
@@ -214,7 +214,7 @@ export default async function ReputationPage({
             <Card className="p-0! sm:p-0!">
               <ul id="avis" className="scroll-mt-20 divide-y divide-border">
                 {rows.map((r) => (
-                  <li key={r.id}>
+                  <li key={r.id} id={`avis-${r.id}`} className="scroll-mt-20">
                     <Link
                       href={`/reputation/${r.id}`}
                       className="block px-4 py-3 hover:bg-surface-2/50"

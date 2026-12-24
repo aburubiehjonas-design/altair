@@ -232,6 +232,7 @@ export const TOOLS: ToolDef[] = [
         type: "select",
         choices: [
           { value: "bas-centre", label: "En bas, au centre" },
+          { value: "bas-gauche", label: "En bas, à gauche" },
           { value: "bas-droite", label: "En bas, à droite" },
           { value: "haut-droite", label: "En haut, à droite" },
         ],
@@ -248,6 +249,8 @@ export const TOOLS: ToolDef[] = [
         ],
         default: "n/t",
       },
+      { key: "premier", label: "Premier numéro", type: "number", min: 1, max: 9999, default: 1 },
+      { key: "pages", label: "Pages à numéroter (toutes si vide)", type: "pages" },
     ],
     keywords: "numéros pagination pied de page",
   },
@@ -261,6 +264,7 @@ export const TOOLS: ToolDef[] = [
     options: [
       { key: "texte", label: "Texte", type: "text", placeholder: "COPIE", default: "COPIE", max: 60 },
       { key: "opacite", label: "Opacité", type: "number", min: 5, max: 60, default: 15, unit: "%" },
+      { key: "pages", label: "Pages (toutes si vide)", type: "pages" },
     ],
     keywords: "tampon marque copie confidentiel watermark",
   },

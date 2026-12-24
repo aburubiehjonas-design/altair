@@ -1,5 +1,6 @@
 import { withoutTime } from "@/lib/notifications/group";
 import { pluriel } from "@/lib/format/pluriel";
+import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { createHash } from "node:crypto";
 
 /**
@@ -84,6 +85,51 @@ const NIGHT_OK = new Set([
   "test",
 ]);
 
+/** Réglage « Pendant mes congés, seulement les urgences ». */
+export const LEAVE_PREF = "conges";
+/** Sujets du travail de l'équipe, qu'un collègue présent peut traiter. Ce qui concerne la personne elle-même arrive toujours. */
+const TEAM_WORK = new Set([
+  "hygiene",
+  "maintenance",
+  "securite_restaurant",
+  "commandes",
+  "achats",
+  "reservations",
+  "avis",
+  "publications",
+  "presence",
+  "papiers",
+  "courrier",
+  "connexions",
+  "automatisations",
+  "validations",
+]);
+/** Absences où la personne n'est pas joignable pour le travail (ni repos de la semaine, ni formation, ni visite médicale). */
+export const ON_LEAVE: readonly (typeof ABSENCE_KIND_CODES)[number][] = [
+  "conge_paye",
+  "maladie",
+  "evenement_familial",
+  "sans_solde",
+  "recuperation",
+  "accident_trajet",
+  "accident_travail",
+  "conge_parental",
+  "conge_maternite",
+  "conge_paternite",
+  "conge_naissance",
+  "conge_naissance_supp",
+  "conge_adoption",
+  "enfant_malade",
+  "presence_parentale",
+  "proche_aidant",
+  "maladie_pro",
+  "recup_ferie",
+  "recup_bande",
+  "repos_comp_nuit",
+];
+/** Peut rester dans la cloche d'une personne en congé : travail de l'équipe, et rien d'urgent. */
+export const waitsForReturn = (category: string, kind: string) => TEAM_WORK.has(category) && !NIGHT_OK.has(kind);
+
 /** Au-delà, les notifications gardées la nuit arrivent en une seule au matin : dix sonneries à 7 h ne sont plus lues. */
 export const NIGHT_SUMMARY_OVER = 3;
 
@@ -96,6 +142,27 @@ export function nightSummary(list: readonly { title: string; href: string | null
     title: `${list.length} notifications de la nuit`,
     body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`.slice(0, 500),
     href: href && list.every((x) => x.href === href) ? href : "/notifications",
+  };
+}
+
+/** E-mail du matin : tous les sujets de la nuit, un seul bouton. */
+export function nightMail(v: {
+  name: string | null;
+  organization: string;
+  appUrl: string;
+  list: readonly { title: string; body: string | null; href: string | null }[];
+}) {
+  const s = nightSummary(v.list);
+  const lines = [...new Set(v.list.map((x) => (x.body ? `${x.title}\n${x.body}` : x.title)))];
+  return {
+    subject: s.title,
+    text: [
+      `${`Bonjour ${v.name?.trim().split(/\s+/)[0] ?? ""}`.trim()},`,
+      `Voici ce qui vous attend depuis cette nuit, chez ${v.organization} :`,
+      ...lines.map((l) => `• ${l}`),
+      `${v.appUrl}${s.href}`,
+      `—\nChoisir les e-mails que je reçois : ${v.appUrl}/notifications/preferences`,
+    ].join("\n\n"),
   };
 }
 

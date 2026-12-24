@@ -23,6 +23,8 @@ import {
   archiveDeviceAction,
   cancelAccidentAction,
   cancelEntryAction,
+  restoreAccidentAction,
+  restoreEntryAction,
   updateDeviceAction,
 } from "./actions";
 
@@ -77,6 +79,19 @@ function Cancel({ id, action }: { id: string; action: typeof cancelEntryAction }
   );
 }
 
+/** Ligne annulée par erreur : la remettre évite de tout ressaisir. */
+function Restore({ id, action }: { id: string; action: typeof restoreEntryAction }) {
+  return (
+    <ActionForm
+      action={action}
+      hidden={{ id }}
+      submit="Remettre au registre"
+      buttonClass={small}
+      confirm="Remettre cette ligne au registre ? Elle comptera de nouveau dans le suivi."
+    />
+  );
+}
+
 function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie"; est: string; today: string }) {
   const drill = kind === "exercice_incendie";
   const k = drill ? "ex" : "co";
@@ -90,7 +105,8 @@ function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
-          <Select id={`${k}-topic`} name="topic" required>
+          <Select id={`${k}-topic`} name="topic" required defaultValue={drill ? undefined : ""}>
+            {!drill && <option value="">Choisir…</option>}
             {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
               <option key={t.code} value={t.code}>
                 {t.label}
@@ -280,7 +296,7 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
 
 function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number] }) {
   return (
-    <li className={`py-2.5 text-sm ${a.cancelledAt ? "opacity-60" : ""}`} data-accident={a.recordNo}>
+    <li className={`py-2.5 text-sm ${a.cancelledAt ? "text-muted" : ""}`} data-accident={a.recordNo}>
       <p className="break-words font-medium">
         N° {a.recordNo} · {a.personName}{" "}
         <span className="font-normal text-muted">
@@ -294,7 +310,12 @@ function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number
         {a.witness && ` · Témoin : ${a.witness}`}
       </p>
       {a.cancelledAt ? (
-        <p className="text-xs text-muted">Annulé : {a.cancelReason}</p>
+        <>
+          <p className="mb-1 text-xs text-muted">
+            Annulé le {fr(todayParis(a.cancelledAt))} : {a.cancelReason}
+          </p>
+          <Restore id={a.id} action={restoreAccidentAction} />
+        </>
       ) : (
         <Cancel id={a.id} action={cancelAccidentAction} />
       )}
@@ -481,7 +502,7 @@ export default async function SafetyPage({
               rows={r.entries.slice(0, 100).map((e) => (
                 <li
                   key={e.id}
-                  className={`flex flex-col gap-1 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between ${e.cancelledAt ? "opacity-60" : ""}`}
+                  className={`flex flex-col gap-1 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between ${e.cancelledAt ? "text-muted" : ""}`}
                   data-entry={e.topic}
                 >
                   <div className="min-w-0">
@@ -495,7 +516,7 @@ export default async function SafetyPage({
                         e.durationMinutes && `${e.durationMinutes} min`,
                         e.observations,
                         e.source === "document" ? "rapport dans Documents" : `noté par ${e.by}`,
-                        e.cancelledAt && `annulé : ${e.cancelReason}`,
+                        e.cancelledAt && `annulé le ${fr(todayParis(e.cancelledAt))} : ${e.cancelReason}`,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -519,7 +540,12 @@ export default async function SafetyPage({
                         {resultLabel(e.result)}
                       </Badge>
                     )}
-                    {manage && !e.cancelledAt && <Cancel id={e.id} action={cancelEntryAction} />}
+                    {manage &&
+                      (e.cancelledAt ? (
+                        <Restore id={e.id} action={restoreEntryAction} />
+                      ) : (
+                        <Cancel id={e.id} action={cancelEntryAction} />
+                      ))}
                   </div>
                 </li>
               ))}

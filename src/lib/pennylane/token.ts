@@ -3,7 +3,7 @@ import { PennylaneError } from "./client";
 
 /** Jeton enregistré mais indéchiffrable (sauvegarde restaurée avec une autre clé de chiffrement, valeur abîmée). */
 export const UNREADABLE_TOKEN =
-  "Jeton Pennylane enregistré illisible par ALTAIR. Créez-en un nouveau dans Pennylane, puis reliez-le de nouveau.";
+  "Clé Pennylane enregistrée illisible par ALTAIR. Créez-en une nouvelle dans Pennylane, puis reliez-la de nouveau.";
 
 /**
  * Jeton Pennylane déchiffré. Une clé illisible est une erreur Pennylane expliquée à l'écran (C19-088), jamais une page en

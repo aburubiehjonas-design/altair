@@ -17,6 +17,9 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Planning",
     needs: ["team.view", "team.manage"],
     words: [
+      "repos obligatoire",
+      "mineur qui travaille",
+      "qui travaille noël",
       "horaires d'un serveur",
       "horaires d'un salarié",
       "échanger deux services",
@@ -94,6 +97,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Nouveau salarié",
     needs: ["team.manage"],
     words: [
+      "carte vitale",
+      "numéro de sécu",
       "salarié revient",
       "ancien salarié revient",
       "reprendre un salarié",
@@ -306,6 +311,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Planning",
     needs: ["team.view", "team.manage"],
     words: [
+      "vacances d'été",
       "enceinte",
       "grossesse",
       "maternité",
@@ -388,6 +394,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Émargement",
     needs: ["clock.manage"],
     words: [
+      "pause oubliée",
+      "pointer à la place de quelqu'un",
       "combien d'heures a fait",
       "heures a fait",
       "heures d'un salarié",
@@ -420,6 +428,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Fin de mois",
     needs: ["team.view", "team.manage", "clock.manage", "team.sensitive"],
     words: [
+      "jours fériés payés",
       "payer les salaires",
       "salaire du mois",
       "heures de nuit",
@@ -755,6 +764,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Équipe",
     needs: ["team.view", "team.manage"],
     words: [
+      "retrouver un salarié supprimé",
       "salarié qui revient",
       "réembaucher",
       "réintégrer",
@@ -763,5 +773,30 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "retour d'un salarié",
       "sorti par erreur",
     ],
+  },
+  {
+    slug: "suivre-la-bande-dheures",
+    area: "rh",
+    title: "Suivre les heures en plus et en moins",
+    steps: [
+      "Lisez le solde de chaque salarié : au-dessus de zéro, il a trop travaillé.",
+      "Une erreur ? Touchez « Corriger », notez les heures et le motif, puis « Enregistrer ».",
+      "En fin d'année, reportez le solde ou gardez-le en repos.",
+    ],
+    tip: "À utiliser seulement si un accord le permet : demandez à votre comptable.",
+    href: "/rh/bande-heures",
+    open: "Bande d'heures",
+    needs: ["team.view", "team.manage"],
+    words: [
+      "bande d'heures",
+      "compteur d'heures",
+      "solde d'heures",
+      "heures à récupérer",
+      "récupération",
+      "lissage",
+      "annualisation",
+      "modulation",
+    ],
+    pages: ["/planning/bande-heures"],
   },
 ];

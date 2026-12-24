@@ -44,7 +44,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Recherche",
     needs: ["dashboard.view"],
     words: ["notice", "mode d'emploi", "je suis perdu", "chercher", "loupe", "menu", "perdu", "où est"],
-    pages: ["/", "/modules"],
+    pages: ["/administration/modules", "/", "/modules"],
   },
   {
     slug: "inviter-un-collegue",
@@ -142,6 +142,28 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "sécurité",
       "oublié",
       "compte",
+    ],
+  },
+  {
+    slug: "changer-son-e-mail-de-connexion",
+    area: "reglages",
+    title: "Changer l'e-mail de son compte",
+    steps: [
+      "Ouvrez « E-mail et nom d'utilisateur ».",
+      "Tapez la nouvelle adresse, puis votre mot de passe actuel.",
+      "Touchez « Enregistrer l'identifiant ».",
+    ],
+    tip: "Le nom d'utilisateur est facultatif : il remplace l'e-mail quand vous vous connectez.",
+    href: "/profil",
+    open: "Mon compte",
+    needs: [],
+    words: [
+      "e-mail de connexion",
+      "changer mon mail",
+      "nouvelle adresse mail",
+      "changer d'e-mail",
+      "nom d'utilisateur",
+      "identifiant",
     ],
   },
   {
@@ -261,7 +283,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/appareils",
     open: "Tablettes HACCP",
     needs: ["haccp.manage"],
-    words: ["tablette", "ipad", "téléphone", "code", "appairage", "appareil", "application"],
+    words: ["tablette déconnectée", "tablette", "ipad", "téléphone", "code", "appairage", "appareil", "application"],
     pages: ["/haccp/parametres", "/tablettes", "/aide/applications"],
   },
   {
@@ -292,6 +314,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Les applications",
     needs: [],
     words: [
+      "changer de téléphone",
+      "changé de téléphone",
       "installer sur iPad",
       "installer sur iPhone",
       "installer ALTAIR",
@@ -365,6 +389,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Journal des actions",
     needs: ["audit.view"],
     words: [
+      "un serveur vole",
+      "vol",
       "qui a supprimé",
       "qui a modifié",
       "qui a changé",
@@ -423,6 +449,11 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Écrire à ALTAIR",
     needs: [],
     words: [
+      "bouton gris",
+      "page blanche",
+      "ça rame",
+      "lent",
+      "bug",
       "erreur technique",
       "message d'erreur",
       "message rouge",
@@ -432,6 +463,21 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "réessayez dans un instant",
       "rechargez la page",
     ],
+  },
+  {
+    slug: "garder-une-fiche-plus-longtemps",
+    area: "reglages",
+    title: "Garder une fiche avant son effacement",
+    steps: [
+      "Ouvrez la règle : elle dit combien de temps chaque donnée est gardée.",
+      "Touchez « Garder une fiche », choisissez-la et notez le motif.",
+      "Touchez « Garder cette fiche ». « Ne plus la garder » annule ce choix.",
+    ],
+    tip: "ALTAIR vous prévient avant d'effacer une fiche.",
+    href: "/administration/donnees/conservation",
+    open: "Durées de conservation",
+    needs: ["privacy.view", "privacy.manage"],
+    words: ["durée de conservation", "conserver les documents", "effacement automatique", "RGPD", "litige"],
   },
 ];
 

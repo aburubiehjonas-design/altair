@@ -28,11 +28,23 @@ export type AdminJournalLine = {
   detail: string | null;
 };
 
-const startsWith = (prefixes: readonly string[]) =>
-  sql`(${sql.join(
-    prefixes.map((p) => sql`starts_with(${schema.auditLog.action}, ${`platform.${p}`})`),
-    sql` OR `,
-  )})`;
+const isOneOf = (action: string, prefixes: readonly string[]) =>
+  prefixes.some((p) => action.startsWith(`platform.${p}`));
+
+/**
+ * Les noms de gestes présents au journal, lus en sautant d'un nom au suivant dans l'index (quelques millisecondes). Chercher
+ * « commence par platform. » relisait tout le journal, deux fois par page (C12-043).
+ */
+async function actionNames(dbx: DB): Promise<string[]> {
+  const r = await dbx.execute<{ action: string }>(sql`
+    WITH RECURSIVE names AS (
+      (SELECT action FROM audit_log ORDER BY action LIMIT 1)
+      UNION ALL
+      SELECT (SELECT l.action FROM audit_log l WHERE l.action > names.action ORDER BY l.action LIMIT 1)
+      FROM names WHERE names.action IS NOT NULL
+    ) SELECT action FROM names WHERE action IS NOT NULL`);
+  return r.rows.map((x) => x.action);
+}
 
 /** Mêmes gestes faits par un restaurant dans son propre compte : l'adresse d'un établissement n'est pas un geste d'ALTAIR. */
 const others = (actions: readonly string[]) =>
@@ -55,16 +67,22 @@ export async function adminJournal(
     const kind = input.kind ?? "actions";
     // Ouvrir une page de la base de données s'écrit aussi au journal : rangé à part, pour ne pas noyer les vrais gestes.
     const autres = kind === "actions" ? Object.values(ADMIN_JOURNAL_OTHERS).flat() : ADMIN_JOURNAL_OTHERS[kind];
-    const famille =
-      kind === "actions"
-        ? sql`(starts_with(${l.action}, 'platform.') AND NOT ${startsWith(ADMIN_JOURNAL_PREFIXES.consultations)})`
-        : startsWith(ADMIN_JOURNAL_PREFIXES[kind]);
+    const famille = inArray(
+      l.action,
+      (await actionNames(dbx)).filter((a) =>
+        kind === "actions"
+          ? a.startsWith("platform.") && !isOneOf(a, ADMIN_JOURNAL_PREFIXES.consultations)
+          : isOneOf(a, ADMIN_JOURNAL_PREFIXES[kind]),
+      ),
+    );
     conds.push(autres ? or(famille, others(autres))! : famille);
     const q = (input.q ?? "").trim().slice(0, 100);
     if (q) {
       const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+      // Groupe : cherché sous son nom actuel, et sous le nom écrit au journal (groupe renommé ou supprimé depuis, C14-070).
+      const group = sql`(${l.entityType} = 'establishment_group' AND (${contient(sql`coalesce(${l.after}->>'name', '')`, like)} OR ${contient(sql`coalesce(${l.before}->>'name', '')`, like)} OR EXISTS (SELECT 1 FROM ${schema.establishmentGroups} g WHERE g.id::text = ${l.entityId} AND ${contient(sql`g.name`, like)})))`;
       conds.push(
-        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)})`,
+        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)} OR ${group})`,
       );
     }
     const where = and(...conds);
@@ -112,7 +130,16 @@ export async function adminJournal(
       : [];
     const groupName = (r: { action: string; entityId: string | null }) => {
       const name = groups.find((x) => x.id === r.entityId)?.name;
-      return name ? `Groupe ${name}` : null;
+      if (!name) return null;
+      return /^groupe\b/i.test(name) ? name : `Groupe ${name}`;
+    };
+    // « E-mail envoyé » ou un motif ne disent pas de quel groupe il s'agit : son nom passe devant.
+    const detailOf = (r: (typeof rows)[number]) => {
+      const detail = adminJournalDetail(r),
+        group = groupName(r);
+      if (!detail || !group) return detail ?? group;
+      const named = ["platform.group_create", "platform.group_rename", "platform.group_delete"].includes(r.action);
+      return named ? detail : `${group} · ${detail}`;
     };
     return {
       lines: rows.map((r) => ({
@@ -121,7 +148,7 @@ export async function adminJournal(
         label: describeAction(r.action).label,
         admin: r.admin ?? "Automatique",
         client: r.orgId ? { id: r.orgId, name: r.orgName ?? "Client", deleted: !!r.orgDeletedAt } : null,
-        detail: adminJournalDetail(r) ?? groupName(r),
+        detail: detailOf(r),
       })),
       total,
       page,

@@ -890,8 +890,14 @@ export async function planPdf(
   d.text("Les phrases qui vendent", M, 108, { size: 17, font: d.bold });
   phrases.forEach((s, i) => {
     d.text(s.title, M, 142 + i * 68, { size: 13, color: MUTED, max: 460 });
-    d.para(`« ${s.phrase} »`, M, 163 + i * 68, 460, { size: 16, font: d.ital, color: hex("#0c3974") });
+    // Deux lignes au plus : une troisième toucherait le titre de l'étape suivante.
+    const said = `« ${s.phrase} »`;
+    let size = 16;
+    while (size > 10 && wrap(d.clean(said), d.ital, size, 460).length > 2) size -= 0.5;
+    d.para(said, M, 163 + i * 68, 460, { size, font: d.ital, color: hex("#0c3974") });
   });
+  if (!phrases.length)
+    d.para("Donnée manquante : aucune étape de vente n'a de phrase à dire.", M, 142, 460, { size: 13, color: MUTED });
   d.box(540, 92, W - M - 540, 392, NAVY);
   d.text("Le plan d'action", 566, 130, { size: 17, font: d.bold, color: WHITE });
   [...actionPlan(guide.quizDays), "Objectif du jour annoncé à l'équipe"].forEach((t, i) => {

@@ -470,6 +470,7 @@ const EXACT: Record<string, string> = {
   "file.generated_download": "Fichier généré téléchargé",
   "file.upload": "Fichier déposé",
   "file.self_upload": "Fichier déposé par le salarié",
+  "file.self_withdraw": "Fichier retiré par le salarié",
   "file.delete": "Fichier supprimé",
   "retention.apply": "Durées de conservation appliquées",
   "retention.hold": "Conservation prolongée",
@@ -631,6 +632,7 @@ const EXACT: Record<string, string> = {
   "safety_device.archive": "Moyen de secours retiré",
   "accident.add": "Accident bénin noté",
   "accident.cancel": "Accident bénin annulé",
+  "accident.restore": "Accident bénin remis au registre",
   "accident.export": "Registre des accidents bénins imprimé",
   "rh.inspection_dossier": "Dossier pour l'inspection du travail",
 };

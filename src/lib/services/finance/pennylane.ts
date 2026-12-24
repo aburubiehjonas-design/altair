@@ -645,7 +645,7 @@ export async function savePennylaneToken(
   assertPermission(ctx, "connect.manage");
   const token = rawToken.trim();
   if (!/^[\w.~+/=-]{20,500}$/.test(token))
-    throw new PennylaneError("Jeton Pennylane invalide : copiez-le en entier, sans espace.");
+    throw new PennylaneError("Clé Pennylane invalide : copiez-la en entier, sans espace.");
   if (!encryptionAvailable())
     throw new PennylaneError(
       "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
@@ -662,7 +662,7 @@ export async function savePennylaneToken(
     }
     if (me.companyId && me.companyId !== old.companyId)
       throw new PennylaneError(
-        `Ce jeton est celui de « ${me.companyName ?? "une autre société"} », alors que cet établissement est relié à « ${old.companyName ?? "une autre société"} ». Rien n'a été changé. Pour changer de société, déconnectez d'abord Pennylane, puis collez ce jeton.`,
+        `Cette clé est celle de « ${me.companyName ?? "une autre société"} », alors que cet établissement est relié à « ${old.companyName ?? "une autre société"} ». Rien n'a été changé. Pour changer de société, déconnectez d'abord Pennylane, puis collez ce jeton.`,
       );
   }
   const values = {
@@ -735,7 +735,7 @@ export async function testPennylane(
 ): Promise<{ ok: boolean; error: string | null; companyName: string | null }> {
   assertPermission(ctx, "connect.manage");
   const c = await connection(ctx, establishmentId, dbx);
-  if (!c?.secretEnc) throw new PennylaneError("Aucun jeton Pennylane enregistré.");
+  if (!c?.secretEnc) throw new PennylaneError("Aucune clé Pennylane enregistrée.");
   try {
     const me = parseMe(await pennylaneGet(openPennylaneToken(c.secretEnc), "/me", {}, fetcher));
     // Audit Finance FI-09 (v0.599) : une société Pennylane ne se relie qu'à un établissement, sinon ses factures, ses

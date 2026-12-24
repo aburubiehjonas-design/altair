@@ -169,16 +169,20 @@ export function suggestKeywords(city: string | null, cuisines: readonly string[]
   return [...out].slice(0, 15);
 }
 
-/** Description proposée à partir des données de la fiche (à relire et personnaliser). */
+/**
+ * Description proposée à partir des seules données de la fiche (à relire et personnaliser) : jamais « fait maison »,
+ * « produits frais », téléphone ou privatisation si la fiche ne le dit pas.
+ */
 export function draftDescription(
   i: Pick<SeoInput, "name" | "city" | "cuisines" | "priceRange" | "bookingUrl">,
 ): string {
-  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : "cuisine maison";
+  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : null;
   const where = i.city ? ` à ${i.city}` : "";
   return (
-    `${i.name} est un restaurant${where} qui propose une ${cuisine}, préparée avec des produits frais. ` +
-    "Une adresse pour déjeuner, dîner entre amis, en famille ou fêter un événement ; groupes et privatisations sur demande. " +
-    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes." : "Réservez votre table par téléphone.")
+    `${i.name} est un restaurant${where}${cuisine ? ` qui propose une ${cuisine}` : ""}. ` +
+    "Une adresse pour déjeuner ou dîner, entre amis, en famille ou entre collègues. " +
+    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes. " : "") +
+    "Toute l'équipe sera ravie de vous accueillir."
   );
 }
 

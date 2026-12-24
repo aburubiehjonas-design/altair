@@ -103,7 +103,9 @@ export default async function ReceivedPriceListsPage() {
         <Card>
           <CardTitle>Reçues</CardTitle>
           {received.length === 0 ? (
-            <EmptyState title="Aucune mercuriale reçue pour l'instant" />
+            <EmptyState title="Aucune mercuriale reçue pour l'instant">
+              Donnez l&apos;adresse ci-dessus à vos fournisseurs : leurs tarifs envoyés par e-mail arrivent ici.
+            </EmptyState>
           ) : (
             <ul className="divide-y divide-border" data-mercuriales-recues>
               {received.map((r) => {

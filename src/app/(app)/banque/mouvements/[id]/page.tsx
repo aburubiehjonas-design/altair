@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
@@ -22,7 +23,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   defait: { ok: true, text: "Facture retirée de l'opération dans Pennylane." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette opération." },
   erreur: {
@@ -158,7 +159,7 @@ export default async function OperationPage({
             <form action={categoryAction} className="mt-3 flex gap-2">
               <FormPending />
               {hidden}
-              <select
+              <KeptSelect
                 name="category"
                 aria-label="Catégorie"
                 defaultValue={(t.categories ?? [])[0]?.id ?? ""}
@@ -173,7 +174,7 @@ export default async function OperationPage({
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </KeptSelect>
               <button className={btn}>Ranger</button>
             </form>
           )}

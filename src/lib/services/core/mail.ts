@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { maskLinkKeys } from "@/lib/mail/liens";
@@ -536,6 +537,8 @@ export interface OutgoingMail {
     string | null;
   /** Alerte du centre de notifications : ne prend pas la part du quota gardée aux invitations et aux documents. */
   alert?: boolean;
+  /** Pas avant cette heure (alerte de la nuit gardée pour le matin). */
+  notBefore?: Date | null;
 }
 
 /**
@@ -578,6 +581,7 @@ export async function enqueueMailId(
       listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null,
       trackingPixel: mail.trackingPixel?.startsWith("https://") ? mail.trackingPixel : null,
       via: active.via ?? null,
+      nextAttemptAt: mail.notBefore ?? null,
     })
     .returning({ id: schema.emailOutbox.id });
   return row?.id ?? null;
@@ -658,6 +662,10 @@ export async function deliverOutbox(
   try {
     const block = await sendingBlock(organizationId, dbx);
     if (block === "demo") return { sent, failed };
+    await settleNightMails(organizationId, dbx, now, async () => {
+      const cfg = (await activeMailConfig(organizationId, dbx)) ?? (await platformMail())?.cfg;
+      return cfg?.appUrl ?? null;
+    });
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"

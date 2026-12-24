@@ -28,6 +28,13 @@ describe("Lot et DLC lus sur l'étiquette (H-11)", () => {
     expect(parseLabelText("Saumon 22/12/2026 Lot 77231", T).dlc).toBe("2026-12-22");
     expect(parseLabelText("Fab. 10/12/2026 22/12/2026 30/12/2026", T).dlc).toBeNull();
   });
+  it("C01-125 : une date d'expédition ou d'emballage n'est jamais proposée comme DLC", () => {
+    expect(parseLabelText("Saumon Expédié le 22/12/2026 Lot 77231", T)).toMatchObject({ dlc: null, dateKind: null });
+    expect(parseLabelText("Date d'expédition : 16/12/2026\nDLC 20/12/2026", T).dlc).toBe("2026-12-20");
+    expect(parseLabelText("Emballé le 15/12/2026 20/12/2026", T).dlc).toBe("2026-12-20");
+    expect(parseLabelText("EXP. 20/12/2026", T)).toMatchObject({ dlc: "2026-12-20", dateKind: "dlc" });
+    expect(parseLabelText("Date limite d'utilisation optimale : 31/05/2027", T).dateKind).toBe("ddm");
+  });
   it("dates impossibles ou trop lointaines ignorées, lot sans chiffre ignoré", () => {
     expect(parseLabelText("DLC 31/02/2027 LOT ABCDEF", T)).toEqual({ lot: null, dlc: null, dateKind: null });
     expect(parseLabelText("DLC 01/01/2040", T).dlc).toBeNull();

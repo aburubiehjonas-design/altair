@@ -126,6 +126,29 @@ describe("QCM", () => {
     await removeQuestion(A.ctx, est, mine.key);
     await expect(removeQuestion(A.ctx, est, mine.key)).rejects.toThrow(/introuvable/);
   });
+  it("s'arrête sans poste coché, garde les postes vides ou écrits autrement, prévient s'il manque des questions", async () => {
+    const extra = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Ventes Deux SAS" })).id,
+        name: "Bistrot Sans Équipe",
+      })
+    ).id;
+    await saveQuizSettings(A.ctx, extra, { ...settings, positions: ["Serveur"] }, true);
+    let b = await quizBoard(A.ctx, extra, "2026-12-20");
+    expect([b.positions, b.chosen]).toEqual([[{ position: "Serveur", count: 0 }], ["Serveur"]]);
+    // Retraits jusqu'à ne plus pouvoir faire dix questions : le dernier le dit, et le QCM n'a plus rien à poser.
+    const short: boolean[] = [];
+    for (const s of b.guide.steps.slice(1)) short.push((await removeStep(A.ctx, extra, s.id)).short);
+    expect([short[0], short.at(-1)]).toEqual([false, true]);
+    b = await quizBoard(A.ctx, extra, "2026-12-20");
+    expect(b.questions).toEqual([]);
+    await saveQuizSettings(A.ctx, extra, { size: 10, days: [], positions: [] }, false);
+    expect((await quizBoard(A.ctx, extra)).guide).toMatchObject({ enabled: false, days: [1], positions: ["Serveur"] });
+
+    await saveQuizSettings(A.ctx, est, { ...settings, positions: ["CHEF DE RANG"] }, false);
+    b = await quizBoard(A.ctx, est, "2026-12-20");
+    expect([b.chosen, b.positions.length]).toEqual([["Chef de rang"], 3]);
+  });
   it("rien dans Mon espace sans activation ; la note d'information d'abord", async () => {
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
     await saveQuizSettings(A.ctx, est, settings, true, db, "2026-12-21");

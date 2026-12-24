@@ -3,6 +3,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { deleteCompanyAction, type DeleteCompanyState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -55,6 +56,12 @@ export function DeleteCompanyForm({
           onChange={(e) => setTyped(e.target.value)}
         />
       </div>
+      <div>
+        <Label htmlFor="del-company-password" required>
+          Votre mot de passe
+        </Label>
+        <PasswordInput id="del-company-password" name="password" autoComplete="current-password" required />
+      </div>
       <button
         type="submit"
         disabled={!ok || p}
@@ -62,6 +69,13 @@ export function DeleteCompanyForm({
       >
         {p ? "Suppression…" : "Supprimer définitivement la société"}
       </button>
+      {archived && !ok && (
+        <p className="text-xs text-muted">
+          {typed.trim()
+            ? "Le nom tapé est différent : recopiez-le exactement."
+            : "Tapez le nom pour activer le bouton."}
+        </p>
+      )}
       {!archived && (
         <p className="text-xs text-muted" data-archive-needed>
           Téléchargez d&apos;abord l&apos;archive (étape 1).

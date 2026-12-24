@@ -127,9 +127,9 @@ export default async function EntriesPage({
           </ul>
         </Card>
       ) : (
-        <EmptyState
-          title={from > to ? "La date de début est après la date de fin" : "Aucune écriture sur la période"}
-        />
+        <EmptyState title={from > to ? "La date de début est après la date de fin" : "Aucune écriture sur la période"}>
+          {from > to ? "Échangez les deux dates, puis relancez." : "Essayez une période plus longue.."}
+        </EmptyState>
       )}
       {list?.next && (
         <div className="mt-4 flex justify-end">

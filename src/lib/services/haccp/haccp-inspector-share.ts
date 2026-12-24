@@ -27,7 +27,7 @@ import {
   shareState,
 } from "@/lib/services/compliance/compliance-share";
 import { dossierPeriodError } from "@/lib/services/haccp/haccp-dossier";
-import { sealedHaccpDossier } from "@/lib/services/haccp/haccp-seal";
+import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
@@ -276,11 +276,16 @@ export async function publicHaccpShareDossier(
   return d;
 }
 
-/** Plan de maîtrise sanitaire de l'établissement (v0.390), tel qu'il est aujourd'hui, édité au nom de l'auteur du lien. Tracé. */
-export async function publicHaccpSharePms(token: string, ip: string | null, now = new Date(), dbx: DB = defaultDb) {
+/** Plan de maîtrise sanitaire scellé (QR de vérification, comme le dossier), tel qu'il est aujourd'hui, édité au nom de l'auteur du lien. Tracé. */
+export async function publicHaccpSharePms(
+  token: string,
+  origin: string,
+  ip: string | null,
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
   const { share, ctx } = await resolveHaccpShare(token, now, dbx);
-  const { haccpPmsPdf } = await import("@/lib/services/haccp/haccp-pms");
-  const d = await haccpPmsPdf(ctx, share.establishmentId, now, dbx);
+  const d = await sealedHaccpPms(ctx, share.establishmentId, origin, now, dbx);
   await recordAccess(share, "pms", ip, dbx);
   return d;
 }
