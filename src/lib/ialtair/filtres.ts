@@ -24,6 +24,8 @@ const STOCK = [
   new RegExp(`(?<= |^)rest(?:e|ent)(?: t il| t elle)?(?: encore)?(?: combien)?(?: assez)? ${DE} (.+)$`),
   new RegExp(`(?<= |^)combien ${DE} (.+?)(?= (?:il |me |nous |en )*(?:reste|stock))`),
   new RegExp(`(?<= |^)(?:stocks?|quantites?) (?:actuel(?:le)? )?${DE} (.+)$`),
+  // « Stock vin rouge » : sans article, un mot qui n'est pas du métier est un produit.
+  /^(?:le )?stocks? (?!(?:de|du|des|d|en|sur|a|au|bas|actuel|total|restant|minimum)(?= |$))(.+)$/,
   // « Je n'ai plus de beurre » : le produit manque, son stock est ce qu'il faut montrer.
   new RegExp(`(?<= |^)n (?:ai|a|avons) plus (?:de |d )(.+)$`),
   new RegExp(
@@ -141,6 +143,9 @@ export function fournisseursDemandes(texte: string, noms: readonly string[]): st
     texte,
   )?.[1];
   if (metier && METIERS.has(metier)) apres.add(metier);
+  // « Factures de la crèmerie » : celles du fournisseur, et non les produits de crèmerie achetés ailleurs.
+  const emetteur = /(?<= |^)factures? (?:de la |de l |du |de )(\w{3,})/.exec(texte)?.[1];
+  if (emetteur) apres.add(emetteur);
   for (const w of mots) if (Object.hasOwn(ENSEIGNES, w)) apres.add(ENSEIGNES[w]!);
   return noms.filter((n) => {
     const nom = normaliser(n);
