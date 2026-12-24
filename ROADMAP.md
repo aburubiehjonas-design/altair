@@ -18,6 +18,7 @@
 **24/12/2026 (v0.1238)** : Aide, audit 360°, tour 17 : les messages disent quoi faire ensuite.
 
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
+**24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
