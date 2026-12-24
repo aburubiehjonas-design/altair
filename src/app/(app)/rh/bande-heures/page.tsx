@@ -276,7 +276,7 @@ export default async function RhHourBankPage({
                           action={deleteBankAdjustmentAction}
                           hidden={{ id: a.id }}
                           submit="Annuler"
-                          confirm="Annuler cette ligne ?"
+                          confirm="Annuler cette ligne ? Ses heures sont retirées du compteur du salarié. Pour la remettre, il faudra la saisir à nouveau."
                           buttonClass={`${btn} text-ko`}
                         />
                       </li>

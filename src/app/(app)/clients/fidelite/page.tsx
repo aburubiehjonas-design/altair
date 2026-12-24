@@ -251,7 +251,7 @@ export default async function LoyaltyPage({
                           hidden={{ establishmentId: est.id, customerId: m.customerId }}
                           submit="Remettre"
                           buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
-                          confirm={`Remettre « ${p.rewardLabel} » à ${name} ?`}
+                          confirm={`Remettre « ${p.rewardLabel} » à ${name} ? ${p.visitsPerReward} visites seront retirées du solde.`}
                         />
                       )}
                     </li>
