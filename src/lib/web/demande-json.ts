@@ -1,3 +1,10 @@
+/** Abandonne une lecture passé `ms`. Minuterie, parce que `AbortSignal.timeout` manque sur iOS 15 (erreur dès l'appel). */
+export function signalApres(ms: number): AbortSignal {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), ms);
+  return stop.signal;
+}
+
 /** Appareil retiré par un responsable, ou session expirée : ce n'est pas une coupure de réseau. */
 export class SessionPerdue extends Error {}
 

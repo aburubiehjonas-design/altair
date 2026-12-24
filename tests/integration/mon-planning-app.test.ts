@@ -237,4 +237,36 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.self_upload")));
     expect(audit).toHaveLength(1);
   });
+
+  it("un document envoyé par erreur se retire dans les 24 heures, jamais celui d'un autre ni un ancien", async () => {
+    const { uploadMyFile, myFiles, withdrawMyFile } = await import("@/lib/services/team/employee-space");
+    const eva = await ctxOf(ids.eva!),
+      leo = await ctxOf(ids.leo!);
+    const F = schema.employeeFiles;
+    const alerts = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id))).filter(
+        (x) => x.title.startsWith("Document déposé par Léo") && !x.readAt,
+      ).length;
+    const send = () => uploadMyFile(leo, { category: "autre", fileName: "x.pdf", bytes: pdf("erreur") });
+    const first = await send(),
+      second = await send();
+    expect(await alerts()).toBeGreaterThan(0);
+    await expect(withdrawMyFile(eva, first)).rejects.toThrow(/ne peut plus/);
+    await withdrawMyFile(leo, first);
+    // L'autre document attend encore le responsable : son alerte reste.
+    expect(await alerts()).toBeGreaterThan(0);
+    await withdrawMyFile(leo, second);
+    expect(await alerts()).toBe(0);
+    const old = await send();
+    await db
+      .update(F)
+      .set({ createdAt: new Date(Date.now() - 25 * 3_600_000) })
+      .where(eq(F.id, old));
+    expect((await myFiles(leo)).find((f) => f.id === old)?.canWithdraw).toBe(false);
+    await expect(withdrawMyFile(leo, old)).rejects.toThrow(/ne peut plus/);
+    // Un document déposé par la direction ne se retire pas.
+    const given = (await myFiles(leo)).filter((f) => f.id !== old);
+    expect(given.length).toBeGreaterThan(0);
+    expect(given.some((f) => f.canWithdraw)).toBe(false);
+  });
 });

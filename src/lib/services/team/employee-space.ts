@@ -716,8 +716,8 @@ export async function listEmployeeFiles(ctx: AccessContext, employeeId: string, 
 export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
-  return dbx
-    .select(fileColumns)
+  const rows = await dbx
+    .select({ ...fileColumns, uploadedBy: schema.employeeFiles.uploadedBy })
     .from(schema.employeeFiles)
     .where(
       and(
@@ -727,6 +727,12 @@ export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
       ),
     )
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
+  const since = selfWithdrawSince();
+  return rows.map(({ uploadedBy, ...f }) => ({
+    ...f,
+    canWithdraw:
+      uploadedBy === ctx.userId && f.createdAt >= since && SELF_UPLOAD_CATEGORIES.some((c) => c.code === f.category),
+  }));
 }
 
 /** Documents que le salarié peut déposer lui-même depuis « Mon planning » (v0.236). */
@@ -735,6 +741,14 @@ export const SELF_UPLOAD_CATEGORIES = [
   { code: "identite", label: "Pièce d'identité, titre de séjour" },
   { code: "autre", label: "Autre justificatif" },
 ] as const;
+/** Un document envoyé par erreur se retire soi-même pendant 24 heures ; ensuite, il fait partie du dossier. */
+const SELF_WITHDRAW_MS = 24 * 3_600_000;
+const selfWithdrawSince = () => new Date(Date.now() - SELF_WITHDRAW_MS);
+/** Même titre et même lien à l'envoi et quand le document est retiré. */
+const uploadNotice = (me: { id: string; firstName: string; lastName: string }) => ({
+  title: `Document déposé par ${me.firstName} ${me.lastName}`,
+  href: `/equipe/${me.id}?onglet=documents`,
+});
 
 /**
  * Le salarié dépose un document sur sa propre fiche (arrêt maladie, pièce d'identité…). Visible de lui et de la direction
@@ -795,12 +809,49 @@ export async function uploadMyFile(
       await dispatchNotification(tx, ctx.organizationId, managers, {
         category: "absences",
         kind: "document_salarie",
-        title: `Document déposé par ${me.firstName} ${me.lastName}`,
         body: "À consulter sur sa fiche, onglet Documents.",
-        href: `/equipe/${me.id}?onglet=documents`,
+        ...uploadNotice(me),
         email: false,
       });
     return row!.id;
+  });
+}
+
+/** Le salarié retire un document qu'il vient d'envoyer (mauvaise photo, mauvais fichier), dans les 24 heures. */
+export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  if (!isUuid(fileId)) throw new SpaceError("Document introuvable.", { code: "introuvable" });
+  const F = schema.employeeFiles;
+  const mine = and(
+    eq(F.organizationId, ctx.organizationId),
+    eq(F.employeeId, me.id),
+    eq(F.uploadedBy, ctx.userId),
+    inArray(
+      F.category,
+      SELF_UPLOAD_CATEGORIES.map((c) => c.code),
+    ),
+    gte(F.createdAt, selfWithdrawSince()),
+  );
+  await dbx.transaction(async (tx) => {
+    const [f] = await tx
+      .delete(F)
+      .where(and(eq(F.id, fileId), mine))
+      .returning({ category: F.category, sha256: F.sha256 });
+    if (!f)
+      throw new SpaceError(
+        "Ce document ne peut plus être retiré ici : demandez à votre responsable de le supprimer de votre fiche.",
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "file.self_withdraw",
+      entityType: "employee",
+      entityId: me.id,
+      before: { fileId, category: f.category, sha256: f.sha256 },
+    });
+    // L'alerte du responsable ne mène plus à rien, sauf si un autre document récent l'attend sur la fiche.
+    const [other] = await tx.select({ id: F.id }).from(F).where(mine).limit(1);
+    if (!other) await settleNotifications(tx, ctx.organizationId, { kinds: ["document_salarie"], ...uploadNotice(me) });
   });
 }
 

@@ -469,6 +469,7 @@ const EXACT: Record<string, string> = {
   "file.generated_download": "Fichier généré téléchargé",
   "file.upload": "Fichier déposé",
   "file.self_upload": "Fichier déposé par le salarié",
+  "file.self_withdraw": "Fichier retiré par le salarié",
   "file.delete": "Fichier supprimé",
   "retention.apply": "Durées de conservation appliquées",
   "retention.hold": "Conservation prolongée",
