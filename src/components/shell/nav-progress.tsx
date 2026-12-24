@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useOuvreEnHaut } from "@/lib/web/ouvre-en-haut";
 
 /**
  * Fine barre en haut de l'écran pendant le changement d'onglet (v0.573, « ouvrir les onglets plus vite »).
@@ -10,6 +11,7 @@ import { useEffect, useState } from "react";
  * Liens gérés par Next.js seulement (clic intercepté, `defaultPrevented`) ; un lien classique garde l'indicateur du navigateur.
  */
 export function NavProgress() {
+  useOuvreEnHaut();
   const path = usePathname();
   const query = useSearchParams().toString();
   const here = `${path}?${query}`;
