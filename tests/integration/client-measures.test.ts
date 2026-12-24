@@ -57,6 +57,8 @@ describe("envoi, rapport et purge", () => {
     const lcp = r.vitals.find((v) => v.route === "/planning" && v.metric === "LCP");
     expect(lcp).toMatchObject({ n: 4, platform: "web" });
     expect(lcp!.p75).toBe(3250);
+    // Le total annoncé ne compte que des mesures de vitesse, pas les erreurs (C14-047).
+    expect(r.totals).toEqual([{ platform: "web", n: 5 }]);
     expect(r.errors[0]).toMatchObject({ message: "TypeError: x is undefined", route: "/haccp", n: 1 });
     expect(await recordClientMeasures("pas une liste", meta)).toBe(0);
     // Limite par adresse : 120 mesures par minute.

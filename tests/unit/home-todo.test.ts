@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  fromAbsenceRequests,
   fromDeliveries,
+  fromOpenGaps,
   groupAcrossPlaces,
   dayMoment,
   fitInTime,
@@ -349,5 +351,62 @@ describe("tuile HACCP de l'accueil (audit 360°, chantier 08, tour 3)", () => {
     const label = (eve: boolean) => dayTiles({}, { done: 3, left: 5, late: 0, eve }, null)[0]!;
     expect(label(true)).toMatchObject({ label: "HACCP, service d'hier", value: "3/8 faits" });
     expect(label(false).label).toBe("HACCP");
+  });
+});
+
+describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () => {
+  const o = { establishmentId: "e1", place: null, manage: true };
+  const g = (source: string, title: string, proposed = false) => ({ source, title, proposed });
+
+  it("sépare le produit rappelé à coup sûr de celui à vérifier", () => {
+    const r = fromOpenGaps(
+      [
+        g("rappel_produit", "Rappel produit (concerné) : Comté"),
+        g("rappel_produit", "Rappel produit (probablement concerné) : Brie"),
+        g("rappel_produit", "Rappel produit (à vérifier) : Beurre"),
+      ],
+      o,
+    );
+    expect(r.map((x) => [x.title, x.level, x.detail])).toEqual([
+      ["2 produits rappelés : ne pas servir", "urgent", "Comté, Brie"],
+      ["Rappel de produit à vérifier", "urgent", "Beurre"],
+    ]);
+  });
+
+  it("le rappel passe devant une autre urgence, même plus ancienne et d'un module du moment", () => {
+    const [recall] = fromOpenGaps([g("rappel_produit", "Rappel produit (concerné) : Comté")], o);
+    const late = t({ key: "dpae", level: "urgent", date: "2026-01-01" });
+    expect(rankTodos([late, recall!], dayMoment(16)).map((x) => x.module)).toEqual(["haccp", "rh"]);
+  });
+
+  it("un froid hors plage est urgent, un relevé oublié non ; l'équipe ne revoit pas ce qui attend une validation", () => {
+    expect(fromOpenGaps([g("releves_manquants", "Relevés manquants")], o)[0]!.level).toBe("semaine");
+    const rows = [g("releve_hors_plage", "Frigo 1 à 9 °C", true), g("releves_manquants", "Relevés manquants")];
+    expect(fromOpenGaps(rows, o)[0]).toMatchObject({
+      title: "2 écarts d'hygiène à traiter",
+      level: "urgent",
+      detail: "Frigo 1 à 9 °C, Relevés manquants · dont 1 à valider",
+    });
+    expect(fromOpenGaps(rows, { ...o, manage: false })[0]).toMatchObject({
+      title: "Écart d'hygiène à traiter",
+      level: "semaine",
+    });
+    expect(fromOpenGaps([], o)).toEqual([]);
+  });
+
+  it("plusieurs demandes d'absence tiennent sur une ligne, à la date la plus proche", () => {
+    const d = (firstName: string, startDate: string) => ({
+      firstName,
+      lastName: "Test",
+      startDate,
+      endDate: startDate,
+    });
+    expect(fromAbsenceRequests([])).toEqual([]);
+    expect(fromAbsenceRequests([d("Ana", "2027-02-01")])[0]).toMatchObject({ detail: "le 01/02/2027" });
+    expect(fromAbsenceRequests([d("Ana", "2027-02-01"), d("Bob", "2027-01-10")])[0]).toMatchObject({
+      title: "2 demandes d'absence à décider",
+      detail: "Ana Test, Bob Test",
+      date: "2027-01-10",
+    });
   });
 });

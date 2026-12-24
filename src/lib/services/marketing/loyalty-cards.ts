@@ -13,6 +13,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { sousLimite } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   LoyaltyError,
@@ -153,134 +154,138 @@ export async function publicSignup(
     if (!r) throw new LoyaltyError("Cette carte de fidélité n'est pas disponible. Demandez au restaurant.");
     const d = signupSchema.parse(input);
     if (d.website) throw new LoyaltyError("Demande refusée.");
-    const t = schema.authThrottle;
-    if (meta.ip) {
-      const [n] = await dbx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(t)
-        .where(
-          and(
-            eq(t.ip, meta.ip),
-            eq(t.kind, "fidelite"),
-            gte(t.createdAt, new Date(now.getTime() - SIGNUP_WINDOW_MINUTES * 60_000)),
-          ),
-        );
-      if ((n?.n ?? 0) >= SIGNUP_IP_LIMIT) throw new LoyaltyError("Trop de demandes : réessayez dans quelques minutes.");
-    }
-    const org = r.p.organizationId,
-      c = schema.customers,
-      lc = schema.loyaltyCards;
-    return dbx.transaction(async (tx) => {
-      if (meta.ip) await tx.insert(t).values({ ip: meta.ip, kind: "fidelite" });
-      // Deux envois au même instant : le second attend, puis retrouve la fiche du premier (jamais deux fiches).
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fidelite:${org}`}))`);
-      const match = [
-        d.email ? sql`lower(${c.email}) = ${d.email}` : undefined,
-        d.phone ? eq(c.phone, d.phone) : undefined,
-      ].filter((x) => x !== undefined);
-      const [found] = await tx
-        .select()
-        .from(c)
-        .where(and(eq(c.organizationId, org), isNull(c.anonymizedAt), or(...match)))
-        // Plusieurs fiches possibles (e-mail de l'une, téléphone de l'autre) : l'e-mail d'abord, car le lien de la carte y
-        // part ; puis la fiche qui a déjà sa carte ici, puis la plus ancienne. Jamais l'ordre de la base (C04-032).
-        .orderBy(
-          ...(d.email ? [sql`(lower(${c.email}) is not distinct from ${d.email}) desc`] : []),
-          sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${r.p.establishmentId}) desc`,
-          c.createdAt,
-          c.id,
-        )
-        .limit(1);
-      const consent = !!(d.consentEmail && d.email);
-      const customer =
-        found ??
-        (
-          await tx
-            .insert(c)
-            .values({
-              organizationId: org,
-              firstName: d.firstName,
-              lastName: d.lastName,
-              email: d.email,
-              phone: d.phone,
-              ...(consent
-                ? {
-                    consentEmail: true,
-                    consentAt: now,
-                    consentSource: "site" as const,
-                    // Preuve par canal (audit Marketing MK-16, v0.581).
-                    consentEmailAt: now,
-                    consentEmailSource: "site" as const,
-                  }
-                : {}),
-            })
-            .returning()
-        )[0]!;
-      const card = await cardFor(tx, org, r.p.establishmentId, customer.id, "inscription");
-      if (card.created)
-        await writeAudit(tx, {
-          organizationId: org,
-          userId: null,
-          action: "loyalty.card_create",
-          entityType: "customer",
-          entityId: customer.id,
-          after: { establishmentId: r.p.establishmentId, source: "inscription", existing: !!found },
-        });
-      if (!found) return { card: card.code };
-      // Demande renvoyée : tout est identique et la fiche vient d'être créée par cette même inscription.
-      if (
-        !card.created &&
-        found.createdAt.getTime() > Date.now() - RESEND_MINUTES * 60_000 &&
-        found.firstName === d.firstName &&
-        found.lastName === d.lastName &&
-        (found.email ?? null) === d.email &&
-        (found.phone ?? null) === d.phone &&
-        (await signedUpHere(tx, r.p.establishmentId, found.id))
+    return sousLimite(
+      {
+        ip: meta.ip,
+        kind: "fidelite",
+        minutes: SIGNUP_WINDOW_MINUTES,
+        max: SIGNUP_IP_LIMIT,
+        refus: () => new LoyaltyError("Trop de demandes : réessayez dans quelques minutes."),
+      },
+      dbx,
+      () => inscrire(r, d, now, dbx),
+    );
+  });
+}
+
+async function inscrire(
+  r: NonNullable<Awaited<ReturnType<typeof programBySignup>>>,
+  d: z.output<typeof signupSchema>,
+  now: Date,
+  dbx: DB,
+): Promise<SignupResult> {
+  const org = r.p.organizationId,
+    c = schema.customers,
+    lc = schema.loyaltyCards;
+  return dbx.transaction(async (tx) => {
+    // Deux envois au même instant : le second attend, puis retrouve la fiche du premier (jamais deux fiches).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fidelite:${org}`}))`);
+    const match = [
+      d.email ? sql`lower(${c.email}) = ${d.email}` : undefined,
+      d.phone ? eq(c.phone, d.phone) : undefined,
+    ].filter((x) => x !== undefined);
+    const [found] = await tx
+      .select()
+      .from(c)
+      .where(and(eq(c.organizationId, org), isNull(c.anonymizedAt), or(...match)))
+      // Plusieurs fiches possibles (e-mail de l'une, téléphone de l'autre) : l'e-mail d'abord, car le lien de la carte y
+      // part ; puis la fiche qui a déjà sa carte ici, puis la plus ancienne. Jamais l'ordre de la base (C04-032).
+      .orderBy(
+        ...(d.email ? [sql`(lower(${c.email}) is not distinct from ${d.email}) desc`] : []),
+        sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${r.p.establishmentId}) desc`,
+        c.createdAt,
+        c.id,
       )
-        return { card: card.code };
-      // Accord coché : ajouté à la fiche seulement si l'adresse tapée est la sienne, comme à la réservation (MKT-06).
-      if (consent && found.email?.trim().toLowerCase() === d.email && !found.consentEmail) {
+      .limit(1);
+    const consent = !!(d.consentEmail && d.email);
+    const customer =
+      found ??
+      (
         await tx
-          .update(c)
-          .set({
-            consentEmail: true,
-            consentAt: now,
-            consentSource: "site",
-            consentEmailAt: now,
-            consentEmailSource: "site",
-            updatedAt: now,
+          .insert(c)
+          .values({
+            organizationId: org,
+            firstName: d.firstName,
+            lastName: d.lastName,
+            email: d.email,
+            phone: d.phone,
+            ...(consent
+              ? {
+                  consentEmail: true,
+                  consentAt: now,
+                  consentSource: "site" as const,
+                  // Preuve par canal (audit Marketing MK-16, v0.581).
+                  consentEmailAt: now,
+                  consentEmailSource: "site" as const,
+                }
+              : {}),
           })
-          .where(eq(c.id, found.id));
-        await writeAudit(tx, {
-          organizationId: org,
-          userId: null,
-          action: "customer.consent",
-          entityType: "customer",
-          entityId: found.id,
-          before: { consentEmail: false },
-          after: { consentEmail: true, source: "site" },
-        });
-      }
-      // Fiche existante : un téléphone ou un e-mail tapé ne prouve pas l'identité (audit Marketing 18/12). La carte n'est
-      // jamais montrée ici : son lien part à l'adresse e-mail déjà sur la fiche, sinon l'équipe l'ouvre au restaurant.
-      // Même réponse dans les deux cas, pour ne pas révéler ce que contient la fiche.
-      const to = (found.email ?? "").trim();
-      if (to)
-        await enqueueMail(tx, org, {
-          kind: CARD_LINK_MAIL_KIND,
-          to,
-          subject: `Votre carte de fidélité ${r.establishment}`,
-          text: [
-            `Bonjour ${found.firstName ?? ""},`.replace(" ,", ","),
-            "",
-            `Voici le lien de votre carte de fidélité ${r.establishment} :`,
-            cardUrl(card.code),
-            "",
-            "Gardez ce lien pour vous : il ouvre votre carte. Si vous n'avez rien demandé, ignorez ce message.",
-          ].join("\n"),
-        });
-      return { card: null };
-    });
+          .returning()
+      )[0]!;
+    const card = await cardFor(tx, org, r.p.establishmentId, customer.id, "inscription");
+    if (card.created)
+      await writeAudit(tx, {
+        organizationId: org,
+        userId: null,
+        action: "loyalty.card_create",
+        entityType: "customer",
+        entityId: customer.id,
+        after: { establishmentId: r.p.establishmentId, source: "inscription", existing: !!found },
+      });
+    if (!found) return { card: card.code };
+    // Demande renvoyée : tout est identique et la fiche vient d'être créée par cette même inscription.
+    if (
+      !card.created &&
+      found.createdAt.getTime() > Date.now() - RESEND_MINUTES * 60_000 &&
+      found.firstName === d.firstName &&
+      found.lastName === d.lastName &&
+      (found.email ?? null) === d.email &&
+      (found.phone ?? null) === d.phone &&
+      (await signedUpHere(tx, r.p.establishmentId, found.id))
+    )
+      return { card: card.code };
+    // Accord coché : ajouté à la fiche seulement si l'adresse tapée est la sienne, comme à la réservation (MKT-06).
+    if (consent && found.email?.trim().toLowerCase() === d.email && !found.consentEmail) {
+      await tx
+        .update(c)
+        .set({
+          consentEmail: true,
+          consentAt: now,
+          consentSource: "site",
+          consentEmailAt: now,
+          consentEmailSource: "site",
+          updatedAt: now,
+        })
+        .where(eq(c.id, found.id));
+      await writeAudit(tx, {
+        organizationId: org,
+        userId: null,
+        action: "customer.consent",
+        entityType: "customer",
+        entityId: found.id,
+        before: { consentEmail: false },
+        after: { consentEmail: true, source: "site" },
+      });
+    }
+    // Fiche existante : un téléphone ou un e-mail tapé ne prouve pas l'identité (audit Marketing 18/12). La carte n'est
+    // jamais montrée ici : son lien part à l'adresse e-mail déjà sur la fiche, sinon l'équipe l'ouvre au restaurant.
+    // Même réponse dans les deux cas, pour ne pas révéler ce que contient la fiche.
+    const to = (found.email ?? "").trim();
+    if (to)
+      await enqueueMail(tx, org, {
+        kind: CARD_LINK_MAIL_KIND,
+        to,
+        subject: `Votre carte de fidélité ${r.establishment}`,
+        text: [
+          `Bonjour ${found.firstName ?? ""},`.replace(" ,", ","),
+          "",
+          `Voici le lien de votre carte de fidélité ${r.establishment} :`,
+          cardUrl(card.code),
+          "",
+          "Gardez ce lien pour vous : il ouvre votre carte. Si vous n'avez rien demandé, ignorez ce message.",
+        ].join("\n"),
+      });
+    return { card: null };
   });
 }
 

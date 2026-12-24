@@ -26,6 +26,7 @@ import { ReservationError, availability, createReservation } from "@/lib/service
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { notify } from "@/lib/services/core/feedback";
 import { writeAudit } from "@/lib/services/core/audit";
+import { sousLimite } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -400,12 +401,25 @@ export async function publicBook(
   if (!p) throw new PublicBookingError("La réservation en ligne n'est pas disponible. Appelez le restaurant.");
   const d = publicBookingSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
-  await throttle(meta, dbx);
+  return sousLimite(limiteEnLigne(meta), dbx, (rendre) => enregistrerReservation(p, d, now, dbx, via, rendre));
+}
+
+async function enregistrerReservation(
+  p: NonNullable<Awaited<ReturnType<typeof loadPublic>>>,
+  d: z.output<typeof publicBookingSchema>,
+  now: Date,
+  dbx: DB,
+  via: string | null,
+  rendre: () => Promise<void>,
+) {
   if (d.covers > p.s.onlineMaxCovers)
     throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
   // Avant le contrôle des places : la première demande a pu prendre les dernières.
   const twin = await twinBooking(p, d, dbx);
-  if (twin) return twin;
+  if (twin) {
+    await rendre();
+    return twin;
+  }
   const times = await openTimes(p, d.day, d.covers, now, dbx);
   if (!times.some((t) => t.time === d.time))
     throw new PublicBookingError("Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.");
@@ -441,9 +455,11 @@ export async function publicBook(
       tx as unknown as DB,
     );
   });
-  if ("again" in made) return made.again;
+  if ("again" in made) {
+    await rendre();
+    return made.again;
+  }
   const { reservation } = made;
-  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
   // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
   // l'adresse de ce client. Chaque accord ne vaut que pour la coordonnée tapée ici (audit 17/12/2026, MKT-06).
@@ -631,21 +647,14 @@ export async function publicGroupPage(token: string, now = new Date(), dbx: DB =
   return { restaurant: p.e.name, firstDay: today, lastDay: addDays(today, 730), message: p.s.onlineMessage, menus };
 }
 
-async function throttle(meta: Meta, dbx: DB) {
-  if (!meta.ip) return;
-  const [r] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.authThrottle)
-    .where(
-      and(
-        eq(schema.authThrottle.ip, meta.ip),
-        eq(schema.authThrottle.kind, "booking"),
-        gt(schema.authThrottle.createdAt, new Date(Date.now() - ONLINE_IP_WINDOW_MINUTES * 60_000)),
-      ),
-    );
-  if ((r?.n ?? 0) >= ONLINE_IP_LIMIT)
-    throw new PublicBookingError("Trop de demandes depuis cette connexion. Appelez le restaurant.");
-}
+/** Limite commune aux réservations et aux demandes de groupe : la place est prise avant le travail, rendue s'il échoue. */
+const limiteEnLigne = (meta: Meta) => ({
+  ip: meta.ip,
+  kind: "booking",
+  minutes: ONLINE_IP_WINDOW_MINUTES,
+  max: ONLINE_IP_LIMIT,
+  refus: () => new PublicBookingError("Trop de demandes depuis cette connexion. Appelez le restaurant."),
+});
 
 /** Crée la demande, lue dans Groupes (étape « Nouveau », source « Site internet », relance aujourd'hui) et prévient l'équipe. */
 export async function publicGroupRequest(
@@ -659,7 +668,16 @@ export async function publicGroupRequest(
   if (!p) throw new PublicBookingError("Les demandes en ligne ne sont pas disponibles. Appelez le restaurant.");
   const d = publicGroupSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
-  await throttle(meta, dbx);
+  return sousLimite(limiteEnLigne(meta), dbx, (rendre) => enregistrerDemandeGroupe(p, d, now, dbx, rendre));
+}
+
+async function enregistrerDemandeGroupe(
+  p: NonNullable<Awaited<ReturnType<typeof loadGroups>>>,
+  d: z.output<typeof publicGroupSchema>,
+  now: Date,
+  dbx: DB,
+  rendre: () => Promise<void>,
+) {
   const today = todayParis(now);
   if (d.eventDate && (d.eventDate < today || d.eventDate > addDays(today, 730)))
     throw new PublicBookingError("Choisissez une date à venir (jusqu'à deux ans).");
@@ -708,7 +726,10 @@ export async function publicGroupRequest(
       ),
     )
     .limit(1);
-  if (twin) return { leadId: twin.id, organizationId: p.s.organizationId };
+  if (twin) {
+    await rendre();
+    return { leadId: twin.id, organizationId: p.s.organizationId };
+  }
   const lead = await createLead(
     p.ctx,
     {
@@ -729,7 +750,6 @@ export async function publicGroupRequest(
     dbx,
   );
   if (menu) await dbx.update(schema.leads).set({ setMenuId: menu.id }).where(eq(schema.leads.id, lead.id));
-  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   if (d.email) {
     const cfg = await activeMailConfig(p.s.organizationId, dbx);
     if (cfg)

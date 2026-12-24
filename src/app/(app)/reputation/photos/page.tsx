@@ -59,7 +59,7 @@ export default async function GooglePhotosPage({
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Mes photos"
-        description="Déposez vos photos (par exemple 20) : ALTAIR les joint à vos actualités Google, une par actualité, sans jamais reprendre la même avant d'avoir utilisé toutes les autres."
+        description="Une par actualité Google, jamais la même avant d'avoir utilisé les autres."
       />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">

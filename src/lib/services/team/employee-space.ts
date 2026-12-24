@@ -1148,6 +1148,34 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   };
 }
 
+/** Demandes d'absence à décider, pour l'accueil : le nom et les dates, jamais le motif. */
+export async function pendingAbsenceRequests(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return [];
+  const R = schema.absenceRequests,
+    E = schema.employees;
+  return dbx
+    .select({
+      id: R.id,
+      establishmentId: E.establishmentId,
+      firstName: E.firstName,
+      lastName: E.lastName,
+      startDate: R.startDate,
+      endDate: R.endDate,
+    })
+    .from(R)
+    .innerJoin(E, eq(E.id, R.employeeId))
+    .where(
+      and(eq(R.organizationId, ctx.organizationId), eq(R.status, "en_attente"), inArray(E.establishmentId, allowed)),
+    )
+    .orderBy(asc(R.startDate), asc(R.createdAt));
+}
+
 export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultDb) {
   try {
     assertPermission(ctx, "team.view");
