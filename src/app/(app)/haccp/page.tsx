@@ -33,7 +33,8 @@ import { NowCard } from "./now-card";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { personnelHint } from "@/lib/haccp/personnel";
-import { RecallBanner } from "./recall-banner";
+import { RecallBanner, SanitaryAlertBanner } from "./recall-banner";
+import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { starterNeeded } from "@/lib/haccp/starter";
@@ -71,7 +72,7 @@ export default async function HaccpPage({
    * s'il demande une action (rappel, refroidissement en cours, produit entamé à DLC, hors plage). Le tableau d'état de
    * chaque établissement est dans « Suivi par jour ».
    */
-  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers], staff, starter, official, rt] = cur
+  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers, sanitary], staff, starter, official, rt] = cur
     ? await Promise.all([
         haccpDashboard(s.ctx, [cur.id]),
         traceStats(s.ctx, cur.id),
@@ -83,6 +84,7 @@ export default async function HaccpPage({
           haccpNow(s.ctx, cur.id),
           thermometersDue(s.ctx, cur.id),
           listFryers(s.ctx, cur.id),
+          openSanitaryAlerts(s.ctx, cur.id),
         ]),
         personnelBoard(s.ctx, cur.id).then((b) => b.status),
         haccpStarterFacts(s.ctx, cur.id),
@@ -92,7 +94,7 @@ export default async function HaccpPage({
         // Chantier HACCP 23/12 : lu en même temps que le reste (était attendu après, un aller-retour de plus).
         routineStats(s.ctx, cur.id),
       ])
-    : ([null, null, null, [[], null, [], null, null, []] as const, null, null, null, null] as const);
+    : ([null, null, null, [[], null, [], null, null, [], []] as const, null, null, null, null] as const);
   if (!cur || !grid || !tr || !now || !th || !board || !staff || !starter || !rt) {
     return (
       <>
@@ -117,6 +119,7 @@ export default async function HaccpPage({
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={cur.id} />}
       />
       <div className="space-y-5">
+        <SanitaryAlertBanner alerts={sanitary} query={q} />
         <RecallBanner alerts={recalls} query={q} />
         {showStarter ? (
           <StarterCard facts={starter} query={q} canManage={canManage} />

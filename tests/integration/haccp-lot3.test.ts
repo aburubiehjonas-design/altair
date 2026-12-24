@@ -18,7 +18,8 @@ import {
   validatePms,
 } from "@/lib/services/haccp/haccp-pms";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
-import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
+import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import { openSanitaryAlerts, startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
 import { answerKey } from "@/lib/haccp/ccp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -318,6 +319,13 @@ describe("HX-09 : alertes sanitaires", () => {
       lot: "INCONNU-9",
     });
     expect(none.opened.map((o) => o.establishmentId)).toEqual([est2]);
+    // Appli HACCP, tour 33 : chaque site voit ses lots rappelés en rouge tant que l'écart est ouvert.
+    const sujets = async (e: string) => (await openSanitaryAlerts(cook, e)).map((a) => a.subject).sort();
+    expect(await sujets(est)).toEqual(["Bavette (lot LOT-ABC123)", "Steak haché (lot LOT-ABC123)"]);
+    expect(await sujets(est2)).toEqual(["Fromage (lot INCONNU-9)", "Steak haché (lot LOT-ABC123)"]);
+    await closeCorrectiveAction(A.ctx, none.opened[0]!.actionId, "Lot rendu au fournisseur, rien servi");
+    expect(await sujets(est2)).toEqual(["Steak haché (lot LOT-ABC123)"]);
+    await expect(openSanitaryAlerts(B.ctx, est)).rejects.toThrow();
     await expect(
       startSupplierRecall(B.ctx, { establishmentIds: [est], product: "X produit", lot: "LOT-1" }),
     ).rejects.toThrow();
@@ -373,6 +381,8 @@ describe("HX-09 : alertes sanitaires", () => {
       sickCount: "14",
     });
     expect(sameMore.actionId).toBe(more.actionId);
+    // Deux écarts pour le même repas : une seule ligne au bandeau.
+    expect((await openSanitaryAlerts(cook, est)).filter((a) => a.kind === "tiac")).toHaveLength(1);
     await expect(
       startTiacSuspicion(cook, { establishmentId: est, mealDate: day(ago(-2)), dishes: "Plat du jour" }),
     ).rejects.toThrow(/futur/);
