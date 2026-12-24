@@ -134,6 +134,9 @@ export interface DispatchResult {
 const REPEAT_MS = 10 * 60_000;
 /** Silence de la nuit coupé pour les tests, qui tournent à n'importe quelle heure. */
 const nightSilence = () => process.env.ALTAIR_PUSH_NIGHT !== "off";
+/** Envoi automatique décidé la nuit : 7 h, ou null pour tout de suite. */
+export const untilMorning = (kind: string, now: Date): Date | null =>
+  nightSilence() ? nightDeferral(kind, now) : null;
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const maskPhone = (p: string) => `${p.slice(0, 3)} •• •• ${p.slice(-2)}`;
@@ -173,6 +176,25 @@ async function placeOf(
   if (!name) return none;
   const said = `${n.title} ${n.body ?? ""}`.toLowerCase().includes(name.toLowerCase());
   return { name: said ? null : name, href: n.href ? withPlace(n.href, id) : null };
+}
+
+/**
+ * E-mail d'alerte écrit hors du centre (règle d'avis) : même silence la nuit. Heure d'envoi pour chaque personne, null pour
+ * tout de suite (journée, urgence, ou silence arrêté dans ses réglages).
+ */
+export async function nightWait(
+  dbx: DB | Tx,
+  organizationId: string,
+  kind: string,
+  now = new Date(),
+): Promise<(userId: string) => Date | null> {
+  const later = untilMorning(kind, now);
+  if (!later) return () => null;
+  const loud = await dbx
+    .select({ userId: P.userId })
+    .from(P)
+    .where(and(eq(P.organizationId, organizationId), eq(P.category, NIGHT_PREF), eq(P.enabled, false)));
+  return (userId) => (loud.some((x) => x.userId === userId) ? null : later);
 }
 
 /** Parmi ces personnes, celles qui sont absentes toute la journée (congé, maladie) d'après le planning. */
@@ -306,7 +328,7 @@ export async function dispatchNotification(
   const saved = (u: string, c: Channel) =>
     prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
   const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
-  const later = nightSilence() && !n.nightOk ? nightDeferral(kind, now) : null;
+  const later = n.nightOk ? null : untilMorning(kind, now);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
