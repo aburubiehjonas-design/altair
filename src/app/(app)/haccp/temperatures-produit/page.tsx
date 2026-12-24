@@ -109,7 +109,11 @@ export default async function ProductTempPage({
                       )}
                       {canManage && (
                         <div className="mt-2">
-                          <CancelForm id={p.id} action={cancelProductTempAction} />
+                          <CancelForm
+                            id={p.id}
+                            action={cancelProductTempAction}
+                            quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                          />
                         </div>
                       )}
                     </li>
@@ -189,7 +193,13 @@ export default async function ProductTempPage({
                             {by}
                           </td>
                           <td data-coin className="text-right">
-                            {canManage && !p.cancelledAt && <CancelForm id={p.id} action={cancelProductTempAction} />}
+                            {canManage && !p.cancelledAt && (
+                              <CancelForm
+                                id={p.id}
+                                action={cancelProductTempAction}
+                                quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                              />
+                            )}
                           </td>
                         </tr>
                       ))}

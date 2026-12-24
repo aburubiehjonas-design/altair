@@ -218,7 +218,7 @@ export default async function LabPage({
                       )}
                       {canManage && (
                         <div className="ml-auto">
-                          <CancelForm id={v.id} action={cancelLabVisitAction} />
+                          <CancelForm id={v.id} action={cancelLabVisitAction} quoi={`passage du ${fr(v.visitOn)}`} />
                         </div>
                       )}
                     </div>

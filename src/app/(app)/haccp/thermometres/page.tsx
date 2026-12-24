@@ -173,7 +173,13 @@ export default async function ThermometersPage({
                       )}
                       {c.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {c.cancelReason}</p>}
                     </div>
-                    {!c.cancelledAt && canManage && <CancelForm id={c.id} action={cancelThermometerCheckAction} />}
+                    {!c.cancelledAt && canManage && (
+                      <CancelForm
+                        id={c.id}
+                        action={cancelThermometerCheckAction}
+                        quoi={`${c.thermometer}, ${fmtDateTime(c.checkedAt)}`}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>

@@ -233,7 +233,7 @@ export default async function PestPage({
                         {/* C01-046 : à droite, le motif d'annulation s'ouvre vers la gauche ; à gauche, il sortait de l'écran du téléphone. */}
                         {canManage && (
                           <div className="ml-auto">
-                            <CancelForm id={v.id} action={cancelVisitAction} />
+                            <CancelForm id={v.id} action={cancelVisitAction} quoi={`passage du ${fr(v.visitOn)}`} />
                           </div>
                         )}
                       </div>

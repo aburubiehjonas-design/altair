@@ -132,7 +132,13 @@ export default async function OilsPage({
                             {by}
                           </td>
                           <td data-coin className="text-right">
-                            {canManage && !c.cancelledAt && <CancelForm id={c.id} action={cancelOilAction} />}
+                            {canManage && !c.cancelledAt && (
+                              <CancelForm
+                                id={c.id}
+                                action={cancelOilAction}
+                                quoi={`${fryer}, ${fmtDateTime(c.checkedAt)}`}
+                              />
+                            )}
                           </td>
                         </tr>
                       ))}

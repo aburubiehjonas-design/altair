@@ -544,7 +544,12 @@ function Row({
           )}
         </div>
       )}
-      <div className="mt-3 flex items-center gap-2" hidden={mode === "sonde" || folded}>
+      <div
+        role="group"
+        aria-label={`Température ${r.name}`}
+        className="mt-3 flex items-center gap-2"
+        hidden={mode === "sonde" || folded}
+      >
         <TemperatureInput
           neg={neg}
           digits={digits}
@@ -583,8 +588,8 @@ function Row({
         </div>
       )}
       <details className="mt-2" hidden={folded} open={draft?.c ? true : undefined}>
-        <summary className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">
-          Ajouter un commentaire
+        <summary className="relative inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">
+          Ajouter un commentaire<span className="sr-only"> : {r.name}</span>
         </summary>
         <input
           name={`c:${r.id}`}

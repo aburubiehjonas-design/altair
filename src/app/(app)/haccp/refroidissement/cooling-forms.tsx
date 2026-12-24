@@ -1,6 +1,7 @@
 "use client";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
+import { fmtTime } from "@/lib/format/date-heure";
 import { dureeMinutes as dur } from "@/lib/haccp/service-time";
 import { useActionState, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -251,7 +252,13 @@ export function MeasureForm({
   const finishBad = temp !== "" && !Number.isNaN(t) && (!(t < target) || (exitMin ?? elapsed) > maxMinutes);
   const pct = Math.min(100, Math.round((elapsed / maxMinutes) * 100));
   return (
-    <form action={action} onSubmit={submit} className="space-y-2" data-testid="cooling-measure">
+    <form
+      action={action}
+      onSubmit={submit}
+      className="space-y-2"
+      aria-label={`Mesure de ${productLabel}, départ ${fmtTime(startAt)}`}
+      data-testid="cooling-measure"
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
