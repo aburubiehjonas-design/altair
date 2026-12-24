@@ -35,7 +35,7 @@ import {
   workedMinutes,
 } from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
-import { revenueForecast } from "@/lib/services/finance/forecast";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { writeAudit } from "@/lib/services/core/audit";
 import { mapLimit } from "@/lib/db/concurrency";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -72,7 +72,7 @@ async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDat
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
   if (hasPermission(ctx, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
-    const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
   }
   const target = (k: "targetWeeklySalesHt" | "targetMonthlySalesHt") =>
@@ -147,7 +147,9 @@ async function fullRealStrip(
     if (x.date > opts.today) continue;
     const k = `${x.employeeId}|${x.date}`;
     const sameDay = b.shifts.filter((y) => y.employeeId === x.employeeId && y.date === x.date);
-    if (sameDay.some((y) => y.validatedAt)) {
+    // Coupure validée à moitié : le pointage couvre tous les services du jour, il passe avant, comme dans la paie (C02-091).
+    const clockedAll = !sameDay.every((y) => y.validatedAt) && (opts.clocked?.get(k)?.minutes ?? 0) > 0;
+    if (!clockedAll && sameDay.some((y) => y.validatedAt)) {
       // Jour validé : heures validées de chaque shift (absent = 0).
       if (x.validatedAt)
         shifts.push({
@@ -172,7 +174,8 @@ async function fullRealStrip(
     shifts.push({ id: `pointage-${k}`, employeeId, date, startTime: first, minutes: v.minutes });
   }
   // Totaux de la semaine sur les jours passés et aujourd'hui seulement (ventes et heures des mêmes jours).
-  const past = days.filter((d) => d <= opts.today);
+  // Jour sans vente ni heure (fermeture) : laissé de côté, sinon il rendait la semaine entière « Donnée manquante » (C02-092).
+  const past = days.filter((d) => d <= opts.today && (budgets.has(d) || shifts.some((x) => x.date === d)));
   const empty = {
     budget: null,
     plannedMinutes: 0,
@@ -189,8 +192,8 @@ async function fullRealStrip(
     overCostPct: false,
   };
   if (!past.length) {
-    const base = await finish(b, [], new Map(), dbx); // semaine à venir : aucun réel, seulement les objectifs
-    return { ...base, week: { ...empty }, days: days.map((d) => ({ ...empty, date: d, future: true })) };
+    const base = await finish(b, [], new Map(), dbx); // semaine sans aucun réel : seulement les objectifs
+    return { ...base, week: { ...empty }, days: days.map((d) => ({ ...empty, date: d, future: d > opts.today })) };
   }
   const r = await finish({ ...b, days: past }, shifts, budgets, dbx);
   return {
@@ -752,7 +755,9 @@ export async function planningMonthTotals(
   const p = await fullCostStrip(ctx, establishmentId, anyDate, dbx); // objectifs en vigueur la semaine affichée
   const cells = weeks
     .flatMap((w): (StripCell & { date: string })[] => w.days)
-    .filter((d) => d.date >= first && d.date <= last && !(opts.mode === "reel" && d.date > opts.today));
+    .filter((d) => d.date >= first && d.date <= last)
+    // Réel : ni les jours à venir, ni les jours de fermeture sans vente ni heure (C02-092).
+    .filter((d) => opts.mode === "budget" || (d.date <= opts.today && (d.budget || d.plannedMinutes > 0)));
   const minutes = cells.reduce((n, c) => n + c.plannedMinutes, 0);
   const extra = cells.reduce((n, c) => n + c.extraMinutes, 0);
   const budgets = cells.map((c) => c.budget);

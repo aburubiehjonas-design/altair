@@ -45,7 +45,12 @@ export function pmsFingerprint(sections: PmsSection[]): string {
   // Les compteurs d'enregistrements (section 5) bougent chaque jour : ils ne comptent pas dans l'empreinte.
   const stable = sections.map((s) =>
     s.id === "enregistrements"
-      ? { ...s, blocks: s.blocks.filter((b) => b.kind !== "table" || b.columns[0] !== "Enregistrement") }
+      ? {
+          ...s,
+          blocks: s.blocks.filter(
+            (b) => b.kind !== "todo" && (b.kind !== "table" || b.columns[0] !== "Enregistrement"),
+          ),
+        }
       : s,
   );
   return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
@@ -528,6 +533,7 @@ function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; line
       else if (b.kind === "verify") blocks.push({ kind: "para", text: `À VALIDER : ${b.text}`, size: 9 });
       else if (b.kind === "missing")
         blocks.push({ kind: "para", text: `DONNÉE MANQUANTE : ${b.text}`, size: 9, bold: true });
+      else if (b.kind === "todo") blocks.push({ kind: "para", text: `À TRAITER : ${b.text}`, size: 9, bold: true });
       else if (b.kind === "team") blocks.push({ kind: "para", text: `Pour l'équipe : ${b.text}`, size: 9 });
       else if (b.kind === "list") blocks.push({ kind: "list", items: b.items });
       else

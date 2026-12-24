@@ -207,6 +207,54 @@ describe("Visible partout", () => {
     await db.delete(IC).where(eq(IC.establishmentId, est));
   });
 
+  it("téléphone, site et description absents d'ALTAIR : repris de la fiche Google, sans fausser les vérifications", async () => {
+    const IC = schema.integrationConnections,
+      SP = schema.seoProfiles;
+    const [saved] = await db.select().from(SP).where(eq(SP.establishmentId, est));
+    await db.update(SP).set({ phone: null, website: null, description: null }).where(eq(SP.establishmentId, est));
+    await checkListing(A.ctx, { establishmentId: est, directory: "tripadvisor", mismatches: [] }, TODAY, ORIGIN);
+    const nap = async () => {
+      const seo = await getSeo(A.ctx, est, TODAY, ORIGIN);
+      return { ...seo, trip: seo.listings.find((l) => l.directory === "tripadvisor")!.stale };
+    };
+    expect(await nap()).toMatchObject({ trip: false, input: { phone: null, website: null } });
+    await db.insert(IC).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: {
+        locationName: "accounts/1/locations/10",
+        insights: {
+          info: { phone: "04 78 11 22 33", website: "https://bistrot.fr/", description: "Bistrot de quai." },
+        },
+      },
+    });
+    // La vérification déjà faite reste valable ; les infos à copier dans les annuaires sont remplies.
+    expect(await nap()).toMatchObject({
+      trip: false,
+      input: { phone: "+33478112233", website: "https://bistrot.fr/", description: "Bistrot de quai." },
+    });
+    const ld = await publicJsonLd(est, A.ctx.organizationId, `${ORIGIN}/reserver/abc`);
+    expect(ld).toMatchObject({
+      telephone: "+33478112233",
+      url: "https://bistrot.fr/",
+      description: "Bistrot de quai.",
+    });
+    expect(await publicRestaurantPage("le-bistrot-lyon")).toMatchObject({
+      phone: "+33478112233",
+      website: "https://bistrot.fr/",
+    });
+    // Une information saisie dans ALTAIR n'est jamais remplacée.
+    await db.update(SP).set({ phone: "+33478000000" }).where(eq(SP.establishmentId, est));
+    expect(await nap()).toMatchObject({ trip: true, input: { phone: "+33478000000" } });
+    await db.delete(IC).where(eq(IC.establishmentId, est));
+    await db
+      .update(SP)
+      .set({ phone: saved!.phone, website: saved!.website, description: saved!.description })
+      .where(eq(SP.establishmentId, est));
+  });
+
   it("deux restaurants du même nom mis en ligne au même instant : deux adresses, aucune erreur", async () => {
     const ids: { ctx: typeof A.ctx; id: string }[] = [];
     for (const t of [A, B]) {

@@ -1,3 +1,4 @@
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -28,8 +29,10 @@ export default async function ProductionSheetPage({
   if (!data) notFound();
   const { recipe: r, lines, allergens } = data;
   const base = new D(r.portions);
-  const raw = typeof sp.portions === "string" ? sp.portions.replace(",", ".") : "";
+  const raw = typeof sp.portions === "string" ? typedNumber(sp.portions, "") : "";
   const wanted = /^\d{1,5}(\.\d{1,2})?$/.test(raw) && new D(raw).gt(0) ? new D(raw) : base;
+  /** Nombre demandé mais illisible : le dire, au lieu d'afficher la recette de base comme si c'était la bonne. */
+  const unread = raw !== "" && wanted === base;
   const factor = wanted.div(base);
   const sheet = `${r.id}|${wanted.toString()}`;
   const course = COURSES.find((c) => c.code === r.course)?.label ?? r.course;
@@ -93,6 +96,11 @@ export default async function ProductionSheetPage({
           <Button type="submit" variant="secondary">
             Recalculer
           </Button>
+          {unread && (
+            <p className="basis-full text-xs text-danger" role="alert" data-portions-fault>
+              Nombre de portions illisible (ex. 40). La fiche est affichée pour la recette de base.
+            </p>
+          )}
         </form>
       </div>
 

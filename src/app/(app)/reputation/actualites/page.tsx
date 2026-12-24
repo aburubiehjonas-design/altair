@@ -108,6 +108,8 @@ export default async function GooglePostsPage({
   if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
   const manage = hasPermission(s.ctx, "reviews.manage");
   const today = todayParis();
+  // Restaurant choisi gardé d'une page à l'autre.
+  const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
   const days = Array.from({ length: 14 }, (_, i) => addDaysIso(today, i));
   const [posts, queue, states] = await Promise.all([
     listGooglePosts(s.ctx, scope.establishmentIds, today, days[13]!),
@@ -139,14 +141,14 @@ export default async function GooglePostsPage({
           manage ? (
             <div className="flex flex-wrap gap-2">
               <Link
-                href="/reputation/actualites/nouvelle"
+                href={`/reputation/actualites/nouvelle${q}`}
                 className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
               >
                 <Plus className="h-4 w-4" aria-hidden />
                 Écrire une actualité
               </Link>
               <Link
-                href="/reputation/actualites/reglages"
+                href={`/reputation/actualites/reglages${q}`}
                 className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"
               >
                 <Settings className="h-4 w-4" aria-hidden />
@@ -209,7 +211,7 @@ export default async function GooglePostsPage({
           title="Aucune actualité prévue"
           action={
             manage ? (
-              <Link href="/reputation/actualites/reglages" className="text-sm text-accent hover:underline">
+              <Link href={`/reputation/actualites/reglages${q}`} className="text-sm text-accent hover:underline">
                 Choisir le rythme des actualités
               </Link>
             ) : undefined

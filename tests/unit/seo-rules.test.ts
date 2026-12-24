@@ -88,6 +88,15 @@ describe("référencement : règles", () => {
     });
     const sc = auditScore(full);
     expect(sc.earned).toBe(sc.total);
+    // La même description écrite sans accent cite bien la ville et la cuisine (comme la page Mots-clés).
+    const bare = auditChecks({
+      input: { ...base, city: "Orléans", cuisines: ["crêperie"], description: "Creperie bretonne a Orleans." },
+      listings: [],
+      reviewUrl: null,
+      recentReviews: 0,
+      repliedRecentReviews: 0,
+    });
+    expect(bare.find((c) => c.code === "local_words")!.ok).toBe(true);
     const stale = auditChecks({
       input: base,
       listings: [{ directory: "google", status: "en_ligne", stale: true }],

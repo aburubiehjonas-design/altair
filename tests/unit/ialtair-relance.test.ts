@@ -15,6 +15,9 @@ describe("relance : une question courte lue avec la réponse d'avant", () => {
     ["laquelle est en retard", "meme"],
     ["chez qui", "meme"],
     ["dis m en plus", "meme"],
+    ["pourquoi c est plus bas", "pourquoi"],
+    ["c est quoi la moyenne du secteur", "juger"],
+    ["ca c est ht ou ttc", "meme"],
   ])("« %s » : %s", (q, genre) => {
     expect(relance(q, ["ca"])?.genre).toBe(genre);
   });

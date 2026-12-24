@@ -69,6 +69,15 @@ export async function requireCurrentPassword(
   });
 }
 
+/**
+ * Mot de passe redemandé avant d'effacer un restaurant ou une société (C13-060) : le nom à retaper et l'archive protègent
+ * d'une erreur, pas d'une personne qui trouve l'ordinateur du bureau ouvert.
+ */
+export async function confirmOwnPassword(userId: string, password: string, dbx: DB = defaultDb): Promise<void> {
+  if (!password) throw new AccountError("Tapez votre mot de passe pour confirmer.");
+  await requireCurrentPassword(await loadUser(userId, dbx), password, dbx);
+}
+
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** Liens « mot de passe oublié » et invitations encore ouverts : annulés dès que le mot de passe ou l'e-mail change (C18-003). */

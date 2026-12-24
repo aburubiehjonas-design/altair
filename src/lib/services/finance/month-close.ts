@@ -26,6 +26,7 @@ import {
   type VariableKey,
   type VariableRow,
 } from "@/lib/team/month-close";
+import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { fmtAmount, fmtCents, monthDeductions, pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
 import { transportLabel } from "@/lib/services/team/employee-file";
@@ -307,10 +308,9 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   const p = await payrollMonth(ctx, establishmentId, month, dbx);
   const E = schema.employees,
     K = schema.employeeContracts;
-  const staff = await dbx
-    .select()
-    .from(E)
-    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId)));
+  // Personnel de ce restaurant à la fin du mois : après une mutation, le transport d'un mois passé reste chez l'ancien (CA02-13).
+  const { employees, homeAt } = await establishmentStaff(ctx.organizationId, establishmentId, dbx);
+  const staff = employees.filter((e) => homeAt(e, last) === establishmentId);
   // Montants du mois rattachés à cet établissement : acomptes et saisies acceptés, primes datées du mois.
   const B = schema.payrollBonuses;
   const [ded, bonuses] = sensitive

@@ -159,7 +159,7 @@ export default async function InventoryPage({
             </div>
           )}
           {!lines.length ? (
-            <EmptyState title="Aucune ligne" />
+            <EmptyState title="Aucune ligne">Aucun produit n&apos;a été compté dans cet inventaire.</EmptyState>
           ) : (
             (() => {
               const t = inventoryTotals(lines.map((l) => ({ category: l.category, value: l.line.value })));

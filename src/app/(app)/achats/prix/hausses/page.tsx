@@ -75,7 +75,10 @@ export default async function PriceRiseAlertsPage() {
 
       {!alerts.length ? (
         <Card>
-          <EmptyState title="Aucune hausse" />
+          <EmptyState title="Aucune hausse">
+            Aucun produit n&apos;a dépassé votre seuil sur ces jours. ALTAIR continue de surveiller à chaque nouvelle
+            facture.
+          </EmptyState>
         </Card>
       ) : (
         <div className="space-y-4">

@@ -56,6 +56,13 @@ describe("RappelConso : lecture des fiches", () => {
     expect(normalizeLot("ab")).toBeNull();
     expect([...keywords("Pizzas Montagnardes au fromage")]).toEqual(["pizza", "montagnarde", "fromage"]);
   });
+  it("C01-129 : « œufs » et « bœuf » se comparent, même marque sur l'étiquette", () => {
+    expect([...keywords("Œufs plein air, bœuf haché")]).toEqual(["oeuf", "plein", "boeuf", "hache"]);
+    const m = matchRecall({ gtins: [], lots: [], brand: "Ferme Fictive", label: "OEUFS FRAIS", references: null }, [
+      { kind: "etiquette", id: "1", name: "Œufs", brand: "Ferme Fictive" },
+    ]);
+    expect(m?.strength).toBe("a_verifier");
+  });
 });
 
 describe("RappelConso : croisement avec les produits", () => {

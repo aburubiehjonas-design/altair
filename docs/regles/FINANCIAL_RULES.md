@@ -237,6 +237,9 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Jours manquants = jours clos après la dernière vente reçue, jusqu'à la fin de la période, hors fermeture hebdomadaire habituelle, jours fériés et fermetures notées. Des ventes reçues après la période : fermeture, rien ne manque.
 - Résultat et Mon argent : avertissement à partir de 2 jours manquants. Comparaison des établissements et résumé du lundi : au-delà d'un cinquième des jours clos de la période, les ratios restent affichés mais ne sont ni classés ni colorés.
 
+- Trou au milieu des ventes (C19-128) : au moins 3 jours d'ouverture habituels de suite sans vente, avec des ventes avant et après. Dit comme une information (fermeture possible), aucun chiffre corrigé. Rien n'est dit quand tout le chiffre d'affaires vient du comptable.
+- Écart de stock (C19-127) : les jours d'ouverture sans vente entre les deux inventaires sont dits et rendent l'écart « fiabilité faible ». Au-delà d'un cinquième des jours, l'écart reste affiché mais ne déclenche plus d'alerte et n'est plus comparé.
+
 ### FIN-PAYROLL-005 — suivi prévu / réel (v0.134, `src/lib/finance/payroll-tracking.ts`)
 - **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
 - **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.
@@ -555,7 +558,8 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ### FIN-BUDGET-003 — objectif annuel (v0.899)
 - Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
-- Objectif à ce jour = mois écoulés entiers + mois en cours × jours écoulés ÷ jours du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
+- Objectif à ce jour = mois écoulés entiers + mois en cours × jours terminés (jusqu'à hier) ÷ jours du mois ; le réalisé s'arrête au même jour (C19-130). Même règle pour le budget du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
+- Ventes en retard d'au moins 2 jours d'ouverture (C19-131) : le budget le dit et n'affiche en rouge ni le chiffre d'affaires, ni les couverts, ni un ratio de coût.
 - Un mois écoulé avec un objectif mais sans chiffre d'affaires connu est nommé, et aucun pourcentage d'atteinte n'est affiché (C19-095).
 
 ### FIN-BUDGET-002 — base et évolution

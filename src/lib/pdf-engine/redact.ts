@@ -31,6 +31,7 @@ import {
 } from "pdf-lib";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
+import { readingOrder } from "./right-to-left";
 import { pageView } from "./geometry";
 import { dropHiddenAppearances, exposeText, storedImage, type StoredImage } from "./hidden";
 import {
@@ -360,15 +361,20 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
     maxOutputBytes: 256 * 1024 * 1024,
   });
   const view = await PDFDocument.load(await readFile(p.viewPath), { updateMetadata: false }).catch(() => null);
+  // Mot lu dans la page mais dont la place n'a pas été trouvée : il pourrait rester visible.
+  const unplaced = new Map<string, number[]>();
   for (const [i, pg] of parseBbox(bb.stdout.toString("utf8")).entries()) {
-    const hits = redactionHits(pg.words, terms);
+    const words = readingOrder(pg.words);
+    for (const t of leftoverTerms(p.textPages[i] ?? "", terms))
+      if (!redactionHits(words, [t]).length) unplaced.set(t, [...(unplaced.get(t) ?? []), i + 1]);
+    const hits = redactionHits(words, terms);
     if (!hits.length) continue;
     // Page tournée : Poppler donne la taille de la page droite mais les mots dans la page affichée.
     const shown = view ? pageView(view.getPage(i)).shown : { w: pg.width, h: pg.height };
     targets.push({
       page: i + 1,
       boxes: hits.map((h) => {
-        const w = pg.words[h]!;
+        const w = words[h]!;
         return { x0: w.x0 / shown.w, y0: w.y0 / shown.h, x1: w.x1 / shown.w, y1: w.y1 / shown.h };
       }),
     });
@@ -394,7 +400,7 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
   const toRead = Array.from({ length: p.info.pages }, (_, i) => i + 1)
     .filter((n) => noText(n) || all.looks[n - 1]?.toRead || garbled(n - 1))
     .sort((a, b) => Number(noText(b)) - Number(noText(a)) || a - b);
-  return { targets, toRead, flattened, all, hiddenNote: leftoverTerms(all.hiddenAnnots, terms).length > 0 };
+  return { targets, toRead, flattened, unplaced, all, hiddenNote: leftoverTerms(all.hiddenAnnots, terms).length > 0 };
 }
 
 /** Confiance (sur 100) à partir de laquelle un mot lu par l'OCR n'est pas relu autrement. */
@@ -634,6 +640,12 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       label: missed.length > 1 ? "Mots non trouvés, donc non masqués" : "Mot non trouvé, donc non masqué",
       status: "attention",
       detail: `${missed.map((t) => `« ${t} »`).join(", ")} : vérifiez l'orthographe.`,
+    });
+  if (found.unplaced.size)
+    res.checks.push({
+      label: "À vérifier à l'œil : peut-être encore visible",
+      status: "attention",
+      detail: [...found.unplaced].map(([t, at]) => `« ${t} » (${pageList(at)})`).join(", "),
     });
   const lone = loneParts(found.all.pages, terms).slice(0, 5);
   if (lone.length)

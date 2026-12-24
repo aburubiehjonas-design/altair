@@ -11,6 +11,11 @@ import { ModuleError } from "@/components/shell/module-error";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
 
+vi.mock("next/navigation", async (vrai) => ({
+  ...(await vrai<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: () => {} }),
+}));
+
 /** Audit 360°, chantier 11 : ce qui marche dans Chrome doit marcher dans Safari et Firefox. */
 const tsx = readdirSync("src", { recursive: true, encoding: "utf8" })
   .filter((f) => f.endsWith(".tsx"))
@@ -300,7 +305,7 @@ describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écr
   });
   it("« D'où vient ce chiffre ? » s'écrit sur une colonne dans une carte étroite, mots coupés avec un trait d'union", () => {
     expect(de("finance/figure.tsx")).toMatch(
-      /<dl\s+className="mt-2 grid grid-cols-1 [^"]*@min-\[15rem\]:grid-cols-[^"]*"\s+style=\{\{ hyphens: "auto"/,
+      /<dl\s+className="mt-2 grid grid-cols-1 [^"]*@min-\[20rem\]:grid-cols-[^"]*"\s+style=\{\{ hyphens: "auto"/,
     );
   });
   it("les mots longs se coupent avec un trait d'union, et le texte reste le même", () => {

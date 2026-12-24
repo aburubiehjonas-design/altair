@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { ChevronDown } from "lucide-react";
+import { crumbTrail, useNavCategories } from "./crumb-trail";
 import { NavHereMarker, subPageActive, useRegisterSubPages, type SubPage } from "./sub-pages";
 
 /**
@@ -19,12 +20,6 @@ const watchMain = (onChange: () => void) => {
   const o = new MutationObserver(onChange);
   o.observe(document.body, { childList: true, subtree: true, characterData: true });
   return () => o.disconnect();
-};
-
-/** La page ouverte est l'entrée elle-même ou une de ses sous-pages (et non une page rattachée par `match`). */
-const underOwnHref = (path: string, href: string) => {
-  const h = href.split("?")[0]!;
-  return path === h || path.startsWith(h + "/");
 };
 
 /** Nom de la liste des pages (« Sections HACCP » → « Pages HACCP »). */
@@ -47,6 +42,8 @@ export function SubNav({
   const path = usePathname();
   useRegisterSubPages(label, items, depth, register);
   const current = items.find((i) => subPageActive(path, i));
+  const categories = useNavCategories();
+  const parentInPicker = register && !!crumbTrail(path, categories, [items])?.fromPicker;
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
   // Audit design v0.705 D-04 (v0.751) : au téléphone, le choix de page n'est plus un second titre en pastille. Il devient une
@@ -59,10 +56,10 @@ export function SubNav({
   return (
     <div className="print:hidden" data-subnav>
       {register && <NavHereMarker items={items} />}
-      {/* Audit vitesse 21/12 : dès le rendu serveur, signale qu'une page rattachée à une entrée (`match`, « Tout le HACCP »)
-          est ouverte ; au téléphone, le fil d'Ariane ne montre alors pas « ‹ page parente » (le bouton « Page ▾ » la
-          montre), au lieu de l'afficher puis de le retirer (CLS 0,038). */}
-      {register && current && !underOwnHref(path, current.href) && <span hidden data-subnav-active />}
+      {/* Audit vitesse 21/12, complété le 24/12 : dès le rendu serveur, signale que le bouton « Page ▾ » montre déjà la page
+          parente. Au téléphone, le fil d'Ariane ne montre alors pas « ‹ page parente », au lieu de l'afficher puis de le
+          retirer (CLS 0,038). */}
+      {parentInPicker && <span hidden data-subnav-active />}
       <div
         className={`relative -mt-2 mb-1 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`}
         data-subnav-picker

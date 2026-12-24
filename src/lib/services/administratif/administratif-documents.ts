@@ -54,6 +54,12 @@ async function currentOf(ctx: AccessContext, establishmentId: string, slot: stri
   return d?.id ?? null;
 }
 
+/** Un contrôle déjà fait porte une date passée : une date future le disait « À jour » à tort (C06-073). */
+function pastControl(category: string, issuedOn: string | null | undefined) {
+  if (category === "controle" && issuedOn && issuedOn > todayParis())
+    throw new DocError("La date du contrôle est dans le futur : indiquez la date du passage, écrite sur le rapport.");
+}
+
 /** La pièce est-elle tenue par un module ouvert sur ce compte ? */
 async function heldByModule(ctx: AccessContext, def: PieceDef, dbx: DB): Promise<boolean> {
   if (def.source === "affichage") return true;
@@ -84,6 +90,7 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   if (!def) throw new DocError("Choisissez le document.");
   if (await heldByModule(ctx, def, dbx))
     throw new DocError(`« ${def.label} » se tient dans son module : rien à déposer ici.`);
+  pastControl(checklistSlot(def.slots[0]!)?.category ?? "", dates.issuedOn);
   return dbx.transaction(async (tx) => {
     // Un dépôt à la fois par établissement : au même instant, le second voit la ligne prise et range une nouvelle version.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`depot:${est.id}`}))`);
@@ -146,6 +153,7 @@ export async function setDocumentDates(
 ) {
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
+  pastControl(d.category, dates.issuedOn);
   await updateDocumentDetailed(
     ctx,
     id,
@@ -184,6 +192,7 @@ export interface DocumentEdit {
 export async function editDocument(ctx: AccessContext, id: string, input: DocumentEdit, dbx: DB = defaultDb) {
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
+  pastControl(d.category, input.issuedOn);
   await updateDocumentDetailed(
     ctx,
     id,

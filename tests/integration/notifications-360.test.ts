@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -28,6 +28,8 @@ import {
 } from "@/lib/services/core/feedback";
 import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
+import { deliverOutbox } from "@/lib/services/core/mail";
+import { seal } from "@/lib/auth/secret-box";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -594,5 +596,193 @@ describe("personne qui a quitté le restaurant (tour 17)", () => {
     expect((await send(left, staff.userId)).inApp).toBe(0);
     expect((await send(left, A.userId)).inApp).toBe(1);
     await db.update(M).set({ allEstablishments: true }).where(eq(M.id, m!.id));
+  });
+});
+
+describe("pendant un congé (tour 20)", () => {
+  const send = (kind = "haccp_en_retard", category = "hygiene") =>
+    dispatchNotification(db, A.org.id, [staff.userId, A.ctx.userId], {
+      category,
+      kind,
+      title: "À faire",
+      href: "/haccp",
+    });
+  const pushed = async () =>
+    (
+      await db
+        .select()
+        .from(D)
+        .where(and(eq(D.channel, "push"), ne(D.status, "desactive")))
+    )
+      .map((d) => d.userId)
+      .sort();
+  const both = () => [staff.userId, A.ctx.userId].sort();
+  const absence = (part: "journee" | "matin", kind: "conge_paye" | "repos_hebdo" = "conge_paye") =>
+    db.insert(schema.planningAbsences).values({
+      organizationId: A.org.id,
+      employeeId: emp,
+      date: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date()),
+      kind,
+      part,
+      createdBy: A.ctx.userId,
+    });
+  let emp: string;
+  beforeAll(async () => {
+    const [place] = await db
+      .select()
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, A.org.id));
+    const [e] = await db
+      .insert(schema.employees)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: place!.id,
+        team: "Salle",
+        registryNumber: 9001,
+        firstName: "Sam",
+        birthName: "Serveur",
+        lastName: "Serveur",
+        userId: staff.userId,
+      })
+      .returning();
+    emp = e!.id;
+  });
+  beforeEach(async () => {
+    await db.delete(schema.planningAbsences);
+    await savePushSubscription(staff, web("conge-sam"));
+    await savePushSubscription(A.ctx, web("conge-chef"));
+  });
+
+  it("congé : la cloche seule, un collègue présent est prévenu", async () => {
+    await absence("journee");
+    await send();
+    expect(await pushed()).toEqual([A.ctx.userId]);
+    expect(await db.select().from(N).where(eq(N.userId, staff.userId))).toHaveLength(1);
+  });
+  it("urgence, sujet personnel, demi-journée ou repos de la semaine : comme d'habitude", async () => {
+    await absence("journee");
+    await send("temperature_hors_plage");
+    expect(await pushed()).toEqual(both());
+    await db.delete(D);
+    await send("planning", "planning");
+    expect(await pushed()).toEqual(both());
+    for (const [part, kind] of [
+      ["matin", "conge_paye"],
+      ["journee", "repos_hebdo"],
+    ] as const) {
+      await db.delete(D);
+      await db.delete(N);
+      await db.delete(schema.planningAbsences);
+      await absence(part, kind);
+      await send();
+      expect(await pushed()).toEqual(both());
+    }
+  });
+  it("personne d'autre n'est joignable : la personne en congé est prévenue", async () => {
+    await absence("journee");
+    await db.delete(S).where(eq(S.userId, A.ctx.userId));
+    await send();
+    expect(await pushed()).toEqual([staff.userId]);
+  });
+  it("réglage coupé : tout arrive ; il n'existe que pour une personne qui a une fiche salarié", async () => {
+    await absence("journee");
+    await setPreference(staff, { category: "conges", channel: "push", enabled: false });
+    await send();
+    expect(await pushed()).toEqual(both());
+    expect((await getPreferences(staff)).quietLeave).toBe(false);
+    expect((await getPreferences(A.ctx)).quietLeave).toBeNull();
+  });
+});
+
+describe("e-mails de la nuit (tour 18)", () => {
+  const O = schema.emailOutbox;
+  const mails = async () => (await db.select().from(O).where(eq(O.toEmail, "sam.360@test.local"))).map((m) => m);
+  const at = (iso: string) => {
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+  };
+  beforeAll(async () => {
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "resto.test@example.com", senderName: "Test", appUrl: "https://altair.example" },
+    });
+  });
+  beforeEach(async () => {
+    await db.delete(O);
+  });
+
+  it("à 2 h : une relance attend 7 h, une urgence part tout de suite", async () => {
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart ouvert", "ecart_en_retard");
+    await alert("Chambre froide hors plage");
+    await deliverOutbox(A.org.id);
+    expect((await mails()).map((m) => [m.subject.includes("Écart"), m.status]).sort()).toEqual([
+      [false, "envoye"],
+      [true, "en_attente"],
+    ]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+    expect((await mails()).every((m) => m.status === "envoye")).toBe(true);
+  });
+  it("au matin : ni ce qui est lu, ni ce qui est supprimé", async () => {
+    at("2026-12-23T01:10:00Z");
+    for (const x of ["Lue", "Supprimée", "Restée"]) await alert(x, "acces_conserve");
+    const id = async (x: string) => (await db.select().from(N).where(eq(N.title, x)))[0]!.id;
+    await markNotificationsRead(staff, [await id("Lue")]);
+    await deleteNotifications(staff, [await id("Supprimée")]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1, failed: 0 });
+    expect((await mails()).map((m) => m.subject).join()).toContain("Restée");
+    expect(await mails()).toHaveLength(1);
+  });
+  it("plus de trois dans la nuit : un seul e-mail, qui les cite tous (tour 19)", async () => {
+    at("2026-12-23T01:10:00Z");
+    const all = ["Un", "Deux", "Trois", "Quatre", "Cinq"];
+    for (const x of all) await alert(x, "acces_conserve");
+    const id = (await db.select().from(N).where(eq(N.title, "Cinq")))[0]!.id;
+    await markNotificationsRead(staff, [id]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1, failed: 0 });
+    const [m, ...rest] = await mails();
+    expect(rest).toEqual([]);
+    expect(m).toMatchObject({ subject: "4 notifications de la nuit", kind: "resume_nuit", status: "envoye" });
+    for (const x of all.slice(0, 4)) expect(m!.text).toContain(`• ${x}`);
+    expect(m!.text).not.toContain("Cinq");
+    // Chaque alerte de l'historique suit l'e-mail qui l'a portée.
+    const lines = await db.select().from(D).where(eq(D.emailOutboxId, m!.id));
+    expect(lines.map((d) => d.title).sort()).toEqual(all.slice(0, 4).sort());
+    expect(lines.every((d) => !d.payload?.night)).toBe(true);
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 0 });
+  });
+  it("trois ou moins : chaque e-mail part tel quel", async () => {
+    at("2026-12-23T01:10:00Z");
+    for (const x of ["Un", "Deux", "Trois"]) await alert(x, "acces_conserve");
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 3 });
+  });
+  it("e-mail au texte écrit exprès : jamais fondu dans le résumé", async () => {
+    at("2026-12-23T01:10:00Z");
+    for (const x of ["Un", "Deux", "Trois", "Quatre"]) await alert(x, "acces_conserve");
+    await db.execute(
+      sql`update notification_deliveries set payload = payload || '{"own":true}' where channel = 'email' and title = 'Un' and email_outbox_id is not null`,
+    );
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 4 });
+  });
+  it("cloche coupée : l'e-mail gardé part quand même au matin", async () => {
+    await setPreference(staff, { category: "hygiene", channel: "in_app", enabled: false });
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart ouvert", "ecart_en_retard");
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+  });
+  it("silence de nuit arrêté par la personne : l'e-mail part tout de suite", async () => {
+    await setPreference(staff, { category: "nuit", channel: "push", enabled: false });
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart ouvert", "ecart_en_retard");
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
   });
 });

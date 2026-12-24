@@ -228,7 +228,9 @@ export default async function SupplierPage({
             Factures et avoirs
           </CardTitle>
           {!invoices.length ? (
-            <EmptyState title="Aucune facture saisie pour ce fournisseur" />
+            <EmptyState title="Aucune facture saisie pour ce fournisseur">
+              Sa première facture s&apos;affichera ici, avec ses avoirs.
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>

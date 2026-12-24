@@ -11,9 +11,18 @@ export function AltairMark({ className = "h-8 w-8", title = "ALTAIR" }: { classN
 
 /**
  * Carré + mot « ALTAIR ». Le mot est dessiné par un masque CSS rempli de la couleur du texte (`text-accent` :
- * bleu marine du logo ; clair sur les bandeaux « encre »). `compact` : le carré seul.
+ * bleu marine du logo ; clair sur les bandeaux « encre »). `compact` : le carré seul. `repliable` : le mot disparaît quand la
+ * colonne de l'application est réduite aux icônes (menu seulement : ailleurs, le choix du menu ne doit rien masquer).
  */
-export function AltairWordmark({ compact = false, className = "" }: { compact?: boolean; className?: string }) {
+export function AltairWordmark({
+  compact = false,
+  repliable = false,
+  className = "",
+}: {
+  compact?: boolean;
+  repliable?: boolean;
+  className?: string;
+}) {
   return (
     <span className={`flex items-center gap-2.5 text-accent [.ink_&]:text-fg ${className}`}>
       <AltairMark className="h-9 w-9 shrink-0" title={compact ? "ALTAIR" : ""} />
@@ -22,7 +31,7 @@ export function AltairWordmark({ compact = false, className = "" }: { compact?: 
           role="img"
           aria-label="ALTAIR"
           data-wordmark
-          className="nav-label block h-[19px] w-[110px] shrink-0 bg-current [mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat] [-webkit-mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat]"
+          className={`${repliable ? "nav-label " : ""}block h-[19px] w-[110px] shrink-0 bg-current [mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat] [-webkit-mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat]`}
         />
       )}
     </span>

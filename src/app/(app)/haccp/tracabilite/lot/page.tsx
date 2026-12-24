@@ -22,12 +22,15 @@ export default async function LotSearchPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const q = typeof sp.q === "string" ? sp.q : "";
-  const [r, imported] = await Promise.all([
+  const [r, { rows: imported, incomplete }] = await Promise.all([
     searchLot(s.ctx, scope.establishmentIds, q),
     searchImportedLot(s.ctx, scope.establishmentIds, q),
   ]);
   const canAlert = hasPermission(s.ctx, "haccp.record");
   const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length + imported.length;
+  const sites = [...new Set([...r.sites, ...imported.map((x) => x.establishmentName)])].sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
   return (
     <>
       <PageHeader
@@ -58,7 +61,9 @@ export default async function LotSearchPage({
         </button>
       </form>
       {r.query.length < 2 ? (
-        <EmptyState title="Saisissez au moins 2 caractères" />
+        <EmptyState title="Saisissez au moins 2 caractères">
+          Tapez le début du numéro de lot écrit sur l&apos;étiquette, ou le nom du produit.
+        </EmptyState>
       ) : !total ? (
         <EmptyState title={`Rien trouvé pour « ${r.query} »`}>
           Le n° de lot se note au contrôle à réception, sur la photo d&apos;étiquette ou à la réception d&apos;une
@@ -66,7 +71,7 @@ export default async function LotSearchPage({
         </EmptyState>
       ) : (
         <div className="space-y-6">
-          {r.incomplete && (
+          {(r.incomplete || incomplete) && (
             <Alert tone="warning" title="Trop de résultats : la liste est incomplète">
               Un site ou une livraison peut manquer. Tapez le n° de lot complet, ou choisissez un seul établissement.
             </Alert>
@@ -74,7 +79,7 @@ export default async function LotSearchPage({
           <Card data-testid="lot-sites">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
-                <strong>{pluriel(r.sites.length, "site concerné", "sites concernés")} :</strong> {r.sites.join(", ")}
+                <strong>{pluriel(sites.length, "site concerné", "sites concernés")} :</strong> {sites.join(", ")}
               </p>
               {canAlert && (
                 <Link

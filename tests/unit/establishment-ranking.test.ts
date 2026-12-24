@@ -52,6 +52,13 @@ describe("classement des établissements", () => {
       ["C", null],
     ]);
   });
+  it("ventes incomplètes entre deux inventaires : écart de stock ni comparé ni coloré (C19-127)", () => {
+    const biased = { ...withFood("A", null, "900.00"), stockSalesIncomplete: true };
+    const rows = [biased, withFood("B", null, "120.00"), withFood("C", null, "40.00")];
+    const f = comparisonFlags(rows).stockGap;
+    expect([f.get("A"), f.get("B"), f.get("C")]).toEqual([undefined, "worst", "best"]);
+    expect(rankEstablishments(rows).map((x) => x.name)).toEqual(["C", "B", "A"]);
+  });
   it("factures incomplètes : ratio affiché mais ni classé ni « meilleur » (C03-046)", () => {
     const low = { ...withFood("A", "0.3"), purchasesIncomplete: true };
     const rows = [low, withFood("B", "31.5"), withFood("C", "28.0")];
@@ -133,5 +140,33 @@ describe("classement des établissements", () => {
     expect(t.text).toContain("- A : Donnée manquante HT");
     expect(t.text).toContain("Beurre : +12,5 % chez Crèmerie");
     expect(t.text).toContain("AVOIRS EN ATTENTE\n- Donnée manquante.");
+  });
+  it("ventes en retard et écart de stock non jugé : dits dans l'e-mail (C19-124, C19-127)", () => {
+    const t = weeklyDigestText(
+      {
+        organizationName: "Groupe",
+        week: P,
+        link: null,
+        supplierGaps: [],
+        priceRises: [],
+        credits: null,
+        establishments: [
+          {
+            name: "A",
+            purchases: fig("10.00"),
+            previousPurchases: fig(null),
+            foodCost: fig("80.0", "percent"),
+            salesLateSince: "2026-12-02",
+            losses: null,
+            stockGap: fig("900.00"),
+            stockGapPeriod: P,
+            stockSalesIncomplete: true,
+          },
+        ],
+      },
+      "Alex",
+    );
+    expect(t.text).toContain("ventes reçues jusqu'au 02/12/2026 seulement : ratio trop haut");
+    expect(t.text).toContain("ventes incomplètes : écart sans doute trop haut");
   });
 });

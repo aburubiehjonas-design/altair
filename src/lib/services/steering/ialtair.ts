@@ -65,6 +65,7 @@ import {
   demandePertes,
   demandePlanningFait,
   demandePointages,
+  motsPropres,
   demandePrixCarte,
   demandeSignatures,
   demandeRepos,
@@ -102,7 +103,7 @@ import {
   type Definition,
 } from "@/lib/ialtair/savoir";
 import { QUESTION_MAX, normaliser } from "@/lib/ialtair/texte";
-import { relance, relire } from "@/lib/ialtair/relance";
+import { relance, relire, type Relance } from "@/lib/ialtair/relance";
 import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
@@ -412,6 +413,52 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
+    mots: /(?<= |^)(?:factures?|paiements?|virements?) (?:\w+ ){0,3}(?:en double|doublons?|deux fois)(?= |$)|(?<= |^)doublons? (?:\w+ ){0,2}factures?(?= |$)/,
+    titre: "Factures en double",
+    texte:
+      "Je ne cherche pas les factures en double ici. Triez vos factures par fournisseur : deux lignes avec le même numéro ou le même montant à quelques jours d'écart sont à vérifier.",
+    lien: { href: "/achats", label: "Voir les achats" },
+  },
+  {
+    mots: /(?<= |^)(?:dois je|je dois|faut il|on doit|vaut il mieux|je (?:peux|devrais)) (?:\w+ ){0,2}(?:ouvrir|fermer) (?:le \d+|demain|noel|(?:a|pour) noel|le (?:1er|jour))/,
+    titre: "Ouvrir ou fermer ce jour-là",
+    texte:
+      "Cette décision est la vôtre. Pour vous aider, demandez-moi les ventes du même jour l'an dernier, les réservations de ce jour et le coût de l'équipe prévue.",
+  },
+  {
+    mots: /(?<= |^)(?:faire|fais|editer|creer|sortir|generer) (?:\w+ ){0,3}(?:fiches?|bulletins?) de (?:paie|paye|salaire)(?= |$)/,
+    titre: "Fiches de paie",
+    texte:
+      "Je ne fais pas de fiche de paie : c'est le travail de votre cabinet de paie. ALTAIR prépare les heures et les absences à lui donner.",
+    lien: { href: "/rh", label: "Ouvrir RH" },
+  },
+  {
+    mots: /^(?:c est quoi un ratio|comment (?:on |je |est ce qu on )?(?:calcule\w*|calculer) (?:un |des |le |les |mes )?ratios?)$/,
+    titre: "Calculer un ratio",
+    texte:
+      "Un ratio est la part d'un coût dans vos ventes : le coût divisé par le CA HT, multiplié par 100. Exemple : 3 000 € de personnel pour 10 000 € de ventes HT font 30 %.",
+  },
+  {
+    mots: /(?<= |^)(?:ventes?|ca|chiffre|addition|ticket|depense|montant)(?: moyenne?)? (?:\w+ ){0,2}(?:par|d une|de chaque) tables?(?= |$)/,
+    titre: "Vente par table",
+    texte:
+      "Je ne calcule pas de moyenne par table : la caisse n'envoie pas toujours la table. Demandez « Quel est mon ticket moyen ? » : c'est ce que dépense un client.",
+    lien: { href: "/ventes", label: "Voir les ventes" },
+  },
+  {
+    mots: /^(?:c est )?qui (?:me |nous )?coute le (?:plus|moins)(?: cher)?(?= |$)(?! d )/,
+    titre: "Qui coûte le plus",
+    texte:
+      "Je ne classe pas les personnes par salaire : c'est une donnée personnelle. Demandez « Quel est mon plus gros fournisseur ? » ou « Quelle est ma plus grosse charge ? ».",
+  },
+  {
+    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|se garde|se conserve)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    titre: "Conserver un produit",
+    texte:
+      "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
+    lien: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+  },
+  {
     mots: /(?<= |^)(?:coute(?:nt)?|cout|prix) (?:d |de |du )?(?:un |une |les |l |mes |des )?(?:arrets?(?: de travail| maladie)?|absences?|accidents? du travail)(?= |$)/,
     titre: "Coût d'une absence",
     texte:
@@ -583,7 +630,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
+    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
     titre: "Simuler une embauche",
     texte:
       "Je ne fais pas ce calcul ici : il faut le salaire et les heures. La page Simulations le fait avec vos chiffres.",
@@ -616,7 +663,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne connais pas le calendrier des matchs. Je peux vous dire les événements culturels du quartier à Paris : demandez « Y a-t-il un événement dans le quartier ce week-end ? ».",
   },
   {
-    mots: /(?<= |^)(?:dpae|declaration (?:prealable|d embauche|a l embauche))(?= |$)(?! (?:manqu|pas|non|en retard))/,
+    mots: /(?<= |^)(?:dpae|declaration (?:prealable|d embauche|a l embauche)|declare (?:\w+ ){0,2}(?:tout le monde|tous (?:mes|les) salaries|(?:mes|les) salaries|(?:mes|les) employes))(?= |$)(?! (?:manqu|pas|non|en retard))/,
     titre: "DPAE",
     texte:
       "La déclaration d'embauche se fait depuis la fiche du salarié, au plus tôt 8 jours avant son arrivée et toujours avant sa première heure de travail. Je ne l'envoie pas d'ici.",
@@ -656,7 +703,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/rh", label: "Ouvrir RH" },
   },
   {
-    mots: /(?<= |^)(?:horaires? d ouverture|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
+    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? d ouverture|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
     titre: "Ouvert ou fermé",
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },
@@ -751,6 +798,12 @@ export function separerComparaison(texte: string): { principal: string; contre: 
   const m = /^(.*?) (?:par rapport (?:a|au|aux)|compares? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
     texte,
   );
+  // « Par rapport à l'année dernière, je suis où ? » : la comparaison est écrite en premier.
+  const tete =
+    /^(?:par rapport (?:a|au|aux)|compare (?:a|au|aux)) (.+?) (?:je suis|on est|j en suis|on en est|je me situe) (?:ou|comment|a combien)$/.exec(
+      texte,
+    );
+  if (tete) return { principal: "ca", contre: tete[1]! };
   // « Le soir par rapport au midi en septembre » : deux services comparés, et non deux périodes.
   if (
     m &&
@@ -792,6 +845,7 @@ const EN_FACE: Partial<Record<PeriodeLue["nature"], string>> = {
 export function trouverSite(
   texte: string,
   sites: readonly { id: string; name: string }[],
+  suite = false,
 ): { id: string | null; tous: boolean; texte: string } {
   if (/(?:tous|toutes) (?:les |mes )?(?:etablissements|restaurants|adresses)|(?:le |du )?groupe entier/.test(texte))
     return { id: null, tous: true, texte };
@@ -809,6 +863,10 @@ export function trouverSite(
         .trim(),
     };
   if (sites.length < 2) return { id: null, tous: false, texte };
+  // « Et à la brasserie ? » après une réponse : un mot courant suffit s'il n'est que dans un seul nom.
+  const lieu = suite ? /^et (?:a la|a l|au|a|pour la|pour le|la|le) ([a-z]{3,})$/.exec(texte)?.[1] : undefined;
+  const vises = lieu ? noms.filter((x) => x.nom.split(" ").includes(lieu)) : [];
+  if (vises.length === 1) return { id: vises[0]!.s.id, tous: false, texte: "et" };
   const mots = new Set(texte.split(" "));
   const seuls = noms.filter(({ nom }) =>
     nom
@@ -876,6 +934,7 @@ const precise = (texte: string): boolean =>
   produitsVendus(texte).length > 0 ||
   FACETTES.some((f) => f(texte)) ||
   finance.chargeDite(texte) !== null ||
+  /(?<= |^)(?:(?:mes|quel|chaque|par|les) (?:deux |trois )?(?:restaurants?|etablissements?))(?= |$)/.test(texte) ||
   [
     joursHabituels,
     avisDemandes,
@@ -904,6 +963,7 @@ const FACETTES = [
   demandeReposDe,
   demandeTvaAchats,
   demandeBudgetAchats,
+  demandePointages,
 ];
 /** Le chiffre donné est un total : la réponse écrit ce qu'elle n'a pas su séparer. */
 const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
@@ -919,6 +979,101 @@ const AVENIR =
   /(?<= |^)(?:(?:vais|va|allons|vont) (?:\w+ ){0,2}\w+(?:er|ir|re|oir)|devrai|devrons|paierai|paierons|sera|seront|aurai|aurons)(?= |$)/;
 const SANS_SUITE = new Set<IntentionId>(["capacites", "politesse", "definition", "calcul", "page", "action"]);
 
+/** « Ses congés ? » après une réponse sur une personne : la question entière, à laquelle son nom est ajouté. */
+const PERSONNE: readonly (readonly [RegExp, string])[] = [
+  [
+    /^(?:et )?(?:(?:il|elle) est (?:en )?(?:repos|repose) quand|quand (?:est ce qu )?(?:il|elle) est (?:en )?repos|(?:et )?ses (?:jours de )?repos)$/,
+    "quels sont les jours de repos de",
+  ],
+  [
+    /^(?:et )?ses (?:conges|vacances)$|^(?:et )?(?:il|elle) a (?:encore )?(?:combien de|des) conges$/,
+    "combien de conges il reste a",
+  ],
+  [/^(?:et )?(?:son|quel) contrat$|^(?:il|elle) a quel contrat$/, "quel est le contrat de"],
+  [/^(?:et )?(?:ses heures|(?:il|elle) a fait combien d heures)$/, "combien d heures a fait"],
+  [/^(?:et )?(?:son planning|ses horaires|(?:il|elle) travaille quand)$/, "planning de"],
+];
+/** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
+function suiteDe(ecrit: string, avant: Contexte): Relance | null {
+  const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
+  if (
+    avant.periodeAvant &&
+    a("ca", "resultat", "couverts") &&
+    /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|plus (?:fort|haut|gros|bas|faible)e?|pire)|la difference|quelle (?:est la )?difference|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
+      ecrit,
+    )
+  )
+    return { genre: "autre", question: `et par rapport a ${avant.periodeAvant}`, sujets: [] };
+  const dit = avant.precision ?? avant.question ?? "";
+  // « Prix de la farine ? », puis « il m'en reste combien ? ».
+  const produit = a("prix_produit") ? terrain.produitDemande(dit) : null;
+  if (
+    produit &&
+    /^(?:et )?(?:il )?(?:m |nous )?(?:en )?reste(?: t il)? combien$|^(?:et )?(?:combien )?il (?:m |nous )?en reste$|^(?:et )?(?:le )?stock$|^j en ai encore$/.test(
+      ecrit,
+    )
+  )
+    return { genre: "autre", question: `il me reste combien de ${produit}`, sujets: ["stock"] };
+  // « Stock de beurre ? », puis « chez qui ? » ou « à quel prix ? ».
+  const enStock = a("stock") ? stockDemande(dit) : null;
+  if (
+    enStock &&
+    /^(?:et )?(?:chez qui|a quel prix|(?:c est )?(?:a )?combien(?: ca coute)?|ca coute combien|le prix|quel prix)$/.test(
+      ecrit,
+    )
+  )
+    return { genre: "autre", question: `prix du ${enStock}`, sujets: ["prix_produit"] };
+  // « Et le loyer ? », puis « ça représente combien ? » : sa part des ventes.
+  const charge = a("charges") ? finance.chargeDite(dit) : null;
+  if (
+    charge &&
+    /^(?:et )?(?:ca |il |elle )?(?:represente|pese|fait) (?:combien|quelle part|quel pourcentage)(?: (?:du|de mon) ca)?$/.test(
+      ecrit,
+    )
+  )
+    return { genre: "autre", question: `${dit} represente combien du ca`, sujets: ["charges"] };
+  // « Compare mes restaurants », puis « lequel gagne le plus ? ».
+  if (
+    a("ca", "couverts") &&
+    /(?<= |^)(?:restaurants?|etablissements?)(?= |$)/.test(dit) &&
+    /^(?:et )?(?:lequel|laquelle) /.test(ecrit)
+  )
+    return { genre: "autre", question: "quel restaurant vend le plus", sujets: ["ca"] };
+  // « Achats chez le boucher », puis « la dernière facture ? ».
+  const chez = a("achats") ? /(?<= |^)chez (?:(?:le|la|les|l) )?[a-z]\w+/.exec(dit)?.[0] : null;
+  if (chez && /^(?:et )?(?:la |ma |sa |les |ses )?(?:dernieres?|plus grosses?) factures?$/.test(ecrit))
+    return { genre: "autre", question: `${ecrit.replace(/^et /, "")} ${chez}`, sujets: ["achats"] };
+  // « Planning de Yanis », puis « il est en repos quand ? », « ses congés ? ».
+  const propres = a("equipe_jour", "absences", "personnel") ? motsPropres(dit) : [];
+  if (propres.length === 1) {
+    const suite = PERSONNE.find(([mots]) => mots.test(ecrit));
+    if (suite) return { genre: "autre", question: `${suite[1]} ${propres[0]}` };
+  }
+  // « Combien de salariés ? », puis « en CDI ? », « et en cuisine ? ».
+  const contrat = /^(?:et )?(?:en )?(cdi|cdd|apprentissage|extra|stage|cuisine|salle)$/.exec(ecrit)?.[1];
+  if (contrat && a("equipe_jour") && demandeEffectif(dit))
+    return { genre: "autre", question: `combien de salaries en ${contrat}`, sujets: ["equipe_jour"] };
+  // « Combien d'heures a fait Lou ? », puis « elle a des heures sup ? ».
+  if (
+    a("personnel", "absences") &&
+    /(?<= |^)heures?(?= |$)/.test(dit) &&
+    /^(?:et )?(?:(?:il|elle|ils|elles) (?:a|ont) (?:fait )?|dont )?(?:combien )?(?:des |d |les )?heures? sup\w*(?: supplementaires?)?$/.test(
+      ecrit,
+    )
+  ) {
+    // La période est celle de la dernière réponse, et non celle de la première question.
+    const mots = dit.split(" ");
+    while (avant.periode && mots.length > 1 && seulementPeriode(mots.at(-1)!)) mots.pop();
+    const question = `${mots.join(" ")} ${avant.periode ?? ""}`.trim();
+    return {
+      genre: "autre",
+      question: question.replace(/heures?(?: sup\w*)?/, "heures sup"),
+      sujets: ["personnel"],
+    };
+  }
+  return null;
+}
+
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
 export async function repondre(
   ctx: AccessContext,
@@ -929,9 +1084,11 @@ export async function repondre(
 ): Promise<Reponse> {
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
-  const site = trouverSite(normaliser(brut), tousSites);
+  const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
-  const rel = avant ? relance(normaliser(site.texte || brut), avant.sujets) : null;
+  const rel = avant
+    ? (suiteDe(normaliser(site.texte || brut), avant) ?? relance(normaliser(site.texte || brut), avant.sujets))
+    : null;
   let l = lireQuestion(rel?.genre === "autre" ? rel.question : site.texte || brut);
   /** La question d'avant, reposée telle quelle. */
   const redite = rel && rel.genre !== "autre" ? (avant!.question ?? avant!.precision ?? "et") : null;
@@ -1110,7 +1267,7 @@ export async function repondre(
   const pages = (q: string) =>
     (vue.chercherPages?.(q) ?? []).filter((x) => !pathHidden(x.href.split("?")[0]!, vue.view)).slice(0, 5);
   // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
-  const ecrit = redite ?? normaliser(site.texte || brut);
+  const ecrit = redite ?? (rel?.genre === "autre" ? rel.question : normaliser(site.texte || brut));
   const dansDocuments = documentDemande(ecrit) !== null;
   if (l.ordre) {
     const objet = l.texte.slice(l.texte.indexOf(" ") + 1);
@@ -1287,7 +1444,7 @@ export async function repondre(
   const memeMoment =
     !!avant?.periode &&
     !aPeriode &&
-    /(?<= |^)(?:ce jour|cette semaine|ce mois|cette annee|ce moment) la(?= |$)|^(?:et )?(?:qui (?:travaillait|etait|bossait|servait)|(?:quels?|quelles?) .*(?:a|ont|avai(?:t|ent)) (?:le |la )?(?:plus|mieux|moins)(?= |$))/.test(
+    /(?<= |^)(?:ce jour|cette semaine|ce mois|cette annee|ce moment) la(?= |$)|^(?:et )?(?:qui (?:travaillait|etait|bossait|servait)|(?:quels?|quelles?) .*(?:a|ont|avai(?:t|ent)) (?:le |la )?(?:plus|mieux|moins)(?= |$))|^(?:et )?(?:le|la) (?:meilleure?|pire|plus \w+) (?:service|heure|produit|plat|vente|moyen de paiement)s?$|^(?:et )?(?:combien|ils|elles) .*cout/.test(
       l.texte,
     );
   const reprend =
@@ -1474,9 +1631,23 @@ export async function repondre(
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.
-    precision: precise(l.texte) || (gardes.includes("prix_produit") && !garde) ? l.texte : garde,
+    // « Planning de Yanis », puis « et la semaine prochaine ? » : la personne aussi.
+    precision:
+      precise(l.texte) ||
+      (gardes.includes("prix_produit") && !garde) ||
+      (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
+        ? l.texte
+        : garde,
     question: redite ?? (reprend && !l.intentions.length ? (avant!.question ?? null) : l.texte),
     etablissement: sites.length === 1 && tousSites.length > 1 ? sites[0]!.id : null,
+    periodeAvant:
+      avant?.periode &&
+      reprend &&
+      avant.periode !== textePeriode &&
+      !contre &&
+      avant.sujets.some((x) => gardes.includes(x))
+        ? avant.periode
+        : null,
   });
 }
 

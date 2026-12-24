@@ -181,7 +181,7 @@ export function ShiftKiosk({
   /** Appareil retiré par un responsable, ou session expirée. */
   const [removed, setRemoved] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const canFull = useClientValue(() => !!document.fullscreenEnabled, false);
+  const canFull = useClientValue(() => !!document.fullscreenEnabled, true);
   const resultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -546,7 +546,8 @@ export function ShiftKiosk({
       {/* Colonne de gauche : heure, consignes, retards, connexion */}
       <aside className="flex min-h-0 min-w-0 flex-col gap-4 rounded-3xl border border-border bg-surface-2/60 p-4">
         <div className="text-center">
-          <p className="text-sm font-medium text-muted first-letter:uppercase">{date}</p>
+          {/* La date suit l'horloge de l'appareil, connue après l'affichage : sa ligne est gardée (\u00a0). */}
+          <p className="text-sm font-medium text-muted first-letter:uppercase">{date || "\u00a0"}</p>
           <p
             className="num font-display text-6xl font-bold sm:text-7xl leading-none tracking-[-0.04em] text-fg tabular-nums"
             aria-live="off"
@@ -674,7 +675,7 @@ export function ShiftKiosk({
                     : "Hors ligne"}
               </span>
               <span className="block text-xs text-muted">
-                {queued ? `${pluriel(queued, "pointage")} en attente d'envoi` : `Dernière synchronisation ${syncAgo}`}
+                {queued ? `${pluriel(queued, "pointage")} en attente d'envoi` : `Dernière mise à jour ${syncAgo}`}
               </span>
             </span>
           </div>

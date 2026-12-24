@@ -178,6 +178,12 @@ export function RoundForm({
     <form
       data-brouillon
       onSubmit={onSubmit}
+      onInvalidCapture={(e) => {
+        // Champ obligatoire vide : le navigateur ne le sort pas de sous le bouton fixé en bas de l'écran.
+        const champ = e.target as HTMLElement;
+        if (e.currentTarget.querySelector(":invalid") === champ)
+          requestAnimationFrame(() => champ.scrollIntoView({ block: "center" }));
+      }}
       onInput={(e) => remember(e.currentTarget)}
       onClick={(e) => remember(e.currentTarget)}
       className="space-y-3 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40"
@@ -191,8 +197,12 @@ export function RoundForm({
         >
           <p className="min-w-0 flex-1 basis-56">
             Tournée commencée à {heureParis(kept.at)} :{" "}
-            {pluriel(Object.keys(kept.draft).length, "température reprise", "températures reprises")}, pas encore
-            enregistrées.
+            {pluriel(
+              Object.keys(kept.draft).length,
+              "température reprise, pas encore enregistrée",
+              "températures reprises, pas encore enregistrées",
+            )}
+            .
           </p>
           <button
             type="button"

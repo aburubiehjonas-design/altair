@@ -98,7 +98,7 @@ export async function submitRoundAction(
     return {
       ok: true,
       retry: false,
-      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.`,
+      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.${"refused" in r && r.refused ? ` ${r.refused.map((x) => x.reason).join(", ")} : non enregistré.` : ""}`,
     };
   } catch (e) {
     const f = toError(e);
@@ -214,12 +214,8 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
         offline,
       };
       if (p.finish) {
-        try {
-          await finishCooling(ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
-        } catch (e) {
-          // Fin déjà reçue (renvoi après une coupure) : rien à refaire.
-          if (!(e instanceof Error && /déjà terminé/.test(e.message))) throw e;
-        }
+        // Une fin déjà reçue (renvoi après une coupure) est reconnue par le service ; une autre mesure est dite, jamais tue.
+        await finishCooling(ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
       } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
     } else if (p?.kind === "huile") {
       await recordOilCheck(ctx, {
@@ -436,6 +432,7 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
       const file = f.get(`p:${id}`);
       if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
     }
+    let retires: string[] = [];
     const n = await recordCleaning(
       ctx,
       {
@@ -443,11 +440,15 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
         taskIds,
         comment: str(f, "comment"),
         clientRef: str(f, "clientRef"),
+        auRetrait: (noms) => {
+          retires = noms;
+        },
       },
       undefined,
       photos,
     );
-    return `${pluriel(n, "poste nettoyé enregistré")}.`;
+    const ecartes = retires.length ? ` Plus au plan, non enregistré : ${retires.join(", ")}.` : "";
+    return `${pluriel(n, "poste nettoyé enregistré")}.${ecartes}`;
   });
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {

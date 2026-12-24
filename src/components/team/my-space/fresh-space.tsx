@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { retourTardif } from "@/lib/home/fresh";
+import { signalApres } from "@/lib/web/demande-json";
 
 /** Le planning peut changer à tout moment : deux minutes hors de l'appli suffisent pour le relire. */
 const ABSENCE_MS = 2 * 60_000;
@@ -10,8 +11,11 @@ const ABSENCE_MS = 2 * 60_000;
  * Mon espace rouvert (appli Planning, tour 18) : l'appli reste en mémoire sur le téléphone, et montrait encore le planning
  * lu le matin alors que le responsable l'avait changé. Au retour, la page relit ses données en gardant sa position. Rien
  * pendant une saisie, une fenêtre ouverte ou sans réponse du serveur : l'écran affiché reste lisible.
+ *
+ * Aussi dans l'appli Commande (tour 31). `sauf` : page à laisser telle quelle si elle contient ce sélecteur, parce qu'un
+ * formulaire y garde des valeurs lues à l'ouverture : de nouvelles données autour d'anciennes quantités tromperaient.
  */
-export function FreshSpace() {
+export function FreshSpace({ sauf }: { sauf?: string }) {
   const router = useRouter();
   const page = `${usePathname()}?${useSearchParams()}`;
   const vu = useRef(0);
@@ -26,13 +30,14 @@ export function FreshSpace() {
       document.visibilityState === "visible" &&
       navigator.onLine &&
       !saisie.current &&
-      !document.querySelector("dialog[open]");
+      !document.querySelector("dialog[open]") &&
+      !(sauf && document.querySelector(sauf));
     const revenir = async () => {
       if (enCours || !libre() || !retourTardif(vu.current, Date.now(), ABSENCE_MS)) return;
       enCours = true;
       try {
         // Wi-Fi sans internet : sans ce contrôle, Next remplacerait la page par un chargement complet.
-        const r = await fetch("/api/session", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+        const r = await fetch("/api/session", { cache: "no-store", signal: signalApres(5000) });
         if (r.ok && libre()) {
           vu.current = Date.now();
           router.refresh();
@@ -66,6 +71,6 @@ export function FreshSpace() {
       document.removeEventListener("submit", envoyer, true);
       window.removeEventListener("pointerdown", tracer, true);
     };
-  }, [router]);
+  }, [router, sauf]);
   return null;
 }
