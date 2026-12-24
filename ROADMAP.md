@@ -2,6 +2,8 @@
 
 **24/12/2026 (v0.1457)** : Marketing (audit 360°, chantier 04, tour 25) : refus anciens respectés sur une fiche en double, journal des accords lisible, liste d'attente à l'heure, QR code d'avis toujours utile.
 
+**24/12/2026 (v0.1456)** : Marketing (audit 360°, chantier 04, tour 24) : accord retiré sur toutes les fiches d'une même personne, conseils de référencement justes, campagnes de groupe complètes.
+
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
 **24/12/2026 (v0.1388)** : Pannes et factures (audit 360°, chantier 06, tour 25) : facture tardive jamais rattachée seule à une vieille panne, visite après réparation comptée une fois.
