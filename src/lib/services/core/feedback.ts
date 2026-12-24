@@ -424,6 +424,31 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
   return Number(r?.n ?? 0);
 }
 
+/**
+ * Plus rien à lire, dans aucune des sociétés de la personne (elles partagent ses appareils) ? Faux aussi si elle a coupé la
+ * cloche pour un sujet : une alerte de ce sujet n'existe que sur son téléphone, l'effacer la perdrait.
+ */
+export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promise<boolean> {
+  const N = schema.notifications,
+    M = schema.memberships,
+    P = schema.notificationPreferences;
+  return withoutTenant(async () => {
+    const [unread] = await dbx
+      .select({ id: N.id })
+      .from(M)
+      .innerJoin(N, and(eq(N.organizationId, M.organizationId), eq(N.userId, M.userId), isNull(N.readAt)))
+      .where(eq(M.userId, userId))
+      .limit(1);
+    if (unread) return false;
+    const [cut] = await dbx
+      .select({ c: P.category })
+      .from(P)
+      .where(and(eq(P.userId, userId), eq(P.channel, "in_app"), eq(P.enabled, false)))
+      .limit(1);
+    return !cut;
+  });
+}
+
 export const NOTIFICATIONS_PER_PAGE = 30;
 export type NotificationFilter = "toutes" | "non_lues";
 

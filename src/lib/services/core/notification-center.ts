@@ -409,8 +409,16 @@ export async function dispatchNotification(
 export async function settleNotifications(
   dbx: DB | Tx,
   organizationId: string,
-  n: { kinds: readonly string[]; title?: string; body?: string; href?: string; serviceDay?: string },
+  n: {
+    kinds: readonly string[];
+    title?: string;
+    body?: string;
+    href?: string;
+    serviceDay?: string;
+    userIds?: readonly string[];
+  },
 ): Promise<number> {
+  if (n.userIds && !n.userIds.length) return 0;
   const done = await dbx
     .update(N)
     // Heure de lecture = heure d'arrivée : repère « réglée sans être lue », qu'une nouvelle demande identique ne doit pas
@@ -423,6 +431,7 @@ export async function settleNotifications(
         isNull(N.readAt),
         n.title === undefined ? undefined : eq(N.title, n.title.slice(0, 200)),
         n.href === undefined ? undefined : eq(N.href, n.href),
+        n.userIds === undefined ? undefined : inArray(N.userId, [...n.userIds]),
         n.serviceDay === undefined ? undefined : serviceDayIs(N.createdAt, n.serviceDay),
         n.body === undefined ? undefined : sql`right(${N.body}, ${n.body.length}::int) = ${n.body}`,
       ),
@@ -571,6 +580,7 @@ async function deliverOnePush(
       d.title,
       many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href,
       d.payload.body,
+      d.payload.kind,
     ),
     category: d.category,
     level: pushLevel(d.category, d.payload.kind),
