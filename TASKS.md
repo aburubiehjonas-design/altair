@@ -6,6 +6,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 4 (v0.1008) : rapport remplacé dans Documents repris au registre, non-conformités jamais masquées, moyens de secours modifiables, DUERP sans modèle.
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
+- [x] Audit 360°, chantier 17, Aide, lot 3 (v0.1001) : CA17-04 corrigé, 30 guides ajoutés. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
 - [x] Audit 360°, chantier 13, tour 3 (v0.994) : autres réglages communs protégés, poids des envois mesuré, motif d'accident chiffré (C13-018 à C13-021).
 - [x] Audit 360°, chantier 13, tour 2 (v0.968) : actions d'écriture rejouées par rôle ; réglages et catalogue communs protégés des personnes limitées à un établissement (C13-015 à C13-017).
@@ -31,6 +32,7 @@
 - [x] Audit 360° HACCP, lot 3 (v0.966) : tour visuel, annulation d'un passage nuisibles visible au téléphone, dépôt de fichiers, rappels jamais lus, registres longs.
 - [x] Audit 360° HACCP, lot 2 (v0.951) : réponse « Non » d'une liste de contrôle suivie comme un écart (migration 0313).
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
+- [x] Audit 360°, chantier 12, tour 3 (v0.1006) : deux gestes au même moment ne s'effacent plus, connexion coupée pendant une lecture respectée, pièces jointes effacées avec leur e-mail.
 - [x] Audit 360°, chantier 12, tour 2 (v0.956) : une saisie de gestion envoyée deux fois n'est enregistrée qu'une fois (11 services), garde-fou des sous-requêtes comparées à elles-mêmes.
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
@@ -61,6 +63,7 @@
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
+- [x] Audit 360°, chantier 14, tour 5 (v0.1003) : photothèque de l'administration (photos lourdes citées, recherche, téléphone), liste des clients plus courte.
 - [x] Audit 360°, chantier 14, tour 4 (v0.977) : bouton « Se connecter » et marges des listes de l'administration au téléphone.
 - [x] Audit 360°, chantier 14, contre-audit (v0.954) : tuiles de Sécurité et e-mails des clients lisibles à 320 px.
 - [x] Audit 360°, chantier 14, lot 2 (v0.920) : page Coûts d'ALTAIR (saisie d'après facture, total, par restaurant, 12 mois, consommation) ; incidents du site gardés un an, alerte dans la cloche.

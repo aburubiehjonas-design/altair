@@ -10,6 +10,7 @@ import { pickWaitlistMatch } from "@/lib/reservations/rules";
 import { waitlistOfferMail } from "@/lib/mail/messages";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -29,6 +30,8 @@ export async function offerFreedPlace(
     .where(eq(schema.reservationSettings.establishmentId, freed.establishmentId));
   if (rs && !rs.auto) return null;
   const w = schema.reservationWaitlist;
+  // Deux places libérées au même moment vont à deux personnes différentes (C12-018).
+  await unSeulGeste(tx, `liste-attente:${freed.establishmentId}:${freed.day}`);
   const entries = await tx
     .select()
     .from(w)

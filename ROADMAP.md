@@ -7,6 +7,7 @@
 **24/12/2026 (v0.994)** : cybersécurité, tour 3 : le reste des réglages communs est réservé aux personnes qui gèrent tous les restaurants, et le motif d'annulation d'un accident est chiffré.
 **24/12/2026 (v0.997)** : AltairPDF : pages courtes, affiches et images TIFF acceptées, « Diviser » et « PDF vers image » trois fois plus rapides.
 **24/12/2026 (v0.999)** : notifications : cloche lisible avec beaucoup d'alertes, réglages qui commencent par votre téléphone.
+**24/12/2026 (v0.1001)** : Aide, audit 360°, lot 3 : 30 guides de plus (Mon espace compris), l'aide dit ce qu'ALTAIR ne fait pas.
 **24/12/2026 (v0.968)** : cybersécurité, tour 2 : une personne limitée à un restaurant ne change ni ne supprime plus ce qui sert à tous les restaurants du compte.
 **24/12/2026 (v0.978)** : Google : une lecture arrêtée est signalée sur les pages, chiffres datés de leur vrai jour, équipements non touchés jamais renvoyés.
 **24/12/2026 (v0.984)** : Marketing, audit 360° (chantier 04), tour 5 : répondre aux réservations en ligne, annuler, noter la venue, fermer des jours.

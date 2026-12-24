@@ -72,9 +72,14 @@ export default async function AidePage({
       ? (searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
         [])
       : [];
-    const none = !hits.guides.length && !hits.terms.length && !pages.length;
+    const none = !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
+        {hits.missing && (
+          <Card data-help-missing>
+            <p className="text-body text-fg">{hits.missing}</p>
+          </Card>
+        )}
         {hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>

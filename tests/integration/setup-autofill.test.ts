@@ -235,4 +235,27 @@ describe("import de fichiers", () => {
         .lines[0]!.message,
     ).toMatch(/illisible/);
   });
+
+  it("salariés : homonymes nés à des dates différentes, zéros perdus par Excel, heures du mois refusées (C02-030 à 032)", async () => {
+    const run = (csv: string, dryRun: boolean) =>
+      importEmployeesFile(A.ctx, { establishmentId: est, fileName: "excel.csv", bytes: enc(csv), dryRun });
+    const csv =
+      "Prénom;Nom;Date de naissance;Téléphone;Code postal\nMohamed;Ali;01/02/1990;612345678;1000\nMohamed;Ali;05/06/1998;;\nMohamed;Ali;01/02/1990;;\nMohamed;Ali;;;\n";
+    expect((await run(csv, true)).lines.map((l) => l.status)).toEqual(["new", "new", "duplicate", "duplicate"]);
+    expect((await run(csv, false)).created).toBe(2);
+    const rows = await db
+      .select()
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, A.ctx.organizationId), eq(schema.employees.birthName, "Ali")));
+    expect(rows.map((e) => [e.birthDate, e.phone, e.postalCode]).sort()).toEqual([
+      ["1990-02-01", "+33612345678", "01000"],
+      ["1998-06-05", null, null],
+    ]);
+    expect((await run(csv, true)).lines.every((l) => l.status === "duplicate")).toBe(true);
+    const month =
+      "Prénom;Nom;Poste;Type de contrat;Date d'entrée;Heures;Taux\nInes;Roy;Serveur;CDI;01/12/2026;151,67;13\nPaul;Roy;Serveur;CDI;01/12/2026;35;13\n";
+    const lines = (await run(month, true)).lines;
+    expect(lines.map((l) => l.status)).toEqual(["error", "new"]);
+    expect(lines[0]!.message).toMatch(/par semaine, pas par mois/);
+  });
 });

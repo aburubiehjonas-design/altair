@@ -212,6 +212,7 @@ export async function templateItemOptions(ctx: AccessContext, dbx: DB = defaultD
     unit: r.unit,
     packSize: r.packSize,
     packLabel: r.packLabel,
+    supplierId: r.defaultSupplierId,
   }));
 }
 
