@@ -51,6 +51,11 @@ describe("RG-15 : actions du journal en mots", () => {
     expect(describeAction("platform.catalog_supplier_create").label).toBe(
       "Administration ALTAIR : fournisseur de la base Achats, création",
     );
+    // Codes passés en argument, invisibles au relevé ci-dessus (C06-048) : ils s'affichaient « Action technique ».
+    for (const a of ["template_load", "unit_create", "unit_archive", "risk_create", "risk_archive", "publish"]) {
+      expect(describeAction(`duerp.${a}`).label).toMatch(/^Document unique : /);
+      expect(moduleOfAction(`duerp.${a}`)).not.toBe("autres");
+    }
     expect(describeAction("inconnu.truc")).toEqual({ label: "Action technique", known: false });
     expect(entityLabel("purchase_order")).toBe("Commande fournisseur");
     expect(entityLabel("zz_type")).toBe("zz_type");
