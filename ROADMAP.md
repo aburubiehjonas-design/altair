@@ -42,6 +42,7 @@
 **24/12/2026 (v0.1273)** : AltairPDF : classeurs aux feuilles masquées convertis, CSV fidèles, « Réparer » garde les restrictions, images détourées en un fichier, perte de mot de passe signalée ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.
 
 **24/12/2026 (v0.1209)** : AltairPDF : numérotation et filigrane sur les pages choisies ; factures en colonnes, tableaux de TVA et tickets vérifiés ; petites images nettes ; auteur et lieu des photos retirés par « Effacer les métadonnées ».
+
 **24/12/2026 (v0.1216)** : AltairPDF : arabe et hébreu masqués par « Caviarder » et écrits dans le bon sens en Word et Excel ; numéros et filigrane à l'échelle des grands plans.
 
 **24/12/2026 (v0.1225)** : AltairPDF : numérotation et filigrane sur les pages choisies ; factures en colonnes, tableaux de TVA et tickets vérifiés ; petites images nettes ; auteur et lieu des photos retirés par « Effacer les métadonnées ».
