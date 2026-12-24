@@ -98,6 +98,16 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.getByText(/Code-barres : 8, 12, 13 ou 14 chiffres/).waitFor();
     assert.equal(await p.inputValue("#p-name"), name, "la saisie reste après une erreur");
     assert.equal(await p.inputValue("#p-price"), "4,20");
+    // Au téléphone, le message sort de derrière la barre du bas (appli Commande, tour 24).
+    const size = p.viewportSize();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click("button:has-text('Créer le produit')");
+    await p.waitForFunction(() => {
+      const box = [...document.querySelectorAll("form [aria-live]")].find((e) => /Code-barres/.test(e.textContent));
+      const bar = document.querySelector('[data-module-tabbar], nav[aria-label="Raccourcis"]');
+      return !!box && !!bar && box.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
+    });
+    await p.setViewportSize(size);
     // Le formulaire rendu par le serveur reste branché sur l'action serveur (envoi possible avant le chargement du JavaScript).
     const ssr = await (await p.request.get(BASE + "/stocks/produits/nouveau")).text();
     assert.match(ssr, /<form[^>]*method="POST"/i, "formulaire produit en POST côté serveur");

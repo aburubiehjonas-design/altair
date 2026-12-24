@@ -16,7 +16,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { ProductPicker } from "@/components/purchasing/product-picker";
 import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
-import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useKeptSubmit, useShownMessage } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
@@ -72,6 +72,7 @@ export function ProductForm({
   unitLocked: boolean;
 }) {
   const [s, a, p] = useActionState(sansCoupure(saveProductAction, { uneFois: true }), idle);
+  const shown = useShownMessage(s);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;
@@ -83,7 +84,7 @@ export function ProductForm({
     startTransition(() => a(fd));
   };
   return (
-    <form action={a} onSubmit={onSubmit} className="space-y-5">
+    <form ref={shown} action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
       <datalist id="p-zones">

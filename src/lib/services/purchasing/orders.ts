@@ -245,6 +245,47 @@ export async function orderPacksUnchecked(
   );
 }
 
+/**
+ * Ce que contient le brouillon enregistré et que la version envoyée changerait (appli Commande, deux personnes sur la même
+ * commande) : une phrase, vide si les quantités sont les mêmes. Quantités dans l'unité de commande (colis, sinon unité).
+ */
+export async function orderDraftDifferences(
+  ctx: AccessContext,
+  id: string,
+  input: OrderLinesInput,
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "purchases.manage");
+  await mustLoad(ctx, id, dbx, ["draft"]);
+  const data = orderLinesSchema.parse(input);
+  const L = schema.purchaseOrderLines;
+  const saved = await dbx
+    .select({ itemId: L.itemId, packs: L.packs, quantity: L.quantity, name: schema.purchaseItems.name })
+    .from(L)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, L.itemId))
+    .where(and(eq(L.orderId, id), eq(L.organizationId, ctx.organizationId)))
+    .orderBy(asc(L.position));
+  const mine = new Map(data.lines.map((l) => [l.itemId, new D(l.amount)]));
+  const show = (d: InstanceType<typeof D>) => d.toString().replace(".", ",");
+  const diffs = saved.flatMap((l) => {
+    const theirs = new D(l.packs ?? l.quantity);
+    const own = mine.get(l.itemId) ?? new D(0);
+    return own.eq(theirs)
+      ? []
+      : [`${l.name}\u00a0: ${show(theirs)} (vous\u00a0: ${own.isZero() ? "rien" : show(own)})`];
+  });
+  const known = new Set(saved.map((l) => l.itemId));
+  const added = data.lines.filter((l) => !known.has(l.itemId) && new D(l.amount).gt(0)).length;
+  const parts: string[] = [];
+  if (diffs.length)
+    parts.push(
+      `Dans sa version : ${diffs.slice(0, 5).join(", ")}${diffs.length > 5 ? ` et ${diffs.length - 5} autres` : ""}.`,
+    );
+  if (added === 1) parts.push("Un de vos produits n'y est pas.");
+  else if (added) parts.push(`${added} de vos produits n'y sont pas.`);
+  return parts.join(" ");
+}
+
 /** Enregistre le brouillon : remplace toutes les lignes (quantité 0 = ligne retirée) et recalcule les montants. */
 export async function saveOrderDraft(ctx: AccessContext, id: string, input: OrderLinesInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");

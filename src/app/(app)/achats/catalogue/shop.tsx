@@ -1528,7 +1528,7 @@ export function CatalogShop({
           type="button"
           onClick={() => setOpen(true)}
           data-cart-banner
-          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-4 text-left sm:px-5 text-white shadow-float touch-manipulation lg:hidden"
+          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-4 couche:py-1.5 text-left sm:px-5 text-white shadow-float touch-manipulation lg:hidden"
         >
           <span className="relative shrink-0">
             <ShoppingCart className="h-7 w-7" aria-hidden />

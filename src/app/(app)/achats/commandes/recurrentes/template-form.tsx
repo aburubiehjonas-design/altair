@@ -5,6 +5,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { Stepper } from "@/components/ui/stepper";
 import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
@@ -64,6 +65,7 @@ export function TemplateForm({
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-5">
       {id && <input type="hidden" name="id" value={id} />}
+      {id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
