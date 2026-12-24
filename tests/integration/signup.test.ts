@@ -544,4 +544,21 @@ describe("inscriptions jamais confirmées (C12-067)", () => {
     expect(c).toMatchObject({ org: "Tardif SAS", orgId });
     expect(c.u).toMatchObject({ email: "tardif@test.local", disabledAt: null });
   });
+
+  it("confirmation pendant que le compte est tenu par le nettoyage : elle attend, sans blocage (C12-074)", async () => {
+    await inscrit("croise@test.local", "Croisé SAS");
+    const { u } = await compte("croise@test.local");
+    const token = await linkToken("croise@test.local");
+    let confirmation: Promise<PromiseSettledResult<unknown>[]> | null = null;
+    await db.transaction(async (tx) => {
+      await tx.select().from(schema.users).where(eq(schema.users.id, u.id)).for("update");
+      confirmation = Promise.allSettled([confirmSignupEmail(token, PW, META)]);
+      await new Promise((r) => setTimeout(r, 1000));
+      await tx
+        .update(schema.accountInvites)
+        .set({ createdAt: new Date() })
+        .where(eq(schema.accountInvites.userId, u.id));
+    });
+    expect((await confirmation!)[0]).toMatchObject({ status: "fulfilled", value: { ok: true } });
+  });
 });

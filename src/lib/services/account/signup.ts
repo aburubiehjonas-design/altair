@@ -736,6 +736,12 @@ export async function confirmSignupEmail(
     return { ok: false, reason: "password" };
   }
   return dbx.transaction(async (tx) => {
+    // Le compte d'abord, puis ses liens : même ordre que le nettoyage des inscriptions, sinon les deux se bloquent (C12-074).
+    await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, r.user.id))
+      .for("no key update");
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })

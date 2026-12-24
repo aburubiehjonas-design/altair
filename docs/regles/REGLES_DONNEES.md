@@ -120,6 +120,11 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Créer une copie à partir d'une fiche lue (transfert, reprise) : tenir la fiche d'origine et vérifier qu'elle est encore dans
   l'état lu avant de créer. Le verrou posé après la lecture ne fait que retarder le doublon (C12-066).
 - Un nettoyage qui liste puis efface s'arrête si la première écriture ne touche aucune ligne (C12-067).
+- « Annuler » envoie aussi l'état qu'il croit défaire : le service le compare, ligne tenue, et refuse si un collègue est passé
+  depuis (C12-076). Un formulaire qui déplace une fiche renvoie de même la place affichée à l'ouverture (C12-069).
+- Deux gestes sur les mêmes tables prennent leurs verrous dans le même ordre, sinon ils se bloquent : salarié puis contrat, facture
+  puis opération bancaire, compte puis liens d'inscription (C12-070, C12-074). Test : `gestes-croises`.
+- Un texte comparé à une zone de saisie se compare avec `\n` : un formulaire envoie `\r\n` (C12-071).
 
 ## 12. Supprimer, fusionner, recréer (C12-022 à C12-024)
 

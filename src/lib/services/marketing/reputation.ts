@@ -459,7 +459,7 @@ const REPLY_MAX = 5000;
 const NOTE_MAX = 2000;
 /** Texte trop long : refusé avec ce qu'il y a à enlever. Avant, la fin était coupée et l'écran disait « enregistrée ». */
 function withinLimit(text: string, max: number, what: string): string {
-  const t = text.trim();
+  const t = text.replace(/\r\n?/g, "\n").trim();
   if (t.length > max)
     throw new ReviewError(
       `${what} trop longue : ${t.length.toLocaleString("fr-FR")} caractères, ${max.toLocaleString("fr-FR")} au plus. Rien n'est enregistré, raccourcissez-la.`,
