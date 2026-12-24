@@ -34,7 +34,7 @@ export default async function PhotoLotPage() {
       {canManage ? (
         <PhotoLotForm products={products} />
       ) : (
-        <Alert tone="warning" title="Vous n'avez pas le droit de modifier les produits." />
+        <Alert tone="warning" title="Votre accès ne permet pas de changer les produits. Demandez à la direction." />
       )}
     </>
   );

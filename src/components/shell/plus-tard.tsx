@@ -9,6 +9,7 @@ export const SessionWatch = dynamic(() => import("./session-watch").then((m) => 
 export const RestaurantWatch = dynamic(() => import("./restaurant-watch").then((m) => m.RestaurantWatch), {
   ssr: false,
 });
+export const KeepFolds = dynamic(() => import("./keep-folds").then((m) => m.KeepFolds), { ssr: false });
 export const FloatingDetails = dynamic(() => import("./floating-details").then((m) => m.FloatingDetails), {
   ssr: false,
 });

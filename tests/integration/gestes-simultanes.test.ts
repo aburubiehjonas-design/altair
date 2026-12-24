@@ -177,6 +177,33 @@ describe("deux personnes au même moment", () => {
     expect(await db.$count(Q, and(eq(Q.issueId, panne.id), eq(Q.status, "a_valider")))).toBe(0);
   });
 
+  it("panne réparée au même moment : son devis n'est plus validé, aucun autre n'est ajouté (C12-044)", async () => {
+    const [e] = await db.select({ id: schema.equipment.id }).from(schema.equipment).limit(1);
+    const panne = await reportIssue(A.ctx, { equipmentId: e!.id, title: "Fuite", severity: "genant" }, null);
+    const d = await addQuote(A.ctx, { issueId: panne.id, repairer: "Réparateur C", amountHt: "80" }, null);
+    const P = schema.maintenanceIssues;
+    const reparer = (status: string) => (tx: Tx) =>
+      tx
+        .update(P)
+        .set({ status, resolvedAt: status === "resolu" ? new Date() : null })
+        .where(eq(P.id, panne.id));
+    const refus = {
+      status: "rejected",
+      reason: expect.objectContaining({ message: expect.stringMatching(/déjà réparée/) }),
+    };
+    expect(await pendant(reparer("resolu"), () => decideQuote(A.ctx, { id: d.id, decision: "valide" }))).toMatchObject(
+      refus,
+    );
+    await db.transaction((tx) => reparer("en_cours")(tx));
+    expect(
+      await pendant(reparer("resolu"), () =>
+        addQuote(A.ctx, { issueId: panne.id, repairer: "Réparateur D", amountHt: "90" }, null),
+      ),
+    ).toMatchObject(refus);
+    const Q = schema.maintenanceQuotes;
+    expect(await db.select({ s: Q.status }).from(Q).where(eq(Q.issueId, panne.id))).toEqual([{ s: "a_valider" }]);
+  });
+
   it("mercuriale vérifiée à deux : chaque ligne quitte la liste, le compte est juste", async () => {
     const fournisseur = await createSupplier(A.ctx, { name: "Marée fictive" } as never);
     const produits = await Promise.all(

@@ -49,6 +49,7 @@ export async function indexDocumentContents(dbx: DB = defaultDb, limit = PER_RUN
         sql`${B.contentVersion} IS DISTINCT FROM ${B.fileVersion}`,
         ne(B.sensitivity, "restreint"),
         isNull(O.suspendedAt),
+        isNull(O.deletedAt),
       ),
     )
     .orderBy(sql`${B.archivedAt} IS NOT NULL`, asc(B.createdAt))

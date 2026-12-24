@@ -177,6 +177,10 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
   ],
   administratif: [
     page("/administratif/postes/nouvelle", "Écrire une fiche de poste", "compliance.manage"),
+    page("/administratif/pannes/couts", "Coûts de réparation", "maintenance.view", [
+      "dépenses de réparation",
+      "réparateur",
+    ]),
     page("/maintenance/panne", "Signaler une panne", "maintenance.report", [
       "en panne",
       "ne marche plus",

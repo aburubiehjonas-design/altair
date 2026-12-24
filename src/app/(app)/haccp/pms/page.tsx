@@ -146,7 +146,8 @@ export default async function PmsPage({
                     <>
                       {plan.todo.length > 0 ? (
                         <Badge tone="warning">
-                          Validé, {plan.todo.length} point{plan.todo.length > 1 ? "s" : ""} à compléter
+                          Validé, {plan.todo.length} point{plan.todo.length > 1 ? "s" : ""} à{" "}
+                          {plan.counts.manquant ? "compléter" : "traiter"}
                         </Badge>
                       ) : (
                         <Badge tone="success">Validé</Badge>

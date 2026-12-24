@@ -78,6 +78,8 @@ import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { PhotoPicker } from "@/components/social/photo-picker";
+import { FailedPosts } from "@/components/social/failed-posts";
+import { LATE_APPROVAL_DAYS, failedPosts } from "@/lib/services/marketing/social-suivi";
 import { CaptionField } from "@/components/social/caption-field";
 import { MonthCalendar } from "@/components/social/month-calendar";
 import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
@@ -184,19 +186,22 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const byMonth = sp.vue === "mois";
   const month = monthOf(sp.m, today);
   const range = byMonth ? monthGrid(month) : days;
-  const [all, upcomingAll, meta, pending, lib, stats] = await Promise.all([
+  const [all, openAll, meta, pending, lib, stats, failedAll] = await Promise.all([
     listPosts(s.ctx, [est.id], range[0]!, range.at(-1)!),
-    listPosts(s.ctx, [est.id], today, addDaysIso(today, 60)),
+    listPosts(s.ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 60)),
     getMetaStatus(s.ctx, est.id),
     manage ? postsNeedingImage(s.ctx, [est.id]) : Promise.resolve([]),
     socialPhotoLibrary(s.ctx, est.id),
     socialStats(s.ctx, [est.id], addDaysIso(today, -29), today, network),
+    failedPosts(s.ctx, est.id, requestNow()),
   ]);
   const posts = all.filter((p) => p.networks.includes(network));
-  const upcoming = upcomingAll.filter(
-    (p) => p.networks.includes(network) && p.scheduledAt.getTime() >= requestNow().getTime(),
-  );
-  const toApprove = upcoming.filter((p) => p.status === "a_valider");
+  const open = openAll.filter((p) => p.networks.includes(network));
+  const isLate = (p: Post) => p.scheduledAt.getTime() < requestNow().getTime();
+  const upcoming = open.filter((p) => !isLate(p));
+  // Heure passée comprise : elle était comptée sur « Aujourd'hui » sans être montrée ici.
+  const toApprove = open.filter((p) => p.status === "a_valider");
+  const failed = failedAll.filter((p) => p.networks.includes(network));
   const next = upcoming.find((p) => p.status === "planifie");
   let followers: number | null = null;
   if (meta.state === "connected") {
@@ -222,6 +227,11 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
           meta.state === "connected" ? (
             <>
               {handle ?? "Relié"} · <Badge tone="success">Relié</Badge>
+            </>
+          ) : meta.state === "error" ? (
+            <>
+              {handle && <>{handle} · </>}
+              <Badge tone="danger">Connexion perdue</Badge>
             </>
           ) : (
             "Pas encore relié"
@@ -269,6 +279,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
           <p className="text-xs text-muted">sur {nombre(lib.photos.length)}</p>
         </div>
       </div>
+      <FailedPosts posts={failed} today={today} />
       {toApprove.length > 0 && (
         <Card className="mb-4" data-to-approve>
           <CardTitle>À valider ({toApprove.length})</CardTitle>
@@ -284,6 +295,9 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                 <p className="text-xs text-muted">
                   {frLongDay(p.day, today)} {p.time}
                 </p>
+                {isLate(p) && (
+                  <p className="text-xs font-medium text-warning">Heure passée : validée, elle part tout de suite.</p>
+                )}
                 {manage && (
                   <div className="flex gap-1">
                     <ActionForm
