@@ -1,5 +1,4 @@
 import { globSync, readFileSync } from "node:fs";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Label } from "@/components/ui/primitives";
@@ -8,10 +7,10 @@ const sources = globSync("src/**/*.tsx").map((f) => [f, readFileSync(f, "utf8")]
 
 describe("Cases à remplir : les plus difficiles disent quoi mettre (tour 18)", () => {
   it("le « ? » est à côté du nom de la case, jamais dedans : le toucher n'ouvre pas le clavier", () => {
-    const html = renderToStaticMarkup(createElement(Label, { htmlFor: "x", aide: "Sur le Kbis.", children: "RCS" }));
+    const html = renderToStaticMarkup(Label({ htmlFor: "x", aide: "Sur le Kbis.", children: "RCS" }));
     expect(html).toMatch(/<\/label>.*<button/);
     expect(html).toContain("Que mettre dans cette case ?");
-    expect(renderToStaticMarkup(createElement(Label, { htmlFor: "x", children: "Nom" }))).not.toContain("<button");
+    expect(renderToStaticMarkup(Label({ htmlFor: "x", children: "Nom" }))).not.toContain("<button");
   });
 
   it("une explication est une phrase courte et complète", () => {
