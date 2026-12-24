@@ -64,7 +64,7 @@ const isId = (v: unknown): v is string => typeof v === "string" && /^\d{3,30}$/.
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
 /** L'envoi qui met la publication en ligne n'a pas eu de réponse : le refaire tout seul pourrait la publier deux fois. */
-const UNCERTAIN =
+export const UNCERTAIN =
   "Meta n'a pas répondu à temps : la publication est peut-être déjà en ligne. Regardez sur le réseau avant de la relancer.";
 
 /** Connexion jamais établie (adresse introuvable, refus, délai de connexion) : rien n'est parti, un nouvel essai est sans risque. */

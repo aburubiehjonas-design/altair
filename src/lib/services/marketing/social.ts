@@ -59,6 +59,7 @@ import {
 } from "@/lib/social/rules";
 import {
   MetaError,
+  UNCERTAIN,
   exchangeMetaCode,
   facebookStats,
   instagramProfile,
@@ -105,6 +106,13 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const newToken = () => randomBytes(24).toString("base64url");
 /** Conteneur d'un reel Instagram en préparation, gardé dans `external` entre deux passages (v0.637). */
 const REEL_CONTAINER = "instagram_reel_container";
+/**
+ * Réseau en cours d'envoi, noté avant l'appel à Meta (C12-051) : si le serveur s'arrête avant la réponse (mise à jour du
+ * site, coupure), la publication est peut-être en ligne. Elle n'est alors jamais renvoyée seule : la personne vérifie.
+ */
+const SENDING = "envoi_en_cours";
+/** Au-delà, l'envoi noté a été interrompu ; en deçà, il est peut-être encore en route. */
+const SENDING_MINUTES = 15;
 /** Photos acceptées depuis la photothèque (converties en JPEG pour Instagram). */
 const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -2036,6 +2044,7 @@ async function expireLatePosts(now: Date, dbx: DB) {
           .update(P)
           .set({
             // Déjà parue sur un réseau : « publiée en partie », comme après les essais épuisés.
+            external: sql`${P.external} - ${SENDING}::text`,
             status: sql`CASE WHEN ${P.external} ?| ${P.networks} THEN 'partiel' ELSE 'echec' END`,
             lastError: TOO_LATE,
             updatedAt: now,
@@ -2149,16 +2158,30 @@ export async function runSocialPublisher(
       { length: count },
       (_, i) => `${appUrl}/api/social/image/${p.publicToken}${i ? `?n=${i + 1}` : ""}`,
     );
-    const external = { ...p.external };
+    const { [SENDING]: interrompu, ...external } = p.external;
+    if (interrompu?.at && now.getTime() - Date.parse(interrompu.at) < SENDING_MINUTES * 60_000) {
+      out.waiting++;
+      return;
+    }
     const errors: string[] = [];
     let retryable = false;
     const videoUrl = reel ? `${appUrl}/api/social/video/${p.videoToken}` : "";
     let pending = false;
     for (const n of p.networks as SocialNetwork[]) {
       if (external[n]) continue;
-      // Annulée pendant l'envoi sur l'autre réseau : celui-ci n'est pas envoyé.
-      if ((await dbx.$count(P, planifiee)) === 0) {
-        errors.push(`${n === "instagram" ? "Instagram" : "Facebook"} : annulée avant l'envoi.`);
+      const reseau = n === "instagram" ? "Instagram" : "Facebook";
+      if (interrompu?.id === n) {
+        errors.push(`${reseau} : ${UNCERTAIN}`);
+        continue;
+      }
+      // Réservée avant l'envoi. Annulée pendant l'envoi sur l'autre réseau : celui-ci n'est pas envoyé.
+      const [reservee] = await dbx
+        .update(P)
+        .set({ external: { ...external, [SENDING]: { id: n, at: new Date().toISOString() } } })
+        .where(planifiee)
+        .returning({ id: P.id });
+      if (!reservee) {
+        errors.push(`${reseau} : annulée avant l'envoi.`);
         continue;
       }
       try {
@@ -2190,7 +2213,7 @@ export async function runSocialPublisher(
       } catch (e) {
         const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
-        errors.push(`${n === "instagram" ? "Instagram" : "Facebook"} : ${me.message}`);
+        errors.push(`${reseau} : ${me.message}`);
         retryable ||= me.retryable;
       }
     }
@@ -2230,7 +2253,13 @@ export async function runSocialPublisher(
       })
       .where(anyDone ? eq(P.id, p.id) : planifiee)
       .returning({ id: P.id });
-    if (!ecrite) return;
+    if (!ecrite) {
+      await dbx
+        .update(P)
+        .set({ external: sql`${P.external} - ${SENDING}::text` })
+        .where(eq(P.id, p.id));
+      return;
+    }
     await writeAudit(dbx, {
       organizationId: p.organizationId,
       userId: null,

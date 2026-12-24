@@ -182,3 +182,5 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Le nouvel état, sa ligne de journal et son alerte s'écrivent dans la même transaction : une alerte ratée doit être refaite.
 - Plusieurs journaux lus à la suite gardent chacun leur repère : le plus récent des trois cacherait ce qui change entre deux lectures.
 - Après un appel extérieur, vérifier aussi le réglage lu avant lui (compte publicitaire, page), pas seulement la clé.
+- Un envoi extérieur qui ne doit jamais partir deux fois est noté en base avant l'appel (C12-051). Note retrouvée à la passe
+  suivante : envoi interrompu, à faire vérifier par une personne, jamais à refaire seul.

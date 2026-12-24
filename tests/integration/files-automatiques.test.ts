@@ -155,6 +155,40 @@ describe("geste ou panne pendant la passe (C12-046 à C12-048)", () => {
     expect(envoyes.some((e) => e.includes("/777/"))).toBe(false);
   });
 
+  it("serveur arrêté juste après l'accord de Meta : jamais renvoyée seule, la personne est prévenue (C12-051)", async () => {
+    const [id] = await add(post(B, relie));
+    const envoyes: string[] = [];
+    let noteAvant: unknown = null;
+    // La base ne répond plus au moment où Meta accepte : rien n'est enregistré, comme à l'arrêt du serveur.
+    const coupe = new Proxy(db, {
+      get(t, k, r) {
+        if (envoyes.length && (k === "update" || k === "insert" || k === "transaction"))
+          throw new Error("serveur arrêté");
+        return Reflect.get(t, k, r) as unknown;
+      },
+    });
+    const f = meta(async () => (noteAvant ??= (await read(id!)).external), envoyes);
+    await expect(runSocialPublisher(NOW, URL_SITE, coupe, f)).rejects.toThrow(/en échec/);
+    expect(envoyes).toHaveLength(1);
+    expect(noteAvant).toMatchObject({ envoi_en_cours: { id: "facebook" } });
+    // L'envoi est peut-être encore en route : on attend.
+    const plusTard = (min: number) => new Date(Date.now() + min * 60_000);
+    await db.update(P).set({ scheduledAt: new Date(), updatedAt: new Date() }).where(eq(P.id, id!));
+    expect(await runSocialPublisher(plusTard(5), URL_SITE, db, f)).toMatchObject({ waiting: 1, published: 0 });
+    // Un quart d'heure après : interrompu. Rien ne repart, la personne regarde sur le réseau.
+    expect(await runSocialPublisher(plusTard(16), URL_SITE, db, f)).toMatchObject({ failed: 1, published: 0 });
+    expect(envoyes).toHaveLength(1);
+    expect(await read(id!)).toMatchObject({
+      status: "echec",
+      external: {},
+      lastError: expect.stringMatching(/peut-être déjà en ligne/),
+    });
+    expect(await notifs(B)).toHaveLength(1);
+    await retryPost(B.ctx, id!);
+    expect(await runSocialPublisher(plusTard(17), URL_SITE, db, f)).toMatchObject({ published: 1 });
+    expect((await read(id!)).external).toEqual({ facebook: { id: "4242", permalink: null } });
+  });
+
   const enPanne = async (table: string, condition: string, run: () => Promise<unknown>) => {
     await pool.query(
       `CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF ${condition} THEN RAISE EXCEPTION 'panne simulée'; END IF; RETURN NEW; END $$;
