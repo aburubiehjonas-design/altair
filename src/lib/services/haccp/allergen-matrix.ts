@@ -30,7 +30,7 @@ export type MatrixDish = {
 export async function allergenDishesUnchecked(
   organizationId: string,
   dbx: DB = defaultDb,
-): Promise<{ dishes: MatrixDish[]; updatedAt: Date | null }> {
+): Promise<{ dishes: MatrixDish[]; unpriced: string[]; updatedAt: Date | null }> {
   const ctx = { organizationId } as AccessContext;
   const graph = await loadRecipeGraphUnchecked(ctx, dbx);
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
@@ -92,9 +92,13 @@ export async function allergenDishesUnchecked(
     return out;
   };
   const order = new Map<string, number>(COURSES.map((c, i) => [c.code, i]));
-  const live = graph.filter(
-    (g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation",
-  );
+  const plates = graph.filter((g) => !g.recipe.archivedAt && g.recipe.course !== "preparation");
+  const live = plates.filter((g) => g.recipe.sellingPriceTtc !== null);
+  // C01-098 : fiches de plat sans prix de vente, absentes de la carte. L'écran de l'équipe le dit au lieu de se taire.
+  const unpriced = plates
+    .filter((g) => g.recipe.sellingPriceTtc === null)
+    .map((g) => g.recipe.name)
+    .sort((a, b) => a.localeCompare(b, "fr"));
   const dishes = live
     .map((g) => {
       const a = walk(g.recipe.id);
@@ -112,7 +116,7 @@ export async function allergenDishesUnchecked(
   const stamps = [...graph.map((g) => g.recipe.updatedAt), ...items.map((i) => i.updatedAt)]
     .filter((d): d is Date => !!d)
     .map((d) => new Date(d).getTime());
-  return { dishes, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null };
+  return { dishes, unpriced, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null };
 }
 
 export async function allergenMatrix(ctx: AccessContext, dbx: DB = defaultDb) {

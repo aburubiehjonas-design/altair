@@ -1626,6 +1626,7 @@ export async function receptionChoices(ctx: AccessContext, dbx: DB = defaultDb) 
       ),
     )
     .orderBy(asc(schema.receptionControls.supplierName))
-    .limit(50);
+    // C01-099 : à 50, les fournisseurs de la fin de l'alphabet n'étaient jamais proposés.
+    .limit(500);
   return { suppliers, items, otherSuppliers: free.map((f) => f.name).filter((n) => !known.has(n.toLowerCase())) };
 }
