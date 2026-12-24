@@ -74,6 +74,9 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         .replace(/[   ]/g, " ")
         .replace(/[‘’]/g, "'")
         .replace(/−/g, "-")
+        // « ≤ −18 °C » s'imprimait « <= -18 °C » : la police du PDF n'a pas ce signe, une limite se lit en mots (C01-191).
+        .replace(/≤ ?(?=[-+\d])/g, "max. ")
+        .replace(/≥ ?(?=[-+\d])/g, "min. ")
         .replace(/≤/g, "<=")
         .replace(/≥/g, ">=")
         .replace(/→/g, "->"),

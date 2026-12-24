@@ -429,7 +429,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Régler les heures des relevés et les rappels",
     steps: [
       "Indiquez l'heure de chaque relevé de la journée.",
-      "Choisissez vos jours d'ouverture : « Selon le planning » ou « Jours fixes ».",
+      "Choisissez vos jours d'ouverture : « Selon le planning » (sans planning : « Tous les jours ») ou « Jours fixes ».",
       "Cochez « Me prévenir si oublié » pour recevoir un rappel.",
       "Touchez « Enregistrer ».",
     ],

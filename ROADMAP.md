@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1375)** : HACCP, audit 360°, tour 20 : date après ouverture à taper au lieu de la date de l'emballage, étape gardée à la fin d'un refroidissement, lot jeté en partie écrit dans l'écart.
+
 **24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
 
 **24/12/2026 (v0.1326)** : Aide, audit 360°, tour 24 : raison précise d'un chiffre absent dans une trentaine de tableaux.
