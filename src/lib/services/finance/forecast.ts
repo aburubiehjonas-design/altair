@@ -28,6 +28,7 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { openFromSettings } from "@/lib/haccp/opening";
 import { DomainError } from "@/lib/errors";
 
 export class ForecastError extends DomainError {}
@@ -80,6 +81,62 @@ export async function dailyActuals(
 }
 
 /**
+ * Jours de fermeture notés dans ALTAIR, jour par jour : fermetures d'une journée entière des Réservations et fermetures
+ * exceptionnelles de HACCP › Heures et jours (congés, travaux, jour férié). « On est ouvert » touché ce jour-là l'emporte.
+ */
+export async function enteredClosures(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<{ establishmentId: string; date: string }[]> {
+  await checkScope(ctx, establishmentIds, dbx);
+  if (!establishmentIds.length) return [];
+  const x = schema.reservationExceptions,
+    h = schema.haccpDaySettings;
+  const [booked, settings] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ establishmentId: x.establishmentId, date: x.day })
+        .from(x)
+        .where(
+          and(
+            eq(x.organizationId, ctx.organizationId),
+            inArray(x.establishmentId, establishmentIds),
+            gte(x.day, period.from),
+            lte(x.day, period.to),
+            eq(x.closed, true),
+            isNull(x.serviceId),
+          ),
+        ),
+    () =>
+      dbx
+        .select({
+          establishmentId: h.establishmentId,
+          closures: h.closures,
+          openOn: h.openOn,
+          openDays: h.openDays,
+        })
+        .from(h)
+        .where(and(eq(h.organizationId, ctx.organizationId), inArray(h.establishmentId, establishmentIds))),
+  ]);
+  const days = new Map(booked.map((c) => [`${c.establishmentId}|${c.date}`, c]));
+  const out = [...days.values()].map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) }));
+  for (const st of settings)
+    for (const c of st.closures) {
+      const to = c.to < period.to ? c.to : period.to;
+      for (let d = c.from > period.from ? c.from : period.from; d <= to; d = addDays(d, 1))
+        if (
+          !days.has(`${st.establishmentId}|${d}`) &&
+          openFromSettings({ closed: null, closures: st.closures, openOn: st.openOn, openDays: st.openDays }, d) ===
+            false
+        )
+          out.push({ establishmentId: st.establishmentId, date: d });
+    }
+  return out;
+}
+
+/**
  * Prévision du CA HT jour par jour sur une période (au plus 92 jours) pour un ou plusieurs établissements
  * (FIN-FORECAST-001). Les jours passés sont aussi « prévus » : la page ne propose que des jours à venir.
  */
@@ -93,7 +150,6 @@ export async function revenueForecast(
   if (daysInPeriod(period) > FORECAST_MAX_DAYS)
     throw new ForecastError(`La prévision couvre au plus ${FORECAST_MAX_DAYS} jours.`);
   const r = schema.reservations,
-    x = schema.reservationExceptions,
     b = schema.salesImportBatches;
   const [org, history, recent, reserved, closures, last] = await allFor(dbx, [
     () => getOrganization(ctx, dbx),
@@ -120,22 +176,7 @@ export async function revenueForecast(
             )
             .groupBy(r.establishmentId, r.day)
         : [],
-    () =>
-      establishmentIds.length
-        ? dbx
-            .select({ establishmentId: x.establishmentId, date: x.day })
-            .from(x)
-            .where(
-              and(
-                eq(x.organizationId, ctx.organizationId),
-                inArray(x.establishmentId, establishmentIds),
-                gte(x.day, period.from),
-                lte(x.day, period.to),
-                eq(x.closed, true),
-                isNull(x.serviceId),
-              ),
-            )
-        : [],
+    () => enteredClosures(ctx, establishmentIds, period, dbx),
     () =>
       establishmentIds.length
         ? dbx
@@ -156,7 +197,7 @@ export async function revenueForecast(
     history,
     recent,
     reservations,
-    closures: closures.map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) })),
+    closures,
     lastSyncAt: last[0]?.at ? new Date(last[0].at).toISOString() : null,
     isDemo: org?.isDemo ?? false,
   });

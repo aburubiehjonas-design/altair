@@ -403,15 +403,51 @@ export function compareLine(
   };
 }
 
+const sumOf = (a: string | null | undefined, b: string | null | undefined): string | null => {
+  const [x, y] = [dec(a), dec(b)];
+  return x === null || y === null ? null : x.plus(y).toString();
+};
+
+/**
+ * Un même produit livré en deux lignes (deux lots, deux caisses pesées) est réuni avant le rapprochement : sinon la première
+ * ligne passait pour une quantité manquante et la seconde pour un produit « en plus » (audit 360°, C03-121). Seulement si le
+ * libellé, la référence, l'unité et le prix unitaire sont identiques et les deux quantités lisibles, et si une seule ligne de la commande peut correspondre.
+ */
+function mergeSplitLines(expected: readonly ExpectedLine[], doc: readonly DocumentLine[]): DocumentLine[] {
+  const out: DocumentLine[] = [];
+  const seen = new Map<string, number>();
+  for (const d of doc) {
+    const key = [d.label, d.reference ?? "", d.unit ?? "", dec(d.unitPriceHt)?.toString() ?? ""]
+      .map(normalizeLabel)
+      .join("|");
+    const at = seen.get(key);
+    const first = at === undefined ? null : out[at]!;
+    const quantity = first ? sumOf(first.quantity, d.quantity) : null;
+    if (
+      first &&
+      quantity !== null &&
+      normalizeLabel(d.label) &&
+      expected.filter((e) => score(e, d) >= MATCH_THRESHOLD).length === 1
+    ) {
+      out[at!] = { ...first, quantity, lineHt: sumOf(first.lineHt, d.lineHt) };
+      continue;
+    }
+    if (at === undefined) seen.set(key, out.length);
+    out.push(d);
+  }
+  return out;
+}
+
 /**
  * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
  * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
  */
 export function matchDocument(
   expected: readonly ExpectedLine[],
-  doc: readonly DocumentLine[],
+  read: readonly DocumentLine[],
   opts: MatchOptions = {},
 ) {
+  const doc = mergeSplitLines(expected, read);
   const pairs: { i: number; j: number; s: number }[] = [];
   expected.forEach((e, i) =>
     doc.forEach((d, j) => {

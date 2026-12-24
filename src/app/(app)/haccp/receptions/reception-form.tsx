@@ -4,6 +4,7 @@
  * Étape 1 : BL (n° + photo), fournisseur, catégories livrées, état. Étape 2 : une température par catégorie, contrôles
  * complémentaires facultatifs, « Ma réception est terminée », Valider. La traçabilité produit par produit reste dans Traçabilité.
  */
+import { impossibleTemperature } from "@/lib/haccp/offline-queue";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -91,8 +92,10 @@ const EXTRA_CHIPS = [
 /** Aide à la saisie uniquement (affichage, boutons + et −) : la conformité officielle est recalculée par le serveur en Decimal. */
 const tenths = (t: Temp): number | null => {
   const s = signedTemperature(t.neg, t.digits);
-  return s && /^-?\d+([.,]\d+)?$/.test(s) ? Math.round(Number(s.replace(",", ".")) * 10) : null;
+  return s && !impossibleTemperature(s) ? Math.round(Number(s.replace(",", ".")) * 10) : null;
 };
+/** « 9999 » ou « 1.2.3 » : ni « Conforme » ni « Trop chaud », une faute de frappe à corriger (tour 20). */
+const illisible = (t: Temp) => !!t.digits && tenths(t) === null;
 const fromTenths = (n: number): Temp => ({
   neg: n < 0,
   digits: (Math.abs(n) / 10).toFixed(Math.abs(n) % 10 ? 1 : 0).replace(".", ","),
@@ -709,7 +712,11 @@ function ReceptionFields({
                   f.label,
                   hot,
                 )}
-                {hot ? (
+                {illisible(temps[f.code]) ? (
+                  <p className="mt-2 text-sm font-semibold text-danger">
+                    Température impossible (−60 à 300 °C)&nbsp;: corrigez la valeur.
+                  </p>
+                ) : hot ? (
                   <p className="mt-2 text-sm font-semibold text-danger">Trop chaud&nbsp;: livraison non conforme.</p>
                 ) : tenths(temps[f.code]) !== null && f.max ? (
                   <p className="mt-2 text-sm font-semibold text-success">

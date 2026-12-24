@@ -16,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -2285,6 +2286,7 @@ export async function refreshSocialStats(
               ),
             ),
         ),
+        organisationOuverte(P.organizationId),
       ),
     )
     .orderBy(sql`${P.statsAt} ASC NULLS FIRST`, asc(P.id))

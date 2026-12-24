@@ -5,15 +5,21 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { MaintenanceError, listInterventions } from "@/lib/services/compliance/maintenance";
+import {
+  MaintenanceError,
+  canCorrectIssue,
+  equipmentForCorrection,
+  listInterventions,
+} from "@/lib/services/compliance/maintenance";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
-import { INTERVENTION_KINDS, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
+import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import {
+  CorrectIssueForm,
   DecideQuoteForm,
   DetachInvoiceForm,
   InterventionForm,
@@ -21,6 +27,7 @@ import {
   IssueStatusForm,
   PickPennylaneInvoice,
   QuoteForm,
+  ReleaseQuoteForm,
 } from "../../forms";
 import { InterventionList } from "../../intervention-list";
 
@@ -54,7 +61,11 @@ export default async function IssuePage({
   const { issue, costs, quotes, invoices, validated, suggestions, stage, closed, waitingInvoice } = data;
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
-  const interventions = await listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id });
+  const canCorrect = canCorrectIssue(s.ctx, issue);
+  const [interventions, others] = await Promise.all([
+    listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
+    canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
+  ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
   const stageIndex = ISSUE_STAGES.findIndex((x) => x.code === stage);
@@ -191,6 +202,11 @@ export default async function IssuePage({
               <IssueStatusForm id={issue.id} status={issue.status} />
             </div>
           )}
+          {canCorrect && (
+            <div className="mt-2">
+              <CorrectIssueForm issue={issue} equipment={others} severities={ISSUE_SEVERITIES} />
+            </div>
+          )}
         </Card>
 
         {costs && (
@@ -253,6 +269,9 @@ export default async function IssuePage({
                       <div className="mt-2">
                         <DecideQuoteForm id={q.id} />
                       </div>
+                    )}
+                    {q.status === "valide" && canApprove && !active && (
+                      <ReleaseQuoteForm id={q.id} repaired={issue.status === "resolu"} />
                     )}
                     {q.status === "a_valider" && !canApprove && issue.status !== "resolu" && (
                       <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
@@ -371,7 +390,7 @@ export default async function IssuePage({
                   .filter((i) => i.cancelledAt)
                   .map((i) => (
                     <li key={i.id} className="line-through decoration-muted/60">
-                      {i.repairer ?? "?"} · {amounts(i.amountHt, i.amountTtc)} — détachée : {i.cancelReason}
+                      {i.repairer ?? "?"} · {amounts(i.amountHt, i.amountTtc)} · détachée : {i.cancelReason}
                     </li>
                   ))}
               </ul>

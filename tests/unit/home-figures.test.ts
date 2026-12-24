@@ -8,6 +8,7 @@ import {
   homeBrief,
   lastSalesDay,
   lateSales,
+  unlikeDays,
   monthLanding,
   tileChange,
   tileValue,
@@ -87,6 +88,30 @@ describe("Accueil › ventes en retard", () => {
     const closed = (days: number[]) => new Map([["a", new Set(days)]]);
     expect(lateSales(rows, ["a", "b", "vide"], period, closed([1, 2]))).toEqual([]);
     expect(lateSales(rows, ["a", "b", "vide"], period, closed([1]))).toEqual([{ id: "a", until: "2026-12-20" }]);
+  });
+});
+
+describe("Accueil › jours fériés et fermetures notées", () => {
+  const upTo = (day: string) => [sale("a", day, "1")];
+  const none = new Map<string, Set<number>>();
+  it("fermé à Noël : pas de « ventes en retard » le lendemain, mais le 26 manquant en est un", () => {
+    expect(lateSales(upTo("2026-12-24"), ["a"], { from: "2026-12-01", to: "2026-12-25" }, none)).toEqual([]);
+    expect(lateSales(upTo("2026-12-24"), ["a"], { from: "2026-12-01", to: "2026-12-26" }, none)).toEqual([
+      { id: "a", until: "2026-12-24" },
+    ]);
+  });
+  it("une fermeture notée ne vaut que pour son restaurant", () => {
+    const noted = [21, 22].map((d) => ({ establishmentId: "a", date: `2026-12-${d}` }));
+    const rows = [...upTo("2026-12-20"), sale("b", "2026-12-20", "1")];
+    const period = { from: "2026-12-01", to: "2026-12-22" };
+    expect(lateSales(rows, ["a", "b"], period, none, noted)).toEqual([{ id: "b", until: "2026-12-20" }]);
+  });
+  it("un réveillon ne se compare pas à un jour ordinaire, ni l'inverse", () => {
+    expect(unlikeDays("2026-12-24", "2025-12-25")).toBe("Réveillon de Noël, sans comparaison");
+    expect(unlikeDays("2026-12-23", "2025-12-24")).toBe("Réveillon de Noël l'an dernier");
+    expect(unlikeDays("2026-12-22", "2025-12-23")).toBeNull();
+    // Lundi de Pâques face au lundi de Pâques : même fête, la comparaison garde son sens.
+    expect(unlikeDays("2027-03-29", "2026-04-06")).toBeNull();
   });
 });
 

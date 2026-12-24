@@ -290,6 +290,22 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
     expect(sameDay.purchases.map((x) => x.invoiceId)).toEqual(["pennylane:s2:food"]);
   });
 
+  it("sans pièce Pennylane : rien à compter ni à signaler, même avec des achats ALTAIR", () => {
+    const doc = {
+      invoiceId: "a1",
+      establishmentId: "E1",
+      number: "F-1",
+      supplier: "Primeur",
+      date: "2026-11-02",
+      totalHt: "10.00",
+    } as unknown as Parameters<typeof pennylaneChargeLines>[0]["altairPurchases"][number];
+    expect(pennylaneChargeLines({ invoices: [], mapping: new Map(), altairPurchases: [doc] })).toEqual({
+      lines: [],
+      purchases: [],
+      skipped: [],
+    });
+  });
+
   it("NEW-006 : relevé mensuel Pennylane qui récapitule des livraisons saisies dans ALTAIR : jamais compté deux fois", () => {
     const food = [{ label: "Food" }];
     const deliveries = [

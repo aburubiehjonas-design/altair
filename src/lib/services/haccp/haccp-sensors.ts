@@ -9,6 +9,7 @@
 import { and, asc, desc, eq, isNull, like } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import {
@@ -199,7 +200,12 @@ export async function ingestSensorReading(
     .select({ sensor: schema.temperatureSensors, equipment: schema.equipment })
     .from(schema.temperatureSensors)
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
-    .where(eq(schema.temperatureSensors.tokenHash, hashSensorToken(token)));
+    .where(
+      and(
+        eq(schema.temperatureSensors.tokenHash, hashSensorToken(token)),
+        organisationOuverte(schema.temperatureSensors.organizationId),
+      ),
+    );
   if (!row || row.sensor.archivedAt) throw new SensorAuthError("Jeton de sonde inconnu ou sonde archivée.");
   return ingestForSensor(row, payload, now, dbx);
 }

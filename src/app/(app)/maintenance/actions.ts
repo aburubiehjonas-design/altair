@@ -7,13 +7,21 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   MaintenanceError,
   cancelIntervention,
+  correctIssue,
   recordIntervention,
   reportIssue,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/compliance/maintenance-repairs";
+import {
+  addQuote,
+  attachInvoice,
+  decideQuote,
+  detachInvoice,
+  releaseQuote,
+} from "@/lib/services/compliance/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -67,6 +75,25 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
   revalidatePath("/administratif", "layout");
   redirect(`/maintenance/pannes/${id}?ok=1`);
 }
+export async function correctIssueAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.report", async (ctx) => {
+    const id = str(f, "id");
+    const other = await changedByOther(
+      ctx,
+      { entityType: "maintenance_issue", entityId: id, action: "maintenance_issue.correct" },
+      f,
+    );
+    if (other) throw new MaintenanceError(other);
+    await correctIssue(ctx, id, {
+      equipmentId: str(f, "equipmentId"),
+      title: str(f, "title"),
+      description: str(f, "description"),
+      severity: str(f, "severity") as "mineur",
+    });
+    return "Signalement corrigé.";
+  });
+}
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
@@ -79,7 +106,7 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
       ? "Panne marquée réparée."
       : r.status === "en_cours"
         ? "Panne prise en charge."
-        : "Panne réouverte.";
+        : "Panne rouverte.";
   });
 }
 export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -150,6 +177,15 @@ export async function decideQuoteAction(_p: FormState, f: FormData): Promise<For
     return decision === "valide"
       ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane."
       : "Devis refusé.";
+  });
+}
+export async function releaseQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.approve", async (ctx) => {
+    const { reopened } = await releaseQuote(ctx, { id: str(f, "id"), reason: str(f, "reason") });
+    return reopened
+      ? `Devis abandonné. ${reopened > 1 ? `Les ${reopened} autres devis sont` : "L'autre devis est"} de nouveau à valider.`
+      : "Devis abandonné.";
   });
 }
 export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  D,
   computePayrollEstimate,
   computePayrollTracking,
   type ActualRow,
@@ -380,5 +381,51 @@ describe("FIN-06 : une seule masse salariale", () => {
     expect(t.actualLoaded.value).toBe("675.04");
     expect(e.loadedHt.value).toBe(t.actualLoaded.value);
     expect(t.actualLoaded.warnings.join(" ")).toMatch(/provision de congés payés de 10 %/);
+  });
+});
+
+describe("Coût d'une ligne calculé une seule fois (audit vitesse 360°)", () => {
+  it("jours, semaines, équipes, postes et totaux restent d'accord, avec deux coefficients et une ligne sans taux", () => {
+    const people = ["eva", "tom", "lea"];
+    const planned = people.flatMap((employeeId, i) =>
+      ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-06"].map((d) =>
+        pl(d, 420 + 15 * i, {
+          employeeId,
+          team: i ? "Cuisine" : "Salle",
+          position: i === 1 ? "Commis" : null,
+          rate: employeeId === "lea" ? null : ["12.02", "13.37"][i]!,
+        }),
+      ),
+    );
+    const actual = people.flatMap((employeeId, i) =>
+      ["2026-11-02", "2026-11-03"].map((d) =>
+        ac(d, 400 + 10 * i, { employeeId, team: i ? "Cuisine" : "Salle", rate: employeeId === "lea" ? null : "12.02" }),
+      ),
+    );
+    const r = run(planned, actual, {
+      versions: [v("2026-01-01", "30"), v("2026-11-03", "42.5")],
+      paidLeavePct: "10",
+    });
+    // Référence au centime près : brut × 1,10 (congés payés) × (1 + coefficient du jour).
+    const g = (min: number, rate: string) => new D(rate).times(min).div(60).times("1.1");
+    const day = (coef: string) =>
+      g(420, "12.02").plus(g(435, "13.37")).times(coef).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
+    expect(r.days.find((x) => x.date === "2026-11-02")!.planned.loaded).toBe(day("1.3"));
+    expect(r.days.find((x) => x.date === "2026-11-03")!.planned.loaded).toBe(day("1.425"));
+    const total = g(420, "12.02").plus(g(435, "13.37"));
+    expect(r.plannedLoaded.value).toBe(
+      total.times("1.3").plus(total.times("1.425").times(3)).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+    );
+    const near = (groups: { planned: { gross: string | null } }[]) =>
+      groups
+        .reduce((t, x) => t.plus(x.planned.gross ?? "0"), new D(0))
+        .minus(r.plannedGross.value!)
+        .abs();
+    for (const groups of [r.days, r.weeks, r.teams, r.positions]) expect(near(groups).lte("0.04")).toBe(true);
+    expect(r.teams.reduce((t, x) => t + x.planned.missingRateMinutes, 0)).toBe(4 * 450);
+    // Prévu comparable : seulement les deux jours pointés.
+    expect(r.comparablePlannedLoaded.value).toBe(
+      total.times("1.3").plus(total.times("1.425")).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+    );
   });
 });

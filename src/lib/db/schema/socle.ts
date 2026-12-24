@@ -332,7 +332,7 @@ export const companies = pgTable(
      * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
      */
     /**
-     * Calendrier fiscal et social (v0.162, /conformite/calendrier) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
+     * Calendrier fiscal et social (v0.162, réglé dans /administration) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
      * jour de dépôt de la DSN choisi (5 ou 15). Null : « Donnée manquante » ; règles à faire valider par l'expert-comptable.
      */
     calendarSettings: jsonb("calendar_settings").$type<{
@@ -1059,8 +1059,14 @@ export const notificationDeliveries = pgTable(
     channel: text("channel").notNull(),
     status: text("status").notNull(),
     title: text("title").notNull(),
-    /** Push en attente : texte et lien à envoyer (vidés après l'envoi) ; `night` : gardé pour le matin. E-mail d'un rappel répété : sujet et lien. */
-    payload: jsonb("payload").$type<{ body: string; href: string | null; kind?: string; night?: boolean } | null>(),
+    /** Push en attente : texte et lien à envoyer (vidés après l'envoi) ; `night` : gardé pour le matin. E-mail d'un rappel répété : sujet et lien. Appareil retiré parce qu'il ne répond plus : son identifiant (`device`). */
+    payload: jsonb("payload").$type<{
+      body: string;
+      href: string | null;
+      kind?: string;
+      night?: boolean;
+      device?: string;
+    } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
     pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),

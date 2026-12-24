@@ -212,6 +212,8 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // « 7 derniers jours », « les 3 derniers mois », « deux dernières semaines ».
   m = has(`(${NB}) (?:dernier|derniere|derniers|dernieres) (jour|semaine|mois)s?`);
   if (!m) m = has(`(?:dernier|derniere|derniers|dernieres) (${NB}) (jour|semaine|mois)s?`);
+  // « Sur 6 mois », « en trois semaines » : les derniers, comme « les 6 derniers mois ».
+  if (!m) m = has(`(?:sur|depuis) (?:les )?(${NB}) (jour|semaine|mois)s?`);
   if (m) {
     const n = nombre(m[1]!);
     if (n >= 1 && n <= 366) {
@@ -265,18 +267,41 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     }
   }
 
+  // « De tous les temps », « depuis l'ouverture » : trois ans et l'année en cours, et la réponse écrit cette période.
+  if (has("tous les temps|depuis (?:toujours|l ouverture|le debut(?! (?:de|du|d)(?= )))"))
+    return faire(
+      "plage",
+      { from: `${annee(today) - 3}-01-01`, to: today },
+      `depuis le 1er janvier ${annee(today) - 3}`,
+    );
+  // « Le même jour de l'an dernier » : le même jour de la semaine, 52 semaines avant.
+  if (has("meme jour (?:de )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee)"))
+    return jour(addDaysIso(today, -364), "le même jour de la semaine, un an avant");
+
   const fete = has("reveillon de noel")
     ? "24 decembre"
     : has("noel")
       ? "25 decembre"
       : has("saint sylvestre|reveillons?")
         ? "31 decembre"
-        : null;
+        : has("saint valentin")
+          ? "14 fevrier"
+          : has("fete de la musique")
+            ? "21 juin"
+            : has("halloween")
+              ? "31 octobre"
+              : has("nouvel an|(?<!(?:meilleur|pire|meme) )jour de l an(?! (?:dernier|passe|precedent))")
+                ? "1er janvier"
+                : null;
   if (fete) {
     const [d, mois] = fete.split(" ");
     // « Noël 2025 », « le réveillon l'an dernier ».
-    const an = has("(?:noel|reveillon|sylvestre|an) (20\\d\\d)")?.[1];
-    const passe = has("(?:l )?(?:annee|an) (?:derniere|dernier|passee|passe)") ? String(annee(today) - 1) : undefined;
+    const an = has("(?:noel|reveillon|sylvestre|an|valentin|musique|halloween) (?:de )?(20\\d\\d)")?.[1];
+    const passe = has("(?:l )?(?:annee|an) (?:derniere|dernier|passee|passe)")
+      ? String(annee(today) - 1)
+      : has("cette annee")
+        ? String(annee(today))
+        : undefined;
     const x = lireDate([undefined, undefined, undefined, d, mois, an ?? passe], today, futur);
     if (x) return jour(x, fr(x));
   }
@@ -364,6 +389,14 @@ export const seulementPeriode = (texte: string): boolean =>
  * d'aujourd'hui. Rend une période écrite en toutes lettres, relisible plus tard ; `null` si la phrase n'est pas un décalage.
  */
 export function periodeRelative(texte: string, base: PeriodeLue): string | null {
+  // « Et le samedi d'avant ? » : le samedi juste avant (ou après) le jour de la réponse.
+  const nomme = new RegExp(`(?<= |^)(${JOURS.join("|")}) (d avant|precedent|d apres|suivant)(?= |$)`).exec(texte);
+  if (nomme) {
+    const jour = /apres|suivant/.test(nomme[2]!)
+      ? prochainJour(nomme[1]!, base.entiere.to, true)
+      : dernierJour(nomme[1]!, addDaysIso(base.entiere.from, -1));
+    return `${Number(jour.slice(8))} ${MOIS[Number(jour.slice(5, 7)) - 1]} ${jour.slice(0, 4)}`;
+  }
   const m =
     /(?<= |^)(?:(jour|semaine|mois|annee|an|celle|celui) (d avant|precedente?|d apres|suivante?)|(veille|lendemain)|(annee derniere|an dernier|annee passee|an passe))(?= |$)/.exec(
       texte,

@@ -8,6 +8,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import {
   cancelIntervention,
+  correctIssue,
+  equipmentForCorrection,
   equipmentRegister,
   equipmentSheet,
   listInterventions,
@@ -27,6 +29,7 @@ import {
   maintenanceCostReport,
   pendingQuotes,
   readRepairFile,
+  releaseQuote,
 } from "@/lib/services/compliance/maintenance-repairs";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -463,5 +466,112 @@ describe("audit 360°, chantier 06, tour 3", () => {
       ["301", "302"].map((amountHt) => attachInvoice(chef, { ...bill, amountHt }, null, now)),
     );
     expect(other.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("un devis validé qui ne tient plus s'abandonne avec un motif ; les autres redeviennent à valider", async () => {
+    const issue = (await reportIssue(cook, { equipmentId: hood, title: "Filtre cassé", severity: "genant" }, null)).id;
+    const gerant = await member(A.org.id, "second-chef", "chef");
+    const one = (await addQuote(chef, { issueId: issue, repairer: "Air Pro", amountHt: "300" }, null, now)).id;
+    const two = (await addQuote(gerant, { issueId: issue, repairer: "Vent Sud", amountHt: "280" }, null, now)).id;
+    const three = (await addQuote(chef, { issueId: issue, repairer: "Trop Cher", amountHt: "900" }, null, now)).id;
+    const status = async () =>
+      Object.fromEntries(
+        (await db.select().from(schema.maintenanceQuotes).where(eq(schema.maintenanceQuotes.issueId, issue))).map(
+          (q) => [q.id, q.status],
+        ),
+      );
+    const journal = async (entityId: string) =>
+      (
+        await db
+          .select({ action: schema.auditLog.action })
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.entityId, entityId))
+          .orderBy(schema.auditLog.createdAt)
+      ).map((r) => r.action);
+    // La prise en charge par un devis est au journal, une seule fois.
+    expect((await journal(issue)).filter((a) => a === "maintenance_issue.status")).toHaveLength(1);
+
+    await decideQuote(A.ctx, { id: three, decision: "refuse", note: "trop cher" }, now);
+    await expect(releaseQuote(A.ctx, { id: one, reason: "erreur" }, now)).rejects.toThrow(/plus validé/);
+    await decideQuote(A.ctx, { id: one, decision: "valide" }, now);
+    // L'auteur du devis écarté est prévenu, et le journal garde ce refus.
+    const [told] = await bell(gerant.userId, "devis_decide");
+    expect([told!.title, told!.body]).toEqual(["Devis refusé : Hotte", "Vent Sud · Autre devis retenu"]);
+    expect(await journal(two)).toEqual(["maintenance_quote.create", "maintenance_quote.reject"]);
+    // Une page restée ouverte n'ajoute pas un devis que personne ne pourrait plus valider.
+    await expect(addQuote(chef, { issueId: issue, repairer: "Tard Venu", amountHt: "200" }, null, now)).rejects.toThrow(
+      /déjà validé/,
+    );
+
+    await expect(releaseQuote(chef, { id: one, reason: "ne vient plus" }, now)).rejects.toThrow(PermissionDeniedError);
+    await expect(releaseQuote(B.ctx, { id: one, reason: "ne vient plus" }, now)).rejects.toThrow(/introuvable/);
+    await expect(releaseQuote(A.ctx, { id: one, reason: " " }, now)).rejects.toThrow(/pourquoi/);
+    expect(await releaseQuote(A.ctx, { id: one, reason: "Le réparateur ne vient plus" }, now)).toEqual({ reopened: 1 });
+    // Le devis refusé pour son prix reste refusé.
+    expect(await status()).toEqual({ [one]: "refuse", [two]: "a_valider", [three]: "refuse" });
+    expect((await bell(chef.userId, "devis_decide")).some((n) => n.title === "Devis abandonné : Hotte")).toBe(true);
+    await decideQuote(A.ctx, { id: two, decision: "valide" }, now);
+    expect((await issueRepairs(A.ctx, issue)).validated!.repairer).toBe("Vent Sud");
+
+    // Facture rattachée : c'est elle qu'il faut détacher d'abord.
+    const bill = await attachInvoice(chef, { issueId: issue, amountHt: "280" }, null, now);
+    await expect(releaseQuote(A.ctx, { id: two, reason: "erreur" }, now)).rejects.toThrow(/détachez-la/);
+    await detachInvoice(chef, bill.id, "mauvaise pièce");
+    // Réparée sans facture à attendre : la panne se clôture, aucun ancien devis ne revient.
+    await setIssueStatus(A.ctx, { id: issue, status: "resolu", resolution: "Sous garantie" });
+    expect((await issueRepairs(A.ctx, issue)).waitingInvoice).toBe(true);
+    expect(await releaseQuote(A.ctx, { id: two, reason: "Pris sous garantie" }, now)).toEqual({ reopened: 0 });
+    expect(await issueRepairs(A.ctx, issue)).toMatchObject({ closed: true, waitingInvoice: false });
+  });
+
+  it("signalement corrigé : équipement, gravité et texte, sans marquer la panne « réparée »", async () => {
+    const id = (await reportIssue(cook, { equipmentId: hood, title: "Fait du bruit", severity: "mineur" }, null)).id;
+    const href = `/maintenance/pannes/${id}`;
+    const mine = async (userId: string) =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId))).filter(
+        (n) => n.href === href,
+      );
+    const fixed = { equipmentId: hood, title: "Fait beaucoup de bruit", severity: "mineur" as const };
+    await expect(correctIssue(B.ctx, id, fixed)).rejects.toThrow(/introuvable/);
+    // Un détail corrigé ne dérange personne une deuxième fois.
+    await correctIssue(cook, id, fixed);
+    expect(await mine(chef.userId)).toHaveLength(1);
+    // Mauvais équipement et panne plus grave : l'ancienne alerte s'éteint, la direction reçoit la bonne.
+    expect((await equipmentForCorrection(cook, id)).map((e) => e.id)).toContain(oven);
+    await correctIssue(cook, id, { equipmentId: oven, title: "Ne chauffe plus", severity: "bloquant" });
+    const list = await mine(chef.userId);
+    expect(list.filter((n) => !n.readAt).map((n) => [n.kind, n.title])).toEqual([
+      ["panne_signalee", "Panne bloquante : Four mixte"],
+    ]);
+    expect(list).toHaveLength(2);
+    expect((await issueRepairs(A.ctx, id)).issue).toMatchObject({ equipmentName: "Four mixte", status: "ouvert" });
+    // Prise en charge : seule la gestion corrige encore ; avec un devis, l'équipement ne change plus.
+    await addQuote(chef, { issueId: id, repairer: "Four Pro", amountHt: "90" }, null, now);
+    await expect(correctIssue(cook, id, fixed)).rejects.toThrow(/déjà prise en charge/);
+    await expect(correctIssue(chef, id, fixed)).rejects.toThrow(/reste sur son équipement/);
+    expect(await equipmentForCorrection(chef, id)).toEqual([]);
+    await correctIssue(chef, id, { equipmentId: oven, title: "Ne chauffe plus", severity: "genant" });
+    await setIssueStatus(chef, { id, status: "resolu", resolution: "Résistance changée" });
+    await expect(correctIssue(chef, id, { ...fixed, equipmentId: oven })).rejects.toThrow(/rouvrez-la/);
+  });
+
+  it("page restée ouverte : « Prendre en charge » ne rouvre pas une panne réparée entre-temps", async () => {
+    const id = (await reportIssue(cook, { equipmentId: hood, title: "Courroie usée", severity: "genant" }, null)).id;
+    await setIssueStatus(chef, { id, status: "en_cours" });
+    await setIssueStatus(A.ctx, { id, status: "en_cours" });
+    // « Rouvrir » depuis une vieille page n'annule pas la prise en charge.
+    expect(await setIssueStatus(chef, { id, status: "ouvert" })).toEqual({ id, status: "en_cours" });
+    const lines = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "maintenance_issue.status")));
+    expect(lines).toHaveLength(1);
+    await setIssueStatus(chef, { id, status: "resolu", resolution: "Courroie changée" });
+    const told = (await bell(cook.userId, "panne_rouverte")).length;
+    await expect(setIssueStatus(A.ctx, { id, status: "en_cours" })).rejects.toThrow(/marquée réparée/);
+    expect((await issueRepairs(A.ctx, id)).issue).toMatchObject({ status: "resolu", resolution: "Courroie changée" });
+    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(told);
+    await setIssueStatus(chef, { id, status: "ouvert" });
+    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(told + 1);
   });
 });

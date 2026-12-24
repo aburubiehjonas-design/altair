@@ -179,7 +179,7 @@ export function InvoiceForm({
   });
 
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-6">
+    <form data-brouillon={draftKey ? "" : undefined} action={action} onSubmit={actionSubmit} className="space-y-6">
       {found && (
         <Alert
           tone="warning"

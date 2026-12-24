@@ -10,6 +10,7 @@
  */
 import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -700,7 +701,14 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
   const conns = await dbx
     .select()
     .from(IC)
-    .where(and(eq(IC.provider, CLUB_PROVIDER), eq(IC.status, "connected"), eq(IC.autoSync, true)));
+    .where(
+      and(
+        eq(IC.provider, CLUB_PROVIDER),
+        eq(IC.status, "connected"),
+        eq(IC.autoSync, true),
+        organisationOuverte(IC.organizationId),
+      ),
+    );
   let changed = 0,
     accounts = 0;
   for (const c of conns) {

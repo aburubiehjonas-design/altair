@@ -199,6 +199,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     async () => {
       const ctx = await browser.newContext({
         viewport: { width: 320, height: 720 },
+        hasTouch: true,
         userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AltairApp/commande",
       });
       const p = await ctx.newPage();
@@ -219,6 +220,18 @@ export default async function parcours({ browser, step, shot, loginAs }) {
           `libellé coupé : ${await el.textContent()}`,
         );
       await shot(p, "09b-achats-320");
+      // Tour 25 : « retour » ferme le menu ouvert au lieu de quitter la page ; une page choisie dans le menu le ferme.
+      const menu = p.locator("#nav-toggle:checked");
+      await p.locator("[data-module-more]").click();
+      await menu.waitFor({ state: "attached" });
+      await p.waitForFunction(() => window.history.state?.fenetreOuverte);
+      await p.evaluate(() => window.history.back());
+      await menu.waitFor({ state: "detached" });
+      assert.equal(new URL(p.url()).pathname, "/achats/accueil", "retour : la page reste ouverte");
+      await p.locator("[data-module-more]").click();
+      await p.locator('aside a[href="/fournisseurs"]').first().click();
+      await p.waitForURL((u) => u.pathname === "/fournisseurs");
+      await menu.waitFor({ state: "detached" });
       await ctx.close();
       const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const q = await m.newPage();

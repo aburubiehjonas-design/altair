@@ -20,4 +20,11 @@ describe("ExactSum", () => {
   it("somme vide = 0", () => {
     expect(new ExactSum().toMoney().toFixed()).toBe("0.00");
   });
+  it("la même chaîne relue des milliers de fois donne toujours le même total", () => {
+    const one = new ExactSum(),
+      values = ["12.5000", "-3.2500", "0.0001"];
+    for (let i = 0; i < 3000; i++) one.add(values[i % 3]!);
+    expect(one.toDecimal().toFixed(4)).toBe("9250.1000"); // 1 000 × (12,5000 − 3,2500 + 0,0001)
+    expect(() => new ExactSum().add("12.5000").add("12,5000")).toThrow(/format décimal invalide/);
+  });
 });

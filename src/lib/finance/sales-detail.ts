@@ -1,6 +1,7 @@
 import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
+import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { allocate } from "./allocation";
@@ -52,6 +53,17 @@ export const isoWeekday = memoize((date: string): number => {
 
 export const ticketKeyOf = (x: { establishmentId: string; businessDate: string; ticketRef: string }) =>
   `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`;
+
+/** Clés de ticket et de jour d'une ligne, gardées avec elle : chaque ligne est comptée dans huit tableaux de la page. */
+const LINE_KEYS = new WeakMap<DetailLineInput, { ticket: string; day: string }>();
+function keysOf(x: DetailLineInput) {
+  let k = LINE_KEYS.get(x);
+  if (!k) {
+    k = { ticket: ticketKeyOf(x), day: `${x.establishmentId}|${x.businessDate}` };
+    LINE_KEYS.set(x, k);
+  }
+  return k;
+}
 
 /** Service d'une ligne : colonne « service » du fichier, sinon déduit de l'heure et des horaires réglés, sinon null. */
 export function lineService(
@@ -496,13 +508,19 @@ function makeFig(c: Ctx, lines: readonly DetailLineInput[], period: Period) {
 
 type Fig = ReturnType<typeof makeFig>;
 
-/** Agrégats d'un ensemble de lignes (tickets distincts, couverts par ticket, quantités, remises, offerts). */
+/** Montant ou quantité négatif : seules les chaînes signées passent par decimal.js. */
+const isNegative = (v: string) => v.includes("-") && toDecimal(v).isNegative() && !toDecimal(v).isZero();
+
+/**
+ * Agrégats d'un ensemble de lignes (tickets distincts, couverts par ticket, quantités, remises, offerts). La même ligne
+ * passe par chaque tableau de la page : sommes en entiers exacts (`ExactSum`), même résultat qu'en decimal.js.
+ */
 function aggregate(ls: readonly DetailLineInput[]) {
-  let ht = Money.zero(),
-    ttc = Money.zero(),
-    disc = Money.zero(),
-    comp = Money.zero(),
-    qty = new D(0);
+  const ht = new ExactSum(),
+    ttc = new ExactSum(),
+    disc = new ExactSum(),
+    comp = new ExactSum(),
+    qty = new ExactSum();
   let qtyLines = 0,
     discLines = 0,
     compLines = 0,
@@ -512,34 +530,35 @@ function aggregate(ls: readonly DetailLineInput[]) {
   const tickets = new Set<string>(),
     days = new Set<string>();
   for (const x of ls) {
-    ht = ht.add(Money.of(x.amountHt));
-    ttc = ttc.add(Money.of(x.amountTtc));
-    tickets.add(ticketKeyOf(x));
-    days.add(`${x.establishmentId}|${x.businessDate}`);
+    ht.add(x.amountHt);
+    ttc.add(x.amountTtc);
+    const k = keysOf(x);
+    tickets.add(k.ticket);
+    days.add(k.day);
     if (x.quantity) {
-      qty = qty.plus(toDecimal(x.quantity, "quantité"));
+      qty.add(x.quantity);
       qtyLines++;
     }
     if (x.discountTtc !== null && x.discountTtc !== undefined) {
-      disc = disc.add(Money.of(x.discountTtc));
+      disc.add(x.discountTtc);
       discLines++;
     }
     if (x.compTtc !== null && x.compTtc !== undefined) {
-      comp = comp.add(Money.of(x.compTtc));
+      comp.add(x.compTtc);
       compLines++;
     }
-    if (Money.of(x.amountTtc).isNegative() || (x.quantity && toDecimal(x.quantity, "quantité").isNegative())) refunds++;
+    if (isNegative(x.amountTtc) || (x.quantity && isNegative(x.quantity))) refunds++;
     if (x.covers !== null && x.covers !== undefined) {
       coverLines++;
       covers += x.covers;
     }
   }
   return {
-    ht,
-    ttc,
-    disc,
-    comp,
-    qty,
+    ht: ht.toMoney(),
+    ttc: ttc.toMoney(),
+    disc: disc.toMoney(),
+    comp: comp.toMoney(),
+    qty: qty.toDecimal(),
     qtyLines,
     discLines,
     compLines,
@@ -673,15 +692,14 @@ function groupBy(
   },
 ): GroupBreakdown {
   const map = new Map<string, { label: string; lines: DetailLineInput[] }>();
-  let knownAbs = new D(0),
-    allAbs = new D(0),
-    known = 0;
+  const knownSum = new ExactSum(),
+    allSum = new ExactSum();
+  let known = 0;
   for (const x of ls) {
     const k = keyFn(x);
-    const a = toDecimal(x.amountHt, "montant HT").abs();
-    allAbs = allAbs.plus(a);
+    allSum.addAbs(x.amountHt);
     if (!k) continue;
-    knownAbs = knownAbs.plus(a);
+    knownSum.addAbs(x.amountHt);
     known++;
     const cur = map.get(k.key);
     if (cur) cur.lines.push(x);
@@ -692,6 +710,8 @@ function groupBy(
       rows: [],
       coverage: fig(`${prefix}_coverage`, "Couverture", null, "percent", "none", opts.formula, [opts.missing]),
     };
+  const knownAbs = knownSum.toDecimal(),
+    allAbs = allSum.toDecimal();
   const cov = allAbs.isZero() ? new D(known).div(ls.length) : knownAbs.div(allAbs);
   const rel = coverageReliability(cov);
   const warn = cov.lt(1)
@@ -883,15 +903,15 @@ function productsOf(
     label: string;
     code: string | null;
     category: string | null;
-    ht: Money;
-    ttc: Money;
-    qty: D;
+    ht: ExactSum;
+    ttc: ExactSum;
+    qty: ExactSum;
     qtyLines: number;
     lines: number;
     tickets: Set<string>;
-    comp: Money;
+    comp: ExactSum;
     compLines: number;
-    disc: Money;
+    disc: ExactSum;
     discLines: number;
   };
   const collect = (src: readonly DetailLineInput[]) => {
@@ -903,38 +923,50 @@ function productsOf(
         label: x.product.trim(),
         code: null,
         category: null,
-        ht: Money.zero(),
-        ttc: Money.zero(),
-        qty: new D(0),
+        ht: new ExactSum(),
+        ttc: new ExactSum(),
+        qty: new ExactSum(),
         qtyLines: 0,
         lines: 0,
         tickets: new Set<string>(),
-        comp: Money.zero(),
+        comp: new ExactSum(),
         compLines: 0,
-        disc: Money.zero(),
+        disc: new ExactSum(),
         discLines: 0,
       };
-      cur.ht = cur.ht.add(Money.of(x.amountHt));
-      cur.ttc = cur.ttc.add(Money.of(x.amountTtc));
+      cur.ht.add(x.amountHt);
+      cur.ttc.add(x.amountTtc);
       cur.lines++;
       if (x.quantity) {
-        cur.qty = cur.qty.plus(toDecimal(x.quantity, "quantité"));
+        cur.qty.add(x.quantity);
         cur.qtyLines++;
       }
       if (x.compTtc !== null && x.compTtc !== undefined) {
-        cur.comp = cur.comp.add(Money.of(x.compTtc));
+        cur.comp.add(x.compTtc);
         cur.compLines++;
       }
       if (x.discountTtc !== null && x.discountTtc !== undefined) {
-        cur.disc = cur.disc.add(Money.of(x.discountTtc));
+        cur.disc.add(x.discountTtc);
         cur.discLines++;
       }
-      cur.tickets.add(ticketKeyOf(x));
+      cur.tickets.add(keysOf(x).ticket);
       cur.code ??= x.productCode?.trim() || null;
       cur.category ??= x.category?.trim() || null;
       m.set(k, cur);
     }
-    return m;
+    return new Map(
+      [...m].map(([k, v]) => [
+        k,
+        {
+          ...v,
+          ht: v.ht.toMoney(),
+          ttc: v.ttc.toMoney(),
+          qty: v.qty.toDecimal(),
+          comp: v.comp.toMoney(),
+          disc: v.disc.toMoney(),
+        },
+      ]),
+    );
   };
   const cur = collect(ls);
   const before = prev && prev.some((x) => x.product?.trim()) ? collect(prev) : null;
@@ -954,7 +986,7 @@ function productsOf(
       gone: [],
     };
   }
-  const allTickets = new Set(ls.map(ticketKeyOf)).size;
+  const allTickets = new Set(ls.map((x) => keysOf(x).ticket)).size;
   const cov = new D(withProduct).div(ls.length);
   const rel = coverageReliability(cov);
   const covWarn = cov.lt(1)
@@ -1142,7 +1174,7 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   for (const x of ls) {
     const w = isoWeekday(x.businessDate);
     const s = daysByWeekday.get(w) ?? new Set<string>();
-    s.add(`${x.establishmentId}|${x.businessDate}`);
+    s.add(keysOf(x).day);
     daysByWeekday.set(w, s);
   }
   const byWeekday = WEEKDAYS.map((label, i) => {
@@ -1373,7 +1405,7 @@ export function computeSalesDetail(input: {
   });
   const tabled = ls.filter((x) => x.tableLabel?.trim());
   const occ = new Set(tabled.map((x) => `${normalizeLabelKey(x.tableLabel!)}|${occurrence(x)}`)).size;
-  const tabTickets = new Set(tabled.map(ticketKeyOf)).size;
+  const tabTickets = new Set(tabled.map((x) => keysOf(x).ticket)).size;
   const rotation = fig(
     "tables_rotation",
     "Rotation moyenne des tables",
