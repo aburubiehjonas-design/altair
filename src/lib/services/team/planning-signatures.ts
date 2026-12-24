@@ -10,8 +10,9 @@
  */
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, not, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
@@ -281,12 +282,31 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
         .from(P)
         .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)))
     : [];
+  const idle = new Set(
+    reqs.length
+      ? (
+          await dbx
+            .select({ id: schema.shifts.id })
+            .from(schema.shifts)
+            .where(
+              and(
+                eq(schema.shifts.organizationId, ctx.organizationId),
+                eq(schema.shifts.employeeId, e.id),
+                gte(schema.shifts.date, reqs[reqs.length - 1]!.periodStart),
+                not(expectedShift()),
+              ),
+            )
+        ).map((x) => x.id)
+      : [],
+  );
   const out: PendingSignature[] = [];
   for (const r of reqs) {
     const c = await periodContent(dbx, ctx.organizationId, e.id, r.periodStart, r.periodEnd);
+    // L'empreinte garde tout le planning ; on ne montre pas à signer un service prévu un jour d'absence (C02-050).
+    const planned = c.shifts.filter((s) => !idle.has(s.id));
     const sig = sigs.find((s) => s.period === r.period && s.start === r.periodStart);
     const byDay = new Map<string, string[]>();
-    for (const s of c.shifts)
+    for (const s of planned)
       byDay.set(s.date, [
         ...(byDay.get(s.date) ?? []),
         `${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.breakMinutes ? ` (pause ${s.breakMinutes} min)` : ""}`,
@@ -304,7 +324,7 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
       signedAt: sig?.signedAt ?? null,
       upToDate: !!sig && sig.hash === c.hash,
       days,
-      total: fmtHours(c.shifts.reduce((t, s) => t + workedMinutes(s), 0)),
+      total: fmtHours(planned.reduce((t, s) => t + workedMinutes(s), 0)),
     });
   }
   return out;

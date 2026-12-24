@@ -10,6 +10,7 @@
  */
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail } from "@/lib/mail/messages";
 import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
@@ -221,6 +222,8 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
           and(
             eq(schema.shifts.organizationId, organizationId),
             eq(schema.shifts.establishmentId, establishmentId),
+            // Même lecture que Mon espace : sans les services d'un salarié absent toute la journée (C02-050).
+            expectedShift(),
             gte(schema.shifts.date, monday),
             lte(schema.shifts.date, sunday),
           ),

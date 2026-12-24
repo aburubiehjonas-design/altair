@@ -2,7 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { postedAbsenceKind, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
@@ -1325,6 +1325,9 @@ async function weekTeams(tx: Tx, organizationId: string, establishmentId: string
   return [...new Set([...emps.map((x) => x.t), ...ss.map((x) => x.t)])].sort();
 }
 
+/** Depuis cette date, le PDF archivé n'écrit plus le motif des absences (mise en ligne de la v0.1037 comprise). */
+const NEUTRAL_PDF_SINCE = new Date("2026-12-26T00:00:00Z");
+
 /** PDF archivé à la dernière publication de la semaine (null s'il n'y en a pas). */
 export async function publishedPlanningPdf(
   ctx: AccessContext,
@@ -1345,6 +1348,12 @@ export async function publishedPlanningPdf(
         eq(schema.planningWeeks.weekStart, monday),
       ),
     );
+  // Un PDF archivé avant la C02-051 peut porter le motif d'une absence : refait sans lui pour qui n'y a pas droit.
+  if (w?.at && w.pdf && w.at < NEUTRAL_PDF_SINCE && !seesAbsenceReason(ctx))
+    return {
+      ...(await weekPlanningPdf(ctx, establishmentId, monday, { publishedOnly: true }, dbx)),
+      fileName: `planning-${monday}-publie.pdf`,
+    };
   return w?.at && w.pdf ? { bytes: new Uint8Array(w.pdf), fileName: `planning-${monday}-publie.pdf` } : null;
 }
 
@@ -2397,8 +2406,10 @@ export async function weekPlanningPdf(
               cells: w.days.map((d) => [
                 ...r.absences
                   .filter((a) => a.date === d)
-                  .map((a) => ({ text: absenceLabel(a.kind), color: "#a1a1aa" })),
-                ...r.shifts.filter((x) => x.date === d).map((x) => ({ text: shiftText(x), color: shiftColor(x).hex })),
+                  .map((a) => ({ text: absenceLabel(postedAbsenceKind(a.kind)), color: "#a1a1aa" })),
+                ...r.shifts
+                  .filter((x) => x.date === d && !w.idleShifts.has(x.id))
+                  .map((x) => ({ text: shiftText(x), color: shiftColor(x).hex })),
               ]),
             })),
             ...(open.length

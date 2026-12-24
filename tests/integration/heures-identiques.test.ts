@@ -1,11 +1,12 @@
 /** Audit RH du 23/12 (tour 3) : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { extractText, getDocumentProxy } from "unpdf";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { weekBoard } from "@/lib/services/team/clock";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import {
@@ -13,12 +14,14 @@ import {
   cumulativeBalances,
   getWeek,
   monthPlanningData,
+  publishedPlanningPdf,
   setAbsence,
   setWeekPublished,
   validateDay,
   validateShift,
   weekPerformance,
 } from "@/lib/services/team/planning";
+import { myPendingSignatures, sendForSignature } from "@/lib/services/team/planning-signatures";
 import { presenceSheet } from "@/lib/services/team/presence-sheet";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -183,5 +186,44 @@ describe("mêmes heures partout", () => {
     await punch("2026-07-07", "in", "10:00");
     await punch("2026-07-07", "out", "14:00");
     expect((await totals()).pay).toBe(900 + 240);
+  });
+
+  it("salarié absent : son espace, la semaine à signer et le planning imprimé suivent la même règle", async () => {
+    const add = (date: string) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: emp,
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        team: "Salle",
+      });
+    await add("2026-08-03");
+    await add("2026-08-04");
+    await setAbsence(A.ctx, { employeeId: emp, date: "2026-08-04", kind: "maladie" });
+    await setWeekPublished(A.ctx, est, "2026-08-03", true);
+    await sendForSignature(A.ctx, est, "semaine", "2026-08-03", [emp]);
+    const [e] = await db
+      .select({ userId: schema.employees.userId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, emp));
+    const nora = (await loadAccessContext(e!.userId!, A.org.id))!;
+
+    const mine = await myPlanningWeek(nora, "2026-08-03");
+    expect(mine.shifts.map((s) => s.date)).toEqual(["2026-08-03"]);
+    expect(mine.absences.map((a) => a.kind)).toEqual(["maladie"]);
+    expect(mine.minutes).toBe(300);
+    expect(mine.myChange).toBeNull();
+
+    const [toSign] = await myPendingSignatures(nora);
+    expect(toSign!.days.slice(0, 2).map((d) => d.text)).toEqual(["10:00 – 15:00", "Arrêt maladie"]);
+    expect(toSign!.total).toBe("5h");
+
+    // Le PDF affiché en cuisine ne dit ni la maladie, ni le service qui n'aura pas lieu.
+    const { bytes } = (await publishedPlanningPdf(A.ctx, est, "2026-08-03"))!;
+    const text = (await extractText(await getDocumentProxy(bytes), { mergePages: true })).text;
+    expect(text).toContain("Absent");
+    expect(text).not.toMatch(/maladie/i);
+    expect(text.match(/10:00-15:00/g)).toHaveLength(1);
   });
 });
