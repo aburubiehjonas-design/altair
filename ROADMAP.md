@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1095)** : Google : jamais deux fois la même actualité, prochaine photo utilisable, fiche modifiée sans écraser un changement fait sur Google, erreurs d'horaires expliquées.
+**24/12/2026 (v0.1083)** : Google : jamais deux fois la même actualité, prochaine photo utilisable, fiche modifiée sans écraser un changement fait sur Google, erreurs d'horaires expliquées.
 **24/12/2026 (v0.1091)** : Google : vrais horaires de la fiche sur votre page publique, alertes d'horaires utiles, mots-clés mieux triés, actualités sans date impossible ni fermeture répétée.
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
