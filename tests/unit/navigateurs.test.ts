@@ -160,3 +160,16 @@ describe("texte du téléphone à 200 %", () => {
     expect(code).toMatch(/<Bell className="h-\[1\.125rem\] w-\[1\.125rem\]"/);
   });
 });
+
+describe("volets ouverts au téléphone", () => {
+  const de = (fin: string) => tsx.find(({ f }) => f.endsWith(fin))!.code;
+  it("la bulle « ? » et le menu Mon compte sont ramenés dans l'écran à l'ouverture", () => {
+    expect(de("ui/hint.tsx")).toMatch(/ref=\{placerVolet\}\s+role="tooltip"/);
+    expect(de("shell/account-menu.tsx")).toMatch(/ref=\{placerVolet\}\s+role="menu"/);
+  });
+  it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
+    const code = de("planning/stats-dock.tsx");
+    expect(code).toMatch(/sticky bottom-\[var\(--tabbar-h,0px\)\][^"]*max-h-\[60dvh\]/);
+    expect(code).toContain('ref={body} className="min-h-0 overflow-auto"');
+  });
+});

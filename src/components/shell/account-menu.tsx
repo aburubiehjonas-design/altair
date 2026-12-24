@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { CircleHelp, UserRound } from "lucide-react";
+import { placerVolet } from "@/lib/web/volets-flottants";
 
 /**
  * Menu du compte (UX-29, audit UX v0.462) : la pastille aux initiales ouvre « Mon compte », « Aide » et « Se déconnecter »
@@ -62,6 +63,7 @@ export function AccountMenu({
       </button>
       {open && (
         <div
+          ref={placerVolet}
           role="menu"
           aria-label="Mon compte"
           className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-border bg-surface p-1.5 shadow-float"

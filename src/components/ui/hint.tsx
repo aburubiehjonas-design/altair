@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { RULE_HELP, type RuleCode } from "@/lib/help/rules";
+import { placerVolet } from "@/lib/web/volets-flottants";
 
 /**
  * Bulle « ? » (AUTONOMIE-005, v0.412) : une phrase et sa source officielle, au clic ou au toucher, à côté de la règle.
@@ -44,6 +45,7 @@ export function Hint({
       {open && (
         <span
           id={id}
+          ref={placerVolet}
           role="tooltip"
           className="absolute left-0 top-6 z-30 w-64 max-w-[80vw] rounded-xl border border-border bg-surface p-3 text-left text-xs font-normal leading-snug text-fg shadow-float"
         >
