@@ -6,7 +6,7 @@
  * image : un tableau tracé, colorié ou scanné se lit ainsi de la même façon.
  */
 import type { Raster } from "./page-raster";
-import { numeric, toRows, type PlacedWord } from "./tables";
+import { numeric, toRows, type PlacedWord } from "./rows";
 
 /** Trait droit : `at` sa position, de `from` à `to` le long de l'autre axe. */
 export type Rule = { at: number; from: number; to: number };
