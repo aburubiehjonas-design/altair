@@ -2,8 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 14, tour 21 (v0.1255) : photothèque (doublons par autre nom, catégorie supprimée), Chiffres clés (personnes parties, suspendus, DUERP) (C14-077 à C14-082).
-- [x] Audit 360°, chantier 14, tour 20 (v0.1255) : groupe modifié à deux endroits, boîte d'envoi coupée, e-mails en attente nommés par restaurant (C14-072 à C14-076).
+- [x] Audit 360°, chantier 14, tour 21 (v0.1232) : photothèque (doublons par autre nom, catégorie supprimée), Chiffres clés (personnes parties, suspendus, DUERP) (C14-077 à C14-082).
+- [x] Audit 360°, chantier 14, tour 20 (v0.1232) : groupe modifié à deux endroits, boîte d'envoi coupée, e-mails en attente nommés par restaurant (C14-072 à C14-076).
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
