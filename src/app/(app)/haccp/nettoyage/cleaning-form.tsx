@@ -44,11 +44,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
             ? `Envoi impossible : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil (sans les photos), envoi au retour du réseau.`
             : "Envoi impossible et stockage indisponible : recommencez au retour du réseau.",
         );
-        if (ok) {
-          setChecked(new Set());
-          setComment("");
-          setRef(crypto.randomUUID());
-        }
+        if (ok) nextOne();
       },
     ),
     idle,
@@ -60,12 +56,15 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
-  if (useChanged(s) && s.status === "success") {
+  // Tour 8 : un nouvel identifiant après chaque envoi, sans réseau aussi. Deux nettoyages gardés de suite portaient le même :
+  // le second passait pour un renvoi du premier (passage du soir jamais enregistré) ou quittait la file avec lui.
+  function nextOne() {
     setRef(crypto.randomUUID());
     setChecked(new Set());
     setComment("");
     setShots(new Map());
   }
+  if (useChanged(s) && s.status === "success") nextOne();
   useRevokeDropped(useMemo(() => [...shots.values()].map((x) => x.url), [shots]));
   const dropShot = (id: string) =>
     setShots((m) => {
@@ -101,13 +100,15 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     if (isOffline()) {
       const a = cleaningFromForm(fd, () => ref, new Date());
       if (!a) return;
+      if (!keepOffline(a)) {
+        // La sélection reste cochée : rien n'a été gardé.
+        setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
+        return;
+      }
       setOfflineMsg(
-        keepOffline(a)
-          ? `Pas de réseau : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.`
-          : "Pas de réseau et stockage indisponible : recommencez au retour du réseau.",
+        `Pas de réseau : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.`,
       );
-      setChecked(new Set());
-      setComment("");
+      nextOne();
       return;
     }
     setOfflineMsg(null);

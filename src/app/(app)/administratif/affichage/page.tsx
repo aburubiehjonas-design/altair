@@ -200,7 +200,7 @@ export default async function RhAffichagesPage({
       {groups.map((g) => (
         <Card key={g.title} className="mb-5">
           <h2 className="mb-1 text-lead font-semibold text-muted">{g.title}</h2>
-          <PhoneMore count={g.rows.length} step={5}>
+          <PhoneMore count={g.rows.length} step={3}>
             <ul className="divide-y divide-border">
               {g.rows.map((p) => {
                 const legal = p.model.legal;

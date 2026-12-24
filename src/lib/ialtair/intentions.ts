@@ -398,6 +398,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/resultat",
     defaut: "mois",
     motifs: [
+      [14, "(?:combien (?:\\w+ ){0,4}|payer )?(?:\\w+ ){0,2}impots?(?! foncier)|impot sur les (?:societes|benefices)"],
       [13, "(?:perdu|perd|perds|perdons) (?:de l |d )argent"],
       [12, "dans le rouge|dans le vert|deficitaire|beneficiaire"],
       [11, "gagnes? combien"],
@@ -506,7 +507,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats/avoirs",
     defaut: null,
     motifs: [
-      [13, "fournisseurs? (?:me |nous )(?:doit|doivent)"],
+      [13, "fournisseurs? (?:me |nous )(?:doit|doivent)|(?:me|nous) (?:doit|doivent) (?:\\w+ )?fournisseurs?"],
       [13, "(?:fournisseurs?|metro) (?:\\w+ ){0,2}rembourses?|rembourses? par"],
       [12, "avoirs?(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?"],
     ],

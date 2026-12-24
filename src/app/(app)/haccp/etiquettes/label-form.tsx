@@ -1,6 +1,6 @@
 "use client";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -22,7 +22,9 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { printLabelAction, type LabelPrintState } from "./actions";
 import { pushRecent, saveLastPreparer, useLastPreparer, usePrinter, useRecents, type PrinterSettings } from "./printer";
 import { PrinterPanel } from "./printer-panel";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: LabelPrintState = { status: "idle", message: null };
 const WEEKDAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -123,7 +125,11 @@ export function LabelForm({
   initialKind?: KitchenLabelKind;
   initialRecipeId?: string;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(printLabelAction, { uneFois: true }), idle);
+  // Tour 8 : Wi-Fi sans Internet, le bouton restait bloqué sur « Impression… » plusieurs minutes.
+  const [s, dispatch, pending] = useEnvoiGarde(
+    sansCoupure(printLabelAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const [printer, setPrinter] = usePrinter();
   const [kind, setKind] = useState<KitchenLabelKind>(initialKind);
   const [q, setQ] = useState("");
@@ -365,7 +371,7 @@ export function LabelForm({
             onFormat={(f) => setPrinter({ format: f })}
             dispatch={dispatch}
             pending={pending}
-            error={s.status === "error" ? s.message : null}
+            state={s}
             onClose={() => dialog.current?.close()}
           />
         )}
@@ -387,7 +393,7 @@ function CheckSheet({
   onFormat,
   dispatch,
   pending,
-  error,
+  state,
   onClose,
 }: {
   choice: Choice;
@@ -402,7 +408,7 @@ function CheckSheet({
   onFormat: (f: LabelFormat) => void;
   dispatch: (f: FormData) => void;
   pending: boolean;
-  error: string | null;
+  state: LabelPrintState;
   onClose: () => void;
 }) {
   const [days, setDays] = useState(choice.days === null || kind === "temoin" ? "" : String(choice.days));
@@ -428,15 +434,16 @@ function CheckSheet({
   const listed = allPreparers ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
   const big = "h-12 text-base";
+  const error = state.status === "error" ? state.message : null;
+  const print = (f: FormData) => {
+    if (preparer) saveLastPreparer(preparer);
+    dispatch(f);
+  };
+  // Un refus ou une coupure laisse la quantité, le lot et la date tapés.
+  const onSubmit = useKeptSubmit(state, print);
 
   return (
-    <form
-      action={(f) => {
-        if (preparer) saveLastPreparer(preparer);
-        dispatch(f);
-      }}
-      data-label-sheet
-    >
+    <form action={print} onSubmit={onSubmit} data-label-sheet>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
       {choice.id && <input type="hidden" name={fromItems(kind) ? "itemId" : "recipeId"} value={choice.id} />}

@@ -17,6 +17,7 @@
  */
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type DocumentMatch, type Period } from "@/lib/finance";
 import {
@@ -160,7 +161,6 @@ export async function orderControlBoard(
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
   if (!scope.length) return { rows: [] as OrderControlRow[], truncated: false };
   const O = schema.purchaseOrders,
-    L = schema.purchaseOrderLines,
     C = schema.creditRequests;
   const day = sql<string>`coalesce(${O.receivedDate}, ${O.expectedDate})`;
   const orders = await dbx
@@ -183,18 +183,6 @@ export async function orderControlBoard(
   const truncated = orders.length > MAX_CONTROLLED_ORDERS;
   const list = orders.slice(0, MAX_CONTROLLED_ORDERS);
   const ids = list.map((r) => r.order.id);
-  const lines = ids.length
-    ? await dbx
-        .select({
-          orderId: L.orderId,
-          quantity: L.quantity,
-          unitPriceHt: L.unitPriceHt,
-          receivedQuantity: L.receivedQuantity,
-          receivedUnitPriceHt: L.receivedUnitPriceHt,
-        })
-        .from(L)
-        .where(and(eq(L.organizationId, ctx.organizationId), inArray(L.orderId, ids)))
-    : [];
   const credits = ids.length
     ? await dbx
         .select({ orderId: C.purchaseOrderId, status: C.status, totalHt: C.totalHt, creditedHt: C.creditedHt })
@@ -218,9 +206,11 @@ export async function orderControlBoard(
     pre,
   );
 
+  // Les lignes viennent du même relevé que le rapprochement : elles étaient lues deux fois (audit vitesse, lot 4).
+  const creditsByOrder = groupBy(credits, (x) => x.orderId ?? "");
   const rows: OrderControlRow[] = [];
   for (const { order: o, supplierName, establishmentName } of list) {
-    const own = lines.filter((l) => l.orderId === o.id);
+    const own = (pre.expected.lines.get(o.id) ?? []).map((l) => l.line);
     const orderedHt = Money.sum(own.map((l) => Money.of(l.quantity).mul(l.unitPriceHt).round()));
     const receivedHt =
       o.status === "received"
@@ -232,7 +222,7 @@ export async function orderControlBoard(
             ),
           )
         : null;
-    const c = credits.filter((x) => x.orderId === o.id && x.status !== "cancelled" && x.status !== "refused");
+    const c = (creditsByOrder.get(o.id) ?? []).filter((x) => x.status !== "cancelled" && x.status !== "refused");
     const cr = {
       requestedHt: Money.sum(c.map((x) => Money.of(x.totalHt))),
       creditedHt: Money.sum(

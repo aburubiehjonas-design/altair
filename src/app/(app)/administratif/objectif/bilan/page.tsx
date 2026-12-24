@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import { FileText } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -241,38 +242,42 @@ export default async function BilanPage({
               )}
             </Card>
           </div>
-          <Card className="mt-5">
-            <CardTitle>L&apos;équipe</CardTitle>
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-              {money && (
-                <>
-                  <Fact
-                    label="Heures travaillées"
-                    value={r.payroll?.minutes ? `${whole(Math.round(r.payroll.minutes / 60))} h` : null}
-                  />
-                  <Fact
-                    label="Ventes HT par heure"
-                    value={r.payroll?.salesPerHour ? cents(r.payroll.salesPerHour) : null}
-                  />
-                </>
-              )}
-              <Fact
-                label="Avis 5 étoiles"
-                value={r.team.reviews ? `${r.team.reviews.five} sur ${r.team.reviews.all}` : null}
-              />
-              <Fact
-                label="Plannings signés"
-                value={r.team.plannings ? `${r.team.plannings.signed} sur ${r.team.plannings.sent}` : null}
-              />
-              <Fact
-                label="Note moyenne du QCM"
-                value={r.team.quiz ? `${r.team.quiz.replace(".", ",").replace(/,0$/, "")} / 20` : null}
-              />
-            </dl>
-          </Card>
+          <PhoneFold label="L'équipe" className="max-sm:mt-5">
+            <Card className="sm:mt-5">
+              <CardTitle>L&apos;équipe</CardTitle>
+              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {money && (
+                  <>
+                    <Fact
+                      label="Heures travaillées"
+                      value={r.payroll?.minutes ? `${whole(Math.round(r.payroll.minutes / 60))} h` : null}
+                    />
+                    <Fact
+                      label="Ventes HT par heure"
+                      value={r.payroll?.salesPerHour ? cents(r.payroll.salesPerHour) : null}
+                    />
+                  </>
+                )}
+                <Fact
+                  label="Avis 5 étoiles"
+                  value={r.team.reviews ? `${r.team.reviews.five} sur ${r.team.reviews.all}` : null}
+                />
+                <Fact
+                  label="Plannings signés"
+                  value={r.team.plannings ? `${r.team.plannings.signed} sur ${r.team.plannings.sent}` : null}
+                />
+                <Fact
+                  label="Note moyenne du QCM"
+                  value={r.team.quiz ? `${r.team.quiz.replace(".", ",").replace(/,0$/, "")} / 20` : null}
+                />
+              </dl>
+            </Card>
+          </PhoneFold>
         </>
       )}
-      <Sendings s={sendings} establishmentId={est.id} />
+      <PhoneFold label="Envoi automatique par e-mail" className="max-sm:mt-3">
+        <Sendings s={sendings} establishmentId={est.id} />
+      </PhoneFold>
       <Provenance source={r.source}>
         {r.payroll && "Masse salariale estimée d'après le planning, la pointeuse, les contrats et les charges connues."}
       </Provenance>

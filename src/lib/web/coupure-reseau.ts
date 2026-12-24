@@ -32,18 +32,20 @@ function garder<S>(etat: S): S {
  * `{ uneFois: true }` (création, envoi d'e-mail) : joint une clé d'envoi `CLE_ENVOI` que le serveur lit avec
  * `uneSeuleFois` (src/lib/web/une-seule-fois.ts). Même saisie renvoyée après une coupure, ou envoyée deux fois de suite
  * (double toucher sur un téléphone lent) : même clé, l'action ne s'exécute qu'une fois (audit du 23/12, chantier 5).
+ * `attente` : passé ce délai (ms), un envoi resté en suspens devient une coupure (voir `avecDelai`) ; toujours avec `uneFois`.
  */
 export const sansCoupure =
   <S extends { status: string; message: string | null }>(
     action: (s: S, f: FormData) => Promise<S>,
-    options?: { uneFois?: boolean },
+    options?: { uneFois?: boolean; attente?: (f: FormData) => number },
   ) =>
   async (s: S, f: FormData): Promise<S> => {
     const refus = formulaireRefuse(f);
     if (refus) return garder({ ...s, status: "error", message: refus });
     const cle = options?.uneFois ? cleEnvoi(f) : null;
     try {
-      const r = await action(s, f);
+      const envoi = action(s, f);
+      const r = await (options?.attente ? avecDelai(envoi, options.attente(f)) : envoi);
       if (cle) finEnvoi(cle, false);
       return r?.status === "error" ? garder(r) : r;
     } catch (e) {
@@ -136,3 +138,7 @@ export const sansCoupureErreur =
       throw e;
     }
   };
+
+/** Redirection demandée par une action serveur : l'envoi a réussi. */
+export const isRedirect = (e: unknown): boolean =>
+  !!e && typeof e === "object" && String((e as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT");

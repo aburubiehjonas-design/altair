@@ -238,7 +238,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
 
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
   const [s, a, p] = useActionState<ActionState, FormData>(
-    sansCoupure(supplier ? updateSupplierAction : createSupplierAction),
+    sansCoupure(supplier ? updateSupplierAction : createSupplierAction, { uneFois: true }),
     {
       status: "idle",
       message: null,

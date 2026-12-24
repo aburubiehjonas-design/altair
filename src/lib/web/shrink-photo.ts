@@ -30,6 +30,14 @@ export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?
 }
 
 /**
+ * Photo réduite à joindre à un envoi, avec la date de la photo choisie. Un `Blob` ajouté tel quel est daté de l'instant de
+ * l'envoi : la clé d'envoi changeait à chaque essai, et la même photo renvoyée après une coupure était enregistrée deux fois
+ * (appli HACCP, tour 8).
+ */
+export const photoFile = (blob: Blob, name: string, lastModified: number): File =>
+  new File([blob], name, { type: blob.type || "image/jpeg", lastModified });
+
+/**
  * HACCP-13 : réduit sur place la photo choisie dans un champ fichier (réception, listes de contrôle), pour que le
  * formulaire envoie ~300 Ko au lieu de 3 à 5 Mo. En cas d'échec, la photo d'origine reste dans le champ.
  */

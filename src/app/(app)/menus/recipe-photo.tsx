@@ -2,9 +2,10 @@
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
+import { PhotoButtons } from "@/components/purchasing/photo-buttons";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { setRecipePhotoAction } from "./photo-actions";
 
@@ -25,8 +26,7 @@ export function RecipePhoto({
 }) {
   const [s, action, pending] = useActionState(sansCoupure(setRecipePhotoAction), IDLE);
   const [busy, setBusy] = useState(false);
-  const send = async (file: File | undefined) => {
-    if (!file) return;
+  const send = async (file: File) => {
     setBusy(true);
     let blob: Blob = file;
     try {
@@ -55,34 +55,29 @@ export function RecipePhoto({
         </div>
       )}
       {canManage && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
-          <label className={small}>
-            <ImagePlus size={16} aria-hidden />{" "}
-            {busy ? "Réduction…" : pending ? "Envoi…" : photoUrl ? "Changer la photo" : "Ajouter une photo"}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              className="sr-only"
-              disabled={busy || pending}
-              onChange={(e) => void send(e.target.files?.[0])}
-            />
-          </label>
-          {photoUrl && (
-            <button
-              type="button"
-              className={small}
-              disabled={pending}
-              onClick={() => {
-                const fd = new FormData();
-                fd.set("id", recipeId);
-                fd.set("remove", "1");
-                startTransition(() => action(fd));
-              }}
-            >
-              <Trash2 size={16} aria-hidden /> Retirer
-            </button>
-          )}
+        <div className="mt-3 print:hidden">
+          <PhotoButtons
+            onFile={(f) => void send(f)}
+            busy={busy ? "Réduction…" : pending ? "Envoi…" : null}
+            message={s.message}
+            choose={photoUrl ? "Changer la photo" : "Ajouter une photo"}
+          >
+            {photoUrl && (
+              <button
+                type="button"
+                className={small}
+                disabled={pending}
+                onClick={() => {
+                  const fd = new FormData();
+                  fd.set("id", recipeId);
+                  fd.set("remove", "1");
+                  startTransition(() => action(fd));
+                }}
+              >
+                <Trash2 size={16} aria-hidden /> Retirer
+              </button>
+            )}
+          </PhotoButtons>
         </div>
       )}
       <div aria-live="polite" className="mt-2 empty:hidden">
