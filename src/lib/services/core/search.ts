@@ -6,7 +6,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
-import { contient, contientCode } from "@/lib/db/contient";
+import { contientCode, contientMots } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -110,7 +110,7 @@ export async function globalSearch(
       dbx
         .select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt })
         .from(s)
-        .where(and(eq(s.organizationId, org), or(contient(s.name, like), contient(s.contactName, like))))
+        .where(and(eq(s.organizationId, org), contientMots([s.name, s.contactName], q)))
         .orderBy(sql`${s.archivedAt} is not null`, asc(s.name))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
@@ -142,7 +142,7 @@ export async function globalSearch(
           and(
             eq(p.organizationId, org),
             isNull(p.archivedAt),
-            code ? or(contient(p.name, like), eq(p.barcode, code)) : contient(p.name, like),
+            code ? or(contientMots([p.name], q), eq(p.barcode, code)) : contientMots([p.name], q),
           ),
         )
         .orderBy(asc(p.name))
@@ -166,7 +166,7 @@ export async function globalSearch(
       dbx
         .select({ id: r.id, name: r.name, course: r.course })
         .from(r)
-        .where(and(eq(r.organizationId, org), isNull(r.archivedAt), contient(r.name, like)))
+        .where(and(eq(r.organizationId, org), isNull(r.archivedAt), contientMots([r.name], q)))
         .orderBy(asc(r.name))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
@@ -184,7 +184,7 @@ export async function globalSearch(
       dbx
         .select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status })
         .from(r)
-        .where(and(eq(r.organizationId, org), estIn(r.establishmentId), contient(r.name, like)))
+        .where(and(eq(r.organizationId, org), estIn(r.establishmentId), contientMots([r.name], q)))
         .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
@@ -210,12 +210,7 @@ export async function globalSearch(
           and(
             eq(d.organizationId, org),
             estIn(d.establishmentId),
-            or(
-              contient(d.number, like),
-              contient(d.title, like),
-              contient(d.clientName, like),
-              contient(d.clientCompany, like),
-            ),
+            contientMots([d.number, d.title, d.clientName, d.clientCompany], q),
           ),
         )
         .orderBy(desc(d.issuedOn))
@@ -240,7 +235,7 @@ export async function globalSearch(
           and(
             eq(l.organizationId, org),
             estIn(l.establishmentId),
-            or(contient(l.title, like), contient(l.contactName, like), contient(l.company, like)),
+            contientMots([l.title, l.contactName, l.company], q),
           ),
         )
         .orderBy(desc(l.createdAt))
@@ -260,9 +255,18 @@ export async function globalSearch(
 
   if (can("documents.view")) {
     const b = schema.businessDocuments;
+    // Un document trouvé seulement par son contenu le dit, et passe après ceux trouvés par leur fiche.
+    const fiche = contientMots([b.title, b.party, b.reference, b.fileName], q);
     tasks.push(
       dbx
-        .select({ id: b.id, est: b.establishmentId, title: b.title, party: b.party, expiresOn: b.expiresOn })
+        .select({
+          id: b.id,
+          est: b.establishmentId,
+          title: b.title,
+          party: b.party,
+          expiresOn: b.expiresOn,
+          parFiche: sql<boolean>`coalesce(${fiche}, false)`,
+        })
         .from(b)
         .where(
           and(
@@ -270,16 +274,10 @@ export async function globalSearch(
             estIn(b.establishmentId),
             isNull(b.archivedAt),
             inArray(b.sensitivity, readableLevels(ctx)),
-            or(
-              contient(b.title, like),
-              contient(b.party, like),
-              contient(b.reference, like),
-              contient(b.fileName, like),
-              q.length >= 3 ? contentMatches(q.trim().split(/\s+/)) : undefined,
-            ),
+            or(fiche, q.length >= 3 ? contentMatches(q.trim().split(/\s+/)) : undefined),
           ),
         )
-        .orderBy(asc(b.title))
+        .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
           key: "documents",
@@ -287,7 +285,13 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: x.id,
             title: x.title,
-            detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "),
+            detail: [
+              x.party,
+              x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : "",
+              x.parFiche ? "" : "trouvé dans le texte du document",
+            ]
+              .filter(Boolean)
+              .join(" · "),
             href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
           })),
         })),
@@ -338,7 +342,7 @@ export async function globalSearch(
             eq(P.organizationId, org),
             estIn(P.establishmentId),
             isNull(P.cancelledAt),
-            or(contient(P.invoiceNumber, like), contient(S.name, like)),
+            contientMots([P.invoiceNumber, S.name], q),
           ),
         )
         .orderBy(desc(P.invoiceDate))
@@ -381,8 +385,7 @@ export async function globalSearch(
             estIn(E.establishmentId),
             isNull(E.archivedAt),
             or(
-              contient(E.name, like),
-              contient(E.location, like),
+              contientMots([E.name, E.location], q),
               ...(kindLike.length ? [inArray(E.kind, kindLike as (typeof E.kind._.data)[])] : []),
             ),
           ),

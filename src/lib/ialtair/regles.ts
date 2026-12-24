@@ -107,3 +107,18 @@ export function priceToGroupMargin(input: {
 }
 
 export const jourDate = (iso: string) => `${nomJour(iso)} ${iso.split("-").reverse().join("/")}`;
+
+/** Heures de chaque moment, en minutes depuis minuit : écrites dans la réponse. */
+export const MOMENTS = {
+  matin: { de: 6 * 60, a: 11 * 60, dit: "entre 6 h et 11 h" },
+  midi: { de: 12 * 60, a: 15 * 60, dit: "entre 12 h et 15 h" },
+  "après-midi": { de: 14 * 60, a: 18 * 60, dit: "entre 14 h et 18 h" },
+  soir: { de: 19 * 60, a: 23 * 60, dit: "entre 19 h et 23 h" },
+} as const;
+const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+/** L'horaire couvre au moins une heure du moment. Un service fini après minuit compte pour le soir où il commence. */
+export function travailleAu(moment: keyof typeof MOMENTS, debut: string, fin: string): boolean {
+  const d = minutes(debut),
+    f = minutes(fin) <= d ? minutes(fin) + 24 * 60 : minutes(fin);
+  return Math.min(f, MOMENTS[moment].a) - Math.max(d, MOMENTS[moment].de) >= 60;
+}

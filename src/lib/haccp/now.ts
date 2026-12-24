@@ -21,6 +21,8 @@ export type NowTask = {
   href: string;
   /** Poste de nettoyage : validable en un geste depuis l'écran. */
   cleaningTaskId?: string;
+  /** Contrôles que la tâche représente quand il y en a plusieurs : un par équipement d'une tournée, un par livraison. */
+  count?: number;
   why: WhyText;
 };
 
@@ -160,6 +162,7 @@ export function buildNowList(i: NowInput): NowTask[] {
       dueBy: t,
       state: taskState(t, i.nowHHMM),
       href: `/haccp/releves${i.query}`,
+      count: list.length,
       why: whyFor(
         "releve",
         list.map((e) => e.kind),
@@ -206,6 +209,7 @@ export function buildNowList(i: NowInput): NowTask[] {
       dueBy: null,
       state: "maintenant",
       href: `/haccp/receptions/nouvelle${i.query}`,
+      count: left,
       why: whyFor("reception"),
     });
   }
@@ -217,6 +221,9 @@ export function buildNowList(i: NowInput): NowTask[] {
       a.title.localeCompare(b.title, "fr"),
   );
 }
+
+/** Contrôles que ces tâches représentent, dans la même unité que ceux déjà faits (chaque relevé compte). */
+export const controlsIn = (tasks: readonly NowTask[]): number => tasks.reduce((n, t) => n + (t.count ?? 1), 0);
 
 /** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */
 export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMinutes: number | null): NowTask[] {

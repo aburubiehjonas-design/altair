@@ -28,6 +28,14 @@ export const sansAccent = (v: string): string =>
 export const trouve = (texte: string | null | undefined, tape: string): boolean =>
   sansAccent(texte ?? "").includes(sansAccent(tape.trim()));
 
+/** Mots tapés, sans doublon, huit au plus. */
+export const motsCherches = (tape: string): string[] =>
+  [...new Set(tape.trim().split(/\s+/).filter(Boolean))].slice(0, 8);
+
+/** Chaque mot tapé est dans `texte`, dans n'importe quel ordre (« essai mael » trouve « Maël Essai »). */
+export const trouveMots = (texte: string | null | undefined, tape: string): boolean =>
+  motsCherches(tape).every((m) => trouve(texte, m));
+
 /** Morceau de nom de fichier : lettres simples, chiffres et tirets (« Łukasz Lefèvre » → « lukasz-lefevre »), `repli` si rien ne reste. */
 export const nomFichier = (v: string, repli = "salarie"): string =>
   sansAccent(v)
