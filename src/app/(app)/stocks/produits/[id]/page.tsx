@@ -117,6 +117,14 @@ export default async function ProductPage({
           </Alert>
         </div>
       )}
+      {sp.contenance === "partage" && (
+        <div className="mb-4">
+          <Alert
+            tone="danger"
+            title="Ce produit est dans une commande en cours d'un autre établissement : demandez à un responsable de tous les établissements."
+          />
+        </div>
+      )}
       {sp.contenance === "erreur" && (
         <div className="mb-4">
           <Alert tone="danger" title="Conversion impossible : indiquez d'abord la contenance (ex. 1 fût = 30 L)." />

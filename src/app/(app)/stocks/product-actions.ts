@@ -9,6 +9,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { D, FinancialInputError, Money, formatEUR } from "@/lib/finance";
 import { unitCount } from "@/lib/format/quantite";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import {
   ProductError,
@@ -225,7 +226,7 @@ export async function convertContentUnitAction(f: FormData): Promise<void> {
     await convertItemToContentUnit(s.ctx, id);
   } catch (e) {
     if (!(e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)) throw e;
-    done = "erreur";
+    done = e instanceof SharedSettingError ? "partage" : "erreur";
   }
   revalidatePath("/stocks", "layout");
   revalidatePath("/achats", "layout");

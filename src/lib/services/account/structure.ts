@@ -5,7 +5,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { apeField, isValidIdcc, isValidSiren, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { toDecimal } from "@/lib/finance";
@@ -198,6 +198,7 @@ export async function updateCompany(
   const C = schema.companies;
   if (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(companyId))
     throw new NotFoundError("Société introuvable.");
+  await requireWholeCompany(ctx, companyId, dbx);
   return dbx.transaction(async (tx) => {
     const [prev] = await tx
       .select()

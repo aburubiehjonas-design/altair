@@ -1,8 +1,9 @@
 /** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { pluriel } from "@/lib/format/pluriel";
 import { weekOf } from "@/lib/reports/period";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -540,6 +541,8 @@ export const equipeJour: Reponseur = async (d) => {
 };
 
 export const absences: Reponseur = async (d) => {
+  const personne = await absencesDe(d);
+  if (personne) return personne;
   const p = periodeDe(d, "absences");
   const mois = p.entiere.from.slice(0, 7);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await absencesOfPeriod(d.ctx, s.id, p.entiere) })));
@@ -762,9 +765,26 @@ export const avis: Reponseur = async (d) => {
     : sens
       ? `${pluriel(nombre, sens === "mauvais" ? "mauvais avis" : "bon avis", sens === "mauvais" ? "mauvais avis" : "bons avis")} (${sens === "mauvais" ? "1 ou 2 étoiles" : "4 ou 5 étoiles"}) sur ${s.count} reçus. `
       : "";
+  // « Combien d'avis cette semaine » : ceux de la période, avant la note générale.
+  const V = schema.reviews;
+  const [recus] = d.periode
+    ? await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(V)
+        .where(
+          and(
+            eq(V.organizationId, d.ctx.organizationId),
+            inArray(V.establishmentId, d.ids),
+            between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to),
+          ),
+        )
+    : [];
+  const surPeriode = recus
+    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit}). Depuis le début : `
+    : "";
   return blocChiffres("avis", d, null, {
     texte: s.count
-      ? `${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
+      ? `${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [

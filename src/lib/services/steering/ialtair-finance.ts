@@ -17,12 +17,20 @@ import {
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
-import { JOURS_FR, lirePeriode, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import {
+  JOURS_FR,
+  lirePeriode,
+  nbJours,
+  nomJour,
+  periodeTexte,
+  rangJour,
+  type PeriodeLue,
+} from "@/lib/ialtair/periode";
 import { chezQui, fournisseursDemandes } from "@/lib/ialtair/filtres";
 import { canalDemande, paiementDemande } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
-import { avertissements, chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
+import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -153,6 +161,13 @@ export const ca: Reponseur = async (d) => {
   const meilleur = [...v.parJour].sort((a, b) => b[1].compare(a[1]))[0];
   if (v.parJour.size >= 5 && meilleur)
     points.push(`Meilleure journée : ${nomJour(meilleur[0])} ${frDate(meilleur[0])}, ${formatEUR(meilleur[1])} HT.`);
+  // « Le CA moyen par jour » : la moyenne est la réponse, le total vient après.
+  const moyenne =
+    /moyen/.test(d.texte) && /jour/.test(d.texte) && v.parJour.size > 1
+      ? Money.sum([...v.parJour.values()])
+          .div(v.parJour.size)
+          .round()
+      : null;
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],
     avant: avant[k],
@@ -163,7 +178,7 @@ export const ca: Reponseur = async (d) => {
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
+      : `${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : ""}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -232,6 +247,41 @@ export const couverts: Reponseur = async (d) => {
 
 const metriques = (d: Demande, period: Period) => getSalesMetrics(d.ctx, d.ids, period);
 
+/** « Quel est mon meilleur mois ? » : chaque mois de l'année demandée, le mois en cours à part car il n'est pas fini. */
+async function ventesParMois(d: Demande): Promise<Bloc> {
+  const annee = d.periode && d.periode.nature === "annee" ? d.periode : lirePeriode("cette annee", d.today)!;
+  const v = await ventes(d, annee.period);
+  const par = new Map<string, Money[]>();
+  for (const [j, m] of v.parJour) par.set(j.slice(0, 7), [...(par.get(j.slice(0, 7)) ?? []), m]);
+  const enCours = d.today.slice(0, 7);
+  const mois = [...par].map(([m, xs]) => ({ m, total: Money.sum(xs) })).sort((a, b) => a.m.localeCompare(b.m));
+  const nom = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
+  const finis = mois.filter((x) => x.m !== enCours).sort((a, b) => b.total.compare(a.total));
+  const premier = finis[0],
+    dernier = finis.at(-1);
+  return blocChiffres("ventes_detail", d, annee, {
+    titre: "Ventes par mois",
+    texte:
+      premier && dernier && finis.length > 1
+        ? `Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        : "Il n'y a pas assez de mois terminés pour les comparer.",
+    chiffres: [],
+    certitude: finis.length > 1 ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(mois.length
+      ? {
+          tableau: {
+            colonnes: ["Mois", "CA HT"],
+            nombres: [1],
+            lignes: mois.map((x) => [`${nom(x.m)}${x.m === enCours ? " (en cours)" : ""}`, formatEUR(x.total)]),
+          },
+        }
+      : {}),
+    aSavoir: par.has(enCours) ? ["Le mois en cours n'est pas fini : il n'est pas classé."] : [],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", annee)],
+  });
+}
+
 export const ventesDetail: Reponseur = async (d) => {
   // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
   const parJour = /jours?/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
@@ -263,6 +313,7 @@ export const ventesDetail: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
     });
   }
+  if (/(?<= |^)(?:quel|meilleur|pire|par|chaque) mois(?= |$)/.test(d.texte)) return ventesParMois(d);
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
@@ -606,18 +657,37 @@ export const resultat: Reponseur = async (d) => {
   });
 };
 
+/** Charge nommée, libellé de sa catégorie, nom à écrire. */
+const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
+  [/(?<= |^)loyers?(?= |$)/, /loyer/, "loyer"],
+  [/(?<= |^)(?:electricite|gaz|energie|edf|engie)(?= |$)/, /energie/, "énergie"],
+  [/(?<= |^)assurances?(?= |$)/, /assurance/, "assurance"],
+  [/(?<= |^)(?:telephone|internet|telecom)(?= |$)/, /telecom|telephon|internet/, "téléphone"],
+  [/(?<= |^)(?:publicite|pub|marketing)(?= |$)/, /marketing|publicite/, "publicité"],
+  [/(?<= |^)(?:entretien|reparations?|maintenance)(?= |$)/, /entretien|maintenance|reparation/, "entretien"],
+];
+
 export const charges: Reponseur = async (d) => {
   const p = periodeDe(d, "charges");
   const { r, avant, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   const rows = [...r.chargesByCategory].sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
   const total = r.chargesHt.value === null ? null : Money.of(r.chargesHt.value);
+  // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
+  const dite = CHARGES_DITES.find(([mot]) => mot.test(d.texte));
+  const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
+  const avantLigne = ligne && avantPar.get(ligne.category);
+  const seule = !dite
+    ? ""
+    : ligne
+      ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} la période d'avant` : ""}. `
+      : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   return blocChiffres("charges", d, p, {
     texte: rows.length
-      ? `${valeur(r.chargesHt)} de charges. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      ? `${seule}${seule ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length ? [k("chargesHt", true)] : [],
-    certitude: rows.length ? (douteux(r) ? "partielle" : "sure") : "absente",
+    certitude: rows.length ? (douteux(r) || (dite && !ligne) ? "partielle" : "sure") : "absente",
     ...(rows.length
       ? {
           tableau: {
@@ -892,9 +962,14 @@ export const seuil: Reponseur = async (d) => {
   const p = periodeDe(d, "seuil");
   const { breakEven: s, result } = await profitability(d.ctx, d.ids, p.period, {});
   const connu = !absent(s.breakEvenRevenue);
+  // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
+  const parJour =
+    connu && /par jour|chaque jour|quotidien/.test(d.texte)
+      ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
+      : null;
   return blocChiffres("seuil", d, p, {
     texte: connu
-      ? `Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
+      ? `${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
       : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
     points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
     chiffres: connu

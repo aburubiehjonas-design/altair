@@ -10,6 +10,7 @@ import {
   saveEmployerSignatureAction,
   saveEmployerStampAction,
 } from "@/app/(app)/equipe/employeur/actions";
+import { SharedCompanyNote } from "./shared-company-note";
 import { StampInput } from "./stamp-input";
 
 const small =
@@ -22,11 +23,25 @@ const small =
 export function EmployerSignatory({
   establishmentId,
   info,
+  locked = false,
 }: {
   establishmentId: string;
   info: Awaited<ReturnType<typeof employerSignatureInfo>>;
+  /** Lecture seule : la personne ne gère pas tous les établissements de la société (C13-022). */
+  locked?: boolean;
 }) {
   const who = info.representativeName ?? info.signerName;
+  if (locked)
+    return (
+      <div className="space-y-3" data-employer-signatory="lecture">
+        <p className="text-sm font-semibold text-fg">{who ?? "Représentant non renseigné"}</p>
+        <p className="text-sm text-muted">
+          Signature {info.dataUrl ? "enregistrée" : "non enregistrée"} · tampon{" "}
+          {info.stampDataUrl ? "enregistré" : "non enregistré"}
+        </p>
+        <SharedCompanyNote />
+      </div>
+    );
   return (
     <div className="space-y-5" data-employer-signatory>
       <div>

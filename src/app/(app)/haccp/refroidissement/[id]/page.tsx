@@ -61,7 +61,7 @@ export default async function CoolingDetailPage({
           </Link>
         }
       />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="min-w-0">
           <CardTitle hint="mesures réelles, heures du serveur">Courbe de refroidissement</CardTitle>
           <CoolingChart

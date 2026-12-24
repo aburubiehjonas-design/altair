@@ -49,10 +49,11 @@ export async function requireEstablishment(ctx: AccessContext, establishmentId: 
 
 /** Réglage partagé par tous les établissements du compte, demandé par une personne qui n'en voit qu'une partie. */
 export class SharedSettingError extends PermissionDeniedError {
-  constructor() {
+  constructor(
+    message = "Ce réglage sert à tous vos établissements : seul un responsable de tous les établissements peut le changer.",
+  ) {
     super("establishment");
-    this.message =
-      "Ce réglage sert à tous vos établissements : seul un responsable de tous les établissements peut le changer.";
+    this.message = message;
     this.name = "SharedSettingError";
   }
 }
@@ -73,6 +74,25 @@ export async function coversAllEstablishments(ctx: AccessContext, dbx: DB = defa
  */
 export async function requireAllEstablishments(ctx: AccessContext, dbx: DB = defaultDb): Promise<void> {
   if (!(await coversAllEstablishments(ctx, dbx))) throw new SharedSettingError();
+}
+
+/** La personne voit-elle tous les établissements de cette société ? */
+export async function coversCompany(ctx: AccessContext, companyId: string, dbx: DB = defaultDb): Promise<boolean> {
+  if (ctx.establishmentIds === null) return true;
+  const E = schema.establishments;
+  const rows = await dbx
+    .select({ id: E.id })
+    .from(E)
+    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.companyId, companyId)));
+  return rows.every((e) => ctx.establishmentIds!.includes(e.id));
+}
+
+/** À appeler avant de changer la fiche d'une société : elle vaut pour tous ses établissements (C13-022). */
+export async function requireWholeCompany(ctx: AccessContext, companyId: string, dbx: DB = defaultDb): Promise<void> {
+  if (!(await coversCompany(ctx, companyId, dbx)))
+    throw new SharedSettingError(
+      "Ces informations servent à tous les établissements de la société : seul un responsable de tous ces établissements peut les changer.",
+    );
 }
 
 /** « all » = tous les établissements accessibles (mode groupe). */

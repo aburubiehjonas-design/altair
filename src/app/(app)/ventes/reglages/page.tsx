@@ -28,7 +28,7 @@ export const metadata: Metadata = { title: "Réglages des ventes" };
 const input =
   "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted";
 const small =
-  "inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "inline-flex h-8 shrink-0 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function SalesSettingsPage({
   searchParams,
@@ -104,7 +104,7 @@ export default async function SalesSettingsPage({
                         action={saveFamilyAction}
                         hidden={{ id: f.id, sortOrder: String(f.sortOrder) }}
                         submit="Renommer"
-                        className="flex flex-1 items-end gap-2 space-y-0"
+                        className="flex flex-1 basis-48 items-end gap-2 space-y-0"
                         buttonClass={small}
                       >
                         <label className="sr-only" htmlFor={`fam-${f.id}`}>
