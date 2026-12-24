@@ -114,10 +114,22 @@ const METIERS = new Set(
     " ",
   ),
 );
+/** « Chez le boucher » : le métier, pour retrouver « Boucherie Martin ». */
+const ENSEIGNES: Readonly<Record<string, string>> = {
+  boucher: "boucherie",
+  poissonnier: "poissonnerie",
+  boulanger: "boulangerie",
+  fromager: "fromagerie",
+  cremier: "cremerie",
+  caviste: "cave",
+  brasseur: "brasserie",
+  epicier: "epicerie",
+};
 /** Fournisseurs nommés dans la question ; après « chez », un mot courant suffit (« chez la boucherie »). */
 export function fournisseursDemandes(texte: string, noms: readonly string[]): string[] {
   const mots = new Set(texte.split(" "));
   const apres = new Set(/(?<= |^)chez (?:le |la |les |l )?(.+)$/.exec(texte)?.[1]?.split(" ").slice(0, 3) ?? []);
+  for (const w of mots) if (Object.hasOwn(ENSEIGNES, w)) apres.add(ENSEIGNES[w]!);
   return noms.filter((n) => {
     const nom = normaliser(n);
     if (nom.length >= 3 && ` ${texte} `.includes(` ${nom} `)) return true;
