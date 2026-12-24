@@ -269,6 +269,11 @@ export default async function MyPlanningApp({
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-0.5 md:space-y-1 md:self-stretch">
+                    {w.holidays[d] && (
+                      <p className="text-xs font-medium text-accent" data-holiday>
+                        Férié : {w.holidays[d]}
+                      </p>
+                    )}
                     {w.notes[d] && (
                       <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">
                         <Pin aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {w.notes[d]}

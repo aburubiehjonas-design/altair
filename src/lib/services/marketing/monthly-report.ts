@@ -242,8 +242,8 @@ export async function runMonthlyMarketingReports(
   let sent = 0,
     skipped = 0;
   for (const d of due) {
-    const claim = async () =>
-      dbx
+    const claim = async (tx: DB) =>
+      tx
         .update(RS)
         .set({ monthlyReportLast: month })
         .where(
@@ -254,7 +254,7 @@ export async function runMonthlyMarketingReports(
         )
         .returning({ id: RS.establishmentId });
     if (d.isDemo) {
-      await claim();
+      await claim(dbx);
       skipped++;
       continue;
     }
@@ -271,23 +271,28 @@ export async function runMonthlyMarketingReports(
         ? `${appUrl}/marketing-aujourdhui/rapport?${new URLSearchParams({ e: d.establishmentId, mois: month })}`
         : null;
       const mail = reportMailText(report, link, cfg.senderName);
-      const claimed = await claim();
-      if (!claimed.length) continue;
-      const text = await textForMember(dbx, d.organizationId, { to: user.email, text: mail.text, appUrl });
-      const ok = await enqueueMail(
-        dbx,
-        d.organizationId,
-        { kind: "rapport_marketing", to: user.email, ...mail, text },
-        cfg,
-      );
-      await writeAudit(dbx, {
-        organizationId: d.organizationId,
-        userId: null,
-        action: "marketing.monthly_report_sent",
-        entityType: "establishment",
-        entityId: d.establishmentId,
-        after: { month, to: d.by, queued: ok },
+      // Mois réservé et e-mail mis en file ensemble (C12-027) : une coupure entre les deux perdait le rapport du mois.
+      const ok = await dbx.transaction(async (tx) => {
+        const claimed = await claim(tx);
+        if (!claimed.length) return null;
+        const text = await textForMember(tx, d.organizationId, { to: user.email, text: mail.text, appUrl });
+        const ok = await enqueueMail(
+          tx,
+          d.organizationId,
+          { kind: "rapport_marketing", to: user.email, ...mail, text },
+          cfg,
+        );
+        await writeAudit(tx, {
+          organizationId: d.organizationId,
+          userId: null,
+          action: "marketing.monthly_report_sent",
+          entityType: "establishment",
+          entityId: d.establishmentId,
+          after: { month, to: d.by, queued: ok },
+        });
+        return ok;
       });
+      if (ok === null) continue;
       if (ok) sent++;
       else skipped++;
     } catch (e) {

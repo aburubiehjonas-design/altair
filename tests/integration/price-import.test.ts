@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, getProduct } from "@/lib/services/purchasing/products";
+import { createProduct, getProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   applyPriceList,
@@ -264,5 +264,17 @@ describe("Import de mercuriale", () => {
       await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, lait))
     ).filter((o) => o.supplierId === sup && !o.archivedAt);
     expect(laitOffers.map((o) => [o.supplierRef, o.priceHt])).toEqual([["L02", "1.150000"]]);
+  });
+
+  it("un produit archivé du même nom est réactivé, l'import n'échoue plus (C12-024)", async () => {
+    const { id } = await createProduct(A.ctx, { name: "Yuzu fictif", unit: "kg", category: "food" });
+    await setProductArchived(A.ctx, id, true);
+    const r = await createItemsFromPriceList(A.ctx, sup, [
+      { name: "YUZU fictif", unit: "kg", priceHt: "18.5", ref: "Y1" },
+      { name: "Kumquat fictif", unit: "kg", priceHt: "9", ref: "K1" },
+    ]);
+    expect(r).toMatchObject({ created: 1, restored: 1 });
+    expect(r.lines[0]!.itemId).toBe(id);
+    expect((await getProduct(A.ctx, id))!.item.archivedAt).toBeNull();
   });
 });

@@ -21,6 +21,8 @@ Les papiers du restaurant, un dossier prêt par contrôle, l'affichage obligatoi
 - Les bulletins de paie ne partent qu'après accord à l'écran.
 - Les listes de papiers sont des listes de travail à faire valider par un professionnel (K-781).
 - Contrôles de sécurité : sans date d'expiration, un rapport de plus d'un an passe « à vérifier » ; rappels à l'accueil et dans la cloche par `administratif-securite.ts` (v0.943, ADR-406).
+- Contrôles, pièces « Registre de sécurité » et « DUERP » : « à vérifier » tant qu'un contrôle est à refaire ou à reprendre, ou que le DUERP a changé depuis sa dernière version (v0.1075).
+- Réparation annulée : la panne qu'elle avait close est rouverte, sauf si une autre intervention compte encore (`reopenIfRepairedBy`, v0.1075).
 - Pannes, devis et entretiens en retard : rappels à l'accueil et dans la cloche par `administratif-entretien.ts` (tour 5 du chantier 06).
 - Annuaire : seuls les prestataires sont stockés ; fournisseurs et dératisation lus dans leur module.
 - Fiche de poste : rattachée à l'intitulé du contrat, une signature ne vaut que pour la version signée (K-801).

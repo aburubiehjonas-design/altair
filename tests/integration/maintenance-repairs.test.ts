@@ -368,6 +368,38 @@ describe("audit 360°, chantier 06, tour 3", () => {
     expect(row).toMatchObject({ status: "resolu", resolution: "Lampe changée", resolvedBy: chef.userId });
   });
 
+  it("réparation annulée : la panne est rouverte et signalée, sauf si une autre intervention compte encore", async () => {
+    const report = async (title: string) =>
+      (await reportIssue(cook, { equipmentId: hood, title, severity: "bloquant" }, null)).id;
+    const status = async (id: string) =>
+      (await db.select().from(schema.maintenanceIssues).where(eq(schema.maintenanceIssues.id, id)))[0]!;
+    const fix = (issueId: string, over = {}) =>
+      visit({ issueId, kind: "curative", description: "Moteur changé", resolveIssue: true, ...over });
+    const base = (await bell(cook.userId, "panne_rouverte")).length;
+    const issue = await report("Moteur arrêté");
+    const wrong = await fix(issue);
+    expect((await status(issue)).status).toBe("resolu");
+    expect(await cancelIntervention(chef, wrong.id, "mauvaise panne")).toEqual({ reopened: true });
+    expect(await status(issue)).toMatchObject({ status: "en_cours", resolution: null, resolvedAt: null });
+    const told = await bell(cook.userId, "panne_rouverte");
+    expect(told).toHaveLength(base + 1);
+    expect(told.some((n) => n.body?.includes("mauvaise panne"))).toBe(true);
+    // Doublon : l'autre intervention sur la même panne compte toujours.
+    const twice = await report("Moteur bruyant");
+    const first = await fix(twice);
+    await fix(twice, { costHt: "80" });
+    expect(await cancelIntervention(chef, first.id, "doublon")).toEqual({ reopened: false });
+    expect((await status(twice)).status).toBe("resolu");
+    // Réparée depuis le suivi, pas par l'intervention : elle reste réparée.
+    const manual = await report("Filtre bouché");
+    const seen = await fix(manual, { resolveIssue: false });
+    await setIssueStatus(chef, { id: manual, status: "resolu", resolution: "Filtre lavé" });
+    expect(await cancelIntervention(chef, seen.id, "erreur")).toEqual({ reopened: false });
+    expect((await status(manual)).status).toBe("resolu");
+    await setIssueStatus(chef, { id: manual, status: "ouvert" });
+    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 2);
+  });
+
   it("prochain entretien : le plus proche, honoré une fois fait ; une intervention annulée ne compte plus", async () => {
     expect((await due()).nextDue).toBeNull();
     await visit({ performedOn: "2026-06-01", nextDueOn: "2026-12-05", costHt: "1800" });

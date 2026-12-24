@@ -5,6 +5,7 @@
  */
 import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PIECES } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
@@ -195,9 +196,10 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
       ),
     );
+  const suite = chacun("rappels de sécurité");
   let sent = 0;
   for (const e of ests) {
-    try {
+    await suite.essayer(`établissement ${e.id}`, async () => {
       const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
       const [recent] = await dbx
         .select({ id: D.id })
@@ -211,7 +213,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           ),
         )
         .limit(1);
-      if (recent) continue;
+      if (recent) return;
       const list = await remindersOf(
         e.org,
         e.id,
@@ -219,9 +221,9 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         { rh: viewOf(e).packs.includes("rh"), readable: (d) => d.sensitivity !== "restreint" },
         dbx,
       );
-      if (!list.length) continue;
+      if (!list.length) return;
       const who = await membersWith(dbx, e.org, "documents.manage", e.id);
-      if (!who.length) continue;
+      if (!who.length) return;
       const shown = list.slice(0, 4).map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
       await dispatchNotification(dbx, e.org, who, {
         category: "securite_restaurant",
@@ -231,10 +233,8 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
       });
       sent++;
-    } catch (err) {
-      // Un restaurant en erreur ne prive pas les autres de leur rappel.
-      console.error("[rappels de sécurité]", e.id, err);
-    }
+    });
   }
+  suite.conclure();
   return sent;
 }
