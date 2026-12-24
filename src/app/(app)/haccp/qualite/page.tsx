@@ -140,7 +140,7 @@ export default async function QualitePage({
                     <legend className="mb-1.5 text-meta font-medium text-fg">
                       Température de service conforme&nbsp;?
                     </legend>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <label className={radio}>
                         <input type="radio" name="temperatureOk" value="oui" /> Oui
                       </label>

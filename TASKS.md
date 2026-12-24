@@ -179,6 +179,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lot 23 (v0.1356) : au téléphone, les résultats d'une recherche ne sont plus sous le clavier (35 champs essayés) ; une commande dit quand aucun produit ne correspond.
 - [x] Audit 360°, chantier 11, lot 22 (v0.1328) : l'onglet, le filtre ou le restaurant choisi est annoncé aux lecteurs d'écran (482 choix essayés, 81 muets avant, 0 après).
 - [x] Audit 360°, chantier 11, lot 21 (v0.1294) : changer de restaurant garde la période, l'onglet et le filtre (429 filtres essayés sur 543 pages).
 - [x] Audit 360°, chantier 11, lot 19 (v0.1260) : au téléphone, la réponse d'un formulaire n'est plus cachée sous la barre du bas (329 formulaires envoyés, 11 réponses cachées avant, 0 après).
