@@ -11,8 +11,8 @@ import { PennylaneError, pennylaneGet, pennylaneWrite, safeFileUrl, type Fetcher
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connection } from "@/lib/services/finance/pennylane";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * FEC et grand livre = toute la comptabilité de l'établissement : droit « Documents restreints (banque, impôts) »
  * (direction et comptable), pas le simple « voir la finance » (audit sécurité N-09, v0.593).
@@ -68,7 +68,7 @@ export async function listLedgerEntries(
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
 ): Promise<{ entries: LedgerEntry[]; next: string | null } | null> {
-  if (!ISO.test(opts.from) || !ISO.test(opts.to)) throw new PennylaneError("Période invalide.", 422);
+  if (!isCalendarDay(opts.from) || !isCalendarDay(opts.to)) throw new PennylaneError("Période invalide.", 422);
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
   const filter: { field: string; operator: string; value: string }[] = [
@@ -89,7 +89,7 @@ export async function listLedgerEntries(
     entries: items
       .map((o) => ({
         id: str(o.id) ?? "",
-        date: typeof o.date === "string" && ISO.test(o.date) ? o.date : null,
+        date: typeof o.date === "string" && isCalendarDay(o.date) ? o.date : null,
         label: (str(o.label) ?? "").slice(0, 200),
         pieceNumber: str(o.piece_number),
         journalId: str((o.journal as Record<string, unknown> | null)?.id),
@@ -147,7 +147,7 @@ export async function requestExport(
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
 ): Promise<string> {
-  if (!ISO.test(from) || !ISO.test(to) || to < from) throw new PennylaneError("Période invalide.", 422);
+  if (!isCalendarDay(from) || !isCalendarDay(to) || to < from) throw new PennylaneError("Période invalide.", 422);
   // Toute la comptabilité d'un coup : réservé à qui voit les documents restreints (audit sécurité N-09).
   assertPermission(ctx, EXPORT_PERMISSION);
   const token = await tokenFor(ctx, establishmentId, dbx);

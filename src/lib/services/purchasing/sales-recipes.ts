@@ -35,11 +35,12 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
 import { matchSoldProductsByName, type NameMatch } from "@/lib/finance/sales-name-match";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class SalesRecipeError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isoDate = (v: string) => isCalendarDay(v);
 
 function assertOrgWide(ctx: AccessContext) {
   assertPermission(ctx, "recipes.manage");
@@ -403,7 +404,7 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pa
 export function parseMappingScope(v: string | null | undefined): MappingScope {
   if (!v || v === "toujours") return "toujours";
   if (v === "aujourdhui") return { from: parisToday() };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+  if (isCalendarDay(v)) {
     if (v > parisToday()) throw new SalesRecipeError("La date d'effet ne peut pas être dans le futur.");
     return { from: v };
   }

@@ -1419,3 +1419,6 @@
 
 ## Finance, audit 360° chantier 19, lot C (v0.944, 24/12/2026)
 - [x] Achats manquants : même période de comparaison dans Budget et Mon argent ; Ventes et Serveurs à 320 px
+
+## Finance, audit 360° chantier 19, tour 4 (v0.970, 24/12/2026)
+- [x] Abonnements, simulations, historique, serveurs et prévisions : calculs corrigés et testés (C19-030 à C19-039)
