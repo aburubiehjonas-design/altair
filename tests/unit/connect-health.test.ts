@@ -39,7 +39,7 @@ describe("santé d'une connexion", () => {
     expect(connectionHealth({ ...base, autoSync: false, lastSyncAt: h(8 * 24) }, now)).toBe("stale");
   });
 
-  it("erreur : nouvel essai prévu, puis reprise suspendue après trop d'échecs", () => {
+  it("erreur : nouvel essai prévu, puis un essai par jour après trop d'échecs", () => {
     expect(connectionHealth({ ...base, status: "error", consecutiveFailures: 1 }, now)).toBe("failing");
     expect(connectionHealth({ ...base, status: "error", consecutiveFailures: 0 }, now)).toBe("failing");
     expect(connectionHealth({ ...base, status: "error", consecutiveFailures: MAX_AUTO_FAILURES }, now)).toBe(
@@ -60,10 +60,12 @@ describe("calendrier de synchronisation automatique", () => {
     expect(nextSyncAfter(now, false, 24, 0)).toBeNull();
     expect(nextSyncAfter(now, false, 24, 3)).toBeNull();
   });
-  it("échec : 15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle, puis suspendue", () => {
+  it("échec : 15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle, puis une fois par jour", () => {
     expect([1, 2, 3, 4, 5].map((f) => min(nextSyncAfter(now, true, 24, f)))).toEqual([15, 30, 60, 120, 240]);
     expect(min(nextSyncAfter(now, true, 1, 4))).toBe(60);
-    expect(nextSyncAfter(now, true, 24, MAX_AUTO_FAILURES)).toBeNull();
+    expect(min(nextSyncAfter(now, true, 6, MAX_AUTO_FAILURES))).toBe(24 * 60);
+    expect(min(nextSyncAfter(now, true, 168, 40))).toBe(168 * 60);
+    expect(nextSyncAfter(now, false, 24, 40)).toBeNull();
   });
   it("résultat global et intervalle autorisé", () => {
     expect(syncOutcome([{ error: null }, { error: null }])).toBe("success");

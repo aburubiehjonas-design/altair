@@ -105,7 +105,7 @@ export async function DevicesPanel({
                     action={revokeDeviceAction}
                     hidden={{ id: t.id, mode }}
                     submit="Retirer"
-                    confirm={`Retirer « ${t.name} » ?`}
+                    confirm={`Retirer « ${t.name} » ? L'appareil est déconnecté aussitôt. Ce qui y a été saisi est gardé. Pour le relier de nouveau, il faudra l'ajouter comme un nouvel appareil.`}
                     className="space-y-0"
                     buttonClass={`${btn} text-muted hover:border-danger hover:text-danger`}
                   />

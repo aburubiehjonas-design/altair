@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
-import { PasswordInput } from "@/components/ui/password-input";
+import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
@@ -181,7 +181,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
   );
 
   return (
-    <form action={action} onSubmit={submit} className="space-y-5" data-signup-form>
+    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-5" data-signup-form>
       <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">

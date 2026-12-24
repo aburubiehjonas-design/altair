@@ -139,7 +139,7 @@ export default async function GooglePostPage({
                     hidden={{ id: p.id }}
                     submit="Retirer de Google"
                     pending="…"
-                    confirm="Retirer cette actualité de votre fiche Google ?"
+                    confirm="Retirer cette actualité de votre fiche Google ? Vos clients ne la verront plus."
                     buttonClass={`${small} text-danger`}
                     className="space-y-0"
                   />

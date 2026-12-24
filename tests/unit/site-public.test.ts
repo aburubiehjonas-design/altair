@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
 import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
+import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
@@ -563,6 +564,17 @@ describe("site public : audit 360° (chantier 09)", () => {
     const ecran = readFileSync("src/app/(app)/ialtair/reponse.tsx", "utf8");
     for (const c of IALTAIR_CERTITUDES) expect(ecran).toContain(`>${c.label}<`);
     for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair_documents-${f}.webp`)).toBe(true);
+  });
+  it("démonstration : un relevé hors plage demande une action, avec les mots de l'application (tour 12)", () => {
+    const demo = readFileSync("src/components/site/demo.tsx", "utf8");
+    expect(demo).not.toContain("sera demandée");
+    expect(demo).toContain("data-demo-action");
+    const montrees = CORRECTIVE_ACTIONS.filter((a) => /^(?:Porte|Produits transférés|Technicien)/.test(a));
+    expect(montrees).toHaveLength(3);
+    // SIRET corrigé ou vidé à l'inscription : le message d'erreur du numéro d'avant disparaît aussitôt.
+    expect(readFileSync("src/components/structure/siret-autofill.tsx", "utf8")).toMatch(
+      /const onInput = \(\) => \{[^}]*setError\(null\);/,
+    );
   });
   it("téléphone : pied de page et liste des applications tiennent en peu de place, les mots ne se coupent pas", () => {
     expect(frShown("la base elle-même refuse")).not.toMatch(/elle-même/);

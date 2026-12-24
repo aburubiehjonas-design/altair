@@ -327,7 +327,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                     action={deleteAdjustmentAction}
                     hidden={{ id: a.id, employeeId: row.employee.id }}
                     submit="Supprimer"
-                    confirm="Supprimer cette reprise ?"
+                    confirm="Supprimer cette reprise ? Le solde de congés est recalculé sans elle. Pour la remettre, il faudra la saisir à nouveau."
                     className="space-y-0"
                     buttonClass="text-xs text-muted hover:text-danger"
                   />

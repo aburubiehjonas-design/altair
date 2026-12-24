@@ -10,10 +10,11 @@ const MAX_MS = 7 * 86_400_000;
  * Fiche modifiée par une autre personne pendant qu'on la remplissait (v0.844) : avant, le dernier enregistrement effaçait
  * l'autre sans rien dire. Lu dans le journal d'audit, donc sans colonne ni migration. Rend le message à afficher, ou `null`.
  * Un deuxième envoi passe : la personne a été prévenue et garde sa version.
+ * `detail` : ce qui diffère, quand on sait le dire. Sans lui, il faut rouvrir la fiche (l'appli n'a pas d'onglets).
  */
 export async function changedByOther(
   ctx: AccessContext,
-  what: { entityType: string; entityId: string; action: string },
+  what: { entityType: string; entityId: string; action: string; label?: string; detail?: () => Promise<string> },
   form: FormData,
   dbx: DB = defaultDb,
 ): Promise<string | null> {
@@ -42,5 +43,7 @@ export async function changedByOther(
     hour: "2-digit",
     minute: "2-digit",
   }).format(last.at);
-  return `${last.name} a modifié cette fiche à ${hour}, pendant que vous la remplissiez. Rien n'est enregistré. Ouvrez-la dans un autre onglet pour voir ses changements, ou enregistrez à nouveau pour garder votre version.`;
+  const detail = what.detail ? await what.detail() : "";
+  const see = detail || "Pour voir ses changements, rouvrez la page (sur ordinateur, dans un autre onglet).";
+  return `${last.name} a modifié ${what.label ?? "cette fiche"} à ${hour}, pendant que vous la remplissiez. Rien n'est enregistré. ${see} Enregistrez à nouveau pour garder votre version.`;
 }

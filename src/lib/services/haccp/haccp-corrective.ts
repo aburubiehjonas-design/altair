@@ -5,6 +5,8 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import { pluriel } from "@/lib/format/pluriel";
+import { aLieu } from "@/lib/format/lieu";
 import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -631,22 +633,26 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
     .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
   for (const { s, eqName } of sensors) {
-    await suite.essayer(`sonde ${s.id}`, async () => {
-      if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
-      if (
-        await open({
-          organizationId: s.organizationId,
-          establishmentId: s.establishmentId,
-          source: "sonde_muette",
-          sourceId: s.id,
-          dedupKey: `sonde_muette:${s.id}:${today}`,
-          title: `Sonde « ${s.name} » (${eqName}) muette`,
-          detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
-          detectedAt: now,
-        })
-      )
-        rep.silent++;
-    });
+    await suite.essayer(
+      `sonde ${s.id}`,
+      async () => {
+        if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
+        if (
+          await open({
+            organizationId: s.organizationId,
+            establishmentId: s.establishmentId,
+            source: "sonde_muette",
+            sourceId: s.id,
+            dedupKey: `sonde_muette:${s.id}:${today}`,
+            title: `Sonde « ${s.name} » (${eqName}) muette`,
+            detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
+            detectedAt: now,
+          })
+        )
+          rep.silent++;
+      },
+      s.establishmentId,
+    );
   }
 
   // 2. Relevés de température de la veille : un écart par établissement et par jour.
@@ -772,22 +778,26 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       ),
     );
   for (const l of lots) {
-    await suite.essayer(`lot ${l.id}`, async () => {
-      if (
-        await open({
-          organizationId: l.org,
-          establishmentId: l.est,
-          source: "date_limite",
-          sourceId: l.id,
-          dedupKey: `date_limite:${l.id}`,
-          title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
-          detail:
-            "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
-          detectedAt: now,
-        })
-      )
-        rep.expired++;
-    });
+    await suite.essayer(
+      `lot ${l.id}`,
+      async () => {
+        if (
+          await open({
+            organizationId: l.org,
+            establishmentId: l.est,
+            source: "date_limite",
+            sourceId: l.id,
+            dedupKey: `date_limite:${l.id}`,
+            title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
+            detail:
+              "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
+            detectedAt: now,
+          })
+        )
+          rep.expired++;
+      },
+      l.est,
+    );
   }
   suite.conclure();
   return rep;
@@ -882,12 +892,15 @@ export async function runCorrectiveReminders(
           kind: "ecart_en_retard",
           title:
             all.length === 1
-              ? `Écart ouvert ${age} à ${name} : ${all[0]!.r.title}`.slice(0, 200)
-              : `${all.length} écarts HACCP ouverts à ${name}, le plus ancien ${age}`,
-          body: all
-            .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
-            .join(" · ")
-            .slice(0, 900),
+              ? `Écart ouvert ${age} ${aLieu(name)} : ${all[0]!.r.title}`.slice(0, 200)
+              : `${all.length} écarts HACCP ouverts ${aLieu(name)}, le plus ancien ${age}`,
+          // Au-delà de quatre, le compte suffit : la liste complète est sur la page.
+          body: [
+            ...all
+              .slice(0, 4)
+              .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`.slice(0, 100)),
+            ...(all.length > 4 ? [`et ${pluriel(all.length - 4, "autre")}`] : []),
+          ].join(" · "),
           href,
         });
         sent += fresh.length;

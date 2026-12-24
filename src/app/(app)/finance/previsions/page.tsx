@@ -369,7 +369,7 @@ export default async function PrevisionsPage({
                     pending="…"
                     className="space-y-0"
                     buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs"
-                    confirm="Retirer cet événement des prévisions ?"
+                    confirm="Retirer cet événement ? Les prévisions sont recalculées sans lui. Pour le remettre, il faudra le saisir à nouveau."
                   />
                 )}
               </li>

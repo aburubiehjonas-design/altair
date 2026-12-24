@@ -452,6 +452,77 @@ export function fromAbsenceRequests(
   ];
 }
 
+/** « du 04/01 » : la semaine se reconnaît à son lundi. */
+const dayMonth = (iso: string) => iso.slice(5).split("-").reverse().join("/");
+
+/**
+ * Planning pas encore publié : l'équipe ne voit pas ses horaires. Urgent si la semaine a déjà commencé, sinon à faire avant
+ * son lundi.
+ */
+export function fromWeekToPublish(
+  w: { establishmentId: string; weekStart: string; empty: boolean },
+  today: string,
+  place: string | null,
+): TodoTask {
+  const started = w.weekStart <= today;
+  return {
+    key: `rh-planning-${w.establishmentId}-${w.weekStart}`,
+    module: "rh",
+    level: started ? "urgent" : "semaine",
+    title: `${w.empty ? "Préparer" : "Publier"} le planning du ${dayMonth(w.weekStart)}`,
+    detail: [
+      started
+        ? "semaine commencée, l'équipe ne voit pas ses horaires"
+        : w.empty
+          ? "aucun horaire posé"
+          : "l'équipe ne voit pas encore ses horaires",
+      place,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    date: w.weekStart,
+    amount: null,
+    minutes: w.empty ? 30 : 5,
+    href: `/planning?e=${w.establishmentId}&semaine=${w.weekStart}`,
+    action: w.empty ? "Préparer" : "Publier",
+    ...(place ? { place } : {}),
+  };
+}
+
+/** Départs non pointés et pointages faits sans réseau : tant qu'ils restent, les heures de la paie sont fausses. */
+export function fromClockToFix(
+  c: { establishmentId: string; missing: number; offline: number; day: string; names: readonly string[] },
+  place: string | null,
+): TodoTask {
+  const n = c.missing + c.offline;
+  const [one, many] = !c.offline
+    ? ["Départ non pointé", "Départs non pointés"]
+    : !c.missing
+      ? ["Pointage sans réseau à accepter", "Pointages sans réseau à accepter"]
+      : ["Pointage à corriger", "Pointages à corriger"];
+  const tally = { key: `rh-pointages-${one}`, n, one: one!, many: many!, end: "" };
+  return {
+    key: `rh-pointages-${c.establishmentId}`,
+    module: "rh",
+    level: "semaine",
+    title: tallyTitle(tally),
+    tally,
+    detail: [
+      c.names.slice(0, 3).join(", ") + (c.names.length > 3 ? "…" : ""),
+      `${n > 1 ? "depuis le" : "le"} ${dayMonth(c.day)}`,
+      place,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    date: c.day,
+    amount: null,
+    minutes: Math.min(2 * n, 30),
+    href: `/pointeuse/emargement?e=${c.establishmentId}&d=${c.day}`,
+    action: c.missing ? "Corriger" : "Vérifier",
+    ...(place ? { place } : {}),
+  };
+}
+
 /* ── Achats : commandes à transmettre et livraisons à recevoir ────────────── */
 
 export interface DeliveryRow {

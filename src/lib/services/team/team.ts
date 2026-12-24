@@ -131,6 +131,22 @@ export const employeeForOthers = <T extends typeof schema.employees.$inferSelect
   socialSecurityEnc: null,
   ibanEnc: null,
 });
+/** Fins de contrat qui ne disent rien de la personne : une nouvelle version du contrat, ou un changement de restaurant. */
+const NEUTRAL_END = new Set<string | null>(["avenant", "mutation_groupe"]);
+/**
+ * Contrat d'une personne pour un autre écran que le sien : montants selon la lecture de la paie, motif de départ
+ * (licenciement, rupture de la période d'essai…) pour ceux qui tiennent les dossiers. La date de fin reste (C13-047).
+ */
+export function contractForOthers<
+  C extends { hourlyRateGross: string | null; monthlyGross: string | null; endReason: string | null } | null,
+>(ctx: AccessContext, c: C): C {
+  if (!c) return c;
+  return {
+    ...c,
+    ...(canReadPayroll(ctx) ? {} : { hourlyRateGross: null, monthlyGross: null }),
+    ...(seesCivilStatus(ctx) || NEUTRAL_END.has(c.endReason) ? {} : { endReason: null }),
+  };
+}
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(
     Object.entries(fields).filter(
@@ -429,6 +445,40 @@ function withWorkPermits<T extends { workPermits?: z.output<typeof workPermitsSc
   return workPermits === undefined ? rest : { ...rest, workPermits, ...legacyWorkPermitFields(workPermits) };
 }
 
+/** La fiche déjà créée porte-t-elle exactement ce qui vient d'être envoyé (fiche, contrat, données chiffrées) ? */
+async function memeEmbauche(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  deja: typeof schema.employees.$inferSelect,
+  envoi: {
+    fields: Omit<Partial<typeof schema.employees.$inferInsert>, "lastName"> & { lastName: string | null };
+    contract: z.output<typeof contractSchema> | null;
+    socialSecurity: string | undefined;
+    iban: string | undefined;
+    nextDue: string | null | undefined;
+  },
+) {
+  const sujet = `employees:${deja.organizationId}`;
+  const donnees = <T extends object>(o: T) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+  const { team, ...reste } = envoi.fields;
+  const fiche = {
+    ...donnees(reste),
+    lastName: reste.lastName ?? reste.birthName,
+    id: deja.id,
+    medicalVisitNextDue: envoi.nextDue || null,
+    // Avec un contrat, l'équipe est déduite du poste aussitôt la fiche créée : elle ne se compare pas.
+    ...(envoi.contract ? {} : { team }),
+  };
+  if (!(await dejaSaisi(tx, schema.employees, sujet, fiche))) return false;
+  const clair = (chiffre: string | null) => (chiffre ? open(chiffre) : null);
+  const nir = envoi.socialSecurity?.trim() ? normalizeNir(envoi.socialSecurity) : null;
+  const iban = envoi.iban?.trim() ? normalizeIban(envoi.iban) : null;
+  if (clair(deja.socialSecurityEnc) !== nir || clair(deja.ibanEnc) !== iban) return false;
+  if (!envoi.contract) return true;
+  const contrat = { ...donnees(envoi.contract), employeeId: deja.id };
+  return !!(await dejaSaisi(tx, schema.employeeContracts, sujet, contrat));
+}
+
 export async function createEmployee(
   ctx: AccessContext,
   input: EmployeeInput & { contract?: ContractInput },
@@ -464,11 +514,17 @@ export async function createEmployee(
         birthName: fields.birthName,
         lastName: fields.lastName ?? fields.birthName,
         birthDate: fields.birthDate,
-        team: fields.team,
         email: fields.email,
         phone: fields.phone,
       });
-      if (deja) return deja;
+      if (deja) {
+        // Renvoyée avec une correction (C12-034) : la dire « créée » perdrait le nouveau taux, l'adresse ou l'IBAN.
+        if (!(await memeEmbauche(tx, deja, { fields, contract, socialSecurity: _s, iban: _i, nextDue })))
+          throw new TeamError(
+            `La fiche de ${deja.firstName} ${deja.lastName} vient d'être créée avec d'autres informations. Ouvrez-la dans Équipe pour la corriger.`,
+          );
+        return deja;
+      }
       const [m] = await tx
         .select({ n: max(schema.employees.registryNumber) })
         .from(schema.employees)
@@ -1043,7 +1099,7 @@ export async function syncTeamsFromContracts(
       changed++;
     };
     // Demande d'une personne : son erreur lui est rendue. Passage quotidien : les autres salariés sont traités.
-    if (scope.daily) await suite.essayer(`salarié ${r.id}`, change);
+    if (scope.daily) await suite.essayer(`salarié ${r.id}`, change, r.organizationId);
     else await change();
   }
   suite.conclure();
@@ -1344,6 +1400,15 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
     },
     { count: () => count(schema.planningSignatures), label: (n) => `${pluriel(n, "signature")} de planning` },
     // C12-022 : ces preuves disparaissaient sans un mot avec la fiche (et un repas pris faisait échouer la suppression).
+    // C12-037 : sans cela, l'accident restait au registre sans son salarié.
+    {
+      count: () => count(schema.accidentRecords),
+      label: (n) => `${pluriel(n, "accident", "accidents")} du travail au registre`,
+    },
+    {
+      count: () => count(schema.registerEntries),
+      label: (n) => `${pluriel(n, "ligne")} au registre (équipement de protection remis)`,
+    },
     { count: () => count(schema.staffMeals), label: (n) => `${pluriel(n, "repas", "repas")} du personnel` },
     {
       count: () => count(schema.hygieneRuleSignatures),
@@ -1439,8 +1504,7 @@ export async function listEmployees(
   // « 06 12 34 56 78 » retrouve le salarié qui appelle ; quatre chiffres au moins, comme pour les clients.
   const phone = chiffresTelephone(q ?? "");
   // Mêmes masques que la fiche (getEmployee) : la liste ne transporte jamais ce que la personne ne peut pas ouvrir.
-  const canSeePay = canReadPayroll(ctx),
-    civil = seesCivilStatus(ctx),
+  const civil = seesCivilStatus(ctx),
     hr = seesHrSensitive(ctx);
   return rows
     .map((r) => {
@@ -1459,7 +1523,7 @@ export async function listEmployees(
           ibanEnc: null,
         },
         establishmentName: r.establishmentName,
-        contract: current && !canSeePay ? { ...current, hourlyRateGross: null, monthlyGross: null } : current,
+        contract: contractForOthers(ctx, current),
         hiredOn,
         contractCount: own.length,
       };
@@ -1494,9 +1558,7 @@ export async function getEmployee(
   // Audit cyber v0.610 (CY-02) : la rémunération des contrats ne sort que pour ceux qui lisent la paie (direction, RH,
   // responsable qui gère la pointeuse, comptable). Chef de cuisine et contrôleur de gestion voient la fiche sans les montants.
   const canSeePay = canReadPayroll(ctx);
-  const contracts = canSeePay
-    ? rawContracts
-    : rawContracts.map((c) => ({ ...c, hourlyRateGross: null, monthlyGross: null }));
+  const contracts = rawContracts.map((c) => contractForOthers(ctx, c));
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -1609,7 +1671,6 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     }
     return merged;
   };
-  const pay = canReadPayroll(ctx);
   // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
   // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
@@ -1624,7 +1685,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
         return [
           {
             e: employeeForOthers(ctx, root.e),
-            c: pay ? root.c : { ...root.c, hourlyRateGross: null, monthlyGross: null },
+            c: contractForOthers(ctx, root.c),
             establishmentId: seg.est,
             establishmentName: names.get(seg.est) ?? "",
             /** Entrée dans CET établissement (embauche, ou date de mutation). */

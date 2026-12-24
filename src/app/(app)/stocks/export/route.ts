@@ -15,7 +15,8 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx, "stock.view")) return new Response("Accès refusé", { status: 403 });
   const ests = await listEstablishments(s.ctx);
   const wanted = new URL(req.url).searchParams.get("e");
-  const est = ests.find((e) => e.e.id === wanted) ?? ests[0];
+  // Restaurant demandé mais inaccessible : refusé, plutôt que le stock d'un autre restaurant sous le même bouton.
+  const est = wanted ? ests.find((e) => e.e.id === wanted) : ests[0];
   if (!est) return new Response("Aucun établissement", { status: 404 });
   let rows;
   try {
@@ -53,9 +54,9 @@ export async function GET(req: Request) {
       num(r.minStock),
       num(r.targetStock),
       num(r.toOrder),
-      r.price ? num(String(r.price.price).replace(/(\.\d{2}\d*?)0+$/, "$1")) : "",
+      r.price ? num(String(r.price.price).replace(/(\.\d{2}\d*?)0+$/, "$1")) : "Donnée manquante",
       cell(r.price?.source === "reception" ? "réception" : r.price?.source),
-      r.value ? num(r.value.toFixed()) : "",
+      r.value ? num(r.value.toFixed()) : "Donnée manquante",
       cell(r.item.supplierRef),
       (r.lastMovement ?? "").split("-").reverse().join("/"),
     ].join(";"),

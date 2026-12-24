@@ -596,7 +596,10 @@ describe("bureautique (LibreOffice)", () => {
     okish(r);
     expect(JSON.stringify(r.files[0]!.checks)).toContain("3 diapositive");
   }, 60_000);
-  it("PDF scanné vers Word : refus expliqué (OCR d'abord)", async () => {
-    await expect(run("pdf-vers-word", [f("s.pdf", scan)])).rejects.toThrow(/scanné/);
-  });
+  it("PDF scanné vers Word : lu par OCR, sauf en cadres fixes où le refus dit quoi choisir", async () => {
+    expect((await run("pdf-vers-word", [f("s.pdf", scan)])).notes.join(" ")).toMatch(/lue par OCR/);
+    await expect(run("pdf-vers-word", [f("s.pdf", scan)], { rendu: "identique" })).rejects.toThrow(
+      /scanné.*Facile à modifier/,
+    );
+  }, 60_000);
 });

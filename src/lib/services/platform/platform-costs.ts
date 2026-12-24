@@ -12,7 +12,14 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { FinancialInputError } from "@/lib/finance/decimal";
 import type { Money } from "@/lib/finance/money";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
-import { COST_CATEGORY_CODES, activeInMonth, costPerRestaurant, monthTotal, monthlyCost } from "@/lib/platform/costs";
+import {
+  COST_CATEGORY_CODES,
+  activeOn,
+  costPerRestaurant,
+  monthTotal,
+  monthlyCost,
+  monthlyRate,
+} from "@/lib/platform/costs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { addMonths, usageReel } from "@/lib/services/platform/data-room";
@@ -37,6 +44,8 @@ export type PlatformCosts = {
   month: string;
   /** Total du mois en cours ; null : aucun coût enregistré. */
   total: Money | null;
+  /** Douze mois au rythme d'aujourd'hui (coûts arrêtés exclus). */
+  yearly: Money | null;
   restaurants: number;
   perRestaurant: Money | null;
   /** 12 derniers mois, du plus ancien au plus récent. */
@@ -78,11 +87,12 @@ export async function platformCosts(
         period: r.period === "an" ? "an" : "mois",
         startedOn: r.startedOn,
         endedOn: r.endedOn,
-        active: activeInMonth(r, month),
+        active: activeOn(r, today),
         monthly: monthlyCost(r),
       })),
       month,
       total,
+      yearly: monthlyRate(rows, today)?.mul(12) ?? null,
       restaurants,
       perRestaurant: costPerRestaurant(total, restaurants),
       months: Array.from({ length: 12 }, (_, i) => addMonths(month, i - 11)).map((m) => ({
@@ -161,7 +171,9 @@ async function load(tx: Pick<DB, "select">, id: string) {
   return row;
 }
 
-/** Arrête un coût à une date (abonnement résilié, prix changé) : les mois passés gardent leur montant. */
+/**
+ * Arrête un coût à une date (abonnement résilié, prix changé) : les mois passés gardent leur montant. Sur un coût
+ * déjà arrêté, corrige la date ; vide, le remet en cours (C14-062). */
 export async function stopPlatformCost(
   adminUserId: string,
   id: string,
@@ -170,20 +182,22 @@ export async function stopPlatformCost(
   dbx: DB = defaultDb,
 ): Promise<void> {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (!isoDay.safeParse(endedOn).success) throw new PlatformActionError("Date de fin invalide.");
+  const end = endedOn || null;
+  if (end && !isoDay.safeParse(end).success) throw new PlatformActionError("Date de fin invalide.");
   await withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const c = await load(tx, id);
-      if (endedOn < c.startedOn) throw new PlatformActionError("La fin ne peut pas être avant le début.");
-      await tx.update(C).set({ endedOn }).where(eq(C.id, c.id));
+      if (!end && !c.endedOn) throw new PlatformActionError("Indiquez le dernier jour payé.");
+      if (end && end < c.startedOn) throw new PlatformActionError("La fin ne peut pas être avant le début.");
+      await tx.update(C).set({ endedOn: end }).where(eq(C.id, c.id));
       await writeAudit(tx, {
         organizationId: null,
         userId: adminUserId,
-        action: "platform.cost_stop",
+        action: end ? "platform.cost_stop" : "platform.cost_resume",
         entityType: "platform_cost",
         entityId: c.id,
         before: { endedOn: c.endedOn },
-        after: { endedOn, name: c.label },
+        after: { endedOn: end, name: c.label },
         ip: meta.ip,
       });
     }),

@@ -282,4 +282,47 @@ describe("retard de Google (tour 6)", () => {
     expect(r.info?.title).toBe("Le Patio");
     expect((await read("2026-12-09", google("2026-12-07", { info: false }))).info).toBeNull();
   });
+  it("recherches : une coupure garde le mois déjà lu, un mois lu trop tôt est redemandé", async () => {
+    const early = await read("2026-12-08", google("2026-12-06", { keywords: (m) => m !== 11 }));
+    expect(early.keywordHistory!.at(-1)).toEqual({ month: "2026-11", keywords: [] });
+    // Un mois plus tard, novembre n'est plus le dernier mois : il est quand même relu, il était vide.
+    const later = await read("2027-01-10", google("2027-01-08"), early);
+    expect(later.keywordHistory!.find((m) => m.month === "2026-11")!.keywords[0]!.keyword).toBe("mois 11");
+    const ok = google("2027-01-09");
+    const cut: GoogleFetcher = async (url, init) => (url.includes("/searchkeywords/") ? reply(503, {}) : ok(url, init));
+    const r = await read("2027-01-11", cut, later);
+    expect(r.keywordsMonth).toBe("2026-12");
+    expect(r.keywords[0]!.keyword).toBe("mois 12");
+  });
+  it("liens de la fiche : gardés après une coupure, retirés après une vraie lecture", async () => {
+    const base = google("2026-12-06");
+    const links =
+      (status: number, uri: string | null): GoogleFetcher =>
+      async (url, init) =>
+        url.endsWith("/attributes")
+          ? reply(status, { attributes: uri ? [{ uriValues: [{ uri }] }] : [] })
+          : url.includes("/placeActionLinks")
+            ? reply(403, {}) // API pas ouverte : refus durable, ne fige rien
+            : base(url, init);
+    const first = await read("2026-12-08", links(200, "https://exemple.fr/resto"));
+    expect(first.info!.links).toEqual(["https://exemple.fr/resto"]);
+    expect((await read("2026-12-09", links(503, null), first)).info!.links).toEqual(["https://exemple.fr/resto"]);
+    expect((await read("2026-12-09", links(200, null), first)).info!.links).toEqual([]);
+  });
+  it("horaires exceptionnels : seulement ceux à venir comptent", async () => {
+    const base = google("2026-12-06");
+    const closed =
+      (year: number, month: number, day: number): GoogleFetcher =>
+      (url, init) =>
+        url.includes("readMask=")
+          ? Promise.resolve(
+              reply(200, {
+                title: "Le Patio",
+                specialHours: { specialHourPeriods: [{ startDate: { year, month, day }, closed: true }] },
+              }),
+            )
+          : base(url, init);
+    expect((await read("2026-12-08", closed(2026, 5, 1))).info!.hasSpecialHours).toBe(false);
+    expect((await read("2026-12-08", closed(2026, 12, 8))).info!.hasSpecialHours).toBe(true);
+  });
 });

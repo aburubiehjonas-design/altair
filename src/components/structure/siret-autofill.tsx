@@ -128,6 +128,8 @@ export function SiretAutofill({
       });
     };
     const onInput = () => {
+      // Le numéro change : l'erreur du numéro d'avant ne reste pas affichée sous un champ corrigé ou vidé.
+      setError(null);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(run, 300);
     };

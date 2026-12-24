@@ -1,0 +1,277 @@
+/**
+ * Suite de la recherche globale (audit 360°, chantier 08, tour 14) : factures et opérations lues dans Pennylane, annuaire des
+ * prestataires, pannes, fiches de poste, avis et groupes. Mêmes règles que `globalSearch`, qui l'appelle : une famille n'est
+ * cherchée que si la page du résultat s'ouvre pour ce rôle, dans ses restaurants. Lecture seule.
+ */
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { CONTACT_TRADES, formatPhone, tradeOf } from "@/lib/administratif/directory";
+import { schema, type DB } from "@/lib/db/pool";
+import { contientMots, pertinence } from "@/lib/db/contient";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { Money, formatEUR } from "@/lib/finance";
+import { chiffresTelephone, motsCherches, trouve } from "@/lib/format/sans-accent";
+import { pluriel } from "@/lib/format/pluriel";
+import type { SearchFamily, SearchGroup } from "@/lib/services/core/search";
+
+const frDate = (iso: string) => iso.split("-").reverse().join("/");
+const parts = (...x: (string | null | undefined | false)[]) => x.filter(Boolean).join(" · ");
+const ISSUE_STATE: Record<string, string> = { ouvert: "à réparer", en_cours: "réparation en cours", resolu: "réparée" };
+/** Début d'un avis : assez pour le reconnaître, sans remplir l'écran. */
+const extrait = (t: string | null, n = 90) => (t && t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
+
+export interface MoreSearch {
+  ctx: AccessContext;
+  q: string;
+  /** Montant tapé avec ses centimes, au format de la base. */
+  montant: string | null;
+  /** Restaurants accessibles. */
+  ests: readonly string[];
+  dbx: DB;
+}
+export interface MoreFamily {
+  key: SearchFamily;
+  label: string;
+  run: (max: number) => Promise<SearchGroup["items"]>;
+}
+
+export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFamily[] {
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
+  if (!ests.length) return [];
+  const org = ctx.organizationId;
+  const ids = [...ests];
+  const telephone = chiffresTelephone(q);
+  const out: MoreFamily[] = [];
+
+  const R = schema.pennylaneRecords;
+  /** Libellé, tiers ou numéro ; un montant tapé avec ses centimes cherche le montant exact, dans les deux sens. */
+  const pennylane = (kind: "supplier_invoice" | "transaction", max: number) =>
+    dbx
+      .select({
+        id: R.id,
+        number: R.number,
+        label: R.label,
+        party: R.thirdParty,
+        date: R.date,
+        amount: R.amount,
+        paid: R.paymentStatus,
+      })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, org),
+          inArray(R.establishmentId, ids),
+          eq(R.kind, kind),
+          or(
+            contientMots([R.number, R.thirdParty, R.label], q),
+            montant ? sql`abs(${R.amount}) = ${montant}` : undefined,
+          ),
+        ),
+      )
+      .orderBy(sql`${R.date} desc nulls last`, asc(R.id))
+      .limit(max);
+  const money = (x: string | null) => (x ? formatEUR(Money.of(x)) : "");
+
+  if (can("finance.view"))
+    out.push({
+      key: "pennylane",
+      label: "Factures Pennylane",
+      run: async (max) =>
+        (await pennylane("supplier_invoice", max)).map((x) => ({
+          id: x.id,
+          title: parts(x.party ?? "Fournisseur inconnu", x.number && `n° ${x.number}`),
+          detail: parts(
+            x.date && frDate(x.date),
+            x.amount && `${money(x.amount)} TTC`,
+            x.paid === "paid" ? "payée" : x.paid === "unpaid" ? "à payer" : x.paid === "partial" && "payée en partie",
+          ),
+          href: `/finance/factures/${x.id}`,
+        })),
+    });
+  if (can("bank.view"))
+    out.push({
+      key: "operations",
+      label: "Opérations de banque",
+      run: async (max) =>
+        (await pennylane("transaction", max)).map((x) => ({
+          id: x.id,
+          title: x.label ?? x.party ?? "Opération",
+          detail: parts(x.date && frDate(x.date), money(x.amount)),
+          href: `/banque/mouvements/${x.id}`,
+        })),
+    });
+
+  if (can("compliance.view")) {
+    const C = schema.directoryContacts;
+    const mots = motsCherches(q);
+    // « plombier » ou « plomberie » : le métier est un code en base, ses mots sont dans la liste des métiers.
+    const trades = CONTACT_TRADES.filter((t) => mots.length && mots.every((m) => trouve(`${t.label} ${t.short}`, m)));
+    out.push({
+      key: "annuaire",
+      label: "Annuaire",
+      run: async (max) =>
+        (
+          await dbx
+            .select({
+              id: C.id,
+              est: C.establishmentId,
+              place: schema.establishments.name,
+              name: C.name,
+              trade: C.trade,
+              contact: C.contactName,
+              phone: C.phone,
+            })
+            .from(C)
+            .innerJoin(schema.establishments, eq(schema.establishments.id, C.establishmentId))
+            .where(
+              and(
+                eq(C.organizationId, org),
+                inArray(C.establishmentId, ids),
+                isNull(C.archivedAt),
+                or(
+                  contientMots([C.name, C.contactName, C.email, C.city, C.note], q),
+                  trades.length
+                    ? inArray(
+                        C.trade,
+                        trades.map((t) => t.code),
+                      )
+                    : undefined,
+                  telephone.length >= 4
+                    ? sql`regexp_replace(${C.phone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
+                    : undefined,
+                ),
+              ),
+            )
+            .orderBy(pertinence(C.name, q), asc(C.name), asc(C.id))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          title: x.name,
+          // Le même prestataire est souvent noté dans chaque restaurant.
+          detail: parts(tradeOf(x.trade).label, x.contact, formatPhone(x.phone), ids.length > 1 && x.place),
+          href: `/administratif/annuaire?${new URLSearchParams({ e: x.est, q: x.name })}#prestataires`,
+        })),
+    });
+
+    const J = schema.jobSheets;
+    out.push({
+      key: "postes",
+      label: "Fiches de poste",
+      run: async (max) =>
+        (
+          await dbx
+            .select({ id: J.id, title: J.title, team: J.team })
+            .from(J)
+            .where(
+              and(
+                eq(J.organizationId, org),
+                inArray(J.establishmentId, ids),
+                isNull(J.archivedAt),
+                contientMots([J.title, J.team, sql`array_to_string(${J.positions}, ' ')`], q),
+              ),
+            )
+            .orderBy(pertinence(J.title, q), asc(J.title), asc(J.id))
+            .limit(max)
+        ).map((x) => ({ id: x.id, title: x.title, detail: x.team, href: `/administratif/postes/${x.id}` })),
+    });
+  }
+
+  if (can("maintenance.view")) {
+    const I = schema.maintenanceIssues,
+      E = schema.equipment;
+    out.push({
+      key: "pannes",
+      label: "Pannes",
+      run: async (max) =>
+        (
+          await dbx
+            .select({
+              id: I.id,
+              title: I.title,
+              status: I.status,
+              day: sql<string>`to_char(${I.reportedAt} at time zone 'Europe/Paris', 'DD/MM/YYYY')`,
+              equipment: E.name,
+              equipmentId: I.equipmentId,
+            })
+            .from(I)
+            .innerJoin(E, and(eq(E.id, I.equipmentId), eq(E.organizationId, org)))
+            .where(
+              and(
+                eq(I.organizationId, org),
+                inArray(I.establishmentId, ids),
+                contientMots([I.title, I.description, E.name], q),
+              ),
+            )
+            // Ce qui reste à réparer d'abord, puis les plus récentes.
+            .orderBy(sql`${I.status} = 'resolu'`, desc(I.reportedAt))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          title: x.title,
+          detail: parts(x.equipment, ISSUE_STATE[x.status], `signalée le ${x.day}`),
+          // La page d'une panne est la fiche de son équipement.
+          href: `/administratif/pannes/${x.equipmentId}`,
+        })),
+    });
+  }
+
+  if (can("reviews.view")) {
+    const V = schema.reviews;
+    out.push({
+      key: "avis",
+      label: "Avis clients",
+      run: async (max) =>
+        (
+          await dbx
+            .select({ id: V.id, author: V.author, text: V.text, rating: V.rating, on: V.reviewedOn })
+            .from(V)
+            .where(and(eq(V.organizationId, org), inArray(V.establishmentId, ids), contientMots([V.author, V.text], q)))
+            .orderBy(desc(V.reviewedOn), asc(V.id))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          title: `${x.author ?? "Avis anonyme"} · ${x.rating}/5`,
+          detail: parts(frDate(x.on), extrait(x.text)),
+          href: `/reputation/${x.id}`,
+        })),
+    });
+  }
+
+  // La page d'un groupe demande les deux droits.
+  if (can("marketing.view") && can("reservations.view")) {
+    const G = schema.groupBookings;
+    const ref: SQL | undefined = contientMots([G.groupName, G.agency, G.externalRef], q);
+    out.push({
+      key: "groupes",
+      label: "Groupes",
+      run: async (max) =>
+        (
+          await dbx
+            .select({
+              id: G.id,
+              name: G.groupName,
+              agency: G.agency,
+              ref: G.externalRef,
+              day: G.day,
+              time: G.time,
+              pax: G.pax,
+              state: G.state,
+            })
+            .from(G)
+            .where(and(eq(G.organizationId, org), inArray(G.establishmentId, ids), ref))
+            .orderBy(desc(G.day), asc(G.id))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          title: x.name || x.agency || `Groupe ${x.ref}`,
+          detail: parts(
+            x.name && x.agency,
+            `${frDate(x.day)} à ${x.time}`,
+            pluriel(x.pax, "personne"),
+            x.state === "annulee" ? "annulé" : x.state === "option" && "en option",
+          ),
+          href: `/groupes/${x.id}`,
+        })),
+    });
+  }
+  return out;
+}

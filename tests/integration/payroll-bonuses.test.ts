@@ -153,4 +153,22 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
       }),
     ).rejects.toThrow();
   });
+
+  it("compte limité à un autre restaurant : prime refusée, sauf si la personne y a travaillé (C13-048)", async () => {
+    const [co] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    const autre = (await createEstablishment(A.ctx, { companyId: co!.id, name: "Bistrot Primes" })).id;
+    const limite: AccessContext = { ...A.ctx, role: "rh", establishmentIds: [autre] };
+    const prime = { establishmentId: autre, employeeId: eva, date: "2026-11-05", label: "Prime", amountGross: "50" };
+    await expect(createPayrollBonus(limite, prime)).rejects.toThrow("Salarié introuvable");
+    await createShift(A.ctx, {
+      establishmentId: autre,
+      employeeId: eva,
+      date: "2026-11-05",
+      startTime: "18:00",
+      endTime: "21:00",
+    });
+    expect((await createPayrollBonus(limite, prime)).establishmentId).toBe(autre);
+    await db.delete(schema.payrollBonuses).where(eq(schema.payrollBonuses.establishmentId, autre));
+    await db.delete(schema.shifts).where(eq(schema.shifts.establishmentId, autre));
+  });
 });

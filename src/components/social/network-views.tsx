@@ -113,7 +113,16 @@ export async function oneEstablishment(s: Session, sp: SP, action: string) {
 }
 
 /** Bandeau quand rien n'est relié : un seul lien, vers Connexion. */
-export function NotLinked({ network, state }: { network: SocialNetwork; state: string }) {
+export function NotLinked({
+  network,
+  state,
+  manque = "rien n'est publié",
+}: {
+  network: SocialNetwork;
+  state: string;
+  /** Ce que la page ne peut pas faire : sur une page de lecture, « rien n'est publié » ne voulait rien dire. */
+  manque?: string;
+}) {
   if (state === "connected") return null;
   return (
     <div className="mb-4" data-meta-awaiting>
@@ -124,7 +133,7 @@ export function NotLinked({ network, state }: { network: SocialNetwork; state: s
             ? "Choisissez votre page Facebook."
             : state === "error"
               ? `${LABEL[network]} : connexion en erreur, rien ne se publie. Reliez de nouveau.`
-              : `${LABEL[network]} pas encore relié : rien n'est publié.`
+              : `${LABEL[network]} pas encore relié : ${manque}.`
         }
       >
         <Link href={CONNECTIONS_PATH} className="underline">
@@ -289,7 +298,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                       hidden={{ id: p.id }}
                       submit="Écarter"
                       pending="…"
-                      confirm="Écarter cette publication ?"
+                      confirm="Écarter cette publication ? Elle ne partira pas. Ce qui est déjà en ligne y reste."
                       buttonClass={`${small} text-danger`}
                       className="space-y-0"
                     />
@@ -1182,7 +1191,7 @@ export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
         description="Facebook n'accepte les réponses que chez lui : le bouton ouvre votre page."
         actions={filter}
       />
-      <NotLinked network="facebook" state={meta.state} />
+      <NotLinked network="facebook" state={meta.state} manque="aucun avis à lire" />
       {r?.error && (
         <div className="mb-4">
           <Alert tone="warning" title={r.error} />

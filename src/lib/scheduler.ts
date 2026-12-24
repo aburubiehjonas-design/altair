@@ -4,6 +4,7 @@ import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures"
 import { deliverAllPending } from "@/lib/services/core/mail";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
+import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
@@ -14,7 +15,7 @@ import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
-import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { closeDueAccounts } from "@/lib/services/account/account-closure";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/team/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
@@ -533,10 +534,11 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const sg = await generateAutoPosts(now);
         const si = await renderPendingImages();
         if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
-        const sp = await runSocialPublisher(now, publicAppUrl());
         const ss = await refreshSocialStats(now);
         const sv = await purgeSocialVideos(now);
         if (sv) info(`réseaux sociaux : ${sv} vidéo(s) effacée(s) après publication`);
+        // En dernier : son échec, signalé à la supervision, n'empêche pas ce qui précède.
+        const sp = await runSocialPublisher(now, publicAppUrl());
         if (sg || sp.published || sp.failed || ss)
           info(
             `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,
@@ -618,6 +620,13 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
       },
     },
+    {
+      name: "connexions coupées",
+      run: async () => {
+        const n = await signalerConnexionsCoupees();
+        if (n) info(`connexions coupées signalées : ${n}`);
+      },
+    },
     // Avant les push : une alerte réglée pendant la nuit ne sonne pas au matin.
     {
       name: "alertes réglées",
@@ -662,8 +671,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     {
       name: "fermetures de compte",
       run: async () => {
-        const ac = await runAccountClosures(now);
-        if (ac.closed || ac.failed) info(`comptes fermés : ${ac.closed}, en échec : ${ac.failed}`);
+        await closeDueAccounts(info, now);
       },
     },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.

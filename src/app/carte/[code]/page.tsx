@@ -85,7 +85,7 @@ export default async function CardPage({
                     action={redeemAction}
                     hidden={{ code: card.code }}
                     submit={`Remettre : ${card.rewardLabel}`}
-                    confirm={`Remettre « ${card.rewardLabel} » ?`}
+                    confirm={`Remettre « ${card.rewardLabel} » ? ${card.visitsPerReward} tampons seront retirés de la carte.`}
                     buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
                   />
                 )}

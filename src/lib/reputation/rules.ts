@@ -3,6 +3,7 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
+import { aLieu } from "@/lib/format/lieu";
 import Papa from "papaparse";
 import { z } from "zod";
 import { D } from "@/lib/finance";
@@ -417,9 +418,9 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
   fr: {
     chaleureux: {
       negatif: (c) =>
-        `Merci d'avoir pris le temps de nous écrire, et nous sommes sincèrement désolés que votre passage à ${c.est} n'ait pas été à la hauteur. ${c.about} Si vous le souhaitez, contactez-nous directement : nous aimerions en parler avec vous et vous faire revenir dans de meilleures conditions.`,
+        `Merci d'avoir pris le temps de nous écrire, et nous sommes sincèrement désolés que votre passage ${aLieu(c.est)} n'ait pas été à la hauteur. ${c.about} Si vous le souhaitez, contactez-nous directement : nous aimerions en parler avec vous et vous faire revenir dans de meilleures conditions.`,
       retour: (c) =>
-        `Merci d'avoir pris le temps de partager votre expérience à ${c.est}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.`,
+        `Merci d'avoir pris le temps de partager votre expérience ${aLieu(c.est)}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.`,
       inviter: (c) =>
         `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
       remercier: (c) =>
@@ -427,9 +428,9 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
     },
     formel: {
       negatif: (c) =>
-        `Nous vous remercions d'avoir pris le temps de nous faire part de votre expérience et vous prions de bien vouloir nous excuser : votre visite à ${c.est} n'a pas été à la hauteur de vos attentes. ${c.about} Nous vous invitons à nous contacter directement afin que nous puissions en échanger avec vous.`,
+        `Nous vous remercions d'avoir pris le temps de nous faire part de votre expérience et vous prions de bien vouloir nous excuser : votre visite ${aLieu(c.est)} n'a pas été à la hauteur de vos attentes. ${c.about} Nous vous invitons à nous contacter directement afin que nous puissions en échanger avec vous.`,
       retour: (c) =>
-        `Nous vous remercions d'avoir partagé votre expérience à ${c.est}. Vos remarques nous sont précieuses pour progresser. Nous serions heureux de savoir ce qui aurait rendu votre visite parfaite, si vous souhaitez nous l'indiquer directement.`,
+        `Nous vous remercions d'avoir partagé votre expérience ${aLieu(c.est)}. Vos remarques nous sont précieuses pour progresser. Nous serions heureux de savoir ce qui aurait rendu votre visite parfaite, si vous souhaitez nous l'indiquer directement.`,
       inviter: (c) =>
         `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
       remercier: (c) =>
@@ -437,11 +438,12 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
     },
     sobre: {
       negatif: (c) =>
-        `Merci pour votre retour. Nous regrettons que votre visite à ${c.est} vous ait déçu. ${c.about} Contactez-nous directement pour en parler.`,
+        `Merci pour votre retour. Nous regrettons que votre visite ${aLieu(c.est)} vous ait déçu. ${c.about} Contactez-nous directement pour en parler.`,
       retour: (c) =>
         `Merci pour votre retour sur ${c.est}. Qu'est-ce qui aurait rendu votre visite parfaite ? Dites-le-nous directement.`,
-      inviter: (c) => `Merci pour votre avis. À bientôt à ${c.est}, pour découvrir un autre plat ou un autre service.`,
-      remercier: (c) => `Merci pour votre avis. À bientôt à ${c.est}.`,
+      inviter: (c) =>
+        `Merci pour votre avis. À bientôt ${aLieu(c.est)}, pour découvrir un autre plat ou un autre service.`,
+      remercier: (c) => `Merci pour votre avis. À bientôt ${aLieu(c.est)}.`,
     },
   },
   en: {
@@ -547,6 +549,7 @@ export function buildReplyDraft(
     body = o.template
       .split("{prenom}")
       .join(first ?? "")
+      .replace(/(^|\s)à \{etablissement\}/g, (_, avant: string) => `${avant}${aLieu(o.establishment)}`)
       .split("{etablissement}")
       .join(o.establishment)
       .split("{themes}")

@@ -132,6 +132,13 @@ function drawRich(
   return shown.length;
 }
 
+/** Plus grande taille (de `max` à 4,5 points) où le texte tient en entier dans la hauteur ; 4,5 si aucune ne suffit. */
+function sizeToFit(f: Fonts, segs: readonly Segment[], width: number, height: number, max: number) {
+  for (let size = max; size > 4.5; size -= 0.25)
+    if (wrapRich(f, segs, width, size).length * size * 1.18 <= height) return size;
+  return 4.5;
+}
+
 function fitText(f: Fonts, text: string, font: PDFFont, size: number, width: number) {
   let t = f.clean(text);
   if (font.widthOfTextAtSize(t, size) <= width) return t;
@@ -180,12 +187,25 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     else if (origin) text(origin, 6);
     // C01-102 : la liste va à la ligne dans la place libre. Sur une seule ligne, le 5e allergène disparaissait en « … ».
     if (allergens) {
-      const lines = Math.max(1, Math.floor((y - MM - 6 * 1.25) / (6 * 1.18)));
       const list = [{ text: `Allergènes${doubt ? " (à vérifier)" : ""} : ${allergens}`, bold: true }];
-      y -= drawRich(page, f, list, pad, y, inner, 6, lines) * 6 * 1.18 + 0.5;
+      // Avec une ligne de plus (date d'origine, décongélation), les 14 allergènes ne tenaient pas : ils s'écrivent plus petit.
+      const height = y - MM - 6 * 1.25;
+      const size = sizeToFit(f, list, inner, height, 6);
+      const lines = Math.max(1, Math.floor(height / (size * 1.18)));
+      y -= drawRich(page, f, list, pad, y, inner, size, lines) * size * 1.18 + 0.5;
     }
     if (!allergens && l.kind !== "ouverture" && l.kind !== "decongelation") text(`Allergènes : ${noAllergen}`, 6);
-    text(`Préparé par ${l.printedBy}`, 6);
+    // CA01-05 : les traces suivent sur la petite étiquette aussi ; les allergènes contenus passent d'abord. Sans la place pour
+    // tout écrire, l'étiquette renvoie à la fiche au lieu de couper la liste ou de se taire.
+    let more = "";
+    if (l.allergenTraces.length) {
+      const segs = [{ text: `Traces : ${allergenLine(l.allergenTraces)}`, bold: false }];
+      const free = Math.floor((y - MM - 6 * 1.25) / (6 * 1.18));
+      const fits = wrapRich(f, segs, inner, 6).length <= free;
+      if (fits) y -= drawRich(page, f, segs, pad, y, inner, 6, free) * 6 * 1.18 + 0.5;
+      else more = "Traces : voir fiche · ";
+    }
+    text(`${more}Préparé par ${l.printedBy}`, 6);
     return;
   }
 
@@ -209,7 +229,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   const room = (sz: number) => Math.max(0, Math.floor((y - pad - footer) / (sz * 1.18)));
   // C01-102 : la place des allergènes et des traces est réservée avant la composition, qui se coupe à leur place. Au-delà de
   // trois lignes, les derniers allergènes disparaissaient en « … ».
-  const asz = 6.5 * k;
+  let asz = 6.5 * k;
   const allergenSegs: Segment[] = [
     { text: allergens && doubt ? "Allergènes (liste à vérifier) : " : "Allergènes : ", bold: false },
     { text: allergens || noAllergen, bold: !!allergens },
@@ -220,6 +240,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
         { text: allergenLine(l.allergenTraces), bold: true },
       ]
     : [];
+  asz = Math.min(asz, sizeToFit(f, allergenSegs, inner, y - pad - footer, asz));
   const reserved =
     wrapRich(f, allergenSegs, inner, asz).length + (traceSegs.length ? wrapRich(f, traceSegs, inner, asz).length : 0);
   if (l.ingredients.length) {

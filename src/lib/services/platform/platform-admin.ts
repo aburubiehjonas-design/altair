@@ -61,6 +61,8 @@ export type PlatformClient = {
   suspendedAt: Date | null;
   /** Suppression programmée depuis l'administration ou fermeture demandée par le propriétaire : date d'effacement (AA-03). */
   eraseOn: Date | null;
+  /** Fermeture demandée par le restaurant lui-même : l'annuler va contre sa demande (C14-060). */
+  closureByClient: boolean;
   modulePacks: string[];
   companies: { id: string; legalName: string; siren: string | null }[];
   establishments: {
@@ -98,6 +100,19 @@ export async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false
   return org;
 }
 
+/** L'effacement prévu a-t-il été demandé par le restaurant, et non par l'administration ? */
+async function requestedByClient(
+  dbx: DB | Tx,
+  org: { closureRequestedAt: Date | null; closureRequestedBy: string | null },
+): Promise<boolean> {
+  if (!org.closureRequestedAt || !org.closureRequestedBy) return false;
+  const [by] = await dbx
+    .select({ platformAdmin: schema.users.platformAdmin })
+    .from(schema.users)
+    .where(eq(schema.users.id, org.closureRequestedBy));
+  return !!by && !by.platformAdmin;
+}
+
 /** Fiche d'un client : sociétés, établissements et comptes (informations de compte seulement). */
 async function getPlatformClientUnscoped(
   adminUserId: string,
@@ -106,7 +121,7 @@ async function getPlatformClientUnscoped(
 ): Promise<PlatformClient> {
   await assertPlatformAdmin(adminUserId, dbx);
   const org = await loadOrg(dbx, organizationId);
-  const [companies, establishments, members] = await Promise.all([
+  const [companies, establishments, members, closureByClient] = await Promise.all([
     dbx
       .select({ id: schema.companies.id, legalName: schema.companies.legalName, siren: schema.companies.siren })
       .from(schema.companies)
@@ -140,6 +155,7 @@ async function getPlatformClientUnscoped(
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(eq(schema.memberships.organizationId, org.id))
       .orderBy(asc(schema.memberships.createdAt)),
+    requestedByClient(dbx, org),
   ]);
   const ge = schema.establishmentGroupEstablishments,
     g = schema.establishmentGroups;
@@ -166,6 +182,7 @@ async function getPlatformClientUnscoped(
     eraseOn: org.closureRequestedAt
       ? new Date(org.closureRequestedAt.getTime() + CLIENT_DELETE_DAYS * 86_400_000)
       : null,
+    closureByClient,
     modulePacks: org.modulePacks,
     companies,
     establishments: establishments.map((e) => ({
@@ -537,7 +554,10 @@ async function deleteClientUnscoped(
   });
 }
 
-/** Annule une suppression programmée (rien n'a été effacé). Le client reste suspendu : « Réactiver » le rouvre. */
+/**
+ * Annule un effacement programmé (rien n'a été effacé). Un client suspendu le reste : « Réactiver » le rouvre. `byClient` : la
+ * demande venait du restaurant, l'administration l'annule à sa place.
+ */
 async function cancelClientDeletionUnscoped(
   adminUserId: string,
   organizationId: string,
@@ -547,7 +567,8 @@ async function cancelClientDeletionUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId, true);
-    if (!org.closureRequestedAt) return { cancelled: false };
+    if (!org.closureRequestedAt) return { cancelled: false, suspended: !!org.suspendedAt };
+    const byClient = await requestedByClient(tx, org);
     await tx
       .update(schema.organizations)
       .set({ closureRequestedAt: null, closureRequestedBy: null })
@@ -558,10 +579,10 @@ async function cancelClientDeletionUnscoped(
       action: "platform.client_delete_cancel",
       entityType: "organization",
       entityId: org.id,
-      before: { requestedAt: org.closureRequestedAt.toISOString() },
+      before: { requestedAt: org.closureRequestedAt.toISOString(), byClient },
       ip: meta.ip,
     });
-    return { cancelled: true };
+    return { cancelled: true, suspended: !!org.suspendedAt };
   });
 }
 

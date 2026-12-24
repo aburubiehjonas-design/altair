@@ -127,6 +127,13 @@ export default async function GoogleFichePage({
           </Alert>
         </div>
       )}
+      {f.staleReason && !problems.length && (
+        <div className="mb-4" data-fiche-stale>
+          <Alert tone="warning" title="Les chiffres de la fiche ne sont plus relevés">
+            {f.staleReason} Ceux ci-dessous datent du {fmtAt(f.insights!.fetchedAt)}. ALTAIR réessaie tout seul.
+          </Alert>
+        </div>
+      )}
       {f.insights && (
         <p className="mb-3 text-xs text-muted">
           Chiffres Google sur 28 jours, jusqu&apos;au {frDate(f.perfEnd!)} (relevés le {fmtAt(f.insights.fetchedAt)}).
@@ -244,11 +251,11 @@ export default async function GoogleFichePage({
               <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
             ) : (
               <>
-                <div className="flex h-40 items-end gap-2 overflow-x-auto overflow-y-hidden">
+                <div className="flex h-44 items-end gap-1.5 overflow-x-auto overflow-y-hidden">
                   {f.months.map((x) => (
                     <div
                       key={x.month}
-                      className="flex flex-1 flex-col items-center gap-1"
+                      className="flex min-w-10 flex-1 flex-col items-center gap-1"
                       title={`${mLong(x.month)} : ${x.maps} sur Maps, ${x.search} en recherche`}
                     >
                       <div className="flex w-full max-w-10 flex-col justify-end" style={{ height: "8rem" }}>
@@ -258,6 +265,7 @@ export default async function GoogleFichePage({
                         />
                         <div className="w-full bg-accent" style={{ height: `${(x.maps / maxMonth) * 100}%` }} />
                       </div>
+                      <span className="num text-xs font-semibold">{nombre(x.maps + x.search)}</span>
                       <span className="text-xs text-muted">{mLabel(x.month)}</span>
                     </div>
                   ))}
@@ -342,7 +350,7 @@ export default async function GoogleFichePage({
             <Card data-fiche-info>
               <CardTitle hint="Telle que Google l'affiche.">Ma fiche</CardTitle>
               {!f.info ? (
-                <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+                <p className="text-sm text-muted">Donnée manquante : {f.infoReason}</p>
               ) : (
                 <dl className="space-y-2 text-sm">
                   {(
@@ -370,7 +378,7 @@ export default async function GoogleFichePage({
                 {f.completeness.pct === null ? "Fiche complète" : `Fiche complète à ${f.completeness.pct} %`}
               </CardTitle>
               {f.completeness.pct === null ? (
-                <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+                <p className="text-sm text-muted">Donnée manquante : {f.infoReason}</p>
               ) : !f.completeness.todo.length ? (
                 <p className="text-sm font-semibold text-success">Rien à compléter.</p>
               ) : (

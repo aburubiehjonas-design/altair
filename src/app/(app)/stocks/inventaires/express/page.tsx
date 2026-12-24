@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -13,7 +14,6 @@ import { saveExpressCountAction } from "./actions";
 
 export const metadata: Metadata = { title: "Inventaire express" };
 
-const qty = (v: string) => new D(v).toDecimalPlaces(2).toString().replace(".", ",");
 const longDay = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
     weekday: "long",
@@ -39,14 +39,14 @@ function GapTable({ lines }: { lines: ExpressCountLine[] }) {
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{l.name}</span>
               <span className="block text-xs text-muted">
-                Compté {qty(l.counted)} {l.unit}
+                Compté {unitCount(new D(l.counted).toDecimalPlaces(2), l.unit)}
                 {l.expected !== null
-                  ? ` · attendu ${qty(l.expected)} ${l.unit}`
+                  ? ` · attendu ${unitCount(new D(l.expected).toDecimalPlaces(2), l.unit)}`
                   : " · stock attendu : Donnée manquante"}
               </span>
             </span>
             <span className={`shrink-0 text-right font-semibold tabular-nums ${tone}`}>
-              {g === null ? "—" : `${g.isNegative() ? "−" : "+"}${qty(g.abs().toFixed())} ${l.unit}`}
+              {g === null ? "—" : `${g.isNegative() ? "−" : "+"}${unitCount(g.abs().toDecimalPlaces(2), l.unit)}`}
               <span className="block text-xs font-normal">{l.gapValue === null ? "" : euros(l.gapValue)}</span>
             </span>
           </li>
@@ -110,7 +110,10 @@ export default async function ExpressCountPage({
                       {n + 1}. {i.name}
                     </span>
                     <span className="block text-xs text-muted">
-                      Attendu : {i.expected === null ? "Donnée manquante" : `${qty(i.expected)} ${i.unit}`}
+                      Attendu :{" "}
+                      {i.expected === null
+                        ? "Donnée manquante"
+                        : unitCount(new D(i.expected).toDecimalPlaces(2), i.unit)}
                     </span>
                   </label>
                   <span className="flex shrink-0 items-center gap-2">

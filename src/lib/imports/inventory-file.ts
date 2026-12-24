@@ -5,7 +5,7 @@
  * chaque ligne « libellé … quantité [unité] » est reconnue.
  */
 import { D } from "@/lib/finance";
-import { PriceListError, normalizeLabel, parsePriceCell, readTable } from "./price-list";
+import { PriceListError, normalizeLabel, parsePriceCell, readTable, scientificCell } from "./price-list";
 
 export const MAX_INVENTORY_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_INVENTORY_ROWS = 3000;
@@ -41,6 +41,10 @@ const HEAD = {
 
 /** Nombre décimal d'une cellule (« 2,5 », « 1 250,00 », « 3 kg » → 3). null si illisible ou négatif. */
 export function parseQuantityCell(raw: string): string | null {
+  // Excel enregistre 0,012 sous la forme « 1.2E-2 » : lu « 1,2 », le stock était cent fois trop grand (audit 24/12).
+  const sci = scientificCell(raw);
+  if (sci !== null) return new D(sci).lt(1_000_000_000) ? new D(sci).toDecimalPlaces(4).toString() : null;
+  if (/^\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/.test(String(raw ?? ""))) return null; // une date n'est pas une quantité
   const m = /^\s*([0-9][0-9\s.,]*)/.exec(String(raw ?? "").replace(/ | /g, " "));
   if (!m) return null;
   let v = m[1]!.replace(/\s/g, "");

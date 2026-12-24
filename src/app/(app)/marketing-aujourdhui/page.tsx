@@ -97,7 +97,7 @@ export default async function MarketingTodayPage({
               </span>
             )}
             <MessageSquareText aria-hidden className="h-6 w-6" />
-            Répondre aux avis
+            {hasPermission(s.ctx, "reviews.manage") ? "Répondre aux avis" : "Avis à répondre"}
           </Link>
         )}
         {t.reviews && hasPermission(s.ctx, "reviews.manage") && (

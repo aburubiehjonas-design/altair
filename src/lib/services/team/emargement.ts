@@ -41,7 +41,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning";
-import { DomainError } from "@/lib/errors";
+import { DomainError, raisonLisible } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isoDate = z
@@ -464,7 +464,7 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
   if (!items.length) throw new EmargementError("Cochez au moins un shift.");
   if (items.length > 200) throw new EmargementError("200 shifts au plus en une fois.");
   let validated = 0;
-  const errors: string[] = [];
+  const failed: { shiftId: string; message: string }[] = [];
   for (const raw of items) {
     try {
       const v = itemSchema.parse(raw);
@@ -483,10 +483,34 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
       );
       validated++;
     } catch (e) {
-      errors.push(e instanceof Error ? e.message : "Erreur technique");
+      failed.push({ shiftId: String(raw?.shiftId ?? ""), message: raisonLisible(e, PANNE) });
     }
   }
-  return { validated, errors };
+  return { validated, errors: await namedRefusals(ctx, failed, dbx), failed: failed.map((x) => x.shiftId) };
+}
+
+const PANNE = "erreur technique, rien n'a été enregistré pour ce shift";
+
+/** « Ana MARTIN, 24/12 : la pause dépasse… » : sur vingt shifts validés ensemble, on sait lequel reprendre. */
+async function namedRefusals(ctx: AccessContext, failed: { shiftId: string; message: string }[], dbx: DB) {
+  const ids = failed.map((x) => x.shiftId).filter((id) => z.string().uuid().safeParse(id).success);
+  const S = schema.shifts,
+    E = schema.employees;
+  const people = ids.length
+    ? await dbx
+        .select({
+          id: S.id,
+          date: S.date,
+          firstName: E.firstName,
+          lastName: E.lastName,
+          birthName: E.birthName,
+        })
+        .from(S)
+        .innerJoin(E, eq(E.id, S.employeeId))
+        .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.id, ids)))
+    : [];
+  const who = new Map(people.map((p) => [p.id, `${nameOf(p)}, ${p.date.slice(8)}/${p.date.slice(5, 7)}`]));
+  return failed.map((x) => (who.has(x.shiftId) ? `${who.get(x.shiftId)} : ${x.message}` : x.message));
 }
 
 /**

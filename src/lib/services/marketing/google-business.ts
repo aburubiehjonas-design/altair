@@ -170,6 +170,15 @@ export async function listGoogleLocations(
   return [...byId.values()];
 }
 
+/** Une fiche Google ne suit qu'un établissement ALTAIR de l'organisation. */
+async function assertListingFree(organizationId: string, establishmentId: string, locationName: string, dbx: DB | Tx) {
+  const taken = (await establishmentConnections(organizationId, dbx)).some((c) => {
+    const other = locationOf(c);
+    return c.establishmentId !== establishmentId && !!other && locationId(other) === locationId(locationName);
+  });
+  if (taken) throw new GoogleError("Cet établissement Google est déjà relié à un autre établissement ALTAIR.");
+}
+
 /**
  * Relie un établissement ALTAIR à un établissement Google (choisi dans la liste relue chez Google, aucune valeur libre) ou le
  * délie (null). Changer d'établissement Google efface les avis lus de l'ancien (ils ne correspondent plus à la fiche suivie).
@@ -187,26 +196,31 @@ export async function setEstablishmentLocation(
   let loc: GoogleLocation | null = null;
   if (locationName !== null) {
     if (!isLocationName(locationName)) throw new GoogleError("Établissement Google invalide.");
-    const others = (await establishmentConnections(ctx.organizationId, dbx)).filter((c) => {
-      const other = locationOf(c);
-      return c.establishmentId !== establishmentId && !!other && locationId(other) === locationId(locationName);
-    });
-    if (others.length)
-      throw new GoogleError("Cet établissement Google est déjà relié à un autre établissement ALTAIR.");
+    await assertListingFree(ctx.organizationId, establishmentId, locationName, dbx);
     loc = (await listGoogleLocations(ctx, now, dbx, f)).find((l) => l.locationName === locationName) ?? null;
     if (!loc) throw new GoogleError("Établissement Google introuvable avec cette connexion.");
   }
   return dbx.transaction(async (tx) => {
+    // Deux personnes qui choisissent la même fiche au même moment : une à la fois, la seconde est refusée.
+    await tx
+      .select({ id: C.id })
+      .from(C)
+      .where(and(eq(C.organizationId, ctx.organizationId), eq(C.provider, GOOGLE_ACCOUNT_PROVIDER)))
+      .for("update");
+    if (loc) await assertListingFree(ctx.organizationId, establishmentId, loc.locationName, tx);
     const before = await establishmentConnection(ctx.organizationId, establishmentId, tx);
     const prev = locationOf(before);
+    // Même fiche choisie à nouveau : ses chiffres et sa note restent affichés, elle est seulement relue.
+    const kept =
+      loc && prev === loc.locationName ? ((before!.publicConfig ?? {}) as GoogleEstConfig) : { lastSync: null };
     const publicConfig: GoogleEstConfig = loc
       ? {
+          ...kept,
           accountName: loc.accountName,
           locationName: loc.locationName,
           title: loc.title,
           address: loc.address,
           reviewUri: loc.reviewUri,
-          lastSync: null,
         }
       : {};
     const values = {

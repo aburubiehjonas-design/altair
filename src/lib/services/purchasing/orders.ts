@@ -4,6 +4,8 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { unitCount } from "@/lib/format/quantite";
+import { aLieu } from "@/lib/format/lieu";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
@@ -48,7 +50,7 @@ import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import type { PriceSource } from "@/lib/services/purchasing/stock";
 import { teamMailConfig, enqueueMailId, mailQuotaLeft, mailLimitReached } from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
-import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
+import { renderOrderPdf, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
@@ -242,6 +244,47 @@ export async function orderPacksUnchecked(
       return [i.id, size ? new D(size) : null];
     }),
   );
+}
+
+/**
+ * Ce que contient le brouillon enregistré et que la version envoyée changerait (appli Commande, deux personnes sur la même
+ * commande) : une phrase, vide si les quantités sont les mêmes. Quantités dans l'unité de commande (colis, sinon unité).
+ */
+export async function orderDraftDifferences(
+  ctx: AccessContext,
+  id: string,
+  input: OrderLinesInput,
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "purchases.manage");
+  await mustLoad(ctx, id, dbx, ["draft"]);
+  const data = orderLinesSchema.parse(input);
+  const L = schema.purchaseOrderLines;
+  const saved = await dbx
+    .select({ itemId: L.itemId, packs: L.packs, quantity: L.quantity, name: schema.purchaseItems.name })
+    .from(L)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, L.itemId))
+    .where(and(eq(L.orderId, id), eq(L.organizationId, ctx.organizationId)))
+    .orderBy(asc(L.position));
+  const mine = new Map(data.lines.map((l) => [l.itemId, new D(l.amount)]));
+  const show = (d: InstanceType<typeof D>) => d.toString().replace(".", ",");
+  const diffs = saved.flatMap((l) => {
+    const theirs = new D(l.packs ?? l.quantity);
+    const own = mine.get(l.itemId) ?? new D(0);
+    return own.eq(theirs)
+      ? []
+      : [`${l.name}\u00a0: ${show(theirs)} (vous\u00a0: ${own.isZero() ? "rien" : show(own)})`];
+  });
+  const known = new Set(saved.map((l) => l.itemId));
+  const added = data.lines.filter((l) => !known.has(l.itemId) && new D(l.amount).gt(0)).length;
+  const parts: string[] = [];
+  if (diffs.length)
+    parts.push(
+      `Dans sa version : ${diffs.slice(0, 5).join(", ")}${diffs.length > 5 ? ` et ${diffs.length - 5} autres` : ""}.`,
+    );
+  if (added === 1) parts.push("Un de vos produits n'y est pas.");
+  else if (added) parts.push(`${added} de vos produits n'y sont pas.`);
+  return parts.join(" ");
 }
 
 /** Enregistre le brouillon : remplace toutes les lignes (quantité 0 = ligne retirée) et recalcule les montants. */
@@ -1591,7 +1634,7 @@ export function orderEmailText(
     body: [
       `Bonjour,`,
       ``,
-      `Merci de bien vouloir nous livrer le ${date} à ${o.establishmentName} :`,
+      `Merci de bien vouloir nous livrer le ${date} ${aLieu(o.establishmentName)} :`,
       ``,
       ...lines,
       ``,
@@ -1704,6 +1747,19 @@ export async function emailOrderToSupplier(
   });
 }
 
+/** « Société Alpha SAS » : la forme juridique n'est ajoutée que si le nom ne la porte pas déjà (« Alpha SAS SAS », audit 24/12). */
+export function legalTitle(name: string | null | undefined, form: string | null | undefined): string {
+  const n = name?.trim() ?? "",
+    f = form?.trim() ?? "";
+  const words = (v: string) =>
+    ` ${v
+      .toLowerCase()
+      .replace(/\./g, "")
+      .replace(/[^a-z0-9à-ÿ]+/g, " ")
+      .trim()} `;
+  return !n || !f || words(n).includes(words(f)) ? n || "" : `${n} ${f}`;
+}
+
 type LoadedOrder = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 /** Contenu du bon PDF d'une commande validée : l'établissement est l'adresse de livraison, montants du bon tels qu'enregistrés. */
@@ -1748,7 +1804,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
     delivery: { name: est?.name ?? data.establishmentName, lines: present([...estAddress, orgName]) },
     // Facturé à : la société de l'établissement (raison sociale, siège déclaré sinon adresse de l'établissement, SIREN, TVA).
     billing: {
-      name: present([est?.legalName, est?.legalForm]).join(" ") || orgName,
+      name: legalTitle(est?.legalName, est?.legalForm) || orgName,
       lines: present([
         ...(est?.hr?.registeredAddress ? [est.hr.registeredAddress] : estAddress),
         est?.siren ? `SIREN ${est.siren}` : null,
@@ -1765,7 +1821,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
         name: l.name,
         ref: l.supplierRef,
         quantity: packs ? l.line.packs! : l.line.quantity,
-        packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${pdfQty(l.line.packSize!)} ${l.unit}` : null,
+        packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${unitCount(l.line.packSize!, l.unit)}` : null,
         billedQuantity: l.line.quantity,
         billedUnit: l.unit,
         unitPriceHt: l.line.unitPriceHt,

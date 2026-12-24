@@ -2,6 +2,7 @@
 import { and, between, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { demandeNouveaux } from "@/lib/ialtair/precision";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { CONTRACT_KINDS } from "@/lib/team/hr";
@@ -9,7 +10,7 @@ import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
-import { END_REASONS, listEmployees } from "@/lib/services/team/team";
+import { END_REASONS, listEmployees, seesCivilStatus } from "@/lib/services/team/team";
 import {
   SITES_MAX,
   blocChiffres,
@@ -34,15 +35,19 @@ export const anciennete: Reponseur = async (d) => {
   const lus = tous
     .filter((x) => x.hiredOn && x.hiredOn <= d.today && (!cites.length || cites.includes(x.employee)))
     .sort((a, b) => a.hiredOn!.localeCompare(b.hiredOn!));
+  const nouveaux = !cites.length && demandeNouveaux(d.texte);
+  if (nouveaux) lus.reverse();
   const un = lus[0];
   const sans = tous.filter((x) => !x.hiredOn).length;
   return blocChiffres("equipe_jour", d, null, {
-    titre: "Ancienneté",
+    titre: nouveaux ? "Dernières embauches" : "Ancienneté",
     texte: !un
       ? "Aucune date d'embauche n'est connue."
       : cites.length
         ? `${nomDe(un.employee)} est dans l'équipe depuis le ${frDate(un.hiredOn!)}.`
-        : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
+        : nouveaux
+          ? `La dernière personne embauchée est ${nomDe(un.employee)}, le ${frDate(un.hiredOn!)}.`
+          : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
     chiffres: [],
     certitude: un ? (sans ? "partielle" : "sure") : "absente",
     sources: ["Équipe › contrats"],
@@ -181,6 +186,18 @@ export const departs: Reponseur = async (d) => {
     )
     .groupBy(C.endReason);
   const total = fins.reduce((n, x) => n + x.n, 0);
+  // Dans une petite équipe, « Licenciement : 1 » désigne une personne : le motif suit le même droit que sa fiche (C13-047).
+  if (!seesCivilStatus(d.ctx))
+    return blocChiffres("equipe_jour", d, p, {
+      titre: "Départs de l'équipe",
+      texte: total
+        ? `${pluriel(total, "contrat terminé", "contrats terminés")}. Les motifs sont réservés à ceux qui gèrent les dossiers de l'équipe.`
+        : "Aucun contrat ne s'est terminé sur cette période.",
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Équipe › contrats"],
+      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+    });
   const demissions = fins.find((x) => x.motif === "demission")?.n ?? 0;
   const sans = fins.filter((x) => !x.motif).reduce((n, x) => n + x.n, 0);
   const vise = /demission/.test(d.texte);
