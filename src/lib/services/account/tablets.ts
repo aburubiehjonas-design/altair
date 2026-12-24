@@ -10,7 +10,7 @@
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
@@ -255,6 +255,78 @@ export async function setTabletPhoto(ctx: AccessContext, id: string, on: boolean
   });
 }
 
+/** La personne qui a ajouté l'appareil a-t-elle toujours le droit de le gérer ? Sinon il ne s'ouvre plus. */
+const stillManages = (creator: AccessContext | null, d: { mode: string; establishmentId: string }) =>
+  !!creator &&
+  hasPermission(creator, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]) &&
+  (creator.establishmentIds === null || creator.establishmentIds.includes(d.establishmentId));
+
+const pairedBy = (ctx: AccessContext, userId: string, dbx: DB) =>
+  dbx
+    .select({
+      id: schema.tabletDevices.id,
+      name: schema.tabletDevices.name,
+      mode: schema.tabletDevices.mode,
+      establishmentId: schema.tabletDevices.establishmentId,
+    })
+    .from(schema.tabletDevices)
+    .where(
+      and(
+        eq(schema.tabletDevices.organizationId, ctx.organizationId),
+        eq(schema.tabletDevices.createdBy, userId),
+        isNotNull(schema.tabletDevices.tokenHash),
+        isNull(schema.tabletDevices.revokedAt),
+      ),
+    )
+    .orderBy(asc(schema.tabletDevices.name));
+
+/** Appareils en service ajoutés par ce membre : ils s'arrêtent s'il perd son accès (audit 360° C07-026). */
+export async function devicesAddedBy(ctx: AccessContext, userId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "members.manage");
+  return (await pairedBy(ctx, userId, dbx)).map((d) => ({ name: d.name, mayKeep: stillManages(ctx, d) }));
+}
+
+/** Noms des appareils de ce membre qui ne s'ouvrent plus avec ses droits actuels. */
+export async function stoppedDevicesOf(
+  ctx: AccessContext,
+  membershipId: string,
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "members.manage");
+  if (!isUuid(membershipId)) return [];
+  const [m] = await dbx
+    .select({ userId: schema.memberships.userId })
+    .from(schema.memberships)
+    .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  if (!m) return [];
+  const { userId } = m;
+  const devices = await pairedBy(ctx, userId, dbx);
+  if (!devices.length) return [];
+  const creator = await loadAccessContext(userId, ctx.organizationId, dbx);
+  return devices.filter((d) => !stillManages(creator, d)).map((d) => d.name);
+}
+
+/**
+ * Reprend à son nom les appareils d'un membre qui part, pour qu'ils restent en service. Seulement ceux que l'appelant gère
+ * lui-même ; les autres s'arrêtent. À appeler dans la transaction qui retire le membre.
+ */
+export async function takeOverDevices(ctx: AccessContext, userId: string, tx: DB): Promise<string[]> {
+  const kept = (await pairedBy(ctx, userId, tx)).filter((d) => stillManages(ctx, d));
+  for (const d of kept) {
+    await tx.update(schema.tabletDevices).set({ createdBy: ctx.userId }).where(eq(schema.tabletDevices.id, d.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "tablet.take_over",
+      entityType: "tablet_device",
+      entityId: d.id,
+      before: { createdBy: userId },
+      after: { createdBy: ctx.userId, name: d.name },
+    });
+  }
+  return kept.map((d) => d.name);
+}
+
 /** Tablettes des établissements accessibles, pour les types que la personne gère. */
 export async function listTablets(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
   const modes = TABLET_MODES.filter((m) => hasPermission(ctx, TABLET_MANAGE_PERMISSION[m]));
@@ -266,6 +338,9 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
     .innerJoin(schema.users, eq(schema.users.id, schema.tabletDevices.createdBy))
     .where(and(eq(schema.tabletDevices.organizationId, ctx.organizationId), isNull(schema.tabletDevices.revokedAt)))
     .orderBy(asc(schema.establishments.name), asc(schema.tabletDevices.createdAt));
+  const creators = new Map<string, AccessContext | null>();
+  for (const id of new Set(rows.filter((r) => r.d.tokenHash).map((r) => r.d.createdBy)))
+    creators.set(id, await loadAccessContext(id, ctx.organizationId, dbx));
   return rows
     .filter(
       (r) =>
@@ -282,6 +357,8 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
       photoOnPunch: d.photoOnPunch,
       signatureOnPunch: d.signatureOnPunch,
       paired: !!d.tokenHash,
+      /** Appairée, mais la personne qui l'a ajoutée n'a plus ce droit : elle ne s'ouvre plus. */
+      stopped: !!d.tokenHash && !stillManages(creators.get(d.createdBy) ?? null, d),
       pairedAt: d.pairedAt,
       lastSeenAt: d.lastSeenAt,
       waitingCode: !d.tokenHash && !!d.pairingExpiresAt && d.pairingExpiresAt > now,
@@ -387,12 +464,7 @@ export async function loadTabletSession(
   const d = row.d,
     mode = d.mode as TabletMode;
   const creator = await loadAccessContext(d.createdBy, d.organizationId, dbx);
-  if (
-    !creator ||
-    !hasPermission(creator, TABLET_MANAGE_PERMISSION[mode]) ||
-    (creator.establishmentIds !== null && !creator.establishmentIds.includes(d.establishmentId))
-  )
-    return null;
+  if (!stillManages(creator, d)) return null;
   if (!d.lastSeenAt || now.getTime() - d.lastSeenAt.getTime() > 5 * 60_000) {
     await dbx.update(schema.tabletDevices).set({ lastSeenAt: now }).where(eq(schema.tabletDevices.id, d.id));
   }

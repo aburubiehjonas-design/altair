@@ -5,6 +5,8 @@
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.1017)** : AltairPDF : fichiers d'Excel en français convertis avec leurs accents, images rangées dans un bloc du PDF modifiables.
 **24/12/2026 (v0.1021)** : cybersécurité, tour 4 : la fiche de la société, la signature de l'employeur et l'impôt ne se changent plus depuis un seul de ses restaurants.
+**24/12/2026 (v0.1025)** : Aide, audit 360°, lot 4 : volet d'aide et bandeau du haut lisibles sur petit téléphone en très grand texte.
+**24/12/2026 (v0.1027)** : HACCP, audit 360°, tour 5 : historiques complets au-delà de 5 000 relevés, rappels anciens toujours visibles, lignes annulées lisibles.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.994)** : cybersécurité, tour 3 : le reste des réglages communs est réservé aux personnes qui gèrent tous les restaurants, et le motif d'annulation d'un accident est chiffré.
 **24/12/2026 (v0.997)** : AltairPDF : pages courtes, affiches et images TIFF acceptées, « Diviser » et « PDF vers image » trois fois plus rapides.
@@ -30,6 +32,7 @@
 
 **23/12/2026 (v0.950)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
 **24/12/2026 (v0.980)** : site public (audit 360°, chantier 09, contre-audit en ligne) : pied de page et liste des applications plus courts au téléphone, mots composés jamais coupés.
+**24/12/2026 (v0.1023)** : site public (audit 360°, chantier 09, tour 5) : vraies captures sur les pages Solutions, création de compte plus courte au téléphone, site vérifié dans Firefox et dans le moteur de Safari.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

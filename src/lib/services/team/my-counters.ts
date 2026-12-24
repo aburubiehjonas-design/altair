@@ -7,6 +7,7 @@
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -109,6 +110,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             eq(schema.shifts.employeeId, me.id),
+            expectedShift(),
             gte(schema.shifts.date, firstMonday),
             lte(schema.shifts.date, lastSunday),
           ),

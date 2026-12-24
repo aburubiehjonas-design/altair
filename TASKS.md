@@ -2,11 +2,14 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.
+- [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
 - [x] Audit 360°, chantier 17, Aide, lot 3 (v0.1001) : CA17-04 corrigé, 30 guides ajoutés. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tours 4 et 5 (v0.1011) : dates vérifiées, quantités proposées justes, import d'inventaire et validation accélérés, messages d'import lisibles.
 - [x] Audit 360°, chantier 06 Sécurité, tour 4 (v0.1016) : rapport remplacé dans Documents repris au registre, non-conformités jamais masquées, moyens de secours modifiables, DUERP sans modèle.
+- [x] Audit 360°, chantier 17, Aide, lot 4 (v0.1025) : volet d'aide en très grand texte (boutons, croix), bandeau du haut sur petit iPhone.
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
@@ -20,6 +23,7 @@
 - [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
 - [x] Audit 360°, chantier 09, site vitrine, tour 1 (v0.950) : module Administratif présenté, 17 écrans recapturés, typographie, démonstration au téléphone, sommaire des pages légales, œil sur le mot de passe à l'inscription.
 - [x] Audit 360°, chantier 09, site vitrine, contre-audit en ligne (v0.980) : 387 vues sur altair.paris sans défaut ; petits défauts du téléphone corrigés.
+- [x] Audit 360°, chantier 09, site vitrine, tour 5 (v0.1023) : Firefox et moteur de Safari vérifiés, page « Créer un compte » mieux rangée.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, conversions et images (v0.1017) : CSV et textes d'Excel français acceptés, refus Office expliqués, images d'un bloc modifiables (K-924).
 - [x] AltairPDF, documents difficiles et vitesse (v0.997) : 32 outils passés sur 13 documents, refus injustifiés corrigés, contrôles menés trois à la fois.
@@ -1436,6 +1440,7 @@
 - [x] Participations croisées au même instant refusées (C07-016, v0.926)
 - [x] Réglages : saisies de deux personnes gardées, convention collective, accès inchangé, textes entiers (C07-017 à C07-021, v0.957)
 - [x] Réglages : gestes simultanés sur un accès, invitation en double, recherche complétée (C07-022 à C07-025, v0.993)
+- [x] Réglages : tablettes d'un membre retiré, verrou des suppressions, lien refusé (C07-026 à C07-028, v0.1026)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés

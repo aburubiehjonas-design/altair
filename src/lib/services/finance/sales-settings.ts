@@ -130,7 +130,8 @@ export async function saveFamily(
 /** Crée les familles proposées absentes (au clic seulement) : aucune règle, aucun montant. */
 export async function createSuggestedFamilies(ctx: AccessContext, dbx: DB = defaultDb) {
   assertOrgWide(ctx);
-  const { families } = await listFamilies(ctx, { includeArchived: true }, dbx);
+  // Une famille archivée est restaurée (saveFamily) : sinon le bouton répondait « 0 famille créée ».
+  const { families } = await listFamilies(ctx, {}, dbx);
   const have = new Set(families.map((f) => f.name.toLowerCase()));
   let created = 0;
   for (const [i, name] of SUGGESTED_FAMILIES.entries()) {
@@ -261,9 +262,14 @@ export async function listUnmappedLabels(
     gte(S.businessDate, since),
   );
   const [cats, prods, rules] = await Promise.all([
-    dbx.selectDistinct({ v: S.category }).from(S).where(where).limit(500),
-    dbx.selectDistinct({ v: S.product }).from(S).where(where).limit(500),
-    dbx.select({ kind: R.matchKind, key: R.matchKey }).from(R).where(eq(R.organizationId, ctx.organizationId)),
+    dbx.selectDistinct({ v: S.category }).from(S).where(where).orderBy(asc(S.category)).limit(2000),
+    dbx.selectDistinct({ v: S.product }).from(S).where(where).orderBy(asc(S.product)).limit(2000),
+    // C19-055 : une correspondance vers une famille archivée ne classe plus rien, le libellé redevient à classer.
+    dbx
+      .select({ kind: R.matchKind, key: R.matchKey })
+      .from(R)
+      .innerJoin(schema.salesFamilies, eq(schema.salesFamilies.id, R.familyId))
+      .where(and(eq(R.organizationId, ctx.organizationId), isNull(schema.salesFamilies.archivedAt))),
   ]);
   const mapped = new Set(rules.map((r) => `${r.kind}|${r.key}`));
   const pick = (kind: string, vals: { v: string | null }[]) => {

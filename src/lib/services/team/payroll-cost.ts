@@ -10,6 +10,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql, 
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -172,6 +173,7 @@ async function payrollCostInputsUncached(
             eq(s.organizationId, ctx.organizationId),
             inArray(s.establishmentId, establishmentIds),
             isNotNull(s.employeeId),
+            expectedShift(),
             gte(s.date, wide.from),
             lte(s.date, wide.to),
           ),
@@ -250,6 +252,7 @@ async function payrollCostInputsUncached(
                 eq(s.organizationId, ctx.organizationId),
                 notInArray(s.establishmentId, establishmentIds),
                 inArray(s.employeeId, ids),
+                expectedShift(),
                 gte(s.date, wide.from),
                 lte(s.date, wide.to),
               ),

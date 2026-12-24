@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import {
   BookUser,
   Calculator,
@@ -106,7 +108,7 @@ const PAGES = [
 ];
 
 /** En-tête commun des pages Administratif : titre, choix du restaurant et liste des pages au téléphone. */
-export function AdminShell({
+export async function AdminShell({
   path,
   title,
   description,
@@ -126,6 +128,10 @@ export function AdminShell({
   menu?: boolean;
   children: ReactNode;
 }) {
+  const s = menu ? await currentSession() : null;
+  const pages = PAGES.filter(
+    (p) => p.href !== "/administratif/pannes" || (s?.ctx && hasPermission(s.ctx, "maintenance.view")),
+  );
   return (
     <>
       {/* Page de détail (un contrôle…) : au téléphone, « Contrôles ▾ » nomme déjà la page parente ; le lien « ‹ Contrôles »
@@ -135,7 +141,7 @@ export function AdminShell({
         <SubNav
           register={false}
           label="Pages Administratif"
-          items={PAGES.map((p) => ({ ...p, href: `${p.href}?e=${est.id}`, match: [p.href] }))}
+          items={pages.map((p) => ({ ...p, href: `${p.href}?e=${est.id}`, match: [p.href] }))}
         />
       )}
       <PageHeader
