@@ -20,7 +20,7 @@ import {
   scanDeliveryNoteAction,
   type OrderState,
 } from "./actions";
-import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Button, CODE_INPUT, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
@@ -1122,6 +1122,7 @@ export function ReceptionForm({
                     <Input
                       aria-label={`Numéro de lot ${l.name}`}
                       maxLength={60}
+                      {...CODE_INPUT}
                       value={x.lot ?? ""}
                       onChange={(e) => setX({ lot: e.target.value })}
                       placeholder="N° de lot"
