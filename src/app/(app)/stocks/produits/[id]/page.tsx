@@ -78,6 +78,16 @@ export default async function ProductPage({
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title={item.name}
+        // Le stock d'abord : au téléphone, il fallait passer la photo, la fiche et les offres pour le trouver (C03-162).
+        meta={
+          <a href="#stock" className="underline-offset-2 hover:underline" data-stock-en-bref>
+            En stock :{" "}
+            <span className="font-semibold text-fg">
+              {r && r.quantity !== null ? unitCount(r.quantity, item.unit) : "Donnée manquante"}
+            </span>
+            {estName && ` · ${estName}`}
+          </a>
+        }
         description={[
           EXPENSE_CATEGORIES.find((c) => c.code === item.category)?.label,
           item.family,
@@ -248,7 +258,11 @@ export default async function ProductPage({
       )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.3fr]">
         <Card>
-          <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
+          <CardTitle hint={`${estName} · au ${day(todayParis())}`}>
+            <span id="stock" className="scroll-mt-24">
+              Stock en continu
+            </span>
+          </CardTitle>
           {!r || r.quantity === null ? (
             <p className="text-sm text-muted">
               {r?.uncounted

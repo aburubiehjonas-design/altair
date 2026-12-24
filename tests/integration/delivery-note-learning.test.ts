@@ -85,14 +85,12 @@ describe("Références apprises à la lecture d'un bon de livraison", () => {
     expect(r.status).toBe("lu");
     expect((await item("Crème liquide 35%")).barcode).toBe("3760000000017");
     expect((await item("Beurre doux")).barcode).toBe("3760000000031");
-    expect((await item("Lait entier")).supplierRef).toBe("LAI42");
+    // Une seule lecture ne suffit pas pour une référence sans clé de contrôle (C03-159).
+    expect((await item("Lait entier")).supplierRef).toBeNull();
     const c = await deliveryNoteControl(A.ctx, po);
-    expect(c.scan!.extracted!.learned!.map((x) => [x.name, x.kind, x.code]).sort()).toEqual(
-      [
-        ["Crème liquide 35%", "barcode", "3760000000017"],
-        ["Lait entier", "supplier_ref", "LAI42"],
-      ].sort(),
-    );
+    expect(c.scan!.extracted!.learned!.map((x) => [x.name, x.kind, x.code]).sort()).toEqual([
+      ["Crème liquide 35%", "barcode", "3760000000017"],
+    ]);
     const [audit] = await db
       .select()
       .from(schema.auditLog)
@@ -116,6 +114,20 @@ describe("Références apprises à la lecture d'un bon de livraison", () => {
     expect(creme.doc?.label).toBe("CR LIQ UHT");
     expect(creme.score).toBeGreaterThan(1);
     expect(c2.scan!.extracted!.learned ?? []).toEqual([]);
+  });
+
+  it("référence fournisseur : apprise quand un deuxième bon la confirme, jamais si la lecture diffère (C03-159)", async () => {
+    // « LAI42 » a été lu sur le premier bon ; celui-ci est mal lu (« LAl42 » en « LA142 »), le suivant confirme.
+    const wrong = await order();
+    await scanDeliveryNote(A.ctx, wrong, ocr("LA142 Lait entier 12 pce 1,05 12,60"));
+    expect((await item("Lait entier")).supplierRef).toBeNull();
+    const again = await order();
+    await scanDeliveryNote(A.ctx, again, ocr("LAI42 Lait entier 12 pce 1,05 12,60"));
+    expect((await item("Lait entier")).supplierRef).toBe("LAI42");
+    const c = await deliveryNoteControl(A.ctx, again);
+    expect(c.scan!.extracted!.learned!.map((x) => [x.name, x.kind, x.code])).toEqual([
+      ["Lait entier", "supplier_ref", "LAI42"],
+    ]);
   });
 
   it("fiche d'un autre fournisseur habituel : sa référence n'est pas remplacée par celle d'un autre", async () => {
