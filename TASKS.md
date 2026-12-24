@@ -34,6 +34,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
 - [x] Audit 360°, chantier 13, tour 26 (v0.1352) : lecteurs de documents bornés (C13-088 à C13-091).
+- [x] Audit 360°, chantier 13, tour 31 (v0.1436) : comparaisons de grandes listes préparées une fois (C13-096 à C13-099).
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
