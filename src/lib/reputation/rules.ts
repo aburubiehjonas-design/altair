@@ -5,7 +5,7 @@
  */
 import { aLieu, deLieu } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
-import Papa from "papaparse";
+import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
 import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
@@ -738,12 +738,11 @@ function parseDay(raw: string): string | null {
 /** Import CSV (« ; » ou « , ») : date, note (1 à 5), auteur, texte, source (facultative). 2 000 lignes au plus. */
 export function parseReviewsCsv(content: string, defaultSource: ReviewSource, today: string): ReviewImport {
   const errors: ReviewImport["errors"] = [];
-  const parsed = Papa.parse<Record<string, string>>(content.replace(/^﻿/, ""), {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(content.replace(/^﻿/, ""), errors, {
     delimitersToGuess: [";", ",", "\t"],
     transformHeader: (h) => HEADERS[norm(h)] ?? `?${h}`,
   });
+  if (!parsed) return { rows: [], errors };
   const fields = parsed.meta.fields ?? [];
   for (const req of ["reviewedOn", "rating"])
     if (!fields.includes(req))

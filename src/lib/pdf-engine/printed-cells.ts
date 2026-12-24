@@ -2,7 +2,8 @@
  * AltairPDF, « Excel en PDF » : ce qu'un classeur n'imprime pas (feuilles, lignes et colonnes masquées, cellules hors de
  * la zone d'impression). Le contrôle du PDF ne doit pas les croire perdues, et la personne doit le savoir. Règles pures.
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { balises, balisesSeules, remplacerBalises } from "@/lib/files/balises";
 import { attr, columnNumber, MAX_UNZIPPED, plain, relsOf } from "./sheet-fit";
 
@@ -28,7 +29,7 @@ export function printedOnly(book: Uint8Array): { bytes: Uint8Array; sheets: stri
   let size = 0;
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
+    files = openZip(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
   } catch {
     return null;
   }
