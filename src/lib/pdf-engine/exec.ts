@@ -1,7 +1,7 @@
 /**
  * ALTAÏR PDF : exécution isolée des moteurs externes (qpdf, Poppler, Ghostscript, Tesseract). Serveur seulement.
  *
- * - Un seul traitement lourd à la fois par copie du serveur (file d'attente), sur un seul cœur (`OMP_THREAD_LIMIT=1`).
+ * - Un seul traitement long et un seul court à la fois par copie du serveur (files d'attente), sur un seul cœur (`OMP_THREAD_LIMIT=1`).
  * - Chaque outil tourne avec un plafond de mémoire et de temps processeur (`prlimit`, util-linux) et une durée maximale.
  * - Environnement vidé : seul PATH est transmis, HOME pointe vers le dossier de travail, aucune variable secrète ne passe.
  * - Les mots de passe ne figurent jamais dans la ligne de commande (visible par `ps`) : ils sont écrits dans un fichier
@@ -12,7 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import { execFile, type ExecFileOptionsWithBufferEncoding, type ExecFileException } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DomainError } from "@/lib/errors";
@@ -72,21 +72,59 @@ const stopIfCancelled = () => {
   if (jobContext.getStore()?.signal?.aborted) throw new PdfEngineError(CANCELLED);
 };
 
-type Lane = { busy: boolean; waiting: (() => void)[] };
-/** Deux files : les traitements, et les gestes courts (aperçu, lecture des pages) qui n'attendent pas un OCR. */
-const lanes: Record<"lourd" | "court", Lane> = {
+interface Waiting {
+  start: () => void;
+  /** Rang dans la file, dit à l'utilisateur à chaque fois qu'il avance. */
+  tell: (before: number) => void;
+}
+type Lane = { busy: boolean; waiting: Waiting[] };
+/**
+ * Trois files : les traitements longs (lecture OCR, conversions), les traitements de quelques secondes (tourner,
+ * fusionner…), qui n'attendent pas derrière le scan d'un collègue, et les gestes courts (aperçu, lecture des pages).
+ */
+const lanes: Record<"lourd" | "rapide" | "court", Lane> = {
   lourd: { busy: false, waiting: [] },
+  rapide: { busy: false, waiting: [] },
   court: { busy: false, waiting: [] },
 };
+const tellAll = (lane: Lane) => lane.waiting.forEach((w, i) => w.tell(i + 1));
+
+/** Attend son tour ; « Annuler » rend la place aussitôt. */
+function turn(lane: Lane): Promise<void> {
+  const { signal, onStep } = jobContext.getStore() ?? {};
+  return new Promise((resolve, reject) => {
+    const leave = () => {
+      lane.waiting = lane.waiting.filter((w) => w !== me);
+      tellAll(lane);
+      reject(new PdfEngineError(CANCELLED));
+    };
+    const me: Waiting = {
+      start: () => {
+        signal?.removeEventListener("abort", leave);
+        resolve();
+      },
+      tell: (before) =>
+        onStep?.(
+          before === 1
+            ? "En attente : un traitement avant le vôtre"
+            : `En attente : ${before} traitements avant le vôtre`,
+        ),
+    };
+    signal?.addEventListener("abort", leave, { once: true });
+    lane.waiting.push(me);
+    tellAll(lane);
+  });
+}
 
 /** File d'attente : un traitement à la fois par file, MAX_WAITING_JOBS en attente au plus. */
 export async function oneJobAtATime<T>(job: () => Promise<T>, kind: keyof typeof lanes = "lourd"): Promise<T> {
   const lane = lanes[kind];
+  stopIfCancelled();
   if (lane.busy) {
     if (lane.waiting.length >= MAX_WAITING_JOBS)
       throw new PdfEngineError("Beaucoup de documents sont en cours de traitement : réessayez dans une minute.");
-    reportStep("En attente d'un autre traitement");
-    await new Promise<void>((resolve) => lane.waiting.push(resolve));
+    await turn(lane);
+    reportStep("Traitement en cours");
   }
   lane.busy = true;
   try {
@@ -94,8 +132,10 @@ export async function oneJobAtATime<T>(job: () => Promise<T>, kind: keyof typeof
     return await job();
   } finally {
     const next = lane.waiting.shift();
-    if (next) next();
-    else lane.busy = false;
+    if (next) {
+      tellAll(lane);
+      next.start();
+    } else lane.busy = false;
   }
 }
 
@@ -179,9 +219,20 @@ export function runEngine(
   });
 }
 
+const workRoot = () => process.env.ALTAIR_PDF_WORK_DIR || tmpdir();
+
+/** Dossiers laissés par un serveur arrêté net pendant un traitement : effacés une heure après leur dernière écriture. */
+export async function sweepWorkDirs(now = Date.now()): Promise<void> {
+  for (const n of await readdir(workRoot()).catch(() => [] as string[])) {
+    if (!/^altair-pdf-[A-Za-z0-9]{6}$/.test(n)) continue;
+    const s = await stat(join(workRoot(), n)).catch(() => null);
+    if (s && now - s.mtimeMs > 60 * 60 * 1000) await rm(join(workRoot(), n), { recursive: true, force: true });
+  }
+}
+
 /** Dossier de travail d'un traitement, toujours effacé à la fin (réussite ou erreur). */
 export async function withWorkDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(join(process.env.ALTAIR_PDF_WORK_DIR || tmpdir(), "altair-pdf-"));
+  const dir = await mkdtemp(join(workRoot(), "altair-pdf-"));
   try {
     return await fn(dir);
   } finally {

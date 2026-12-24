@@ -53,7 +53,7 @@ import {
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
@@ -70,7 +70,7 @@ const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
   .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
-export const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+export const todayParis = () => jourParis();
 export const INVITE_DAYS = 7;
 
 /* ── Fiche du salarié connecté ─────────────────────────────────────────── */

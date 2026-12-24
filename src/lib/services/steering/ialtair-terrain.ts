@@ -6,9 +6,9 @@ import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { pluriel } from "@/lib/format/pluriel";
 import { weekOf } from "@/lib/reports/period";
-import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
-import { correspond, lieuDemande, momentDemande, nomDeProduit } from "@/lib/ialtair/precision";
+import { correspond, lieuDemande, momentDemande, nomDeProduit, platDemande } from "@/lib/ialtair/precision";
 import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
@@ -23,6 +23,7 @@ import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
+import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { listReviews } from "@/lib/services/marketing/reputation";
@@ -37,6 +38,7 @@ import {
 } from "@/lib/services/steering/ialtair-achats";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import {
+  avecSite,
   LIGNES_MAX,
   SITES_MAX,
   blocChiffres,
@@ -68,7 +70,6 @@ const nonLus = (d: Demande) =>
   d.sites.length > SITES_MAX
     ? [`Je lis ${SITES_MAX} établissements à la fois : précisez le nom d'un établissement pour les autres.`]
     : [];
-const avecSite = (d: Demande, nom: string, texte: string) => (lus(d).length > 1 ? `${nom} : ${texte}` : texte);
 
 /* ───────── Achats ───────── */
 
@@ -189,7 +190,7 @@ export function produitDemande(texte: string): string | null {
   if (!brut) return null;
   const net = brut
     .replace(
-      / (?:a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
+      / (?:(?:a|ont) t (?:il|elle|ils|elles)|a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
       "",
     )
     .trim();
@@ -369,9 +370,11 @@ export const stock: Reponseur = async (d) => {
   return blocChiffres("stock", d, null, {
     texte: !connus.length
       ? "Aucun inventaire validé : je ne connais pas votre stock."
-      : bas.length
-        ? `${pluriel(bas.length, "produit")} à recommander, dont ${ruptures} en rupture.`
-        : "Aucun produit suivi n'est sous son minimum.",
+      : total && /(?<= |^)(?:vaut|valeur|argent)(?= |$)/.test(d.texte)
+        ? `Votre stock vaut environ ${formatEUR(total)} HT.`
+        : bas.length
+          ? `${pluriel(bas.length, "produit")} à recommander, dont ${ruptures} en rupture.`
+          : "Aucun produit suivi n'est sous son minimum.",
     chiffres: total
       ? [
           {
@@ -426,7 +429,11 @@ export const stock: Reponseur = async (d) => {
 export const plats: Reponseur = async (d) => {
   const p = periodeDe(d, "plats");
   const m = await menuEngineering(d.ctx, d.ids, p.period);
-  const items = m.groups.flatMap((g) => g.items).filter((i) => i.unitMargin && i.totalMargin);
+  const nom = platDemande(d.texte);
+  const items = m.groups
+    .flatMap((g) => g.items)
+    .filter((i) => i.unitMargin && i.totalMargin && (!nom || correspond(i.label, nom)));
+  const sansFiche = nom ? m.notAnalysed.filter((x) => correspond(x.label, nom)) : [];
   const pires = /moins|perd|retirer|supprimer|enlever/.test(d.texte);
   const tries = [...items].sort((a, b) =>
     pires ? a.unitMargin!.compare(b.unitMargin!) : b.totalMargin!.compare(a.totalMargin!),
@@ -434,15 +441,22 @@ export const plats: Reponseur = async (d) => {
   const tete = tries[0];
   const nomQ = (c: string | null) => MENU_QUADRANTS.find((q) => q.code === c)?.label ?? "—";
   return blocChiffres("plats", d, p, {
-    texte: tete
-      ? pires
-        ? `Le plat qui laisse le moins de marge : ${tete.label}, ${formatEUR(tete.unitMargin!)} par portion.`
-        : `Le plat qui rapporte le plus : ${tete.label}, ${formatEUR(tete.totalMargin!)} de marge sur la période.`
-      : m.hasSales
-        ? "Aucun plat vendu n'est relié à une fiche technique avec un coût : je ne peux pas classer votre carte."
-        : "Aucune vente par plat sur cette période.",
+    ...(nom ? { titre: `Marge : ${nom}` } : {}),
+    texte: nom
+      ? tete
+        ? `${tete.label} : ${formatEUR(tete.unitMargin!)} de marge par portion, ${formatEUR(tete.totalMargin!)} sur la période pour ${nb(tete.quantity)} vendus.`
+        : sansFiche.length
+          ? `« ${sansFiche[0]!.label} » est vendu, mais n'est pas relié à une fiche technique avec un coût : sa marge n'est pas connue.`
+          : `Aucun plat vendu sur cette période ne porte le nom « ${nom} ».`
+      : tete
+        ? pires
+          ? `Le plat qui laisse le moins de marge : ${tete.label}, ${formatEUR(tete.unitMargin!)} par portion.`
+          : `Le plat qui rapporte le plus : ${tete.label}, ${formatEUR(tete.totalMargin!)} de marge sur la période.`
+        : m.hasSales
+          ? "Aucun plat vendu n'est relié à une fiche technique avec un coût : je ne peux pas classer votre carte."
+          : "Aucune vente par plat sur cette période.",
     chiffres: [],
-    certitude: tete ? (m.notAnalysed.length ? "partielle" : "sure") : "absente",
+    certitude: tete ? ((nom ? sansFiche : m.notAnalysed).length ? "partielle" : "sure") : "absente",
     sources: m.coverage.sources,
     ...(tete
       ? {
@@ -464,7 +478,7 @@ export const plats: Reponseur = async (d) => {
       : {}),
     aSavoir: [
       "Marge sur le coût matière seulement : le temps de préparation et les salaires ne sont pas comptés.",
-      ...(m.notAnalysed.length
+      ...(!nom && m.notAnalysed.length
         ? [
             `${pluriel(m.notAnalysed.length, "produit vendu sans fiche reliée", "produits vendus sans fiche reliée")} : non classés.`,
           ]
@@ -587,6 +601,12 @@ export const absences: Reponseur = async (d) => {
   });
 };
 
+const texteProposition = (proposes: number, vides: number, suite: boolean) =>
+  proposes
+    ? `Je propose ${pluriel(proposes, "horaire")}${vides ? `, dont ${pluriel(vides, "poste sans personne disponible", "postes sans personne disponible")}` : ""}. Rien n'est ajouté au planning sans votre accord.`
+    : suite
+      ? "Je n'ai pas d'horaire à ajouter."
+      : "Je n'ai aucun horaire à proposer : la semaine est déjà couverte, ou l'historique est trop court.";
 export const planningPropose: Reponseur = async (d) => {
   const p = d.periode ?? lirePeriode("semaine prochaine", d.today)!;
   const jour = p.entiere.from;
@@ -618,12 +638,21 @@ export const planningPropose: Reponseur = async (d) => {
   );
   const proposes = props.reduce((n, x) => n + x.r.shifts.filter((h) => !un || h.date === un).length, 0);
   const vides = props.reduce((n, x) => n + x.r.shifts.filter((h) => (!un || h.date === un) && !h.employeeId).length, 0);
+  // « Il y aura assez de monde samedi ? » : oui ou non d'abord, heures prévues face aux heures utiles.
+  const visees = props.flatMap(({ r }) => r.days.filter((x) => (!un || x.date === un) && !x.closed));
+  const utiles = visees.reduce((n, x) => n + (x.neededMinutes ?? 0), 0),
+    prevues = visees.reduce((n, x) => n + x.existingMinutes, 0);
+  const verdict =
+    /(?<= |^)(?:assez|trop|suffi\w*|manqu\w*)(?= |$)/.test(d.texte) &&
+    utiles &&
+    visees.every((x) => x.neededMinutes !== null)
+      ? `${prevues >= utiles ? (prevues > utiles * 1.15 ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${heures(prevues)} prévues pour ${heures(utiles)} utiles. `
+      : "";
   return blocChiffres("planning_propose", d, lue, {
-    texte: proposes
-      ? `Je propose ${pluriel(proposes, "horaire")}${vides ? `, dont ${pluriel(vides, "poste sans personne disponible", "postes sans personne disponible")}` : ""}. Rien n'est ajouté au planning sans votre accord.`
-      : "Je n'ai aucun horaire à proposer : la semaine est déjà couverte, ou l'historique est trop court.",
+    texte: `${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
+    ...(verdict ? { titre: "Assez de monde ?" } : {}),
     chiffres: [],
-    certitude: proposes ? "partielle" : "absente",
+    certitude: proposes || verdict ? "partielle" : "absente",
     sources: [
       "Planning des dernières semaines",
       "Prévision de ventes ou budget du jour",
@@ -661,7 +690,9 @@ export const haccp: Reponseur = async (d) => {
     d.periode.entiere.from < d.today &&
     !(d.periode.nature === "jour" && d.periode.entiere.from === d.today)
   )
-    return haccpBilan(d, d.periode);
+    return /(?<= |^)(?:oubli\w*|manqu\w*|pas (?:ete )?(?:faits?|faites?)|non faits?|rates?)(?= |$)/.test(d.texte)
+      ? haccpOublis(d, d.periode)
+      : haccpBilan(d, d.periode);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await haccpNow(d.ctx, s.id, d.now) })));
   const ouverts = tous.filter((x) => x.r.open);
   const taches = ouverts.flatMap(({ s, r }) => r.tasks.map((t) => ({ s, t })));
@@ -699,6 +730,58 @@ export const haccp: Reponseur = async (d) => {
     liens: [lienSite(d, "/haccp", "Ouvrir HACCP")],
   });
 };
+
+/** « Quels contrôles ont été oubliés hier ? » : fait face à attendu, jour par jour, comme la page Suivi. */
+async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
+  const jours = Math.min(nbJours(p.period), 31);
+  const grilles = await Promise.all(
+    lus(d).map(async (s) => ({
+      s,
+      g: await haccpDailyGrid(d.ctx, s.id, { days: jours, endDay: p.period.to, now: d.now }),
+    })),
+  );
+  const lignes = grilles.flatMap(({ s, g }) =>
+    g.rows.flatMap((r) =>
+      r.cells.flatMap((c, i) => {
+        const j = g.days[i]!;
+        const manque = j.open && c.expected ? c.expected - c.done : 0;
+        return manque > 0 ? [{ s, jour: j.day, label: r.label, c, manque }] : [];
+      }),
+    ),
+  );
+  const attendu = grilles.some(({ g }) => g.rows.some((r) => r.cells.some((c, i) => g.days[i]!.open && c.expected)));
+  const total = lignes.reduce((n, l) => n + l.manque, 0);
+  return blocChiffres("haccp", d, p, {
+    titre: "Contrôles HACCP oubliés",
+    texte: total
+      ? `${pluriel(total, "contrôle attendu n'a pas été fait", "contrôles attendus n'ont pas été faits")}.`
+      : attendu
+        ? "Aucun oubli : tout ce qui était attendu a été fait."
+        : "Aucun contrôle n'était attendu sur ces jours, ou l'établissement était fermé.",
+    chiffres: [],
+    certitude: attendu ? "sure" : "absente",
+    sources: ["HACCP › registres et réglages"],
+    ...(lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Jour", "Contrôle", "Faits", "Attendus"],
+            nombres: [2, 3],
+            lignes: lignes
+              .slice(0, LIGNES_MAX)
+              .map((l) => [
+                `${nomJour(l.jour)} ${frDate(l.jour).slice(0, 5)}`,
+                avecSite(d, l.s.name, l.label),
+                String(l.c.done),
+                String(l.c.expected),
+              ]),
+            ...reste(lignes.length, "lignes"),
+          },
+        }
+      : {}),
+    aSavoir: [...(nbJours(p.period) > 31 ? ["Je lis les 31 derniers jours de la période."] : []), ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/historique", "Voir l'historique")],
+  });
+}
 
 async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
   // `haccpPeriodSummary` ne vérifie ni le droit ni l'établissement : contrôlés ici.

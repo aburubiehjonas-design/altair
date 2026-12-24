@@ -12,6 +12,7 @@ import {
 } from "@/lib/finance";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
@@ -160,6 +161,14 @@ export default async function SimulationsPage({
           />
         </div>
       )}
+      {!!base.missingMonths?.length && (
+        <div className="mb-4" data-simulation-missing-months>
+          <Alert
+            tone="info"
+            title={`Aucun chiffre d'affaires connu en ${base.missingMonths.map((m) => monthLabel(m)).join(", ")} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3.`}
+          />
+        </div>
+      )}
       {base.revenueHt === null && (
         <div className="mb-4">
           <Alert tone="info" title="Pas encore de ventes sur les 3 derniers mois.">
@@ -215,7 +224,7 @@ export default async function SimulationsPage({
       </Card>
 
       <Card className="mt-6" data-sim-site>
-        <CardTitle hint="Le nouveau site reprend vos ratios actuels (coûts variables, masse salariale) et vos charges fixes hors loyer. Capacité = apport + ce que le résultat prévu du site permet de rembourser.">
+        <CardTitle hint="Le nouveau restaurant garde vos proportions actuelles (produits, salaires) et vos charges fixes, sauf le loyer. Capacité = votre apport, plus ce que son résultat prévu permet de rembourser.">
           Combien puis-je investir dans un deuxième restaurant ?
         </CardTitle>
         {site.error && (

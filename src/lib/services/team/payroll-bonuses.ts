@@ -13,11 +13,16 @@ import { assertPeriod, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
 export class PayrollBonusError extends DomainError {}
+
+/** Mois verrouillé (C02-053) : une prime datée dans un mois déjà envoyé à la comptable ne change plus. */
+const assertDayOpen = (dbx: DB, ctx: AccessContext, establishmentId: string, date: string) =>
+  assertPeriodOpen(dbx, ctx.organizationId, establishmentId, date, (m) => new PayrollBonusError(m));
 
 export const payrollBonusSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -88,6 +93,7 @@ export async function createPayrollBonus(
     .from(schema.employees)
     .where(and(eq(schema.employees.id, data.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!emp) throw new PayrollBonusError("Salarié introuvable.", { code: "introuvable" });
+  await assertDayOpen(dbx, ctx, data.establishmentId, data.date);
   return dbx.transaction(async (tx) => {
     const saisie = { ...data, organizationId: ctx.organizationId, createdBy: ctx.userId };
     const deja = await dejaSaisi(tx, schema.payrollBonuses, `prime:${data.employeeId}`, saisie);
@@ -122,6 +128,7 @@ export async function deletePayrollBonus(
     .where(and(eq(b.id, input.id), eq(b.organizationId, ctx.organizationId)));
   if (!before) throw new PayrollBonusError("Prime introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
+  await assertDayOpen(dbx, ctx, before.establishmentId, before.date);
   await dbx.transaction(async (tx) => {
     await tx.delete(b).where(and(eq(b.id, input.id), eq(b.organizationId, ctx.organizationId)));
     await writeAudit(tx, {

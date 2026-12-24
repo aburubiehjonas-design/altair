@@ -57,6 +57,19 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
       expect(src).toContain('fd.set("clientRef", clientRef)');
     }
   });
+  it("C01-089 : appareil hors ligne, un écran qui garde la saisie n'est pas arrêté avant par useKeptSubmit", () => {
+    const bad: string[] = [];
+    for (const f of walk(ROOT)) {
+      const src = readFileSync(f, "utf8");
+      // Chaque action qui appelle `keep()` sans réseau est envoyée par le premier `useKeptSubmit` qui la suit.
+      for (const m of src.matchAll(/if \(isOffline\(\)\) return keep\(\);/g)) {
+        const next = /useKeptSubmit\([^)]*\)/.exec(src.slice(m.index))?.[0];
+        if (!next?.includes("offline: true")) bad.push(`${path.relative(ROOT, f)}: ${next}`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(readFileSync(`${ROOT}/huiles/oil-form.tsx`, "utf8")).toContain("isOffline()) return keep()");
+  });
   it("listes de contrôle et « C'est fait » de l'accueil : même délai, sans attendre la requête en suspens (v0.896)", () => {
     const list = readFileSync(`${ROOT}/checklists/fill-form.tsx`, "utf8");
     expect(list).toMatch(/avecDelai\(\s*submitChecklistAction\(/);

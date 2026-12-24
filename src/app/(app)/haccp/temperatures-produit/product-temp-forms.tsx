@@ -175,7 +175,8 @@ export function FinishForm({
         {minutes} min écoulées sur {limit}
         {late ? " : délai dépassé" : ""}
       </p>
-      <div className="flex gap-2">
+      {/* Petit écran : le bouton passe dessous, le champ ne montrait plus que deux chiffres. */}
+      <div className="flex flex-wrap gap-2">
         <TemperatureInput
           required
           ariaLabel="Température de fin (°C)"
@@ -184,13 +185,13 @@ export function FinishForm({
           onChange={(n, d) => setTemp(join(n, d))}
           invalid={bad && temp !== ""}
           buttonClassName={signBtn}
-          inputClassName={`${tempInput} flex-1`}
+          inputClassName={`${tempInput} min-w-24 flex-1`}
         />
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
         <button
           type="submit"
           disabled={pending}
-          className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50"
+          className="h-12 shrink-0 max-[359px]:w-full rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50"
         >
           {pending ? "…" : "Terminer"}
         </button>

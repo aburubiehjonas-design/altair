@@ -86,6 +86,20 @@ export function correctiveTextProblem(text: string | null | undefined): string |
 }
 
 /**
+ * Action corrective d'une saisie faite sans réseau (C01-088). La refuser au retour du réseau ferait perdre la mesure hors
+ * plage elle-même, une fois l'équipe partie : elle est enregistrée, l'écart s'ouvre et le texte dit qu'il reste à préciser.
+ */
+export function offlineCorrectiveText(text: string | null | undefined): string {
+  const t = (text ?? "").trim();
+  if (!correctiveTextProblem(t)) return t;
+  return `${t ? `« ${t.slice(0, 200)} »` : "Action non indiquée"} : à préciser (saisi sans réseau)`;
+}
+
+/** Fiche retirée après la saisie faite sans réseau : elle existait encore à ce moment-là, la saisie compte. */
+export const activeAt = (archivedAt: Date | string | null | undefined, at: Date | null | undefined): boolean =>
+  !archivedAt || (!!at && new Date(archivedAt).getTime() > at.getTime());
+
+/**
  * Sépare « Constat. 1. Première consigne. 2. Deuxième consigne. » en constat et consignes. Une seule suite 1, 2, 3… compte :
  * « 3 °C. 2 produits » ou un numéro de lot ne sont jamais coupés.
  */

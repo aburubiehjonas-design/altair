@@ -3,7 +3,8 @@ import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { formatEUR, formatQuantity, valuationLabel, type D, type Money } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { formatEUR, formatUnitPrice, valuationLabel, type D, type Money } from "@/lib/finance";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { StockError } from "@/lib/services/purchasing/stock";
 import {
@@ -44,7 +45,7 @@ export default async function GapPage({
     <PageHeader
       eyebrow="ALTAIR Stocks"
       title="Théorique / réel"
-      description="Entre deux inventaires validés : consommation réelle (comptée), pertes déclarées et consommation théorique (ventes × fiches). L'écart inexpliqué est valorisé au coût unitaire figé de l'inventaire final. Estimation de gestion, Pennylane reste la comptabilité officielle."
+      description="Entre deux inventaires, ALTAIR compare ce qui est vraiment sorti du stock avec ce que vos ventes et vos pertes expliquent. Le reste est l'écart inexpliqué, compté au prix de l'inventaire final. C'est une estimation de gestion : Pennylane reste la comptabilité officielle."
     />
   );
   if (!est)
@@ -183,7 +184,7 @@ export default async function GapPage({
       </div>
       <Card>
         <CardTitle
-          hint={`Du ${day(gap.opening.countDate)} au ${day(gap.closing.countDate)} (${gap.periodDays} jours) · valorisation : ${valuationLabel(gap.method)} · tri par écart valorisé.`}
+          hint={`Du ${day(gap.opening.countDate)} au ${day(gap.closing.countDate)} (${pluriel(gap.periodDays, "jour")}) · valorisation : ${valuationLabel(gap.method)} · tri par écart valorisé.`}
         >
           {gap.rows.length} produit{gap.rows.length > 1 ? "s" : ""}
         </CardTitle>
@@ -261,7 +262,7 @@ export default async function GapPage({
                       </div>
                     </td>
                     <td data-label="Coût unitaire" className="num text-right text-muted">
-                      {r.unitCost ? `${formatQuantity(r.unitCost.toDecimalPlaces(4))} €` : missing}
+                      {r.unitCost ? formatUnitPrice(r.unitCost.toDecimalPlaces(4)) : missing}
                     </td>
                     <td data-label="Écart valorisé" className="num text-right">
                       <div className="min-w-0 max-md:text-right">

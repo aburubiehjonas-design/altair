@@ -21,6 +21,7 @@ export const DATA_ROOM_MODULES = [
   "HACCP",
   "RH & Planning",
   "Achats",
+  "Administratif",
   "Finance",
   "Marketing",
   "Maintenance",
@@ -83,6 +84,24 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "transport",
     "challenge",
     "rh",
+    "document",
+    "contract_trame",
+  ],
+  Administratif: [
+    "administratif",
+    "directory_contact",
+    "job_sheet",
+    "sales_guide",
+    "sales_quiz",
+    "objective_sending",
+    "register",
+    "safety_device",
+    "accident",
+    "posting",
+    "compliance",
+    "compliance_item",
+    "regulatory_profile",
+    "regulatory_obligation",
   ],
   Achats: [
     "supplier",
@@ -103,8 +122,11 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "recipe",
     "recipe_category",
     "price_list",
+    "price_list_inbox",
     "price_request",
     "credit_request",
+    "credit_receipt",
+    "order_template",
     "loss",
     "invoice_label",
     "fee_rule",
@@ -133,6 +155,7 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "waiter_closing",
     "asset",
     "report",
+    "calendar",
   ],
   Marketing: [
     "review",
@@ -140,6 +163,8 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "social",
     "google",
     "google_post",
+    "google_photo",
+    "pdf_studio",
     "campaign",
     "marketing",
     "marketing_file",
@@ -182,6 +207,18 @@ export function moduleOfAction(action: string): DataRoomModule {
 
 /** Familles qui ne disent rien de l'usage réel (connexions, plateforme, notifications) : hors activité. */
 export const NOT_ACTIVITY = ["auth", "session", "platform", "notification", "privacy", "user", "account"] as const;
+
+/**
+ * Lignes du journal d'audit qui comptent comme usage réel d'un restaurant. La réponse d'ALTAIR à une demande est écrite chez
+ * le client : elle le faisait passer pour actif (C14-044). Avant le 02/12/2026, l'origine n'était pas notée : une action
+ * signée par une personne compte, une action sans auteur est un automatisme.
+ */
+export function usageReel(table: "l" | "audit_log") {
+  const l = sql.raw(table);
+  return sql`(${l}.source NOT IN ('systeme', 'assistance') OR (${l}.source IS NULL AND ${l}.user_id IS NOT NULL))
+    AND ${l}.action <> 'feedback.answer'
+    AND split_part(${l}.action, '.', 1) NOT IN (${sql.raw(NOT_ACTIVITY.map((f) => `'${f}'`).join(","))})`;
+}
 
 /** Taux de rétention d'une cohorte : null si aucun compte ou si le mois visé n'est pas encore commencé. */
 export function retentionRate(cohortSize: number, activeThen: number, reached: boolean): number | null {
@@ -239,13 +276,11 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
     // Une inscription jamais confirmée puis effacée n'a jamais été un client (C14-004) : comptée dans le parcours seulement.
     const accountsOnly = sql`o.is_demo = false AND o.is_test = false`;
     const real = sql`${accountsOnly} AND o.name <> ${PURGED_SIGNUP_NAME}`;
-    const excluded = sql.raw(NOT_ACTIVITY.map((f) => `'${f}'`).join(","));
     // Actions qui comptent comme usage réel, pour les comptes réels.
     const activity = sql`
       SELECT l.organization_id AS org, l.user_id AS person, l.action, l.created_at AS at
       FROM audit_log l JOIN organizations o ON o.id = l.organization_id
-      WHERE ${real} AND l.source NOT IN ('systeme', 'assistance')
-        AND split_part(l.action, '.', 1) NOT IN (${excluded})`;
+      WHERE ${real} AND ${usageReel("l")}`;
     const t = (d: number) => new Date(now.getTime() - d * 86_400_000);
 
     const [acc] = await rows(

@@ -335,7 +335,7 @@ export default async function SupplierPage({
               <dt className="text-muted">Adresse</dt>
               <dd>{[sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ") || "—"}</dd>
               <dt className="text-muted">Délai</dt>
-              <dd>{sup.paymentTermsDays != null ? `${sup.paymentTermsDays} jours` : "—"}</dd>
+              <dd>{sup.paymentTermsDays != null ? pluriel(sup.paymentTermsDays, "jour") : "—"}</dd>
               <dt className="text-muted">Notes</dt>
               <dd className="whitespace-pre-line">{sup.notes ?? "—"}</dd>
             </dl>

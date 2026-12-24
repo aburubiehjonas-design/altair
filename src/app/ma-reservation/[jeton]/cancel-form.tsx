@@ -1,11 +1,20 @@
 "use client";
 import { useActionState, useState } from "react";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { SELF_CANCEL_MESSAGES } from "@/lib/reservations/self-cancel";
 import { cancelAction, type CancelState } from "./actions";
 
 const IDLE: CancelState = { status: "idle", message: null };
 
-export function CancelForm({ token, deadline }: { token: string; deadline: string }) {
+export function CancelForm({
+  token,
+  deadline,
+  hasEmail,
+}: {
+  token: string;
+  deadline: string | null;
+  hasEmail: boolean;
+}) {
   const [state, action, pending] = useActionState(sansCoupure(cancelAction), IDLE);
   const [sure, setSure] = useState(false);
   if (state.status === "done") {
@@ -16,10 +25,17 @@ export function CancelForm({ token, deadline }: { token: string; deadline: strin
         data-cancel-done
       >
         Votre réservation est annulée. Merci de nous avoir prévenus : la table pourra profiter à d&apos;autres clients.
-        Un e-mail de confirmation vous est envoyé.
+        {hasEmail && " Un e-mail de confirmation vous est envoyé."}
       </p>
     );
   }
+  // Déjà annulée : la page est relue après l'annulation (statut juste), le message ci-dessus reste affiché.
+  if (!deadline)
+    return (
+      <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>
+        {SELF_CANCEL_MESSAGES.deja_annulee}
+      </p>
+    );
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="token" value={token} />

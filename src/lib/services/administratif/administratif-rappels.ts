@@ -7,6 +7,7 @@
  * Mémoire des rappels : le journal d'audit (action document.reminder), sans nouvelle table. Une date corrigée change la
  * clé, donc relance les rappels. Personne ne reçoit le nom d'un document que son rôle ne peut pas lire.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -59,6 +60,7 @@ export async function runDocumentReminders(
     .from(B)
     .innerJoin(O, eq(O.id, B.organizationId))
     .where(and(isNull(B.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), near));
+  const suite = chacun("papiers à renouveler");
   for (const p of places) {
     try {
       const sent = await remindEstablishment(p.org, p.est, today, dbx);
@@ -66,9 +68,10 @@ export async function runDocumentReminders(
       out.reminders += sent;
     } catch (e) {
       // Un établissement en échec n'empêche pas les autres d'être prévenus.
-      console.error("[rappels documents]", p.est, e);
+      suite.rater(`établissement ${p.est}`, e);
     }
   }
+  suite.conclure();
   return out;
 }
 

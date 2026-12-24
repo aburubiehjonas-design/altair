@@ -44,7 +44,7 @@ async function pointer(ctx: AccessContext, body: Record<string, unknown>, qr: bo
     if (e instanceof ZodError) return { ok: false, message: "Pointage invalide : rechargez la page." };
     if (refus(e)) return { ok: false, message: (e as Error).message };
     console.error("[pointage téléphone]", e);
-    return { ok: false, message: "Erreur technique : rien n'a été enregistré. Pointez sur la borne." };
+    return { ok: false, message: "Erreur technique : rien n'a été enregistré. Pointez sur la borne.", panne: true };
   }
 }
 

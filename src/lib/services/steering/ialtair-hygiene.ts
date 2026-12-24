@@ -1,0 +1,183 @@
+/** Réponses d'IA.LTAIR tirées des registres d'hygiène : dernier nettoyage d'un poste, températures relevées. */
+import { toDecimal } from "@/lib/finance";
+import { frDate, fmtTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { correspond, motsPropres } from "@/lib/ialtair/precision";
+import { nomJour } from "@/lib/ialtair/periode";
+import type { Bloc } from "@/lib/ialtair/reponse";
+import { listReadings, todayRound } from "@/lib/services/haccp/haccp";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-routines";
+import {
+  LIGNES_MAX,
+  SITES_MAX,
+  avecSite,
+  blocChiffres,
+  lienSite,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
+
+const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
+const nonLus = (d: Demande) =>
+  d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
+const le = (at: Date) => `le ${nomJour(serviceDay(at))} ${frDate(at)} à ${fmtTime(at)}`;
+const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
+/** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
+const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
+const objet = (texte: string) => {
+  const propres = new Set(motsPropres(texte));
+  return texte
+    .split(" ")
+    .filter(
+      (w) =>
+        (propres.has(w) || APPAREIL.test(w)) &&
+        !/^(?:nettoy\w*|lave\w*|laver|degraiss\w*|desinfect\w*|menage|quand|temperatures?|releve\w*|fois|degres?|appareils?|equipements?|fait|ete)$/.test(
+          w,
+        ),
+    )
+    .join(" ");
+};
+
+/** « Quand a été nettoyée la hotte ? » : le dernier passage noté, sans le nom de la personne dans la conversation gardée. */
+export async function dernierNettoyage(d: Demande): Promise<Bloc> {
+  const mot = objet(d.texte);
+  const plans = await Promise.all(
+    lus(d).map(async (s) => ({ s, zones: await cleaningPlan(d.ctx, s.id, { now: d.now }) })),
+  );
+  const tous = plans.flatMap(({ s, zones }) => zones.flatMap((z) => z.tasks.map((t) => ({ s, zone: z.zone.name, t }))));
+  const postes = mot ? tous.filter((x) => correspond(x.t.name, mot) || correspond(x.zone, mot)) : tous;
+  const faits = postes
+    .filter((x) => x.t.lastDoneAt)
+    .sort((a, b) => b.t.lastDoneAt!.getTime() - a.t.lastDoneAt!.getTime());
+  const dernier = faits[0];
+  return blocChiffres("haccp", d, null, {
+    titre: mot ? `Dernier nettoyage : ${mot}` : "Derniers nettoyages",
+    texte: !tous.length
+      ? "Aucun plan de nettoyage n'est créé dans ALTAIR."
+      : !postes.length
+        ? `Aucun poste du plan de nettoyage ne porte le nom « ${mot} ».`
+        : dernier
+          ? `${avecSite(d, dernier.s.name, dernier.t.name)} : dernier nettoyage noté ${le(dernier.t.lastDoneAt!)}.`
+          : `Aucun nettoyage n'est noté pour ${postes.length > 1 ? "ces postes" : `« ${postes[0]!.t.name} »`}.`,
+    chiffres: [],
+    certitude: dernier ? "sure" : "absente",
+    sources: ["HACCP › plan de nettoyage"],
+    ...(postes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Poste", "Dernier nettoyage", "Aujourd'hui"],
+            lignes: [...faits, ...postes.filter((x) => !x.t.lastDoneAt)]
+              .slice(0, LIGNES_MAX)
+              .map(({ s, t }) => [
+                avecSite(d, s.name, t.name),
+                t.lastDoneAt ? `${frDate(t.lastDoneAt)} ${fmtTime(t.lastDoneAt)}` : "Jamais noté",
+                t.due ? (t.late ? "En retard" : "À faire") : "À jour",
+              ]),
+            ...(postes.length > LIGNES_MAX ? { reste: `${postes.length - LIGNES_MAX} autres postes.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Je lis ce qui a été noté dans HACCP. Un nettoyage fait sans être noté n'y est pas.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
+  });
+}
+
+/** « Quelle température dans la chambre froide ? » : le dernier relevé de chaque appareil, ou les extrêmes d'une période passée. */
+export async function temperatures(d: Demande): Promise<Bloc> {
+  const passee = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  const mot = objet(d.texte);
+  const vise = (nom: string) => !mot || correspond(nom, mot);
+  const base = {
+    titre: mot ? `Températures : ${mot}` : "Températures relevées",
+    chiffres: [],
+    sources: ["HACCP › relevés de température"],
+    liens: [lienSite(d, "/haccp/temperatures", "Voir les températures")],
+  };
+  if (passee) {
+    const lignes = (
+      await listReadings(
+        d.ctx,
+        lus(d).map((s) => s.id),
+        passee.period,
+        { limit: 5000 },
+      )
+    ).filter((x) => !x.reading.cancelledAt);
+    const par = new Map<string, typeof lignes>();
+    for (const x of lignes) {
+      const nom = avecSite(d, x.establishmentName, x.equipmentName);
+      if (vise(x.equipmentName)) par.set(nom, [...(par.get(nom) ?? []), x]);
+    }
+    // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
+    const hors = [...par.values()].flat().filter((x) => !x.reading.conform).length;
+    const total = [...par.values()].reduce((n, xs) => n + xs.length, 0);
+    return blocChiffres("haccp", d, passee, {
+      ...base,
+      texte: total
+        ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites` : "tous dans les limites"}.`
+        : lignes.length && mot
+          ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
+          : "Aucune température n'a été relevée sur cette période.",
+      certitude: total ? (lignes.length >= 5000 ? "partielle" : "sure") : "absente",
+      ...(total
+        ? {
+            tableau: {
+              colonnes: ["Appareil", "Relevés", "Plus basse", "Plus haute", "Hors limites"],
+              nombres: [1, 2, 3, 4],
+              lignes: [...par].slice(0, LIGNES_MAX).map(([nom, xs]) => {
+                const t = xs.map((x) => x.reading.temperature).sort((a, b) => toDecimal(a).comparedTo(toDecimal(b)));
+                return [
+                  nom,
+                  String(xs.length),
+                  degres(t[0]!),
+                  degres(t.at(-1)!),
+                  String(xs.filter((x) => !x.reading.conform).length),
+                ];
+              }),
+              ...(par.size > LIGNES_MAX ? { reste: `${par.size - LIGNES_MAX} autres appareils.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: [...(lignes.length >= 5000 ? ["Je lis les 5 000 derniers relevés de la période."] : []), ...nonLus(d)],
+    });
+  }
+  const tournees = (
+    await Promise.all(lus(d).map(async (s) => (await todayRound(d.ctx, s.id, d.now)).map((x) => ({ s, ...x }))))
+  ).flat();
+  const appareils = tournees.filter((x) => vise(x.equipment.name));
+  const releves = appareils.filter((x) => x.last);
+  const jour = serviceDay(d.now);
+  const frais = releves.filter((x) => serviceDay(new Date(x.last!.readAt)) === jour);
+  const hors = releves.filter((x) => !x.last!.conform);
+  const seul = appareils.length === 1 ? appareils[0]! : null;
+  return blocChiffres("haccp", d, null, {
+    ...base,
+    texte: !tournees.length
+      ? "Aucun appareil n'est suivi en température dans ALTAIR."
+      : !appareils.length
+        ? `Aucun appareil suivi ne porte le nom « ${mot} ».`
+        : !releves.length
+          ? "Aucune température n'a encore été relevée."
+          : seul
+            ? `${avecSite(d, seul.s.name, seul.equipment.name)} : ${degres(seul.last!.temperature)}, relevé ${le(new Date(seul.last!.readAt))}. ${seul.last!.conform ? "C'est dans les limites." : "C'est hors limites."}`
+            : `${frais.length ? `${pluriel(frais.length, "appareil relevé", "appareils relevés")} aujourd'hui sur ${appareils.length}` : "Aucun relevé aujourd'hui"}. Derniers relevés : ${hors.length ? `${hors.length} hors limites` : "tous dans les limites"}.`,
+    certitude: releves.length ? "sure" : "absente",
+    ...(releves.length && !seul
+      ? {
+          tableau: {
+            colonnes: ["Appareil", "Dernier relevé", "Quand", "État"],
+            nombres: [1],
+            lignes: [...hors, ...appareils.filter((x) => !hors.includes(x as (typeof hors)[number]))]
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                avecSite(d, x.s.name, x.equipment.name),
+                x.last ? degres(x.last.temperature) : "Donnée manquante",
+                x.last ? `${frDate(new Date(x.last.readAt))} ${fmtTime(x.last.readAt)}` : "—",
+                x.last ? (x.last.conform ? "Dans les limites" : "Hors limites") : "Jamais relevé",
+              ]),
+            ...(appareils.length > LIGNES_MAX ? { reste: `${appareils.length - LIGNES_MAX} autres appareils.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Ce sont les relevés notés ou envoyés par une sonde, pas la température en direct.", ...nonLus(d)],
+  });
+}

@@ -6,9 +6,11 @@ import {
   cleanPieces,
   concerned,
   controlByCode,
+  extraPieces,
   isComplete,
   progressOf,
 } from "@/lib/administratif/catalogue";
+import { pageOf } from "@/lib/administratif/pages";
 import { guessDocument } from "@/lib/administratif/read-document";
 import { checklistSlot } from "@/lib/business-docs/checklist";
 import { postingByCode } from "@/lib/compliance/postings";
@@ -186,5 +188,28 @@ describe("lecture d'un document déposé", () => {
     });
     expect(guessDocument("", "Bail commercial signé.jpg").piece).toBe("bail");
     expect(guessDocument("", "IMG_2041.jpg")).toEqual({ piece: null, issuedOn: null, expiresOn: null });
+  });
+});
+
+describe("longues listes par pages (C05-037)", () => {
+  const rows = Array.from({ length: 65 }, (_, i) => i + 1);
+  it("chaque ligne sort une seule fois, la dernière page est courte", () => {
+    const all = [1, 2, 3].flatMap((n) => pageOf(rows, String(n), 30).rows);
+    expect(all).toEqual(rows);
+    expect(pageOf(rows, "3", 30)).toMatchObject({ page: 3, pages: 3, rows: [61, 62, 63, 64, 65] });
+  });
+  it("une page absente, fausse ou trop loin ne donne jamais un écran vide", () => {
+    for (const raw of [undefined, "", "abc", "-4", "0"]) expect(pageOf(rows, raw, 30).page).toBe(1);
+    expect(pageOf(rows, "99", 30).page).toBe(3);
+    expect(pageOf([], "2", 30)).toEqual({ page: 1, pages: 1, rows: [] });
+  });
+});
+
+describe("dossier de plus de 60 pièces (C05-038)", () => {
+  it("les pièces laissées de côté sont comptées, sans doublon ni code inconnu", () => {
+    const docs = Array.from({ length: 63 }, (_, i) => `doc:00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    expect(cleanPieces(docs)).toHaveLength(60);
+    expect(extraPieces(docs)).toBe(3);
+    expect(extraPieces([...docs.slice(0, 60), docs[0]!, "inconnu"])).toBe(0);
   });
 });

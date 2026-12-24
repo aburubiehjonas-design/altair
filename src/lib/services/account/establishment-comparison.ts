@@ -11,6 +11,7 @@
  *  - hausses de prix (résumé) : `priceRises`, au seuil de chaque établissement.
  * Lecture seule pour la page (aucun journal d'audit) ; l'envoi du lundi est réservé une fois par organisation et par semaine.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -495,6 +496,7 @@ export async function runWeeklyPurchasingDigest(
     .where(and(eq(schema.organizations.isDemo, false), isNull(W.id)));
   let organizations = 0,
     recipients = 0;
+  const suite = chacun("résumé achats du lundi");
   for (const o of orgs) {
     try {
       const users = await digestSubscribers(dbx, o.id);
@@ -517,7 +519,7 @@ export async function runWeeklyPurchasingDigest(
             ),
           });
         } catch (e) {
-          console.error("[résumé achats] préparation", o.id, u, e);
+          suite.rater(`préparation, organisation ${o.id}`, e);
         }
       }
       if (!prepared.length) continue;
@@ -542,9 +544,10 @@ export async function runWeeklyPurchasingDigest(
         recipients += prepared.length;
       });
     } catch (e) {
-      console.error("[résumé achats]", o.id, e);
+      suite.rater(`organisation ${o.id}`, e);
     }
   }
+  suite.conclure();
   return { organizations, recipients };
 }
 

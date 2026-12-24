@@ -5,6 +5,7 @@ import {
   buildTickets,
   computeSalesDetail,
   queryTickets,
+  salesDetailOptions,
   type DataStatus,
   type DetailLineInput,
   type Period,
@@ -117,12 +118,20 @@ export async function listTickets(
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     getOrganization(ctx, dbx),
   ]);
-  const tickets = buildTickets(sales.map(toLine), payments.map(toPayment), servicePeriods);
+  const lines = sales.map(toLine);
+  const tickets = buildTickets(lines, payments.map(toPayment), servicePeriods);
   const withServerDetail = hasPermission(ctx, "team.view");
   const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
   const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T =>
     withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
-  return { ...res, rows: res.rows.map(strip), withServerDetail, isDemo: org?.isDemo ?? false };
+  return {
+    ...res,
+    rows: res.rows.map(strip),
+    // Choix des filtres, tirés des mêmes lignes : la page lisait et calculait toutes les ventes une seconde fois (C10-020).
+    options: salesDetailOptions(lines, servicePeriods, withServerDetail),
+    withServerDetail,
+    isDemo: org?.isDemo ?? false,
+  };
 }
 
 /** Un ticket (établissement, date, numéro) avec ses lignes, ses paiements et les fichiers d'import d'origine. */

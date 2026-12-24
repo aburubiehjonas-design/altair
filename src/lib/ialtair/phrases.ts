@@ -359,7 +359,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
   couverts: `
     ca fait combien par personne
     la moyenne par client
-    combien de tickets hier
     nos clients consomment pour combien
     combien on a servi de clients a midi
     combien de personnes sont passees cette semaine
@@ -1514,6 +1513,41 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     bonne journee
     a demain
   `,
+  meteo: `
+    est ce qu il va neiger
+    quelle est la meteo ce week end
+    meteo demain
+    il va faire beau demain
+    quel temps fera t il samedi
+    il pleut demain
+    donne moi la meteo
+    quel temps fait il
+    faut il sortir la terrasse demain
+    quelles temperatures dehors cette semaine
+  `,
+  quartier: `
+    un evenement dans le quartier
+    des concerts pres du restaurant
+    il se passe quoi autour de nous ce week end
+    quels evenements a cote samedi
+  `,
+  echeances: `
+    quand payer la tva
+    c est quand l urssaf
+    combien on doit a l urssaf
+    calendrier fiscal de l annee
+    prochaine echeance d impots
+    jusqu a quand pour declarer la tva
+  `,
+  caisse: `
+    combien de tickets hier
+    nombre d additions ce midi
+    combien d articles vendus hier
+    combien de remises ce mois ci
+    annulations en caisse
+    combien d offerts cette semaine
+    on a fait beaucoup de gestes commerciaux
+  `,
   rien: `
     calcule la surface d un cercle
     explique moi la gravite
@@ -1526,8 +1560,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     comment enlever une tache de vin
     comment faire une vinaigrette
     donne moi un numero de loto
-    est ce qu il va neiger
-    quelle est la meteo ce week end
     quel est le sens de la vie
     es tu amoureux
     as tu des amis
@@ -1565,26 +1597,20 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     qui est le president
     donne moi une recette de tarte
     ecris moi un poeme
-    meteo demain
     qui a gagne la coupe du monde
     raconte moi une blague
     blabla truc
     quelle est la capitale de l italie
-    il va faire beau demain
     qui a gagne le match
     quelle heure est il
     donne moi une recette de tarte aux pommes
-    quel temps fera t il samedi
     j ai mal a la tete
     reserve moi un train
     combien font les restaurants du quartier
     conseille moi un bon film
-    il pleut demain
     comment perdre du poids
     appelle un taxi
-    donne moi la meteo
     comment cuire un steak
-    quel temps fait il
     raconte une histoire
     qui est le roi d angleterre
     combien d habitants a paris
