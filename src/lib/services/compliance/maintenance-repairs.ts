@@ -844,6 +844,8 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
         inArray(Q.establishmentId, scope),
         eq(Q.status, "a_valider"),
         ne(P.status, "resolu"),
+        // Équipement retiré : même règle que les rappels de l'accueil.
+        isNull(schema.equipment.archivedAt),
       ),
     )
     .orderBy(Q.receivedOn)

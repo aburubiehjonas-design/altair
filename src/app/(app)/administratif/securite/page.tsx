@@ -331,24 +331,12 @@ function AccidentsCard({
       )}
       {accidents.length > 0 && (
         <>
-          <ul className="divide-y divide-border">
-            {accidents.slice(0, 3).map((a) => (
+          <LongList
+            first={3}
+            rows={accidents.map((a) => (
               <AccidentRow key={a.id} a={a} />
             ))}
-          </ul>
-          {accidents.length > 3 && (
-            <details className="mt-1" data-older-accidents>
-              <summary className={opener}>Voir les plus anciens</summary>
-              <ul className="divide-y divide-border">
-                {accidents.slice(3, 20).map((a) => (
-                  <AccidentRow key={a.id} a={a} />
-                ))}
-              </ul>
-            </details>
-          )}
-          {accidents.length > 20 && (
-            <p className="text-xs text-muted">Les 20 derniers sont affichés, tous sont dans le PDF.</p>
-          )}
+          />
           <a
             href={`/administratif/securite/accidents?e=${est}`}
             target="_blank"

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1090)** : Sécurité (audit 360°, chantier 06, tour 7) : contrôles et entretiens annoncés à l'avance, qui appeler pour une panne, équipements retirés hors du suivi.
+
 **24/12/2026 (v0.1075)** : Sécurité (audit 360°, chantier 06, tour 6) : le dossier de contrôle signale un registre avec un défaut ouvert, le DUERP se modifie à plusieurs sans perte, une réparation annulée rouvre la panne.
 
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.

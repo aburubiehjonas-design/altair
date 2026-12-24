@@ -7,7 +7,7 @@ import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { TodoTask } from "@/lib/home/todo";
-import { overdueServices } from "@/lib/services/compliance/maintenance";
+import { servicesToPlan } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { todayParis } from "@/lib/web/scope";
@@ -20,9 +20,12 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 /** Une panne ou un devis a déjà prévenu à son arrivée : la cloche n'y revient qu'après deux jours. */
 const QUIET_DAYS = 2;
 const REMIND_EVERY_DAYS = 7;
+/** Un réparateur se réserve à l'avance : un mois avant à l'accueil, deux semaines avant dans la cloche. */
+const PLAN_DAYS = 30;
+const PLAN_DAYS_BELL = 14;
 
 export interface MaintenanceReminder {
-  key: "bloquantes" | "a-prendre" | "devis" | "entretiens";
+  key: "bloquantes" | "a-prendre" | "devis" | "entretiens" | "a-prevoir";
   title: string;
   detail: string;
   late: boolean;
@@ -82,7 +85,7 @@ async function remindersOf(
           )
           .orderBy(asc(Q.createdAt))
       : [],
-    o.follow ? overdueServices(organizationId, establishmentId, today, dbx) : [],
+    o.follow ? servicesToPlan(organizationId, establishmentId, today, o.before ? PLAN_DAYS_BELL : PLAN_DAYS, dbx) : [],
   ]);
   const list = `/administratif/pannes?e=${establishmentId}`;
   const out: MaintenanceReminder[] = [];
@@ -139,21 +142,24 @@ async function remindersOf(
     "pannes avec un devis à valider",
     { late: false, date: null, action: "Décider" },
   );
-  add(
-    "entretiens",
-    services.map((s) => ({
-      equipment: s.name,
-      detail: `prévu le ${fr(s.dueOn)}`,
-      href: `/administratif/pannes/${s.id}`,
-    })),
-    "Entretien en retard",
-    "entretiens en retard",
-    { late: false, date: services[0]?.dueOn ?? null, action: "Noter" },
-  );
+  for (const late of [true, false]) {
+    const mine = services.filter((s) => s.late === late);
+    add(
+      late ? "entretiens" : "a-prevoir",
+      mine.map((s) => ({
+        equipment: s.name,
+        detail: `prévu le ${fr(s.dueOn)}`,
+        href: `/administratif/pannes/${s.id}`,
+      })),
+      late ? "Entretien en retard" : "Entretien à prévoir",
+      late ? "entretiens en retard" : "entretiens à prévoir",
+      { late: false, date: mine[0]?.dueOn ?? null, action: late ? "Noter" : "Appeler" },
+    );
+  }
   return out;
 }
 
-/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Quatre lignes au plus. */
+/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Cinq lignes au plus. */
 export async function maintenanceTodos(
   ctx: AccessContext,
   establishment: { id: string; name: string },
