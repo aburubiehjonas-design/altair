@@ -17,7 +17,7 @@ import type { OrderView } from "./view-data";
 
 /** Actions du brouillon et de la commande envoyée (saisie, envoi, réception). */
 export function OrderDraftActions({ v }: { v: OrderView }) {
-  const { s, id, data, status, canManage, catalog, others, bl, pl, receiving, o, supplier, lines } = v;
+  const { s, id, data, status, canManage, catalog, others, bl, pl, receiving, o, supplier, lines, groupOpen } = v;
   // Colis d'aujourd'hui chez ce fournisseur (catalogue, puis autres produits) : la quantité du brouillon y est ramenée.
   const packOf = new Map<string, string | null>([
     ...others.map((i): [string, string | null] => [i[0], i[6]]),
@@ -61,7 +61,9 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
               fee: feeRule(supplier),
               email: orderMailboxes(supplier).join(", ") || null,
             }}
-            group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
+            group={
+              o.groupId ? { href: groupOpen ? `/achats/commandes-groupees/${o.groupId}` : null, number: null } : null
+            }
             initial={{
               expectedDate: o.expectedDate,
               comment: o.comment ?? "",

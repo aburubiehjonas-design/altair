@@ -3,7 +3,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { createInvoiceAction, type ActionState } from "../../actions";
-import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { CODE_INPUT, Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
 import { totalsHint } from "@/lib/purchasing/invoice-preview";
@@ -285,6 +285,7 @@ export function InvoiceForm({
           </Label>
           <Input
             id="i-num"
+            {...CODE_INPUT}
             value={head.invoiceNumber}
             onChange={(e) => setHead({ ...head, invoiceNumber: e.target.value })}
             placeholder="FA-2026-0142"

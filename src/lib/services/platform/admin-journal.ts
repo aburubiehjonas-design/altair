@@ -63,8 +63,10 @@ export async function adminJournal(
     const q = (input.q ?? "").trim().slice(0, 100);
     if (q) {
       const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+      // Groupe : cherché sous son nom actuel, et sous le nom écrit au journal (groupe renommé ou supprimé depuis, C14-070).
+      const group = sql`(${l.entityType} = 'establishment_group' AND (${contient(sql`coalesce(${l.after}->>'name', '')`, like)} OR ${contient(sql`coalesce(${l.before}->>'name', '')`, like)} OR EXISTS (SELECT 1 FROM ${schema.establishmentGroups} g WHERE g.id::text = ${l.entityId} AND ${contient(sql`g.name`, like)})))`;
       conds.push(
-        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)})`,
+        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)} OR ${group})`,
       );
     }
     const where = and(...conds);
@@ -112,7 +114,16 @@ export async function adminJournal(
       : [];
     const groupName = (r: { action: string; entityId: string | null }) => {
       const name = groups.find((x) => x.id === r.entityId)?.name;
-      return name ? `Groupe ${name}` : null;
+      if (!name) return null;
+      return /^groupe\b/i.test(name) ? name : `Groupe ${name}`;
+    };
+    // « E-mail envoyé » ou un motif ne disent pas de quel groupe il s'agit : son nom passe devant.
+    const detailOf = (r: (typeof rows)[number]) => {
+      const detail = adminJournalDetail(r),
+        group = groupName(r);
+      if (!detail || !group) return detail ?? group;
+      const named = ["platform.group_create", "platform.group_rename", "platform.group_delete"].includes(r.action);
+      return named ? detail : `${group} · ${detail}`;
     };
     return {
       lines: rows.map((r) => ({
@@ -121,7 +132,7 @@ export async function adminJournal(
         label: describeAction(r.action).label,
         admin: r.admin ?? "Automatique",
         client: r.orgId ? { id: r.orgId, name: r.orgName ?? "Client", deleted: !!r.orgDeletedAt } : null,
-        detail: adminJournalDetail(r) ?? groupName(r),
+        detail: detailOf(r),
       })),
       total,
       page,

@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import {
   createEstablishmentGroup,
   deleteEstablishmentGroup,
+  renameEstablishmentGroup,
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { adminJournal, listPlatformAdministrators } from "@/lib/services/platform/admin-journal";
@@ -193,6 +194,30 @@ describe("journal de l'administration", () => {
     expect(j.lines.every((l) => l.client === null)).toBe(true);
   });
 
+  it("recherche par nom de groupe, même renommé ou supprimé, et le détail garde le nom (C14-070)", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Les Halles");
+    await renameEstablishmentGroup(A.userId, g.id, "Marché Neuf");
+    await writeAudit(db, {
+      organizationId: null,
+      userId: A.userId,
+      action: "platform.group_manager_add",
+      entityType: "establishment_group",
+      entityId: g.id,
+      after: { emailed: true },
+    });
+    const old = await createEstablishmentGroup(A.userId, "Vieux Port");
+    await deleteEstablishmentGroup(A.userId, old.id);
+    const details = async (q: string) =>
+      (await adminJournal(A.userId, { kind: "groupes", q })).lines.map((l) => l.detail);
+    expect(await details("marche")).toEqual([
+      "Groupe Marché Neuf · E-mail envoyé",
+      "Les Halles → Marché Neuf",
+      "Les Halles",
+    ]);
+    expect(await details("vieux port")).toEqual(["Vieux Port", "Vieux Port"]);
+    expect(await details("groupe inexistant")).toEqual([]);
+  });
+
   it("réponse à une demande et adresse des mercuriales d'un groupe y figurent, pas celle d'un restaurant (C14-045)", async () => {
     const g = await createEstablishmentGroup(A.userId, "Groupe mercuriale");
     const adresse = (entityType: string, entityId: string, organizationId: string | null) =>
@@ -201,7 +226,7 @@ describe("journal de l'administration", () => {
     await adresse("establishment", R.org.id, R.org.id);
     const j = await adminJournal(A.userId, { kind: "groupes", q: "" });
     expect(j.lines.filter((l) => l.label.startsWith("Adresse des mercuriales")).map((l) => l.detail)).toEqual([
-      "Groupe Groupe mercuriale",
+      "Groupe mercuriale",
     ]);
     const clients = await adminJournal(A.userId, { kind: "clients" });
     expect(clients.lines.find((l) => l.label === "Réponse d'ALTAIR à une demande")?.client?.id).toBe(C.org.id);

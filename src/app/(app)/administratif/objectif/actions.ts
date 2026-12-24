@@ -10,6 +10,7 @@ import {
   saveObjectiveSendings,
   type ObjectivePdf,
 } from "@/lib/services/administratif/administratif-objectifs-envois";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { ofMonth } from "@/lib/administratif/objectives";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { todayParis } from "@/lib/web/scope";
@@ -39,6 +40,18 @@ export async function saveGoalAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   return run("budget.manage", async (ctx) => {
     const month = str(f, "month");
+    const other = await changedByOther(
+      ctx,
+      {
+        entityType: "establishment",
+        entityId: str(f, "establishmentId"),
+        action: "budget.sales_goal",
+        part: { key: "month", value: month },
+        label: "cet objectif",
+      },
+      f,
+    );
+    if (other) throw new DomainError(other);
     await saveObjective(
       ctx,
       str(f, "establishmentId"),
@@ -71,6 +84,17 @@ export async function goalToPlanningAction(_p: FormState, f: FormData): Promise<
 export async function saveSendingsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("budget.manage", async (ctx) => {
+    const other = await changedByOther(
+      ctx,
+      {
+        entityType: "establishment",
+        entityId: str(f, "establishmentId"),
+        action: "objective_sending.settings",
+        label: "les envois automatiques",
+      },
+      f,
+    );
+    if (other) throw new DomainError(other);
     const input = {
       week: f.has("week"),
       review: f.has("review"),

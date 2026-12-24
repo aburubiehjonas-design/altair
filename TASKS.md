@@ -4,11 +4,16 @@
 
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
+- [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
+- [x] Audit 360°, chantier 14, tour 19 (v0.1191) : demandes triées par attente, client sans propriétaire actif, compte en fermeture réactivé, recherche du journal par groupe (C14-067 à C14-071).
+- [x] Audit 360°, chantier 17, Aide, lot 13 (v0.1195) : 19 guides, un par page fixe, raison des boutons gris.
+- [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1214) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 10 (v0.1145) : refus de l'émargement nommés, lignes gardées, lien vers la bonne journée.
 - [x] Audit 360°, chantier 17, Aide, lot 11 (v0.1146) : confirmations qui disent la conséquence, 5 guides, questions de salarié.
 - [x] Audit 360°, chantier 17, Aide, lot 10 (v0.1126) : environ 350 messages d'erreur réécrits, 4 guides, questions des nouveautés.
 - [x] Notifications, tour 10 (v0.1099) : rappels de la semaine sans « Urgent » et sans empilement.
 - [x] Notifications, tour 9 (v0.1089) : un rappel dont le problème est réglé n'est plus « non lu ».
+- [x] Audit 360°, chantier 06 Sécurité, tour 12 (v0.1203) : une liste modifiée ne revient plus à l'ancien choix après l'enregistrement.
 - [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1175) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
 - [x] Audit 360°, chantier 06 Sécurité, tour 11 (v0.1180) : signalement de panne corrigé, page ancienne sans effet sur une panne réparée, saisie gardée après un refus.
 - [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1195) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
@@ -89,7 +94,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
-- [x] Audit 360°, chantier 11, lots 16 et 17 (v0.1242) : au retour en arrière, listes déroulées, favoris, replis et position retrouvés ; trois boutons montrent qu'ils attendent.
+- [x] Audit 360°, chantier 11, lots 16 à 18 (v0.1251) : ce qu'on ouvre est toujours à l'écran ; au retour en arrière, listes déroulées, favoris, replis et position retrouvés ; trois boutons montrent qu'ils attendent.
 - [x] Audit 360°, chantier 11, lot 15 (v0.1185) : chaque page s'ouvre par le haut, fiche de poste d'un autre restaurant introuvable, raccourcis clavier sans erreur.
 - [x] Audit 360°, chantier 11, lot 14 (v0.1151) : textes d'un seul tenant repliés, pas de bouton d'envoi en lecture seule, onglets nommés par contrôle.
 - [x] Audit 360°, chantier 11, lot 13 (v0.1131) : objets et actions du journal tous en français, plus de « −0,00 € », formules des ventes sans nom technique, « d'octobre » et dates françaises.
@@ -119,6 +124,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 15 (v0.1184) : appareil perdu nommé, réactivation avec un abonnement neuf, adresse e-mail refusée expliquée.
 - [x] Audit 360°, chantier 16, notifications, tour 14 (v0.1184) : planning retiré annoncé partout, une alerte par semaine de planning, « au Bistrot ».
 - [x] Audit 360°, chantier 16, notifications, tour 16 (v0.1170) : abonnement du navigateur renouvelé tout seul, essai qui dit quel appareil a répondu.
+- [x] Audit 360°, chantier 16, notifications, tour 18 (v0.1199) : e-mails de rappel gardés pour 7 h, comme le téléphone.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
@@ -147,6 +153,7 @@
 - [x] Chantier appli Planning, tour 9 (v0.1032) : salarié prêté à un autre restaurant (jours pas encore publiés, planning de l'équipe d'accueil, écart d'heures).
 - [x] Chantier appli Planning, tours 10 à 12 (v0.1065) : jours fériés dans Mon planning, signature des heures lues seulement, alertes qui ouvrent le bon écran, moins de lectures en base.
 - [x] Chantier appli Planning, tours 17 et 18 (v0.1169) : planning relu au retour dans l'appli, signature juste quand on tourne le téléphone, QCM interrompu qui reprend.
+- [x] Chantier appli Planning, tour 19 (v0.1197) : retrait d'un document envoyé par erreur pendant 24 heures, message sans réseau sur iOS 15.
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
@@ -1589,3 +1596,5 @@
 - [x] Tour 17 (v0.1155) : facture reçue deux fois comptée une fois en trésorerie et dite dans le résultat, caisse importée en retard, pièces archivées écartées, suivi de paie par restaurant, absents hors de « qui travaille » (C19-112 à C19-119)
 - [x] Tour 18 (v0.1192) : relevé bancaire en retard sans effet sur le rythme prévu, simulations qui disent les charges absentes, alertes de coût sur les jours vendus seulement, avertissements d'import comptés (C19-120 à C19-123)
 - [x] Tour 19 (v0.1188) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)
+- [x] Tour 19 (v0.1217) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)
+- [x] Tour 20 (v0.1200) : écart de stock non jugé quand des ventes manquent, trous de ventes signalés, achats lus en charges affichés dans la comparaison des restaurants (C19-127 à C19-129).

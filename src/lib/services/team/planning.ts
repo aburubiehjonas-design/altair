@@ -26,6 +26,7 @@ import {
   isShiftColor,
   shiftColor,
   shortDate,
+  absenceCoversShift,
   addDays,
   blocksLeave,
   freeParts,
@@ -334,18 +335,28 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
     dbx,
   );
   const validated = !!before.validatedAt;
-  // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle).
+  // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle). Mêmes jour,
+  // salarié et horaires (note, couleur, repas ou tag changés seuls) : les heures réelles déjà validées restent (C02-084).
+  const sameHours =
+    data.employeeId === before.employeeId &&
+    data.date === before.date &&
+    data.startTime === before.startTime &&
+    data.endTime === before.endTime &&
+    data.breakMinutes === before.breakMinutes;
   const actual =
-    validated && !before.noShow && data.employeeId
+    validated && !before.noShow && data.employeeId && !sameHours
       ? { actualStart: data.startTime, actualEnd: data.endTime, actualBreakMinutes: data.breakMinutes }
       : {};
+  // Plus de salarié, jour pas encore arrivé, ou « Pas venu » donné à quelqu'un d'autre : ce service n'est pas encore fait.
+  const notDone =
+    !data.employeeId || data.date > todayParis() || (before.noShow && data.employeeId !== before.employeeId);
   const unvalidate =
-    validated && !data.employeeId
+    validated && notDone
       ? {
           actualStart: null,
           actualEnd: null,
           actualBreakMinutes: null,
-          meals: 0,
+          ...(data.employeeId ? {} : { meals: 0 }),
           noShow: false,
           validatedAt: null,
           validatedBy: null,
@@ -731,12 +742,12 @@ export async function moveAbsences(
       ? await loadEmployeeIn(ctx, to.employeeId, from.est, dbx)
       : null;
   const employeeId = target?.id ?? from.a.employeeId;
-  if (!target && to.dayOffset === 0 && !to.copy) return { moved: 0 };
+  if (!target && to.dayOffset === 0 && !to.copy) return { moved: 0, replaced: [] as PostedAbsence[] };
   const moves = rows.map((r) => ({ old: r.a, date: addDays(r.a.date, to.dayOffset) }));
   const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
   for (const id of new Set([from.a.employeeId, employeeId]))
     await openAbsencePeriod(dbx, ctx, id, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
     const replaced: PostedAbsence[] = [];
@@ -785,8 +796,8 @@ export async function moveAbsences(
         ...(replaced.length ? { replaced } : {}),
       },
     });
+    return { moved: moves.length, replaced };
   });
-  return { moved: moves.length };
 }
 
 /**
@@ -1249,7 +1260,7 @@ export async function duplicateWeek(
         const clash =
           !r ||
           !r.contractByDay[date] ||
-          r.absences.some((a) => a.date === date && a.part === "journee") ||
+          r.absences.some((a) => a.date === date && absenceCoversShift(a.part, s)) ||
           [...existing, ...toInsert.map((x) => x as typeof s)].some(
             (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
           );
@@ -1751,7 +1762,8 @@ export async function validateDay(
         actualStart: sql`${schema.shifts.startTime}`,
         actualEnd: sql`${schema.shifts.endTime}`,
         actualBreakMinutes: sql`${schema.shifts.breakMinutes}`,
-        meals,
+        // Repas déjà prévus sur le shift : gardés. Le nombre choisi complète ceux qui n'en ont aucun (C02-083).
+        meals: sql`case when ${schema.shifts.meals} > 0 then ${schema.shifts.meals} else ${meals} end`,
         noShow: false,
         validatedAt: new Date(),
         validatedBy: ctx.userId,
@@ -1913,6 +1925,14 @@ export async function weekPerformance(
   const realCost = days.some((d) => d.realCost)
     ? sum(days.filter((d) => d.validatedCount).map((d) => d.realCost))
     : null;
+  // Semaine en cours : seulement les heures et le coût des jours dont le CA est connu. Trois jours de ventes divisés par sept
+  // jours d'heures donnaient une productivité trop basse et un coût trop lourd (C02-090).
+  const salesMinutes = salesDays.reduce((n, d) => n + (d.allValidated ? (d.realMinutes ?? 0) : d.plannedMinutes), 0);
+  // Une partie de la semaine peut ne tenir qu'à une personne : son taux se lirait, réservé à la paie ou à la finance.
+  const salesCost =
+    salesDays.length && (laborSeen || days.every((d) => d.salesHt || !d.shiftCount))
+      ? sum(salesDays.map((d) => (d.allValidated ? d.realCost : d.plannedCost)))
+      : null;
   const allValidated = days.every((d) => d.shiftCount === 0 || d.allValidated) && days.some((d) => d.shiftCount);
   const hoursBudgetMin = w.budget.hoursBudget ? Number(w.budget.hoursBudget.times(60).toFixed(0)) : null;
   // Coût chargé estimé (K-038) : coût brut du jour × (1 + coefficient de charges patronales en vigueur ce jour-là),
@@ -1981,8 +2001,8 @@ export async function weekPerformance(
       realCost,
       salesHt,
       meals: w.rows.reduce((n, r) => n + r.meals, 0),
-      productivity: productivity(salesHt, allValidated ? realMinutes : plannedMinutes),
-      costPct: costPct(allValidated ? realCost : plannedCost, salesHt),
+      productivity: productivity(salesHt, salesMinutes),
+      costPct: costPct(salesCost, salesHt),
     },
     forecast: {
       salesHt: w.budget.salesForecastHt,
@@ -2135,7 +2155,8 @@ export async function moveShift(
     note: s.note,
     color: s.color,
   };
-  return to.copy ? createShift(ctx, input, dbx) : updateShift(ctx, id, input, dbx);
+  // Copie : les repas prévus suivent, comme dans la copie d'une semaine (C02-082).
+  return to.copy ? createShift(ctx, { ...input, meals: s.meals }, dbx) : updateShift(ctx, id, input, dbx);
 }
 
 export const templateSchema = z
@@ -2846,7 +2867,7 @@ export async function monthPlanningXlsx(
  * dimanche ; un congé du mercredi au dimanche ne dispense donc pas du lundi et du mardi, C02-029).
  * Null sans contrat cette semaine-là ; « inconnu » si la durée du contrat n'est pas saisie.
  */
-function weekDue(
+export function weekDue(
   days: string[],
   contractOn: (day: string) => { weeklyHours: string | null } | undefined,
   absences: { date: string; kind: string; part: string }[],
@@ -3036,7 +3057,7 @@ async function yearDoneUncached(ctx: AccessContext, ids: string[], from: string,
               ids.map((i) => sql`${i}::uuid`),
               sql`, `,
             )})
-            and date >= ${from}::date and date <= ${to}::date
+            and date >= ${from}::date and date <= ${to}::date and ${expectedShift()}
           group by 1, 2, 3)
         select p.employee_id as "employeeId", to_char(p.day, 'YYYY-MM-DD') as "day", p.punches as "punches",
           coalesce(s.shifts, '[]'::json) as "shifts"
@@ -3223,6 +3244,8 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, ids),
+            // Service non fait par un collègue absent un autre jour : ni heures, ni repos à respecter (C02-094).
+            expectedShift(),
             gte(schema.shifts.date, addDays(monday, -7)),
             lte(schema.shifts.date, addDays(sunday, 1)),
           ),

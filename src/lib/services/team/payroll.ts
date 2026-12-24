@@ -8,6 +8,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
+import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
@@ -201,7 +202,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());
   const org = eq(schema.shifts.organizationId, ctx.organizationId);
-  const [shifts, events, absences, employees, halfRows] = await Promise.all([
+  const [shifts, events, staff, halfRows] = await Promise.all([
     dbx
       .select()
       .from(schema.shifts)
@@ -226,28 +227,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ),
       )
       .orderBy(asc(schema.clockEvents.at)),
-    dbx
-      .select({ a: schema.planningAbsences })
-      .from(schema.planningAbsences)
-      .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
-      .where(
-        and(
-          eq(schema.planningAbsences.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
-          // RH-04 (v0.542) : absences au mois civil (le cabinet fait les bulletins au mois civil), pas aux semaines.
-          gte(schema.planningAbsences.date, `${month}-01`),
-          lte(schema.planningAbsences.date, monthLast),
-        ),
-      ),
-    dbx
-      .select()
-      .from(schema.employees)
-      .where(
-        and(
-          eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
-        ),
-      ),
+    establishmentStaff(ctx.organizationId, establishmentId, dbx),
     dbx
       .select({ id: schema.shifts.id })
       .from(schema.shifts)
@@ -261,11 +241,35 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ),
       ),
   ]);
+  // Après une mutation, chaque absence reste dans l'export du restaurant où le salarié était ce jour-là (CA02-13).
+  const absences = staff.employees.length
+    ? (
+        await dbx
+          .select()
+          .from(schema.planningAbsences)
+          .where(
+            and(
+              eq(schema.planningAbsences.organizationId, ctx.organizationId),
+              inArray(
+                schema.planningAbsences.employeeId,
+                staff.employees.map((e) => e.id),
+              ),
+              // RH-04 (v0.542) : absences au mois civil (le cabinet fait les bulletins au mois civil), pas aux semaines.
+              gte(schema.planningAbsences.date, `${month}-01`),
+              lte(schema.planningAbsences.date, monthLast),
+            ),
+          )
+      ).filter((a) => {
+        const e = staff.employees.find((x) => x.id === a.employeeId)!;
+        return staff.homeAt(e, a.date) === establishmentId;
+      })
+    : [];
+  const employees = staff.employees.filter((e) => staff.homeAt(e, monthLast) === establishmentId);
   const halfAbsentShifts = new Set(halfRows.map((r) => r.id));
   const ids = new Set<string>([
     ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])),
     ...events.map((e) => e.employeeId),
-    ...absences.map((x) => x.a.employeeId),
+    ...absences.map((a) => a.employeeId),
   ]);
   // Un salarié muté vers un autre établissement en cours de mois garde ses heures ici : on charge aussi les salariés
   // présents dans les shifts / pointages de cet établissement, quel que soit leur rattachement actuel.
@@ -492,11 +496,11 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
         if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
           // Audit ChatGPT PEO-21 (v0.565) : les heures structurelles d'une semaine ne vont que dans UN export, celui de
-          // l'établissement où le salarié a le plus travaillé cette semaine (à égalité : son établissement actuel).
+          // l'établissement où le salarié a le plus travaillé cette semaine (à égalité : son établissement en fin de mois).
           const elsewhere = parts
             .filter((x) => x.establishmentId !== establishmentId)
             .reduce((t, x) => t + x.minutes, 0);
-          const here = week > elsewhere || (week === elsewhere && p.establishmentId === establishmentId);
+          const here = week > elsewhere || (week === elsewhere && staff.homeAt(p, monthLast) === establishmentId);
           if (here) {
             const s = splitWeek(contractMin, contractMin);
             row.split = addSplits(row.split, s);
@@ -533,7 +537,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         row.elsewherePendingMin = 0;
         row.elsewhereHidden = true;
       }
-      for (const { a } of absences.filter((x) => x.a.employeeId === p.id)) {
+      for (const a of absences.filter((x) => x.employeeId === p.id)) {
         row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
         (row.absenceDates[a.kind] ??= []).push(a.date);
       }

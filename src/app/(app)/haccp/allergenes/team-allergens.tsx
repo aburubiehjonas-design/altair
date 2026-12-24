@@ -1,4 +1,5 @@
 "use client";
+import { sansAccent } from "@/lib/format/sans-accent";
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { ALLERGENS, allergenLabel, type AllergenCode } from "@/lib/recipes/allergens";
@@ -21,16 +22,14 @@ const PILL: Record<TeamStatus, { label: string; cls: string }> = {
   traces: { label: "Traces possibles", cls: "bg-warning text-white" },
   contient: { label: "Ne pas servir", cls: "bg-danger text-white" },
 };
-const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 /** Grandes touches pour la tablette : on coche ce que le client ne mange pas, on lit la réponse plat par plat. */
 export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   const [avoid, setAvoid] = useState<AllergenCode[]>([]);
   const [q, setQ] = useState("");
   const toggle = (c: AllergenCode) => setAvoid((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   const list = useMemo(() => {
-    const f = fold(q.trim());
-    return dishes.filter((d) => !f || fold(d.name).includes(f));
+    const f = sansAccent(q.trim());
+    return dishes.filter((d) => !f || sansAccent(d.name).includes(f));
   }, [dishes, q]);
   const courses = [...new Set(list.map((d) => d.courseLabel))];
   const tally = avoid.length
