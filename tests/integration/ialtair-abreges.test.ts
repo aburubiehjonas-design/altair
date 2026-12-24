@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -86,6 +87,18 @@ beforeAll(async () => {
     status: "confirmee",
     createdBy: A.ctx.userId,
   } as never);
+  for (const [firstName, startDate] of [
+    ["Lina", "2025-03-03"],
+    ["Tom", "2026-02-02"],
+    ["Yanis", "2026-09-01"],
+  ] as const)
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName,
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate, position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
   for (const lastName of ["Fournier", "Petit"]) await createCustomer(A.ctx, { lastName } as never);
   const [compte] = await db
     .insert(schema.bankAccounts)
@@ -180,6 +193,40 @@ describe("une question, sa réponse", () => {
     const b = await poser(q);
     expect([b.titre, b.n]).toEqual([titre, 1]);
   });
+});
+
+describe("questions tapées vite", () => {
+  it.each([
+    ["qui bosse dem", "equipe_jour", "Qui travaille"],
+    ["ms nov", "personnel", "Masse salariale"],
+    ["bénef 2026", "resultat", "Résultat estimé"],
+    ["tréso fin janv", "tresorerie", "Trésorerie"],
+    ["factures nov", "achats", "Achats"],
+    ["pointages manquants hier", "retards", "Pointages manquants"],
+    ["combien de cash hier", "paiements", "Moyens de paiement"],
+    ["combien de monde ce soir", "reservations", "Réservations"],
+    ["registre du personnel", "incompris", "Registre du personnel"],
+    ["jours fériés 2027", "definition", "Jours fériés"],
+    ["salaire Lina", "page", "Salaire d'une personne"],
+  ])("%s", async (q, sujet, titre) => {
+    const b = await poser(q);
+    expect([b.sujet, b.titre]).toEqual([sujet, titre]);
+  });
+  it("compte les embauches d'une année, puis d'une autre", async () => {
+    const b = await poser("embauches 2026");
+    expect(b.texte).toBe("2 personnes embauchées sur cette période, parmi l'équipe actuelle.");
+    expect(b.tableau?.lignes).toHaveLength(2);
+    expect((await poser("et 2025", b.contexte)).texte).toMatch(/^1 personne embauchée/);
+  });
+  it("garde le mois quand deux moyens de paiement sont comparés", async () =>
+    expect((await poser("cb vs espèces nov")).portee).toContain("novembre 2026"));
+  it.each([
+    ["quel jour je vends le plus", "à quelle heure", "Ventes par heure"],
+    ["ms nov", "et en %", "Masse salariale"],
+    ["qui bosse sam", "et dim ?", "Qui travaille"],
+  ])("%s, puis « %s »", async (q, suite, titre) =>
+    expect((await poser(suite, (await poser(q)).contexte)).titre).toBe(titre),
+  );
 });
 
 it("ne lit rien d'une autre organisation", async () => {

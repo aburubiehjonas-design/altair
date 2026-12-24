@@ -92,6 +92,7 @@ import {
   motDePasseDemande,
   nonCompris,
   nonPrisEnCompte,
+  paiementDemande,
   produitsVendus,
   quantiteVendue,
   salaireDUnePersonne,
@@ -438,6 +439,12 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /(?<= |^)registre (?:unique )?(?:du |de )?(?:personnel|l equipe|salaries)(?= |$)/,
+    titre: "Registre du personnel",
+    texte: "Le registre unique du personnel se télécharge depuis la page Équipe, avec une ligne par embauche.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
   {
     mots: /(?<= |^)mutuelles?(?= |$)/,
     titre: "Mutuelle",
@@ -1136,6 +1143,7 @@ const FACETTES = [
   demandeHuile,
   demandeHeures,
   demandeDeparts,
+  demandeNouveaux,
   demandePertes,
   demandeTemperatures,
   demandeNettoyage,
@@ -1407,7 +1415,7 @@ export async function repondre(
       ? avant.periode
         ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
         : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
-          avant.precision && demandeDeparts(avant.precision)
+          avant.precision && (demandeNouveaux(avant.precision) || demandeDeparts(avant.precision))
           ? null
           : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
       : null;
@@ -1627,8 +1635,9 @@ export async function repondre(
     );
   }
   if (
-    /(?<= |^)jours? feries?(?= |$)/.test(l.texte) &&
-    /^(?:(?:j ai|on a|ai je|a t on)? ?(?:droit a )?combien|quels?|liste|les|y a|prochains?|quand)/.test(l.texte)
+    /^(?:les )?(?:jours? )?feries?(?: (?:de |en |cette )?(?:annee|20\d\d))?$/.test(l.texte) ||
+    (/(?<= |^)jours? feries?(?= |$)/.test(l.texte) &&
+      /^(?:(?:j ai|on a|ai je|a t on)? ?(?:droit a )?combien|quels?|liste|les|y a|prochains?|quand)/.test(l.texte))
   ) {
     const annee = lirePeriode(l.texte, today, true) ?? null;
     const p = annee ? annee.entiere : { from: today, to: addDaysIso(today, 365) };
@@ -1718,8 +1727,13 @@ export async function repondre(
   const comparee = compte
     ? { principal: sansMotsDuCalcul(l.texte, compte), contre: null }
     : separerComparaison(completerDates(l.texte));
-  const { principal } = comparee;
-  let { contre } = comparee;
+  // « CB contre espèces en novembre » : ce ne sont pas deux périodes, et le mois vaut pour les deux.
+  const deuxChoses =
+    !!comparee.contre &&
+    !lirePeriode(comparee.principal, today) &&
+    [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
+  const principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
+  let contre = deuxChoses ? null : comparee.contre;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
   if (contre) {
     const a = lirePeriode(principal, today),

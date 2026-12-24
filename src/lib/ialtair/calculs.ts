@@ -3,7 +3,7 @@
  * semaine », « il me manque combien pour faire 200 000 ». Sans cette lecture, le total du mois répondrait à la place.
  */
 import { addDaysIso } from "@/lib/reports/period";
-import { lirePeriode, type PeriodeLue } from "./periode";
+import { lirePeriode, MOTS_DE_PERIODE, type PeriodeLue } from "./periode";
 
 const ici = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 const NOMBRE = "(\\d+(?:,\\d+)?) ?(k|mille|millions?)?(?: ?(?:d )?(?:€|euros?))?";
@@ -209,6 +209,21 @@ export const relireRaccourci = (texte: string): string =>
     .replace(
       /^((?:le |la |les |mon |mes )?(?:ca|ventes?|chiffres?(?: d affaires)?)) (?=(?:pizzas?|desserts?|entrees?|plats?|burgers?|cocktails?|vins?|bieres?|cuisine|menus?|salades?|pates|glaces?|softs?|sodas?|viandes?|poissons?|terrasse|salle|comptoir|bar|etage|jardin|patio|rooftop)(?= |$))/,
       "$1 des ",
+    )
+    // « Factures metro novembre » : celles d'un fournisseur, et non les factures à payer.
+    .replace(
+      /^((?:les |mes )?(?:factures?|achats)) (?!impaye|paye|fourniss|recue|valid|achat|en |a |de |du |chez |par |semaine|mois|moyen|viande|boisson|alcool|legume|poisson|nourriture)([a-z]{4,}) ((?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?)$/,
+      (tout, quoi: string, qui: string, quand: string) =>
+        /^(?:janvier|fevrier|mars|avril|juin|juillet|aout|septembre|octobre|novembre|decembre)$/.test(qui)
+          ? tout
+          : `${quoi} chez ${qui} en ${quand}`,
+    )
+    // « Salaire Camille » : la même question que « salaire de Camille ».
+    .replace(/^(?:le )?(salaire|fiche de paie|paie) ([a-z]{3,})$/, (tout, quoi: string, qui: string) =>
+      MOTS_DE_PERIODE.has(qui) ||
+      /^(?:moyens?|brut|net|charge|minimum|maximum|mini|maxi|total|patron|gerant|equipe|horaire)$/.test(qui)
+        ? tout
+        : `${quoi} de ${qui}`,
     )
     // « De plus que l'an dernier en novembre » : novembre face au même mois un an avant, et non ce mois-ci.
     .replace(

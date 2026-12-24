@@ -48,6 +48,14 @@ describe("période abrégée", () => {
     ["CA mi-déc", "2026-12-11 2026-12-20"],
     ["CA sam dernier", "2026-12-19 2026-12-19"],
     ["CA lundi mardi", "2026-12-21 2026-12-22"],
+    ["CA st valentin 2026", "2026-02-14 2026-02-14"],
+    ["CA fête des mères 2025", "2025-05-25 2025-05-25"],
+    // En 2023, le dernier dimanche de mai était la Pentecôte : la fête est passée au 4 juin.
+    ["CA fête des mères 2023", "2023-06-04 2023-06-04"],
+    ["CA fête des pères", "2026-06-21 2026-06-21"],
+    ["prévi sam", "2026-12-19 2026-12-19"],
+    ["CA par heure sam", "2026-12-19 2026-12-19"],
+    ["qui ferme dim", "2026-12-20 2026-12-20"],
     ["CA YTD", "2026-01-01 2026-12-24"],
   ])("%s", (q, attendu) => expect(lue(q)).toBe(attendu));
 
@@ -61,6 +69,11 @@ describe("période abrégée", () => {
     ["sept jours de repos", "sept jours de repos"],
     ["fruits de mer", "fruits de mer"],
     ["le boeuf à 24.12 € le kilo", "le boeuf a 24,12 € le kilo"],
+    ["heures de Sam", "heures de sam"],
+    ["combien d'heures travaille Sam", "combien d heures travaille sam"],
+    ["ms nov", "masse salariale novembre"],
+    ["temp frigo 2", "temperature frigo 2"],
+    ["kombien g vendu dem", "combien j ai vendu demain"],
     ["combien d'heures a fait Sam", "combien d heures a fait sam"],
   ])("%s : ni un mois ni un jour", (q, attendu) => expect(normaliser(q)).toBe(attendu));
 

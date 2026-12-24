@@ -14,6 +14,19 @@ const ABREGES: Record<string, string> = {
   sem: "semaine",
   aprem: "apres midi",
   dern: "dernier",
+  ya: "il y a",
+  yaura: "il y aura",
+  kombien: "combien",
+  dem: "demain",
+  st: "saint",
+  ste: "sainte",
+  previ: "prevision",
+  previs: "previsions",
+  treso: "tresorerie",
+  ms: "masse salariale",
+  benef: "benefice",
+  benefs: "benefices",
+  renta: "rentabilite",
   fe: "fait",
   trim: "trimestre",
   ytd: "depuis le debut de l annee",
@@ -110,9 +123,20 @@ const periodesEnLettres = (texte: string): string =>
     )
     // « CA sam dernier » ; « fruits de mer » et le prénom Sam restent tels quels.
     .replace(
-      /(?<=(?: |^)(?:ca|couverts?|ventes?|chiffre|resultat|marge|planning|reservations?) (?:du |de )?)(lun|mar|mer|jeu|ven|sam|dim)(?=$| (?:dernier|prochain|midi|soir|\d{1,2}(?= |$)))/g,
+      /(?<=(?: |^)(?:ca|couverts?|ventes?|chiffre|resultat|marge|planning|reservations?|resas?|qui bosse|qui travaille|prevision|meteo|livraisons?|equipe|par heure) (?:moyens? )?(?:du |de |ce )?)(lun|mar|mer|jeu|ven|sam|dim)(?=$| (?:dernier|prochain|midi|soir|\d{1,2}(?= |$)))/g,
       (j) => JOURS_COURTS[j]!,
     )
+    .replace(/^((?:et )?)(lun|mer|jeu|ven|sam|dim)$/, (_m, et: string, j: string) => et + JOURS_COURTS[j]!)
+    // En fin de question, « lun », « ven » ou « dim » ne peuvent être qu'un jour ; « Sam » reste un prénom après « de », « pour »…
+    .replace(/(?<= )(lun|ven|dim)(?=$| (?:midi|soir|matin)$)/g, (j) => JOURS_COURTS[j]!)
+    .replace(
+      /(?<!(?: |^)(?:de|d|a|pour|avec|et|heures|heure|conges|salaire|contrat|absences?|sup|payes|remplacer|chez|fait|bosse|travaille|est|pointe|gagne|que|par) )(?<= )sam(?=$| (?:midi|soir|matin)$)/g,
+      "samedi",
+    )
+    .replace(/(?<= |^)g (?=(?:fait|vendu|encaisse|paye|achete|besoin|depense|combien|gagne|perdu|eu)(?= |$))/g, "j ai ")
+    .replace(/(?<=(?: |^)le )perso(?= |$)/g, "personnel")
+    .replace(/(?<= |^)masse sal(?= |$)/g, "masse salariale")
+    .replace(/(?<= |^)temp (?=(?:du |des |de la )?(?:frigos?|congel\w*|chambres?|vitrines?))/g, "temperature ")
     // « Novembre 25 » : l'année 2025. « 25 novembre » reste un jour.
     .replace(
       new RegExp(

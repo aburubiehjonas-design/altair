@@ -278,6 +278,8 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes",
     defaut: "mois",
     motifs: [
+      [15, "(?:ca|chiffre) moyen (?:le|du|des|les) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?"],
+      [15, "(?:ca|chiffre|ventes) (?:de |du |d |pour )?(?:la |a la )?fete des (?:meres?|peres?)"],
       [
         15,
         "(?:par rapport a|compare a) (?:l annee|l an|le mois|la semaine) (?:derniere?|passee?|d avant) (?:\\w+ )?(?:je suis|on est|j en suis|on en est) (?:ou|comment|a combien)",
@@ -493,6 +495,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes",
     defaut: "mois",
     motifs: [
+      [15, "(?:combien|total) (?:de |d |en )(?:cash|liquide|especes)(?= |$)"],
       [
         15,
         "(?:combien |montant |total )?(?:d |des |en |l )?especes (?:\\w+ ){0,3}(?:encaisse\\w*|recu\\w*|hier|cette|ce)|encaisse\\w* (?:\\w+ ){0,2}(?:en |d )especes",
@@ -883,6 +886,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "^(?:les |mes )?factures (?:(?:du |de |d |en |au )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|semaine|hier|trimestre)|chez )",
+      ],
       [15, "(?:montant|prix|valeur) moyenn?e? (?:d une |des |de mes |par )factures?|factures? moyennes?"],
       [
         15,
@@ -1060,6 +1067,7 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "^(?:les |mes |combien (?:de |d )|nombre (?:de |d ))?(?:embauches|departs|arrivees)(?= |$)"],
       [15, "combien (?:j ai|on a|ai je) de temps (?:partiels?|pleins?)"],
       [
         15,
@@ -1154,6 +1162,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/pointeuse",
     defaut: "mois",
     motifs: [
+      [15, "pointages? (?:manquants?|oublies?|absents?)|oublis? de pointage"],
       [
         15,
         "retards? (?:de |d )(?!(?:livraison|paiement|commande|reglement|facture|la |l |le |les |mon |mes |ma |du |des )\\w*)[a-z]{3,}",
@@ -1183,6 +1192,7 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "(?:^|combien de |il y a |y a )(?:du )?monde (?:de prevu )?(?:ce soir|ce midi|aujourd hui)$"],
       [
         15,
         "(?:je suis|on est|c est|est on|suis je|sommes nous|serai|sera) (?:deja |presque )?(?:complets?|pleins?|remplis?)(?! d)",

@@ -212,6 +212,7 @@ export function produitDemande(texte: string): string | null {
       /(?<= |^)(?:chez qui|a qui|ou) (?:est ce que )?(?:je |j |on )(?:\w+ ){0,2}(?:achete|prends?|commande)(?: t on| je)? (?:du |de la |de l |des |le |la |les |l )(.+)$/.exec(
         texte,
       ));
+  texte = texte.replace(/^(?:l )?evolution (?:du |des )?(?=prix [a-z])/, "").replace(/(?<=^prix [a-z ]+) 20\d\d$/, "");
   // « Prix farine » : sans article, le produit suit directement.
   const colle = /^(?:le |les )?(?:prix|tarif) ([a-z].+)$/.exec(texte)?.[1];
   const direct =

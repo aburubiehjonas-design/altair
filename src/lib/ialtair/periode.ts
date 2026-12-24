@@ -207,6 +207,23 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     const s = weekOf(addDaysIso(`${y}-12-25`, m[1] === "avant " ? -7 : m[1] ? 7 : 0));
     return faire("semaine", s, `la semaine du ${frCourt(s.from)}`);
   }
+  // La fête des mères : dernier dimanche de mai, ou premier de juin si c'est la Pentecôte. Celle des pères : 3e de juin.
+  m = has("fete des (meres?|peres?)(?: (20\\d\\d))?");
+  if (m) {
+    const dimanche = (d: string) => addDaysIso(d, -((rangJour(d) + 1) % 7));
+    const le = (y: number) => {
+      if (m![1]!.startsWith("p")) return dimanche(`${y}-06-21`);
+      const mai = dimanche(`${y}-05-31`);
+      return mai === addDaysIso(easterSunday(y), 49) ? addDaysIso(mai, 7) : mai;
+    };
+    let y = m[2] ? Number(m[2]) : annee(today);
+    if (!m[2]) {
+      if (AN_DERNIER.test(texte)) y -= 1;
+      else if (futur) y += le(y) < today ? 1 : 0;
+      else y -= le(y) > today ? 1 : 0;
+    }
+    return jour(le(y), fr(le(y)));
+  }
   // Pâques, l'Ascension et la Pentecôte changent de date chaque année.
   m = has("(paques|ascension|pentecote)(?: (20\\d\\d))?");
   if (m) {
@@ -664,7 +681,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel".split(
+  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel fete meres mere peres pere".split(
     " ",
   ),
 ]);
