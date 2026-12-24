@@ -1420,6 +1420,14 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
 
 // ───────────────────────────── Protéger ─────────────────────────────
 
+/** Une signature laissée de côté est toujours dite : sinon le document paraît entièrement vérifié. */
+const uncheckedNote = (r: SignatureReport) =>
+  r.unchecked
+    ? [
+        `${pluriel(r.unchecked, "autre signature")} dans ce PDF : seules les ${r.signatures.length} premières sont vérifiées.`,
+      ]
+    : [];
+
 async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const f = { ...inputs[0]!, password: o.password || inputs[0]!.password };
   const file = await prepareFile(dir, 0, f);
@@ -1427,7 +1435,12 @@ async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const info: PdfInspection = await inspectPdf(dir, file.path, { password: f.password, size: file.size });
   const sigs: SignatureReport | null =
     info.locked || !info.active.signatures ? null : await verifySignatures(await readFile(file.path));
-  return { outputs: [], notes: [], data: { kind: "analyse", info, signatures: sigs }, engines: ["qpdf", "Poppler"] };
+  return {
+    outputs: [],
+    notes: sigs ? uncheckedNote(sigs) : [],
+    data: { kind: "analyse", info, signatures: sigs },
+    engines: ["qpdf", "Poppler"],
+  };
 }
 
 function strongEnough(pw: string, label: string) {
@@ -1694,6 +1707,7 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     outputs: [],
     notes: rep.signatures.length
       ? [
+          ...uncheckedNote(rep),
           "Intégrité vérifiée par calcul (empreinte et signature). La confiance dans l'émetteur (liste de confiance européenne) n'est pas encore contrôlée.",
         ]
       : ["Aucune signature numérique dans ce PDF. Une image de signature n'est pas une signature numérique."],

@@ -21,9 +21,10 @@ export function signatureVerdict(s: SignatureCheck): {
   status: "valide" | "modifie" | "invalide" | "inconnu";
   label: string;
 } {
-  if (s.problem && s.signatureOk === null) return { status: "inconnu", label: s.problem };
+  // Contenu altéré : le dire même si le certificat manque.
   if (s.digestOk === false || s.signatureOk === false)
     return { status: "invalide", label: "Signature invalide : le contenu signé a été altéré" };
+  if (s.problem) return { status: "inconnu", label: s.problem };
   if (!s.coversWholeDocument)
     return { status: "modifie", label: "Signature intacte, mais le document a été modifié APRÈS la signature" };
   if (s.signatureOk) return { status: "valide", label: "Signature intacte, document inchangé depuis" };

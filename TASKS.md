@@ -36,6 +36,7 @@
 - [x] Audit 360°, chantier 13, tour 21 (v0.1304) : appareil relié, boîte d'envoi changée, lien de mot de passe (C13-078, C13-079).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
+- [x] Audit 360°, chantier 13, tour 30 (v0.1371) : signatures d'un PDF vérifiées avec le seul certificat du signataire, taille bornée, signatures en trop annoncées (C13-094, C13-095).
 - [x] Audit 360°, chantier 13, tour 26 (v0.1352) : lecteurs de documents bornés (C13-088 à C13-091).
 - [x] Audit 360°, chantier 13, tour 27 (v0.1359) : historique d'IA.LTAIR, droits retirés et personnes effacées (C13-092, C13-093).
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
