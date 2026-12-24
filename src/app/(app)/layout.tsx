@@ -1,3 +1,4 @@
+import { serviceDay } from "@/lib/haccp/service-time";
 import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
@@ -33,7 +34,6 @@ import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
-import { todayParis } from "@/lib/web/scope";
 import { Suspense } from "react";
 import { FloatingDetails, RestaurantWatch, SessionWatch } from "@/components/shell/plus-tard";
 import { BackCloses } from "@/components/shell/back-closes";
@@ -92,7 +92,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const chosenRestaurant = (await cookies()).get(ESTABLISHMENT_COOKIE)?.value ?? "all";
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) {
-    const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];
+    // Après minuit, l'équipe du soir est encore là : ses prénoms restent en premier jusqu'à 4 h (tour 21).
+    const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, serviceDay(new Date())) : [];
     const back = await requestPath();
     // HX-10 (v0.618.2) : prénom obligatoire sur la tablette HACCP dès que l'établissement a des salariés.
     const needPerson = people.length > 0 && !s.tablet.operator?.employeeId;

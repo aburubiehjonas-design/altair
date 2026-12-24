@@ -1,4 +1,5 @@
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
+import { HACCP_DAY_CUTOFF_HOUR, serviceDay } from "@/lib/haccp/service-time";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
@@ -53,11 +54,13 @@ export default async function LabelsPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
+  // Après minuit : équipe et étiquettes du service encore en cours. Les dates imprimées restent celles du jour réel.
+  const service = serviceDay(new Date());
   const [rows, choices, preparers, daySettings] = est
     ? await Promise.all([
         listKitchenLabels(s.ctx, est.id, { search: q || null }),
         canRecord ? labelChoices(s.ctx) : null,
-        canRecord ? labelPreparers(s.ctx, est.id, today) : [],
+        canRecord ? labelPreparers(s.ctx, est.id, service) : [],
         getHaccpDaySettings(s.ctx, est.id),
       ])
     : [[], null, [], null];
@@ -72,7 +75,7 @@ export default async function LabelsPage({
   const fiche = typeof sp.fiche === "string" && choices?.recipes.some((r) => r.id === sp.fiche) ? sp.fiche : "";
   const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
   const shown = rows.slice(debut, debut + PAGE_SIZE);
-  const todayIds = rows.filter((r) => !r.cancelledAt && todayParis(r.producedAt) === today).map((r) => r.id);
+  const todayIds = rows.filter((r) => !r.cancelledAt && serviceDay(r.producedAt) === service).map((r) => r.id);
   // Une impression porte 100 étiquettes au plus : le bouton le dit au lieu d'en oublier en silence.
   const reprintIds = todayIds.slice(0, PRINT_MAX_LABELS);
   return (
@@ -116,7 +119,7 @@ export default async function LabelsPage({
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}
-                defaultService={parisHour() < 16 ? "midi" : "soir"}
+                defaultService={parisHour() >= HACCP_DAY_CUTOFF_HOUR && parisHour() < 16 ? "midi" : "soir"}
                 initialKind={
                   fiche && kindParam === "production"
                     ? "production"
