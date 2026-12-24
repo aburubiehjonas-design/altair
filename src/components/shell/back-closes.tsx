@@ -1,0 +1,93 @@
+"use client";
+import { useEffect } from "react";
+
+const MARK = "fenetreOuverte";
+const CLOSE = '[data-dialog-close], [aria-label="Fermer"]';
+
+/** Ce que « retour » doit fermer, la fenêtre du dessus d'abord : elle, et le geste qui la ferme. */
+function topWindow(): (() => void) | null {
+  const native = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
+  if (native)
+    return () => {
+      // Comme Échap : la fenêtre peut refuser ou faire son propre ménage.
+      if (native.dispatchEvent(new Event("cancel", { cancelable: true }))) native.close();
+    };
+  const menu = document.querySelector<HTMLInputElement>("#nav-toggle:checked");
+  if (menu) return () => menu.click();
+  const made = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [data-back-closes]')]
+    .filter((x) => x.getClientRects().length)
+    .at(-1);
+  const button = made?.querySelector<HTMLElement>(CLOSE) ?? made?.parentElement?.querySelector<HTMLElement>(CLOSE);
+  return button ? () => button.click() : null;
+}
+
+/**
+ * Téléphone et tablette : le bouton « retour » d'Android ou le glissement d'iPhone ferme la fenêtre ouverte au lieu de
+ * faire quitter la page (la saisie en cours était perdue). Une fenêtre qui s'ouvre ajoute une étape à l'historique ; la
+ * fermer autrement laisse cette étape, sautée toute seule au retour suivant. On ne recule jamais au moment de la
+ * fermeture : ce recul pourrait annuler la page qu'un envoi réussi est en train d'ouvrir.
+ */
+export function BackCloses() {
+  // Une page choisie dans le menu du téléphone s'ouvrait derrière lui : il restait ouvert.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.("#nav-toggle ~ aside a[href]");
+      if (link) document.querySelector<HTMLInputElement>("#nav-toggle:checked")?.click();
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    // L'étape porte son adresse : Next recopie parfois l'état d'une étape sur la page suivante.
+    const onStep = () => window.history.state?.[MARK] === window.location.href;
+    let marked = onStep();
+    let href = window.location.href;
+    let closing = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      timer = undefined;
+      if (window.location.href !== href) {
+        marked = onStep();
+        href = window.location.href;
+      }
+      if (closing || marked || !topWindow()) return;
+      // Sans adresse : le routeur de Next garde sa page, il ne recharge rien.
+      window.history.pushState({ [MARK]: href }, "");
+      marked = true;
+    };
+    // Un lien du menu change de page avant que le menu se ferme : on laisse passer ce moment.
+    const later = () => {
+      timer ??= setTimeout(sync, 150);
+    };
+    const onPop = (e: PopStateEvent) => {
+      const left = marked && window.location.href === href;
+      marked = onStep();
+      href = window.location.href;
+      if (!left || marked) return;
+      // Même page, même adresse : ni le routeur ni les étapes d'un formulaire n'ont à réagir.
+      e.stopImmediatePropagation();
+      const close = topWindow();
+      if (!close) return window.history.back();
+      closing = true;
+      close();
+      // Encore une fenêtre dessous, ou une fenêtre qui a refusé de se fermer : elle reprend son étape.
+      setTimeout(() => {
+        closing = false;
+        sync();
+      }, 300);
+    };
+    const seen = new MutationObserver(later);
+    seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
+    document.addEventListener("change", later);
+    window.addEventListener("popstate", onPop, true);
+    later();
+    return () => {
+      clearTimeout(timer);
+      seen.disconnect();
+      document.removeEventListener("change", later);
+      window.removeEventListener("popstate", onPop, true);
+    };
+  }, []);
+  return null;
+}

@@ -13,7 +13,7 @@ import {
   saveEquipmentDetails,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, attachInvoice, decideQuote } from "@/lib/services/compliance/maintenance-repairs";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { todayParis } from "@/lib/web/scope";
@@ -133,5 +133,29 @@ describe("rappels de pannes et d'entretien", () => {
   it("un équipement archivé ne fait plus de rappel", async () => {
     await db.update(schema.equipment).set({ archivedAt: new Date() }).where(eq(schema.equipment.id, oven));
     expect(await maintenanceTodos(A.ctx, est, o)).toEqual([]);
+  });
+
+  it("facture d'une réparation : attendue deux semaines, puis rappelée à qui suit l'entretien, jusqu'à son dépôt", async () => {
+    const spare = { establishmentId: est.id, name: "Four de secours", kind: "four" as const, tempTracked: false };
+    const { id: equipmentId } = await saveEquipment(A.ctx, null, { ...spare, location: "" });
+    const id = (await reportIssue(cook, { equipmentId, title: "Porte cassée", severity: "genant" }, null)).id;
+    const quote = await addQuote(chef, { issueId: id, repairer: "Four Service", amountHt: "150" }, null, now);
+    await decideQuote(A.ctx, { id: quote.id, decision: "valide" }, now);
+    await setIssueStatus(A.ctx, { id, status: "resolu", resolution: "Porte changée" });
+    const lines = async (ctx: AccessContext) =>
+      (await maintenanceTodos(ctx, est, o)).filter((t) => t.key.startsWith("entretien-factures"));
+    expect(await lines(chef)).toEqual([]);
+    const done = new Date(now.getTime() - 20 * 86_400_000);
+    await db.update(schema.maintenanceIssues).set({ resolvedAt: done }).where(eq(schema.maintenanceIssues.id, id));
+    expect(await lines(chef)).toMatchObject([
+      {
+        title: "Facture de réparation attendue : Four de secours",
+        detail: `Four Service, réparée le ${todayParis(done).split("-").reverse().join("/")}`,
+        level: "semaine",
+        href: `/maintenance/pannes/${id}`,
+      },
+    ]);
+    await attachInvoice(chef, { issueId: id, amountHt: "150" }, null, now);
+    expect(await lines(chef)).toEqual([]);
   });
 });

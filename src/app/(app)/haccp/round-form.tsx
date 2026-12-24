@@ -9,6 +9,7 @@ import { CORRECTIVE_ACTIONS, correctiveTextProblem } from "@/lib/haccp/correctiv
 import {
   batchFromForm,
   impossibleTemperature,
+  temperatureTapee,
   OFFLINE_KEY,
   pendingCount,
   readQueue,
@@ -44,7 +45,7 @@ export type RoundRow = {
 };
 
 /** Valeur affichée seulement (aide à la saisie) : la conformité officielle est recalculée par le serveur en Decimal. */
-const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
+const num = temperatureTapee;
 
 /** Tournée des températures sur téléphone : un champ par équipement, signe − affiché d'office dans le champ pour le froid négatif (bouton ± pour l'inverser), action corrective demandée si hors plage. */
 export function RoundForm({

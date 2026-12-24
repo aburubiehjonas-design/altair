@@ -31,6 +31,8 @@ import {
   type EquipmentKind,
   type Freshness,
   type ReceptionCategory,
+  DLC_TROP_LOIN,
+  dlcTropLoin,
 } from "@/lib/haccp/rules";
 import { toDecimal, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -827,7 +829,8 @@ export const receptionSchema = z.object({
           .optional()
           .nullable()
           .transform((v) => v || null)
-          .refine((v) => v === null || isCalendarDay(v), "DLC invalide"),
+          .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
+          .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
         lotNumber: optText(60),
         /** Quantité reçue en unité de stock (facultative) : avec un produit et une DLC, crée le lot à date limite du stock (v0.136). */
         quantity: z

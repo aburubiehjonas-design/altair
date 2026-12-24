@@ -1071,3 +1071,57 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     expect(online.filter((x) => x === "Première actualité de la semaine.")).toHaveLength(1);
   });
 });
+
+describe("audit 360°, tour 14 : une actualité rendue à une personne peut encore être corrigée", () => {
+  let F: Awaited<ReturnType<typeof makeTenant>>, est: string;
+  const DAY = new Date("2026-02-03T08:00:00Z"); // mardi, 9 h à Paris
+  const after = (min: number) => new Date(Date.parse("2026-02-03T10:00:00Z") + min * 60_000); // créneau : 11 h à Paris
+  const bell = async (title: RegExp) =>
+    (
+      await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, F.ctx.organizationId))
+    ).filter((n) => title.test(n.title));
+  beforeAll(async () => {
+    F = await makeTenant("Tour 14", "owner", ["marketing"]);
+    const co = await createCompany(F.ctx, { legalName: "F SAS" });
+    est = (await createEstablishment(F.ctx, { companyId: co.id, name: "Le Zinc" })).id;
+    await connectGoogle(F.ctx.organizationId, F.userId, [[est, "accounts/1/locations/99"]]);
+  });
+
+  it("bloquée à l'heure de l'envoi : encore corrigeable au passage suivant, expirée après 24 h sans accuser Google", async () => {
+    const id = await createGooglePost(F.ctx, est, MANUAL("2026-02-03T11:00", "Notre soupe à l'oignon est là."), DAY);
+    await saveReputationPolicy(F.ctx, { establishmentId: null, forbiddenWords: ["oignon"] });
+    expect((await publishDueGooglePosts(after(1), null, db, fake)).blocked).toBe(1);
+    await saveReputationPolicy(F.ctx, { establishmentId: null, forbiddenWords: [] });
+    await expireGoogleDrafts(after(15));
+    expect((await postOf(id)).status).toBe("bloque");
+    await expireGoogleDrafts(after(25 * 60));
+    expect((await postOf(id)).status).toBe("expire");
+    expect(await bell(/à temps/)).toHaveLength(0);
+  });
+
+  it("validée par une personne partie : l'équipe est prévenue et l'actualité reste à valider", async () => {
+    const id = await createGooglePost(F.ctx, est, MANUAL("2026-02-03T11:00", "Le plat du jour vous attend."), DAY);
+    const n = posts();
+    // La personne n'a plus accès aux avis.
+    const other = await makeTenant("Tour 14 bis", "owner", ["marketing"]);
+    await db.update(G).set({ approvedBy: other.userId }).where(eq(G.id, id));
+    await publishDueGooglePosts(after(1), null, db, fake);
+    expect(posts()).toBe(n);
+    expect(await postOf(id)).toMatchObject({ status: "brouillon", approvedBy: null });
+    expect(await bell(/à valider de nouveau/)).toHaveLength(1);
+    await expireGoogleDrafts(after(15));
+    expect((await postOf(id)).status).toBe("brouillon");
+  });
+
+  it("réglages enregistrés par une personne partie : une seule alerte, et la page le dit", async () => {
+    await saveGooglePostSettings(F.ctx, est, { ...SETTINGS, weekdays: [1, 2, 3, 4, 5, 6, 7] }, DAY);
+    expect((await getGooglePostSettings(F.ctx, est)).preparationStopped).toBe(false);
+    const other = await makeTenant("Tour 14 ter", "owner", ["marketing"]);
+    const S = schema.googlePostSettings;
+    await db.update(S).set({ updatedBy: other.userId }).where(eq(S.establishmentId, est));
+    expect((await getGooglePostSettings(F.ctx, est)).preparationStopped).toBe(true);
+    await generateGooglePostDrafts(new Date("2026-02-04T08:00:00Z"));
+    await generateGooglePostDrafts(new Date("2026-02-05T08:00:00Z"));
+    expect(await bell(/plus rien ne se prépare/)).toHaveLength(1);
+  });
+});

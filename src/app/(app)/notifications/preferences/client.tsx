@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { showToast } from "@/components/ui/toast";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
-import { b64ToBytes, webPushInput } from "@/lib/notify/web-push-client";
+import { deviceLabel } from "@/lib/notify/device-label";
+import { freshSubscription, webPushInput } from "@/lib/notify/web-push-client";
 import { activateNativePush, nativePushAvailable } from "@/components/shell/app-push";
 
 /** Interrupteur d'un canal pour un sujet (enregistré tout de suite). */
@@ -76,7 +77,11 @@ export function PrefToggle({
 type PushState = "checking" | "unsupported" | "denied" | "ready" | "on" | "native" | "app-old";
 
 /** Activer les notifications push sur ce navigateur (service worker + abonnement Web Push). */
-export function PushActivate() {
+export function PushActivate({
+  lost = [],
+}: {
+  /** Noms des appareils retirés parce qu'ils ne répondaient plus. */ lost?: readonly string[];
+}) {
   // Ce que le navigateur dit tout de suite ; l'abonnement existant se vérifie ensuite (asynchrone).
   const known = useClientValue<PushState | null>(() => {
     // Application des stores (v0.414) : notifications du téléphone par l'application elle-même, pas par le navigateur.
@@ -113,9 +118,9 @@ export function PushActivate() {
         }
         const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
         await navigator.serviceWorker.ready;
-        const sub =
-          (await reg.pushManager.getSubscription()) ??
-          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
+        // Après un retrait, réenregistrer l'abonnement gardé par le navigateur le faisait retirer au premier envoi, sans fin.
+        const kept = lost.includes(deviceLabel(navigator.userAgent)) ? null : await reg.pushManager.getSubscription();
+        const sub = kept ?? (await freshSubscription(reg, key));
         const r = await savePushAction(webPushInput(sub));
         setMsg(r.message);
         if (r.status === "success") setState("on");

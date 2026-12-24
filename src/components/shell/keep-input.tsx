@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
@@ -10,7 +10,10 @@ import {
   DUREE_SAISIE_MS,
   SAISIE_A_GARDER,
   SAISIE_A_REMETTRE,
+  gardeSiCachee,
+  gardeSiQuittee,
   lireFormulaire,
+  rechercheUtile,
   remettreSaisie,
   remplir,
   saisieEnAttente,
@@ -18,6 +21,9 @@ import {
   trouverFormulaire,
   type Saisie,
 } from "@/lib/web/saisie-gardee";
+
+/** Listes « Restaurant » de l'en-tête et de la page. */
+const CHOIX_RESTAURANT = "[data-restaurant-switcher], [data-establishment-picker]";
 
 const oublier = () => {
   try {
@@ -40,10 +46,13 @@ export function KeepInput({
   prenomRefuse?: boolean;
 }) {
   const path = usePathname();
+  const router = useRouter();
   const dernier = useRef<Saisie | null>(null);
   const envoye = useRef<HTMLFormElement | null>(null);
   const touche = useRef<{ form: HTMLFormElement; path: string; at: number } | null>(null);
   const enSuspens = useRef<Saisie | null>(null);
+  const quitte = useRef<HTMLFormElement | null>(null);
+  const [changements, setChangements] = useState(0);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
   useEffect(() => {
@@ -53,7 +62,13 @@ export function KeepInput({
       if (!(form instanceof HTMLFormElement)) return;
       const lu = lireFormulaire(form);
       if (!lu.champs.some((c) => c.value.trim()) || trouverFormulaire(lu, document) !== form) return;
-      dernier.current = { ...lu, path: location.pathname, owner, at: Date.now() };
+      dernier.current = {
+        ...lu,
+        path: location.pathname,
+        recherche: rechercheUtile(location.pathname, location.search),
+        owner,
+        at: Date.now(),
+      };
       envoye.current = form;
     };
     const garder = () => {
@@ -78,6 +93,15 @@ export function KeepInput({
   useEffect(() => {
     const tape = (e: Event) => {
       const form = (e.target as HTMLInputElement | null)?.form;
+      // Autre restaurant choisi en pleine rédaction : le texte attend le retour, toujours lié au premier.
+      if (form?.matches(CHOIX_RESTAURANT) && gardeSiQuittee(location.pathname)) {
+        if (!touche.current) return;
+        garder();
+        quitte.current = touche.current.form;
+        touche.current = null;
+        setChangements((n) => n + 1);
+        return;
+      }
       // Une recherche n'est pas une saisie.
       if (!form || form.getAttribute("method")?.toLowerCase() === "get" || form.closest("[role=search]")) return;
       touche.current = { form, path: location.pathname, at: Date.now() };
@@ -101,11 +125,11 @@ export function KeepInput({
         // stockage plein ou refusé : comme avant, la saisie est perdue
       }
     };
-    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ». HACCP seulement.
+    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ».
     let cachee = false;
     const visibilite = () => {
       if (document.visibilityState === "hidden") {
-        cachee = !!touche.current && /^\/haccp(\/|$)/.test(location.pathname);
+        cachee = !!touche.current && gardeSiCachee(location.pathname);
         if (cachee) garder();
       } else if (cachee) {
         cachee = false;
@@ -123,6 +147,28 @@ export function KeepInput({
       window.removeEventListener(SAISIE_A_GARDER, garder);
     };
   }, [owner]);
+
+  // Texte commencé (légende, réponse, actualité), puis un autre onglet touché : il attend le retour sur la page.
+  useEffect(
+    () => () => {
+      const c = touche.current;
+      if (!c || c.path !== path || location.pathname === path || !gardeSiQuittee(path)) return;
+      touche.current = null;
+      if (c.form.matches("[data-brouillon]")) return;
+      const lu = lireFormulaire(c.form); // sorti de l'écran, il garde ce qui était tapé
+      if (!lu.champs.some((x) => x.value.trim())) return;
+      try {
+        sessionStorage.setItem(
+          CLE_SAISIE,
+          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+        );
+      } catch {
+        // stockage plein ou refusé : comme avant, la saisie est perdue
+      }
+    },
+    [path, owner],
+  );
+
   useEffect(() => {
     if (prenom === undefined) return;
     const commence = touche.current;
@@ -249,11 +295,22 @@ export function KeepInput({
     if (!s) return;
     if (s.owner !== owner) return oublier();
     if (s.path !== path) return;
+    // Revenu de la connexion sur la page nue : d'abord le bon format (carrousel, vidéo), puis la saisie.
+    const voulue = s.recherche && !location.search ? s.recherche : null;
+    if (voulue) router.replace(`${path}${voulue}`, { scroll: false });
     // Le formulaire peut arriver après la page, ou s'ouvrir dans une fenêtre.
     const essayer = () => {
+      if (voulue && location.search !== voulue) return false;
       const form = trouverFormulaire(s, document);
-      if (!form) return false;
+      // Le changement de restaurant n'est pas encore affiché : ce formulaire est celui que l'on quitte.
+      if (!form || form === quitte.current) return false;
+      quitte.current = null;
       oublier();
+      // Téléphone lent : la personne écrit déjà dans le formulaire, son nouveau texte passe avant l'ancien.
+      if (touche.current?.form === form) return true;
+      // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
+      const fenetre = form.closest("dialog");
+      if (fenetre && !fenetre.open) fenetre.showModal();
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
@@ -270,6 +327,6 @@ export function KeepInput({
       clearTimeout(t);
       obs?.disconnect();
     };
-  }, [owner, path]);
+  }, [owner, path, router, changements]);
   return null;
 }

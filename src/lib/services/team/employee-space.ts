@@ -536,6 +536,7 @@ export async function updateMyContact(
   input: z.input<typeof selfContactSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   const v = selfContactSchema.parse(input);
   const wrong = contactInputError(v, me);
@@ -783,6 +784,7 @@ export async function uploadMyFile(
   input: { category: string; title?: string | null; fileName: string; bytes: Uint8Array },
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : remettez le document à votre responsable.");
   const cat = SELF_UPLOAD_CATEGORIES.find((c) => c.code === input.category);
@@ -954,6 +956,7 @@ export async function requestAbsence(
   input: z.input<typeof absenceRequestSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : adressez-vous à votre responsable.");
   const v = absenceRequestSchema.parse(input);
@@ -1076,6 +1079,7 @@ export async function requestProfileCorrection(
   input: z.input<typeof correctionSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   const v = correctionSchema.parse(input);
   const label = CORRECTION_FIELDS.find((f) => f.code === v.field)!.label;
@@ -1115,6 +1119,7 @@ export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {

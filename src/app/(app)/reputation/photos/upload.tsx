@@ -109,7 +109,8 @@ export function GooglePhotoUpload({
         Retouche auto (lumière, couleurs, netteté)
       </label>
       <p className="text-xs text-muted">
-        JPEG, PNG ou WebP, 5 Mo au plus chacune. Vous pouvez en choisir plusieurs d&apos;un coup.
+        JPEG, PNG ou WebP. Une grande photo est réduite toute seule avant l&apos;envoi. Vous pouvez en choisir plusieurs
+        d&apos;un coup.
       </p>
       {msg && (
         <p role="status" className={`text-sm ${msg.tone === "err" ? "text-danger" : "text-muted"}`}>

@@ -23,6 +23,7 @@ import { addDays, hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/te
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { groupBy } from "@/lib/cache/memo";
 
 export class PayrollTrackingError extends DomainError {}
 
@@ -235,9 +236,20 @@ export async function getPayrollTracking(
 
   const published = new Set(weeks.filter((x) => x.publishedAt).map((x) => x.weekStart));
   const teamOf = new Map(people.map((x) => [x.id, x.team]));
-  const contractOn = (emp: string, day: string) =>
-    contracts.filter((x) => x.employeeId === emp && isActiveOn(x, day)).at(-1) ?? null;
-  const rateOn = (emp: string, day: string) => hourlyRateWithMethod(contractOn(emp, day))?.rate.toFixed() ?? null;
+  // Un même contrat couvre des dizaines de lignes : son taux horaire n'est calculé qu'une fois.
+  type Contract = (typeof contracts)[number];
+  const contractsOf = groupBy<Contract>(contracts, (x) => x.employeeId);
+  const contractOn = (emp: string, day: string) => contractsOf.get(emp)?.findLast((x) => isActiveOn(x, day)) ?? null;
+  const rates = new Map<Contract, string | null>();
+  const rateOn = (emp: string, day: string) => {
+    const k = contractOn(emp, day);
+    if (!k) return null;
+    const known = rates.get(k);
+    if (known !== undefined) return known;
+    const rate = hourlyRateWithMethod(k)?.rate.toFixed() ?? null;
+    rates.set(k, rate);
+    return rate;
+  };
   // Durée hebdomadaire du contrat (null : extra ou inconnue → majoré au-delà de 35 h), comme le bandeau du planning.
   const weeklyOn = (emp: string, day: string) => {
     const k = contractOn(emp, day);

@@ -9,6 +9,7 @@ import {
   decideQuoteAction,
   detachInvoiceAction,
   recordInterventionAction,
+  releaseQuoteAction,
   reportIssueAction,
   setIssueStatusAction,
 } from "./actions";
@@ -491,6 +492,47 @@ export function DecideQuoteForm({ id }: { id: string }) {
       )}
       <Msg s={s} />
     </div>
+  );
+}
+
+/** Devis validé par erreur, réparateur qui renonce, ou aucune facture à attendre (direction). */
+export function ReleaseQuoteForm({ id, repaired }: { id: string; repaired: boolean }) {
+  const [s, action, pending] = useActionState(sansCoupure(releaseQuoteAction), idle);
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 text-xs font-medium text-muted hover:text-danger lg:min-h-8"
+      >
+        {repaired ? "Aucune facture à attendre" : "Ce devis ne tient plus"}
+      </button>
+    );
+  return (
+    <form action={action} className="mt-2 space-y-2" data-release-quote>
+      <input type="hidden" name="id" value={id} />
+      <Label htmlFor={`rq-${id}`} required>
+        Pourquoi ?
+      </Label>
+      <Input
+        id={`rq-${id}`}
+        name="reason"
+        required
+        minLength={3}
+        maxLength={500}
+        placeholder={repaired ? "Ex. pris sous garantie" : "Ex. le réparateur ne vient plus"}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="danger" disabled={pending}>
+          Abandonner ce devis
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Annuler
+        </Button>
+      </div>
+      <Msg s={s} />
+    </form>
   );
 }
 

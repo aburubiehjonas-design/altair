@@ -36,6 +36,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { hasHours, hoursHash, shownHours, weekFromServices } from "@/lib/seo/consistency";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { DomainError } from "@/lib/errors";
+import { googleReviewUri } from "@/lib/services/marketing/google-connection";
 
 export class SeoError extends DomainError {}
 
@@ -312,7 +313,8 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     insights,
     listings,
     detected,
-    reviewUrl: repS?.reviewUrl ?? null,
+    // Fiche Google reliée : son lien « laisser un avis » sert déjà partout ailleurs (C04-085), il compte donc ici aussi.
+    reviewUrl: googleReviewUri(google ?? null) ?? repS?.reviewUrl ?? null,
     recentReviews: reviews?.n ?? 0,
     repliedRecentReviews: reviews?.replied ?? 0,
     since,

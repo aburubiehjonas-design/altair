@@ -8,6 +8,7 @@
  * dans les établissements qui se servent de la pointeuse (au moins un pointage sur les 30 derniers jours), jamais pour une
  * organisation de démonstration. Rien n'est pointé à la place du salarié.
  */
+import { aLieu } from "@/lib/format/lieu";
 import { and, asc, eq, gte, inArray, isNull, ne, not } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
@@ -178,8 +179,8 @@ export async function runMissedClockAlerts(
           kind: "oubli_pointage",
           title:
             list.length === 1
-              ? `Oubli de pointage à ${estName} : ${list[0]!.p!.firstName} ${list[0]!.p!.lastName.toUpperCase()}`
-              : `Oublis de pointage à ${estName} : ${list.length} salariés`,
+              ? `Oubli de pointage ${aLieu(estName)} : ${list[0]!.p!.firstName} ${list[0]!.p!.lastName.toUpperCase()}`
+              : `Oublis de pointage ${aLieu(estName)} : ${list.length} salariés`,
           body: label,
           href: `/pointeuse/emargement?e=${est}`,
           email: false,

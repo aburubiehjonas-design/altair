@@ -8,14 +8,15 @@
  * que la boîte de l'organisation est reliée). Pas de SMS, pas de messagerie entre membres. Seules les semaines publiées pour
  * son équipe et pas encore terminées sont suivies.
  */
+import { aLieu } from "@/lib/format/lieu";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
-import { addDays, fmtHours, mondayOf, shortDate, workedMinutes } from "@/lib/team/planning";
+import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLine } from "@/lib/team/planning-notices";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { nightDays } from "@/lib/notify/priority";
@@ -102,6 +103,70 @@ export async function hasActiveAccount(dbx: DB | Tx, organizationId: string, use
   return !!acc;
 }
 
+const weekHref = (monday: string) => `/mon-planning?date=${monday}`;
+const weekTitle = (state: "publié" | "modifié" | "retiré", monday: string, place?: string | null) =>
+  `Planning ${state}${place ? ` ${aLieu(place)}` : ""} : semaine du ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
+
+/**
+ * Alertes déjà envoyées pour cette semaine et pas encore lues : la nouvelle les remplace. Renvoie les jours à annoncer, avec
+ * ceux que le salarié n'avait pas encore vus. Avant, trois modifications laissaient trois alertes « non lues ».
+ */
+export async function replaceWeekNotice(
+  dbx: DB | Tx,
+  organizationId: string,
+  e: Employee,
+  o: { monday: string; place?: string | null; days: string[]; before?: string[] | null },
+): Promise<string[]> {
+  if (!e.userId) return o.days;
+  let unread = 0;
+  for (const state of ["publié", "modifié", "retiré"] as const)
+    unread += await settleNotifications(dbx, organizationId, {
+      kinds: ["planning"],
+      title: weekTitle(state, o.monday, o.place),
+      href: weekHref(o.monday),
+      userIds: [e.userId],
+    });
+  return unread && o.days.length ? [...new Set([...(o.before ?? []), ...o.days])].sort() : o.days;
+}
+
+/**
+ * Planning d'une semaine retiré. Salarié avec un accès : cloche, téléphone et e-mail selon ses préférences ; sinon e-mail de la
+ * fiche. Avant, seul un e-mail partait : sans adresse sur sa fiche, le salarié gardait « Planning publié » et n'en savait rien.
+ */
+export async function sendWithdrawnNotice(
+  dbx: DB | Tx,
+  organizationId: string,
+  e: Employee,
+  o: { monday: string; cfg: MailConfig | null; place?: string | null },
+): Promise<boolean> {
+  const mail = (sender: string) =>
+    planningWithdrawnMail({
+      firstName: e.firstName,
+      monday: o.monday,
+      sunday: addDays(o.monday, 6),
+      sender,
+      place: o.place,
+    });
+  if (e.userId) {
+    await replaceWeekNotice(dbx, organizationId, e, { monday: o.monday, place: o.place, days: [] });
+    const r = await dispatchNotification(dbx, organizationId, [e.userId], {
+      category: "planning",
+      title: weekTitle("retiré", o.monday, o.place),
+      body: "Les horaires reçus ne sont plus valables. La nouvelle version arrivera dès sa publication.",
+      href: weekHref(o.monday),
+      nightOk: [0, 1, 2, 3, 4, 5, 6].some((i) => nightDays(new Date()).includes(addDays(o.monday, i))),
+      email: ({ cfg }) => mail(cfg.senderName),
+    });
+    if (r.email) return true;
+    if (await hasActiveAccount(dbx, organizationId, e.userId)) return false;
+  }
+  return !!(
+    o.cfg &&
+    e.email &&
+    (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(o.cfg.senderName) }, o.cfg))
+  );
+}
+
 /**
  * Prévient un salarié de son planning de la semaine (publié ou modifié). Salarié avec un accès : centre de notifications
  * (ses préférences) ; sinon e-mail à l'adresse de la fiche si la boîte de l'organisation est reliée. Renvoie true si un
@@ -125,7 +190,7 @@ export async function sendWeekNotice(
   if (!e.email && !e.userId) return false;
   const sunday = addDays(o.monday, 6),
     total = fmtHours(o.minutes),
-    href = `/mon-planning?date=${o.monday}`;
+    href = weekHref(o.monday);
   const mail = (link: string, sender: string) =>
     planningMail({
       firstName: e.firstName,
@@ -140,10 +205,9 @@ export async function sendWeekNotice(
       place: o.place,
     });
   if (e.userId) {
-    const week = `${o.monday.slice(8, 10)}/${o.monday.slice(5, 7)}`;
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
-      title: `Planning ${o.changed ? "modifié" : "publié"}${o.place ? ` à ${o.place}` : ""} : semaine du ${week}`,
+      title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
         ? `Jours changés : ${daysLabel(o.changedDays)}. ${total} prévues.`
         : `${total} prévues.`,
@@ -166,43 +230,6 @@ export async function sendWeekNotice(
       { kind: "planning", to: e.email, ...mail(`${o.cfg.appUrl}${href}`, o.cfg.senderName) },
       o.cfg,
     ))
-  );
-}
-
-/**
- * Planning retiré : même chemin que sa publication (C02-086). Un salarié qui a un accès le lit dans ses notifications, même
- * sans boîte d'envoi reliée ; sinon e-mail à l'adresse de la fiche. Renvoie true si un e-mail est parti.
- */
-export async function sendWithdrawnNotice(
-  dbx: DB | Tx,
-  organizationId: string,
-  e: Employee,
-  o: { monday: string; cfg: MailConfig | null; place?: string | null },
-) {
-  const mail = (sender: string) =>
-    planningWithdrawnMail({
-      firstName: e.firstName,
-      monday: o.monday,
-      sunday: addDays(o.monday, 6),
-      sender,
-      place: o.place,
-    });
-  if (e.userId) {
-    const r = await dispatchNotification(dbx, organizationId, [e.userId], {
-      category: "planning",
-      title: `Planning retiré${o.place ? ` à ${o.place}` : ""} : semaine du ${shortDate(o.monday)}`,
-      body: "Les horaires reçus ne sont plus valables. La nouvelle version arrivera dès sa publication.",
-      href: `/mon-planning?date=${o.monday}`,
-      nightOk: [0, 1, 2, 3, 4, 5, 6].some((i) => nightDays(new Date()).includes(addDays(o.monday, i))),
-      email: ({ cfg: c }) => mail(c.senderName),
-    });
-    if (r.email) return true;
-    if (await hasActiveAccount(dbx, organizationId, e.userId)) return false;
-  }
-  return !!(
-    o.cfg &&
-    e.email &&
-    (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(o.cfg.senderName) }, o.cfg))
   );
 }
 
@@ -375,13 +402,19 @@ export async function runPlanningNotices(
             });
             continue;
           }
+          const news = await replaceWeekNotice(tx, w.organizationId, e, {
+            monday: w.weekStart,
+            place,
+            days,
+            before: prev?.changedDays,
+          });
           await saveNotice(tx, {
             organizationId: w.organizationId,
             establishmentId: w.establishmentId,
             employeeId: e.id,
             monday: w.weekStart,
             lines: cur.lines,
-            changedDays: days,
+            changedDays: news,
           });
           // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
           await sendWeekNotice(tx, w.organizationId, e, {
@@ -389,7 +422,7 @@ export async function runPlanningNotices(
             lines: cur.lines,
             minutes: cur.minutes,
             changed: true,
-            changedDays: days,
+            changedDays: news,
             cfg,
             place,
           });

@@ -52,7 +52,7 @@ export async function getKeywordPlan(
       .orderBy(desc(R.reviewedOn))
       .limit(300),
     dbx
-      .select({ summary: G.summary })
+      .select({ summary: G.summary, at: G.scheduledFor })
       .from(G)
       .where(
         and(
@@ -116,7 +116,8 @@ export async function getKeywordPlan(
   const score = localScore({
     fiche,
     keywords: { covered, total: top.length },
-    posts28: posts.length,
+    // Une actualité prévue plus tard aide le plan de mots-clés, pas l'activité des 28 derniers jours.
+    posts28: posts.filter((p) => p.at < new Date(`${addDays(today, 1)}T00:00:00Z`)).length,
     reviews: { recent: rev?.recent ?? 0, replied: rev?.replied ?? 0 },
   });
   const isDemo = !!org?.isDemo;
@@ -130,7 +131,7 @@ export async function getKeywordPlan(
     sources: [
       "Fiche Référencement et fiche Google (dernière lecture)",
       "Recherches Google de la fiche (API Performance)",
-      "Actualités Google planifiées ou publiées",
+      "Actualités Google des 28 derniers jours",
       "Avis importés",
     ],
     isDemo,

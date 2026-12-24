@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 export const DOMAINES = {
   administratif:
     "administratif-achats administratif-activity administratif-annuaire administratif-board administratif-contenu administratif-documents administratif-entretien administratif-dossier administratif-ensemble administratif-lecture administratif-objectifs administratif-objectifs-envois administratif-paie administratif-postes administratif-qcm administratif-rappels administratif-registre administratif-securite administratif-share administratif-ventes",
-  core: "assistance-guard double-geste audit audit-chain scope access auth notification-center notification-settle connexions-coupees mail company-mail file-downloads sync-journal search search-suggest alerts alerts-common alerts-operations alerts-supply feedback edit-conflict",
+  core: "assistance-guard double-geste audit audit-chain scope access auth notification-center notification-settle connexions-coupees mail company-mail file-downloads sync-journal search search-suggest alerts alerts-common alerts-operations alerts-supply feedback edit-conflict search-more",
   account:
     "account account-closure account-erasure accounts-setup ape-refresh company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs my-account profile-photo connected-devices onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
   haccp:
@@ -30,7 +30,7 @@ export const DOMAINES = {
   marketing:
     "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-listing-photos google-moderation google-posts google-review-cleanup loyalty loyalty-cards marketing media reply-keywords review-photos reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution group-campaigns ads visibility whatsapp altair-pdf keywords presence social-engagement xiaohongshu",
   reservations:
-    "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google waitlist waitlist-offer",
+    "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google visits waitlist waitlist-offer",
   compliance:
     "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality maintenance maintenance-repairs privacy registers retention sensitive-views",
   steering:

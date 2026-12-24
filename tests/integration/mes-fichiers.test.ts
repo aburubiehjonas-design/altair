@@ -73,6 +73,19 @@ describe("Mes fichiers", () => {
     ).rejects.toThrow(/incomplète/);
   });
 
+  it("dépôt renvoyé après une coupure : un seul fichier ; retiré puis redéposé : de nouveau rangé ; date impossible refusée", async () => {
+    const input = { establishmentId: est, kind: "menu", fileName: "brunch.pdf", bytes: PDF };
+    const id = await addMarketingFile(A.ctx, input);
+    expect(await addMarketingFile(A.ctx, input)).toBe(id);
+    await expect(
+      updateMarketingFile(A.ctx, id, { title: "Brunch", kind: "menu", fileDate: "2026-02-31" }),
+    ).rejects.toThrow(/Date incomplète/);
+    await archiveMarketingFile(A.ctx, id);
+    const again = await addMarketingFile(A.ctx, input);
+    expect(again).not.toBe(id);
+    await archiveMarketingFile(A.ctx, again);
+  });
+
   it("refuse les formats inconnus, les fichiers vides et les types inventés", async () => {
     await expect(
       addMarketingFile(A.ctx, {

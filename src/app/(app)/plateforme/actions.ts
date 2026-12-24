@@ -175,19 +175,23 @@ export async function deleteClientAction(_p: FormState, f: FormData): Promise<Fo
   redirect(`/plateforme/${String(f.get("organizationId") ?? "")}?suppression=1`);
 }
 
-/** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé, le client reste suspendu. */
+/** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé. */
 export async function cancelClientDeletionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
+  let r: Awaited<ReturnType<typeof cancelClientDeletion>>;
   try {
-    await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    r = await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/plateforme", "layout");
   return {
     status: "success",
-    message: "Suppression annulée : rien n'a été effacé. Le client reste suspendu (« Réactiver » pour le rouvrir).",
+    message: [
+      r.cancelled ? "Suppression annulée : rien n'a été effacé." : "Aucune suppression n'était prévue.",
+      r.suspended ? "Le client reste suspendu (« Réactiver » pour le rouvrir)." : "Le compte du client reste ouvert.",
+    ].join(" "),
   };
 }
 

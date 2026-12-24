@@ -64,7 +64,18 @@ export async function NotificationSettings({
           <Alert
             tone="warning"
             title={`Un e-mail n'a pas pu vous être remis le ${frDateTime(p.mailFailure.at)} : « ${p.mailFailure.title} ».`}
-          />
+          >
+            {p.mailFailure.address ? (
+              <span data-mail-address>
+                L&apos;adresse {p.mailFailure.address} est refusée.{" "}
+                <Link href={only ? "/mon-planning/compte" : "/profil"} className="font-semibold underline">
+                  Corriger mon adresse
+                </Link>
+              </span>
+            ) : (
+              "L'envoi a échoué, votre adresse n'est pas en cause. La notification reste dans ALTAIR."
+            )}
+          </Alert>
         )}
       </div>
       {/* Avant la liste : au téléphone, activer et essayer l'appareil était tout en bas, après quatre écrans. */}
@@ -88,8 +99,23 @@ export async function NotificationSettings({
             </p>
           </div>
         </div>
+        {p.lostDevices.length > 0 && (
+          <div className="mb-3" data-push-lost>
+            <Alert
+              tone="warning"
+              title={
+                p.lostDevices.length === 1
+                  ? `${p.lostDevices[0]!.label} ne reçoit plus vos notifications depuis le ${frDateTime(p.lostDevices[0]!.at)}.`
+                  : `Ces appareils ne reçoivent plus vos notifications : ${p.lostDevices.map((d) => d.label).join(", ")}.`
+              }
+            >
+              Les notifications y sont coupées, ou l&apos;application a été retirée. Pour les recevoir à nouveau, ouvrez
+              cette page depuis l&apos;appareil et activez-le.
+            </Alert>
+          </div>
+        )}
         {p.pushAvailable ? (
-          <PushActivate />
+          <PushActivate lost={p.lostDevices.map((d) => d.label)} />
         ) : (
           <p className="text-sm text-muted">
             Indisponible : la clé de chiffrement du serveur n&apos;est pas configurée.

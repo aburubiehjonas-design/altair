@@ -1,20 +1,32 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { useStored, writeStored } from "@/lib/react/use-stored";
 import { submitQuizAction } from "./actions";
+import { QUIZ_DRAFT, readQuizDraft, type QuizDraft } from "./quiz-draft";
 
-/** Une question à la fois, quatre réponses au pouce ; on peut revenir en arrière tant que le QCM n'est pas rendu. */
+/**
+ * Une question à la fois, quatre réponses au pouce ; on peut revenir en arrière tant que le QCM n'est pas rendu. Les
+ * réponses restent sur le téléphone jusqu'à l'envoi : le QCM se fait en plein service, une interruption effaçait tout.
+ */
 export function QuizForm({ quizId, questions }: { quizId: string; questions: { text: string; answers: string[] }[] }) {
-  const [at, setAt] = useState(0);
-  const [picks, setPicks] = useState<(number | null)[]>(() => questions.map(() => null));
+  const stored = useStored(QUIZ_DRAFT);
+  const kept = useMemo(() => readQuizDraft(stored, quizId, questions), [stored, quizId, questions]);
+  // Stockage refusé par le téléphone : les réponses vivent au moins le temps de la page.
+  const [local, setLocal] = useState<QuizDraft | null>(null);
+  const { at, picks } = local ?? kept;
+  const save = (next: QuizDraft) => {
+    setLocal(next);
+    writeStored(QUIZ_DRAFT, JSON.stringify({ quizId, order: questions.map((x) => x.text), ...next }));
+  };
   const [error, setError] = useState<string | null>(null);
   const [sending, start] = useTransition();
   const heading = useRef<HTMLHeadingElement>(null);
   const q = questions[at]!;
   const last = at === questions.length - 1;
   const go = (n: number) => {
-    setAt(n);
+    save({ at: n, picks });
     requestAnimationFrame(() => heading.current?.focus());
   };
   const send = () =>
@@ -26,7 +38,10 @@ export function QuizForm({ quizId, questions }: { quizId: string; questions: { t
           picks.map((p) => p ?? -1),
         );
         if (r.status === "error") setError(r.message);
-        else window.scrollTo({ top: 0 });
+        else {
+          writeStored(QUIZ_DRAFT, null);
+          window.scrollTo({ top: 0 });
+        }
       } catch {
         setError("Pas de réseau : vos réponses sont gardées à l'écran, réessayez.");
       }
@@ -58,7 +73,7 @@ export function QuizForm({ quizId, questions }: { quizId: string; questions: { t
               type="radio"
               name={`q${at}`}
               checked={picks[at] === i}
-              onChange={() => setPicks((p) => p.map((x, j) => (j === at ? i : x)))}
+              onChange={() => save({ at, picks: picks.map((x, j) => (j === at ? i : x)) })}
               className="h-5 w-5 shrink-0 accent-[var(--accent)]"
             />
             <span className="min-w-0 break-words">{a}</span>

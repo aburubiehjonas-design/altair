@@ -131,6 +131,22 @@ export const employeeForOthers = <T extends typeof schema.employees.$inferSelect
   socialSecurityEnc: null,
   ibanEnc: null,
 });
+/** Fins de contrat qui ne disent rien de la personne : une nouvelle version du contrat, ou un changement de restaurant. */
+const NEUTRAL_END = new Set<string | null>(["avenant", "mutation_groupe"]);
+/**
+ * Contrat d'une personne pour un autre écran que le sien : montants selon la lecture de la paie, motif de départ
+ * (licenciement, rupture de la période d'essai…) pour ceux qui tiennent les dossiers. La date de fin reste (C13-047).
+ */
+export function contractForOthers<
+  C extends { hourlyRateGross: string | null; monthlyGross: string | null; endReason: string | null } | null,
+>(ctx: AccessContext, c: C): C {
+  if (!c) return c;
+  return {
+    ...c,
+    ...(canReadPayroll(ctx) ? {} : { hourlyRateGross: null, monthlyGross: null }),
+    ...(seesCivilStatus(ctx) || NEUTRAL_END.has(c.endReason) ? {} : { endReason: null }),
+  };
+}
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(
     Object.entries(fields).filter(
@@ -1488,8 +1504,7 @@ export async function listEmployees(
   // « 06 12 34 56 78 » retrouve le salarié qui appelle ; quatre chiffres au moins, comme pour les clients.
   const phone = chiffresTelephone(q ?? "");
   // Mêmes masques que la fiche (getEmployee) : la liste ne transporte jamais ce que la personne ne peut pas ouvrir.
-  const canSeePay = canReadPayroll(ctx),
-    civil = seesCivilStatus(ctx),
+  const civil = seesCivilStatus(ctx),
     hr = seesHrSensitive(ctx);
   return rows
     .map((r) => {
@@ -1508,7 +1523,7 @@ export async function listEmployees(
           ibanEnc: null,
         },
         establishmentName: r.establishmentName,
-        contract: current && !canSeePay ? { ...current, hourlyRateGross: null, monthlyGross: null } : current,
+        contract: contractForOthers(ctx, current),
         hiredOn,
         contractCount: own.length,
       };
@@ -1543,9 +1558,7 @@ export async function getEmployee(
   // Audit cyber v0.610 (CY-02) : la rémunération des contrats ne sort que pour ceux qui lisent la paie (direction, RH,
   // responsable qui gère la pointeuse, comptable). Chef de cuisine et contrôleur de gestion voient la fiche sans les montants.
   const canSeePay = canReadPayroll(ctx);
-  const contracts = canSeePay
-    ? rawContracts
-    : rawContracts.map((c) => ({ ...c, hourlyRateGross: null, monthlyGross: null }));
+  const contracts = rawContracts.map((c) => contractForOthers(ctx, c));
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -1658,7 +1671,6 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     }
     return merged;
   };
-  const pay = canReadPayroll(ctx);
   // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
   // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
@@ -1673,7 +1685,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
         return [
           {
             e: employeeForOthers(ctx, root.e),
-            c: pay ? root.c : { ...root.c, hourlyRateGross: null, monthlyGross: null },
+            c: contractForOthers(ctx, root.c),
             establishmentId: seg.est,
             establishmentName: names.get(seg.est) ?? "",
             /** Entrée dans CET établissement (embauche, ou date de mutation). */

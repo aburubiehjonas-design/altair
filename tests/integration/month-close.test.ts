@@ -221,13 +221,21 @@ describe("RH › Fin de mois", () => {
     });
     await db.insert(schema.memberships).values({ userId: accId, organizationId: A.org.id, role: "accountant" });
     const acc = { userId: accId, organizationId: A.org.id, role: "accountant" as const, establishmentIds: null };
-    await logGeneratedDownload(acc, {
-      permission: "clock.view",
-      source: "data_export",
-      fileName: "altair-variables-paie-2026-11.xlsx",
-      disposition: "attachment",
-      bytes: new Uint8Array([1, 2, 3]),
-    });
+    // C19-115 : le fichier du même mois d'un autre restaurant porte le même nom et ne compte pas ici.
+    const co = await createCompany(A.ctx, { legalName: "Voisin de paie SAS" });
+    const other = await createEstablishment(A.ctx, { companyId: co.id, name: "Autre restaurant" });
+    const open = (entityId?: string) =>
+      logGeneratedDownload(acc, {
+        permission: "clock.view",
+        source: "data_export",
+        entityId,
+        fileName: "altair-variables-paie-2026-11.xlsx",
+        disposition: "attachment",
+        bytes: new Uint8Array([1, 2, 3]),
+      });
+    await open(other.id);
+    expect((await monthFollowUp(A.ctx, est, "2026-11")).opened).toBeNull();
+    await open(est);
     // Un bulletin déposé pour le premier salarié de la version envoyée.
     const first = (await monthFollowUp(A.ctx, est, "2026-11")).payslips!.missing[0]!;
     const sent = (await closingSnapshot(A.ctx, est, "2026-11", f0.sent!.version)).snapshot as {

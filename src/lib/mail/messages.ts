@@ -1,4 +1,5 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
+import { aLieu } from "@/lib/format/lieu";
 
 /** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
 export const REPLY_HINT = " Pour répondre, répondez simplement à cet e-mail.";
@@ -135,7 +136,7 @@ export function planningMail(o: {
   /** Restaurant d'accueil d'un salarié en prêt. */
   place?: string | null;
 }) {
-  const at = o.place ? ` à ${o.place}` : "";
+  const at = o.place ? ` ${aLieu(o.place)}` : "";
   // v0.395 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
   const mark = new Set(o.changedDays ?? []);
   const off = [...mark]
@@ -160,7 +161,7 @@ export function planningWithdrawnMail(o: {
   sender: string;
   place?: string | null;
 }) {
-  const at = o.place ? ` à ${o.place}` : "";
+  const at = o.place ? ` ${aLieu(o.place)}` : "";
   return {
     subject: `Planning retiré${at} : semaine du ${frDate(o.monday)}`,
     text: `Bonjour ${o.firstName},\n\nLe planning${at} de la semaine du ${frDate(o.monday)} au ${frDate(o.sunday)} a été retiré pour être corrigé. Les horaires reçus précédemment ne sont plus valables : vous recevrez la nouvelle version dès sa publication.${sign(o.sender)}`,
@@ -270,7 +271,7 @@ export function reservationConfirmedMail(o: {
   manageLink?: string | null;
 }) {
   return {
-    subject: `Votre réservation au ${o.restaurant} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    subject: `Votre réservation ${aLieu(o.restaurant)} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\n${hindrance(o.manageLink, "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.")}\n\nÀ très bientôt,${sign(o.sender)}`,
   };
 }
@@ -299,7 +300,7 @@ export function groupRequestedMail(o: {
   sender: string;
 }) {
   return {
-    subject: `Demande reçue : ${o.kind.toLowerCase()} au ${o.restaurant}`,
+    subject: `Demande reçue : ${o.kind.toLowerCase()} ${aLieu(o.restaurant)}`,
     text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande :\n\n- ${o.kind}\n- ${o.guests} personne${o.guests > 1 ? "s" : ""}${o.day ? `\n- ${frDate(o.day)}` : ""}\n\nRien n'est encore réservé : nous revenons vers vous très vite avec une proposition. Une précision ? Répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
@@ -314,7 +315,7 @@ export function reservationChangedMail(o: {
 }) {
   return {
     subject: `Réservation modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
 
@@ -327,7 +328,7 @@ export function reservationCancelledMail(o: {
 }) {
   return {
     subject: `Réservation annulée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
   };
 }
 
@@ -343,7 +344,7 @@ export function waitlistOfferMail(o: {
 }) {
   return {
     subject: `Une table s'est libérée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer au ${o.restaurant} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer ${aLieu(o.restaurant)} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
   };
 }
 

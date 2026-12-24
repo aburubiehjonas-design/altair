@@ -6,6 +6,7 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
+import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -270,7 +271,8 @@ export const printLabelSchema = z.object({
     .refine(
       (v) => v === null || isCalendarDay(v),
       "Date d'origine incomplète : choisissez le jour, le mois et l'année.",
-    ),
+    )
+    .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   /** Nature de la date d'origine (v0.399) : DLC (par défaut) ou DDM. */
   originalDateKind: z
     .string()
