@@ -20,6 +20,7 @@ import {
 import { cn } from "@/components/ui/cn";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { saveLeaveSettingsAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -301,7 +302,13 @@ export default async function LeaveCountersPage({
           ) : (
             <ActionForm
               action={saveLeaveSettingsAction}
-              hidden={{ establishmentId: settingsEst.id }}
+              hidden={{
+                establishmentId: settingsEst.id,
+                [CHAMPS_LUS]: champsLus({
+                  cpUnit: settings.cpUnit,
+                  overtimeAsRest: settings.overtimeAsRest ? "on" : "",
+                }),
+              }}
               submit="Enregistrer"
             >
               <fieldset className="space-y-1 text-sm">

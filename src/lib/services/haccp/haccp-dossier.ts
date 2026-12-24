@@ -8,7 +8,7 @@ import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
-import { fmtDateTime, isCalendarDay } from "@/lib/format/date-heure";
+import { fmtDateTime, fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import {
@@ -665,7 +665,7 @@ export async function haccpDossier(
               { label: "Par", width: 1.4 },
             ],
             rows: asc(traces).map((x) => [
-              fmtDateTime(x.takenAt),
+              fmtLabelTime(x.takenAt),
               join(x.productLabel, x.brand, x.supplierName, x.weight) + cancelled(x),
               join(x.lotNumber ? `lot ${x.lotNumber}` : null, x.dlc ? `DLC ${fr(x.dlc)}` : null) || "-",
               join(traceUsageLabel(x.usage), x.productionName, x.hasPhoto ? "photo" : null),
@@ -689,7 +689,7 @@ export async function haccpDossier(
               { label: "Par", width: 1.4 },
             ],
             rows: thaws.map(({ k, by }) => [
-              fmtDateTime(k.producedAt),
+              fmtLabelTime(k.producedAt),
               join(k.productLabel, k.quantity, k.supplierLot ? `lot fournisseur ${k.supplierLot}` : null) +
                 cancelled(k),
               k.lotNumber,
@@ -713,7 +713,7 @@ export async function haccpDossier(
               { label: "Par", width: 1.6 },
             ],
             rows: witnesses.map(({ k, by }) => [
-              fmtDateTime(k.producedAt),
+              fmtLabelTime(k.producedAt),
               join(k.productLabel, k.service, k.quantity) + cancelled(k),
               k.lotNumber,
               fr(k.dlc),

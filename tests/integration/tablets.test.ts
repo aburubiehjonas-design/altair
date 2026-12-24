@@ -360,6 +360,22 @@ describe("Tablettes de l'établissement", () => {
       })
     ).id;
     await expect(chooseHaccpPerson(t, lyon, at(22))).rejects.toThrow(TabletError);
+    // C01-157 : prêtée ici ce jour-là, elle trouve son prénom et signe ; un autre jour, non.
+    await db.insert(schema.shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: lyon,
+      date: "2026-11-24",
+      startTime: "09:00",
+      endTime: "15:00",
+      team: "Salle",
+      createdBy: A.ctx.userId,
+    });
+    expect((await haccpPeople(t, "2026-11-24")).map((p) => p.name)).toEqual(["Zoé A.", "Léa E.", "Tom F."]);
+    expect((await haccpPeople(t, "2026-11-25")).map((p) => p.name)).toEqual(["Léa E.", "Tom F."]);
+    const opZoe = (await chooseHaccpPerson(t, lyon, at(22)))!;
+    expect((await loadTabletSession(token, opZoe, at(22)))!.operator).toMatchObject({ employeeId: lyon });
+    await db.delete(schema.shifts).where(eq(schema.shifts.employeeId, lyon));
     // Appli HACCP, tour 12 : saisie faite sans réseau par Tom, envoyée quand Léa ou personne n'est choisi : signée Tom.
     const byTom = withTom.ctx.userId;
     expect((await offlineSignerContext(t, t.ctx, tom)).userId).toBe(byTom);
@@ -368,8 +384,10 @@ describe("Tablettes de l'établissement", () => {
     const signer = await offlineSignerContext(withLea, withLea.ctx, tom);
     expect(signer.userId).toBe(byTom);
     expect(signer.permissions).toEqual(withLea.ctx.permissions);
-    // Salarié d'un autre établissement, identifiant abîmé ou compte sans tablette : la session actuelle signe.
-    for (const id of [lyon, "abîmé", null, undefined])
+    // Parti depuis, ou d'un autre établissement : l'appareil signe, jamais un collègue (C01-156).
+    expect((await offlineSignerContext(withLea, withLea.ctx, lyon)).userId).toBe(t.ctx.userId);
+    // Identifiant abîmé ou compte sans tablette : la session actuelle signe.
+    for (const id of ["abîmé", null, undefined])
       expect((await offlineSignerContext(withLea, withLea.ctx, id)).userId).toBe(withLea.ctx.userId);
     expect(await offlineSignerContext(null, A.ctx, tom)).toBe(A.ctx);
     // « Personne » : plus de nom.

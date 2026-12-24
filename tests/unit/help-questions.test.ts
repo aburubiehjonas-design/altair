@@ -3,6 +3,7 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "retrouver-un-lot": ["clore un lot"],
   "completer-une-donnee-manquante": ["donnée manquante", "pourquoi il manque un chiffre"],
   "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
   "commander-pour-plusieurs-restaurants": ["le fournisseur a confirmé"],
@@ -11,7 +12,7 @@ const QUESTIONS: Record<string, string[]> = {
   "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
   "relancer-une-publication": ["publication instagram pas partie"],
   "retirer-un-equipement": ["machine remplacée", "équipement vendu"],
-  "remettre-une-ligne-annulee": ["remettre un accident annulé"],
+  "remettre-une-ligne-annulee": ["corriger un accident", "extincteur retiré par erreur", "remettre un accident annulé"],
   "comprendre-les-rappels-de-la-nuit": [
     "pourquoi je ne reçois pas de mail la nuit",
     "plusieurs rappels en un seul mail",
@@ -85,7 +86,7 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "transferer-un-produit": ["preter des tomates a l'autre resto", "envoyer du vin au deuxieme restaurant"],
   "compter-les-commissions": ["commission uber eats", "deliveroo prend combien"],
-  "voir-les-ventes-par-serveur": ["qui vend le mieux", "quel serveur vend le plus"],
+  "voir-les-ventes-par-serveur": ["relier un serveur à un salarié", "qui vend le mieux", "quel serveur vend le plus"],
   "faire-proposer-le-planning": ["planning automatique", "faire le planning tout seul"],
   "enregistrer-des-horaires-types": ["horaires types"],
   "deposer-ses-modeles-de-contrat": ["utiliser mon contrat word"],
@@ -116,6 +117,7 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "relever-les-temperatures": ["temperature du congelateur", "j'ai oublié de relever la température ce matin"],
   "imprimer-une-etiquette-dlc": [
+    "étiquette sans fiche",
     "etiqueter les barquettes",
     "barquette ouverte",
     "imprimante etiquette marche pas",
@@ -171,7 +173,13 @@ const QUESTIONS: Record<string, string[]> = {
   "donner-un-acces-a-un-salarie": ["les salariés ne voient pas le planning", "planning pas visible par les employes"],
   "publier-le-planning": ["envoyer le planning par whatsapp"],
   "installer-la-pointeuse": ["badgeuse sur ipad", "code de la pointeuse", "la pointeuse marche pas"],
-  "recevoir-une-livraison": ["livraison en retard", "fournisseur livre pas", "il manque des cartons dans la livraison"],
+  "recevoir-une-livraison": [
+    "reliquat de commande",
+    "livraison en deux fois",
+    "livraison en retard",
+    "fournisseur livre pas",
+    "il manque des cartons dans la livraison",
+  ],
   "demander-un-avoir": ["retour marchandise", "facture en double", "facture en double", "erreur sur une facture"],
   "deposer-une-facture": [
     "facture metro",
@@ -193,7 +201,14 @@ const QUESTIONS: Record<string, string[]> = {
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
   "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
-  "modifier-un-pdf": ["pdf en excel", "mot de passe sur un pdf", "word en pdf", "fusionner deux pdf"],
+  "modifier-un-pdf": [
+    "pdf avec mot de passe",
+    "extraire les images",
+    "pdf en excel",
+    "mot de passe sur un pdf",
+    "word en pdf",
+    "fusionner deux pdf",
+  ],
   "faire-signer-un-contrat": ["signer un document"],
   "ranger-les-papiers-du-restaurant": [
     "contrôle du gaz",
@@ -323,7 +338,7 @@ const QUESTIONS: Record<string, string[]> = {
   "faire-une-facture-client": ["faire une facture pour une entreprise"],
   "changer-son-mot-de-passe": ["mot de passe oublié", "j'arrive pas a me connecter"],
   "ajouter-un-restaurant": ["ouvrir un deuxieme restaurant"],
-  "demander-de-laide": ["le site est lent", "ca marche pas", "parler a quelqu'un"],
+  "demander-de-laide": ["contacter altair", "le site est lent", "ca marche pas", "parler a quelqu'un"],
   "bien-demarrer": ["comment ça marche", "par ou commencer"],
   "installer-les-applications": ["changer de téléphone", "j'ai changé de téléphone", "installer sur ipad"],
   "travailler-sans-wifi": ["wifi coupé", "pas internet en cuisine", "plus d'internet"],

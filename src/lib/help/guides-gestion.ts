@@ -532,6 +532,9 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "AltairPDF",
     needs: ["marketing.view"],
     words: [
+      "réparer un pdf",
+      "pdf avec mot de passe",
+      "extraire les images",
       "différences entre pdf",
       "pdf en excel",
       "pdf en word",
@@ -1169,6 +1172,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Serveurs et productivité",
     needs: ["sales.view", "team.view"],
     words: [
+      "relier un serveur à un salarié",
+      "serveur prêté",
       "vend le mieux",
       "vend le plus",
       "ventes par serveur",
@@ -1456,16 +1461,24 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
   {
     slug: "remettre-une-ligne-annulee",
     area: "administratif",
-    title: "Remettre une ligne annulée au registre de sécurité",
+    title: "Corriger ou remettre une ligne du registre de sécurité",
     steps: [
-      "Retrouvez la ligne ou l'accident annulé.",
+      "Une erreur dans un accident ? Touchez « Corriger » : vos informations sont déjà remplies.",
+      "Pour remettre, retrouvez la ligne ou l'accident annulé.",
       "Touchez « Remettre au registre » et confirmez.",
       "La ligne revient comme avant et l'accident garde son numéro.",
     ],
     href: "/administratif/securite",
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],
-    words: ["remettre un accident annulé", "ligne annulée par erreur", "accident annulé", "registre annulé par erreur"],
+    words: [
+      "corriger un accident",
+      "extincteur retiré par erreur",
+      "remettre un accident annulé",
+      "ligne annulée par erreur",
+      "accident annulé",
+      "registre annulé par erreur",
+    ],
   },
   {
     slug: "retirer-un-equipement",

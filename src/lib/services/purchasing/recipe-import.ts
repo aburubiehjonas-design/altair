@@ -22,6 +22,7 @@ import { normalizeLabel } from "@/lib/imports/price-list";
 import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
+import { guessCourseOf, isAlcoholicDrink } from "@/lib/recipes/course";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -29,7 +30,13 @@ import { writeAudit } from "@/lib/services/core/audit";
 export const MAX_IMPORTED_RECIPES = 300;
 
 type Item = { id: string; name: string; unit: string; netQuantity: string | null; netUnit: string | null };
-type ExistingRecipe = { id: string; name: string; yieldUnit: string | null; yieldQuantity: string | null };
+type ExistingRecipe = {
+  id: string;
+  name: string;
+  yieldUnit: string | null;
+  yieldQuantity: string | null;
+  archivedAt: Date | null;
+};
 
 export type PlannedLine = {
   row: number;
@@ -72,19 +79,6 @@ function nameFinder<T extends { name: string }>(list: readonly T[]) {
   };
 }
 
-const COURSE_RULES: [RegExp, string][] = [
-  [/\b(cocktail|boisson|vin|biere|soft|cafe|the|jus|aperitif|digestif|mocktail)/, "boisson"],
-  [/\b(dessert|patisserie|glace|sorbet|gateau|tarte)/, "dessert"],
-  [/\b(entree|starter|salade)/, "entree"],
-  [/\b(accompagnement|garniture|legume|puree|frite)/, "accompagnement"],
-  [/\b(preparation|base|fond|sauce|pate|appareil)/, "preparation"],
-];
-export function guessCourse(r: { name: string; category: string | null; yieldQuantity: string | null }): string {
-  const text = normalizeLabel(`${r.category ?? ""} ${r.name}`);
-  for (const [re, c] of COURSE_RULES) if (re.test(text)) return c;
-  return r.yieldQuantity ? "preparation" : "plat";
-}
-
 async function loadContext(ctx: AccessContext, dbx: DB) {
   const items: Item[] = await dbx
     .select({
@@ -102,6 +96,7 @@ async function loadContext(ctx: AccessContext, dbx: DB) {
       name: schema.recipes.name,
       yieldUnit: schema.recipes.yieldUnit,
       yieldQuantity: schema.recipes.yieldQuantity,
+      archivedAt: schema.recipes.archivedAt,
     })
     .from(schema.recipes)
     .where(eq(schema.recipes.organizationId, ctx.organizationId));
@@ -123,10 +118,13 @@ export async function planRecipeImport(
   const findItem = nameFinder(items),
     findRecipe = nameFinder(recipes),
     findInFile = nameFinder(fileNames);
-  const taken = new Set(recipes.map((r) => normalizeLabel(r.name)));
+  const taken = new Map(recipes.map((r) => [normalizeLabel(r.name), r]));
   const planned = file.map((f): PlannedRecipe => {
     const problems: string[] = [];
-    const exists = taken.has(normalizeLabel(f.name));
+    const exists = taken.get(normalizeLabel(f.name));
+    // Une fiche archivée n'est pas dans la liste : « Existe déjà » seul laissait la personne la chercher.
+    if (exists?.archivedAt)
+      problems.push("une fiche archivée porte ce nom : restaurez-la, ou changez le nom dans le fichier");
     if (f.yieldQuantity && !f.yieldUnit) problems.push("unité de rendement manquante");
     if (!f.lines.length) problems.push("aucun ingrédient");
     const lines = f.lines.map((l): PlannedLine => {
@@ -287,7 +285,8 @@ export async function importRecipes(
           null,
           {
             name: r.name,
-            course: guessCourse(r),
+            course: guessCourseOf(r),
+            ...(isAlcoholicDrink(r) ? { vatRate: "0.20" } : {}),
             categoryId: cat?.id ?? null,
             portions: r.portions,
             sellingPriceTtc: r.sellingPriceTtc,

@@ -33,6 +33,7 @@ import { LateSalesAlert } from "@/components/finance/late-sales";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { resetTaxSettingsAction, saveTaxSettingsAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -758,7 +759,16 @@ export default async function ProfitPage({
                       </summary>
                       <ActionForm
                         action={saveTaxSettingsAction}
-                        hidden={{ companyId: x.companyId }}
+                        hidden={{
+                          companyId: x.companyId,
+                          [CHAMPS_LUS]: champsLus({
+                            reducedRateEligible: x.current.settings.reducedRateEligible ? "on" : "",
+                            reducedRatePct: x.current.settings.reducedRatePct.replace(".", ","),
+                            reducedThreshold: x.current.settings.reducedThreshold.replace(".", ","),
+                            normalRatePct: x.current.settings.normalRatePct.replace(".", ","),
+                            sourceNote: x.current.settings.isDefault ? "" : x.current.settings.sourceNote,
+                          }),
+                        }}
                         submit="Enregistrer"
                         className="mt-2 space-y-3"
                       >

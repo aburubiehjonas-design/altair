@@ -31,6 +31,7 @@ import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { garder } from "@/lib/web/saisie-fusion";
 import { pluriel } from "@/lib/format/pluriel";
 
 const P = schema.haccpPmsProfiles;
@@ -304,16 +305,24 @@ const settingsSchema = z.object({
 });
 
 /** Réglages du plan (ce qu'ALTAIR ne peut pas déduire). Ne touche pas à la validation : le plan affichera « modifié » si besoin. */
-export async function savePmsSettings(ctx: AccessContext, raw: z.input<typeof settingsSchema>, dbx: DB = defaultDb) {
+export async function savePmsSettings(
+  ctx: AccessContext,
+  raw: z.input<typeof settingsSchema>,
+  dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "haccp.manage");
   const input = settingsSchema.parse(raw);
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const { establishmentId, ...values } = input;
+  const { establishmentId, ...saisie } = input;
   await dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
       .from(P)
-      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)))
+      .for("update");
+    const values = garder(saisie, before, untouched);
     await tx
       .insert(P)
       .values({
