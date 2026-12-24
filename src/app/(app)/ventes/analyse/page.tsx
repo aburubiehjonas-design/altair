@@ -415,7 +415,8 @@ export default async function SalesDetailPage({
           </section>
           {compare && (
             <p className="mt-2 text-xs text-muted">
-              Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.
+              Comparaison : {cmp === "n1" ? "N-1" : "période précédente"} du {fmtDay(compare.from)} au{" "}
+              {fmtDay(compare.to)}, mêmes filtres.
             </p>
           )}
 
