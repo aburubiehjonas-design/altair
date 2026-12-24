@@ -40,6 +40,7 @@ import {
   qtyStr,
   type PriceSource,
 } from "@/lib/services/purchasing/stock";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 /* ───────────── Fiches techniques ───────────── */
 
@@ -116,7 +117,7 @@ export const recipeSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'effet au format AAAA-MM-JJ"),
+      .refine((v) => v === null || isCalendarDay(v), "Date d'effet au format AAAA-MM-JJ"),
     lines: z
       .array(
         z

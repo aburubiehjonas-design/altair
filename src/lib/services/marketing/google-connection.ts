@@ -55,6 +55,8 @@ export interface GoogleEstConfig {
   /** Chiffres de la fiche (API Performance et Information), relevés au plus toutes les 12 heures (v0.293). */
   insights?: GoogleInsights | null;
   insightsError?: string | null;
+  /** Fiche modifiée depuis ALTAIR : infos et chiffres à relire dès la prochaine lecture, sans attendre 12 heures. */
+  insightsRefresh?: boolean;
   /** Reprise des avis plus anciens que les 1 000 premiers : jeton de page Google où la prochaine lecture reprend (v0.303). */
   /** Lien « laisser un avis » donné par Google au choix de la fiche (v0.303) ; relu ensuite avec la fiche (insights.info). */
   reviewUri?: string | null;

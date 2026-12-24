@@ -133,6 +133,30 @@ describe("prévision corrigée du calendrier (FIN-FORECAST-005)", () => {
     expect(adj.total.value).not.toBeNull();
   });
 
+  it("couverts déjà réservés : un plancher, jamais multiplié par l'effet du jour ou de l'événement", () => {
+    const hist = history("2025-01-01", "2025-12-31");
+    const period = { from: "2026-12-15", to: "2026-12-15" };
+    const forecast = (covers: number) =>
+      computeRevenueForecast({
+        period,
+        establishmentIds: ["e1"],
+        history: hist,
+        reservations: [{ establishmentId: "e1", date: "2026-12-15", covers, bookings: 10 }],
+        closures: [],
+        lastSyncAt: null,
+        isDemo: false,
+      });
+    const events = [{ establishmentId: null, label: "Salon", from: "2026-12-15", to: "2026-12-15", impactPct: "50" }];
+    // Jour ordinaire corrigé à 1 000 €, salon +50 % : 1 500 €. 100 couverts réservés valent davantage à eux seuls.
+    const reserved = Number(forecast(100).days[0]!.byEstablishment[0]!.reservedRevenueHt);
+    expect(reserved).toBeGreaterThan(2500);
+    const busy = adjustForecast({ forecast: forecast(100), history: hist, zones: { e1: "C" }, events }).days[0]!;
+    expect(Number(busy.revenue.value)).toBe(reserved);
+    expect(busy.drivenByReservations).toBe(true);
+    const quiet = adjustForecast({ forecast: forecast(10), history: hist, zones: { e1: "C" }, events }).days[0]!;
+    expect(quiet.revenue.value).toBe("1500.00");
+  });
+
   it("zone inconnue : aucune correction, avertissement ; aucun historique : Donnée manquante", () => {
     const hist = history("2025-01-01", "2025-12-31");
     const period = { from: "2026-12-21", to: "2026-12-21" };

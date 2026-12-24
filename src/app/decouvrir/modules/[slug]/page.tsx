@@ -13,6 +13,7 @@ import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { APP_ID, breadcrumb } from "@/lib/site/schema";
 import { siteUrl } from "@/lib/site/url";
+import { frShown } from "@/lib/site/typo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -151,7 +152,7 @@ export default async function ModulePage({ params }: Props) {
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h3 className="mt-3 font-display text-lg font-bold tracking-[-0.02em]">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{f.text}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{frShown(f.text)}</p>
               </li>
             ))}
           </ul>
@@ -196,7 +197,7 @@ export default async function ModulePage({ params }: Props) {
                   style={delay(i * 100)}
                 >
                   <h3 className="font-display text-xl font-bold text-fg">{x.title}</h3>
-                  <p className="mt-2 text-body leading-relaxed text-muted">{x.text}</p>
+                  <p className="mt-2 text-body leading-relaxed text-muted">{frShown(x.text)}</p>
                 </li>
               ))}
             </ul>
@@ -218,7 +219,7 @@ export default async function ModulePage({ params }: Props) {
                   {i + 1}
                 </p>
                 <h3 className="mt-3 font-display text-xl font-bold">{u.who}</h3>
-                <p className="mt-2 text-body leading-relaxed text-white/70">{u.text}</p>
+                <p className="mt-2 text-body leading-relaxed text-white/70">{frShown(u.text)}</p>
               </li>
             ))}
           </ol>

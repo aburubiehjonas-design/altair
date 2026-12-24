@@ -137,4 +137,30 @@ describe("exports « Synthèse » Cashpad (v0.657.0)", () => {
     expect(d.vat.map((v) => v.label)).toEqual(["5,5 %", "10 %"]);
     expect(d.payments[0]!.amount.value).toBe("1000.00");
   });
+
+  it("export HT et export TTC du même mois : jamais comparés ni additionnés", () => {
+    const total = (month: string, ht: string | null, ttc: string | null, fileName: string) => ({
+      month,
+      kind: "total" as const,
+      category: "",
+      label: "",
+      quantity: null,
+      amountHt: ht,
+      vat: null,
+      amountTtc: ttc,
+      tickets: null,
+      covers: null,
+      fileName,
+    });
+    const [now] = monthSummaries([
+      total("2025-01-01", null, "1100.00", "ttc.xlsx"),
+      total("2026-01-01", "1000.00", null, "ht.xlsx"),
+    ]);
+    // 1 000 € HT contre 1 100 € TTC s'affichait « −9,1 % » pour des ventes identiques.
+    expect(now!.revenue.value).toBe("1000.00");
+    expect(now!.revenuePrev.value).toBeNull();
+    expect(now!.growth.value).toBeNull();
+    expect(now!.growth.warnings.join(" ")).toContain("importé en TTC");
+    expect(now!.revenuePrev.sources).toEqual(["Export Cashpad importé : ttc.xlsx"]);
+  });
 });

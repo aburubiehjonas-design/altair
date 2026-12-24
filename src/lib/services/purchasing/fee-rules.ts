@@ -75,7 +75,7 @@ export const feeRuleSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de fin invalide"),
+      .refine((v) => v === null || isCalendarDay(v), "Date de fin invalide"),
   })
   .refine((r) => !r.validTo || r.validTo >= r.validFrom, {
     message: "La date de fin précède la date de début",
@@ -227,12 +227,13 @@ export async function feeOverview(
   if (!establishmentIds.length) return { detail: [], detected: [] };
   const rules = await feeRulesUnchecked(ctx, establishmentIds, dbx);
   const S = schema.salesEntries;
+  // Additionné en base : une ligne par jour, canal et moyen de paiement, au lieu d'une ligne par article vendu.
   const sales = await dbx
     .select({
       establishmentId: S.establishmentId,
       businessDate: S.businessDate,
-      amountHt: S.amountHt,
-      amountTtc: S.amountTtc,
+      amountHt: sql<string>`sum(${S.amountHt})::text`,
+      amountTtc: sql<string>`sum(${S.amountTtc})::text`,
       channel: S.channel,
       paymentMethod: S.paymentMethod,
     })
@@ -244,7 +245,8 @@ export async function feeOverview(
         gte(S.businessDate, period.from),
         lte(S.businessDate, period.to),
       ),
-    );
+    )
+    .groupBy(S.establishmentId, S.businessDate, S.channel, S.paymentMethod);
   const { detail } = estimateFees({ rules, sales, real: [], period });
 
   const since = addDays(today, -90);
