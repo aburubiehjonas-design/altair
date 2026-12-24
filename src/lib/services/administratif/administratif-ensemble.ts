@@ -1,16 +1,21 @@
 /**
  * Papiers de tous les restaurants d'un compte (audit 360° chantier 05, C05-017) : pour chaque établissement visible, ce qui
- * est expiré, à renouveler bientôt ou jamais déposé. Seuls les documents déposés sont lus (les pièces tenues par HACCP, RH ou
- * Affichage se regardent dans chaque restaurant) : trois requêtes légères par établissement, quatre à la fois.
+ * est expiré, à renouveler bientôt ou jamais déposé. Seuls les documents déposés sont lus (les pièces tenues par un module HACCP
+ * ou RH ouvert, ou par Affichage, se regardent dans chaque restaurant) : trois requêtes légères par établissement, quatre à la fois.
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PIECES } from "@/lib/administratif/catalogue";
 import { mapLimit } from "@/lib/db/concurrency";
 import { adminBoard, toHandle, type PieceView } from "@/lib/services/administratif/administratif-board";
+import { openPacks } from "@/lib/services/administratif/administratif-annuaire";
 import { listEstablishments } from "@/lib/services/account/structure";
 
-const DEPOSITED = PIECES.filter((p) => p.source === "document").map((p) => p.code);
+/** Sans le module HACCP ou RH, ses pièces se déposent comme les autres : un contrat nuisibles expiré doit compter (C05-065). */
+const depositedCodes = (packs: readonly string[]) =>
+  PIECES.filter((p) => p.source === "document" || (p.source !== "affichage" && !packs.includes(p.source))).map(
+    (p) => p.code,
+  );
 
 export interface PapersRow {
   id: string;
@@ -39,9 +44,10 @@ export async function groupPapers(
 ): Promise<PapersRow[]> {
   assertPermission(ctx, "compliance.view");
   assertPermission(ctx, "documents.view");
+  const only = depositedCodes(await openPacks(ctx, dbx));
   const rows = await mapLimit(dbx, await listEstablishments(ctx, dbx), 4, async ({ e }): Promise<PapersRow> => {
     // Sans filtre `only`, tous les modules seraient lus pour chaque restaurant.
-    const b = await adminBoard(ctx, e.id, { only: DEPOSITED, now: opts.now, withOthers: true }, dbx);
+    const b = await adminBoard(ctx, e.id, { only, now: opts.now, withOthers: true }, dbx);
     return { id: e.id, name: e.name, ...papersCount([...b.pieces, ...b.others]) };
   });
   return rows.sort(

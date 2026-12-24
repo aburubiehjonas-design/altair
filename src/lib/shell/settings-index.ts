@@ -322,5 +322,5 @@ export function withSettings(
   const left = p?.items.filter((i) => !shown.has(i.href)) ?? [];
   const others = p && left.length ? [{ ...p, items: left }] : [];
   const rest = settingItems.length ? [{ ...s, items: settingItems }] : [];
-  return s.exact ? [...rest, ...others, ...found] : [...others, ...rest, ...found];
+  return s.exact || (p?.shortened && !s.weak) ? [...rest, ...others, ...found] : [...others, ...rest, ...found];
 }

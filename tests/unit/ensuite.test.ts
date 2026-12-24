@@ -16,6 +16,13 @@ describe("Ensuite (bas de page dessiné juste après le haut)", () => {
     );
     expect(html).toBe("<p>Plats vendus</p>");
   });
+
+  it("montre tous les salariés de la semaine pointée, les dix premiers d'abord (tour 18)", () => {
+    const page = lis("src/app/(app)/pointeuse/semaine/page.tsx");
+    expect(page).toContain("rows.slice(0, 10).map(dessine)");
+    expect(page).toContain("rows.slice(10).map(dessine)");
+    expect(page).not.toContain("w.rows.map((r) => {");
+  });
 });
 
 describe("retour en arrière", () => {

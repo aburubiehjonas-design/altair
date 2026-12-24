@@ -450,7 +450,7 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
 export const NOTIFICATIONS_PER_PAGE = 30;
 export type NotificationFilter = "toutes" | "non_lues";
 
-/** Une page de MES notifications, de la plus récente à la plus ancienne, avec le nombre total et le nombre de non lues. */
+/** Une page de MES notifications (répétitions du jour comprises), de la plus récente à la plus ancienne, avec le nombre total et le nombre de non lues. */
 export async function listNotifications(
   ctx: AccessContext,
   opts: { page?: number; filter?: NotificationFilter; perPage?: number } = {},
@@ -468,17 +468,44 @@ export async function listNotifications(
     .where(mine);
   const total = Number(c?.all ?? 0),
     unread = Number(c?.unread ?? 0);
-  const shown = opts.filter === "non_lues" ? unread : total;
+  // Une page compte des lignes affichées : les répétitions du jour n'en font qu'une (mêmes règles que `groupNotifications`).
+  // Comptées une à une, 28 connexions identiques ne laissaient que trois lignes en première page.
+  const listed = opts.filter === "non_lues" ? and(mine, isNull(N.readAt)) : mine;
+  const lines = dbx
+    .select({
+      ids: sql<string[]>`array_agg(${N.id})`.as("ids"),
+      latest: sql`max(${N.createdAt})`.as("latest"),
+      last: sql`max(${N.id}::text)`.as("last"),
+    })
+    .from(N)
+    .where(listed)
+    .groupBy(
+      sql`(${N.createdAt} at time zone 'Europe/Paris')::date`,
+      N.href,
+      N.title,
+      sql`regexp_replace(coalesce(${N.body}, ''), '\\y\\d{1,2}\\s?[:h]\\s?\\d{2}\\y', '', 'g')`,
+    )
+    .as("lines");
+  const [k] = total ? await dbx.select({ n: sql<number>`count(*)::int` }).from(lines) : [];
+  const shown = Number(k?.n ?? 0);
   const pages = Math.max(1, Math.ceil(shown / perPage));
   const page = Math.min(Math.max(1, Math.trunc(opts.page ?? 1) || 1), pages);
-  const items = shown
+  const ids = shown
+    ? (
+        await dbx
+          .select({ ids: lines.ids })
+          .from(lines)
+          .orderBy(desc(lines.latest), desc(lines.last))
+          .limit(perPage)
+          .offset((page - 1) * perPage)
+      ).flatMap((r) => r.ids)
+    : [];
+  const items = ids.length
     ? await dbx
         .select()
         .from(N)
-        .where(opts.filter === "non_lues" ? and(mine, isNull(N.readAt)) : mine)
+        .where(and(mine, inArray(N.id, ids)))
         .orderBy(desc(N.createdAt), desc(N.id))
-        .limit(perPage)
-        .offset((page - 1) * perPage)
     : [];
   return { items, total, unread, page, pages };
 }
@@ -540,7 +567,7 @@ export async function markTouchedNotification(userId: string, id: string, dbx: D
 /** Supprime une ligne de MA cloche (toutes ses répétitions du jour). Renvoie le nombre effacé. */
 export async function deleteNotifications(ctx: AccessContext, ids: readonly string[], dbx: DB = defaultDb) {
   const N = schema.notifications;
-  const valid = ids.filter(isUuid).slice(0, 100);
+  const valid = ids.filter(isUuid).slice(0, 2000);
   if (!valid.length) return 0;
   await forgetWaitingPush(dbx, ctx, valid);
   const gone = await dbx
