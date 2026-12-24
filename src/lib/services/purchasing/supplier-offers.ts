@@ -32,6 +32,7 @@ import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class SupplierOfferError extends DomainError {}
 
@@ -87,7 +88,7 @@ export const offerSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date invalide"),
   /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.357) ; absent = inchangé. */
   packLabel: z
     .string()

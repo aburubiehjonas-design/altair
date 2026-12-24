@@ -616,7 +616,7 @@ export const invoiceSchema = z
       .string()
       .optional()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Échéance au format AAAA-MM-JJ"),
+      .refine((v) => v === null || isCalendarDay(v), "Échéance au format AAAA-MM-JJ"),
     printedTtc: z
       .string()
       .optional()

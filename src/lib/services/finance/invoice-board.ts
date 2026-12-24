@@ -72,18 +72,18 @@ const sameSupplier = (a: string | null, b: string | null) =>
 export function findDuplicates(invoices: readonly BoardInvoice[]): Map<string, string> {
   const out = new Map<string, string>();
   const sorted = [...invoices].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.id.localeCompare(b.id));
-  for (let i = 0; i < sorted.length; i++) {
-    const b = sorted[i]!;
-    for (let j = 0; j < i; j++) {
-      const a = sorted[j]!;
-      if (out.has(a.id) || a.establishmentId !== b.establishmentId || !sameSupplier(a.supplier, b.supplier)) continue;
-      // Audit Finance F-05 : seul le même numéro fait un doublon. Un même montant revient chaque jour chez le
-      // boulanger ou pour un abonnement : il ne bloque jamais une facture.
-      if (!!a.number && !!b.number && key(a.number) === key(b.number)) {
-        out.set(b.id, a.id);
-        break;
-      }
-    }
+  // Audit Finance F-05 : seul le même numéro fait un doublon. Un même montant revient chaque jour chez le boulanger ou pour
+  // un abonnement : il ne bloque jamais une facture. Regroupées par numéro : la ressemblance des noms de fournisseur, lente,
+  // n'est calculée qu'entre factures de même numéro. Un numéro sans lettre ni chiffre (« - ») n'est pas un numéro.
+  const originals = new Map<string, BoardInvoice[]>();
+  for (const b of sorted) {
+    const number = key(b.number);
+    if (!number) continue;
+    const id = `${b.establishmentId}|${number}`;
+    const same = originals.get(id) ?? [];
+    const first = same.find((a) => sameSupplier(a.supplier, b.supplier));
+    if (first) out.set(b.id, first.id);
+    else originals.set(id, [...same, b]);
   }
   return out;
 }

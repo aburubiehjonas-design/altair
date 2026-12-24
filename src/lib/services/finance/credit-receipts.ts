@@ -25,6 +25,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { creditNoteKey, settleCredit, type Settlement } from "@/lib/purchasing/credit-settlement";
 import { DomainError } from "@/lib/errors";
 import { motifSaisi } from "@/lib/format/motif";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class CreditReceiptError extends DomainError {}
 
@@ -46,6 +47,7 @@ export const creditReceiptSchema = z.object({
   creditNoteDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'avoir invalide")
+    .refine(isCalendarDay, "Date de l'avoir invalide")
     .refine((d) => d <= parisToday(), "La date de l'avoir ne peut pas être dans le futur"),
   amountHt: z
     .string()

@@ -42,6 +42,29 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     expect(monthlyBase({ ...base, revenueHt: null, revenueStatus: "missing" })).toBeNull();
   });
 
+  it("commissions des plateformes et redevances : variables, comme pour le seuil de rentabilité (FIN-015)", () => {
+    const b = monthlyBase({
+      ...base,
+      chargesByCategory: [
+        ...base.chargesByCategory,
+        { category: "platform_commissions", amountHt: "9000" },
+        { category: "franchise_royalties", amountHt: "4500" },
+      ],
+    })!;
+    // (27 000 + 900 + 9 000 + 4 500) ÷ 90 000 = 46 % de coûts variables.
+    expect(b.marginRate.toFixed(2)).toBe("0.54");
+    expect(b.otherFixed.toFixed(2)).toBe("5000.00");
+  });
+
+  it("embauche rentable dans un restaurant en perte : le verdict ne réclame pas un CA déjà saisi", () => {
+    const loss = { ...base, chargesByCategory: [...base.chargesByCategory, { category: "other", amountHt: "30000" }] };
+    expect(simulateHire(loss, { grossMonthly: "2000", extraRevenueHt: "5000" }).verdict).toMatch(
+      /se paie avec le CA supplémentaire attendu, mais le résultat mensuel reste négatif/,
+    );
+    const underwater = { ...base, chargesByCategory: [{ category: "food", amountHt: "95000" }] };
+    expect(simulateHire(underwater, { grossMonthly: "2000" }).verdict).toMatch(/^Non : /);
+  });
+
   it("embauche : coût chargé, résultat après, CA et couverts à ajouter", () => {
     const r = simulateHire(base, { grossMonthly: "2000" });
     const f = Object.fromEntries(r.figures.map((x) => [x.key, x.value]));

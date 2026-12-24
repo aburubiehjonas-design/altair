@@ -498,4 +498,11 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(IALTAIR.questions).toHaveLength(4);
     for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair-${f}.webp`)).toBe(true);
   });
+  it("téléphone : pied de page et liste des applications tiennent en peu de place, les mots ne se coupent pas", () => {
+    expect(frShown("la base elle-même refuse")).not.toMatch(/elle-même/);
+    expect(readFileSync("src/components/site/footer.tsx", "utf8")).toContain("grid-cols-2 gap-x-8");
+    expect(readFileSync("src/components/site/stores.tsx", "utf8")).toContain("row-span-2");
+    for (const f of ["securite/page.tsx", "modules/[slug]/page.tsx"])
+      expect(readFileSync(`src/app/decouvrir/${f}`, "utf8"), f).toContain("frShown(");
+  });
 });
