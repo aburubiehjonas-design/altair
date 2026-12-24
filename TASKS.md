@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Notifications, tour 9 (v0.1089) : un rappel dont le problème est réglé n'est plus « non lu ».
-- [x] Audit 360°, chantier 06 Sécurité, tour 8 (v0.1140) : une seule ligne par contrôle, réparation, panne et registre notés ensemble, trousse de secours et défibrillateur suivis.
+- [x] Audit 360°, chantier 06 Sécurité, tour 8 (v0.1115) : une seule ligne par contrôle, réparation, panne et registre notés ensemble, trousse de secours et défibrillateur suivis.
 - [x] Audit 360°, chantier 17, Aide, lot 9 (v0.1095) : 48 textes simplifiés, introduction des pages en entier dans le volet d'aide, fautes de frappe.
 - [x] Audit 360°, chantier 17, Aide, lot 8 (v0.1095) : guides vérifiés avec 9 rôles, lexique à 52 mots.
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
