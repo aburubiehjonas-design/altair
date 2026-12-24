@@ -97,6 +97,7 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "register",
     "safety_device",
     "accident",
+    "duerp",
     "posting",
     "compliance",
     "compliance_item",
@@ -268,7 +269,14 @@ export function churnByMonth(
 
 export type DataRoom = {
   generatedAt: Date;
-  accounts: { open: number; deleted: number; closing: number; establishments: number; people: number };
+  accounts: {
+    open: number;
+    suspended: number;
+    deleted: number;
+    closing: number;
+    establishments: number;
+    people: number;
+  };
   active: { orgs7: number; orgs30: number; people7: number; people30: number };
   /** 12 dernières semaines (lundi, heure de Paris), de la plus ancienne à la plus récente. */
   weekly: { week: string; orgs: number; people: number; actions: number }[];
@@ -306,12 +314,16 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
       dbx,
       sql`SELECT
         count(*) FILTER (WHERE o.deleted_at IS NULL)::int AS open,
+        count(*) FILTER (WHERE o.deleted_at IS NULL AND o.suspended_at IS NOT NULL)::int AS suspended,
         count(*) FILTER (WHERE o.deleted_at IS NOT NULL)::int AS deleted,
         count(*) FILTER (WHERE o.deleted_at IS NULL AND o.closure_requested_at IS NOT NULL)::int AS closing,
         (SELECT count(*)::int FROM establishments e JOIN organizations o2 ON o2.id = e.organization_id
           WHERE o2.is_demo = false AND o2.is_test = false AND o2.deleted_at IS NULL AND o2.name <> ${PURGED_SIGNUP_NAME}) AS establishments,
         (SELECT count(DISTINCT m.user_id)::int FROM memberships m JOIN organizations o3 ON o3.id = m.organization_id
-          WHERE o3.is_demo = false AND o3.is_test = false AND o3.deleted_at IS NULL) AS people
+          JOIN users u3 ON u3.id = m.user_id
+          -- Ni une inscription effacée, ni un compte désactivé (salarié parti) : ce ne sont plus des personnes rattachées (C14-078).
+          WHERE o3.is_demo = false AND o3.is_test = false AND o3.deleted_at IS NULL AND o3.name <> ${PURGED_SIGNUP_NAME}
+            AND u3.disabled_at IS NULL) AS people
       FROM organizations o WHERE ${real}`,
     );
     const [act] = await rows(
@@ -419,6 +431,7 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
       generatedAt: now,
       accounts: {
         open: n(acc?.open),
+        suspended: n(acc?.suspended),
         deleted: n(acc?.deleted),
         closing: n(acc?.closing),
         establishments: n(acc?.establishments),
@@ -456,6 +469,7 @@ export function dataRoomCsv(d: DataRoom): string {
   L.push("");
   L.push("Comptes;Valeur");
   L.push(`Comptes ouverts;${d.accounts.open}`);
+  L.push(`Dont suspendus;${d.accounts.suspended}`);
   L.push(`Comptes supprimés;${d.accounts.deleted}`);
   L.push(`Fermetures demandées;${d.accounts.closing}`);
   L.push(`Établissements;${d.accounts.establishments}`);
@@ -466,7 +480,8 @@ export function dataRoomCsv(d: DataRoom): string {
   L.push(`Personnes actives 30 jours;${d.active.people30}`);
   L.push("");
   L.push("Semaine (lundi);Comptes actifs;Personnes actives;Actions");
-  for (const w of d.weekly) L.push(`${w.week};${w.orgs};${w.people};${w.actions}`);
+  const last = <T>(list: readonly T[], x: T) => (list.at(-1) === x ? " (en cours)" : "");
+  for (const w of d.weekly) L.push(`${w.week}${last(d.weekly, w)};${w.orgs};${w.people};${w.actions}`);
   L.push("");
   L.push(`Mois d'inscription;Comptes inscrits;${RETENTION_OFFSETS.map((k) => `Actifs à M+${k} (%)`).join(";")}`);
   for (const c of d.cohorts) L.push(`${c.month};${c.size};${c.retention.map(pct).join(";")}`);
@@ -475,7 +490,7 @@ export function dataRoomCsv(d: DataRoom): string {
   for (const f of d.funnel) L.push(`${f.label};${f.n}`);
   L.push("");
   L.push("Mois;Comptes ouverts au 1er;Départs;Taux de départ (%)");
-  for (const c of d.churn) L.push(`${c.month};${c.openAtStart};${c.left};${pct(c.rate)}`);
+  for (const c of d.churn) L.push(`${c.month}${last(d.churn, c)};${c.openAtStart};${c.left};${pct(c.rate)}`);
   L.push("");
   L.push("Module (30 jours);Comptes;Actions");
   for (const m of d.modules) L.push(`${m.module};${m.orgs};${m.actions}`);

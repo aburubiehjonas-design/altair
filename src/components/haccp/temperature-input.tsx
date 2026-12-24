@@ -101,7 +101,7 @@ export function typedTemperature(
 ): { neg: boolean; digits: string } {
   const v = raw.trim();
   return {
-    neg: /^[-−]/.test(v) || (prev.neg && (prev.digits === "" || defaultNeg)),
+    neg: /^[-−–—]/.test(v) || (prev.neg && (prev.digits === "" || defaultNeg)),
     digits: v.replace(/[^\d,.]/g, ""),
   };
 }

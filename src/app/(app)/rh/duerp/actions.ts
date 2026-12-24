@@ -10,6 +10,8 @@ import {
   completeDuerpAction,
   loadDuerpTemplate,
   publishDuerp,
+  restoreDuerpRisk,
+  restoreDuerpUnit,
   saveDuerpRisk,
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
@@ -113,6 +115,28 @@ export async function archiveRiskAction(_p: FormState, f: FormData): Promise<For
   try {
     await archiveDuerpRisk(s.ctx, str(f, "id"));
     return ok("Risque retiré du brouillon.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function restoreRiskAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    await restoreDuerpRisk(s.ctx, str(f, "id"));
+    return ok("Risque remis dans le brouillon.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function restoreUnitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    await restoreDuerpUnit(s.ctx, str(f, "id"));
+    return ok("Unité remise dans le brouillon, avec ses risques.");
   } catch (e) {
     return fail(e);
   }

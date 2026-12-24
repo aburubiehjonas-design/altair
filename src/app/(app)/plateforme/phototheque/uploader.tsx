@@ -115,10 +115,20 @@ export function LibraryUploader() {
             }
           >
             {done.duplicates.length ? (
-              <p>
-                {done.duplicates.length} doublon{done.duplicates.length > 1 ? "s" : ""} non ajouté
-                {done.duplicates.length > 1 ? "s" : ""}.
-              </p>
+              <details data-library-doublons>
+                <summary className="cursor-pointer py-1">
+                  {done.duplicates.length} doublon{done.duplicates.length > 1 ? "s" : ""} non ajouté
+                  {done.duplicates.length > 1 ? "s" : ""} : voir pourquoi
+                </summary>
+                <ul className="mt-1 list-disc pl-5">
+                  {done.duplicates.slice(0, 50).map((d) => (
+                    <li key={d.file} className="break-words">
+                      {d.file.split("/").pop()} : {d.reason}
+                    </li>
+                  ))}
+                  {done.duplicates.length > 50 && <li>et {done.duplicates.length - 50} autres.</li>}
+                </ul>
+              </details>
             ) : null}
             {done.failed.length ? (
               <ul className="mt-1 list-disc pl-5">

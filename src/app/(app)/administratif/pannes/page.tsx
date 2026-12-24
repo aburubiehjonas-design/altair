@@ -3,7 +3,12 @@ import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { equipmentRegister, listInterventions, listIssues } from "@/lib/services/compliance/maintenance";
+import {
+  equipmentRegister,
+  listInterventions,
+  listIssues,
+  retiredEquipment,
+} from "@/lib/services/compliance/maintenance";
 import { pendingQuotes, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
@@ -68,13 +73,14 @@ export default async function IssuesPage({
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx, p);
   const manage = can("maintenance.manage");
   const costs = seesRepairCosts(s.ctx);
-  const [issues, quotes, equipment, done] = await Promise.all([
+  const [issues, quotes, equipment, done, retired] = await Promise.all([
     listIssues(s.ctx, est.id),
     costs ? pendingQuotes(s.ctx, [est.id]) : [],
     equipmentRegister(s.ctx, est.id),
     listInterventions(s.ctx, est.id).then((l) =>
       l.filter((x) => !x.i.cancelledAt).map((x) => ({ ...x.i, equipmentName: x.equipmentName })),
     ),
+    retiredEquipment(s.ctx, est.id),
   ]);
   const open = issues.filter((i) => i.status !== "resolu" && !i.retired);
   // Un équipement retiré garde ses pannes dans l'historique : elles ne sont plus à suivre.
@@ -180,6 +186,24 @@ export default async function IssuesPage({
           <p className="text-sm text-muted">
             Aucun équipement. Ajoutez le premier pour pouvoir signaler une panne ou prévoir un entretien.
           </p>
+        )}
+        {retired.length > 0 && (
+          <details className="mt-2" data-retired-equipment>
+            <summary className={opener}>Équipements retirés ({retired.length})</summary>
+            <LongList
+              rows={retired.map((x) => (
+                <li key={x.id}>
+                  <Link
+                    href={`/administratif/pannes/${x.id}`}
+                    className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm hover:text-accent"
+                  >
+                    <span className="min-w-0 break-words">{x.name}</span>
+                    <span className="shrink-0 text-xs text-muted">retiré le {fr(todayParis(x.archivedAt!))}</span>
+                  </Link>
+                </li>
+              ))}
+            />
+          </details>
         )}
         {manage && equipment.length > 0 && (
           <details className="mt-2">

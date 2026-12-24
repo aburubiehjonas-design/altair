@@ -754,7 +754,7 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
           lastError:
             "La personne qui a relié le compte du Club n'a plus accès aux réservations de cet établissement : reliez-le de nouveau.",
         })
-        .where(eq(IC.id, c.id));
+        .where(connexionInchangee(c));
       continue;
     }
     const ctx: AccessContext = {

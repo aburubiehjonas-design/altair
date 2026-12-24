@@ -51,7 +51,7 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
     return {
       status: "success",
       message: r.missing
-        ? `Plan validé (version ${r.version}). Il reste ${r.missing} donnée${r.missing > 1 ? "s" : ""} manquante${r.missing > 1 ? "s" : ""} à compléter.`
+        ? `Plan validé (version ${r.version}). Des actions correctives restent à traiter.`
         : `Plan validé (version ${r.version}).`,
     };
   } catch (e) {

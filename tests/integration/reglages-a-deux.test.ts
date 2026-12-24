@@ -83,12 +83,9 @@ describe("réglages modifiés à deux", () => {
 
   it("congés", async () => {
     await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvres", overtimeAsRest: false });
-    await saveLeaveSettings(
-      A.ctx,
-      { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true },
-      undefined,
-      same("cpUnit"),
-    );
+    await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true }, undefined, {
+      untouched: same("cpUnit"),
+    });
     expect(await getLeaveSettings(A.ctx, est)).toMatchObject({ cpUnit: "ouvres", overtimeAsRest: true });
     const [log] = await db
       .select({ after: schema.auditLog.after })
@@ -96,6 +93,6 @@ describe("réglages modifiés à deux", () => {
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "leave.settings")))
       .orderBy(schema.auditLog.createdAt)
       .offset(1);
-    expect(log?.after).toEqual({ cpUnit: "ouvres", overtimeAsRest: true });
+    expect(log?.after).toMatchObject({ cpUnit: "ouvres", overtimeAsRest: true });
   });
 });

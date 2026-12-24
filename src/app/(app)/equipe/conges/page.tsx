@@ -68,9 +68,9 @@ export default async function LeaveCountersPage({
         : undefined;
   const settings = settingsEst ? await getLeaveSettings(s.ctx, settingsEst.id) : null;
   const first = rows.find((r) => r.cp.eligible)?.cp;
-  const negatives = rows.filter((r) => isNegative(r.cp.total) || (r.rc.enabled && r.rc.balanceMin < 0)).length;
+  const negatives = rows.filter((r) => isNegative(r.cp.total) || (r.rc.shown && r.rc.balanceMin < 0)).length;
   const toConfirm = rows.filter((r) => r.cp.eligible && r.cp.toConfirm).length;
-  const anyRc = rows.some((r) => r.rc.enabled || r.rc.adjustmentsMin !== 0 || r.rc.takenMin > 0);
+  const anyRc = rows.some((r) => r.rc.shown);
   const exportHref = `/equipe/conges/export?${new URLSearchParams({ e: scope.selection, c: filter, ...(q ? { q } : {}) })}`;
   const unitLabel = (u: string) => LEAVE_UNITS.find((x) => x.code === u)?.label.toLowerCase() ?? u;
   return (
@@ -255,7 +255,7 @@ export default async function LeaveCountersPage({
                     )}
                     {anyRc && (
                       <td className="border-l border-border tabular-nums">
-                        {r.rc.enabled || r.rc.adjustmentsMin || r.rc.takenMin ? (
+                        {r.rc.shown ? (
                           <span className={cn(r.rc.balanceMin < 0 && "font-semibold text-danger")}>
                             {fmtRestHours(r.rc.balanceMin)}
                           </span>
@@ -322,7 +322,7 @@ export default async function LeaveCountersPage({
                   terminée crédite les heures au-delà du contrat (au moins 35 h), majorées (+10 %, +20 %, +50 %),
                   d&apos;après les shifts validés ou la pointeuse. Ces heures ne sont plus dans les colonnes payées de
                   la fin de mois. Un jour « Repos compensateur » au planning retire 1/5 des heures hebdomadaires du
-                  contrat.
+                  contrat. Le réglage vaut à partir du mois en cours : les mois passés gardent le leur.
                 </span>
               </label>
               <p className="text-xs text-muted">

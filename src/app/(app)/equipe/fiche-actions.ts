@@ -81,8 +81,9 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
+  let resend = "";
   try {
-    await rectifyContract(s.ctx, str(f, "contractId"), {
+    const row = await rectifyContract(s.ctx, str(f, "contractId"), {
       position: str(f, "position"),
       level: str(f, "level"),
       step: str(f, "step"),
@@ -98,11 +99,12 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
           .map((k) => [k, str(f, k)]),
       ),
     });
+    if (row.signaturesCancelled) resend = "&signature=annulee";
   } catch (e) {
     return fail(e);
   }
   revalidatePath(`/equipe/${id}`);
-  redirect(back(id, "contrats", "&ok=rectifie"));
+  redirect(back(id, "contrats", `&ok=rectifie${resend}`));
 }
 
 export async function addCoverageAction(_p: FormState, f: FormData): Promise<FormState> {

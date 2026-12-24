@@ -106,7 +106,12 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
               submit="Enregistrer les établissements"
               pending="Enregistrement…"
             >
+              {[...inGroup].map((e) => (
+                <input key={e} type="hidden" name="seen" value={e} />
+              ))}
+              {/* `key` : après l'enregistrement, les cases repartent de ce que contient vraiment le groupe. */}
               <GroupEstablishments
+                key={[...inGroup].sort().join()}
                 clients={clients}
                 selected={[...inGroup]}
                 elsewhere={Object.fromEntries(elsewhere)}

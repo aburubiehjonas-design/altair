@@ -85,6 +85,7 @@ export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): 
         ...a.meta,
         demande: str(f, "demande"),
         onMailQueued: deliverAfterResponse,
+        seen: f.getAll("seen").map(String),
       })
     ).length;
   } catch (e) {

@@ -31,7 +31,7 @@ export async function saveLeaveSettingsAction(_p: FormState, f: FormData): Promi
       cpUnit: str(f, "cpUnit") as "ouvrables",
       overtimeAsRest: f.get("overtimeAsRest") === "on",
     };
-    await saveLeaveSettings(s.ctx, input, undefined, champsInchanges(f));
+    await saveLeaveSettings(s.ctx, input, undefined, { untouched: champsInchanges(f) });
     revalidatePath("/equipe/conges");
     return { status: "success", message: "Réglages enregistrés : les compteurs sont recalculés." };
   } catch (e) {

@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
-import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
+import { dataRoom, dataRoomCsv, moduleOfAction } from "@/lib/services/platform/data-room";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot A « rachat » (v0.661) : chiffres clés d'Admin ALTAIR. Comptes fictifs uniquement.
@@ -90,6 +91,30 @@ describe("chiffres clés (lot A rachat)", () => {
       (await dataRoom(A.userId, db, new Date(now))).cohorts.find((c) => c.month === "2026-10")!.retention;
     expect(await cohort("2026-11-02T10:00:00Z")).toEqual([null, null, null]);
     expect(await cohort("2026-12-02T10:00:00Z")).toEqual([0, null, null]);
+  });
+
+  it("personnes rattachées : ni compte désactivé ni inscription effacée ; suspendus et DUERP comptés (C14-078, 079)", async () => {
+    const before = await dataRoom(A.userId);
+    const P = await makeTenant("Parti");
+    const S = await makeTenant("Suspendu");
+    const E = await makeTenant("Effacé");
+    const people = async () => (await dataRoom(A.userId)).accounts.people - before.accounts.people;
+    expect(await people()).toBe(3);
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, P.userId));
+    await db
+      .update(schema.organizations)
+      .set({ name: PURGED_SIGNUP_NAME })
+      .where(eq(schema.organizations.id, E.org.id));
+    expect(await people()).toBe(1);
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, S.org.id));
+    const d = await dataRoom(A.userId);
+    expect(d.accounts.suspended).toBe(before.accounts.suspended + 1);
+    expect(moduleOfAction("duerp.unit_update")).toBe("Administratif");
+    const csv = dataRoomCsv(d);
+    expect(csv).toContain(`Dont suspendus;${d.accounts.suspended}`);
+    expect(csv).toContain(`${d.weekly.at(-1)!.week} (en cours);`);
+    expect(csv).toContain(`${d.churn.at(-1)!.month} (en cours);`);
+    expect(csv).not.toContain(`${d.weekly.at(-2)!.week} (en cours);`);
   });
 
   it("réservé au super-administrateur", async () => {
