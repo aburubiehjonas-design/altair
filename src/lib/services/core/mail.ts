@@ -12,6 +12,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { listHeaders, REPLY_HINT } from "@/lib/mail/messages";
@@ -346,6 +347,7 @@ export async function saveMailSettings(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "connect.manage");
+  await requireAllEstablishments(ctx, dbx);
   const v = mailSettingsSchema.parse(input);
   if (!/^https?:\/\/[\w.-]+(:\d+)?$/.test(appUrl)) throw new MailError("Adresse de l'application inconnue.");
   const existing = await connection(ctx.organizationId, dbx);
@@ -385,6 +387,7 @@ export async function testMail(
   dbx: DB = defaultDb,
 ): Promise<{ ok: boolean; error: string | null }> {
   assertPermission(ctx, "connect.manage");
+  await requireAllEstablishments(ctx, dbx);
   const c = await connection(ctx.organizationId, dbx);
   if (!c?.secretEnc) throw new MailError("Aucune boîte configurée.");
   const cfg = c.publicConfig as MailConfig;
@@ -434,6 +437,7 @@ export async function testMail(
 /** Arrête les envois et efface le mot de passe enregistré. */
 export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
+  await requireAllEstablishments(ctx, dbx);
   const c = await connection(ctx.organizationId, dbx);
   if (!c) return;
   await dbx.transaction(async (tx) => {
@@ -911,6 +915,7 @@ export async function retryFailedMails(
   now = new Date(),
 ) {
   assertPermission(ctx, "connect.manage");
+  await requireAllEstablishments(ctx, dbx);
   // Restaurant sans boîte à lui : ses e-mails partent par la boîte ALTAIR de secours, le renvoi aussi.
   const own = !!(await activeMailConfig(ctx.organizationId, dbx));
   if (!own && !(await teamMailConfig(ctx.organizationId, dbx)))
@@ -954,6 +959,8 @@ export const canResend = (m: { status: string; kind: string; createdAt: Date }, 
 /** Derniers e-mails (page des réglages). */
 export async function recentMails(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
+  // Destinataires et objets de tous les établissements : rien pour une personne limitée à une partie (C13-018).
+  if (!(await coversAllEstablishments(ctx, dbx))) return [];
   return dbx
     .select({
       id: schema.emailOutbox.id,

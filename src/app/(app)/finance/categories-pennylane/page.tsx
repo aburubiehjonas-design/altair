@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import { CATEGORY_TARGETS, SPREAD_MONTHS, spreadLabel } from "@/lib/pennylane/categories";
 import { pennylaneCategoriesOverview } from "@/lib/services/finance/pennylane-categories";
@@ -38,6 +39,7 @@ export default async function PennylaneCategoriesPage({
   const s = await requirePage("finance.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canEdit = hasPermission(s.ctx, "budget.manage");
+  const canClassify = canEdit && (await coversAllEstablishments(s.ctx));
   const [o, review] = await Promise.all([
     pennylaneCategoriesOverview(s.ctx, scope.establishmentIds, parisToday()),
     pennylaneMatchReview(s.ctx, scope.establishmentIds, parisToday()),
@@ -104,7 +106,7 @@ export default async function PennylaneCategoriesPage({
                       <th className="text-right">Opérations bancaires</th>
                       <th>Poste ALTAIR</th>
                       <th>Étalement</th>
-                      {canEdit && (
+                      {canClassify && (
                         <th>
                           <span className="sr-only">Modifier</span>
                         </th>
@@ -150,7 +152,7 @@ export default async function PennylaneCategoriesPage({
                           )}
                         </td>
                         <td>
-                          {canEdit &&
+                          {canClassify &&
                           !r.uncategorized &&
                           r.target !== null &&
                           r.target !== "food" &&
@@ -181,7 +183,7 @@ export default async function PennylaneCategoriesPage({
                             <span className="text-xs text-muted">{r.spread > 1 ? spreadLabel(r.spread) : "—"}</span>
                           )}
                         </td>
-                        {canEdit && (
+                        {canClassify && (
                           <td>
                             {!r.uncategorized && (
                               <ActionForm

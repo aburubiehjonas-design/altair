@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
@@ -23,6 +24,7 @@ export async function setModulePacks(
   dbx: DB = defaultDb,
 ): Promise<PackCode[]> {
   assertPermission(ctx, "structure.manage");
+  await requireAllEstablishments(ctx, dbx);
   const next = PACK_CODES.filter((c) => packs.includes(c));
   if (!next.length || packs.some((p) => !isPackCode(p)))
     throw new ModulePacksError("Choisissez au moins un module : HACCP, RH & Planning, Achats, Marketing ou Finance.");

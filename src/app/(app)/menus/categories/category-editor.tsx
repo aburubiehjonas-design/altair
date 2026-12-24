@@ -13,7 +13,19 @@ type Cat = { id: string; name: string; icon: string };
 const iconBtn =
   "grid h-10 w-10 shrink-0 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation";
 
-function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: boolean; last: boolean }) {
+function Row({
+  cat,
+  icons,
+  first,
+  last,
+  canDelete,
+}: {
+  cat: Cat;
+  icons: string[];
+  first: boolean;
+  last: boolean;
+  canDelete: boolean;
+}) {
   const [s, save, saving] = useActionState(sansCoupure(saveRecipeCategoryAction), IDLE);
   const [m, change, changing] = useActionState(sansCoupure(changeRecipeCategoryAction), IDLE);
   const [icon, setIcon] = useState(cat.icon);
@@ -68,19 +80,21 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
           >
             <ArrowDown className="h-4 w-4" />
           </button>
-          <button
-            type="submit"
-            name="op"
-            value="supprimer"
-            disabled={changing}
-            aria-label={`Supprimer ${cat.name}`}
-            className={cn(iconBtn, "hover:bg-danger/8 hover:text-danger")}
-            onClick={(e) =>
-              confirmClick(e, `Supprimer la catégorie « ${cat.name} » ? Ses fiches seront rangées automatiquement.`)
-            }
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+          {canDelete && (
+            <button
+              type="submit"
+              name="op"
+              value="supprimer"
+              disabled={changing}
+              aria-label={`Supprimer ${cat.name}`}
+              className={cn(iconBtn, "hover:bg-danger/8 hover:text-danger")}
+              onClick={(e) =>
+                confirmClick(e, `Supprimer la catégorie « ${cat.name} » ? Ses fiches seront rangées automatiquement.`)
+              }
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
         </form>
       </div>
       {msg?.message && (
@@ -133,7 +147,16 @@ function AddRow({ icons }: { icons: string[] }) {
   );
 }
 
-export function CategoryEditor({ categories, icons }: { categories: Cat[]; icons: string[] }) {
+export function CategoryEditor({
+  categories,
+  icons,
+  canDelete,
+}: {
+  categories: Cat[];
+  icons: string[];
+  /** Faux pour une personne limitée à un établissement : la catégorie sert à tous. */
+  canDelete: boolean;
+}) {
   return (
     <div>
       <ul>
@@ -144,6 +167,7 @@ export function CategoryEditor({ categories, icons }: { categories: Cat[]; icons
             icons={icons}
             first={i === 0}
             last={i === categories.length - 1}
+            canDelete={canDelete}
           />
         ))}
       </ul>

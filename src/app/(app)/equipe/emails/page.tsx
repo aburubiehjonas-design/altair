@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import {
   PLATFORM_FALLBACK_NEW_DAYS,
   PLATFORM_FALLBACK_NEW_PER_DAY,
@@ -63,7 +64,7 @@ const when = (d: Date) =>
 
 export default async function MailSettingsPage() {
   const s = await requirePage("team.view");
-  const canEdit = hasPermission(s.ctx, "connect.manage");
+  const canEdit = hasPermission(s.ctx, "connect.manage") && (await coversAllEstablishments(s.ctx));
   const m = await getMailSettings(s.ctx);
   const mails = canEdit ? await recentMails(s.ctx) : [];
   const st = STATUS[m.status] ?? STATUS.not_configured!;

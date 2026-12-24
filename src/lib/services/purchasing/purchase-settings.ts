@@ -11,9 +11,6 @@ import { PermissionDeniedError, assertPermission, hasPermission, type AccessCont
 import { D, resolvePurchaseControl, type PurchaseControl, type PurchaseControlRow } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { DomainError } from "@/lib/errors";
-
-export class PurchaseSettingsError extends DomainError {}
 
 const rowOf = (r: typeof schema.purchaseControlSettings.$inferSelect | undefined): PurchaseControlRow | null =>
   r
