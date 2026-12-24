@@ -5,6 +5,7 @@
 
 **24/12/2026 (v0.963)** : Aide, audit 360°, lot 2 : recherche réglée sur 145 questions de tous les jours, 8 nouveaux guides (102 au total).
 **24/12/2026 (v0.964)** : notifications : le lien d'un e-mail ouvre la bonne société, même après une reconnexion.
+**24/12/2026 (v0.951)** : HACCP, audit 360°, lot 2 : un « Non » dans une liste de contrôle ouvre un écart suivi (migration 0313).
 **24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
 **23/12/2026 (v0.935)** : notifications : un même téléphone reçoit les alertes de toutes les sociétés de la personne.
 **24/12/2026 (v0.946)** : Marketing, audit 360° (chantier 04), tour 4 : demandes de groupe des clients dans Groupes, chiffres de fidélité justes.
