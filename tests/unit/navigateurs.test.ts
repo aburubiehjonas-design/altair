@@ -159,7 +159,9 @@ describe("texte du téléphone à 200 %", () => {
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
     const bloc = css.slice(css.indexOf("@media (max-width: 19.9rem)"));
     expect(bloc).toContain("main .sticky:not(th, td) { position: relative; inset: auto; }");
-    expect(bloc).toMatch(/\.grid-cols-2, \.grid-cols-3, \.grid-cols-4\) > \[class\*="col-span-"\] \{ grid-column: auto; \}/);
+    expect(bloc).toMatch(
+      /\.grid-cols-2, \.grid-cols-3, \.grid-cols-4\) > \[class\*="col-span-"\] \{ grid-column: auto; \}/,
+    );
   });
   it("la cloche grandit comme son compteur (rem), sinon il la recouvre", () => {
     const { code } = tsx.find(({ f }) => f.endsWith("notifications/bell.tsx"))!;
