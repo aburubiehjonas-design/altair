@@ -18,6 +18,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { JOURS_FR, lirePeriode, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { chezQui, fournisseursDemandes } from "@/lib/ialtair/filtres";
 import { canalDemande, paiementDemande } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -33,6 +34,8 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
   ACHATS_INCOMPLETS,
+  TROP_BEAU,
+  avecDates,
   LIGNES_MAX,
   achatsIncomplets,
   aVenir,
@@ -131,11 +134,15 @@ export const ca: Reponseur = async (d) => {
   const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
   const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);
   const points = [
-    evolution(v.ca, avant.ca, `${minuscule(c.avantDit)} (${periodeTexte(c.avant)})`),
-    evolution(v.ca, an.ca, `l'an dernier (${periodeTexte(c.an)})`),
+    evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)),
+    evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
   ]
     .filter((x) => x !== null)
     .map((t) => `CA HT ${t}.`);
+  // Comparaison demandée (« on fait plus que l'an dernier ? ») : elle est la réponse, donc dans la phrase principale.
+  const verdict =
+    d.contre && !absent(v.ca) ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)) : null;
+  if (verdict) points.shift();
   // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
   const dc = figureChange(v.couverts, avant.couverts),
     dt = figureChange(v.ticket, avant.ticket);
@@ -156,7 +163,7 @@ export const ca: Reponseur = async (d) => {
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).`,
+      : `${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -211,8 +218,13 @@ export const couverts: Reponseur = async (d) => {
       : "Votre caisse ne transmet pas les couverts : je ne peux pas calculer de ticket moyen par personne.";
   else if (absent(v.ticket))
     texte = `${valeur(v.couverts)} couverts au moins. Des couverts manquent : je ne donne pas de ticket moyen.`;
+  const deux = (x: "couverts" | "ticket", nom: string) =>
+    [evolution(v[x], avant[x], minuscule(c.avantDit)), evolution(v[x], an[x], minuscule(c.anDit))]
+      .filter((t) => t !== null)
+      .map((t) => `${nom} ${t}.`);
   return blocChiffres("couverts", d, p, {
     texte,
+    points: [...deux("couverts", "Couverts"), ...deux("ticket", "Ticket moyen").slice(0, 1)],
     chiffres: [k("couverts"), k("ticket")],
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
@@ -277,7 +289,9 @@ export const ventesDetail: Reponseur = async (d) => {
         ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
         : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
       : tete
-        ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+        ? couvre.gte(90)
+          ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+          : `Parmi les ventes dont ce détail est connu, le plus fort est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
         : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
     chiffres: [],
     certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
@@ -432,6 +446,8 @@ function repere(f: Figure, seuil: D, nom: string): string | null {
 }
 const USAGE = "usage courant en restauration, pas une norme";
 
+/** Deux périodes ne se comparent que si leurs achats sont complets : sinon « +69 % de marge » ne mesure qu'un oubli de saisie. */
+const comparable = (r: OperatingResult, avant: OperatingResult) => !achatsIncomplets(r) && !achatsIncomplets(avant);
 /** Des charges ou des factures d'achat manquent : tout chiffre qui en dépend est trop beau, et la réponse le dit. */
 const manque = (r: OperatingResult) => [
   ...(r.missingCategories.length
@@ -466,14 +482,19 @@ export const personnel: Reponseur = async (d) => {
         );
     }
   }
+  // « Heures supplémentaires de l'équipe » : seul le coût total est connu ici, et la réponse commence par le dire.
+  const sup = /heures? sup|heures? complementaires?|heures? majorees?/.test(d.texte)
+    ? "Je ne compte pas les heures supplémentaires à part : elles sont dans les pages Heures de RH. Pour situer : "
+    : "";
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `Le personnel a coûté ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
+      ? `${sup ? `${sup}le` : "Le"} personnel a coûté ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
-    certitude: connu ? (absent(r.laborCostRatio) ? "partielle" : "sure") : "absente",
+    certitude: connu ? (absent(r.laborCostRatio) || sup ? "partielle" : "sure") : "absente",
     liens: [
+      ...(sup ? [{ href: "/rh", label: "Ouvrir RH" }] : []),
       lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p),
       ...(connu ? [] : [{ href: "/planning", label: "Ouvrir le planning" }]),
     ],
@@ -486,12 +507,12 @@ export const matiere: Reponseur = async (d) => {
   const connu = !absent(r.costOfGoods);
   return blocChiffres("matiere", d, p, {
     texte: connu
-      ? `Les marchandises ont coûté ${valeur(r.costOfGoods)} : nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT.`
+      ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Les marchandises ont coûté ${valeur(r.costOfGoods)} : nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT.`
       : "Je n'ai pas de coût des marchandises : aucune facture d'achat sur cette période.",
     points: [
       achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.foodCostRatio, BENCHMARKS.materialPct, USAGE),
       ((e) => (e ? `Coût des marchandises ${e}.` : null))(
-        evolution(r.costOfGoods, avant.costOfGoods, minuscule(c.avantDit)),
+        comparable(r, avant) ? evolution(r.costOfGoods, avant.costOfGoods, minuscule(c.avantDit)) : null,
       ),
       connu ? `Méthode : ${minuscule(r.cogsMethod.label)}.` : null,
     ].filter((x) => x !== null),
@@ -507,7 +528,9 @@ export const primeCost: Reponseur = async (d) => {
   return blocChiffres("prime_cost", d, p, {
     texte: absent(r.primeCostRatio)
       ? "Je ne peux pas calculer le prime cost : il faut les ventes, les achats et le personnel de la période."
-      : `Marchandises et personnel réunis prennent ${valeur(r.primeCostRatio)} du CA HT.`,
+      : achatsIncomplets(r)
+        ? `${TROP_BEAU} Marchandises et personnel connus : ${valeur(r.primeCostRatio)} du CA HT.`
+        : `Marchandises et personnel réunis prennent ${valeur(r.primeCostRatio)} du CA HT.`,
     points: [achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.primeCostRatio, BENCHMARKS.primePct, USAGE)].filter(
       (x) => x !== null,
     ),
@@ -520,11 +543,11 @@ export const primeCost: Reponseur = async (d) => {
 export const marge: Reponseur = async (d) => {
   const p = periodeDe(d, "marge");
   const { r, avant, c, k } = await resultats(d, p);
-  const e = evolution(r.grossMargin, avant.grossMargin, minuscule(c.avantDit));
+  const e = comparable(r, avant) ? evolution(r.grossMargin, avant.grossMargin, minuscule(c.avantDit)) : null;
   return blocChiffres("marge", d, p, {
     texte: absent(r.grossMargin)
       ? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période."
-      : `Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.`,
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.`,
     points: [...(e ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
     ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),
     chiffres: [k("grossMargin"), k("grossMarginRate"), k("costOfGoods", true)],
@@ -557,12 +580,12 @@ export const resultat: Reponseur = async (d) => {
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
   const perte = connu && r.operatingResult.value!.startsWith("-");
-  const e = evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit));
+  const e = comparable(r, avant) ? evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit)) : null;
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte
         ? `Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [
@@ -661,7 +684,7 @@ export const tresorerie: Reponseur = async (d) => {
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
   return blocChiffres("tresorerie", d, null, {
-    texte: `${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}. ` : ""}Solde prévu dans ${horizon} jours : ${valeur(fin)}.`,
+    texte: `${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -685,7 +708,12 @@ export const tresorerie: Reponseur = async (d) => {
 const BORNES = { retard: "En retard", semaine: "Sous 7 jours", plus_tard: "Plus tard", sans_echeance: "Sans échéance" };
 
 export const aPayer: Reponseur = async (d) => {
-  const liste = await payables(d.ctx, d.ids, d.today);
+  // « Combien je dois à Metro ? » : les factures de ce fournisseur seulement. Pennylane peut l'écrire autrement que nos fiches.
+  const toutes = await payables(d.ctx, d.ids, d.today);
+  const nommes = [...new Set(toutes.flatMap((x) => (x.supplier ? [x.supplier] : [])))];
+  const chez = [...new Set([...fournisseursDemandes(d.ecrit, nommes), ...fournisseursDemandes(d.texte, nommes)])];
+  const inconnu = chez.length ? null : chezQui(d.ecrit);
+  const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
   const f = (key: string, label: string, m: Money, formula: string) =>
@@ -703,12 +731,29 @@ export const aPayer: Reponseur = async (d) => {
   const aRegler = liste
     .filter((x) => x.decision === "pay" && !x.onItsWay)
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  // « Cette semaine », « ce mois-ci » : ce qui tombe dans la période, retards à part, en plus du total.
+  const quand = d.periode && d.periode.entiere.to >= d.today ? d.periode : null;
+  const dedans = quand
+    ? aRegler.filter(
+        (x) => x.dueDate && x.dueDate >= d.today && x.dueDate <= quand.entiere.to && x.dueDate >= quand.entiere.from,
+      )
+    : [];
   return blocChiffres("a_payer", d, null, {
-    titre: "Factures à payer",
+    points:
+      quand && aRegler.length
+        ? [
+            dedans.length
+              ? `À échéance ${periodeTexte(quand.entiere)} : ${formatEUR(Money.sum(dedans.map((x) => x.remainingTtc)))} TTC en ${pluriel(dedans.length, "facture")}, hors retards.`
+              : `Aucune facture n'arrive à échéance ${periodeTexte(quand.entiere)}, hors retards.`,
+          ]
+        : [],
+    titre: chez.length ? `Factures à payer : ${chez.join(" et ")}` : "Factures à payer",
     certitude: liste.length ? "sure" : "absente",
     texte: aRegler.length
       ? `${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
-      : "Aucune facture à payer n'est connue.",
+      : inconnu
+        ? `Aucune facture à payer au nom de « ${inconnu} » n'est connue.`
+        : "Aucune facture à payer n'est connue.",
     chiffres: aRegler.length
       ? [
           { figure: f("total", "Total à payer TTC", t.total, "Somme des restes à payer TTC des factures à régler") },

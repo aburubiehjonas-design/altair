@@ -2,9 +2,9 @@
  * Outils communs aux réponses d'IA.LTAIR (v0.907). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
-import { majuscule } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { D, toDecimal, type Figure } from "@/lib/finance";
+import { D, toDecimal, type Figure, type Period } from "@/lib/finance";
 import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
@@ -25,6 +25,8 @@ export interface Demande {
   now: Date;
   /** Question normalisée et corrigée. */
   texte: string;
+  /** Question normalisée, sans correction d'orthographe : pour les noms propres. */
+  ecrit: string;
   /** Période écrite dans la question (ou reprise de la question d'avant) ; null = période habituelle du sujet. */
   periode: PeriodeLue | null;
   /** Comparaison demandée en toutes lettres (« novembre par rapport à octobre »). */
@@ -96,6 +98,8 @@ export function blocChiffres(
 export const MARCHANDISES_PLANCHER = new D(12);
 export const ACHATS_INCOMPLETS =
   "Le coût des marchandises est trop bas pour être vrai : des factures d'achat de la période ne sont sans doute pas encore enregistrées.";
+/** Début de phrase quand un résultat dépend d'achats incomplets : la mise en garde passe avant le chiffre. */
+export const TROP_BEAU = "Chiffre trop beau, des achats manquent.";
 export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }): D | null => {
   if (r.revenueHt.value === null || r.costOfGoods.value === null) return null;
   const ca = toDecimal(r.revenueHt.value);
@@ -103,5 +107,20 @@ export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }):
 };
 export const achatsIncomplets = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
   partMarchandises(r)?.lt(MARCHANDISES_PLANCHER) ?? false;
+
+/** « 12,5 » : deux décimales au plus, sans zéro inutile. */
+export const nombreFr = (d: D | string) =>
+  toDecimal(d).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",");
+/** « 90 pièces », « 5 kg » : l'unité écrite en toutes lettres prend son pluriel. */
+export const quantiteFr = (d: D | string, unite: string) =>
+  `${nombreFr(d)} ${unite}${/^[a-zàâéèêîôû]{4,}[^sx]$/.test(unite) && toDecimal(d).abs().gte(2) ? "s" : ""}`;
+/** « le mois d'avant (novembre 2026) », sans répéter une période que le libellé dit déjà. */
+export const avecDates = (dit: string, p: Period) => {
+  if (p.from === p.to) return dit;
+  const dates = periodeTexte(p);
+  return normaliser(dates).endsWith(normaliser(dit)) || normaliser(dit).endsWith(normaliser(dates))
+    ? dit
+    : `${dit} (${dates})`;
+};
 
 export const absent = (f: Figure) => f.value === null;

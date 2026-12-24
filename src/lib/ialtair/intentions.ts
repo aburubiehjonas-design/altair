@@ -34,6 +34,8 @@ export type IntentionId =
   | "plats"
   | "equipe_jour"
   | "absences"
+  | "retards"
+  | "reservations"
   | "planning_propose"
   | "haccp"
   | "avis"
@@ -73,6 +75,10 @@ export interface Intention {
 }
 
 const def = (i: Omit<Intention, "sens"> & { sens?: Sens }): Intention => ({ sens: "passe", ...i });
+
+/** « Mes ventes ont augmenté ? » : l'évolution du sujet nommé, et non celle des prix fournisseurs. */
+const BOUGE =
+  "(?:a|ont|est|sont)(?: t (?:il|elle|ils|elles))? (?:beaucoup |encore |bien )?(?:augmente|baisse|monte|en hausse|en baisse)e?s?";
 
 export const INTENTIONS: readonly Intention[] = [
   def({
@@ -218,6 +224,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes",
     defaut: "mois",
     motifs: [
+      [15, `(?:ventes?|ca|chiffre(?: d affaires?)?|recettes?) ${BOUGE}`],
       [13, "combien (?:\\w+ ){0,2}en moyenne par (?:jour|semaine|mois)"],
       [
         9,
@@ -242,6 +249,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes",
     defaut: "mois",
     motifs: [
+      [15, `(?:clients?|couverts?|ticket moyen|frequentation) ${BOUGE}`],
       [13, "(?:clients?|personnes?|tables?) (?:\\w+ )?(?:depensent?|laissent?)"],
       [11, "combien d additions?|nombre d additions?"],
       [12, "depenses? (?:moyenne )?(?:par|d un) (?:clients?|personnes?|couverts?|tables?)"],
@@ -337,6 +345,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [15, `(?:salaires?|masse salariale|cout du personnel) ${BOUGE}`],
       [14, "depenses? (?:\\w+ )?en (?:salaires?|personnel)"],
       [13, "trop en salaires?"],
       [13, "(?:depenses?|trop) en (?:salaires?|personnel)"],
@@ -418,6 +427,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/charges",
     defaut: "mois",
     motifs: [
+      [15, `(?:charges?|loyers?|energie|electricite|depenses?|frais) ${BOUGE}`],
       [13, "(?:abonnements?|loyers?|electricite)(?= |$)"],
       [
         9,
@@ -657,8 +667,43 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/rh/absences",
     sens: "futur",
     defaut: "mois",
-    motifs: [[12, "absences?|absente?s?|conges?|vacances|arrets? maladie|malades?|demandes? de conges?"]],
+    motifs: [
+      [
+        15,
+        `qui (?:\\w+ ){0,3}(?:off|en repos|de repos|dispo|dispos|disponibles?)|qui (?:ne |n )?(?:travaille|bosse)(?:nt|ra)? pas`,
+      ],
+      [12, "absences?|absente?s?|conges?|vacances|arrets? maladie|malades?|demandes? de conges?"],
+    ],
     exemples: ["Qui est absent ce mois-ci ?"],
+  }),
+  def({
+    id: "retards",
+    label: "Retards de l'équipe",
+    droits: ["team.view", "clock.manage"],
+    page: "/pointeuse",
+    defaut: "mois",
+    motifs: [
+      [
+        15,
+        "qui (?:\\w+ ){0,3}(?:en retard|pointe)(?! de (?:paiement|livraison))|(?:pas (?:encore )?|oublie de |oublis? de )point(?:e|er|age)s?|retards? (?:de (?:l |mon |mes |ma )?|des |du )(?:equipe|salaries?|employes?|serveurs?|personnel|cuisiniers?)|(?:equipe|salaries?|employes?|serveurs?|cuisiniers?) (?:\\w+ ){0,2}en retard|(?<!livraisons? |commandes? |factures? |fournisseurs? )(?:est|arrive|arrivent|sont) (?:souvent|toujours|encore|jamais) en retard",
+      ],
+    ],
+    exemples: ["Qui est arrivé en retard ce mois-ci ?"],
+  }),
+  def({
+    id: "reservations",
+    label: "Réservations",
+    droits: ["reservations.view"],
+    page: "/reservations-google",
+    sens: "futur",
+    defaut: "jour",
+    motifs: [
+      [
+        15,
+        "(?:combien (?:de |d )?|quelles? |des |les |mes |nos |de )?(?:reservations?|resas?)|no shows?|(?:couverts?|tables?) reserve(?:e?s)?|(?:ont|a|qui) reserve(?= |$)",
+      ],
+    ],
+    exemples: ["Combien de réservations ce soir ?"],
   }),
   def({
     id: "haccp",
@@ -918,8 +963,14 @@ const COMPILES = INTENTIONS.map((i) => ({
   motifs: i.motifs.map(([poids, re]) => ({ poids, re: new RegExp(`(?<= |^)(?:${re})(?= |$)`, "g") })),
 }));
 
+/** Motifs de poids 15 et plus : assez précis pour passer devant la ressemblance avec les phrases connues. */
+const CERTAINS = COMPILES.flatMap(({ i, motifs }) =>
+  motifs.filter((m) => m.poids >= 15).map((m) => ({ id: i.id, re: new RegExp(m.re.source) })),
+);
+
 /** Un sujet précis rend l'autre inutile : « CA prévu demain » ne demande pas le CA déjà réalisé. */
 const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
+  reservations: ["couverts", "ca", "prevision_ca"],
   prevision_ca: ["ca"],
   ventes_detail: ["ca"],
   meilleures_ventes: ["ca"],
@@ -931,10 +982,11 @@ const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   paiements: ["ca", "tva"],
   plats: ["marge", "resultat", "meilleures_ventes"],
   hausses: ["achats"],
+  // « Le prix du saumon a augmenté ? » : la réponse porte sur le saumon.
   livraisons: ["achats"],
   avoirs: ["achats"],
   a_payer: ["achats", "charges"],
-  prix_produit: ["achats"],
+  prix_produit: ["achats", "hausses"],
   stock: ["achats"],
   planning_propose: ["equipe_jour"],
   absences: ["equipe_jour"],
@@ -959,6 +1011,12 @@ export function reconnaitre(texte: string): IntentionId[] {
     gardes.push(t);
   }
   const inutiles = new Set(gardes.flatMap((g) => REMPLACE[g.id] ?? []));
+  // « La masse salariale a augmenté ? » : rien n'y parle des prix des fournisseurs.
+  if (
+    gardes.some((g) => g.id !== "hausses") &&
+    !/(?<= |^)(?:prix|tarifs?|chers?|fournisseurs?|hausses?)(?= |$)/.test(texte)
+  )
+    inutiles.add("hausses");
   // « Que reste-t-il à faire en HACCP » : le module nommé passe devant la liste générale des tâches.
   if (gardes.some((g) => g.id !== "a_faire" && !inutiles.has(g.id))) inutiles.add("a_faire");
   return gardes
@@ -1021,6 +1079,8 @@ const contredit = (r: Ressemblance, reconnus: number) =>
 /** Sujets retenus : la tournure reconnue, corrigée ou remplacée par les phrases connues les plus proches. */
 function trancher(texte: string, reconnus: IntentionId[], r: Ressemblance, suite: boolean) {
   const { identique, sujet } = r;
+  // Une tournure sans ambiguïté (« qui était en retard », « combien de réservations ») n'est jamais corrigée.
+  if (!identique && CERTAINS.some((x) => x.re.test(texte) && reconnus.includes(x.id))) return { precis: reconnus };
   const net = (s: IntentionId | "rien" | null) => (s && s !== "rien" ? [s] : []);
   if (reconnus.length) {
     // Deux sujets demandés ensemble (« le CA et la masse salariale ») : les deux restent.
