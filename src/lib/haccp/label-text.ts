@@ -8,8 +8,11 @@ export type LabelRead = { lot: string | null; dlc: string | null; dateKind: "dlc
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/[’']/g, "'");
 const DATE = String.raw`(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})(?!\d)`;
-const DLC_KEY = String.raw`(?:DLC|A\s?CONSOMMER\s?JUSQU.{0,3}AU|CONSOMMER\s?JUSQU|USE\s?BY|DATE\s?LIMITE(?:\s?DE\s?CONSOMMATION)?|EXP(?:IRY|\.)?)`;
-const DDM_KEY = String.raw`(?:DDM|DLUO|DE\s?PREFERENCE\s?AVANT|BEST\s?BEFORE|BBE|A\s?CONSOMMER\s?DE\s?PREFERENCE)`;
+const DLC_KEY = String.raw`(?:DLC|A\s?CONSOMMER\s?JUSQU.{0,3}AU|CONSOMMER\s?JUSQU|USE\s?BY|DATE\s?LIMITE(?!\s?D'\s?UTIL)(?:\s?DE\s?CONSOMMATION)?|\bEXP(?:IRY|\.)?(?![A-Z]))`;
+const DDM_KEY = String.raw`(?:DDM|DLUO|DATE\s?LIMITE\s?D'\s?UTILISATION\s?OPTIMALE|DE\s?PREFERENCE\s?AVANT|BEST\s?BEFORE|BBE|A\s?CONSOMMER\s?DE\s?PREFERENCE)`;
+
+/** Juste avant une date qui n'est pas une limite (expédition, emballage, fabrication…) : jamais proposée comme DLC. */
+const OTHER_DATE = /\b(?:EXPEDI|EMBALLE|CONDITIONNE|FABRIQUE(?! EN)|FABRICATION|FAB\b|ABATT|CONGELE)[^0-9\n]{0,24}$/;
 
 /** « 05/03/27 » → « 2027-03-05 » si la date existe et tombe entre un an avant et six ans après aujourd'hui. */
 function isoDate(d: string, m: string, y: string, today: string): string | null {
@@ -45,6 +48,7 @@ export function parseLabelText(raw: string, today: string): LabelRead {
     // Sans mot-clé : une seule date plausible sur l'étiquette (souvent la DLC imprimée à côté du lot).
     const dates = new Set(
       [...text.matchAll(new RegExp(DATE, "g"))]
+        .filter((m) => !OTHER_DATE.test(text.slice(0, m.index)))
         .map((m) => isoDate(m[1]!, m[2]!, m[3]!, today))
         .filter((x): x is string => !!x && x >= today),
     );

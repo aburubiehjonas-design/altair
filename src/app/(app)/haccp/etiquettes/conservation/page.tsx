@@ -1,3 +1,4 @@
+import { sansAccent } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -7,8 +8,6 @@ import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primiti
 import { ShelfList } from "./shelf-row";
 
 export const metadata: Metadata = { title: "Durées de conservation" };
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 export default async function ShelfLifePage({
   searchParams,
 }: {
@@ -19,7 +18,7 @@ export default async function ShelfLifePage({
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const data = await shelfLifeSettings(s.ctx);
-  const match = (n: string) => !q || fold(n).includes(fold(q));
+  const match = (n: string) => !q || sansAccent(n).includes(sansAccent(q));
   const recipes = data.recipes.filter((r) => match(r.name)),
     items = data.items.filter((i) => match(i.name));
   // En cuisine (lecture seule), les durées renseignées d'abord : elles se perdaient parmi des centaines de « Donnée manquante ».
