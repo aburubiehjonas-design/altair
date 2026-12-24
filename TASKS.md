@@ -1464,7 +1464,7 @@
 - [x] Réglages : tablettes d'un membre retiré, verrou des suppressions, lien refusé (C07-026 à C07-028, v0.1026)
 - [x] Réglages : archive complète fiable, fermeture du compte, dates du journal (C07-029 à C07-036, v0.1062)
 - [x] Réglages : signature de l'ancien gérant, tampon photographié, chemins des messages (C07-037 à C07-040, v0.1099)
-- [x] Réglages : une faute de frappe ne coupe plus la boîte d'envoi ni la caisse, noms des e-mails en français (C07-041 à C07-044, v0.1104)
+- [x] Réglages : une faute de frappe ne coupe plus la boîte d'envoi ni la caisse, noms des e-mails en français (C07-041 à C07-044, v0.1099)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés

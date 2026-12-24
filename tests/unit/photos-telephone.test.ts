@@ -4,13 +4,14 @@ import { isCameraPhoto, preparePhotos } from "@/lib/web/shrink-photo";
 
 /** Champ fichier et canevas réduits à ce que `preparePhotos` utilise (les tests unitaires n'ont pas de navigateur). */
 function navigateur(lisible: boolean) {
+  const gestes: string[] = [];
   vi.stubGlobal("createImageBitmap", async () => {
     if (!lisible) throw new Error("format inconnu");
     return { width: 4000, height: 3000, close() {} };
   });
   vi.stubGlobal("document", {
     createElement: () => ({
-      getContext: () => ({ drawImage() {} }),
+      getContext: () => ({ fillRect: () => gestes.push("fond"), drawImage: () => gestes.push("image") }),
       toBlob: (cb: (b: Blob) => void) => cb(new Blob(["propre"], { type: "image/jpeg" })),
     }),
   });
@@ -21,6 +22,7 @@ function navigateur(lisible: boolean) {
       items = { add: (f: File) => void this.files.push(f) };
     },
   );
+  return gestes;
 }
 const champ = (...files: File[]) => ({ files }) as unknown as HTMLInputElement & { files: File[] };
 
@@ -28,7 +30,7 @@ describe("photos prises au téléphone", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("remplace la photo d'origine (position GPS) et laisse les PDF et les logos", async () => {
-    navigateur(true);
+    const gestes = navigateur(true);
     const pdf = new File(["%PDF"], "facture.pdf", { type: "application/pdf" }),
       logo = new File(["png"], "logo.png", { type: "image/png" });
     const x = champ(new File(["GPS 48.85"], "IMG_1.HEIC", { type: "image/heic" }), pdf, logo);
@@ -37,6 +39,8 @@ describe("photos prises au téléphone", () => {
     expect(await x.files[0]!.text()).toBe("propre");
     expect(x.files[1]).toBe(pdf);
     expect(x.files[2]).toBe(logo);
+    // Fond blanc posé avant l'image : un tampon transparent ne devient pas noir en JPEG.
+    expect(gestes).toEqual(["fond", "image"]);
   });
 
   it("n'écrase pas une autre photo choisie pendant la réduction", async () => {
