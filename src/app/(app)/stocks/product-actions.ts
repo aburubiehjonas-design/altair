@@ -164,6 +164,9 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
           lots +
           (l.beyondStock
             ? ` Vérifiez la quantité : ${unitCount(l.beyondStock.quantity, l.beyondStock.unit)} pour ${unitCount(D.max(l.beyondStock.known, 0), l.beyondStock.unit)} en stock. En cas d'erreur, annulez la perte dans la liste.`
+            : "") +
+          (l.countedOn
+            ? ` Le stock affiché ne change pas : l'inventaire du ${l.countedOn.split("-").reverse().join("/")} compte déjà cette journée.`
             : ""),
       };
     } catch (e) {

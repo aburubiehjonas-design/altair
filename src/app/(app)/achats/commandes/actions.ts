@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import {
   SupplierControlError,
@@ -38,6 +38,7 @@ import {
   saveOrderDraft,
   type OrderLinesInput,
   type ReceptionInput,
+  receptionCountedOn,
 } from "@/lib/services/purchasing/orders";
 import { asForm } from "@/lib/web/action-args";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -178,6 +179,12 @@ export async function deleteDraftOrderAction(f: FormData): Promise<void> {
 }
 
 /** Réception : champs rq:<lineId>, rp:<lineId>, rn:<lineId>. */
+/** `&compte=<date>` si un inventaire validé couvre déjà le jour de la livraison : l'écran suivant dit que le stock ne bouge pas. */
+async function countedParam(ctx: AccessContext, orderId: string): Promise<string> {
+  const on = await receptionCountedOn(ctx, orderId).catch(logged("inventaire du jour de réception", null));
+  return on ? `&compte=${on}` : "";
+}
+
 export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
@@ -210,7 +217,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
       e instanceof OrderError && (await receptionAlreadySaved(s.ctx, id, input).catch(logged("réception", false)));
     if (!saved) return toError(e);
     revalidatePath("/", "layout");
-    redirect(`/achats/commandes/${id}?ok=recue`);
+    redirect(`/achats/commandes/${id}?ok=recue${await countedParam(s.ctx, id)}`);
   }
   // Écart avec la commande (manquant, prix du BL au-dessus de la mercuriale) : la demande d'avoir est créée toute seule
   // (v0.250) et s'ouvre pour être relue et envoyée d'un clic. Une erreur ici n'annule jamais la réception enregistrée.
@@ -250,11 +257,8 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
     return null;
   });
   revalidatePath("/", "layout");
-  redirect(
-    credit
-      ? `/achats/avoirs/${credit.id}?ok=auto${haccpFailed ? "&haccp=erreur" : ""}`
-      : `/achats/commandes/${id}?ok=recue${haccpFailed ? "&haccp=erreur" : ""}`,
-  );
+  const more = `${haccpFailed ? "&haccp=erreur" : ""}${await countedParam(s.ctx, id)}`;
+  redirect(credit ? `/achats/avoirs/${credit.id}?ok=auto${more}` : `/achats/commandes/${id}?ok=recue${more}`);
 }
 
 /** Commander à nouveau : nouveau brouillon prérempli depuis une commande précédente. */

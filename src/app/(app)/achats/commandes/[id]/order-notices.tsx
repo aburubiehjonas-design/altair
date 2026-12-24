@@ -1,3 +1,5 @@
+import { AlreadyCounted } from "@/components/purchasing/already-counted";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -11,7 +13,7 @@ import { day } from "./order-format";
 import type { OrderView } from "./view-data";
 
 /** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
-export function OrderNotices({ v }: { v: OrderView }) {
+export function OrderNotices({ v, countedOn }: { v: OrderView; countedOn?: string }) {
   const {
     s,
     id,
@@ -31,6 +33,7 @@ export function OrderNotices({ v }: { v: OrderView }) {
   } = v;
   return (
     <>
+      <AnswerOnTop answer={ok} />
       <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
       {status === "draft" && o.approvalRequestedAt && (
         <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
@@ -106,10 +109,11 @@ export function OrderNotices({ v }: { v: OrderView }) {
         <div className="mb-4">
           <Alert
             tone="success"
-            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés. Le stock est à jour.`}
+            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés.${countedOn ? "" : " Le stock est à jour."}`}
           />
         </div>
       )}
+      {ok === "recue" && status === "received" && <AlreadyCounted on={countedOn} />}
       {o.groupId && (
         <div className="mb-4">
           <Alert tone="info" title="Ce bon fait partie d'une commande groupée.">

@@ -263,6 +263,18 @@ export default async function ProductPage({
               </dd>
               <dt className="text-muted">+ Achats nets depuis</dt>
               <dd className="num text-right">{unitCount(r.purchased, item.unit)}</dd>
+              {r.transferredIn.gt(0) && (
+                <>
+                  <dt className="text-muted">+ Transferts reçus depuis</dt>
+                  <dd className="num text-right">{unitCount(r.transferredIn, item.unit)}</dd>
+                </>
+              )}
+              {r.transferredOut.gt(0) && (
+                <>
+                  <dt className="text-muted">− Transferts envoyés depuis</dt>
+                  <dd className="num text-right">{unitCount(r.transferredOut, item.unit)}</dd>
+                </>
+              )}
               <dt className="text-muted">− Pertes depuis</dt>
               <dd className="num text-right">{unitCount(r.lost, item.unit)}</dd>
               <dt className="font-semibold">= En stock</dt>

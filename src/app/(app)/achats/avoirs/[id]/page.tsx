@@ -31,6 +31,8 @@ import {
 } from "../credit-forms";
 import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
+import { AlreadyCounted } from "@/components/purchasing/already-counted";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import { todayParis } from "@/lib/web/scope";
 
@@ -42,12 +44,12 @@ export default async function CreditRequestPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; haccp?: string }>;
+  searchParams: Promise<{ ok?: string; haccp?: string; compte?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const central = isCentralPurchasing(s.user);
   const { id } = await params;
-  const { ok, haccp } = await searchParams;
+  const { ok, haccp, compte } = await searchParams;
   const loaded = await unlessOtherEstablishment(getCreditRequest(s.ctx, id));
   // Demande d'un autre établissement : page expliquée, plus d'erreur technique (ACH100-07).
   if (loaded === OTHER)
@@ -92,6 +94,8 @@ export default async function CreditRequestPage({
         }
       />
       {haccp === "erreur" && <HaccpReceptionAlert />}
+      <AnswerOnTop answer={ok} />
+      {ok === "auto" && <AlreadyCounted on={compte} />}
       {ok === "auto" && (
         <div className="mb-4">
           <Alert
