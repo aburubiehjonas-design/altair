@@ -79,15 +79,22 @@ function iso(d: string, m: string, y: string): string | null {
   const out = `${y}-${String(month).padStart(2, "0")}-${d.padStart(2, "0")}`;
   return /^\d{4}-\d{2}-\d{2}$/.test(out) && isCalendarDay(out) ? out : null;
 }
-/** Première date écrite juste après un mot qui l'annonce (40 caractères au plus entre les deux). */
+/**
+ * Première date écrite juste après un mot qui l'annonce (40 caractères au plus entre les deux). « Échéance : du … au … » : la
+ * seconde date, sinon le début du contrat passerait pour sa fin.
+ */
 function dateAfter(text: string, cue: string): string | null {
-  for (const m of text.matchAll(new RegExp(`(?:${cue})[^0-9]{0,40}${DATE}`, "g"))) {
-    const d = dateOf(m, 1);
-    if (d) return d;
+  for (const m of text.matchAll(new RegExp(`(?:${cue})[^0-9]{0,40}${DATE}(?: (?:inclus )?au ${DATE})?`, "g"))) {
+    const d = dateOf(m, 1),
+      end = m[6] ? dateOf(m, 6) : null;
+    if (d) return end && end > d ? end : d;
   }
   return null;
 }
-/** « Valable du 01/01/26 au 31/12/26 », « période de garantie : du … au … » : la fin de la période est l'échéance. */
+/**
+ * « Valable du 01/01/26 au 31/12/26 », « période de garantie : du … au … » : la fin de la période est l'échéance. Le début
+ * s'écrit parfois sans année : « valable du 1er janvier au 31 décembre 2027 ».
+ */
 const PERIOD = "valable|valide|validite|garantie|periode|couverture|effet";
 function endOfPeriod(text: string): string | null {
   for (const m of text.matchAll(new RegExp(`(?:${PERIOD})[^0-9]{0,40}\\bdu ${DATE} (?:inclus )?au ${DATE}`, "g"))) {
@@ -95,10 +102,18 @@ function endOfPeriod(text: string): string | null {
       to = dateOf(m, 6);
     if (from && to && from < to) return to;
   }
+  const short = new RegExp(
+    `(?:${PERIOD})[^0-9]{0,40}\\bdu \\d{1,2}(?:er)? (?:${MONTHS.join("|")}) (?:inclus )?au ${DATE}`,
+    "g",
+  );
+  for (const m of text.matchAll(short)) {
+    const to = dateOf(m, 1);
+    if (to) return to;
+  }
   return null;
 }
 const EXPIRY =
-  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)|expirant le|prend fin le|se termine le";
+  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
 const ISSUED =
   "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
 

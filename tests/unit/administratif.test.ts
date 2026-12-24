@@ -172,6 +172,11 @@ describe("lecture d'un document déposé", () => {
     expect(end("Attestation d'assurance. Période de validité : du 01/01/26 au 31/12/26.")).toBe("2026-12-31");
     expect(end("Garantie valable du 1er janvier 2026 au 31 décembre 2026")).toBe("2026-12-31");
     expect(end("Valable jusqu'au 31.03.27")).toBe("2027-03-31");
+    // C05-058 : le début de la période ne passe jamais pour sa fin.
+    expect(end("Date de validité : du 01/01/2026 au 31/12/2026")).toBe("2026-12-31");
+    expect(end("Échéance : du 1er janvier 2026 au 31 décembre 2026 inclus")).toBe("2026-12-31");
+    expect(end("Attestation valable du 1er janvier au 31 décembre 2027")).toBe("2027-12-31");
+    expect(end("Bail prenant effet le 1er juillet 2020 pour se terminer le 30 juin 2029")).toBe("2029-06-30");
     expect(end("Contrat qui prend fin le 30/06/2027")).toBe("2027-06-30");
     // Ni un numéro de téléphone, ni une période sans mot qui l'annonce, ni une période à l'envers.
     expect(end("Échéance : appelez le 01 12 26 45 67")).toBeNull();

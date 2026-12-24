@@ -2,6 +2,8 @@
  * Réponses d'IA.LTAIR sur une partie des achats ou du stock : un fournisseur (« et chez Metro ? »), une famille (« dépensé en
  * viande »), un produit (« il me reste du beurre ? »). Ce qui ne se retrouve pas est dit, sans donner le total à la place.
  */
+import { and, eq, isNull } from "drizzle-orm";
+import { db, schema } from "@/lib/db/pool";
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { suggestedPrice } from "@/lib/finance/recipe-graph";
 import { addDaysIso } from "@/lib/reports/period";
@@ -28,6 +30,7 @@ import { LOSS_REASONS, listLosses, stockLevels } from "@/lib/services/purchasing
 import {
   LIGNES_MAX,
   SITES_MAX,
+  avecNomsProches,
   blocChiffres,
   lienPeriode,
   lienSite,
@@ -46,6 +49,8 @@ export interface Filtre {
   /** Fournisseur écrit mais absent de la liste. */
   inconnu: string | null;
   mot: string | null;
+  /** Nom de fournisseur mal écrit, repris sur la liste. */
+  lus?: Demande["lus"];
 }
 /** Fournisseur et produit nommés dans la question ; `null` si elle porte sur tous les achats. */
 export async function filtreAchats(d: Demande): Promise<Filtre | null> {
@@ -53,11 +58,22 @@ export async function filtreAchats(d: Demande): Promise<Filtre | null> {
   const tous = await listSuppliers(d.ctx, { includeArchived: true });
   const noms = [...new Set(tous.map((s) => s.name))];
   // Un nom propre peut avoir été « corrigé » : il est aussi cherché tel qu'il a été écrit.
-  const fournisseurs = [...new Set([...fournisseursDemandes(d.ecrit, noms), ...fournisseursDemandes(d.texte, noms)])];
+  const trouver = (texte: string, ecrit: string) => [
+    ...new Set([...fournisseursDemandes(ecrit, noms), ...fournisseursDemandes(texte, noms)]),
+  ];
+  let fournisseurs = trouver(d.texte, d.ecrit);
+  let lus: Filtre["lus"];
+  const absent = fournisseurs.length ? null : chezQui(d.ecrit);
+  // « Chez la cremrie » : le seul fournisseur qui s'écrit presque ainsi.
+  const proche = absent ? avecNomsProches(d, absent, noms) : null;
+  if (proche) {
+    fournisseurs = trouver(proche.texte, proche.ecrit);
+    lus = proche.lus;
+  }
   // « Et Metro ? » : le nom du fournisseur n'est pas aussi un produit à chercher chez lui.
   const mot = lu && fournisseurs.some((n) => correspond(n, lu)) ? null : lu;
   const inconnu = fournisseurs.length ? null : chezQui(d.ecrit);
-  return mot || fournisseurs.length || inconnu ? { fournisseurs, inconnu, mot } : null;
+  return mot || fournisseurs.length || inconnu ? { fournisseurs, inconnu, mot, ...(lus ? { lus } : {}) } : null;
 }
 /** « Metro ou Metro Nanterre » : les noms retenus, écrits comme dans la liste des fournisseurs. */
 export const nomsDe = (f: Filtre) =>
@@ -112,6 +128,7 @@ export async function pertes(d: Demande): Promise<Bloc> {
 export async function factures(d: Demande): Promise<Bloc> {
   const filtre = await filtreAchats(d);
   if (filtre?.inconnu) return fournisseurInconnu("achats", d, filtre.inconnu);
+  if (filtre?.lus) d = { ...d, lus: filtre.lus };
   const demandes = new Set(filtre?.fournisseurs);
   // « La facture de la boucherie » : le mot peut être un métier, il est cherché dans les noms de fournisseurs.
   const nomme = demandes.size
@@ -734,6 +751,18 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
   });
 }
 
+/** Noms des produits achetés, pour reprendre un nom mal écrit. */
+export const nomsDuCatalogue = async (d: Demande): Promise<string[]> =>
+  (
+    await db
+      .select({ name: schema.purchaseItems.name })
+      .from(schema.purchaseItems)
+      .where(
+        and(eq(schema.purchaseItems.organizationId, d.ctx.organizationId), isNull(schema.purchaseItems.archivedAt)),
+      )
+      .limit(5000)
+  ).map((x) => x.name);
+
 const ETATS = { rupture: "En rupture", sous_minimum: "Sous le minimum" } as Partial<Record<string, string>>;
 
 /** « Il me reste du beurre ? » : la quantité de ce produit, ou l'aveu qu'il n'est pas suivi. `null` si aucun produit n'est nommé. */
@@ -755,6 +784,10 @@ export async function stockDuProduit(d: Demande): Promise<Bloc | null> {
     chiffres: [],
     sources: ["Stocks › inventaires validés, réceptions et pertes"],
   };
+  if (!tous.length) {
+    const proche = avecNomsProches(d, mot, await nomsDuCatalogue(d));
+    if (proche) return stockDuProduit(proche);
+  }
   const connus = tous.filter(({ r }) => r.levelQuantity !== null);
   const nomme = ({ s, r }: (typeof tous)[number]) => (lus.length > 1 ? `${s.name} : ${r.item.name}` : r.item.name);
   if (!connus.length)
