@@ -1,7 +1,7 @@
 "use server";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { requestMeta, refusPrenom, requirePage } from "@/lib/auth/session";
 import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import type { FormState } from "@/components/ui/action-form";
@@ -82,5 +82,8 @@ export async function signHygieneRulesAction(_p: FormState, f: FormData): Promis
   }
   revalidatePath("/haccp", "layout");
   // Retour direct à la liste : la personne suivante touche son nom (aucune étape de plus).
-  redirect(`/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(name)}`);
+  redirect(
+    `/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(name)}`,
+    RedirectType.replace,
+  );
 }
