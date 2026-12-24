@@ -27,6 +27,7 @@ import {
   maintenanceCostReport,
   pendingQuotes,
   readRepairFile,
+  releaseQuote,
 } from "@/lib/services/compliance/maintenance-repairs";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -454,5 +455,61 @@ describe("audit 360°, chantier 06, tour 3", () => {
       ["301", "302"].map((amountHt) => attachInvoice(chef, { ...bill, amountHt }, null, now)),
     );
     expect(other.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("un devis validé qui ne tient plus s'abandonne avec un motif ; les autres redeviennent à valider", async () => {
+    const issue = (await reportIssue(cook, { equipmentId: hood, title: "Filtre cassé", severity: "genant" }, null)).id;
+    const gerant = await member(A.org.id, "second-chef", "chef");
+    const one = (await addQuote(chef, { issueId: issue, repairer: "Air Pro", amountHt: "300" }, null, now)).id;
+    const two = (await addQuote(gerant, { issueId: issue, repairer: "Vent Sud", amountHt: "280" }, null, now)).id;
+    const three = (await addQuote(chef, { issueId: issue, repairer: "Trop Cher", amountHt: "900" }, null, now)).id;
+    const status = async () =>
+      Object.fromEntries(
+        (await db.select().from(schema.maintenanceQuotes).where(eq(schema.maintenanceQuotes.issueId, issue))).map(
+          (q) => [q.id, q.status],
+        ),
+      );
+    const journal = async (entityId: string) =>
+      (
+        await db
+          .select({ action: schema.auditLog.action })
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.entityId, entityId))
+          .orderBy(schema.auditLog.createdAt)
+      ).map((r) => r.action);
+    // La prise en charge par un devis est au journal, une seule fois.
+    expect((await journal(issue)).filter((a) => a === "maintenance_issue.status")).toHaveLength(1);
+
+    await decideQuote(A.ctx, { id: three, decision: "refuse", note: "trop cher" }, now);
+    await expect(releaseQuote(A.ctx, { id: one, reason: "erreur" }, now)).rejects.toThrow(/plus validé/);
+    await decideQuote(A.ctx, { id: one, decision: "valide" }, now);
+    // L'auteur du devis écarté est prévenu, et le journal garde ce refus.
+    const [told] = await bell(gerant.userId, "devis_decide");
+    expect([told!.title, told!.body]).toEqual(["Devis refusé : Hotte", "Vent Sud · Autre devis retenu"]);
+    expect(await journal(two)).toEqual(["maintenance_quote.create", "maintenance_quote.reject"]);
+    // Une page restée ouverte n'ajoute pas un devis que personne ne pourrait plus valider.
+    await expect(addQuote(chef, { issueId: issue, repairer: "Tard Venu", amountHt: "200" }, null, now)).rejects.toThrow(
+      /déjà validé/,
+    );
+
+    await expect(releaseQuote(chef, { id: one, reason: "ne vient plus" }, now)).rejects.toThrow(PermissionDeniedError);
+    await expect(releaseQuote(B.ctx, { id: one, reason: "ne vient plus" }, now)).rejects.toThrow(/introuvable/);
+    await expect(releaseQuote(A.ctx, { id: one, reason: " " }, now)).rejects.toThrow(/pourquoi/);
+    expect(await releaseQuote(A.ctx, { id: one, reason: "Le réparateur ne vient plus" }, now)).toEqual({ reopened: 1 });
+    // Le devis refusé pour son prix reste refusé.
+    expect(await status()).toEqual({ [one]: "refuse", [two]: "a_valider", [three]: "refuse" });
+    expect((await bell(chef.userId, "devis_decide")).some((n) => n.title === "Devis abandonné : Hotte")).toBe(true);
+    await decideQuote(A.ctx, { id: two, decision: "valide" }, now);
+    expect((await issueRepairs(A.ctx, issue)).validated!.repairer).toBe("Vent Sud");
+
+    // Facture rattachée : c'est elle qu'il faut détacher d'abord.
+    const bill = await attachInvoice(chef, { issueId: issue, amountHt: "280" }, null, now);
+    await expect(releaseQuote(A.ctx, { id: two, reason: "erreur" }, now)).rejects.toThrow(/détachez-la/);
+    await detachInvoice(chef, bill.id, "mauvaise pièce");
+    // Réparée sans facture à attendre : la panne se clôture, aucun ancien devis ne revient.
+    await setIssueStatus(A.ctx, { id: issue, status: "resolu", resolution: "Sous garantie" });
+    expect((await issueRepairs(A.ctx, issue)).waitingInvoice).toBe(true);
+    expect(await releaseQuote(A.ctx, { id: two, reason: "Pris sous garantie" }, now)).toEqual({ reopened: 0 });
+    expect(await issueRepairs(A.ctx, issue)).toMatchObject({ closed: true, waitingInvoice: false });
   });
 });

@@ -21,6 +21,7 @@ import {
   IssueStatusForm,
   PickPennylaneInvoice,
   QuoteForm,
+  ReleaseQuoteForm,
 } from "../../forms";
 import { InterventionList } from "../../intervention-list";
 
@@ -254,6 +255,9 @@ export default async function IssuePage({
                         <DecideQuoteForm id={q.id} />
                       </div>
                     )}
+                    {q.status === "valide" && canApprove && !active && (
+                      <ReleaseQuoteForm id={q.id} repaired={issue.status === "resolu"} />
+                    )}
                     {q.status === "a_valider" && !canApprove && issue.status !== "resolu" && (
                       <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
                     )}
@@ -371,7 +375,7 @@ export default async function IssuePage({
                   .filter((i) => i.cancelledAt)
                   .map((i) => (
                     <li key={i.id} className="line-through decoration-muted/60">
-                      {i.repairer ?? "?"} · {amounts(i.amountHt, i.amountTtc)} — détachée : {i.cancelReason}
+                      {i.repairer ?? "?"} · {amounts(i.amountHt, i.amountTtc)} · détachée : {i.cancelReason}
                     </li>
                   ))}
               </ul>

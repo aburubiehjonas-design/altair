@@ -11,7 +11,13 @@ import {
   reportIssue,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/compliance/maintenance-repairs";
+import {
+  addQuote,
+  attachInvoice,
+  decideQuote,
+  detachInvoice,
+  releaseQuote,
+} from "@/lib/services/compliance/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -150,6 +156,15 @@ export async function decideQuoteAction(_p: FormState, f: FormData): Promise<For
     return decision === "valide"
       ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane."
       : "Devis refusé.";
+  });
+}
+export async function releaseQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.approve", async (ctx) => {
+    const { reopened } = await releaseQuote(ctx, { id: str(f, "id"), reason: str(f, "reason") });
+    return reopened
+      ? `Devis abandonné. ${reopened > 1 ? `Les ${reopened} autres devis sont` : "L'autre devis est"} de nouveau à valider.`
+      : "Devis abandonné.";
   });
 }
 export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
