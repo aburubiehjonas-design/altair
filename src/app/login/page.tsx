@@ -27,9 +27,10 @@ export default async function LoginPage({
     suite?: string;
     acces?: string;
     compte?: string;
+    quitte?: string;
   }>;
 }) {
-  const { expire, nouveau, confirme, acces, compte, suite: rawSuite } = await searchParams;
+  const { expire, nouveau, confirme, acces, compte, quitte, suite: rawSuite } = await searchParams;
   // Page à rouvrir après la connexion (icône d'un module sur l'écran d'accueil) : chemin interne vérifié seulement.
   const suite = safeReturnPath(rawSuite);
   const existing = await currentSession();
@@ -94,8 +95,8 @@ export default async function LoginPage({
       {acces && <AuthNotice tone="success">Votre accès est prêt. Connectez-vous.</AuthNotice>}
       {compte === "supprime" && <AuthNotice tone="success">Votre compte est supprimé.</AuthNotice>}
       {nouveau && <AuthNotice tone="success">Mot de passe enregistré.</AuthNotice>}
-      <ClearOfflineCopy />
-      {suite && <KeptInputNotice />}
+      <ClearOfflineCopy retour={!!suite && !quitte} />
+      {suite && !quitte && <KeptInputNotice />}
       <LoginForm suite={suite} />
       {/* POINTEUSE, COMMANDE et HACCP (v0.343) : appareil partagé du restaurant, appairé sans compte personnel. La connexion
           par compte reste la première proposée. PLANNING et MARKETING : compte seulement. */}
