@@ -302,7 +302,7 @@ describe("fiches de poste", () => {
     const f = { establishmentId: est, title: "Sommelier", team: "Salle", positions: ["Sommelier"] };
     await expect(
       importJobSheet(A.ctx, f, { fileName: "x.pdf", bytes: new TextEncoder().encode("bonjour") }),
-    ).rejects.toThrow(/PDF lisible/);
+    ).rejects.toThrow(/abîmé ou protégé/);
     const { id } = await importJobSheet(A.ctx, f, { fileName: "fiche/sommelier.pdf", bytes: realPdf });
     expect(Buffer.from((await jobSheetPdf(A.ctx, id)).bytes).equals(Buffer.from(realPdf))).toBe(true);
     expect((await listJobSheets(A.ctx, est)).without).toEqual([]);

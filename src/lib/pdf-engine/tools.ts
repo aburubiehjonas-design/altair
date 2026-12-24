@@ -51,6 +51,7 @@ import { checkFinancialText, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfArgFile, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
+import { withFoundTable } from "./xref-rescue";
 import {
   PDF_MIME,
   assertLang,
@@ -90,7 +91,15 @@ import {
 } from "./limits";
 import { changedShare, hasInk, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
-import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
+import {
+  isOwnerPassword,
+  passwordRoles,
+  prepareFile,
+  preparePdf,
+  requirePdfPermission,
+  type InputFile,
+  type PreparedPdf,
+} from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, pairPages, type DiffLine } from "./diff";
@@ -890,20 +899,69 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   };
 }
 
+/** Au-delà, l'image et son masque restent deux fichiers : les réunir demanderait trop de mémoire. */
+const ALPHA_MAX_PIXELS = 12_000_000;
+
+/** Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG. */
+async function withTransparency(dir: string, pdf: string, files: string[]): Promise<string[]> {
+  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  const rows = list.stdout
+    .toString("utf8")
+    .split("\n")
+    .slice(2)
+    .map((l) => l.trim().split(/\s+/));
+  if (rows.filter((r) => r.length > 5).length !== files.length) return files;
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const out: string[] = [];
+  for (const [i, file] of files.entries()) {
+    const [mask, type] = [files[i + 1], rows[i + 1]?.[2]];
+    if (rows[i]![2] === "smask" && out.at(-1)?.endsWith("-detoure.png")) continue;
+    const pixels = Number(rows[i]![3]) * Number(rows[i]![4]);
+    if (rows[i]![2] !== "image" || type !== "smask" || !mask || pixels > ALPHA_MAX_PIXELS) {
+      out.push(file);
+      continue;
+    }
+    const [color, alpha] = await Promise.all([file, mask].map(async (f) => loadImageSafe(await readFile(f)))).catch(
+      () => [],
+    );
+    if (!color || !alpha) {
+      out.push(file);
+      continue;
+    }
+    const { width, height } = color;
+    const draw = (img: typeof color) => {
+      const ctx = createCanvas(width, height).getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+      return ctx;
+    };
+    const base = draw(color);
+    const pixelsOf = base.getImageData(0, 0, width, height);
+    const see = draw(alpha).getImageData(0, 0, width, height).data;
+    for (let k = 0; k < see.length; k += 4) pixelsOf.data[k + 3] = see[k]!;
+    base.putImageData(pixelsOf, 0, 0);
+    const path = file.replace(/\.\w+$/, "-detoure.png");
+    await writeFile(path, await base.canvas.encode("png"));
+    out.push(path);
+  }
+  return out;
+}
+
 async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
-  await runEngine("pdfimages", ["-q", "-all", p.path, join(dir, "img")], { cwd: dir });
-  const files = await listFiles(dir, "img-");
-  if (!files.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
+  // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte.
+  await runEngine("pdfimages", ["-q", "-png", "-j", "-jp2", p.path, join(dir, "img")], { cwd: dir });
+  const all = await listFiles(dir, "img-");
+  if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
+  const files = await withTransparency(dir, p.path, all);
   const data = files.map((f) => ({
     name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
     read: () => readFile(f),
   }));
   return {
     outputs: [await zipOut(dir, data, `${stem(p.name)}-images.zip`)],
-    notes: [`${pluriel(files.length, "image extraite")} dans leur format d'origine (pas de recompression).`],
+    notes: [`${pluriel(files.length, "image extraite")} sans perte de qualité.`],
     engines: ["Poppler"],
   };
 }
@@ -920,12 +978,19 @@ async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<
   const files: { name: string; read: () => Promise<Uint8Array> }[] = [];
   for (const k of keys.slice(0, 200)) {
     const r = await runEngine("qpdf", [p.path, await qpdfArgFile(dir, [`--show-attachment=${k}`])], { cwd: dir });
-    if (r.code === 0) files.push({ name: att[k]!.preferredname ?? k, read: () => Promise.resolve(r.stdout) });
+    if (r.code === 0 || r.code === 3)
+      files.push({ name: att[k]!.preferredname ?? k, read: () => Promise.resolve(r.stdout) });
   }
+  if (!files.length) throw new PdfEngineError("Les pièces jointes de ce PDF sont abîmées : aucune n'a pu être lue.");
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
       `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
+      ...(files.length < keys.length
+        ? [
+            `${pluriel(keys.length - files.length, "pièce jointe")} de ce PDF ${keys.length - files.length > 1 ? "manquent" : "manque"} dans l'archive (abîmée, ou au-delà de 200).`,
+          ]
+        : []),
     ],
     engines: ["qpdf"],
   };
@@ -1065,7 +1130,7 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     {
       label: "Texte extrait",
       status: text.replace(/\s/g, "").length ? "ok" : "echec",
-      detail: `${text.length} caractères`,
+      detail: pluriel(text.replace(/\s/g, "").length, "caractère"),
     },
   ];
   if (empty)
@@ -1304,7 +1369,9 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
         ? "Calculs cohérents sur ce qui a été lu."
         : report.verdict === "incoherent"
           ? "Au moins un calcul ne tombe pas juste : vérifiez avant de payer ou de saisir."
-          : "Des passages demandent une vérification humaine.",
+          : report.lines.length || report.totals.ht || report.totals.tva || report.totals.ttc
+            ? "Des passages demandent une vérification humaine."
+            : "Aucune ligne ni aucun total de facture n'a été reconnu dans ce document : rien n'a pu être vérifié.",
       "Aucun montant n'est corrigé automatiquement : la valeur lue reste celle affichée.",
     ],
     data: {
@@ -1358,6 +1425,10 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   strongEnough(user, "Mot de passe d'ouverture");
   const owner = o.proprietaire || randomBytes(24).toString("base64url");
   if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
+  if (owner === user)
+    throw new PdfEngineError(
+      "Choisissez deux mots de passe différents : avec le même, toute personne qui ouvre le document pourrait lever ses restrictions.",
+    );
   const out = join(dir, "protege.pdf");
   await encryptTo(dir, p.path, out, user, owner, o);
   return {
@@ -1409,13 +1480,16 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
     });
   const user = o.ouverture ?? "";
   strongEnough(user, "Nouveau mot de passe");
+  if (user === f.password) throw new PdfEngineError("Choisissez un nouveau mot de passe différent de l'actuel.");
+  // Document à un seul mot de passe : gardé comme propriétaire, l'ancien continuerait à ouvrir le document.
+  const single = (await passwordRoles(dir, p.originalPath, f.password)).opens;
   const out = join(dir, "nouveau.pdf");
   const perms = {
     impression: p.info.permissions.print ? "1" : "0",
     copie: p.info.permissions.copy ? "1" : "0",
     modification: p.info.permissions.modify ? "1" : "0",
   };
-  await encryptTo(dir, p.path, out, user, f.password, perms);
+  await encryptTo(dir, p.path, out, user, single ? user : f.password, perms);
   return {
     outputs: [
       await pdfOut(dir, out, `${stem(p.name)}-nouveau-mot-de-passe.pdf`, p, {
@@ -1424,7 +1498,11 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
         mustBeEncrypted: true,
       }),
     ],
-    notes: ["Mêmes droits qu'avant ; le mot de passe propriétaire ne change pas."],
+    notes: [
+      single
+        ? "L'ancien mot de passe n'ouvre plus cette copie. Le document d'origine, lui, s'ouvre toujours avec l'ancien."
+        : "Mêmes droits qu'avant ; le mot de passe propriétaire ne change pas et ouvre toujours le document.",
+    ],
     engines: ["qpdf"],
   };
 }
@@ -1594,21 +1672,62 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
 
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
 
+/** Aucune encre sur aucune page (au-delà de 50 pages, le document est tenu pour retrouvé). */
+async function onlyBlank(dir: string, path: string, pages: number): Promise<boolean> {
+  if (pages > 50) return false;
+  const ink = await pageInk(
+    dir,
+    path,
+    Array.from({ length: pages }, (_, i) => i + 1),
+  );
+  return ink.every((v) => v === 0);
+}
+
+async function staysProtected(dir: string, file: { path: string; size: number }, password?: string | null) {
+  if (!(await readFile(file.path)).includes("/Encrypt")) return false;
+  const info = await inspectPdf(dir, file.path, { password, size: file.size }).catch(() => null);
+  if (info && !info.locked && Object.values(info.permissions).every(Boolean)) return false;
+  return !(await isOwnerPassword(dir, file.path, password));
+}
+
+/** Nombre de pages lu par qpdf, null si le fichier ne s'ouvre pas. */
+async function pagesOf(dir: string, path: string, pw: string[]): Promise<number | null> {
+  const r = await runEngine("qpdf", [...pw, "--show-npages", path], { cwd: dir });
+  return Number(r.stdout.toString("utf8").trim()) || null;
+}
+
+/** Copie que qpdf sait ouvrir grâce à sa table des objets retrouvée ; à défaut, le fichier reçu. */
+async function openable(dir: string, file: { path: string; size: number }, pw: string[]) {
+  const best = { path: file.path, size: file.size, pages: await pagesOf(dir, file.path, pw) };
+  if (best.pages) return best;
+  for (const [i, copy] of withFoundTable(await readFile(file.path)).entries()) {
+    const path = join(dir, `table-${i}.pdf`);
+    await writeFile(path, copy);
+    const pages = await pagesOf(dir, path, pw);
+    if (pages && pages > (best.pages ?? 0)) Object.assign(best, { path, size: copy.length, pages });
+  }
+  return best;
+}
+
 async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf")
     throw new PdfEngineError("Ce fichier ne commence pas comme un PDF : il ne peut pas être réparé.");
   const pw = await passwordArgs(dir, inputs[0]!.password);
-  const declared =
-    Number(
-      (await runEngine("qpdf", [...pw, "--show-npages", file.path], { cwd: dir })).stdout.toString("utf8").trim(),
-    ) || null;
+  const source = await openable(dir, file, pw);
+  const declared = source.pages;
   const attempts: { engine: string; path: string }[] = [];
+  // Un PDF aux droits limités reste protégé une fois réparé : le reconstruire ne doit pas lever ses restrictions.
+  const keep = await staysProtected(dir, source, inputs[0]!.password);
   const q = join(dir, "repare-qpdf.pdf");
-  const r1 = await runEngine("qpdf", [...pw, "--decrypt", "--object-streams=generate", file.path, q], { cwd: dir });
+  const r1 = await runEngine(
+    "qpdf",
+    [...pw, ...(keep ? [] : ["--decrypt"]), "--object-streams=generate", source.path, q],
+    { cwd: dir },
+  );
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
   const g = join(dir, "repare-gs.pdf");
-  if (!inputs[0]!.password) {
+  if (!inputs[0]!.password && !keep) {
     const r2 = await runEngine(
       "gs",
       ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", `-sOutputFile=${g}`, file.path],
@@ -1618,9 +1737,8 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   }
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
   for (const a of attempts) {
-    const checks = await checkPdf(dir, a.path, { pages: null });
-    const pages =
-      Number((await runEngine("qpdf", ["--show-npages", a.path], { cwd: dir })).stdout.toString("utf8").trim()) || 0;
+    const checks = await checkPdf(dir, a.path, { pages: null, openPassword: keep ? inputs[0]!.password : null });
+    const pages = (await pagesOf(dir, a.path, keep ? pw : [])) ?? 0;
     const v = qcVerdict(checks);
     const score = (v === "ok" ? 2 : v === "attention" ? 1 : 0) * 100000 + pages;
     const bestScore = best
@@ -1631,6 +1749,11 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   if (!best || qcVerdict(best.checks) === "echec")
     throw new PdfEngineError(
       "Réparation impossible : ni qpdf ni Ghostscript n'ont pu reconstruire un PDF lisible. Les données sont probablement perdues.",
+    );
+  // Ghostscript rend une page blanche même d'octets pris au hasard : ce n'est pas un document retrouvé.
+  if (!declared && (await onlyBlank(dir, best.path, best.pages)))
+    throw new PdfEngineError(
+      "Réparation impossible : aucun contenu n'a pu être retrouvé dans ce fichier. Il est vide ou n'a pas été reçu en entier ; demandez-le à nouveau.",
     );
   const partial = declared != null && best.pages < declared;
   best.checks.push({
@@ -1647,6 +1770,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       partial
         ? `Récupération PARTIELLE : ${pluriel(declared! - best.pages, "page perdue")}.`
         : `Reconstruit par ${best.engine}, structure vérifiée, pages affichées.`,
+      ...(keep ? ["Ses restrictions (impression, copie, modification) sont conservées."] : []),
     ],
     engines: attempts.map((a) => a.engine),
   };

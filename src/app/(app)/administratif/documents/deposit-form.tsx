@@ -67,11 +67,13 @@ export function DepositForm({
       if (mine !== turn.current) return;
       setWarn(
         refused ??
-          (!g?.duplicate
-            ? null
-            : "hidden" in g.duplicate
-              ? "Ce fichier est déjà dans ALTAIR, dans un document que votre accès ne montre pas."
-              : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
+          (g?.locked
+            ? "Ce PDF demande un mot de passe : un contrôleur ne pourra pas l'ouvrir. Déposez plutôt une copie sans mot de passe."
+            : !g?.duplicate
+              ? null
+              : "hidden" in g.duplicate
+                ? "Ce fichier est déjà dans ALTAIR, dans un document que votre accès ne montre pas."
+                : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
       );
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
       if (known && (!wanted || !first)) setPiece(known);
