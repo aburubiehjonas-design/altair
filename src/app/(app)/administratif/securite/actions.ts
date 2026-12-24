@@ -32,7 +32,7 @@ async function run(f: FormData, message: string, write: (ctx: Ctx) => Promise<un
       if (e instanceof DomainError || e instanceof PermissionDeniedError)
         return { status: "error", message: e.message };
       console.error("[registre de sécurité]", e);
-      return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+      return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
     }
     revalidatePath("/administratif", "layout");
     return { status: "success", message };

@@ -674,7 +674,15 @@ export function computeSalesMetrics(input: {
       const reason = none ? noSales : [SALES_UNAVAILABLE[idx]!.reason];
       return {
         lines: 0,
-        ttc: fig(`${key}_ttc`, `${label} TTC`, null, "EUR", "none", `Σ ${col} des lignes`, reason),
+        ttc: fig(
+          `${key}_ttc`,
+          `${label} TTC`,
+          null,
+          "EUR",
+          "none",
+          `Somme de la colonne « ${col} » des lignes`,
+          reason,
+        ),
         ht: fig(
           `${key}_ht`,
           `${label} HT`,
@@ -695,13 +703,21 @@ export function computeSalesMetrics(input: {
       `Information de gestion déclarée par la caisse : ${label.toLowerCase()} : montant déjà déduit de l'encaissement, jamais retiré une seconde fois du chiffre d'affaires.`,
       ...(partial
         ? [
-            `${pluriel(s.length - withV.length, "ligne")} (format v1 ou colonne absente) sans ${col} : total sous-estimé.`,
+            `${pluriel(s.length - withV.length, "ligne")} sans la colonne « ${col} » dans le fichier importé : total sous-estimé.`,
           ]
         : []),
     ];
     return {
       lines: withV.length,
-      ttc: fig(`${key}_ttc`, `${label} TTC`, sumTtc.toFixed(), "EUR", rel, `Σ ${col} des lignes qui le renseignent`, w),
+      ttc: fig(
+        `${key}_ttc`,
+        `${label} TTC`,
+        sumTtc.toFixed(),
+        "EUR",
+        rel,
+        `Somme de la colonne « ${col} » des lignes qui la renseignent`,
+        w,
+      ),
       ht: fig(
         `${key}_ht`,
         `${label} HT`,

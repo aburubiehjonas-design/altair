@@ -164,11 +164,11 @@ describe("réponse de Google coupée ou illisible", () => {
     (text: () => Promise<string>): GoogleFetcher =>
     async () => ({ status: 200, headers: { get: () => null }, text });
 
-  it("coupure pendant la lecture de la fiche : « Google injoignable », pas une erreur technique", async () => {
+  it("coupure pendant la lecture de la fiche : « Google ne répond pas », pas une erreur technique", async () => {
     const cut = answer(async () => {
       throw new Error("socket hang up");
     });
-    await expect(readFiche("t", "accounts/1/locations/2", cut)).rejects.toThrow(/injoignable/);
+    await expect(readFiche("t", "accounts/1/locations/2", cut)).rejects.toThrow(/Google ne répond pas/);
   });
 
   it("acceptée mais illisible : effet inconnu, à revérifier", async () => {

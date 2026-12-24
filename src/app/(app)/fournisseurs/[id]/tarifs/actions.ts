@@ -100,7 +100,7 @@ const fail = (e: unknown, scope: string): string => {
     return e.message;
   if (e instanceof PlatformAccessError) return "Réservé à l'administration ALTAIR.";
   console.error(`[${scope}]`, e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 };
 
 export async function previewPriceListAction(_p: PriceImportState, f: FormData): Promise<PriceImportState> {
@@ -116,7 +116,8 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   const mime = scanMime(file);
   // Une photo est réduite dans le navigateur avant l'envoi (2 000 px) : 5 Mo suffisent.
   if (file.size > MAX_PRICE_LIST_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum)." };
-  if (!isCalendarDay(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
+  if (!isCalendarDay(effectiveDate))
+    return { status: "error", message: "Date d'application incomplète : choisissez le jour, le mois et l'année." };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const text = mime ? await ocrDocument(bytes, mime) : null;

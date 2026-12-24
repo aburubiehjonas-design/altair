@@ -49,7 +49,7 @@ export function mapBookingLink(o: Record<string, unknown>): BookingLink | null {
 function explain(e: unknown): never {
   if (e instanceof GoogleError && e.code === "no_access" && e.detail === "quota")
     throw new GoogleError(
-      "Google refuse l'accès aux liens de la fiche : activez « My Business Place Actions API » dans le projet Google Cloud d'ALTAIR, puis réessayez.",
+      "Google refuse l'accès aux liens de la fiche : cela ne vient pas de votre compte. Prévenez ALTAIR depuis l'aide (code : Place Actions API).",
       403,
       false,
       "no_access",

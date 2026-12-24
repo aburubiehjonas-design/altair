@@ -99,7 +99,8 @@ function parisOffsetMinutes(at: Date): number {
 
 /** Instant correspondant à « jour à HH:MM, heure de Paris » (heure d'été comprise). */
 export function parisInstant(day: string, hhmm: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isHHMM(hhmm)) throw new Error("Date ou heure invalide");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isHHMM(hhmm))
+    throw new Error("Date ou heure incomplète : choisissez le jour et l'heure.");
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
   const [h, mi] = hhmm.split(":").map(Number) as [number, number];
   const naive = Date.UTC(y, m - 1, d, h, mi);

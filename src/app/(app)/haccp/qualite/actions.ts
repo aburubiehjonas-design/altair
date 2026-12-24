@@ -25,7 +25,7 @@ async function run(
     if (e instanceof QualityError || e instanceof HaccpError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[qualite]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/haccp/qualite");
   return { status: "success", message };

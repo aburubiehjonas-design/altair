@@ -3,6 +3,7 @@
  * Chaque chiffre vient d'une donnée lue ; absent = « Donnée manquante », jamais 0 inventé. Rien n'est une promesse de
  * classement Google : les vues sont celles que Google annonce pour la fiche.
  */
+import { deMois } from "@/lib/home/dates";
 import { monthLabel } from "@/lib/reputation/trend";
 import { sourceLabel } from "@/lib/reservations/rules";
 import { linkPlacementLabel } from "@/lib/reservations/channels";
@@ -165,8 +166,8 @@ export function reportMailText(
     .map((s) => `${s.title}\n${s.lines.map((l) => `- ${l}`).join("\n")}`)
     .join("\n\n");
   return {
-    subject: `Marketing de ${monthTitle(r.month)} · ${r.establishment}`,
-    text: `Bonjour,\n\nVoici le résumé marketing de ${monthTitle(r.month)} pour ${r.establishment}.\n\n${body}\n\n${
+    subject: `Marketing ${deMois(monthTitle(r.month))} · ${r.establishment}`,
+    text: `Bonjour,\n\nVoici le résumé marketing ${deMois(monthTitle(r.month))} pour ${r.establishment}.\n\n${body}\n\n${
       link ? `Le détail : ${link}\n\n` : ""
     }Pour ne plus recevoir ce résumé : Marketing › Aujourd'hui › Rapport du mois.\n\n${sender}\n— Envoyé avec ALTAIR.`,
   };

@@ -52,7 +52,11 @@ function toError(e: unknown, scope: string): ActionState {
   if (e instanceof PurchaseError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message, fieldErrors: {} };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+    fieldErrors: {},
+  };
 }
 
 const SUPPLIER_FIELDS = [
@@ -184,7 +188,7 @@ const formError = (e: unknown, scope: string): FormState => {
     return { status: "error", message: "Vous n'avez pas le droit de modifier ce réglage." };
   if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 };
 
 /** Seuils d'achat de l'organisation (establishmentId vide) ou d'un établissement. Champs vides = hériter. */

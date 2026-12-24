@@ -33,7 +33,8 @@ type Meta = { ip?: string | null; userAgent?: string | null };
 
 /** Bornes d'une période : la semaine du lundi de `anyDate`, ou le mois de `anyDate`. */
 export function periodBounds(period: SignPeriod, anyDate: string): { start: string; end: string } {
-  if (!isCalendarDay(anyDate)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(anyDate))
+    throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   if (period === "semaine") {
     const start = mondayOf(anyDate);
     return { start, end: addDays(start, 6) };
@@ -976,7 +977,8 @@ export async function setSignatureAuto(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const mode: SignatureAuto = modeIn === "" || modeIn === "aucun" ? null : asPeriod(modeIn);
-  if (!isCalendarDay(today)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(today))
+    throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   const before = await signatureAutoSetting(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx

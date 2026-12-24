@@ -120,7 +120,7 @@ export const AWAITING_API =
 const hhmm = z
   .string()
   .trim()
-  .refine(isHHMM, "Heure invalide (HH:MM).")
+  .refine(isHHMM, "Heure incomplète : écrivez-la comme 14:30.")
   // Hors de cette plage, l'actualité du jour attendrait le lendemain et expirerait sans jamais partir.
   .refine(
     (v) => !isHHMM(v) || (Number(v.slice(0, 2)) >= PUBLISH_HOURS.from && Number(v.slice(0, 2)) < PUBLISH_HOURS.to),

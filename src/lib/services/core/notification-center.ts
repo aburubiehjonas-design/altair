@@ -353,7 +353,7 @@ export async function dispatchNotification(
             ? null
             : z.string().email().safeParse(p.email.trim()).success
               ? "Limite d'envoi d'e-mails atteinte."
-              : "Adresse e-mail invalide.",
+              : "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
         });
         if (id) res.email++;
       }

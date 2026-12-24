@@ -389,11 +389,14 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
       orgs: number;
     }>(
       tx,
+      // Connecteur débranché exprès, client supprimé ou suspendu : ni un client branché ni une erreur (C14-056).
       sql`
-      SELECT provider, count(*)::int AS total, count(*) FILTER (WHERE status = 'connected')::int AS connected,
-        count(*) FILTER (WHERE status = 'error' OR last_error IS NOT NULL)::int AS errors, max(last_sync_at) AS "lastSync",
-        count(DISTINCT organization_id)::int AS orgs
-      FROM integration_connections GROUP BY provider ORDER BY provider`,
+      SELECT c.provider, count(*)::int AS total, count(*) FILTER (WHERE c.status = 'connected')::int AS connected,
+        count(*) FILTER (WHERE c.status = 'error' OR c.last_error IS NOT NULL)::int AS errors, max(c.last_sync_at) AS "lastSync",
+        count(DISTINCT c.organization_id)::int AS orgs
+      FROM integration_connections c JOIN organizations o ON o.id = c.organization_id
+      WHERE c.status NOT IN ('disabled', 'not_configured') AND o.deleted_at IS NULL AND o.suspended_at IS NULL
+      GROUP BY c.provider ORDER BY c.provider`,
     );
     const runs = await rows<{ provider: string; outcome: string; finishedAt: Date }>(
       tx,

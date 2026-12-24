@@ -33,7 +33,7 @@ export async function createGroupCampaignAction(_p: FormState, f: FormData): Pro
       if (e instanceof CampaignError || e instanceof PermissionDeniedError)
         return { status: "error", message: e.message };
       console.error("[campagne groupe]", e);
-      return { status: "error", message: "Erreur technique : rien n'a été créé." };
+      return { status: "error", message: "Erreur technique : rien n'a été créé. Réessayez dans un instant." };
     }
   });
 }

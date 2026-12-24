@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 import { myEmployee } from "@/lib/services/team/employee-space";
-import { requestAdvanceAction } from "../actions";
+import { cancelMyAdvanceAction, requestAdvanceAction } from "../actions";
 
 export const metadata = { title: "Acompte" };
 
@@ -57,6 +57,7 @@ export default async function MyAdvance() {
           action={requestAdvanceAction}
           submit="Envoyer la demande"
           uneFois
+          reset
           className="space-y-3"
           buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
         >
@@ -92,15 +93,31 @@ export default async function MyAdvance() {
         {list.length ? (
           <ul className="divide-y divide-border">
             {list.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <span className="font-semibold">{fmtAmount(a.amount)}</span> · {monthLabel(a.monthFrom)}
                   {a.decisionNote && <span className="block text-xs text-muted">{a.decisionNote}</span>}
                 </span>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[a.status]?.cls ?? ""}`}>
-                  {a.status === "accepte" && a.paidOn
-                    ? `Versé le ${a.paidOn.slice(8, 10)}/${a.paidOn.slice(5, 7)}`
-                    : (STATUS[a.status]?.label ?? a.status)}
+                <span className="flex items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[a.status]?.cls ?? ""}`}>
+                    {a.status === "accepte" && a.paidOn
+                      ? `Versé le ${a.paidOn.slice(8, 10)}/${a.paidOn.slice(5, 7)}`
+                      : (STATUS[a.status]?.label ?? a.status)}
+                  </span>
+                  {a.status === "demande" && a.requestedByEmployee && (
+                    <ActionForm
+                      action={cancelMyAdvanceAction}
+                      hidden={{ id: a.id }}
+                      submit="Annuler"
+                      confirm={{
+                        title: "Retirer cette demande ?",
+                        message: "Votre responsable ne la verra plus en attente. Vous pourrez en envoyer une autre.",
+                        confirmLabel: "Retirer la demande",
+                      }}
+                      className="space-y-0"
+                      buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                    />
+                  )}
                 </span>
               </li>
             ))}

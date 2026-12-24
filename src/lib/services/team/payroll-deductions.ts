@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { deMois } from "@/lib/home/dates";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -76,7 +77,10 @@ export const deductionSchema = z
     creditor: optText(160),
     note: optText(500),
     /** Acompte déjà remis : date du versement. Vide : accordé, à verser depuis RH › Acomptes. */
-    paidOn: optText(10).refine((v) => v === null || isCalendarDay(v), "Date de versement invalide"),
+    paidOn: optText(10).refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date de versement incomplète : choisissez le jour, le mois et l'année.",
+    ),
   })
   .superRefine((d, ctx) => {
     if (d.kind === "saisie" && !d.creditor)
@@ -152,7 +156,7 @@ export async function requestAdvance(
   const { from, to } = monthBounds(v.month);
   if ((await closedMonthsIn(dbx, ctx.organizationId, me.establishmentId, from, to)).length)
     throw new PayrollDeductionError(
-      `La paie de ${monthLabel(v.month).toLowerCase()} est déjà terminée : choisissez le mois suivant.`,
+      `La paie ${deMois(monthLabel(v.month).toLowerCase())} est déjà terminée : choisissez le mois suivant.`,
     );
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `retenue:${me.id}`);
@@ -203,6 +207,46 @@ export async function requestAdvance(
       email: false,
     });
     return row!;
+  });
+}
+
+/**
+ * Le salarié retire sa demande tant qu'elle attend une réponse (montant ou mois mal choisi) : la ligne disparaît, le
+ * journal la garde. Sans ce geste, la demande erronée bloquait toute nouvelle demande pour le même mois.
+ */
+export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });
+  const T = schema.payrollDeductions;
+  await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .delete(T)
+      .where(
+        and(
+          eq(T.id, id),
+          eq(T.organizationId, ctx.organizationId),
+          eq(T.employeeId, me.id),
+          eq(T.kind, "acompte"),
+          eq(T.status, "demande"),
+          eq(T.requestedByEmployee, true),
+        ),
+      )
+      .returning();
+    if (!r) throw new PayrollDeductionError("Seule une demande en attente peut être retirée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "payroll.acompte.cancel",
+      entityType: "employee",
+      entityId: me.id,
+      establishmentId: r.establishmentId,
+      before: r,
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["acompte_demande"],
+      ...advanceNotice(me, r.amount, r.monthFrom),
+    });
   });
 }
 
@@ -354,7 +398,8 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
 export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
-  if (paidOn !== null && !isCalendarDay(paidOn)) throw new PayrollDeductionError("Date de versement invalide.");
+  if (paidOn !== null && !isCalendarDay(paidOn))
+    throw new PayrollDeductionError("Date de versement incomplète : choisissez le jour, le mois et l'année.");
   const T = schema.payrollDeductions;
   const [r] = await dbx
     .select()

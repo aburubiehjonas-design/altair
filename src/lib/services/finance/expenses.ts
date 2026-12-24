@@ -40,8 +40,8 @@ import { motifSaisi } from "@/lib/format/motif";
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 // Deux décimales au plus : « 1.200 » (point des milliers) devenait 1,20 € sans rien dire.
 const decimalStr = z
   .string()
@@ -83,7 +83,11 @@ export const expenseSchema = z
     const ok = (d: string | null) => d === null || isCalendarDay(d);
     if (v.recurrence === "none") {
       if (!v.periodEnd || !ok(v.periodEnd))
-        c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["periodEnd"] });
+        c.addIssue({
+          code: "custom",
+          message: "Date incomplète : choisissez le jour, le mois et l'année.",
+          path: ["periodEnd"],
+        });
       else if (v.periodStart > v.periodEnd)
         c.addIssue({ code: "custom", message: "La fin de période doit suivre le début", path: ["periodEnd"] });
       if (v.recurrenceUntil)
@@ -93,7 +97,11 @@ export const expenseSchema = z
           path: ["recurrenceUntil"],
         });
     } else if (!ok(v.recurrenceUntil))
-      c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["recurrenceUntil"] });
+      c.addIssue({
+        code: "custom",
+        message: "Date incomplète : choisissez le jour, le mois et l'année.",
+        path: ["recurrenceUntil"],
+      });
     else if (v.recurrenceUntil && v.recurrenceUntil < v.periodStart)
       c.addIssue({
         code: "custom",

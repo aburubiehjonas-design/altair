@@ -106,7 +106,9 @@ function makeFig(
     status: v === null ? "missing" : "forecast",
     reliability: v === null ? "none" : reliability,
     formula,
-    sources: [`Résultat opérationnel estimé, moyenne de ${b.months} mois (${b.period.from} → ${b.period.to})`],
+    sources: [
+      `Résultat opérationnel estimé, moyenne de ${b.months} mois (du ${b.period.from.split("-").reverse().join("/")} au ${b.period.to.split("-").reverse().join("/")})`,
+    ],
     period: b.period,
     lastSyncAt: b.lastSyncAt,
     computedAt: b.now ?? new Date().toISOString(),

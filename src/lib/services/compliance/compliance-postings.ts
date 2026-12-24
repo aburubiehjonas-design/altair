@@ -280,7 +280,7 @@ export async function savePosting(
   const location = input.location?.trim() ? input.location.trim().slice(0, 200) : null;
   const installedOn = input.installedOn?.trim() || null;
   if (installedOn && !/^\d{4}-\d{2}-\d{2}$/.test(installedOn))
-    throw new ComplianceError("Date d'installation invalide.");
+    throw new ComplianceError("Date d'installation incomplète : choisissez le jour, le mois et l'année.");
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select({ values: P.values, location: P.location, installedOn: P.installedOn, validatedAt: P.validatedAt })
@@ -383,7 +383,8 @@ export async function markPostingsPosted(
   scope: PostingScope = {},
 ) {
   canManage(ctx, scope);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new ComplianceError("Date invalide.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today))
+    throw new ComplianceError("Date incomplète : choisissez le jour, le mois et l'année.");
   const l = await listPostings(ctx, establishmentId, dbx, scope, today);
   const targets = l.postings.filter((p) => p.applies && !p.missing.length && (!code || p.model.code === code));
   if (!targets.length)

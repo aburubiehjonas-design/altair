@@ -313,8 +313,8 @@ export async function publicNextDayFor(token: string, day: string, covers: numbe
 export const publicBookingSchema = z.object({
   day: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-    .refine(isCalendarDay, "Date invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choisissez une heure"),
   covers: z.coerce.number().int().min(1, "Nombre de personnes invalide"),
   name: z
@@ -346,7 +346,10 @@ export const publicBookingSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+    .refine(
+      (v) => v === null || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   request: z
     .string()
     .trim()
@@ -584,8 +587,8 @@ export const publicGroupSchema = z
     }),
     eventDate: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-      .refine(isCalendarDay, "Date invalide")
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.")
       .optional()
       .nullable()
       .or(z.literal(""))
@@ -625,7 +628,10 @@ export const publicGroupSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+      .refine(
+        (v) => v === null || z.string().email().safeParse(v).success,
+        "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+      ),
     message: z
       .string()
       .trim()

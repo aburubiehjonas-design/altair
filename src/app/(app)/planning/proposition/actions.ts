@@ -32,6 +32,6 @@ export async function applyAutoPlanningAction(_p: FormState, f: FormData): Promi
     if (e instanceof AutoPlanningError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[planning auto]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été ajouté." };
+    return { status: "error", message: "Erreur technique : rien n'a été ajouté. Réessayez dans un instant." };
   }
 }

@@ -75,7 +75,9 @@ export default async function MotsClesPage({
           <FigureCard figure={k.views} />
         </div>
         <Card data-score-parts>
-          <CardTitle hint={`${k.score.earned} points sur ${k.score.total}`}>Votre score SEO local en détail</CardTitle>
+          <CardTitle hint={`${pluriel(k.score.earned, "point")} sur ${k.score.total}`}>
+            Votre score SEO local en détail
+          </CardTitle>
           <ul className="space-y-3">
             {k.score.parts.map((p) => (
               <li key={p.code} data-part={p.code} className="text-sm">

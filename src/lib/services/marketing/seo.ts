@@ -74,7 +74,10 @@ export const seoProfileSchema = z.object({
     .string()
     .trim()
     .max(200)
-    .refine((v) => v === "" || z.string().email().safeParse(v).success, "E-mail invalide"),
+    .refine(
+      (v) => v === "" || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   website: url,
   menuUrl: url,
   links: z
@@ -101,7 +104,7 @@ export async function saveSeoProfile(
   let phone: string | null = null;
   if (v.phone) {
     phone = normalizePhone(v.phone);
-    if (!phone) throw new SeoError("Téléphone invalide.");
+    if (!phone) throw new SeoError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   }
   const sp = schema.seoProfiles;
   const all = {
@@ -165,7 +168,7 @@ export async function saveSeoProfileField(
     throw new SeoError(`Description : ${DESCRIPTION_MAX} caractères au plus`);
   if (field === "phone" && t) {
     value = normalizePhone(t);
-    if (!value) throw new SeoError("Téléphone invalide.");
+    if (!value) throw new SeoError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   }
   if (field === "website" && t && !/^https?:\/\/\S+$/.test(t))
     throw new SeoError("Site internet : adresse commençant par https://.");

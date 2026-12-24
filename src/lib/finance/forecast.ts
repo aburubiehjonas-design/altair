@@ -19,7 +19,14 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, FinancialInputError, toDecimal } from "./decimal";
 import { Money } from "./money";
-import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
+import {
+  DATA_STATUS_LABEL,
+  type DataStatus,
+  type Figure,
+  type Period,
+  type Reliability,
+  weakestStatus,
+} from "./data-status";
 import { daysInPeriod, eachDay } from "./period";
 import { addDays } from "./recurrence";
 import type { ExpenseCategory } from "./operating-result";
@@ -315,7 +322,7 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
       formula:
         "Moyenne du CA HT du même jour de semaine un an avant (J − 364) et des 3 semaines avant et après ; plancher = couverts réservés × CA HT moyen par couvert de ces jours ; fourchette = moyenne ± écart type",
       sources: [
-        `Ventes importées N-1 (statut le plus faible : ${histStatus})`,
+        `Ventes importées N-1 (${DATA_STATUS_LABEL[histStatus].toLowerCase()})`,
         "Réservations ALTAIR (hors annulées et non-venues)",
         "Fermetures exceptionnelles",
       ],

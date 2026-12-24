@@ -33,6 +33,6 @@ export async function transferEmployeeAction(_p: FormState, f: FormData): Promis
   } catch (e) {
     if (e instanceof TeamError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[équipe, transfert]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
 }

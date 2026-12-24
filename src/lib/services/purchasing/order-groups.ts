@@ -48,8 +48,8 @@ export const orderGroupSchema = z.object({
   supplierId: z.string().uuid("Fournisseur obligatoire"),
   expectedDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide")
-    .refine(isCalendarDay, "Date de livraison invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de livraison incomplète : choisissez le jour, le mois et l'année."),
   comment: z
     .string()
     .trim()

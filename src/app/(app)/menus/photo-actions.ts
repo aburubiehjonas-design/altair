@@ -9,7 +9,10 @@ import { asForm } from "@/lib/web/action-args";
 function fail(e: unknown): FormState {
   if (e instanceof MediaError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[fiche-photo]", e);
-  return { status: "error", message: "Erreur technique : la photo n'a pas été enregistrée." };
+  return {
+    status: "error",
+    message: "Erreur technique : la photo n'a pas été enregistrée. Réessayez dans un instant.",
+  };
 }
 
 export async function setRecipePhotoAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -17,7 +17,7 @@ function refus(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
   if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[équipement]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Équipement sans relevé de température (hotte, four, lave-vaisselle…), le même que dans HACCP › Équipements. */

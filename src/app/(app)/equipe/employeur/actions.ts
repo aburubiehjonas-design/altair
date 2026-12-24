@@ -74,7 +74,11 @@ export async function updateEmployerAction(_p: ActionState, f: FormData): Promis
     if (e instanceof HrDocumentError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message, fieldErrors: {} };
     console.error("[employeur]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+    return {
+      status: "error",
+      message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+      fieldErrors: {},
+    };
   }
 }
 
@@ -85,7 +89,7 @@ async function runSig(fn: () => Promise<void>, ok: string): Promise<FormState> {
     if (e instanceof HrDocumentError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[employeur] signature", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/equipe/employeur");
   revalidatePath("/administration", "layout");
@@ -158,7 +162,7 @@ export async function saveDpaeLoginAction(_p: FormState, f: FormData): Promise<F
     if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -228,5 +232,5 @@ function dpaeFail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
   if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

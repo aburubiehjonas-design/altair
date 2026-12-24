@@ -19,7 +19,7 @@ export type GroupService = (typeof GROUP_SERVICE_CODES)[number];
 
 const amount = z
   .string()
-  .regex(/^\d{1,9}(\.\d{1,4})?$/, "Montant invalide")
+  .regex(/^\d{1,9}(\.\d{1,4})?$/, "Montant illisible (ex. 150,50).")
   .nullable();
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide");
 
