@@ -36,6 +36,7 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Chaque échéance passe ensuite par le prorata FIN-ALLOC-001 (jours calendaires, K-007) : un loyer mensuel de 3 000 € (échéance du 1er au 30 juin) compte 1 500 € sur 15 jours de juin.
 - Échéance coupée par la date de fin : montant × jours couverts ÷ jours de l'échéance, transmis au moteur à pleine précision de calcul (40 chiffres significatifs, aucun arrondi intermédiaire à 4 décimales) ; seul l'arrondi final au centime reste.
 - Double comptage (K-020) : une charge « achats alimentaires » ou « boissons » recoupe les factures d'Achats ; la saisie affiche un avertissement, renforcé quand des factures de la même catégorie existent sur la période, et le résultat estimé exclut la charge suspecte tant que l'utilisateur ne l'a pas gardée (FIN-RESULT-002, §7 bis).
+- Arrêt (C19-047) : `stopExpense` pose ou change le dernier jour compté (`recurrence_until`). Les échéances passées restent comptées, l'échéance en cours est réduite au prorata des jours. Seuls les jours dont le montant change doivent être dans des mois ouverts : une charge qui traverse un mois clôturé peut donc être arrêtée après ce mois. Montant révisé : arrêter l'ancienne charge la veille, puis saisir la nouvelle.
 
 ## 7. Résultat opérationnel estimé
 - CA HT = Σ HT des ventes de la période (lots importés).
@@ -523,6 +524,13 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Achats alimentaires et boissons : datés du jour de la facture ; autres postes : répartis sur le mois civil de la facture (prorata jours).
 - Non comptés (signalés) : « ignorer », personnel, Non catégorisé ou sans poste, catégories non lues, HT illisible, et tout poste pour lequel l'établissement a des factures d'achat ALTAIR dans la fenêtre lue (marchandises : aussi des inventaires validés).
 - Une charge saisie (manuelle ou récurrente, hors personnel) du même établissement et du même poste dont la période chevauche celle d'une facture Pennylane comptée est remplacée (conservée, avertissement).
+
+### FIN-PENNY-004 — reste à payer (v0.1023)
+- Reste à payer d'une facture non payée = reste TTC de Pennylane ; s'il n'est pas écrit, montant TTC entier, comme dans la prévision de trésorerie. Un reste négatif est un avoir.
+
+### FIN-SALES-006 — clôture Cashpad (v0.1023)
+- Un ticket déjà dans les ventes au même montant n'est jamais ajouté une seconde fois ; à un autre montant, il est refusé et signalé, jamais remplacé.
+- Le total TTC de la clôture donné par Cashpad est comparé à la somme des tickets lus : un écart est écrit sur la ligne de la clôture, jamais corrigé.
 
 ### FIN-PENNY-003 — opérations bancaires
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).

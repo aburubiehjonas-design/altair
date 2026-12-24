@@ -4,6 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { correctiveCounts, listCorrectiveActions, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
+import { listReadings, readingCounts } from "@/lib/services/haccp/haccp";
+import { haccpHistory, haccpHistoryPage } from "@/lib/services/haccp/haccp-history";
+import { recallOverview } from "@/lib/services/haccp/product-recalls";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -61,5 +64,78 @@ describe("registres longs", () => {
     expect(pages.map((p) => p.length)).toEqual([20, 20, 5]);
     expect(new Set(pages.flat().map((r) => r.action.id)).size).toBe(45);
     await expect(correctiveCounts(B.ctx, est)).rejects.toThrow();
+  });
+
+  it("C01-068 : 6 000 relevés de sonde sont comptés, et la dernière page montre le plus ancien", async () => {
+    const [frigo, bar] = await db
+      .insert(schema.equipment)
+      .values(
+        ["Frigo cuisine", "Bar"].map((name) => ({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          name,
+          kind: "refrigerateur" as const,
+          createdBy: A.userId,
+        })),
+      )
+      .returning();
+    const start = Date.parse("2026-11-01T12:00:00Z");
+    const rows = Array.from({ length: 6000 }, (_, i) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      // Le tout premier relevé, hors plage, est sur l'autre équipement : c'est lui que l'ancienne page oubliait.
+      equipmentId: i === 0 ? bar!.id : frigo!.id,
+      temperature: i === 0 ? "9.0" : "3.0",
+      tempMin: "0",
+      tempMax: "4",
+      conform: i !== 0,
+      correctiveAction: i === 0 ? "Produits déplacés" : null,
+      readAt: new Date(start + i * 300_000),
+      recordedBy: A.userId,
+    }));
+    for (let i = 0; i < rows.length; i += 2000)
+      await db.insert(schema.temperatureReadings).values(rows.slice(i, i + 2000));
+    const period = { from: "2026-11-01", to: "2026-11-30" };
+    expect(await readingCounts(A.ctx, [est], period)).toEqual({ total: 6000, nonConform: 1, cancelled: 0 });
+    const last = await listReadings(A.ctx, [est], period, { limit: 100, offset: 5900 });
+    expect(last).toHaveLength(100);
+    expect(last.at(-1)!.equipmentName).toBe("Bar");
+
+    const h = await haccpHistoryPage(A.ctx, [est], "temperatures", period, { page: "60", size: 100 });
+    expect(h).toMatchObject({ page: 60, pages: 60, active: 6000, nonConform: 1, cut: null });
+    expect(h.shown.at(-1)).toMatchObject({ item: "Bar", conform: false });
+    // La recherche se fait en base : elle trouve aussi ce qui dépasse les 5 000 derniers.
+    expect((await haccpHistoryPage(A.ctx, [est], "temperatures", period, { q: "bar", size: 100 })).active).toBe(1);
+    expect(await haccpHistory(A.ctx, [est], "temperatures", period, "bar")).toHaveLength(1);
+    expect((await haccpHistoryPage(A.ctx, [est], "temperatures", period, { q: "zzz", size: 100 })).active).toBe(0);
+    await expect(readingCounts(B.ctx, [est], period)).rejects.toThrow();
+  });
+
+  it("C01-070 : un rappel ancien jamais traité reste visible derrière 210 rappels plus récents", async () => {
+    const recalls = await db
+      .insert(schema.productRecalls)
+      .values(
+        Array.from({ length: 211 }, (_, i) => ({
+          sourceId: 900_000 + i,
+          label: `Produit fictif ${i}`,
+          publishedAt: new Date(NOW.getTime() - i * 86_400_000),
+        })),
+      )
+      .returning();
+    const byRef = [...recalls].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+    for (const [i, r] of byRef.entries())
+      await openCorrectiveActionTx(db, {
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        source: "rappel_produit",
+        sourceId: r.id,
+        dedupKey: `rappel:${i}`,
+        title: "Rappel fictif",
+        detail: "Fictif",
+        detectedAt: r.publishedAt,
+      });
+    const { mine } = await recallOverview(A.ctx, est);
+    expect(mine).toHaveLength(211);
+    expect(mine.at(-1)!.label).toBe("Produit fictif 210");
   });
 });

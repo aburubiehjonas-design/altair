@@ -414,7 +414,25 @@ export async function importStatement(
     const used = new Set<string>();
     let categorized = 0,
       matched = 0;
-    const values = parsed.rows.map((r) => {
+    // C19-062 : une opération déjà présente ne prend plus la facture de l'opération nouvelle du même montant.
+    const t = schema.bankTransactions;
+    const present = new Map<string, string>();
+    const hashes = [...new Set(parsed.rows.flatMap((r) => (r.altHash ? [r.rowHash, r.altHash] : [r.rowHash])))];
+    for (let i = 0; i < hashes.length; i += 1000)
+      for (const x of await tx
+        .select({ h: t.rowHash, amount: t.amount })
+        .from(t)
+        .where(and(eq(t.accountId, account.id), inArray(t.rowHash, hashes.slice(i, i + 1000)))))
+        present.set(x.h, x.amount);
+    const fresh = parsed.rows.flatMap((r) => {
+      const known = present.get(r.rowHash);
+      if (known === undefined) return [r];
+      // Même identifiant de banque, autre montant : ce n'est pas la même opération.
+      if (r.altHash && !Money.of(known).equals(Money.of(r.amount)) && !present.has(r.altHash))
+        return [{ ...r, rowHash: r.altHash }];
+      return [];
+    });
+    const values = fresh.map((r) => {
       let category = categorize(r.label, r.amount, rules);
       let source: string | null = category ? "rule" : null;
       // Rapprochement automatique : un seul candidat au montant exact avec le nom du fournisseur dans le libellé.

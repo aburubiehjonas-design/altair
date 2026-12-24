@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { inviteMember, removeMember, updateMember } from "@/lib/services/account/members";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  createTablet,
+  devicesAddedBy,
+  listTablets,
+  loadTabletSession,
+  pairTablet,
+  stoppedDevicesOf,
+} from "@/lib/services/account/tablets";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit 360° du 24/12/2026, chantier 07 (Réglages), C07-026 : les tablettes ajoutées par un membre qui perd son accès.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const membre = async (email: string) => {
+  await inviteMember(A.ctx, { name: "Chef", email, role: "director", allEstablishments: true });
+  const [u] = await db.select().from(schema.users).where(eq(schema.users.email, email));
+  const [m] = await db
+    .select()
+    .from(schema.memberships)
+    .where(and(eq(schema.memberships.userId, u!.id), eq(schema.memberships.organizationId, A.org.id)));
+  const ctx: AccessContext = { ...A.ctx, userId: u!.id, role: "director", establishmentIds: null };
+  return { id: m!.id, userId: u!.id, ctx };
+};
+const appareil = async (ctx: AccessContext, name: string) => {
+  const { code } = await createTablet(ctx, { establishmentId: est, mode: "haccp", name });
+  return (await pairTablet(code)).token;
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("AppareilsMembre");
+  const c = await createCompany(A.ctx, { legalName: "Test SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: c.id, name: "Cuisine test" })).id;
+});
+afterAll(() => pool.end());
+
+describe("C07-026 : retirer un membre n'arrête plus une tablette sans prévenir", () => {
+  it("sans choix : l'appareil s'arrête, la fiche l'annonce avant et la liste le montre après", async () => {
+    const m = await membre("part@test.local");
+    const token = await appareil(m.ctx, "Cuisine");
+    expect(await loadTabletSession(token, null)).not.toBeNull();
+    expect(await devicesAddedBy(A.ctx, m.userId)).toEqual([{ name: "Cuisine", mayKeep: true }]);
+    await removeMember(A.ctx, m.id);
+    expect(await loadTabletSession(token, null)).toBeNull();
+    expect((await listTablets(A.ctx)).find((t) => t.name === "Cuisine")!.stopped).toBe(true);
+  });
+
+  it("« garder en service » : l'appareil continue sans nouveau code, au nom de la personne qui retire l'accès", async () => {
+    const m = await membre("garde@test.local");
+    const token = await appareil(m.ctx, "Plonge");
+    await removeMember(A.ctx, m.id, undefined, { keepDevices: true });
+    expect(await loadTabletSession(token, null)).not.toBeNull();
+    const t = (await listTablets(A.ctx)).find((x) => x.name === "Plonge")!;
+    expect(t.stopped).toBe(false);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, t.id));
+    expect(audit.map((a) => a.action)).toContain("tablet.take_over");
+  });
+
+  it("un rôle réduit : les appareils arrêtés sont nommés ; un rôle qui suffit ne signale rien", async () => {
+    const m = await membre("reduit@test.local");
+    await appareil(m.ctx, "Bar");
+    expect(await stoppedDevicesOf(A.ctx, m.id)).toEqual([]);
+    await updateMember(A.ctx, m.id, { role: "viewer", allEstablishments: true });
+    expect(await stoppedDevicesOf(A.ctx, m.id)).toEqual(["Bar"]);
+  });
+});

@@ -31,6 +31,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { createFixedChargeAction, deleteFixedChargeAction } from "./actions";
+import { StopExpense } from "../charges/stop-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
 
 export const metadata: Metadata = { title: "Charges fixes" };
@@ -340,6 +341,9 @@ export default async function FixedChargesPage({
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3">
                   <span className="font-semibold tabular-nums">{formatEUR(Money.of(x.amountHt))}</span>
+                  {canDelete && x.recurrence !== "none" && (
+                    <StopExpense id={x.id} start={x.periodStart} until={x.recurrenceUntil} today={todayParis()} />
+                  )}
                   {canDelete && (
                     <details className="max-sm:open:basis-full">
                       <summary className={buttonClass("ghost", "sm")}>Retirer</summary>
@@ -349,7 +353,9 @@ export default async function FixedChargesPage({
                       >
                         <FormPending />
                         <input type="hidden" name="id" value={x.id} />
-                        <p className="mb-2 text-xs text-muted">Elle ne comptera plus dans le résultat.</p>
+                        <p className="mb-2 text-xs text-muted">
+                          Elle disparaît aussi des mois passés. Pour les garder, utilisez « Arrêter ».
+                        </p>
                         <button className={buttonClass("danger", "sm") + " w-full"}>Confirmer</button>
                       </form>
                     </details>

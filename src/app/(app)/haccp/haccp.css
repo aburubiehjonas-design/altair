@@ -159,3 +159,12 @@
   [data-haccp] .colonnes-heures { max-width: none; columns: 2; gap: 1.25rem; }
   [data-haccp] .colonnes-heures > * { margin-block: 0 1.25rem; break-inside: avoid; }
 }
+
+/* C01-069 : une ligne annulée ou archivée reste lisible (elle compte pour l'inspecteur). À moitié transparente, son texte
+   passait sous le contraste minimal. Texte gris plein et fond léger ; boutons et liens gardent leur couleur. */
+.ligne-annulee {
+  background-color: var(--color-surface-2);
+}
+.ligne-annulee :not(a, button, summary, input, textarea, a *, button *, summary *) {
+  color: var(--color-muted);
+}

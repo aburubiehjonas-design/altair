@@ -10,7 +10,7 @@ import { loadScope } from "../../scope-data";
 import { closeCorrectiveActionAction } from "../auto-actions";
 import { checkRecallsNowAction } from "../hygiene-actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { PhoneMore } from "@/components/ui/phone-more";
+import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
@@ -18,6 +18,8 @@ export const metadata: Metadata = { title: "Rappels de produits" };
 
 /** Rappels récents : 5 par page, les plus récents d'abord (v0.506, demande du porteur du 16/12/2026). */
 const RECALLS_PER_PAGE = 5;
+/** C01-070 : rappels qui vous concernent, à traiter puis traités, dix par page (la page pesait 2,4 Mo avec un an de rappels). */
+const MINE_PER_PAGE = 10;
 
 const day = (d: Date) =>
   new Date(d).toLocaleDateString("fr-FR", {
@@ -207,13 +209,18 @@ export default async function RecallsPage({
   const askedPage = Number.parseInt(typeof sp.page === "string" ? sp.page : "1", 10);
   const page = Number.isFinite(askedPage) ? Math.min(Math.max(askedPage, 1), pages) : 1;
   const pageRows = data?.recent.slice((page - 1) * RECALLS_PER_PAGE, page * RECALLS_PER_PAGE) ?? [];
-  const pageHref = (n: number) => {
+  const todo = pageDemandee(sp.pt, open.length, MINE_PER_PAGE);
+  const done = pageDemandee(sp.pc, closed.length, MINE_PER_PAGE);
+  /** Change une seule des trois listes et garde la page des deux autres. */
+  const listHref = (key: "page" | "pt" | "pc", anchor: string) => (n: number) => {
     const u = new URLSearchParams();
     if (est) u.set("e", est.id);
     if (q) u.set("q", q);
-    if (n > 1) u.set("page", String(n));
-    return `/haccp/rappels?${u.toString()}#rappels-recents`;
+    for (const [k, v] of Object.entries({ page, pt: todo.page, pc: done.page, [key]: n }))
+      if (v > 1 || (k === "pc" && k === key)) u.set(k, String(v));
+    return `/haccp/rappels?${u.toString()}#${anchor}`;
   };
+  const pageHref = listHref("page", "rappels-recents");
   return (
     <>
       <PageHeader
@@ -243,7 +250,7 @@ export default async function RecallsPage({
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
-            <h2 className="text-lead font-semibold text-fg">
+            <h2 id="rappels-pour-vous" className="scroll-mt-20 text-lead font-semibold text-fg">
               Pour vous{neverRead ? "" : ` (${open.length} à traiter)`}
             </h2>
             {!data.mine.length ? (
@@ -254,23 +261,33 @@ export default async function RecallsPage({
               </EmptyState>
             ) : (
               <>
-                <PhoneMore count={open.length} partout>
-                  <ul className="space-y-4">
-                    {open.map((r) => (
-                      <li key={r.id}>
-                        <RecallCard r={r} canRecord={canRecord} />
-                      </li>
-                    ))}
-                  </ul>
-                </PhoneMore>
+                <ul className="space-y-4">
+                  {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
+                    <li key={r.id}>
+                      <RecallCard r={r} canRecord={canRecord} />
+                    </li>
+                  ))}
+                </ul>
+                <Pager
+                  page={todo.page}
+                  pages={todo.pages}
+                  href={listHref("pt", "rappels-pour-vous")}
+                  label="Pages des rappels à traiter"
+                />
                 {closed.length > 0 && (
-                  <details className="space-y-4" data-recalls-closed>
+                  <details id="rappels-traites" className="scroll-mt-20 space-y-4" data-recalls-closed open={!!sp.pc}>
                     <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
                       Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
                     </summary>
-                    {closed.map((r) => (
+                    {closed.slice(done.debut, done.debut + MINE_PER_PAGE).map((r) => (
                       <RecallCard key={r.id} r={r} canRecord={canRecord} />
                     ))}
+                    <Pager
+                      page={done.page}
+                      pages={done.pages}
+                      href={listHref("pc", "rappels-traites")}
+                      label="Pages des rappels traités"
+                    />
                   </details>
                 )}
               </>

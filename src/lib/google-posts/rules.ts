@@ -122,8 +122,12 @@ export interface PostDraft {
   offerUrl?: string | null;
   offerTerms?: string | null;
 }
-const isDay = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isDay = (v: unknown): v is string =>
+  // « 31 février » : JavaScript le lit comme le 3 mars, Google le refuse.
+  typeof v === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) &&
+  addDaysIso(v, 0) === v;
 export const isHttpsUrl = (v: unknown): v is string => {
   if (typeof v !== "string" || v.length > 2000) return false;
   try {
@@ -186,7 +190,18 @@ export type PostFacts =
       description: string | null;
       visualId: string | null;
     }
-  | { source: "horaires"; key: string; day: string; closed: boolean; note: string | null }
+  | {
+      source: "horaires";
+      key: string;
+      day: string;
+      /** Dernier jour d'une fermeture de plusieurs jours ; absent = un seul jour. */
+      until?: string | null;
+      /** Toute la journée fermée ; false = un seul service (voir `service`). */
+      closed: boolean;
+      service?: string | null;
+      /** Raison saisie dans les réservations (actualités d'avant ce lot) : interne, jamais publiée. */
+      note?: string | null;
+    }
   | { source: "meilleures_ventes"; key: string; items: string[] }
   | { source: "saison"; key: string; moment: SeasonalMoment }
   | { source: "avis"; key: string; rating: number; excerpt: string }
@@ -196,6 +211,8 @@ export interface EstablishmentInfo {
   name: string;
   city: string | null;
   today: string;
+  /** Jour où l'actualité paraîtra (« approche » ou « c'est aujourd'hui ») ; absent = aujourd'hui. */
+  publishDay?: string;
   /** Code postal (arrondissement), style choisi dans Affichage, recherches Google qui ont fait apparaître la fiche (v0.374). */
   postalCode?: string | null;
   style?: string | null;
@@ -210,6 +227,36 @@ export interface GeneratedDraft {
 const list = (a: string[]) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}`);
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const clip = (s: string, n = SUMMARY_MAX) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…`);
+
+/** « le jeudi 24 décembre », « du … au … », ou « jusqu'au … » quand la fermeture a commencé. */
+const closedWhen = (f: { day: string; until?: string | null }, today: string) =>
+  !f.until || f.until === f.day
+    ? `le ${frLongDay(f.day, today)}`
+    : f.day < today
+      ? `jusqu'au ${frLongDay(f.until, today)}`
+      : `du ${frLongDay(f.day, today)} au ${frLongDay(f.until, today)}`;
+
+export interface ClosedRow {
+  id: string;
+  day: string;
+  serviceId: string | null;
+  service: string | null;
+}
+/**
+ * Fermetures à annoncer : des jours fermés qui se suivent (congés d'août) font une seule annonce, pas une par jour. Une
+ * fermeture dont un jour a déjà été annoncé (`used` : identifiants) n'est pas annoncée de nouveau.
+ */
+export function closuresToAnnounce(rows: readonly ClosedRow[], used: ReadonlySet<string>) {
+  const groups: { ids: string[]; from: string; to: string; serviceId: string | null; service: string | null }[] = [];
+  for (const r of [...rows].sort((a, b) => a.day.localeCompare(b.day))) {
+    const g = groups.find((x) => x.serviceId === r.serviceId && (x.to === r.day || addDaysIso(x.to, 1) === r.day));
+    if (g) {
+      g.ids.push(r.id);
+      g.to = r.day;
+    } else groups.push({ ids: [r.id], from: r.day, to: r.day, serviceId: r.serviceId, service: r.service });
+  }
+  return groups.filter((g) => !g.ids.some((id) => used.has(id)));
+}
 
 /** Faits lisibles (envoyés à l'IA, montrés comme « pourquoi » de la suggestion). Jamais de nom de client. */
 export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
@@ -228,9 +275,10 @@ export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
     case "horaires":
       return [
         f.closed
-          ? `Fermeture exceptionnelle le ${frLongDay(f.day, e.today)}`
-          : `Horaires modifiés le ${frLongDay(f.day, e.today)}`,
-        ...(f.note ? [`Précision : ${f.note}`] : []),
+          ? `Fermeture exceptionnelle ${closedWhen(f, e.today)}`
+          : f.service
+            ? `Service « ${f.service} » fermé ${closedWhen(f, e.today)}`
+            : `Horaires modifiés ${closedWhen(f, e.today)}`,
       ];
     case "meilleures_ventes":
       return [`Plats les plus vendus ces 4 dernières semaines : ${list(f.items)}`];
@@ -456,10 +504,10 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
     case "horaires":
       summary = f.closed
         ? end(
-            `📢 Information : ${name} sera exceptionnellement fermé le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
+            `📢 Information : ${name} sera exceptionnellement fermé ${closedWhen(f, e.today)}.\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
           )
         : end(
-            `⏰ Information : nos horaires changent le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\n📞 Pensez à réserver votre table chez ${where}.`,
+            `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n📞 Pensez à réserver votre table chez ${where}.`,
           );
       rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
       break;
@@ -475,11 +523,13 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       const emoji = MOMENT_EMOJIS[f.moment.code.replace(/-\d{4}$/, "")] ?? "✨";
       const arrive = f.moment.code.startsWith("ete-")
         ? "est là"
-        : /^les\s/i.test(f.moment.label)
-          ? "approchent"
-          : "approche";
+        : f.moment.day === (e.publishDay ?? e.today)
+          ? "c'est aujourd'hui"
+          : /^les\s/i.test(f.moment.label)
+            ? "approchent"
+            : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
@@ -608,6 +658,12 @@ function nthWeekday(year: number, month: number, wd: number, n: number): string 
   return n < 0 ? days[days.length - 1]! : days[n - 1]!;
 }
 
+/** Fête des mères : dernier dimanche de mai, ou premier dimanche de juin si c'est la Pentecôte (code de l'action sociale, D215-1). */
+function mothersDay(year: number): string {
+  const last = nthWeekday(year, 5, 7, -1);
+  return last === addDaysIso(easterDay(year), 49) ? addDaysIso(last, 7) : last;
+}
+
 /** Moments annoncés pendant les jours qui précèdent (fenêtre en jours) ; le jour même compris. */
 export function seasonalMoments(day: string): SeasonalMoment[] {
   const y = Number(day.slice(0, 4));
@@ -646,7 +702,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
       {
         code: `fete-des-meres-${yy}`,
         label: "la fête des mères",
-        day: nthWeekday(yy, 5, 7, -1),
+        day: mothersDay(yy),
         hint: "Faites plaisir à votre maman autour d'une bonne table.",
         window: 10,
       },

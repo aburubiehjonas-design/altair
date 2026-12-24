@@ -281,6 +281,7 @@ export async function rhWatch(
       today,
     });
     const b = bank.find((x) => x.id === e.id);
+    const followed = !!cur.endDate && !!currentOf(own, addDays(cur.endDate, 1));
     list.push({
       id: e.id,
       name: fullName(e),
@@ -288,7 +289,8 @@ export async function rhWatch(
       contract: {
         kind: cur.kind,
         startDate: cur.startDate,
-        endDate: cur.endDate,
+        // Contrat suivant ou avenant dès le lendemain : rien à renouveler (C02-044).
+        endDate: followed ? null : cur.endDate,
         trialEndDate: root.trialEndDate ?? cur.trialEndDate,
       },
       hiredOn: root.startDate,
@@ -306,6 +308,7 @@ export async function rhWatch(
           .at(-1) ?? null,
       pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
+      cpToConfirm: cp.eligible && cp.toConfirm,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
       sickReturn: cp.eligible && seesAbsenceReason(ctx) ? sickReturnOf(ownAbs, today) : null,
     });

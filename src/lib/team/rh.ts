@@ -67,6 +67,8 @@ export interface CpMonthRow {
   total: string;
   /** Solde projeté au 31/05 de la période en cours (acquisition complète et CP déjà posés). */
   projectedPeriodEnd: string;
+  /** Solde N-1 invraisemblable, à confirmer avec le bulletin (voir `CpCounters.toConfirm`). */
+  toConfirm: boolean;
   periodEnd: string;
 }
 
@@ -154,6 +156,7 @@ export function cpMonthRow(input: {
       upcomingMonths: [],
       total: c.total,
       projectedPeriodEnd: fix(projected),
+      toConfirm: c.toConfirm,
       periodEnd: pEnd,
     };
   }
@@ -175,6 +178,7 @@ export function cpMonthRow(input: {
     upcomingMonths: months,
     total: fix(total),
     projectedPeriodEnd: fix(projected),
+    toConfirm: now.toConfirm,
     periodEnd: pEnd,
   };
 }
@@ -222,6 +226,8 @@ export interface WatchEmployee {
   pendingSignatures: number;
   /** Solde CP N-1 (jours) ; null si pas de droit. */
   cpPrevBalance: string | null;
+  /** Reliquat invraisemblable, sans reprise saisie : à confirmer avec le bulletin, jamais annoncé comme « à solder ». */
+  cpToConfirm?: boolean;
   /** Bande d'heures : solde prévu au 31/12 après report (minutes), null si la bande est désactivée. */
   bankYearEnd: number | null;
   /** Reprise après un arrêt maladie ou accident depuis un mois au plus (loi 2024-364, RH-11). */
@@ -371,7 +377,17 @@ export function watchItems(
         action: "Congés",
         date: e.sickReturn.informBy,
       });
-  const cpLeft = list.filter((e) => e.contract && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
+  const doubtful = list.filter((e) => e.contract && e.cpToConfirm);
+  if (doubtful.length)
+    out.push({
+      key: "cp-a-confirmer",
+      severity: "orange",
+      title: "Soldes de congés à confirmer",
+      detail: `${plural(doubtful.length, "salarié")} avec plus d'une année de reliquat (${names(doubtful)}) : reprendre les soldes du dernier bulletin`,
+      href: doubtful.length === 1 ? `/equipe/conges/${doubtful[0]!.id}#solde-bulletin` : "/equipe/conges",
+      action: "Congés",
+    });
+  const cpLeft = list.filter((e) => e.contract && !e.cpToConfirm && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
   if (cpLeft.length) {
     const sum = cpLeft.reduce((t, e) => t.plus(e.cpPrevBalance!), ZERO);
     const end = periodEndOf(periodStartOf(today));

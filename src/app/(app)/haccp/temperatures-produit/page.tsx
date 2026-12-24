@@ -150,7 +150,7 @@ export default async function ProductTempPage({
                     </thead>
                     <tbody>
                       {history.map(({ row: p, by }) => (
-                        <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
+                        <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
                           <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
                           <td data-label="Produit" className="min-w-44">
                             {p.productLabel}

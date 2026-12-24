@@ -8,6 +8,7 @@ import {
   createEstablishmentGroup,
   listEstablishmentGroups,
   setEstablishmentInGroup,
+  setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -84,5 +85,21 @@ describe("groupe depuis la fiche client (AD-18)", () => {
     await expect(
       setEstablishmentInGroup(A.userId, groupId, "00000000-0000-4000-8000-000000000000", true, META),
     ).rejects.toThrow(/introuvable/);
+  });
+
+  it("gestes simultanés : rien ne se perd, les accès du gérant suivent, un seul groupe par nom", async () => {
+    await setGroupEstablishments(A.userId, groupId, [], META);
+    await Promise.all([x1, x2].map((e) => setEstablishmentInGroup(A.userId, groupId, e, true, META)));
+    expect(await members()).toEqual([x1, x2].sort());
+    const access = await db
+      .select({ id: schema.membershipEstablishments.establishmentId })
+      .from(schema.membershipEstablishments)
+      .innerJoin(schema.memberships, eq(schema.memberships.id, schema.membershipEstablishments.membershipId))
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(eq(schema.users.email, "gerant.fiche@exemple.test"));
+    expect(access.map((e) => e.id).sort()).toEqual([x1, x2].sort());
+
+    const twice = await Promise.allSettled([1, 2].map(() => createEstablishmentGroup(A.userId, "Double appui", META)));
+    expect(twice.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
   });
 });

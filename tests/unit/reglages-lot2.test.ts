@@ -83,3 +83,14 @@ describe("barre du bas Réglages (téléphone)", () => {
     ]);
   });
 });
+
+describe("Menu Administratif (audit 360° C07-028)", () => {
+  const pannes = (maintenance?: boolean) =>
+    categoriesFor([], ["administratif"], () => true, { maintenance })
+      .flatMap((c) => c.entries)
+      .some((e) => e.href === "/administratif/pannes");
+  it("« Pannes et entretien » n'est proposé qu'avec son droit", () => {
+    expect(pannes(false)).toBe(false);
+    expect(pannes(true)).toBe(true);
+  });
+});

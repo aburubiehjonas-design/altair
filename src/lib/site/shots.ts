@@ -28,6 +28,7 @@ export const PHONE_TWINS = [
   "administratif_controles",
   "administration",
   "equipe",
+  "fiches_techniques",
   "finance",
   "haccp",
   "haccp_nettoyage",

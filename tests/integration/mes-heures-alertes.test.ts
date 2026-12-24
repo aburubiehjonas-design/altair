@@ -174,6 +174,38 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
     expect(await planningNotifs(ids.leo!)).toHaveLength(2);
     expect(await planningNotifs(ids.eva!)).toHaveLength(2);
   });
+
+  it("une semaine en échec n'empêche pas les autres d'être traitées, et l'échec est signalé", async () => {
+    const FAR = addDays(MON, 35);
+    const add = (date: string) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: ids.eva!,
+        date,
+        startTime: "10:00",
+        endTime: "10:30",
+        team: "Salle",
+      });
+    await add(addDays(FAR, 1));
+    await setWeekPublished(A.ctx, est, FAR, true);
+    await add(addDays(MON, 2));
+    await add(addDays(FAR, 2));
+    let calls = 0;
+    const broken = new Proxy(db, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop) as unknown;
+        if (prop !== "transaction") return typeof value === "function" ? value.bind(target) : value;
+        return (...args: Parameters<typeof db.transaction>) =>
+          ++calls === 1 ? Promise.reject(new Error("base coupée")) : target.transaction(...args);
+      },
+    });
+    await expect(runPlanningNotices(later(11), broken)).rejects.toThrow("base coupée");
+    expect(calls).toBe(2);
+    // Une seule semaine traitée ; la suivante l'est à la passe d'après.
+    expect(await planningNotifs(ids.eva!)).toHaveLength(4);
+    expect(await runPlanningNotices(later(11))).toMatchObject({ notified: 1 });
+    await db.delete(schema.shifts).where(eq(schema.shifts.endTime, "10:30"));
+  });
 });
 
 describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {

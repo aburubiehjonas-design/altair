@@ -68,6 +68,7 @@ export default async function LeaveCountersPage({
   const settings = settingsEst ? await getLeaveSettings(s.ctx, settingsEst.id) : null;
   const first = rows.find((r) => r.cp.eligible)?.cp;
   const negatives = rows.filter((r) => isNegative(r.cp.total) || (r.rc.enabled && r.rc.balanceMin < 0)).length;
+  const toConfirm = rows.filter((r) => r.cp.eligible && r.cp.toConfirm).length;
   const anyRc = rows.some((r) => r.rc.enabled || r.rc.adjustmentsMin !== 0 || r.rc.takenMin > 0);
   const exportHref = `/equipe/conges/export?${new URLSearchParams({ e: scope.selection, c: filter, ...(q ? { q } : {}) })}`;
   const unitLabel = (u: string) => LEAVE_UNITS.find((x) => x.code === u)?.label.toLowerCase() ?? u;
@@ -157,6 +158,14 @@ export default async function LeaveCountersPage({
           </Alert>
         </div>
       )}
+      {toConfirm > 0 && (
+        <div className="mb-4">
+          <Alert tone="warning" title={`${pluriel(toConfirm, "solde")} N-1 à confirmer`}>
+            Plus d&apos;une année de reliquat : les congés pris avant l&apos;arrivée dans ALTAIR manquent sans doute.
+            Ouvrez le détail du salarié pour reprendre les soldes de son dernier bulletin.
+          </Alert>
+        </div>
+      )}
       {!rows.length ? (
         <EmptyState title="Aucun salarié">
           Aucun salarié ne correspond à ces filtres. Les compteurs apparaissent dès qu&apos;un contrat est enregistré
@@ -218,6 +227,7 @@ export default async function LeaveCountersPage({
                         </td>
                         <td>
                           <Days v={r.cp.balancePrev} />
+                          {r.cp.toConfirm && <span className="block text-xs text-warning">à confirmer</span>}
                         </td>
                         <td className="border-l border-border">
                           <Days v={r.cp.acquiredCur} />

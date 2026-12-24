@@ -65,6 +65,22 @@ describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
     await db.update(schema.organizations).set({ name: "Café" }).where(eq(schema.organizations.id, M.org.id));
   });
 
+  it("beaucoup de clients : liste bornée, le reste se trouve par le nom du client ou du restaurant (C14-041)", async () => {
+    const premier = await listSwitchTargets(A.userId, { limit: 1 });
+    expect(premier.map((x) => x.name)).toEqual(["Bistrot"]);
+    expect((await listSwitchTargets(A.userId, { q: "CAFE" })).map((x) => x.id)).toEqual([M.org.id]);
+    const [societe] = await db
+      .insert(schema.companies)
+      .values({ organizationId: H.org.id, legalName: "Rive" })
+      .returning();
+    await db
+      .insert(schema.establishments)
+      .values({ organizationId: H.org.id, companyId: societe!.id, name: "Le Petit Zinc" });
+    expect((await listSwitchTargets(A.userId, { q: "petit zinc" })).map((x) => x.id)).toEqual([H.org.id]);
+    // Les jokers de la base sont cherchés comme du texte.
+    expect(await listSwitchTargets(A.userId, { q: "%" })).toEqual([]);
+  });
+
   it("refusé à un compte client", async () => {
     await expect(listSwitchTargets(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
   });

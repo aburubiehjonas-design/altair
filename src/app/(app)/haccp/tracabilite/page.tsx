@@ -172,7 +172,7 @@ export default async function TracePage({
               <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border">
                   {shown.map((t) => (
-                    <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
+                    <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "ligne-annulee" : ""}`}>
                       <div className="min-w-0 flex-1 text-sm">
                         <p className="font-medium">
                           {t.productLabel}

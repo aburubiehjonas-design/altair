@@ -8,6 +8,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort, addDays, mondayOf } from "@/lib/team/planning";
@@ -165,6 +166,7 @@ export async function yearCounters(
       and(
         eq(S.organizationId, ctx.organizationId),
         inArray(S.employeeId, ids),
+        expectedShift(),
         gte(S.date, yearStart),
         // Clôture de décembre : la semaine du 31 est lue jusqu'au dimanche, sinon ses heures de janvier ne comptent nulle part.
         lte(S.date, last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last),

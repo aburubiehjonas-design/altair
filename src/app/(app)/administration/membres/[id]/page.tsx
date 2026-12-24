@@ -24,6 +24,7 @@ import {
   transferOwnershipAction,
   updateMemberAction,
 } from "../../member-actions";
+import { devicesAddedBy } from "@/lib/services/account/tablets";
 import { RoleScope } from "../../members";
 import { profilesForRole } from "@/lib/auth/job-profiles";
 
@@ -48,6 +49,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
   const isOwner = s.ctx.role === "owner";
   const restricted = s.ctx.establishmentIds !== null;
   const fine = isOwner && m.customizable ? await getMemberAccess(s.ctx, id) : null;
+  const devices = m.editable ? await devicesAddedBy(s.ctx, m.userId) : [];
   const base = new Set<string>(fine?.roleDefaults ?? []),
     added = new Set<string>(fine?.added ?? []),
     removed = new Set<string>(fine?.removed ?? []);
@@ -251,7 +253,28 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                 className="space-y-0"
                 buttonClass="inline-flex h-10 items-center rounded-btn border border-danger/25 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8"
                 confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`}
-              />
+              >
+                {devices.length > 0 && (
+                  <div className="mb-3 max-w-xl space-y-2 text-sm" data-member-devices>
+                    <p className="text-warning">
+                      {devices.length > 1 ? "Ces appareils s'arrêteront" : "Cet appareil s'arrêtera"} avec son accès :{" "}
+                      {devices.map((d) => d.name).join(", ")}.
+                    </p>
+                    {devices.some((d) => d.mayKeep) && (
+                      <label className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          name="keepDevices"
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                        />
+                        <span>
+                          Les garder en service, à mon nom. À éviter pour un appareil que la personne emporte.
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+              </ActionForm>
             )}
           </div>
         </Card>

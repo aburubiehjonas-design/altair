@@ -5,7 +5,7 @@
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
@@ -918,5 +918,96 @@ describe("double clic (tour 6 Marketing)", () => {
       .from(schema.googlePosts)
       .where(and(eq(schema.googlePosts.establishmentId, est1), eq(schema.googlePosts.summary, input.summary)));
     expect(n.map((r) => r.id)).toEqual([first]);
+  });
+});
+
+describe("audit 360°, lot 8 : dates et suggestions", () => {
+  let E: Awaited<ReturnType<typeof makeTenant>>, est: string;
+  const X = schema.reservationExceptions;
+  const NOW = new Date("2027-03-01T08:00:00Z");
+  beforeAll(async () => {
+    E = await makeTenant("Lot 8", "owner", ["marketing"]);
+    const co = await createCompany(E.ctx, { legalName: "E SAS" });
+    est = (await createEstablishment(E.ctx, { companyId: co.id, name: "La Table" })).id;
+    await connectGoogle(E.ctx.organizationId, E.userId, [[est, "locations/88"]]);
+  });
+  const close = (day: string, more = {}) =>
+    db.insert(X).values({
+      organizationId: E.ctx.organizationId,
+      establishmentId: est,
+      day,
+      closed: true,
+      note: "dégât des eaux",
+      createdBy: E.userId,
+      ...more,
+    });
+
+  it("date impossible et événement déjà terminé : refusés à l'enregistrement", async () => {
+    await expect(createGooglePost(E.ctx, est, MANUAL("2027-04-31T10:00"), NOW)).rejects.toThrow(/date/i);
+    const ev = {
+      ...MANUAL("2027-03-20T10:00"),
+      topicType: "EVENT",
+      eventTitle: "Soirée jazz",
+      eventStartDate: "2027-03-12",
+      eventEndDate: "2027-03-12",
+    };
+    await expect(createGooglePost(E.ctx, est, ev, NOW)).rejects.toThrow(/sera terminé avant la publication/);
+    await expect(createGooglePost(E.ctx, est, { ...ev, scheduledFor: "2027-03-10T10:00" }, NOW)).resolves.toBeTruthy();
+  });
+
+  it("fermeture de plusieurs jours : une seule actualité, sans la raison ; avis importé ancien ignoré", async () => {
+    for (const d of ["2027-03-09", "2027-03-10", "2027-03-11"]) await close(d);
+    await db.insert(schema.reviews).values({
+      organizationId: E.ctx.organizationId,
+      establishmentId: est,
+      source: "google",
+      reviewedOn: "2023-05-01",
+      rating: 5,
+      author: "Léa",
+      text: "Un accueil formidable et une cuisine délicieuse, bravo à toute l'équipe !",
+      fingerprint: "f-lot8",
+      createdBy: E.userId,
+      createdAt: NOW,
+    });
+    await saveGooglePostSettings(
+      E.ctx,
+      est,
+      {
+        ...SETTINGS,
+        srcMenu: false,
+        srcEvents: false,
+        srcSeasonal: false,
+        weekdays: [1, 2, 3, 4, 5, 6, 7],
+        leadHours: 72,
+      },
+      NOW,
+    );
+    await generateGooglePostDrafts(NOW);
+    await generateGooglePostDrafts(new Date("2027-03-02T08:00:00Z"));
+    const rows = await db
+      .select()
+      .from(G)
+      .where(and(eq(G.establishmentId, est), ne(G.source, "manuel")));
+    expect(rows.map((r) => r.source)).toEqual(["horaires"]);
+    expect(rows[0]!.summary).toMatch(/fermé du mardi 9 mars au jeudi 11 mars/);
+    expect(rows[0]!.summary).not.toMatch(/dégât/i);
+  });
+
+  it("suggestion déplacée après le jour annoncé : texte à revoir, puis libérée de cette limite", async () => {
+    const [p] = await db
+      .select()
+      .from(G)
+      .where(and(eq(G.establishmentId, est), eq(G.source, "horaires")));
+    const same = MANUAL("2027-03-15T10:00", p!.summary);
+    await expect(updateGooglePost(E.ctx, p!.id, same, NOW)).rejects.toThrow(/modifiez aussi le texte/);
+    await updateGooglePost(
+      E.ctx,
+      p!.id,
+      MANUAL("2027-03-15T10:00", "Nous sommes de retour, à très vite à table !"),
+      NOW,
+    );
+    expect((await postOf(p!.id)).facts).toBeNull();
+    await expireGoogleDrafts(new Date("2027-03-14T10:00:00Z"));
+    expect((await postOf(p!.id)).status).not.toBe("expire");
   });
 });

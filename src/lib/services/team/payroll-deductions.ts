@@ -179,6 +179,7 @@ export async function requestAdvance(
       title: `Demande d'acompte : ${me.firstName} ${me.lastName}`,
       body: `${fmtAmount(v.amount)} sur ${v.month.slice(5)}/${v.month.slice(0, 4)}`,
       href: "/rh/acomptes",
+      establishmentId: me.establishmentId,
       email: false,
     });
     return row!;

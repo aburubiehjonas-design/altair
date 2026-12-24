@@ -78,7 +78,7 @@ export default async function ReceptionsPage({
                 </thead>
                 <tbody>
                   {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
-                    <tr key={c.id} className={`hover:bg-surface-2 ${c.cancelledAt ? "opacity-50" : ""}`}>
+                    <tr key={c.id} className={`hover:bg-surface-2 ${c.cancelledAt ? "ligne-annulee" : ""}`}>
                       <td className="num whitespace-nowrap">
                         {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
                         <Link

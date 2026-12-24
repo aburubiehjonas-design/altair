@@ -3,7 +3,13 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { LeaveError, addLeaveAdjustment, deleteLeaveAdjustment, saveLeaveSettings } from "@/lib/services/team/leave";
+import {
+  LeaveError,
+  addLeaveAdjustment,
+  adoptPayslipBalance,
+  deleteLeaveAdjustment,
+  saveLeaveSettings,
+} from "@/lib/services/team/leave";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -45,6 +51,29 @@ export async function addAdjustmentAction(_p: FormState, f: FormData): Promise<F
     });
     revalidatePath(`/equipe/conges/${id}`);
     return { status: "success", message: "Reprise enregistrée et compteur recalculé." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function adoptPayslipBalanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  try {
+    const { changed } = await adoptPayslipBalance(s.ctx, {
+      employeeId: id,
+      month: str(f, "month"),
+      balancePrev: str(f, "balancePrev"),
+      balanceCur: str(f, "balanceCur"),
+    });
+    revalidatePath(`/equipe/conges/${id}`);
+    return {
+      status: "success",
+      message: changed
+        ? "Soldes du bulletin repris : les compteurs repartent de là."
+        : "Les compteurs affichaient déjà ces soldes : rien à corriger.",
+    };
   } catch (e) {
     return fail(e);
   }

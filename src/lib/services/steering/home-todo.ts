@@ -34,6 +34,7 @@ import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { payables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
@@ -278,6 +279,11 @@ export async function homeTodo(
       jobs.push(
         safe("administratif", "securite", () => safetyTodos(ctx, e, { rh: packs.includes("rh"), multi, today })),
       );
+
+  // Pannes et entretien : pour qui les suit ou valide les devis, même sans le menu Administratif (chef de cuisine).
+  if (can("maintenance.view") && (can("maintenance.manage") || can("maintenance.approve")))
+    for (const e of ests)
+      jobs.push(safe("administratif", "entretien", () => maintenanceTodos(ctx, e, { multi, today })));
 
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(

@@ -10,6 +10,7 @@
  */
 import { and, asc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
@@ -46,6 +47,7 @@ export async function runMissedClockAlerts(
         isNull(S.missedClockAlertAt),
         isNull(S.validatedAt),
         eq(S.noShow, false),
+        expectedShift(),
       ),
     );
   const due = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM));
@@ -114,56 +116,63 @@ export async function runMissedClockAlerts(
     .where(inArray(schema.establishments.id, ests));
   let sent = 0;
   const touched = new Set<string>();
+  const failures: unknown[] = [];
   for (const est of new Set(missed.map((s) => s.est))) {
-    const mine = missed.filter((s) => s.est === est);
-    // Marqué avant l'envoi : deux passes simultanées n'envoient pas deux fois.
-    const marked = await dbx
-      .update(S)
-      .set({ missedClockAlertAt: now })
-      .where(
-        and(
-          inArray(
-            S.id,
-            mine.map((s) => s.id),
+    // Un restaurant en échec ne prive pas les autres de leurs rappels ; l'échec est signalé à la fin de la passe.
+    try {
+      const mine = missed.filter((s) => s.est === est);
+      // Marqué avant l'envoi : deux passes simultanées n'envoient pas deux fois.
+      const marked = await dbx
+        .update(S)
+        .set({ missedClockAlertAt: now })
+        .where(
+          and(
+            inArray(
+              S.id,
+              mine.map((s) => s.id),
+            ),
+            isNull(S.missedClockAlertAt),
           ),
-          isNull(S.missedClockAlertAt),
-        ),
-      )
-      .returning({ id: S.id });
-    const ok = new Set(marked.map((m) => m.id));
-    const list = mine
-      .filter((s) => ok.has(s.id))
-      .map((s) => ({ s, p: people.find((p) => p.id === s.employeeId) }))
-      .filter((x) => x.p && !x.p.archivedAt);
-    if (!list.length) continue;
-    const org = list[0]!.s.org,
-      estName = names.find((n) => n.id === est)?.name ?? "l'établissement";
-    for (const { s, p } of list) {
-      if (!p!.userId) continue;
-      await dispatchNotification(dbx, org, [p!.userId], {
+        )
+        .returning({ id: S.id });
+      const ok = new Set(marked.map((m) => m.id));
+      const list = mine
+        .filter((s) => ok.has(s.id))
+        .map((s) => ({ s, p: people.find((p) => p.id === s.employeeId) }))
+        .filter((x) => x.p && !x.p.archivedAt);
+      if (!list.length) continue;
+      const org = list[0]!.s.org,
+        estName = names.find((n) => n.id === est)?.name ?? "l'établissement";
+      for (const { s, p } of list) {
+        if (!p!.userId) continue;
+        await dispatchNotification(dbx, org, [p!.userId], {
+          category: "planning",
+          kind: "oubli_pointage",
+          title: `Pensez à pointer : votre shift a commencé à ${hm(s.start)}`,
+          body: `${estName} : aucun pointage pour l'instant. Pointez sur la borne, ou prévenez votre responsable.`,
+          href: "/mon-planning",
+          email: false,
+        });
+      }
+      const managers = await membersWith(dbx, org, "clock.manage", est);
+      const label = list.map(({ s, p }) => `${p!.firstName} ${p!.lastName.toUpperCase()} (${hm(s.start)})`).join(" · ");
+      await dispatchNotification(dbx, org, managers, {
         category: "planning",
         kind: "oubli_pointage",
-        title: `Pensez à pointer : votre shift a commencé à ${hm(s.start)}`,
-        body: `${estName} : aucun pointage pour l'instant. Pointez sur la borne, ou prévenez votre responsable.`,
-        href: "/mon-planning",
+        title:
+          list.length === 1
+            ? `Oubli de pointage à ${estName} : ${list[0]!.p!.firstName} ${list[0]!.p!.lastName.toUpperCase()}`
+            : `Oublis de pointage à ${estName} : ${list.length} salariés`,
+        body: label,
+        href: `/pointeuse/emargement?e=${est}`,
         email: false,
       });
+      sent += list.length;
+      touched.add(est);
+    } catch (e) {
+      failures.push(e);
     }
-    const managers = await membersWith(dbx, org, "clock.manage", est);
-    const label = list.map(({ s, p }) => `${p!.firstName} ${p!.lastName.toUpperCase()} (${hm(s.start)})`).join(" · ");
-    await dispatchNotification(dbx, org, managers, {
-      category: "planning",
-      kind: "oubli_pointage",
-      title:
-        list.length === 1
-          ? `Oubli de pointage à ${estName} : ${list[0]!.p!.firstName} ${list[0]!.p!.lastName.toUpperCase()}`
-          : `Oublis de pointage à ${estName} : ${list.length} salariés`,
-      body: label,
-      href: `/pointeuse/emargement?e=${est}`,
-      email: false,
-    });
-    sent += list.length;
-    touched.add(est);
   }
+  if (failures.length) throw failures[0];
   return { sent, establishments: touched.size };
 }

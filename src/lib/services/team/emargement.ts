@@ -10,6 +10,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   buildSessions,
@@ -122,6 +123,7 @@ export async function kioskBoard(
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, establishmentId),
           eq(schema.shifts.date, day),
+          expectedShift(),
         ),
       ),
     dbx
@@ -241,7 +243,12 @@ async function loadEmargement(ctx: AccessContext, establishmentId: string, days:
       .select()
       .from(S)
       .where(
-        and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, establishmentId), inArray(S.date, days)),
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          eq(S.establishmentId, establishmentId),
+          inArray(S.date, days),
+          expectedShift(),
+        ),
       ),
     dbx
       .select()

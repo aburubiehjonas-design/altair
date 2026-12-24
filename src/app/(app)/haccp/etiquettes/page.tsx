@@ -174,7 +174,7 @@ export default async function LabelsPage({
                     return (
                       <li
                         key={r.id}
-                        className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}
+                        className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}
                       >
                         <div className="min-w-0 flex-1 text-sm">
                           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">

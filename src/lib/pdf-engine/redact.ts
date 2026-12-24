@@ -35,6 +35,7 @@ import { pageView } from "./geometry";
 import { dropHiddenAppearances, exposeText, storedImage, type StoredImage } from "./hidden";
 import {
   assertLang,
+  mapLanes,
   ocrImageFile,
   pageImage,
   pdfOut,
@@ -49,6 +50,7 @@ import {
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { variants } from "./ocr-variants";
+import { embedPixels, rasterRgba, renderPage } from "./page-raster";
 import { normalizedWords } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 
@@ -321,9 +323,16 @@ const UPRIGHT_WORDS = 5;
  * Cadres des mots cherchés dans une image, en fractions de l'image. Une lecture par paragraphes (remise droite si elle ne
  * donne rien), puis ce qui n'a pas été lu avec certitude est relu mot à mot : tel quel (tampon, signature), contraste
  * renforcé (écriture pâle), puis incliné. `thorough` : tout est relu, même ce qui paraît sûr (un mot penché se lit parfois
- * en morceaux), quand on sait que le mot est là.
+ * en morceaux), quand on sait que le mot est là. `seen` reçoit les termes vus.
  */
-async function readBoxes(dir: string, image: string, page: number, terms: string[], thorough = false): Promise<Box[]> {
+async function readBoxes(
+  dir: string,
+  image: string,
+  page: number,
+  terms: string[],
+  seen: Set<string>,
+  thorough = false,
+): Promise<Box[]> {
   const boxes: Box[] = [];
   const known: Box[] = [];
   let sure = 0;
@@ -336,7 +345,11 @@ async function readBoxes(dir: string, image: string, page: number, terms: string
       known.push(place(w));
       if (/\p{L}{4}/u.test(w.text)) sure++;
     }
-    for (const h of redactionHits(words, terms, true)) boxes.push(place(words[h]!));
+    for (const t of terms)
+      for (const h of redactionHits(words, [t], true)) {
+        seen.add(t);
+        boxes.push(place(words[h]!));
+      }
   };
   const { width, height } = await loadImageSafe(await readFile(image)).catch(() => {
     throw new PdfEngineError(`La page ${page} est trop grande pour être traitée.`);
@@ -366,7 +379,7 @@ export function unturn(b: { x0: number; y0: number; x1: number; y1: number }, tu
  * à l'écran mais s'extrait. Rend les pages à transformer en image : celles qui le contiennent, et celles dont une image
  * n'a pas pu être lue (trop nombreuses).
  */
-async function hiddenInImages(dir: string, copy: string, images: StoredImage[], terms: string[]) {
+async function hiddenInImages(dir: string, copy: string, images: StoredImage[], terms: string[], seen: Set<string>) {
   const found: number[] = [];
   const list = images.slice(0, OCR_MAX_PAGES_PER_JOB);
   if (list.length) await assertLang(dir, "fra+eng");
@@ -374,7 +387,7 @@ async function hiddenInImages(dir: string, copy: string, images: StoredImage[], 
     if (m.pages.every((n) => found.includes(n))) continue;
     reportStep(`Lecture des images du fichier, ${i + 1} sur ${list.length}`);
     const file = await storedImage(dir, copy, m.at);
-    if ((await readBoxes(dir, file, m.pages[0]!, terms)).length) found.push(...m.pages);
+    if ((await readBoxes(dir, file, m.pages[0]!, terms, seen)).length) found.push(...m.pages);
   }
   const skipped = images.slice(OCR_MAX_PAGES_PER_JOB).flatMap((m) => m.pages);
   return { found: [...new Set(found)], skipped: [...new Set(skipped)].filter((n) => !found.includes(n)) };
@@ -400,23 +413,36 @@ export function pageList(pages: number[]): string {
   return `pages ${shown.slice(0, -1).join(", ")} et ${shown.at(-1)}`;
 }
 
+const MAX_TERMS = 40;
+
+/** Mots et nombres à masquer, séparés par « ; » ou une ligne. Un terme qui ne peut pas être cherché est dit. Règle pure. */
+export function redactionTerms(input: string): { terms: string[]; refused: string | null } {
+  const all = [...new Set(input.split(/[;\n]/).map((t) => t.trim()))].filter(Boolean);
+  const short = all.filter((t) => t.length < 2 || !normalizedWords(t).length);
+  const refused = !all.length
+    ? "Indiquez au moins un mot ou un nombre à masquer."
+    : short.length
+      ? `« ${short[0]} » est trop court pour être cherché : deux lettres ou chiffres au moins.`
+      : all.length > MAX_TERMS
+        ? `${all.length} mots à masquer, ${MAX_TERMS} au plus en une fois.`
+        : null;
+  return { terms: all, refused };
+}
+
 export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
-  const terms = (o.termes ?? "")
-    .split(";")
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2 && normalizedWords(t).length)
-    .slice(0, 40);
-  if (!terms.length) throw new PdfEngineError("Indiquez au moins un mot ou un nombre à masquer.");
+  const { terms, refused } = redactionTerms(o.termes ?? "");
+  if (refused) throw new PdfEngineError(refused);
   const found = await findTargets(dir, p, terms);
+  const seen = new Set<string>();
   const { targets } = found;
   const toRead = found.toRead.slice(0, OCR_MAX_PAGES_PER_JOB);
   const unread = found.toRead.slice(OCR_MAX_PAGES_PER_JOB).sort((a, b) => a - b);
   if (toRead.length) await assertLang(dir, "fra+eng");
   for (const [i, n] of toRead.entries()) {
     reportStep(`Lecture des images, page ${i + 1} sur ${toRead.length}`);
-    const boxes = await readBoxes(dir, await pageImage(dir, p, n), n, terms);
+    const boxes = await readBoxes(dir, await pageImage(dir, p, n), n, terms, seen);
     if (!boxes.length) continue;
     const same = targets.find((x) => x.page === n);
     if (same) same.boxes.push(...boxes);
@@ -426,11 +452,11 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   const images = found.all.images
     .map((m) => ({ ...m, pages: m.pages.filter((n) => !isTarget(n)) }))
     .filter((m) => m.pages.length);
-  const inImages = await hiddenInImages(dir, found.all.copy, images, terms);
+  const inImages = await hiddenInImages(dir, found.all.copy, images, terms, seen);
   // Le mot est dans une image de ces pages sans avoir été vu à l'affichage : caché, ou lu en morceaux. Lecture complète.
   for (const [i, page] of inImages.found.entries()) {
     reportStep(`Seconde lecture, page ${i + 1} sur ${inImages.found.length}`);
-    targets.push({ page, boxes: await readBoxes(dir, await pageImage(dir, p, page), page, terms, true) });
+    targets.push({ page, boxes: await readBoxes(dir, await pageImage(dir, p, page), page, terms, seen, true) });
   }
   const unseen = inImages.found.filter((n) => !targets.find((t) => t.page === n)?.boxes.length).sort((a, b) => a - b);
   // Pages sans mot trouvé mais avec une image impossible à lire à part : aplaties par précaution si un fichier est produit.
@@ -439,26 +465,20 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   if (targets.length) targets.push(...caution.map((page) => ({ page, boxes: [] })));
   targets.sort((a, b) => a.page - b.page);
 
-  const { createCanvas } = await import("@napi-rs/canvas");
+  const { createCanvas, ImageData } = await import("@napi-rs/canvas");
   let scrubbed = 0;
   let attached = false;
   let masked = 0;
   const edited = await withPdfLib(dir, p, async (doc) => {
     ownResources(doc);
-    for (const [k, t] of targets.entries()) {
+    const blackOut = async (t: (typeof targets)[number], k: number) => {
       reportStep(`Masquage de la page ${k + 1} sur ${targets.length}`);
-      const prefix = join(dir, `cav-${t.page}`);
-      const n = String(t.page);
-      const dpi = String(await renderDpi(dir, p.viewPath, t.page, DPI));
-      await runEngine("pdftoppm", ["-q", "-r", dpi, "-png", "-f", n, "-l", n, "-singlefile", p.viewPath, prefix], {
-        cwd: dir,
-      });
-      const img = await loadImageSafe(await readFile(`${prefix}.png`)).catch(() => {
-        throw new PdfEngineError(`La page ${t.page} est trop grande pour être traitée.`);
-      });
+      const dpi = await renderDpi(dir, p.viewPath, t.page, DPI);
+      const img = await renderPage(dir, p.viewPath, t.page, dpi, false);
+      if (!img) throw new PdfEngineError(`La page ${t.page} est trop grande pour être traitée.`);
       const c = createCanvas(img.width, img.height);
       const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
+      ctx.putImageData(new ImageData(rasterRgba(img), img.width, img.height), 0, 0);
       const cover = (boxes: Box[], color: string) => {
         ctx.fillStyle = color;
         for (const b of boxes)
@@ -478,7 +498,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
         // Cadres en blanc le temps de la relecture : ce qui est déjà masqué ne ralentit pas l'OCR.
         cover(done, "#fff");
         await writeFile(check, await c.encode("png"));
-        const left = await readBoxes(dir, check, t.page, terms, thorough);
+        const left = await readBoxes(dir, check, t.page, terms, seen, thorough);
         if (!left.length) break;
         if (pass === 3)
           throw new PdfEngineError(
@@ -487,9 +507,11 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
         done.push(...left);
       }
       cover(done, "#000");
-      const png = await doc.embedPng(await c.encode("png"));
-      replaceByImage(doc, doc.getPage(t.page - 1), png.ref);
-    }
+      const { data } = ctx.getImageData(0, 0, img.width, img.height);
+      replaceByImage(doc, doc.getPage(t.page - 1), await embedPixels(doc, data, img.width, img.height));
+    };
+    // Sans relecture par OCR (déjà gourmande), trois pages à la fois.
+    await mapLanes(targets, blackOut, toRead.length || inImages.found.length ? 1 : 3);
     if (targets.length) pruneFields(doc);
     attached = dropHidden(doc);
     dropHiddenAppearances(doc);
@@ -503,11 +525,14 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     return {
       outputs: [],
       notes: [
-        "Aucun de ces mots n'a été trouvé dans le document. Vérifiez l'orthographe ; sur un scan flou, un mot peut échapper à la lecture.",
+        "Aucun de ces mots n'a été trouvé dans le document. Vérifiez l'orthographe et séparez les mots par un point-virgule ; sur un scan flou, un mot peut échapper à la lecture.",
         ...(unreadNote ? [unreadNote] : []),
       ],
       engines: ["Poppler"],
     };
+  // Un terme mal écrit ne doit pas passer pour masqué parce qu'un autre l'a été.
+  const texts = [...found.all.pages, found.all.hiddenAnnots, await allStrings(dir, p.path)].join("\n\n");
+  const missed = terms.filter((t) => !seen.has(t) && !leftoverTerms(texts, [t]).length);
   const out = await rewriteClean(dir, edited);
   const res = await pdfOut(dir, out, `${stem(p.name)}-caviarde.pdf`, p, { pages: p.info.pages, textMayChange: true });
   // Relecture du fichier produit, tout ce qui pourrait être caché étant rallumé, et de toutes ses chaînes.
@@ -520,6 +545,12 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       ? `Encore présents : ${leftover.join(", ")}`
       : (unreadNote ?? (masked ? pluriel(masked, "mot masqué", "mots masqués") : "Mentions cachées retirées")),
   });
+  if (missed.length)
+    res.checks.push({
+      label: missed.length > 1 ? "Mots non trouvés, donc non masqués" : "Mot non trouvé, donc non masqué",
+      status: "attention",
+      detail: `${missed.map((t) => `« ${t} »`).join(", ")} : vérifiez l'orthographe.`,
+    });
   if (toRead.length)
     res.checks.push({
       label: "Pages scannées ou avec image",

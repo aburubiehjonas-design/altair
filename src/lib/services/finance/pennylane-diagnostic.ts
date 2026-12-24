@@ -20,7 +20,7 @@ import {
   type CheckResult,
   type Diagnostic,
 } from "@/lib/pennylane/diagnostic";
-import { connection, type PennylaneConfig } from "@/lib/services/finance/pennylane";
+import { connection, mergeConfig } from "@/lib/services/finance/pennylane";
 import { writeAudit } from "@/lib/services/core/audit";
 
 /** Pause entre deux appels : Pennylane accepte 25 requêtes toutes les 5 secondes par jeton. */
@@ -104,7 +104,7 @@ export async function diagnosePennylane(
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.integrationConnections)
-      .set({ publicConfig: { ...(c.publicConfig as PennylaneConfig), lastDiagnostic: diagnostic } })
+      .set({ publicConfig: mergeConfig({ lastDiagnostic: diagnostic }) })
       .where(eq(schema.integrationConnections.id, c.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

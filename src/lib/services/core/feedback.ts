@@ -7,7 +7,7 @@
  * Visibilité dans le restaurant : l'auteur, et la direction (`feedback.manage`) pour ses établissements. Jamais les collègues.
  * Écrire à ALTAIR n'est lié à aucun droit : tout membre peut le faire, même un accès limité à un seul module.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -409,7 +409,7 @@ export async function notify(
   dbx: DB | Tx,
   organizationId: string,
   userIds: string[],
-  n: { kind: string; title: string; body?: string | null; href?: string | null; email?: NotificationInput["email"] },
+  n: Pick<NotificationInput, "title" | "body" | "href" | "email" | "establishmentId"> & { kind: string },
 ) {
   if (!userIds.length) return;
   await dispatchNotification(dbx, organizationId, userIds, { category: n.kind, ...n });
@@ -485,6 +485,7 @@ export async function deleteNotifications(ctx: AccessContext, ids: readonly stri
   const N = schema.notifications;
   const valid = ids.filter(isUuid).slice(0, 100);
   if (!valid.length) return 0;
+  await forgetWaitingPush(dbx, ctx, valid);
   const gone = await dbx
     .delete(N)
     .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), inArray(N.id, valid)))
@@ -492,10 +493,28 @@ export async function deleteNotifications(ctx: AccessContext, ids: readonly stri
   return gone.length;
 }
 
+/** Notification supprimée pendant la nuit : son push gardé pour le matin ne part plus. */
+async function forgetWaitingPush(dbx: DB | Tx, ctx: AccessContext, ids?: string[]) {
+  const D = schema.notificationDeliveries;
+  await dbx
+    .update(D)
+    .set({ status: "desactive", error: "Supprimée avant l'envoi.", payload: null, nextAttemptAt: null })
+    .where(
+      and(
+        eq(D.organizationId, ctx.organizationId),
+        eq(D.userId, ctx.userId),
+        eq(D.channel, "push"),
+        eq(D.status, "en_attente"),
+        ids ? inArray(D.notificationId, ids) : isNotNull(D.notificationId),
+      ),
+    );
+}
+
 /** « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé. */
 export async function clearNotifications(ctx: AccessContext, dbx: DB = defaultDb) {
   const N = schema.notifications;
   return dbx.transaction(async (tx) => {
+    await forgetWaitingPush(tx, ctx);
     const gone = await tx
       .delete(N)
       .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId)))

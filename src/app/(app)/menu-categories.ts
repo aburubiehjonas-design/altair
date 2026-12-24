@@ -32,6 +32,7 @@ export function menuCategories(s: Awaited<ReturnType<typeof requirePage>>): NavC
       centralPurchasing: central,
       platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+      maintenance: hasPermission(s.ctx, "maintenance.view"),
       reglages: {
         members: hasPermission(s.ctx, "members.manage"),
         journal: hasPermission(s.ctx, "audit.view"),

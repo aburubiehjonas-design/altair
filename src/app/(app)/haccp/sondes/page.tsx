@@ -173,7 +173,7 @@ export default async function SensorsPage({
                     </thead>
                     <tbody>
                       {sensors.map(({ sensor: x, equipmentName, range, silent, lastConform }) => (
-                        <tr key={x.id} className={x.archivedAt ? "opacity-50" : undefined}>
+                        <tr key={x.id} className={x.archivedAt ? "ligne-annulee" : undefined}>
                           <td className="font-medium">
                             {x.name}
                             <p className="text-xs font-normal text-muted">

@@ -3,6 +3,7 @@
  * domaine de chaque table, colonnes personnelles et secrètes (jamais affichées en clair), règles de rangement
  * partagées avec `tests/integration/db-regles.test.ts`. Module pur : aucune lecture de la base ici.
  */
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export type DomainKey = "structure" | "rh" | "haccp" | "achats" | "finance" | "clients" | "outils" | "securite";
 
@@ -225,7 +226,7 @@ export function previewCell(table: string, column: string, value: unknown, dataT
   if (cls === "secret") return "[secret]";
   if (cls === "personnel") return "••••";
   if (!previewShowsValue(table, column, dataType)) return "[texte]";
-  if (value instanceof Date) return value.toISOString().slice(0, 16).replace("T", " ");
+  if (value instanceof Date) return fmtDateTime(value);
   if (Buffer.isBuffer(value)) return `[binaire ${value.length} o]`;
   const s = typeof value === "object" ? JSON.stringify(value) : String(value);
   if (/^data:/.test(s)) return "[fichier]";

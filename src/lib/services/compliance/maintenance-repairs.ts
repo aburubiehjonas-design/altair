@@ -89,7 +89,7 @@ async function notifyApprovers(
   n: { kind: string; title: string; body: string; href: string },
 ) {
   const to = await membersWith(tx, organizationId, "maintenance.approve", establishmentId, except);
-  if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", ...n });
+  if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", establishmentId, ...n });
 }
 
 /* ──────────────── Devis ──────────────── */
@@ -266,6 +266,7 @@ export async function decideQuote(
         kind: "devis_decide",
         title: `Devis ${decision === "valide" ? "validé" : "refusé"} : ${issue.equipmentName}`,
         body: `${q.repairer} · ${amountText(q.amountHt, q.amountTtc)}${note ? ` · ${note}` : ""}`,
+        establishmentId: q.establishmentId,
         href: `/maintenance/pannes/${issue.id}`,
       });
     }

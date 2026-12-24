@@ -6,8 +6,12 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   createDefaultServices,
   createReservation,
+  dayAgenda,
   getReminderSettings,
+  getReservation,
   saveSelfCancelSettings,
+  searchReservations,
+  weekAgenda,
 } from "@/lib/services/reservations/reservations";
 import {
   SELF_CANCEL_REASON,
@@ -16,6 +20,7 @@ import {
   publicReservationView,
 } from "@/lib/services/reservations/reservation-self-service";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { mondayOf } from "@/lib/reservations/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -67,6 +72,18 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
     expect(r.manageToken).toMatch(/^[0-9a-f]{64}$/);
     const [m] = await mails("reservation_confirmation");
     expect(m!.text).toContain(`https://altair.test/ma-reservation/${r.manageToken}`);
+    // C13-027 : aucune lecture de l'équipe ne rend ce jeton, qui permet d'annuler sans compte.
+    const viewer = { ...A.ctx, role: "viewer" as const };
+    const reads = await Promise.all([
+      dayAgenda(viewer, est, DAY),
+      weekAgenda(viewer, est, mondayOf(DAY)),
+      getReservation(viewer, r.id),
+      searchReservations(viewer, est, "Durand", DAY),
+    ]);
+    for (const read of reads) {
+      expect(JSON.stringify(read)).toContain("Durand");
+      expect(JSON.stringify(read)).not.toContain(r.manageToken);
+    }
   });
 
   it("page client : réservation visible, annulation possible ; jeton inconnu → introuvable", async () => {

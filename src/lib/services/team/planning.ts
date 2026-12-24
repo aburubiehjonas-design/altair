@@ -13,6 +13,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
@@ -73,6 +74,7 @@ import {
 import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { employeeForOthers } from "@/lib/services/team/team";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
@@ -712,21 +714,23 @@ export function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): strin
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
 export async function getWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
-  return hidePay(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
+  return forViewer(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
 }
 
 /**
  * Paie d'une personne (chantier 13, C13-008) : coût ÷ heures donnait le taux horaire de chacun à qui voit seulement
- * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent.
+ * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent. L'état civil
+ * et les titres suivent les mêmes droits que la fiche de la personne (C13-026).
  */
-function hidePay<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
+function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
   const paySeen = canReadPayroll(ctx);
-  if (paySeen) return { ...w, paySeen };
+  const rows = w.rows.map((r) => ({ ...r, employee: employeeForOthers(ctx, r.employee) }));
+  if (paySeen) return { ...w, rows, paySeen };
   const bare = <C extends object | null>(c: C): C => (c ? { ...c, hourlyRateGross: null, monthlyGross: null } : c);
   return {
     ...w,
     paySeen,
-    rows: w.rows.map((r) => ({
+    rows: rows.map((r) => ({
       ...r,
       rate: null,
       cost: null,
@@ -1623,6 +1627,8 @@ export async function validateDay(
           eq(schema.shifts.date, d),
           sql`${schema.shifts.employeeId} is not null`,
           sql`${schema.shifts.validatedAt} is null`,
+          // Absent toute la journée : son service n'a pas été fait (C02-045).
+          expectedShift(),
           // Audit ChatGPT PEO-02 (v0.565) : un salarié qui a pointé ce jour-là se valide depuis l'émargement, avec ses
           // heures pointées (écart et motif), jamais « tel que prévu ».
           sql`not exists (select 1 from ${schema.clockEvents} ce where ce.organization_id = ${schema.shifts.organizationId}
@@ -1821,7 +1827,7 @@ export async function weekPerformance(
       : null,
   };
   return {
-    week: hidePay(ctx, w),
+    week: forViewer(ctx, w),
     canSales,
     laborSeen,
     days: laborSeen ? days : days.map((d) => ({ ...d, plannedCost: null, realCost: null, costPct: null })),
@@ -2430,6 +2436,7 @@ export async function monthPlanningData(
       and(
         eq(schema.shifts.organizationId, ctx.organizationId),
         eq(schema.shifts.establishmentId, establishmentId),
+        expectedShift(),
         gte(schema.shifts.date, first),
         lte(schema.shifts.date, last),
       ),
@@ -2710,16 +2717,23 @@ async function yearDone(ctx: AccessContext, ids: string[], from: string, to: str
   // Dans une transaction, deux modifications portent le même numéro : calcul direct, sans mémoire.
   if (dbx !== defaultDb) return yearDoneUncached(ctx, ids, from, to, dbx);
   const S = schema.shifts,
-    C = schema.clockEvents;
+    C = schema.clockEvents,
+    A = schema.planningAbsences;
   // L'empreinte est lue AVANT les données : un changement entre les deux sera vu à la lecture suivante.
   const print = sql<string>`count(*) || ':' || coalesce(sum(xmin::text::bigint), 0)`;
-  const [shiftPrints, clockPrints] = await allFor(dbx, [
+  const [shiftPrints, clockPrints, absencePrints] = await allFor(dbx, [
     () =>
       dbx
         .select({ id: S.employeeId, print })
         .from(S)
         .where(
-          and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids), gte(S.date, from), lte(S.date, to)),
+          and(
+            eq(S.organizationId, ctx.organizationId),
+            inArray(S.employeeId, ids),
+            gte(S.date, from),
+            lte(S.date, to),
+            expectedShift(),
+          ),
         )
         .groupBy(S.employeeId),
     () =>
@@ -2730,13 +2744,23 @@ async function yearDone(ctx: AccessContext, ids: string[], from: string, to: str
           and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, ids), gte(C.day, from), lte(C.day, to)),
         )
         .groupBy(C.employeeId),
+    // Une absence posée ou retirée change les services comptés (C02-045).
+    () =>
+      dbx
+        .select({ id: A.employeeId, print })
+        .from(A)
+        .where(
+          and(eq(A.organizationId, ctx.organizationId), inArray(A.employeeId, ids), gte(A.date, from), lte(A.date, to)),
+        )
+        .groupBy(A.employeeId),
   ]);
   const shiftBy = new Map(shiftPrints.map((r) => [r.id, r.print])),
-    clockBy = new Map(clockPrints.map((r) => [r.id, r.print]));
+    clockBy = new Map(clockPrints.map((r) => [r.id, r.print])),
+    absenceBy = new Map(absencePrints.map((r) => [r.id, r.print]));
   const out = new Map<string, YearDone>(),
     stale: string[] = [];
   const key = (id: string) => `${ctx.organizationId}|${from}|${id}`;
-  const printOf = (id: string) => `${shiftBy.get(id) ?? "-"}|${clockBy.get(id) ?? "-"}`;
+  const printOf = (id: string) => `${shiftBy.get(id) ?? "-"}|${clockBy.get(id) ?? "-"}|${absenceBy.get(id) ?? "-"}`;
   for (const id of ids) {
     const hit = YEAR_DONE.get(key(id));
     if (hit?.print === printOf(id)) out.set(id, hit.done);
@@ -2803,7 +2827,7 @@ async function yearDoneUncached(ctx: AccessContext, ids: string[], from: string,
               ids.map((i) => sql`${i}::uuid`),
               sql`, `,
             )})
-            and date >= ${from}::date and date <= ${to}::date)
+            and date >= ${from}::date and date <= ${to}::date and ${expectedShift()})
         select employee_id as "employeeId", to_char(date_trunc('week', date)::date, 'YYYY-MM-DD') as "monday",
           to_char(min(date), 'YYYY-MM-DD') as "first",
           sum(case when validated_at is null then ${wall(st, en, sql`break_minutes`)} when no_show then 0

@@ -107,6 +107,10 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     const ca = v.compare.find((c) => c.key === "revenue")!;
     expect([ca.accountant, ca.altair, ca.diff]).toEqual(["10000.00", "9500.00", "-500.00"]); // sans les 5 000 € de l'établissement non relié
     expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
+    // C19-067 : e3 est dans la même société : ses ventes sont dans les comptes du comptable, l'écart est expliqué.
+    expect(v.sharedBooks).toBe(1);
+    // Un seul des deux restaurants reliés à la même société choisi : l'autre est signalé aussi.
+    expect((await accountingView(A.ctx, [e1], NOV, { fetcher: fake })).sharedBooks).toBe(2);
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
   });
 
@@ -129,6 +133,7 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
       .returning({ id: schema.integrationConnections.id });
     const v = await accountingView(A.ctx, [e1, e2, e3], NOV, { fetcher: fake });
     await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.id, bad!.id));
+    expect(v.sharedBooks).toBe(0); // e3 a sa propre société Pennylane : ses comptes ne sont pas dans cette balance
     expect(v.companies.map((c) => !!c.error)).toEqual([false, true]);
     expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
     const ca = v.compare.find((c) => c.key === "revenue")!;

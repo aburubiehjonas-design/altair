@@ -1,6 +1,7 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
@@ -334,7 +335,12 @@ async function joursTravailles(d: Demande, equipe: readonly Fiche[], from: strin
           .select()
           .from(S)
           .where(
-            and(eq(S.organizationId, d.ctx.organizationId), inArray(S.employeeId, qui), between(S.date, from, to)),
+            and(
+              eq(S.organizationId, d.ctx.organizationId),
+              inArray(S.employeeId, qui),
+              between(S.date, from, to),
+              expectedShift(),
+            ),
           ),
         db
           .select({ employeeId: E.employeeId, kind: E.kind, at: E.at, status: E.status, day: E.day })
@@ -459,6 +465,8 @@ export const heuresSup: Reponseur = async (d) => {
 
 /** « Combien d'heures a fait Alex ? » : la règle du relevé d'heures (validé, sinon pointage, sinon planning). */
 export const heuresTravail: Reponseur = async (d) => {
+  // Les pointages sont lus ici directement : même droit que la page Pointeuse (C13-025).
+  assertPermission(d.ctx, "clock.view");
   const lue = periodeDe(d, "personnel");
   // Aucune comparaison ici : la note habituelle « comparé à la même durée » serait fausse.
   const p: PeriodeLue = { ...lue, enCours: false };

@@ -1,3 +1,5 @@
+import { withoutTime } from "@/lib/notifications/group";
+import { pluriel } from "@/lib/format/pluriel";
 import { createHash } from "node:crypto";
 
 /**
@@ -37,9 +39,11 @@ const NOT_URGENT = new Set([
   "devis_decide",
   "facture_rattachee",
   "panne_reparee",
+  "petite_panne",
   "conservation_preavis",
   "acces_conserve",
   "journal_altere",
+  "resume_nuit",
 ]);
 
 export function pushLevel(category: string | undefined, kind?: string | null): PushLevel {
@@ -78,6 +82,21 @@ const NIGHT_OK = new Set([
   "test",
 ]);
 
+/** Au-delà, les notifications gardées la nuit arrivent en une seule au matin : dix sonneries à 7 h ne sont plus lues. */
+export const NIGHT_SUMMARY_OVER = 3;
+
+/** Texte du matin, et la page à ouvrir : celle des notifications si elles ne parlent pas toutes de la même. */
+export function nightSummary(list: readonly { title: string; href: string | null }[]) {
+  const titles = [...new Set(list.map((x) => x.title))];
+  const rest = titles.length - 3;
+  const href = list[0]?.href ?? null;
+  return {
+    title: `${list.length} notifications de la nuit`,
+    body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`.slice(0, 500),
+    href: href && list.every((x) => x.href === href) ? href : "/notifications",
+  };
+}
+
 const parisClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Paris",
   hour: "2-digit",
@@ -108,9 +127,9 @@ export function nightDeferral(kind: string, now: Date): Date | null {
  * différentes restent affichées toutes les deux. Avant la v0.901, l'étiquette était le sujet : sur Android et dans les
  * navigateurs, une deuxième chambre froide hors plage effaçait la première, sans sonner.
  */
-export function pushTag(category: string, title: string, href: string | null): string {
+export function pushTag(category: string, title: string, href: string | null, body?: string | null): string {
   return `${category}-${createHash("sha256")
-    .update(`${title}\u0000${href ?? ""}`)
+    .update(`${title}\u0000${href ?? ""}\u0000${withoutTime(body)}`)
     .digest("hex")
     .slice(0, 16)}`;
 }

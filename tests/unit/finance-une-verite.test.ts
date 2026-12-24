@@ -25,6 +25,10 @@ describe("audit Finance lot 2 : règles pures", () => {
       expect(salesSide(c)).toBe("food");
     for (const c of ["Cafés", "Jus d'orange", "Boissons froides", "Le bar"]) expect(salesSide(c)).toBe("drinks");
     expect(salesSide("Plats")).toBe("food");
+    // C19-068 : pluriels et rayons de bar comptés jusque-là en nourriture ; une planche apéro reste un plat.
+    for (const c of ["Whiskys", "Rhums", "Gins & vodkas", "Sirops", "Limonades", "Mocktails", "Tisanes", "Sakés"])
+      expect(salesSide(c)).toBe("drinks");
+    expect(salesSide("Planches apéro")).toBe("food");
     expect(salesSide(null)).toBeNull();
     expect(salesSide("  ")).toBeNull();
   });

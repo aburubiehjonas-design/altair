@@ -199,7 +199,7 @@ export default async function CoolingPage({
                             </summary>
                             <ul className="mt-1 space-y-1">
                               {points.map(({ point: x, by: who }) => (
-                                <li key={x.id} className={x.cancelledAt ? "opacity-50 line-through" : undefined}>
+                                <li key={x.id} className={x.cancelledAt ? "ligne-annulee line-through" : undefined}>
                                   {fmtTime(x.measuredAt)} · {x.temperature.replace(".", ",")} °C
                                   {x.note ? ` · ${x.note}` : ""} · {who}
                                   {canManage && !x.cancelledAt && (
@@ -264,7 +264,7 @@ export default async function CoolingPage({
                     </thead>
                     <tbody>
                       {history.map(({ row: p, by, curve }) => (
-                        <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
+                        <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
                           <td className="num whitespace-nowrap">
                             <Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">
                               {fmtDateTime(p.startAt)}

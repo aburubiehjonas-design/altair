@@ -5,7 +5,7 @@
  * en garde une copie, et les compare à ses propres factures d'achat. Rien n'est jamais écrit dans Pennylane :
  * Pennylane reste la comptabilité officielle.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -28,6 +28,7 @@ import {
   safeFileUrl,
   type Fetcher,
   type PennylaneKind,
+  type PennylaneRecord,
 } from "@/lib/pennylane/client";
 import { addDays } from "@/lib/reservations/rules";
 import { parseCategoryLinks } from "@/lib/pennylane/categories";
@@ -93,9 +94,12 @@ export const LINE_SYNC_DAYS = 120;
 /** Factures dont les lignes sont lues à chaque synchronisation (limite Pennylane : 25 requêtes / 5 s). */
 export const LINE_SYNC_MAX = 100;
 
+/** Factures introuvables (404) de suite avant d'arrêter une lecture : au-delà, c'est l'adresse qui a changé, pas une facture. */
+const MAX_NOT_FOUND = 5;
+
 /**
  * Lignes des factures fournisseurs récentes qui ne les incluaient pas : GET /supplier_invoices/{id}/invoice_lines
- * (chemin documenté, non confirmé par un appel réel). Un refus (403, 404) arrête la lecture sans effacer le reste.
+ * (chemin documenté, non confirmé par un appel réel). Un refus (403) arrête la lecture sans effacer le reste.
  */
 async function syncInvoiceLines(
   organizationId: string,
@@ -119,10 +123,12 @@ async function syncInvoiceLines(
         eq(R.kind, "supplier_invoice"),
         isNull(R.lines),
         gte(R.date, since),
+        sql`${R.raw}->>'archived_at' IS NULL`,
       ),
     )
     .orderBy(desc(R.date));
   let read = 0;
+  let notFound = 0;
   for (const r of todo.slice(0, LINE_SYNC_MAX)) {
     try {
       const { items } = await pennylaneList(
@@ -135,8 +141,11 @@ async function syncInvoiceLines(
         .set({ lines: mapLines(items) })
         .where(eq(R.id, r.id));
       read++;
+      notFound = 0;
       if (!fetcher && process.env.ALTAIR_PENNYLANE_TRANSPORT !== "mock") await new Promise((ok) => setTimeout(ok, 220));
     } catch (e) {
+      // C19-048 : une facture introuvable (supprimée dans Pennylane) ne bloque plus la lecture de toutes les autres.
+      if (e instanceof PennylaneError && e.status === 404 && ++notFound < MAX_NOT_FOUND) continue;
       return {
         read,
         pending: todo.length - read,
@@ -236,25 +245,26 @@ export async function syncInvoiceFiles(
         eq(R.establishmentId, establishmentId),
         eq(R.kind, "supplier_invoice"),
         gte(R.date, since),
+        sql`${R.raw}->>'archived_at' IS NULL`,
         sql`(${R.fileReadAt} IS NULL OR ${R.fileSource} IN ('absent', 'erreur'))`,
       ),
     )
-    .orderBy(desc(R.date));
-  const todo = rows.filter((r) => r.lines !== null && !linesHaveQuantities(r.lines));
-  let read = 0;
-  for (const r of todo.slice(0, FILE_SYNC_MAX)) {
+    // C19-049 : les échecs les plus anciens passent avant les plus récents, chacun a son tour.
+    .orderBy(sql`${R.fileReadAt} ASC NULLS FIRST`, desc(R.date));
+  const todo: { id: string; url: string }[] = [];
+  const absent: string[] = [];
+  for (const r of rows) {
+    if (r.lines === null || linesHaveQuantities(r.lines)) continue;
     const raw = r.raw as Record<string, unknown>;
-    const url =
-      typeof raw.public_file_url === "string"
-        ? raw.public_file_url
-        : typeof raw.source_file_url === "string"
-          ? raw.source_file_url
-          : null;
-    if (!url) {
-      if (r.fileSource !== "absent")
-        await dbx.update(R).set({ fileSource: "absent", fileReadAt: new Date() }).where(eq(R.id, r.id));
-      continue;
-    }
+    const url = [raw.public_file_url, raw.source_file_url].find((u): u is string => typeof u === "string") ?? null;
+    if (url) todo.push({ id: r.id, url });
+    else if (r.fileSource !== "absent") absent.push(r.id);
+  }
+  // Une facture sans fichier ne prend pas la place d'une facture à lire.
+  if (absent.length)
+    await dbx.update(R).set({ fileSource: "absent", fileReadAt: new Date() }).where(inArray(R.id, absent));
+  let read = 0;
+  for (const { id, url } of todo.slice(0, FILE_SYNC_MAX)) {
     let bytes: Uint8Array | null = null;
     try {
       bytes = await fileFetcher(url);
@@ -262,7 +272,7 @@ export async function syncInvoiceFiles(
       bytes = null;
     }
     if (!bytes) {
-      await dbx.update(R).set({ fileSource: "erreur", fileReadAt: new Date() }).where(eq(R.id, r.id));
+      await dbx.update(R).set({ fileSource: "erreur", fileReadAt: new Date() }).where(eq(R.id, id));
       continue;
     }
     const f = await readInvoiceFile(bytes);
@@ -274,7 +284,7 @@ export async function syncInvoiceFiles(
         fileReadAt: new Date(),
         deliveryFeeHt: f.deliveryFeeHt,
       })
-      .where(eq(R.id, r.id));
+      .where(eq(R.id, id));
     read++;
   }
   return { read, pending: Math.max(0, todo.length - FILE_SYNC_MAX), error: null };
@@ -311,8 +321,15 @@ async function syncInvoiceCategories(
         sql`(${R.categories} IS NULL OR jsonb_array_length(${R.categories}) = 0 OR ${R.categories}::text ILIKE '%non cat%')`,
       ),
     )
-    .orderBy(desc(R.date));
+    // C19-049 : jamais lues d'abord (les plus récentes en tête), puis celles à relire dans un ordre qui change à chaque
+    // passage : sinon 150 factures jamais classées dans Pennylane empêchaient pour toujours de lire les suivantes.
+    .orderBy(
+      sql`${R.categories} IS NOT NULL`,
+      sql`CASE WHEN ${R.categories} IS NULL THEN ${R.date} END DESC NULLS LAST`,
+      sql`random()`,
+    );
   let read = 0;
+  let notFound = 0;
   for (const r of todo.slice(0, CATEGORY_SYNC_MAX)) {
     try {
       const { items } = await pennylaneList(
@@ -325,8 +342,11 @@ async function syncInvoiceCategories(
         .set({ categories: parseCategoryLinks(items) })
         .where(eq(R.id, r.id));
       read++;
+      notFound = 0;
       if (!fetcher && process.env.ALTAIR_PENNYLANE_TRANSPORT !== "mock") await new Promise((ok) => setTimeout(ok, 220));
     } catch (e) {
+      // C19-048 : une facture introuvable (supprimée dans Pennylane) ne bloque plus la lecture de toutes les autres.
+      if (e instanceof PennylaneError && e.status === 404 && ++notFound < MAX_NOT_FOUND) continue;
       return {
         read,
         pending: todo.length - read,
@@ -397,6 +417,125 @@ export async function syncSupplierNames(
   return { names, error };
 }
 
+/** Pièces relues une par une à chaque lecture au plus (les autres à la suivante). */
+export const RECHECK_MAX = 25;
+
+/**
+ * Pièces gardées que la liste n'a pas rendues (C19-050) : une facture encore à payer trop ancienne pour la lecture partielle
+ * (payée depuis dans Pennylane), ou une pièce supprimée dans Pennylane. Chacune est redemandée par son identifiant, à tour
+ * de rôle : trouvée, elle est mise à jour ; introuvable (404), elle sort des comptes. Une facture supprimée est gardée comme
+ * une facture archivée ; une opération ou un compte supprimé est retiré de la copie. Jamais conclu sans preuve : si une pièce
+ * que la liste vient de rendre est introuvable elle aussi, c'est l'adresse qui a changé et rien n'est touché.
+ */
+async function recheckUnlisted(
+  c: Connection,
+  establishmentId: string,
+  token: string,
+  k: (typeof PENNYLANE_KINDS)[number],
+  read: { since: string | null; at: Date; control: string | null },
+  dbx: DB,
+  fetcher?: Fetcher,
+): Promise<{ refreshed: number; removed: string[] }> {
+  const R = schema.pennylaneRecords;
+  const invoice = k.kind === "supplier_invoice" || k.kind === "customer_invoice";
+  const out = { refreshed: 0, removed: [] as string[] };
+  if (!read.control) return out;
+  const inWindow = read.since ? gte(R.date, read.since) : sql`true`;
+  const rows = await dbx
+    .select({ id: R.id, externalId: R.externalId })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, c.organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.kind, k.kind),
+        lt(R.syncedAt, read.at),
+        sql`${R.raw}->>'archived_at' IS NULL`,
+        invoice ? or(inWindow, inArray(R.paymentStatus, ["unpaid", "partial"])) : inWindow,
+      ),
+    )
+    .orderBy(asc(R.syncedAt), desc(R.date))
+    .limit(RECHECK_MAX);
+  let controlled = false;
+  for (const r of rows) {
+    try {
+      const o = await pennylaneGet(token, `${k.path}/${encodeURIComponent(r.externalId)}`, {}, fetcher);
+      const m = o && typeof o === "object" ? mapRecord(k.kind, o as Record<string, unknown>) : null;
+      if (m?.externalId === r.externalId) {
+        await upsertRecords(c.organizationId, establishmentId, [m], new Date(), dbx);
+        out.refreshed++;
+      }
+    } catch (e) {
+      if (!(e instanceof PennylaneError) || e.status !== 404) return out;
+      if (!controlled) {
+        const ok = await pennylaneGet(token, `${k.path}/${encodeURIComponent(read.control)}`, {}, fetcher).then(
+          () => true,
+          () => false,
+        );
+        if (!ok) return out;
+        controlled = true;
+      }
+      if (invoice)
+        await dbx
+          .update(R)
+          .set({
+            paymentStatus: "unknown",
+            raw: sql`${R.raw} || jsonb_build_object('archived_at', ${new Date().toISOString()}::text, 'deleted_in_pennylane', true)`,
+            syncedAt: new Date(),
+          })
+          .where(eq(R.id, r.id));
+      else await dbx.delete(R).where(eq(R.id, r.id));
+      out.removed.push(r.externalId);
+    }
+    if (!fetcher && process.env.ALTAIR_PENNYLANE_TRANSPORT !== "mock") await new Promise((ok) => setTimeout(ok, 220));
+  }
+  return out;
+}
+
+/** Enregistre des pièces lues (insertion ou mise à jour par identifiant Pennylane), une seule fois chacune. */
+async function upsertRecords(
+  organizationId: string,
+  establishmentId: string,
+  records: readonly PennylaneRecord[],
+  at: Date,
+  dbx: DB,
+) {
+  // Une pièce peut revenir sur deux pages si la liste change pendant la lecture : la dernière version est gardée.
+  const rows = [...new Map(records.map((x) => [x.externalId, x])).values()];
+  for (let i = 0; i < rows.length; i += 200) {
+    const chunk = rows.slice(i, i + 200).map((r) => ({ ...r, organizationId, establishmentId, syncedAt: at }));
+    await dbx
+      .insert(schema.pennylaneRecords)
+      .values(chunk)
+      .onConflictDoUpdate({
+        target: [
+          schema.pennylaneRecords.establishmentId,
+          schema.pennylaneRecords.kind,
+          schema.pennylaneRecords.externalId,
+        ],
+        set: {
+          number: sql`excluded.number`,
+          label: sql`excluded.label`,
+          thirdParty: sql`coalesce(excluded.third_party, ${schema.pennylaneRecords.thirdParty})`,
+          date: sql`excluded.date`,
+          dueDate: sql`excluded.due_date`,
+          amount: sql`excluded.amount`,
+          remaining: sql`excluded.remaining`,
+          paymentStatus: sql`excluded.payment_status`,
+          currency: sql`excluded.currency`,
+          tax: sql`excluded.tax`,
+          bankAccountRef: sql`excluded.bank_account_ref`,
+          // Les marques posées par ALTAIR (`altair_*` : rapprochements, demande d'achat reliée…) survivent à la relecture.
+          raw: sql`excluded.raw || coalesce((select jsonb_object_agg(k, v) from jsonb_each(${schema.pennylaneRecords.raw}) as x(k, v) where k like 'altair\\_%'), '{}'::jsonb)`,
+          lines: sql`coalesce(excluded.lines, ${schema.pennylaneRecords.lines})`,
+          categories: sql`coalesce(excluded.categories, ${schema.pennylaneRecords.categories})`,
+          syncedAt: at,
+        },
+      });
+  }
+  return rows.length;
+}
+
 /** Connexion Pennylane d'un établissement (établissement contrôlé, filtrée par organisation). */
 export async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) {
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -428,6 +567,10 @@ export async function pennylaneAnswers(ctx: AccessContext, dbx: DB = defaultDb):
   return !!r;
 }
 
+/** Écrit seulement ces champs de la configuration, sur la valeur en base au moment d'écrire (jamais sur une copie ancienne). */
+export const mergeConfig = (patch: Partial<PennylaneConfig>) =>
+  sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`;
+
 /** Réglages affichables (jamais le jeton, seulement ses 4 derniers caractères). */
 export async function getPennylaneSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");
@@ -447,7 +590,11 @@ export async function getPennylaneSettings(ctx: AccessContext, establishmentId: 
   };
 }
 
-/** Enregistre le jeton (chiffré), puis vérifie l'accès avec GET /me et lance une première lecture. */
+/**
+ * Enregistre le jeton (chiffré), puis vérifie l'accès avec GET /me et lance une première lecture.
+ * Remplacement d'un jeton (C19-051) : le nouveau est essayé d'abord. Refusé, l'ancien reste en place ; d'une autre société
+ * Pennylane, il est refusé, sinon les factures des deux sociétés se mélangeraient.
+ */
 export async function savePennylaneToken(
   ctx: AccessContext,
   establishmentId: string,
@@ -463,6 +610,20 @@ export async function savePennylaneToken(
   if (!encryptionAvailable())
     throw new PennylaneError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
   const existing = await connection(ctx, establishmentId, dbx);
+  const old = existing?.secretEnc && existing.status !== "disabled" ? (existing.publicConfig as PennylaneConfig) : null;
+  if (old?.companyId) {
+    let me: ReturnType<typeof parseMe>;
+    try {
+      me = parseMe(await pennylaneGet(token, "/me", {}, fetcher));
+    } catch (e) {
+      if (!(e instanceof PennylaneError)) throw e;
+      return { ok: false, error: e.message, companyName: null, synced: null, background: false, kept: true };
+    }
+    if (me.companyId && me.companyId !== old.companyId)
+      throw new PennylaneError(
+        `Ce jeton est celui de « ${me.companyName ?? "une autre société"} », alors que cet établissement est relié à « ${old.companyName ?? "une autre société"} ». Rien n'a été changé. Pour changer de société, déconnectez d'abord Pennylane, puis collez ce jeton.`,
+      );
+  }
   const values = {
     status: "pending_verification" as const,
     secretEnc: seal(token),
@@ -473,6 +634,8 @@ export async function savePennylaneToken(
     publicConfig: {
       companyId: null,
       companyName: null,
+      // Même société : ce qui a déjà été lu reste affiché pendant la relecture complète.
+      ...(old?.companyId ? { ...old, fullSyncAt: undefined } : {}),
       tokenHint: token.slice(-4),
       tokenSavedAt: parisDay(new Date()),
       readOnlyToken: false,
@@ -498,13 +661,13 @@ export async function savePennylaneToken(
     });
   });
   const test = await testPennylane(ctx, establishmentId, dbx, fetcher);
-  if (!test.ok) return { ...test, synced: null, background: false };
+  if (!test.ok) return { ...test, synced: null, background: false, kept: false };
   // Audit Finance F-08 : la première lecture (toutes les pièces, lignes, catégories, PDF) peut dépasser la minute ;
   // elle continue seule après la réponse, pour ne jamais couper la page. Les tests l'attendent (fetcher fourni).
   if (fetcher || opts.wait || process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock")
-    return { ...test, synced: await syncPennylane(ctx, establishmentId, dbx, fetcher), background: false };
+    return { ...test, synced: await syncPennylane(ctx, establishmentId, dbx, fetcher), background: false, kept: false };
   void syncPennylane(ctx, establishmentId, dbx).catch((e) => console.error("[pennylane] première lecture", e));
-  return { ...test, synced: null, background: true };
+  return { ...test, synced: null, background: true, kept: false };
 }
 
 /** Jour de Paris (AAAA-MM-JJ). */
@@ -520,7 +683,6 @@ export async function testPennylane(
   assertPermission(ctx, "connect.manage");
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc) throw new PennylaneError("Aucun jeton Pennylane enregistré.");
-  const cfg = c.publicConfig as PennylaneConfig;
   try {
     const me = parseMe(await pennylaneGet(open(c.secretEnc), "/me", {}, fetcher));
     // Audit Finance FI-09 (v0.599) : une société Pennylane ne se relie qu'à un établissement, sinon ses factures, ses
@@ -552,7 +714,8 @@ export async function testPennylane(
       .set({
         status: "connected",
         lastError: null,
-        publicConfig: { ...cfg, companyId: me.companyId, companyName: me.companyName },
+        // Seuls ces deux champs sont écrits : une lecture en cours a pu compléter le reste entre-temps (C19-052).
+        publicConfig: mergeConfig({ companyId: me.companyId, companyName: me.companyName }),
       })
       .where(connexionInchangee(c));
     await writeAudit(dbx, {
@@ -683,6 +846,7 @@ async function runPennylaneSyncLocked(
   const establishmentId = c.establishmentId;
   const token = open(c.secretEnc);
   const result: Partial<Record<PennylaneKind, KindSync>> = {};
+  const rechecked: Partial<Record<PennylaneKind, { refreshed: number; removed: string[] }>> = {};
   let fatal: string | null = null;
   let lineSync: LineSync | null = null;
   const cfg0 = (c.publicConfig ?? {}) as PennylaneConfig;
@@ -699,39 +863,21 @@ async function runPennylaneSyncLocked(
       );
       const rows = items.map((o) => mapRecord(k.kind, o)).filter((r) => r !== null);
       const at = new Date();
-      for (let i = 0; i < rows.length; i += 200) {
-        const chunk = rows
-          .slice(i, i + 200)
-          .map((r) => ({ ...r, organizationId: c.organizationId, establishmentId, syncedAt: at }));
-        await dbx
-          .insert(schema.pennylaneRecords)
-          .values(chunk)
-          .onConflictDoUpdate({
-            target: [
-              schema.pennylaneRecords.establishmentId,
-              schema.pennylaneRecords.kind,
-              schema.pennylaneRecords.externalId,
-            ],
-            set: {
-              number: sql`excluded.number`,
-              label: sql`excluded.label`,
-              thirdParty: sql`coalesce(excluded.third_party, ${schema.pennylaneRecords.thirdParty})`,
-              date: sql`excluded.date`,
-              dueDate: sql`excluded.due_date`,
-              amount: sql`excluded.amount`,
-              remaining: sql`excluded.remaining`,
-              paymentStatus: sql`excluded.payment_status`,
-              currency: sql`excluded.currency`,
-              tax: sql`excluded.tax`,
-              bankAccountRef: sql`excluded.bank_account_ref`,
-              // Les marques posées par ALTAIR (`altair_*` : rapprochements, demande d'achat reliée…) survivent à la relecture.
-              raw: sql`excluded.raw || coalesce((select jsonb_object_agg(k, v) from jsonb_each(${schema.pennylaneRecords.raw}) as x(k, v) where k like 'altair\\_%'), '{}'::jsonb)`,
-              lines: sql`coalesce(excluded.lines, ${schema.pennylaneRecords.lines})`,
-              categories: sql`coalesce(excluded.categories, ${schema.pennylaneRecords.categories})`,
-              syncedAt: at,
-            },
-          });
-      }
+      await upsertRecords(c.organizationId, establishmentId, rows, at, dbx);
+      const re = await recheckUnlisted(
+        c,
+        establishmentId,
+        token,
+        k,
+        {
+          since: DATE_FILTERED_KINDS.includes(k.kind) ? since : null,
+          at,
+          control: rows[0]?.externalId ?? null,
+        },
+        dbx,
+        fetcher,
+      );
+      if (re.refreshed || re.removed.length) rechecked[k.kind] = re;
       result[k.kind] = { count: rows.length, error: null, truncated };
     } catch (e) {
       const msg = e instanceof PennylaneError ? e.message : "Erreur technique.";
@@ -869,6 +1015,7 @@ async function runPennylaneSyncLocked(
         suppliers: Object.keys(supplierNames).length,
         supplierError,
         since,
+        rechecked,
       },
     });
     return true;
@@ -1063,11 +1210,22 @@ export async function pennylaneOverview(
       ),
     );
   const used = new Set<string>();
-  const byNumber = new Map(altair.map((a) => [norm(a.number), a]));
+  // C19-054 : deux fournisseurs peuvent avoir le même numéro de facture, et un avoir est positif dans ALTAIR mais négatif
+  // dans Pennylane : ni l'un ni l'autre n'est un écart de montant.
+  const byNumber = new Map<string, typeof altair>();
+  for (const a of altair) byNumber.set(norm(a.number), [...(byNumber.get(norm(a.number)) ?? []), a]);
+  const signedTtc = (a: (typeof altair)[number]) =>
+    a.kind === "credit_note" ? Money.of(a.ttc).negate().round() : Money.of(a.ttc).round();
+  const sameSupplier = (a: string, b: string | null) => {
+    const [x, y] = [norm(a), norm(b)];
+    return !x || !y || x.includes(y) || y.includes(x);
+  };
   const suppliers = records.filter((r) => r.kind === "supplier_invoice");
   const supplierRows = suppliers.map((r) => {
-    let a = r.number ? byNumber.get(norm(r.number)) : undefined;
-    if (a && used.has(a.id)) a = undefined;
+    const sameNumber = (norm(r.number) ? (byNumber.get(norm(r.number)) ?? []) : []).filter((x) => !used.has(x.id));
+    let a =
+      sameNumber.find((x) => !!r.amount && signedTtc(x).equals(Money.of(r.amount).round())) ??
+      sameNumber.find((x) => sameSupplier(x.supplier, r.thirdParty));
     if (!a && r.amount && r.date) {
       a = altair.find(
         (x) =>
@@ -1080,7 +1238,7 @@ export async function pennylaneOverview(
     if (a) used.add(a.id);
     let cmp: Comparison = "ok";
     if (!a) cmp = "missing_in_altair";
-    else if (r.amount && !Money.of(a.ttc).round().equals(Money.of(r.amount).round())) cmp = "amount_differs";
+    else if (r.amount && !signedTtc(a).equals(Money.of(r.amount).round())) cmp = "amount_differs";
     else if (r.paymentStatus === "paid" && !a.paidAt && a.kind === "invoice") cmp = "paid_in_pennylane";
     return { ...r, altair: a ?? null, cmp };
   });

@@ -142,6 +142,15 @@ describe("À surveiller", () => {
         bankYearEnd: 600,
       }),
     ];
+    const douteux = watchItems(
+      [emp({ id: "e9", name: "Ali C.", cpPrevBalance: "144.00", cpToConfirm: true })],
+      "2026-06-08",
+      {
+        sensitive: false,
+        yearEndBank: false,
+      },
+    );
+    expect(douteux.map((i) => [i.key, i.href])).toEqual([["cp-a-confirmer", "/equipe/conges/e9#solde-bulletin"]]);
     const keys = watchItems(list, "2026-06-08", { sensitive: false, yearEndBank: false }).map((i) => i.key);
     expect(keys).not.toContain("sejour-e1");
     expect(keys).not.toContain("visites");

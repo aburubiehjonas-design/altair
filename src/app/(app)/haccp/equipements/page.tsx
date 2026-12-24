@@ -107,7 +107,7 @@ export default async function EquipmentPage({
                   </thead>
                   <tbody>
                     {list.map((e) => (
-                      <tr key={e.id} className={e.archivedAt ? "opacity-50" : undefined}>
+                      <tr key={e.id} className={e.archivedAt ? "ligne-annulee" : undefined}>
                         <td className="min-w-44 font-medium">
                           {e.name}
                           <p className="text-xs font-normal text-muted">

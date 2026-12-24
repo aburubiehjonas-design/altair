@@ -45,6 +45,8 @@ import {
 } from "@/lib/google/publishing";
 import { isGone } from "@/lib/google/moderation";
 import {
+  closuresToAnnounce,
+  isDay,
   CTA_LABELS,
   EDITABLE,
   factLines,
@@ -708,8 +710,16 @@ export type GooglePostContent = z.input<typeof contentSchema>;
 /** « 2026-12-01T10:00 » (heure de Paris) → instant. */
 export function parseLocalDateTime(v: string): Date {
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec((v ?? "").trim());
-  if (!m || !isHHMM(m[2])) throw new GooglePostError("Date et heure de publication invalides.");
+  if (!m || !isDay(m[1]) || !isHHMM(m[2])) throw new GooglePostError("Date et heure de publication invalides.");
   return parisInstant(m[1]!, m[2]!);
+}
+
+/** Un événement ou une offre déjà terminés le jour de la publication expireraient sans jamais partir : refusés tout de suite. */
+function notAfterEvent(c: { topicType: string; eventEndDate: string | null }, at: Date) {
+  if (outdatedFacts({ ...c, facts: null }, parisDay(at)))
+    throw new GooglePostError(
+      `${c.topicType === "OFFER" ? "L'offre sera terminée" : "L'événement sera terminé"} avant la publication : corrigez une des deux dates.`,
+    );
 }
 
 async function forbiddenFor(ctx: Pick<AccessContext, "organizationId">, establishmentId: string, dbx: DB) {
@@ -766,6 +776,7 @@ export async function createGooglePost(
   const content = await checkContent(ctx, establishmentId, input, dbx);
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
+  notAfterEvent(content, at);
   return dbx.transaction(async (tx) => {
     // Double clic ou deux onglets (tour 6 Marketing) : la même actualité enregistrée deux fois partirait deux fois sur
     // Google. Verrou par établissement, puis refus d'un texte identique déjà prévu depuis moins de 10 minutes.
@@ -873,6 +884,12 @@ export async function updateGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() !== before.scheduledFor.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new GooglePostError("La date de publication est passée.");
+  notAfterEvent(content, at);
+  // Suggestion déplacée après le jour dont elle parle (fermeture, fête) : avec un nouveau texte, elle n'a plus ce jour pour
+  // limite ; avec le même texte, elle expirerait en silence.
+  const past = outdatedFacts({ facts: before.facts, eventEndDate: null, topicType: "STANDARD" }, parisDay(at));
+  if (past && content.summary === before.summary)
+    throw new GooglePostError("À cette date, le jour annoncé dans le texte sera passé : modifiez aussi le texte.");
   const status: GooglePostStatus =
     before.status === "echec"
       ? "planifie"
@@ -886,6 +903,7 @@ export async function updateGooglePost(
       .update(P)
       .set({
         ...content,
+        ...(past ? { facts: null } : {}),
         scheduledFor: at,
         status,
         attempts: status === "planifie" && before.status !== "planifie" ? 0 : before.attempts,
@@ -1069,7 +1087,16 @@ export async function regenerateSuggestion(ctx: AccessContext, id: string, now =
   const info = await estInfo(ctx.organizationId, p.establishmentId, now, dbx);
   const st = await settingsRow(ctx.organizationId, p.establishmentId, dbx);
   const words = await forbiddenFor(ctx, p.establishmentId, dbx);
-  const d = await suggest(ctx.organizationId, facts, info, st, words, [p.summary], now, dbx);
+  const d = await suggest(
+    ctx.organizationId,
+    facts,
+    { ...info, publishDay: parisDay(p.scheduledFor) },
+    st,
+    words,
+    [p.summary],
+    now,
+    dbx,
+  );
   const bad = findForbiddenWords(d.summary, words);
   await dbx.transaction(async (tx) => {
     const [change] = await tx
@@ -1226,6 +1253,8 @@ async function gatherFacts(
   slotDay: string,
   now: Date,
   dbx: DB,
+  /** Faits déjà utilisés ou écartés (« source|clé ») : la source passe au suivant au lieu de s'arrêter. */
+  used: ReadonlySet<string>,
 ): Promise<PostFacts[]> {
   const out: PostFacts[] = [];
   const org = st.organizationId,
@@ -1278,26 +1307,33 @@ async function gatherFacts(
   }
   if (st.srcHours) {
     const X = schema.reservationExceptions;
+    const RS = schema.reservationServices;
+    // Seulement les fermetures : un simple changement de couverts n'est pas un changement d'horaires. La raison saisie reste
+    // interne. Lecture large (60 jours de chaque côté) pour retrouver une fermeture de plusieurs jours en entier.
     const rows = await dbx
-      .select({ id: X.id, day: X.day, serviceId: X.serviceId, closed: X.closed, note: X.note })
+      .select({ id: X.id, day: X.day, serviceId: X.serviceId, service: RS.name })
       .from(X)
+      .leftJoin(RS, and(eq(RS.id, X.serviceId), eq(RS.organizationId, org)))
       .where(
         and(
           eq(X.organizationId, org),
           eq(X.establishmentId, est),
-          gte(X.day, slotDay),
-          lte(X.day, addDaysIso(slotDay, 14)),
+          eq(X.closed, true),
+          gte(X.day, addDaysIso(slotDay, -60)),
+          lte(X.day, addDaysIso(slotDay, 60)),
         ),
       )
       .orderBy(asc(X.day));
-    for (const x of rows)
-      if (x.day >= today)
+    const told = new Set([...used].filter((k) => k.startsWith("horaires|")).map((k) => k.slice("horaires|".length)));
+    for (const c of closuresToAnnounce(rows, told))
+      if (c.to >= slotDay && c.from <= addDaysIso(slotDay, 14))
         out.push({
           source: "horaires",
-          key: x.id,
-          day: x.day,
-          closed: x.closed && !x.serviceId,
-          note: x.note?.trim().slice(0, 300) || null,
+          key: c.ids[0]!,
+          day: c.from,
+          until: c.to === c.from ? null : c.to,
+          closed: !c.serviceId,
+          service: c.service,
         });
   }
   if (st.srcBestSellers && hasPermission(ctx, "recipes.view") && hasPermission(ctx, "sales.view")) {
@@ -1326,20 +1362,29 @@ async function gatherFacts(
           eq(RV.establishmentId, est),
           gte(RV.rating, st.reviewMinRating),
           isNotNull(RV.text),
-          gte(RV.createdAt, new Date(now.getTime() - 30 * 86_400_000)),
+          // Date de l'avis, pas de son import : une fiche tout juste reliée apporte des avis de plusieurs années.
+          gte(RV.reviewedOn, addDaysIso(today, -30)),
           sql`char_length(trim(${RV.text})) >= 20`,
         ),
       )
-      .orderBy(desc(RV.rating), desc(RV.createdAt))
-      .limit(5);
+      .orderBy(desc(RV.rating), desc(RV.reviewedOn), desc(RV.createdAt))
+      .limit(100);
+    let kept = 0;
     for (const r of rows) {
+      if (used.has(`avis|${r.id}`)) continue;
+      if (kept >= 5) break;
       const excerpt = anonymizeReviewExcerpt(r.text!, r.author);
-      if (excerpt.length >= 20) out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });
+      if (excerpt.length >= 20) {
+        out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });
+        kept++;
+      }
     }
   }
   if (st.srcPhotos) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
-    for (const ph of await photoQueue(org, est, dbx, { unusedOnly: true, limit: 40 })) {
+    for (const ph of await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 })) {
+      // Proposition écartée par une personne : la photo suivante est proposée.
+      if (used.has(`photo|${ph.id}`)) continue;
       // Photo illisible ou trop petite pour Google : ignorée.
       if (await photoImage(org, ph.id, dbx)) {
         out.push({ source: "photo", key: ph.id, title: photoSubject(ph.title), mediaId: ph.id });
@@ -1547,7 +1592,7 @@ export function outdatedFacts(
 ): boolean {
   const f = p.facts as PostFacts | null;
   if (f?.source === "menu_du_jour" || f?.source === "horaires") {
-    if (f.day < today) return true;
+    if (((f.source === "horaires" && f.until) || f.day) < today) return true;
   }
   if (f?.source === "saison" && f.moment?.day && f.moment.day < today) return true;
   return (p.topicType === "EVENT" || p.topicType === "OFFER") && !!p.eventEndDate && p.eventEndDate < today;
@@ -1723,7 +1768,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
             )
             .limit(1);
           if (taken) continue;
-          const candidates = (await gatherFacts(ctx, st, parisDay(slot), now, dbx)).filter(
+          const candidates = (await gatherFacts(ctx, st, parisDay(slot), now, dbx, used)).filter(
             (f) => !used.has(`${f.source}|${f.key}`),
           );
           const recent = await dbx
@@ -1741,7 +1786,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           const d = await suggest(
             st.organizationId,
             facts,
-            info,
+            { ...info, publishDay: day },
             st,
             words,
             recent.map((r) => r.summary),
@@ -1863,6 +1908,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           .map((m) => m.id);
         await notify(dbx, st.organizationId, to, {
           kind: "google_post_a_valider",
+          establishmentId: st.establishmentId,
           title: `${toApprove} actualité${toApprove > 1 ? "s" : ""} Google à valider`,
           body: `${toApprove > 1 ? "Préparées" : "Préparée"} par ALTAIR : relisez, modifiez si besoin, puis validez ou écartez.`,
           href: "/reputation/actualites",
@@ -1888,7 +1934,7 @@ async function alert(
     dbx,
     organizationId,
     people.map((p) => p.id),
-    { kind: "avis_alerte", title, body, href },
+    { kind: "avis_alerte", title, body, href, establishmentId },
   );
 }
 
@@ -2259,7 +2305,12 @@ async function publishOne(
   }
   const imageUrl = appUrl && claimed.image ? `${appUrl}/api/google-posts/image/${claimed.publicToken}` : null;
   try {
-    const r = await createLocalPost(token, loc, inputOf(claimed, imageUrl, st?.language ?? "fr"), f);
+    const r = await createLocalPost(
+      token,
+      loc,
+      inputOf(claimed, imageUrl, claimed.generator === "modele" ? "fr" : (st?.language ?? "fr")),
+      f,
+    );
     await finish("publie", {
       googleName: r.name,
       googleState: r.state,

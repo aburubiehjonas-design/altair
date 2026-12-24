@@ -72,7 +72,7 @@ export default async function MyPlanningApp({
       sub: pending
         ? "heures au contrat"
         : m.validated
-          ? `dont ${fmtHours(m.validated)} validées`
+          ? `${fmtHours(m.validated)} validées`
           : m.clocked && !m.planned
             ? "heures pointées"
             : "heures prévues",
@@ -208,6 +208,13 @@ export default async function MyPlanningApp({
         </EmptyState>
       ) : (
         <>
+          {!w.ownPublished && (
+            <div className="mb-4" data-own-unpublished>
+              <Alert tone="info" title="Le planning de votre restaurant n'est pas encore publié">
+                Seuls vos shifts en prêt sont affichés : les autres jours peuvent encore changer.
+              </Alert>
+            </div>
+          )}
           {w.myChange && (
             <div className="mb-4" data-my-change>
               <Alert tone="warning" title={`Horaires modifiés le ${atParis(w.myChange.at)}`}>
@@ -312,7 +319,9 @@ export default async function MyPlanningApp({
                         )}
                       </div>
                     ))}
-                    {off && <p className="text-sm text-muted">Pas de shift</p>}
+                    {off && (
+                      <p className="text-sm text-muted">{w.ownPublished ? "Pas de shift" : "Pas encore publié"}</p>
+                    )}
                   </div>
                 </li>
               );

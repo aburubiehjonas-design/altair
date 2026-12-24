@@ -484,12 +484,12 @@ export async function recordTemperatures(
     const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
     if (late.length) {
       const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
-      const first = late[0]!;
       await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
         kind: "releve_saisi_en_retard",
         title: `${pluriel(late.length, "relevé saisi")} en retard`,
-        body: `${byId.get(first.equipmentId)?.name ?? "Équipement"} : ${lateEntryText(first.readAt, first.createdAt) ?? ""}`,
+        // Tous nommés : seul le premier l'était, les autres se découvraient en ouvrant la page.
+        body: `${late.map((r) => byId.get(r.equipmentId)?.name ?? "Équipement").join(", ")} : ${lateEntryText(late[0]!.readAt, late[0]!.createdAt) ?? "saisi en retard"}`,
         href: `/haccp/temperatures?e=${data.establishmentId}`,
       });
     }
@@ -536,45 +536,86 @@ export async function cancelReading(ctx: AccessContext, id: string, reason: stri
   });
 }
 
+type ReadingFilter = {
+  equipmentId?: string | null;
+  /** Seulement ces équipements (recherche par nom de l'Historique). */
+  equipmentIds?: string[];
+  nonConformOnly?: boolean;
+  sensorExceptionsOnly?: boolean;
+};
+const readingsWhere = (ctx: AccessContext, establishmentIds: string[], period: Period, opts: ReadingFilter) => {
+  const r = schema.temperatureReadings;
+  return and(
+    eq(r.organizationId, ctx.organizationId),
+    inArray(r.establishmentId, establishmentIds),
+    serviceDayBetween(r.readAt, period.from, period.to),
+    opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
+    opts.equipmentIds ? inArray(r.equipmentId, opts.equipmentIds) : undefined,
+    opts.nonConformOnly ? eq(r.conform, false) : undefined,
+    // HACCP-07 : relevés de sonde conformes résumés à part (`sensorReadingsByDay`), seuls les manuels et les écarts ici.
+    opts.sensorExceptionsOnly
+      ? sql`(${r.sensorId} IS NULL OR NOT ${r.conform} OR ${r.cancelledAt} IS NOT NULL OR ${r.correctiveAction} IS NOT NULL)`
+      : undefined,
+  );
+};
+
 export async function listReadings(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
-  opts: { equipmentId?: string | null; nonConformOnly?: boolean; limit?: number; sensorExceptionsOnly?: boolean } = {},
+  opts: ReadingFilter & { limit?: number; offset?: number } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const r = schema.temperatureReadings;
-  return dbx
+  return (
+    dbx
+      .select({
+        reading: r,
+        equipmentName: schema.equipment.name,
+        equipmentKind: schema.equipment.kind,
+        establishmentName: schema.establishments.name,
+        by: readingAuthor,
+      })
+      .from(r)
+      .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
+      .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+      .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
+      .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
+      .where(readingsWhere(ctx, establishmentIds, period, opts))
+      // L'identifiant départage deux relevés de la même seconde : sinon une ligne pouvait paraître sur deux pages.
+      .orderBy(desc(r.readAt), asc(schema.equipment.position), asc(r.id))
+      .limit(opts.limit ?? 5000)
+      .offset(opts.offset ?? 0)
+  );
+}
+
+/**
+ * C01-068 : comptes d'une période sans lire les lignes. Avec des sondes (un relevé tous les quarts d'heure et par équipement),
+ * les pages s'arrêtaient aux 5 000 derniers relevés et annonçaient ce nombre comme un total.
+ */
+export async function readingCounts(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  opts: ReadingFilter = {},
+  dbx: DB = defaultDb,
+): Promise<{ total: number; nonConform: number; cancelled: number }> {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return { total: 0, nonConform: 0, cancelled: 0 };
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const r = schema.temperatureReadings;
+  const [n] = await dbx
     .select({
-      reading: r,
-      equipmentName: schema.equipment.name,
-      equipmentKind: schema.equipment.kind,
-      establishmentName: schema.establishments.name,
-      by: readingAuthor,
+      total: sql<number>`count(*)::int`,
+      nonConform: sql<number>`(count(*) FILTER (WHERE ${r.cancelledAt} IS NULL AND NOT ${r.conform}))::int`,
+      cancelled: sql<number>`(count(*) FILTER (WHERE ${r.cancelledAt} IS NOT NULL))::int`,
     })
     .from(r)
-    .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
-    .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
-    .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
-    .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
-    .where(
-      and(
-        eq(r.organizationId, ctx.organizationId),
-        inArray(r.establishmentId, establishmentIds),
-        serviceDayBetween(r.readAt, period.from, period.to),
-        opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
-        opts.nonConformOnly ? eq(r.conform, false) : undefined,
-        // HACCP-07 : relevés de sonde conformes résumés à part (`sensorReadingsByDay`), seuls les manuels et les écarts ici.
-        opts.sensorExceptionsOnly
-          ? sql`(${r.sensorId} IS NULL OR NOT ${r.conform} OR ${r.cancelledAt} IS NOT NULL OR ${r.correctiveAction} IS NOT NULL)`
-          : undefined,
-      ),
-    )
-    .orderBy(desc(r.readAt), asc(schema.equipment.position))
-    .limit(opts.limit ?? 5000);
+    .where(readingsWhere(ctx, establishmentIds, period, opts));
+  return n!;
 }
 
 /**

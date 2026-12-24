@@ -9,6 +9,7 @@ import {
   EXPENSE_CATEGORY_CODES,
   Money,
   RECURRENCE_CODES,
+  addDays,
   dedupPurchaseWindow,
   detectDoubleCounting,
   expandExpenses,
@@ -27,6 +28,7 @@ import {
   type Period,
   type Recurrence,
 } from "@/lib/finance";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -189,6 +191,57 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
   });
 }
 
+export class StopExpenseError extends DomainError {}
+
+/**
+ * Arrête une charge récurrente (C19-047) : dernier jour compté, les échéances passées restent dans le résultat. Avant, il
+ * fallait la supprimer, ce qui l'effaçait aussi des mois passés, et c'était impossible dès qu'un mois était clôturé.
+ * Un nouveau montant (loyer révisé) : arrêter l'ancienne la veille, puis saisir la nouvelle. Seuls les jours qui changent
+ * doivent être dans des mois ouverts. Droit « expenses.delete », tracé.
+ */
+export async function stopExpense(ctx: AccessContext, input: { id: string; lastDay: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "expenses.delete");
+  const x = schema.expenseEntries;
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+  if (!isCalendarDay(input.lastDay)) throw new StopExpenseError("Indiquez le dernier jour compté.");
+  const [before] = await dbx
+    .select()
+    .from(x)
+    .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
+  if (!before) throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  if (before.recurrence === "none") throw new StopExpenseError("Cette charge ne se répète pas : rien à arrêter.");
+  if (input.lastDay < before.periodStart)
+    throw new StopExpenseError(
+      `Cette charge commence le ${before.periodStart.split("-").reverse().join("/")} : le dernier jour ne peut pas être avant. Pour l'enlever entièrement, supprimez-la.`,
+    );
+  const until = before.recurrenceUntil;
+  if (until === input.lastDay) return;
+  // Jours dont le montant change : entre l'ancienne fin et la nouvelle, à partir du lendemain de la plus proche.
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
+    from: addDays(until !== null && until < input.lastDay ? until : input.lastDay, 1),
+    to: until === null ? "9999-12-31" : until > input.lastDay ? until : input.lastDay,
+  });
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(x)
+      .set({ recurrenceUntil: input.lastDay })
+      .where(and(eq(x.id, before.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)))
+      .returning({ id: x.id });
+    if (!done.length) throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "expense.stop",
+      entityType: "expense",
+      entityId: before.id,
+      before: { recurrenceUntil: until },
+      after: { recurrenceUntil: input.lastDay },
+    });
+  });
+}
+
 /**
  * Charges actives qui touchent la fenêtre analysée : période qui la chevauche, ou charge récurrente
  * commencée avant sa fin et pas encore terminée à son début.
@@ -277,8 +330,36 @@ export async function queryPurchaseLines(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<CogsPurchaseInput[]> {
+): Promise<readonly CogsPurchaseInput[]> {
   if (!establishmentIds.length) return [];
+  // Une longue période (exercice, pré-bilan) n'est relue que si une facture, une ligne ou un fournisseur a changé.
+  if (dbx !== defaultDb || addDays(period.from, KEPT_FROM_DAYS) > period.to)
+    return purchaseLinesUncached(ctx, establishmentIds, period, dbx);
+  const org = ctx.organizationId,
+    ids = [...establishmentIds].sort();
+  return KEPT_LINES.lire(
+    `${org}|${ids.join(",")}|${period.from}|${period.to}`,
+    () =>
+      empreinteDe(
+        dbx,
+        [schema.purchaseInvoices, schema.purchaseInvoiceLines, schema.suppliers].map((table) => ({
+          table,
+          where: eq(table.organizationId, org),
+        })),
+      ),
+    () => purchaseLinesUncached(ctx, ids, period, dbx),
+  );
+}
+
+const KEPT_FROM_DAYS = 60;
+const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length, 60_000);
+
+async function purchaseLinesUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+): Promise<CogsPurchaseInput[]> {
   const i = schema.purchaseInvoices,
     l = schema.purchaseInvoiceLines;
   const rows = await dbx

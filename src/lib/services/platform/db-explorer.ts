@@ -7,6 +7,7 @@
  * ne sont jamais lues : l'aperçu ne demande à la base que « rempli / vide » pour elles. Chaque ouverture d'une fiche de
  * table est inscrite au journal de la plateforme (`platform.db_view`, une fois par heure et par table).
  */
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
 import { ORG_KEYS, ORG_KEYS_BLOQUANTES } from "@/lib/db/org-keys";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -607,9 +608,7 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
         label: "Durées de conservation appliquées",
         why: "Passage de nuit (préavis 30 jours).",
         count: lastRun && now.getTime() - lastRun.getTime() < 2 * 86_400_000 ? 0 : 1,
-        examples: lastRun
-          ? [`dernier passage ${lastRun.toISOString().slice(0, 16).replace("T", " ")} UTC`]
-          : ["aucun passage enregistré"],
+        examples: lastRun ? [`dernier passage ${fmtDateTime(lastRun)}`] : ["aucun passage enregistré"],
         tone: lastRun && now.getTime() - lastRun.getTime() < 2 * 86_400_000 ? "ok" : "warning",
       },
     ];

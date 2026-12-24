@@ -9,6 +9,7 @@ import {
   saveSocials,
   setActionDone,
 } from "@/lib/services/platform/promotion";
+import { GOOGLE_ACTIONS } from "@/lib/platform/promotion-kit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -62,5 +63,12 @@ describe("Faire connaître ALTAIR (administration)", () => {
     await expect(setActionDone(A.userId, "inconnue", true)).rejects.toBeInstanceOf(PlatformActionError);
     await expect(setActionDone(A.userId, "search-console", true)).rejects.toBeInstanceOf(PlatformActionError);
     await expect(setActionDone(A.userId, "reseaux-relies", true)).rejects.toBeInstanceOf(PlatformActionError);
+  });
+
+  it("actions cochées au même moment : aucune n'est perdue", async () => {
+    const ids = GOOGLE_ACTIONS.filter((a) => !a.doneOn && !a.auto).map((a) => a.id);
+    expect(ids.length).toBeGreaterThan(2);
+    await Promise.all(ids.map((id) => setActionDone(A.userId, id, true)));
+    expect(Object.keys((await readPromotion()).done).sort()).toEqual([...ids].sort());
   });
 });

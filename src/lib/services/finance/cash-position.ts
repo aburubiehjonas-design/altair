@@ -274,7 +274,9 @@ export async function cashPosition(
       balanceWarnings.push(`${pluriel(unreadable.length, "compte")} sans solde lisible : non comptés.`);
     if (eurAccounts.length < banks.length)
       balanceWarnings.push(`${pluriel(banks.length - eurAccounts.length, "compte")} en devise étrangère non comptés.`);
-    balance = Money.sum(eurAccounts.filter((b) => b.amount !== null).map((b) => Money.of(b.amount!))).toFixed();
+    // Aucun solde lisible en euros : donnée manquante, jamais 0 € (C19-053).
+    const readable = eurAccounts.filter((b) => b.amount !== null);
+    balance = readable.length ? Money.sum(readable.map((b) => Money.of(b.amount!))).toFixed() : null;
     balanceSource = "pennylane";
     for (const b of banks)
       accounts.push({
@@ -878,7 +880,9 @@ export async function cashPosition(
         period: { from: today, to: today },
         warnings:
           balance === null
-            ? ["Aucun compte bancaire : connectez Pennylane (droit « Comptes bancaires » en lecture)."]
+            ? balanceWarnings.length
+              ? balanceWarnings
+              : ["Aucun compte bancaire : connectez Pennylane (droit « Comptes bancaires » en lecture)."]
             : balanceWarnings,
       },
     ),

@@ -7,6 +7,7 @@
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -109,6 +110,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             eq(schema.shifts.employeeId, me.id),
+            expectedShift(),
             gte(schema.shifts.date, firstMonday),
             lte(schema.shifts.date, lastSunday),
           ),
@@ -217,7 +219,8 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       label: `S${isoWeekNumber(m)}`,
       published,
       minutes: days.filter((d) => mondayOf(d.date) === m).reduce((n, d) => n + minutesOf(d), 0),
-      contract: c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
+      // Seulement un shift en prêt, son restaurant n'a pas publié : pas d'écart au contrat, la semaine n'est pas complète.
+      contract: shown(m) && c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
     });
   }
   return {

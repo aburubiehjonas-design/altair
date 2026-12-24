@@ -297,70 +297,76 @@ export async function runPlanningNotices(
     );
   let notified = 0,
     seen = 0;
+  const failures: unknown[] = [];
   for (const w of weeks) {
-    const sent = await dbx.transaction(async (tx) => {
-      const week = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
-      const { shifts, absences, notices } = week;
-      const baseline = notices.length === 0;
-      const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
-      let n = 0;
-      const told: string[] = [];
-      const people = [
-        ...week.emps
-          .filter((e) => !e.archivedAt && (!w.teams || w.teams.includes(e.team)))
-          .map((e) => ({ e, place: null, cur: employeeWeek(w.weekStart, e, shifts, absences) })),
-        ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(w.weekStart, e, shifts, w.teams) })),
-      ];
-      for (const { e, place, cur } of people) {
-        const prev = notices.find((x) => x.employeeId === e.id);
-        if (!prev && cur.empty) continue;
-        const days = changedDays(prev?.lines ?? [], cur.lines);
-        if (!days.length && prev) continue;
-        if (baseline) {
+    // Une semaine en échec ne prive pas les autres restaurants de leurs avis ; l'échec est signalé à la fin de la passe.
+    try {
+      notified += await dbx.transaction(async (tx) => {
+        const week = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
+        const { shifts, absences, notices } = week;
+        const baseline = notices.length === 0;
+        const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
+        let n = 0;
+        const told: string[] = [];
+        const people = [
+          ...week.emps
+            .filter((e) => !e.archivedAt && (!w.teams || w.teams.includes(e.team)))
+            .map((e) => ({ e, place: null, cur: employeeWeek(w.weekStart, e, shifts, absences) })),
+          ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(w.weekStart, e, shifts, w.teams) })),
+        ];
+        for (const { e, place, cur } of people) {
+          const prev = notices.find((x) => x.employeeId === e.id);
+          if (!prev && cur.empty) continue;
+          const days = changedDays(prev?.lines ?? [], cur.lines);
+          if (!days.length && prev) continue;
+          if (baseline) {
+            await saveNotice(tx, {
+              organizationId: w.organizationId,
+              establishmentId: w.establishmentId,
+              employeeId: e.id,
+              monday: w.weekStart,
+              lines: cur.lines,
+              changedDays: [],
+            });
+            continue;
+          }
           await saveNotice(tx, {
             organizationId: w.organizationId,
             establishmentId: w.establishmentId,
             employeeId: e.id,
             monday: w.weekStart,
             lines: cur.lines,
-            changedDays: [],
+            changedDays: days,
           });
-          continue;
+          // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
+          await sendWeekNotice(tx, w.organizationId, e, {
+            monday: w.weekStart,
+            lines: cur.lines,
+            minutes: cur.minutes,
+            changed: true,
+            changedDays: days,
+            cfg,
+            place,
+          });
+          told.push(e.id);
+          n++;
         }
-        await saveNotice(tx, {
-          organizationId: w.organizationId,
-          establishmentId: w.establishmentId,
-          employeeId: e.id,
-          monday: w.weekStart,
-          lines: cur.lines,
-          changedDays: days,
-        });
-        // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
-        await sendWeekNotice(tx, w.organizationId, e, {
-          monday: w.weekStart,
-          lines: cur.lines,
-          minutes: cur.minutes,
-          changed: true,
-          changedDays: days,
-          cfg,
-          place,
-        });
-        told.push(e.id);
-        n++;
-      }
-      if (n)
-        await writeAudit(tx, {
-          organizationId: w.organizationId,
-          userId: null,
-          action: "planning.change_notice",
-          entityType: "establishment",
-          entityId: w.establishmentId,
-          after: { weekStart: w.weekStart, employees: told },
-        });
-      return n;
-    });
-    notified += sent;
-    seen++;
+        if (n)
+          await writeAudit(tx, {
+            organizationId: w.organizationId,
+            userId: null,
+            action: "planning.change_notice",
+            entityType: "establishment",
+            entityId: w.establishmentId,
+            after: { weekStart: w.weekStart, employees: told },
+          });
+        return n;
+      });
+      seen++;
+    } catch (e) {
+      failures.push(e);
+    }
   }
+  if (failures.length) throw failures[0];
   return { notified, weeks: seen };
 }

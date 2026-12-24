@@ -98,7 +98,7 @@ export default async function OilsPage({
                     </thead>
                     <tbody>
                       {rows.map(({ check: c, fryer, by }) => (
-                        <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
+                        <tr key={c.id} className={c.cancelledAt ? "ligne-annulee" : undefined}>
                           <td className="num whitespace-nowrap">{fmtDateTime(c.checkedAt)}</td>
                           <td data-label="Bac">{fryer}</td>
                           <td data-label="Type" className="text-xs">

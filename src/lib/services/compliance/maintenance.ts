@@ -224,6 +224,44 @@ export async function equipmentRegister(
   });
 }
 
+/** Entretiens dont la date est passée, le plus ancien d'abord : rappels de l'accueil et de la cloche. L'appelant a vérifié les droits. */
+export async function overdueServices(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const e = schema.equipment,
+    i = schema.maintenanceInterventions;
+  const eqs = await dbx
+    .select({
+      id: e.id,
+      name: e.name,
+      serviceEveryMonths: e.serviceEveryMonths,
+      installedOn: e.installedOn,
+    })
+    .from(e)
+    .where(and(eq(e.organizationId, organizationId), eq(e.establishmentId, establishmentId), isNull(e.archivedAt)));
+  if (!eqs.length) return [];
+  const done = await dbx
+    .select({ equipmentId: i.equipmentId, kind: i.kind, performedOn: i.performedOn, nextDueOn: i.nextDueOn })
+    .from(i)
+    .where(
+      and(
+        eq(i.organizationId, organizationId),
+        inArray(
+          i.equipmentId,
+          eqs.map((x) => x.id),
+        ),
+        isNull(i.cancelledAt),
+      ),
+    )
+    .orderBy(desc(i.performedOn), desc(i.createdAt));
+  const byEquipment = new Map<string, typeof done>();
+  for (const x of done) byEquipment.set(x.equipmentId, [...(byEquipment.get(x.equipmentId) ?? []), x]);
+  return eqs
+    .flatMap((x) => {
+      const dueOn = nextServiceOn(byEquipment.get(x.id) ?? [], x);
+      return dueOn && serviceDue(dueOn, today) === "overdue" ? [{ id: x.id, name: x.name, dueOn }] : [];
+    })
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+}
+
 /** Fiche d'un équipement en service : son état dans le registre et toutes ses interventions, annulées comprises. */
 export async function equipmentSheet(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
@@ -321,9 +359,11 @@ export async function reportIssue(
       const sev = d.severity === "bloquant" ? "Panne bloquante" : d.severity === "genant" ? "Panne" : "Petite panne";
       await dispatchNotification(tx, ctx.organizationId, to, {
         category: "maintenance",
-        kind: "panne_signalee",
+        // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
+        kind: d.severity === "bloquant" || d.severity === "genant" ? "panne_signalee" : "petite_panne",
         title: `${sev} : ${e.name}`,
         body: `${d.title}${me ? ` · signalée par ${me.name}` : ""}`,
+        establishmentId: e.establishmentId,
         href: `/maintenance/pannes/${row!.id}`,
       });
     }
@@ -424,7 +464,7 @@ async function markRepaired(
     .update(p)
     .set({ status: "resolu", resolution, resolvedAt: new Date(), resolvedBy: ctx.userId })
     .where(and(eq(p.id, issue.id), ne(p.status, "resolu")))
-    .returning({ by: p.reportedBy });
+    .returning({ by: p.reportedBy, establishmentId: p.establishmentId });
   if (!row) return;
   await writeAudit(tx, {
     organizationId: ctx.organizationId,
@@ -441,6 +481,7 @@ async function markRepaired(
       kind: "panne_reparee",
       title: `Panne réparée : ${issue.equipmentName}`,
       body: resolution,
+      establishmentId: row.establishmentId,
       href: `/maintenance/pannes/${issue.id}`,
     });
 }

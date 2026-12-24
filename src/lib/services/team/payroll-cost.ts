@@ -4,12 +4,14 @@
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -84,8 +86,48 @@ export async function payrollCostInputs(
 
 const payrollCostInputsMemo = cache(
   (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    payrollCostInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }),
+    payrollCostInputsKept(ctx, ests ? ests.split(",") : [], { from, to }),
 );
+
+/** Fenêtres assez longues pour que vérifier l'empreinte coûte bien moins que relire (l'année d'un exercice, un trimestre). */
+const KEPT_FROM_DAYS = 60;
+/** Environ douze années de restaurant de vingt personnes par processus. */
+const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length, 80_000);
+
+/** Une longue période n'est relue que si l'une de ses tables a changé (audit vitesse 360°, lot 6). */
+async function payrollCostInputsKept(ctx: AccessContext, establishmentIds: string[], period: Period) {
+  const load = () => payrollCostInputsUncached(ctx, establishmentIds, period);
+  if (!establishmentIds.length || addDays(period.from, KEPT_FROM_DAYS) > period.to) return load();
+  const org = ctx.organizationId;
+  const wide = wholeWeeks(period);
+  const s = schema.shifts,
+    c = schema.clockEvents;
+  return KEPT_INPUTS.lire(
+    `${org}|${establishmentIds.join(",")}|${period.from}|${period.to}`,
+    // Toutes les tables lues par `payrollCostInputsUncached`, sur toute l'organisation (les heures faites ailleurs comptent).
+    () =>
+      empreinteDe(defaultDb, [
+        { table: s, where: and(eq(s.organizationId, org), gte(s.date, wide.from), lte(s.date, wide.to)) },
+        { table: c, where: and(eq(c.organizationId, org), gte(c.day, wide.from), lte(c.day, wide.to)) },
+        ...[
+          schema.planningWeeks,
+          schema.payrollParameters,
+          schema.payrollBonuses,
+          schema.employeeContracts,
+          schema.employees,
+          schema.planningAbsences,
+          schema.establishments,
+        ].map((table) => ({ table, where: eq(table.organizationId, org) })),
+      ]),
+    load,
+  );
+}
+
+/** Semaines entières (lundi → dimanche) qui touchent la période. */
+const wholeWeeks = (period: Period): Period => ({
+  from: mondayOf(period.from),
+  to: addDays(mondayOf(period.to), 6),
+});
 
 /** Colonnes lues pour le calcul (test de charge 20 restaurants) : un an de pointages et de shifts sans les colonnes inutiles. */
 const shiftCols = () => {
@@ -156,7 +198,7 @@ async function payrollCostInputsUncached(
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
-  const wide: Period = { from: mondayOf(period.from), to: addDays(mondayOf(period.to), 6) };
+  const wide = wholeWeeks(period);
   const s = schema.shifts,
     w = schema.planningWeeks,
     c = schema.clockEvents,
@@ -172,6 +214,7 @@ async function payrollCostInputsUncached(
             eq(s.organizationId, ctx.organizationId),
             inArray(s.establishmentId, establishmentIds),
             isNotNull(s.employeeId),
+            expectedShift(),
             gte(s.date, wide.from),
             lte(s.date, wide.to),
           ),
@@ -250,6 +293,7 @@ async function payrollCostInputsUncached(
                 eq(s.organizationId, ctx.organizationId),
                 notInArray(s.establishmentId, establishmentIds),
                 inArray(s.employeeId, ids),
+                expectedShift(),
                 gte(s.date, wide.from),
                 lte(s.date, wide.to),
               ),

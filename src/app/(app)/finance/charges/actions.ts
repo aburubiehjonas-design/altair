@@ -5,14 +5,18 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import {
   DoubleCountDecisionError,
+  StopExpenseError,
   createExpense,
   deleteExpense,
   doubleCountWarning,
   setDoubleCountDecision,
+  stopExpense,
 } from "@/lib/services/finance/expenses";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
+import type { FormState } from "@/components/ui/action-form";
+import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
 
 export type ExpenseFormState = {
@@ -43,7 +47,9 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
   );
   try {
     const row = await createExpense(s.ctx, values as never);
-    const warning = await doubleCountWarning(s.ctx, row);
+    // C19-066 : la charge est déjà enregistrée. Un avertissement illisible (rôle qui saisit sans voir les charges, base
+    // occupée) ne doit pas annoncer un échec : la personne la saisirait une deuxième fois.
+    const warning = await doubleCountWarning(s.ctx, row).catch(logged("charges/doublon", null));
     revalidatePath("/", "layout");
     return {
       status: "success",
@@ -83,6 +89,26 @@ export async function deleteExpenseAction(form: FormData): Promise<void> {
     await deleteExpense(s.ctx, { id: String(form.get("id") ?? ""), reason: String(form.get("reason") ?? "") });
     revalidatePath("/", "layout");
   });
+}
+
+/** Arrêt d'une charge récurrente à une date (loyer résilié, contrat changé) : le passé reste compté. */
+export async function stopExpenseAction(_prev: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
+  const s = await requirePage("expenses.delete");
+  const lastDay = String(form.get("lastDay") ?? "");
+  try {
+    await stopExpense(s.ctx, { id: String(form.get("id") ?? ""), lastDay });
+  } catch (e) {
+    if (e instanceof StopExpenseError || e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
+      return { status: "error", message: e.message };
+    console.error("[charges] arrêt", e);
+    return { status: "error", message: "Erreur technique : la charge n'a pas été arrêtée." };
+  }
+  revalidatePath("/", "layout");
+  return {
+    status: "success",
+    message: `Charge comptée jusqu'au ${lastDay.split("-").reverse().join("/")}, puis arrêtée.`,
+  };
 }
 
 /** Décision sur une charge suspecte de double comptage (FIN-RESULT-002) : garder, exclure, ou revenir au traitement par défaut. */

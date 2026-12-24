@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import {
   archiveOffer,
@@ -56,6 +56,22 @@ afterAll(async () => {
 });
 
 describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
+  it("chaque unité d'achat proposée à l'écran est acceptée pour un prix, sachet compris (C12-020)", async () => {
+    for (const unit of PURCHASE_UNITS) {
+      const itemId = (await createProduct(B.ctx, { name: `Article au ${unit}`, unit, category: "food" })).id;
+      const supplierId = (await createSupplier(B.ctx, { name: `Maison ${unit}` })).id;
+      const offer = await saveOffer(B.ctx, {
+        itemId,
+        supplierId,
+        priceHt: "3,20",
+        contentQuantity: "1",
+        contentUnit: unit,
+        priceDate: "2026-11-01",
+      });
+      expect(offer.contentUnit, unit).toBe(unit);
+    }
+  });
+
   let sack: string;
   it("compare au kg : sac de 25 kg à 20 € = 0,80 €/kg, meilleure offre ; unité incompatible signalée", async () => {
     sack = (

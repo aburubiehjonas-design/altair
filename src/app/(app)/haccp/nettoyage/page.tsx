@@ -112,7 +112,7 @@ export default async function CleaningPage({
                 <PhoneMore count={history.length} tablet partout>
                   <ul className="divide-y divide-border sm:hidden" data-cleaning-list>
                     {history.map(({ record: r, task, zone, by, hasPhoto }) => (
-                      <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                      <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                         <div className="flex items-baseline justify-between gap-3">
                           <p className="min-w-0 font-medium text-fg">{task}</p>
                           <p className="num shrink-0 text-xs text-muted">{fmtDateTime(r.doneAt)}</p>
@@ -156,7 +156,7 @@ export default async function CleaningPage({
                       </thead>
                       <tbody>
                         {history.map(({ record: r, task, zone, by, hasPhoto }) => (
-                          <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                          <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
                             <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
                             <td>
                               {task}

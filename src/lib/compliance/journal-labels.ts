@@ -389,6 +389,7 @@ const EXACT: Record<string, string> = {
   "clock.pin_self_set": "Code personnel choisi par le salarié",
   "tablet.paired": "Tablette reliée",
   "tablet.pairing_code": "Code de liaison de tablette créé",
+  "tablet.take_over": "Tablette reprise par un autre responsable",
   "tablet.revoke": "Tablette déliée",
   "tablet.unpaired_on_device": "Tablette déliée depuis l'appareil",
   "tablet.photo": "Photo prise sur tablette",

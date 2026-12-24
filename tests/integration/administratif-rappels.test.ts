@@ -184,6 +184,15 @@ describe("lecture avant dépôt et recherche", () => {
       else process.env.ALTAIR_OCR_TRANSPORT = transport;
     }
   });
+  it("deux dépôts au même instant : une seule ligne pour la pièce, l'autre fichier est une version (C05-031)", async () => {
+    const place2 = await place(A, "Bistrot Simultané");
+    const send = (tag: string) => depositPiece(A.ctx, { establishmentId: place2, piece: "bail" }, pdf(tag));
+    const done = await Promise.all([send("bail-un"), send("bail-deux"), send("bail-trois")]);
+    expect(new Set(done.map((d) => d.id)).size).toBe(1);
+    const D = schema.businessDocuments;
+    const rows = await db.select().from(D).where(eq(D.establishmentId, place2));
+    expect(rows.map((r) => [r.checklistCode, r.fileVersion])).toEqual([["bail", 3]]);
+  });
   it("la recherche générale ouvre le document, aussi par le nom du fichier", async () => {
     const { id } = await deposit("autre", "courrier-mairie-2026", { title: "Courrier reçu" });
     const items = (await globalSearch(A.ctx, "courrier-mairie", T)).groups.find((g) => g.key === "documents")!.items;

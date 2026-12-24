@@ -4,7 +4,7 @@
  * et les assistants IA, contrôle de visibilité et suivi des annuaires (signalés « à corriger » quand une information change).
  * Aucune API d'annuaire ni de moteur n'est reliée : rien n'est publié, aucun classement n'est inventé.
  */
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -33,7 +33,7 @@ import { GOOGLE_LISTING_PROVIDER as GOOGLE_PROVIDER } from "@/lib/services/marke
 /** Fournisseur de la connexion Meta (Réseaux sociaux, social.ts). */
 const META_PROVIDER = "meta";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hasHours, hoursHash, weekFromServices } from "@/lib/seo/consistency";
+import { hasHours, hoursHash, shownHours, weekFromServices } from "@/lib/seo/consistency";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { DomainError } from "@/lib/errors";
 
@@ -271,6 +271,9 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     googleLocation: ((google?.publicConfig ?? {}) as { locationName?: string | null }).locationName ?? null,
     metaConnected: conns.some((c) => c.provider === META_PROVIDER && c.status === "connected"),
   });
+  // Horaires de référence : ceux de la fiche Google reliée (relevés par la synchronisation), sinon les services de réservation.
+  const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
+  const googleWeek = insights?.info?.week ?? null;
   const input: SeoInput = {
     name: est.name,
     addressLine: est.addressLine,
@@ -285,19 +288,19 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     menuUrl: profile?.menuUrl ?? null,
     links: profile?.links ?? {},
     keywords: profile?.keywords ?? [],
-    hours: openingHours(services),
+    hours: shownHours(googleWeek, openingHours(services)),
     bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
   };
   const hash = napHash(input);
-  // Horaires de référence (v0.398) : services de réservation, sinon horaires de la fiche Google relevés par la synchronisation.
-  const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
-  const servicesWeek = weekFromServices(input.hours);
-  const refWeek = hasHours(servicesWeek) ? servicesWeek : (insights?.info?.week ?? null);
+  const shown = weekFromServices(input.hours);
+  const refWeek = hasHours(shown) ? shown : null;
   return {
     est,
     profile: profile ?? null,
     input,
     hash,
+    services,
+    hoursFromGoogle: hasHours(googleWeek),
     refWeek,
     hoursHash: hoursHash(refWeek),
     insights,
@@ -382,6 +385,8 @@ export async function getSeo(
     profile: d.profile,
     input: d.input,
     napHash: d.hash,
+    services: d.services,
+    hoursFromGoogle: d.hoursFromGoogle,
     refWeek: d.refWeek,
     hoursHash: d.hoursHash,
     insights: d.insights,
@@ -447,6 +452,23 @@ export async function markListing(
   return row!;
 }
 
+/** Horaires de la fiche Google reliée (dernière lecture), null sinon. */
+export async function googleListingWeek(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+  const IC = schema.integrationConnections;
+  const [c] = await dbx
+    .select({ publicConfig: IC.publicConfig })
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.establishmentId, establishmentId),
+        eq(IC.provider, GOOGLE_PROVIDER),
+        ne(IC.status, "disabled"),
+      ),
+    );
+  return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info?.week ?? null;
+}
+
 /** Balisage JSON-LD pour la page publique de réservation (aucune donnée privée : seulement la fiche publique). */
 export async function publicJsonLd(
   establishmentId: string,
@@ -463,8 +485,9 @@ export async function publicJsonLd(
   if (!est) return null;
   const sp = schema.seoProfiles,
     rs = schema.reservationServices;
-  const [[p], services] = await Promise.all([
+  const [[p], googleWeek, services] = await Promise.all([
     dbx.select().from(sp).where(eq(sp.establishmentId, establishmentId)),
+    googleListingWeek(organizationId, establishmentId, dbx),
     dbx
       .select()
       .from(rs)
@@ -484,7 +507,7 @@ export async function publicJsonLd(
     menuUrl: p?.menuUrl ?? null,
     links: p?.links ?? {},
     keywords: [],
-    hours: openingHours(services),
+    hours: shownHours(googleWeek, openingHours(services)),
     bookingUrl,
   });
 }

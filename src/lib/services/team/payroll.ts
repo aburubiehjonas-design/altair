@@ -7,6 +7,7 @@
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
@@ -110,6 +111,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         and(
           org,
           eq(schema.shifts.establishmentId, establishmentId),
+          expectedShift(),
           gte(schema.shifts.date, from),
           lte(schema.shifts.date, to),
         ),
@@ -227,6 +229,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
                 org,
                 inArray(schema.shifts.establishmentId, siblings),
                 inArray(schema.shifts.employeeId, peopleIds),
+                expectedShift(),
                 gte(schema.shifts.date, from),
                 lte(schema.shifts.date, to),
               ),

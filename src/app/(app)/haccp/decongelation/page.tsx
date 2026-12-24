@@ -131,7 +131,7 @@ export default async function ThawPage({
                     return (
                       <li
                         key={r.id}
-                        className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}
+                        className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}
                         data-thaw-row
                       >
                         <div className="min-w-0 flex-1 text-sm">

@@ -90,7 +90,10 @@ export default async function RhLeavePage({
                       </Link>
                       <span className="block text-xs text-muted">{l.subtitle}</span>
                     </td>
-                    <td className="num text-right">{days(l.row.balancePrev)}</td>
+                    <td className="num text-right">
+                      {days(l.row.balancePrev)}
+                      {l.row.toConfirm && <span className="block text-xs text-warning">à confirmer</span>}
+                    </td>
                     <td className="num text-right">{days(l.row.acquired)}</td>
                     <td className="num text-right">{days(l.row.takenInMonth)}</td>
                     {when !== "past" && (

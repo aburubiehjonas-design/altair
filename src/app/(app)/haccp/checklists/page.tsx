@@ -158,7 +158,7 @@ export default async function ChecklistsPage({
                     </thead>
                     <tbody>
                       {runs.map(({ run: r, by }) => (
-                        <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                        <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                           <td className="num whitespace-nowrap">
                             {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
                             <Link

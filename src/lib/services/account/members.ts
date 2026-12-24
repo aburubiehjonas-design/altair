@@ -44,6 +44,7 @@ import {
   createResetToken,
   hasMembershipOutside,
 } from "@/lib/services/account/password-reset";
+import { takeOverDevices } from "@/lib/services/account/tablets";
 import { DomainError } from "@/lib/errors";
 
 export class MemberError extends DomainError {}
@@ -628,12 +629,19 @@ export async function memberResetLink(ctx: AccessContext, membershipId: string, 
 }
 
 /** Retire l'accès à l'organisation : appartenance supprimée, liens d'invitation annulés, sessions fermées. Le compte et l'historique restent. */
-export async function removeMember(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+export async function removeMember(
+  ctx: AccessContext,
+  membershipId: string,
+  dbx: DB = defaultDb,
+  /** Garder en service, à son propre nom, les tablettes ajoutées par ce membre (sinon elles s'arrêtent). */
+  opts: { keepDevices?: boolean } = {},
+) {
   // Audit rôles RO-05 : comme inviter ou modifier, supprimer un membre n'est pas un geste d'assistance de l'équipe ALTAIR.
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   await dbx.transaction(async (tx) => {
     const m = await loadMember(ctx, membershipId, tx, true);
+    if (opts.keepDevices) await takeOverDevices(ctx, m.m.userId, tx);
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, membershipId));
     await tx
       .update(schema.accountInvites)

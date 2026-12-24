@@ -29,8 +29,9 @@ export default async function RolesPage() {
       <section className="st-wrap py-20 sm:py-28">
         <RoleExplorer modules={roleModules()} />
       </section>
-      {/* Version lisible sans script et par les moteurs de recherche : tous les métiers, en clair. */}
-      <section className="border-t border-border bg-bg py-20 sm:py-28" aria-label="Tous les métiers">
+      {/* Version lisible sans script et par les moteurs de recherche : tous les métiers, en clair. Au téléphone, elle répétait
+          le choix par métier juste au-dessus sur plus de dix écrans : montrée seulement si le script est coupé. */}
+      <section className="st-metiers-liste border-t border-border bg-bg py-20 sm:py-28" aria-label="Tous les métiers">
         <div className="st-wrap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {ROLES.map((r, i) => (
             <article

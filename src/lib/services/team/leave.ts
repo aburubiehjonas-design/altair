@@ -15,6 +15,8 @@ import {
   ADJUSTMENT_COUNTERS,
   computeCp,
   computeRc,
+  fmtDays,
+  payslipBalanceGap,
   periodStartOf,
   sickReturnOf,
   type SickReturn,
@@ -24,7 +26,7 @@ import {
   type RcWeek,
 } from "@/lib/team/leave";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { departmentOf } from "@/lib/forecast/calendar";
@@ -86,6 +88,18 @@ async function settingsFor(ctx: AccessContext, establishmentIds: string[], dbx: 
   return map;
 }
 
+/** Lignes par salarié, puis par jour. */
+function groupByDay<T extends { employeeId: string | null }>(rows: readonly T[], dayOf: (r: T) => string) {
+  const out = new Map<string, Map<string, T[]>>();
+  for (const r of rows) {
+    if (!r.employeeId) continue;
+    const days = out.get(r.employeeId) ?? new Map<string, T[]>();
+    days.set(dayOf(r), [...(days.get(dayOf(r)) ?? []), r]);
+    out.set(r.employeeId, days);
+  }
+  return out;
+}
+
 /** Calcule les compteurs d'une liste de salariés (déjà autorisés). */
 async function computeFor(
   ctx: AccessContext,
@@ -117,10 +131,11 @@ async function computeFor(
       .where(and(eq(schema.establishments.organizationId, org), inArray(schema.establishments.id, estIds))),
     settingsFor(ctx, estIds, dbx),
   ]);
-  // Heures réelles (shift validé, sinon pointage « ok ») depuis le début de la période N-1, seulement si un établissement
-  // convertit les heures supplémentaires en repos. Le planning seul ne crédite jamais de repos.
+  // Heures réelles (shift validé, sinon pointage « ok ») depuis l'embauche, seulement si un établissement convertit les
+  // heures supplémentaires en repos : les jours de repos pris étant tous comptés, toutes les heures qui les ont créés le
+  // sont aussi (C02-040 : lues sur deux périodes, elles s'effaçaient chaque 1er juin et le solde devenait négatif).
+  // Le planning seul ne crédite jamais de repos.
   const rcIds = people.filter((p) => settings.get(p.establishmentId)?.overtimeAsRest).map((p) => p.id);
-  const rcFrom = mondayOf(addDays(periodStartOf(today), -365));
   const [shifts, events] = rcIds.length
     ? await Promise.all([
         dbx
@@ -130,7 +145,6 @@ async function computeFor(
             and(
               eq(schema.shifts.organizationId, org),
               inArray(schema.shifts.employeeId, rcIds),
-              gte(schema.shifts.date, rcFrom),
               lte(schema.shifts.date, today),
             ),
           ),
@@ -141,13 +155,14 @@ async function computeFor(
             and(
               eq(schema.clockEvents.organizationId, org),
               inArray(schema.clockEvents.employeeId, rcIds),
-              gte(schema.clockEvents.day, rcFrom),
               lte(schema.clockEvents.day, today),
             ),
           )
           .orderBy(asc(schema.clockEvents.at)),
       ])
     : [[], []];
+  const shiftsOf = groupByDay(shifts, (s) => s.date),
+    eventsOf = groupByDay(events, (e) => e.day);
 
   return people.map((p) => {
     const st = settings.get(p.establishmentId) ?? DEFAULT_LEAVE_SETTINGS;
@@ -162,23 +177,22 @@ async function computeFor(
       .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
     const weeks: RcWeek[] = [];
     if (st.overtimeAsRest) {
-      const mine = shifts.filter((s) => s.employeeId === p.id),
-        ev = events.filter((e) => e.employeeId === p.id);
-      for (let monday = rcFrom; monday <= today; monday = addDays(monday, 7)) {
-        let worked = 0;
-        const workedDates: string[] = [];
-        for (let i = 0; i < 7; i++) {
-          const day = addDays(monday, i);
-          const minutes = dayMinutesAcross(
-            mine.filter((s) => s.date === day),
-            ev.filter((e) => e.day === day),
-            { plannedFallback: "published", published: false },
-          );
-          worked += minutes;
-          if (minutes > 0) workedDates.push(day);
-        }
-        if (worked > 0) weeks.push({ monday, workedMin: worked, workedDates });
+      const mine = shiftsOf.get(p.id) ?? new Map<string, typeof shifts>(),
+        ev = eventsOf.get(p.id) ?? new Map<string, typeof events>();
+      const byWeek = new Map<string, RcWeek & { workedDates: string[] }>();
+      for (const day of [...new Set([...mine.keys(), ...ev.keys()])].sort()) {
+        const minutes = dayMinutesAcross(mine.get(day) ?? [], ev.get(day) ?? [], {
+          plannedFallback: "published",
+          published: false,
+        });
+        if (minutes <= 0) continue;
+        const monday = mondayOf(day);
+        const week = byWeek.get(monday) ?? { monday, workedMin: 0, workedDates: [] };
+        week.workedMin += minutes;
+        week.workedDates.push(day);
+        byWeek.set(monday, week);
       }
+      weeks.push(...byWeek.values());
     }
     const current = !p.archivedAt && own.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today));
     const last = own.filter((c) => c.startDate <= today).at(-1) ?? own.at(-1) ?? null;
@@ -436,6 +450,110 @@ export async function addLeaveAdjustment(
       entityId: e.id,
       after: row,
     });
+  });
+}
+
+const soldeBulletin = (what: string, negative: boolean) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.replace(",", "."))
+    .refine(
+      (v) => (negative ? /^-?\d{1,3}(\.\d{1,2})?$/ : /^\d{1,3}(\.\d{1,2})?$/).test(v),
+      `${what} : nombre de jours attendu (ex. 12,5 ou 0)`,
+    );
+export const payslipBalanceSchema = z.object({
+  employeeId: z.string().uuid("Salarié invalide"),
+  month: z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Choisissez le mois du bulletin"),
+  balancePrev: soldeBulletin("Solde N-1", false),
+  balanceCur: soldeBulletin("Solde N", true),
+});
+
+/**
+ * Reprend les deux soldes de congés écrits sur un bulletin de paie (C02-041) : ALTAIR calcule lui-même l'écart avec ses
+ * compteurs à la fin du mois du bulletin et l'enregistre comme reprise. Refaire le même geste n'ajoute rien.
+ */
+export async function adoptPayslipBalance(
+  ctx: AccessContext,
+  input: z.input<typeof payslipBalanceSchema>,
+  opts: { today?: string } = {},
+  dbx: DB = defaultDb,
+): Promise<{ changed: boolean }> {
+  assertPermission(ctx, "team.manage");
+  const v = payslipBalanceSchema.parse(input);
+  const today = opts.today ?? todayParis();
+  if (v.month >= today.slice(0, 7))
+    throw new LeaveError("Choisissez un mois terminé : le bulletin du mois en cours n'est pas encore établi.");
+  const [e] = await dbx
+    .select()
+    .from(schema.employees)
+    .where(and(eq(schema.employees.id, v.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `compteur:${e.id}`);
+    const own = { org: ctx.organizationId, id: e.id };
+    const contracts = await tx
+      .select()
+      .from(schema.employeeContracts)
+      .where(
+        and(eq(schema.employeeContracts.organizationId, own.org), eq(schema.employeeContracts.employeeId, own.id)),
+      );
+    const absences = await tx
+      .select()
+      .from(schema.planningAbsences)
+      .where(and(eq(schema.planningAbsences.organizationId, own.org), eq(schema.planningAbsences.employeeId, own.id)));
+    const adjustments = await tx
+      .select()
+      .from(schema.leaveAdjustments)
+      .where(and(eq(schema.leaveAdjustments.organizationId, own.org), eq(schema.leaveAdjustments.employeeId, own.id)));
+    const [st] = await tx
+      .select({ u: schema.leaveSettings.cpUnit })
+      .from(schema.leaveSettings)
+      .where(
+        and(
+          eq(schema.leaveSettings.organizationId, own.org),
+          eq(schema.leaveSettings.establishmentId, e.establishmentId),
+        ),
+      );
+    const gap = payslipBalanceGap({
+      contracts,
+      absences,
+      adjustments: adjustments.map((a) => ({ date: a.effectiveDate, counter: a.counter, amount: a.amount })),
+      unit: (st?.u as LeaveUnit | undefined) ?? DEFAULT_LEAVE_SETTINGS.cpUnit,
+      today,
+      month: v.month,
+      balancePrev: v.balancePrev,
+      balanceCur: v.balanceCur,
+    });
+    if (!gap) throw new LeaveError("Aucun contrat ouvrant droit aux congés ne couvre ce mois.");
+    const label = `Solde du bulletin de ${v.month.slice(5)}/${v.month.slice(0, 4)}`;
+    const lines = [
+      { counter: "cp_n1", amount: gap.prev, reason: `${label} : ${fmtDays(v.balancePrev)} en N-1` },
+      { counter: "cp_n", amount: gap.cur, reason: `${label} : ${fmtDays(v.balanceCur)} en N` },
+    ].filter((l) => l.amount !== "0.00" && l.amount !== "-0.00");
+    if (!lines.length) return { changed: false };
+    const rows = await tx
+      .insert(schema.leaveAdjustments)
+      .values(
+        lines.map((l) => ({
+          organizationId: own.org,
+          employeeId: own.id,
+          effectiveDate: gap.date,
+          createdBy: ctx.userId,
+          ...l,
+        })),
+      )
+      .returning();
+    await writeAudit(tx, {
+      organizationId: own.org,
+      userId: ctx.userId,
+      action: "leave.adjustment.create",
+      entityType: "employee",
+      entityId: own.id,
+      after: { bulletin: v.month, balancePrev: v.balancePrev, balanceCur: v.balanceCur, rows },
+    });
+    return { changed: true };
   });
 }
 

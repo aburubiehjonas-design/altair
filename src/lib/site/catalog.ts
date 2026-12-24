@@ -248,7 +248,10 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       desktop: shot("achats_catalogue", "d", "Commander dans ALTAIR : catalogue des produits et panier"),
       tablet: shot("stocks_inventaires", "t", "Inventaires dans ALTAIR sur tablette"),
       phone: shot("achats_catalogue", "m", "Commander dans ALTAIR sur téléphone"),
-      extra: [shot("stocks_inventaires", "d", "Inventaires : comptage et valeur du stock")],
+      extra: [
+        shot("fiches_techniques", "d", "Fiche technique : coût par portion, ingrédients et allergènes"),
+        shot("stocks_inventaires", "d", "Inventaires : comptage et valeur du stock"),
+      ],
     },
     problems: [
       "Des commandes passées par téléphone, sans trace.",
