@@ -4,10 +4,20 @@
  * Les photos sont gardées sur l'appareil (IndexedDB, trop lourdes pour localStorage), par établissement, 3 heures au plus ;
  * chacune s'efface dès qu'elle est enregistrée ou retirée. Stockage refusé : tout marche comme avant, sans la reprise.
  */
-export type BurstPhoto = { cle: string; establishmentId: string; at: number; blob: Blob };
+/** `usage` : moment choisi pour la série (réception, ouverture…), rendu à la reprise. */
+export type BurstPhoto = { cle: string; establishmentId: string; at: number; blob: Blob; usage?: string };
 export const BURST_PHOTOS_MAX_AGE_MS = 3 * 60 * 60_000;
 export const BURST_PHOTOS_DB = "altair-haccp-photos";
 const STORE = "photos";
+
+/**
+ * C01-090 : heure de la photo d'après son âge à l'envoi. Une série envoyée après le service était datée de l'envoi. Moins
+ * d'une minute, âge illisible ou de plus de 12 h : l'heure du serveur, comme avant.
+ */
+export function photoTakenAt(age: unknown, now: Date): Date | undefined {
+  const ms = typeof age === "string" && /^\d{1,9}$/.test(age) ? Number(age) : 0;
+  return ms >= 60_000 && ms <= 12 * 3_600_000 ? new Date(now.getTime() - ms) : undefined;
+}
 
 /** Photos encore valables de l'établissement, dans l'ordre de la prise. */
 export function usableBurstPhotos(all: BurstPhoto[], establishmentId: string, now: number): BurstPhoto[] {

@@ -57,6 +57,19 @@ describe("photos d'étiquettes : 6 mois puis effacées", () => {
   it("une photo récente ne peut toujours pas être effacée en base", async () => {
     await expect(db.delete(schema.traceLabelPhotos)).rejects.toThrow();
   });
+  it("C01-090 : garde l'heure de la photo et l'heure de réception", async () => {
+    const takenAt = new Date(Date.now() - 50 * 60_000);
+    const r = await recordTrace(
+      A.ctx,
+      { establishmentId: est, productLabel: "À identifier", usage: "reception" },
+      jpeg,
+      undefined,
+      takenAt,
+    );
+    const [l] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, r.id));
+    expect(l!.takenAt).toEqual(takenAt);
+    expect(l!.createdAt.getTime() - takenAt.getTime()).toBeGreaterThan(49 * 60_000);
+  });
   it("la date limite est 6 mois et 1 jour avant", () => {
     expect(tracePhotoCutoff(new Date("2026-12-13T10:00:00Z")).toISOString().slice(0, 10)).toBe("2026-06-12");
   });

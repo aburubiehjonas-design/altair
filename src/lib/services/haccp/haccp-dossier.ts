@@ -25,6 +25,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { allergenDishesUnchecked, type MatrixDish } from "@/lib/services/haccp/allergen-matrix";
 import type { Period } from "@/lib/finance";
 import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import {
   decisionLabel,
@@ -380,7 +381,8 @@ export async function haccpDossier(
             ],
             rows: asc(corrective).map(({ action: a, closedByName, createdByName }) => [
               fmtDateTime(a.detectedAt),
-              a.title,
+              // C01-094 : un écart plus ancien, encore à traiter au début de la période, reste au dossier.
+              serviceDay(a.detectedAt) < period.from ? `${a.title} (avant la période)` : a.title,
               `${correctiveSourceLabel(a.source)}${createdByName ? ` (${createdByName})` : " (automatique)"}`,
               a.closedAt ? `${a.actionTaken} (le ${fmtDateTime(a.closedAt)})` : "À TRAITER",
               closedByName ?? "-",

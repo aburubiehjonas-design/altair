@@ -6,6 +6,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const PATH_HEADER = "x-altair-path";
+/** « ?mode=… » de la page, réécrit par le proxy : sert seulement à revenir sur la même page (C01-092). */
+export const SEARCH_HEADER = "x-altair-search";
 export const PATH_SIG_HEADER = "x-altair-path-sig";
 
 const FALLBACK = Symbol.for("altair.trusted-path.secret");
