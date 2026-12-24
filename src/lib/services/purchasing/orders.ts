@@ -1467,6 +1467,7 @@ export async function otherOrderableItems(
       packLabel: schema.purchaseItems.packLabel,
       catalogPriceHt: schema.purchaseItems.catalogPriceHt,
       supplierRef: schema.purchaseItems.supplierRef,
+      defaultSupplierId: schema.purchaseItems.defaultSupplierId,
     })
     .from(schema.purchaseItems)
     .where(
