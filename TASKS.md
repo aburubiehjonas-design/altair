@@ -5,6 +5,8 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
 - [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1277) : colonnes difficiles expliquées sous 17 tableaux.
+- [x] Audit 360°, chantier 17, Aide, lot 22 (v0.1281) : « Donnée manquante » expliquée, avec le geste.
+- [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1297) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 20 (v0.1296) : 11 guides, nouveautés 0.1190 à 0.1242 relues.
 - [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1291) : cases des fiches de détail expliquées.
 - [x] Audit 360°, chantier 17, Aide, lot 18 (v0.1270) : cases difficiles expliquées.

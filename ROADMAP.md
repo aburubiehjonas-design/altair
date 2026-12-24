@@ -14,12 +14,16 @@
 **24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
 **24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
 **24/12/2026 (v0.1277)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
+**24/12/2026 (v0.1281)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
+
+**24/12/2026 (v0.1297)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
 
 **24/12/2026 (v0.1296)** : Aide, audit 360°, tour 20 : 11 guides sur les nouveautés récentes.
 
 **24/12/2026 (v0.1291)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
 
 **24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
+**24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
