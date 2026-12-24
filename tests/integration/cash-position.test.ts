@@ -243,6 +243,9 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect(b.texte).toBe(
       `${valeur(p.figures.balance)} en banque. Solde prévu dans 30 jours : ${valeur(p.figures.end)}.`,
     );
+    const finDeMois = (await poser("combien il me reste en banque le 15 décembre")).blocs[0]!;
+    const le15 = p.series.find((j) => j.date === "2026-12-15")!.balance;
+    expect(finDeMois.texte).toContain(`Solde prévu le 15/12/2026 : ${valeur({ ...p.figures.end, value: le15 })}`);
     const a = (await poser("y a-t-il des anomalies dans mes chiffres ?")).blocs[0]!;
     expect(a.constats!.some((c) => /trésorerie tendue/.test(c.titre))).toBe(p.breach !== null);
 

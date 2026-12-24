@@ -143,8 +143,8 @@ export default async function PurchaseDashboardPage({
                 className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"}
                 style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }}
               />
-              {/* Petit téléphone : un mois sur deux, les noms se chevauchaient. */}
-              <span className={cn("text-xs text-muted", i % 2 === 0 && "max-[389px]:invisible")}>
+              {/* Téléphone : un mois sur deux, les noms se chevauchaient. */}
+              <span className={cn("text-xs text-muted", i % 2 === 0 && "max-sm:invisible")}>
                 {monthLabel(m.period.from)}
               </span>
             </div>

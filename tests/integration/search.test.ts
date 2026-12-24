@@ -100,6 +100,35 @@ describe("recherche globale", () => {
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
   });
 
+  it("les mots dans n'importe quel ordre, même s'ils sont dans deux colonnes", async () => {
+    expect(await keys(A.ctx, "marinier lou")).toEqual(["clients"]);
+    expect(await keys(A.ctx, "Lou Marinier")).toEqual(["clients"]);
+    expect(await keys(A.ctx, "marinier iris")).toEqual(["equipe"]);
+    expect(await keys(A.ctx, "guerande sel")).toEqual(["produits"]);
+    expect(await keys(A.ctx, "agrumes bar")).toEqual(["fiches"]);
+    // Tous les mots sont exigés.
+    expect(await keys(A.ctx, "sel agrumes")).toEqual([]);
+  });
+
+  it("un document trouvé par son contenu le dit, et passe après ceux trouvés par leur titre", async () => {
+    const doc = { organizationId: A.org.id, establishmentId: est, category: "autre", createdBy: A.ctx.userId };
+    await db.insert(schema.businessDocuments).values([
+      {
+        ...doc,
+        title: "Attestation",
+        contentText: "contrat ramonage hotte",
+        fileVersion: 1,
+        contentVersion: 1,
+      },
+      { ...doc, title: "Ramonage 2026" },
+    ]);
+    const docs = (await globalSearch(A.ctx, "ramonage", TODAY)).groups.find((g) => g.key === "documents")!.items;
+    expect(docs.map((d) => [d.title, d.detail])).toEqual([
+      ["Ramonage 2026", ""],
+      ["Attestation", "trouvé dans le texte du document"],
+    ]);
+  });
+
   it("C-12 : équipements HACCP par type sans accent, numéro de lot ; jamais l'autre organisation", async () => {
     const r = await globalSearch(A.ctx, "congelateur", TODAY);
     expect(r.groups.find((g) => g.key === "haccp")!.items.map((i) => [i.title, i.detail])).toEqual([

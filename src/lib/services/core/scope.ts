@@ -47,6 +47,34 @@ export async function requireEstablishment(ctx: AccessContext, establishmentId: 
   return e;
 }
 
+/** Réglage partagé par tous les établissements du compte, demandé par une personne qui n'en voit qu'une partie. */
+export class SharedSettingError extends PermissionDeniedError {
+  constructor() {
+    super("establishment");
+    this.message =
+      "Ce réglage sert à tous vos établissements : seul un responsable de tous les établissements peut le changer.";
+    this.name = "SharedSettingError";
+  }
+}
+
+/** La personne voit-elle tous les établissements du compte ? Vrai aussi pour un accès limité qui les couvre tous. */
+export async function coversAllEstablishments(ctx: AccessContext, dbx: DB = defaultDb): Promise<boolean> {
+  if (ctx.establishmentIds === null) return true;
+  const rows = await dbx
+    .select({ id: schema.establishments.id })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.organizationId, ctx.organizationId));
+  return rows.every((e) => ctx.establishmentIds!.includes(e.id));
+}
+
+/**
+ * À appeler avant de changer ce qui vaut pour tout le compte (fournisseur archivé, règle de banque, avis de paiement…) :
+ * une personne limitée à un restaurant ne modifie pas ce qu'utilisent les autres (audit 360°, C13-015).
+ */
+export async function requireAllEstablishments(ctx: AccessContext, dbx: DB = defaultDb): Promise<void> {
+  if (!(await coversAllEstablishments(ctx, dbx))) throw new SharedSettingError();
+}
+
 /** « all » = tous les établissements accessibles (mode groupe). */
 export async function resolveEstablishmentScope(
   ctx: AccessContext,

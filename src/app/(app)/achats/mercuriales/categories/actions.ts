@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import {
   FamilySettingsError,
   createFamily,
@@ -23,6 +24,7 @@ async function run(label: string, task: () => Promise<string | void>): Promise<F
     revalidatePath("/achats/catalogue");
     return { ok: true, ...(message ? { message } : {}) };
   } catch (e) {
+    if (e instanceof SharedSettingError) return { ok: false, message: e.message };
     if (e instanceof PermissionDeniedError)
       return { ok: false, message: "Vous n'avez pas le droit de modifier les catégories." };
     if (e instanceof FamilySettingsError) return { ok: false, message: e.message };

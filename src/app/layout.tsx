@@ -13,7 +13,10 @@ import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
 import { BRAND } from "@/lib/brand";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+// « optional » (audit vitesse 360°) : la police est attendue un court instant au premier affichage, puis plus rien ne bouge. Avec
+// « swap », le texte se réécrivait sous les yeux à la première visite (décalage de 0,19 sur les pages légales pour 0,05 visé).
+// Une police arrivée trop tard sert dès la page suivante rechargée ; d'ici là, la police de secours aux mêmes proportions.
+const inter = Inter({ subsets: ["latin"], display: "optional", variable: "--font-inter" });
 // Une seule famille (refonte du 20/12/2026) : Inter pour les titres, le texte et les chiffres tabulaires ; le mot « ALTAIR » reste dessiné par le logo.
 
 // La CSS de l'application (globals.css) n'est plus importée ici (optimisation du site vitrine, v0.686) : chaque espace l'importe dans sa propre mise

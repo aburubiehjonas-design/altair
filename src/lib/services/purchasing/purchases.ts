@@ -24,7 +24,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DeliveryDaysError, toggleDeliveryDay } from "@/lib/purchasing/order-day";
 import { resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
@@ -421,6 +421,7 @@ export async function setSuppliersFamily(
 
 export async function setSupplierArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
+  await requireAllEstablishments(ctx, dbx);
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   if (before.deletedAt)
