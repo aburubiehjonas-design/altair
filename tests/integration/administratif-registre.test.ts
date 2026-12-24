@@ -20,7 +20,7 @@ import {
   safetyRegister,
   safetyRegisterPdf,
 } from "@/lib/services/administratif/administratif-registre";
-import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -35,7 +35,7 @@ const secu = async () => (await adminBoard(A.ctx, est, { only: ["secu"] })).piec
 const accident = {
   personName: "Camille Fictif",
   occurredOn: T,
-  occurredTime: "11:30",
+  occurredTime: "00:00",
   place: "Cuisine, poste froid",
   circumstances: "Coupure en taillant des légumes",
   injury: "Coupure légère, index gauche",
@@ -101,6 +101,51 @@ describe("registre de sécurité", () => {
     expect(await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o)).toEqual([]);
   });
 
+  it("contrôle non conforme ou avec réserves : jamais « à jour », rappelé jusqu'au contrôle conforme suivant", async () => {
+    const o = { rh: false, multi: false, today: T };
+    const add = (result: "conforme" | "reserves" | "non_conforme") =>
+      addRegisterEntry(A.ctx, { establishmentId: est, kind: "controle", topic: "gaz", performedOn: T, result }, T);
+    const gaz = async () => (await safetyRegister(A.ctx, est, T)).due.find((d) => d.topic === "gaz")!;
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o)).map((t) => [t.title, t.level]);
+    await add("non_conforme");
+    expect(await gaz()).toMatchObject({ state: "ok", rework: "non_conforme" });
+    expect(await todo()).toEqual([["Vérification des installations de gaz : non conforme, à reprendre", "urgent"]]);
+    await add("reserves");
+    expect(await todo()).toEqual([["Vérification des installations de gaz : réserves à lever", "semaine"]]);
+    await add("conforme");
+    expect(await gaz()).toMatchObject({ state: "ok", rework: null });
+    expect(await todo()).toEqual([]);
+  });
+
+  it("prochaine date impossible refusée avec un message, pas une erreur technique", async () => {
+    const o = { establishmentId: est, kind: "controle" as const, topic: "gaz", performedOn: T };
+    await expect(addRegisterEntry(A.ctx, { ...o, nextDueOn: "2027-02-31" }, T)).rejects.toThrow(/Date invalide/);
+  });
+
+  it("la cloche rappelle aussi un restaurant qui n'a que des lignes saisies, sans document ni DUERP", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Cloche SAS" });
+    const e2 = await createEstablishment(A.ctx, { companyId: co.id, name: "Cloche" });
+    await addRegisterEntry(
+      A.ctx,
+      {
+        establishmentId: e2.id,
+        kind: "exercice_incendie",
+        topic: "evacuation",
+        performedOn: lastYear,
+        participants: 4,
+      },
+      T,
+    );
+    const now = new Date(`${T}T10:00:00Z`);
+    expect(await runSafetyReminders(now, 11)).toBeGreaterThan(0);
+    const bells = await db
+      .select({ body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "securite_a_jour"));
+    expect(bells.map((b) => b.body).join()).toContain("Exercice d'évacuation : à refaire");
+  });
+
   it("un registre déposé en PDF l'emporte sur celui d'ALTAIR", async () => {
     await depositPiece(
       A.ctx,
@@ -116,6 +161,12 @@ describe("registre de sécurité", () => {
       addSafetyDevice(A.ctx, { establishmentId: est, kind: "alarme", location: "Salle", installedOn: "2026-02-30" }),
     ).rejects.toThrow();
     expect((await safetyRegister(A.ctx, est, T)).devices).toHaveLength(1);
+    // Un éclairage de sécurité inscrit fait attendre son contrôle.
+    const light = async () => (await safetyRegister(A.ctx, est, T)).due.filter((x) => x.topic === "eclairage_securite");
+    expect(await light()).toEqual([]);
+    const l = await addSafetyDevice(A.ctx, { establishmentId: est, kind: "eclairage", location: "Escalier" });
+    expect(await light()).toMatchObject([{ state: "never", last: null }]);
+    await archiveSafetyDevice(A.ctx, l.id);
     await expect(archiveSafetyDevice(B.ctx, d.id)).rejects.toThrow(/introuvable/);
     await archiveSafetyDevice(A.ctx, d.id);
     expect((await safetyRegister(A.ctx, est, T)).devices).toHaveLength(0);
@@ -170,6 +221,16 @@ describe("accidents bénins", () => {
     const add = (o: object) => addAccident(A.ctx, { ...accident, establishmentId: est, ...o }, T);
     await expect(add({ occurredOn: "2099-01-01" })).rejects.toThrow(/futur/);
     await expect(add({ occurredTime: "25:00" })).rejects.toThrow();
+    const noon = new Date("2026-06-10T10:00:00Z"); // 12 h à Paris
+    const at = (occurredTime: string) =>
+      addAccident(
+        A.ctx,
+        { ...accident, establishmentId: est, occurredOn: "2026-06-10", occurredTime },
+        "2026-06-10",
+        db,
+        noon,
+      );
+    await expect(at("12:01")).rejects.toThrow(/pas encore passée/);
     await expect(add({ personName: "" })).rejects.toThrow(/personne blessée/);
     const [first] = await listAccidents(A.ctx, est);
     await expect(cancelAccident(A.ctx, first!.id, " ")).rejects.toThrow(/motif/);

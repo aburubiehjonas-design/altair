@@ -18,11 +18,11 @@ import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { InterventionForm } from "../../maintenance/forms";
 import { AdminShell, linkButton } from "../admin-shell";
+import { LongList, opener } from "../long-list";
 import { addEquipmentAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administratif · Pannes et entretien" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
-const opener = "flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent";
 
 type Issue = Awaited<ReturnType<typeof listIssues>>[number];
 function IssueRow({ i }: { i: Issue }) {
@@ -49,6 +49,9 @@ function IssueRow({ i }: { i: Issue }) {
     </li>
   );
 }
+
+/** Lignes d'historique affichées ; au-delà, la page le dit au lieu de laisser croire que tout est là. */
+const SHOWN = 100;
 
 /** Administratif › Pannes et entretien (audit 360°, chantier 06) : pannes en cours, devis, entretiens prévus et historique. */
 export default async function IssuesPage({
@@ -125,11 +128,11 @@ export default async function IssuesPage({
       <Card className="mb-5" data-open-issues>
         <CardTitle>Pannes en cours ({open.length})</CardTitle>
         {open.length ? (
-          <ul className="divide-y divide-border">
-            {open.map((i) => (
+          <LongList
+            rows={open.map((i) => (
               <IssueRow key={i.id} i={i} />
             ))}
-          </ul>
+          />
         ) : (
           <p className="text-sm text-muted">Aucune panne en cours.</p>
         )}
@@ -138,8 +141,8 @@ export default async function IssuesPage({
         <CardTitle hint="La prochaine date vient du dernier entretien noté">Entretien des équipements</CardTitle>
         {equipment.length ? (
           <PhoneFold label={pluriel(equipment.length, "équipement")}>
-            <ul className="divide-y divide-border">
-              {planned.map((r) => (
+            <LongList
+              rows={planned.map((r) => (
                 <li
                   key={r.equipment.id}
                   className="flex items-center justify-between gap-3 py-2.5 text-sm"
@@ -167,7 +170,7 @@ export default async function IssuesPage({
                   )}
                 </li>
               ))}
-            </ul>
+            />
           </PhoneFold>
         ) : (
           <p className="text-sm text-muted">
@@ -232,15 +235,16 @@ export default async function IssuesPage({
             label={`${pluriel(fixed.length, "panne réparée", "pannes réparées")}, ${pluriel(done.length, "intervention")}`}
           >
             {fixed.length > 0 && (
-              <ul className="divide-y divide-border">
-                {fixed.slice(0, 20).map((i) => (
+              <LongList
+                rows={fixed.slice(0, SHOWN).map((i) => (
                   <IssueRow key={i.id} i={i} />
                 ))}
-              </ul>
+              />
             )}
             {done.length > 0 && (
-              <ul className="divide-y divide-border border-t border-border">
-                {done.slice(0, 20).map((x) => (
+              <LongList
+                className="border-t border-border"
+                rows={done.slice(0, SHOWN).map((x) => (
                   <li key={x.id} className="py-2.5 text-sm" data-intervention>
                     <p className="break-words font-medium">
                       {fr(x.performedOn)} · {x.equipmentName}
@@ -257,7 +261,10 @@ export default async function IssuesPage({
                     </p>
                   </li>
                 ))}
-              </ul>
+              />
+            )}
+            {Math.max(fixed.length, done.length) > SHOWN && (
+              <p className="text-xs text-muted">Les {SHOWN} dernières lignes de chaque liste sont affichées.</p>
             )}
           </PhoneFold>
         </Card>

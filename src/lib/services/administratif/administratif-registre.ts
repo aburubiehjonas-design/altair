@@ -17,6 +17,8 @@ import {
   deviceLabel,
   isSafetyTopic,
   resultLabel,
+  toRework,
+  topicsOfDevices,
   type DeviceKind,
 } from "@/lib/admin/safety";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -24,6 +26,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { parisTime } from "@/lib/ops/rules";
+import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
 
 export class SafetyError extends DomainError {}
@@ -44,12 +48,18 @@ const must = (max: number, label: string) =>
 
 /* ───────────── Lecture ───────────── */
 
-export async function safetyRegister(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+export async function safetyRegister(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+  limit?: number,
+) {
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [controls, drills, devices, accidents] = await Promise.all([
-    listRegister(ctx, establishmentId, "controle", today, dbx),
-    listRegister(ctx, establishmentId, "exercice_incendie", today, dbx),
+    listRegister(ctx, establishmentId, "controle", today, dbx, limit),
+    listRegister(ctx, establishmentId, "exercice_incendie", today, dbx, limit),
     dbx
       .select({ id: D.id, kind: D.kind, location: D.location, detail: D.detail, installedOn: D.installedOn })
       .from(D)
@@ -68,7 +78,14 @@ export async function safetyRegister(ctx: AccessContext, establishmentId: string
       .filter((l) => isSafetyTopic(l.topic) && topicOf("controle", l.topic)?.months)
       .map((l) => ({ ...l, kind: "controle" as const })),
     ...drills.latest.map((l) => ({ ...l, kind: "exercice_incendie" as const })),
-  ].map((l) => ({ ...l, label: topicOf(l.kind, l.topic)?.label ?? l.topic }));
+    ...topicsOfDevices(devices.map((d) => d.kind))
+      .filter((t) => !controls.latest.some((l) => l.topic === t))
+      .map((topic) => ({ topic, last: null, state: "never" as const, days: null, kind: "controle" as const })),
+  ].map((l) => ({
+    ...l,
+    label: topicOf(l.kind, l.topic)?.label ?? l.topic,
+    rework: toRework(l.last?.result) ? l.last.result : null,
+  }));
   return { entries, due, devices, accidents };
 }
 export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
@@ -90,10 +107,20 @@ export async function registerDigest(organizationId: string, establishmentId: st
   return { count: r?.n ?? 0, last: r?.last ?? null };
 }
 
-/** Lignes saisies à la main (contrôles, exercices) dont l'échéance est passée : rappels de l'accueil et de la cloche. */
+/**
+ * Lignes saisies à la main (contrôles, exercices) dont l'échéance est passée, ou dont le dernier résultat est à reprendre :
+ * rappels de l'accueil et de la cloche.
+ */
 export async function registerOverdue(organizationId: string, establishmentId: string, today: string, dbx: DB) {
   const rows = await dbx
-    .select({ kind: R.kind, topic: R.topic, performedOn: R.performedOn, nextDueOn: R.nextDueOn, source: R.source })
+    .select({
+      kind: R.kind,
+      topic: R.topic,
+      performedOn: R.performedOn,
+      nextDueOn: R.nextDueOn,
+      source: R.source,
+      result: R.result,
+    })
     .from(R)
     .where(
       and(
@@ -103,7 +130,7 @@ export async function registerOverdue(organizationId: string, establishmentId: s
         isNull(R.cancelledAt),
       ),
     )
-    .orderBy(desc(R.performedOn))
+    .orderBy(desc(R.performedOn), desc(R.createdAt))
     .limit(1000);
   return (["exercice_incendie", "controle"] as const).flatMap((kind) =>
     latestByTopic(
@@ -112,12 +139,13 @@ export async function registerOverdue(organizationId: string, establishmentId: s
       today,
     )
       // Un rapport déposé est déjà rappelé par sa pièce (Documents) : seules les lignes saisies comptent ici.
-      .filter((l) => l.state === "expired" && l.last?.source === "saisie")
+      .filter((l) => l.last?.source === "saisie" && (l.state === "expired" || toRework(l.last.result)))
       .map((l) => ({
         topic: l.topic,
         label: topicOf(kind, l.topic)?.label ?? l.topic,
         performedOn: l.last!.performedOn,
-        dueOn: l.last!.nextDueOn!,
+        dueOn: l.state === "expired" ? l.last!.nextDueOn : null,
+        rework: toRework(l.last!.result) ? l.last!.result : null,
       })),
   );
 }
@@ -199,7 +227,7 @@ const accidentSchema = z.object({
   witness: opt(160, "Témoin"),
 });
 
-export async function listAccidents(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+export async function listAccidents(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, limit = 500) {
   assertPermission(ctx, "compliance.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   return dbx
@@ -207,7 +235,7 @@ export async function listAccidents(ctx: AccessContext, establishmentId: string,
     .from(A)
     .where(and(eq(A.organizationId, ctx.organizationId), eq(A.establishmentId, establishmentId)))
     .orderBy(desc(A.recordNo))
-    .limit(500);
+    .limit(limit);
 }
 
 export async function addAccident(
@@ -215,11 +243,14 @@ export async function addAccident(
   input: z.input<typeof accidentSchema>,
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ) {
   assertPermission(ctx, "compliance.manage");
   const d = accidentSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   if (d.occurredOn > today) throw new SafetyError("La date de l'accident ne peut pas être dans le futur.");
+  if (d.occurredOn === todayParis(now) && d.occurredTime > parisTime(now))
+    throw new SafetyError("L'heure de l'accident n'est pas encore passée.");
   let personName = d.personName;
   if (d.employeeId) {
     const E = schema.employees;
@@ -294,6 +325,8 @@ export async function cancelAccident(ctx: AccessContext, id: string, reason: str
 
 /* ───────────── PDF ───────────── */
 
+/** Un registre imprimé est complet : la page n'affiche que les dernières lignes, le PDF les donne toutes. */
+const PDF_ROWS = 10_000;
 const NOTE =
   "Registre tenu avec ALTAIR, à faire valider par un professionnel. Ce n'est pas une attestation de conformité.";
 
@@ -305,7 +338,7 @@ export async function safetyRegisterPdf(
   dbx: DB = defaultDb,
 ): Promise<Uint8Array> {
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const r = await safetyRegister(ctx, establishmentId, today, dbx);
+  const r = await safetyRegister(ctx, establishmentId, today, dbx, PDF_ROWS);
   const active = r.entries.filter((e) => !e.cancelledAt);
   const table = (kind: "controle" | "exercice_incendie"): Block => {
     const rows = active.filter((e) => e.kind === kind);
@@ -379,7 +412,7 @@ export async function accidentsPdf(
 ): Promise<Uint8Array> {
   assertPermission(ctx, "compliance.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = (await listAccidents(ctx, establishmentId, dbx)).reverse();
+  const rows = (await listAccidents(ctx, establishmentId, dbx, PDF_ROWS)).reverse();
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -403,7 +436,7 @@ export async function accidentsPdf(
       `Soins donnés : ${a.care ?? "Donnée manquante"}`,
       `Soins donnés par : ${a.caregiver ?? "Donnée manquante"}`,
       `Témoin : ${a.witness ?? "aucun indiqué"}`,
-      ...(a.cancelledAt ? [`Annulé le ${fr(a.cancelledAt.toISOString())} : ${a.cancelReason}`] : []),
+      ...(a.cancelledAt ? [`Annulé le ${fr(todayParis(a.cancelledAt))} : ${a.cancelReason}`] : []),
     ];
     // Un accident et ses signatures restent sur la même page : une signature seule ne prouve rien.
     const lines = items.reduce((n, x) => n + x.split("\n").length - 1 + Math.ceil(x.length / 80), 0);

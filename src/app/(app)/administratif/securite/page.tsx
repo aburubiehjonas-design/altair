@@ -15,6 +15,7 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
+import { LongList, opener } from "../long-list";
 import {
   addAccidentAction,
   addDeviceAction,
@@ -28,7 +29,6 @@ export const metadata: Metadata = { title: "Administratif · Registre de sécuri
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
-const opener = "flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent";
 const area = "w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm text-fg";
 const DUE = {
   expired: { tone: "danger", label: "À refaire" },
@@ -137,14 +137,21 @@ function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie
   );
 }
 
+/** Un contrôle non conforme n'est jamais « à jour », même si le prochain est loin. */
+const badgeOf = (l: SafetyRegister["due"][number]) =>
+  l.state !== "expired" && l.rework
+    ? l.rework === "non_conforme"
+      ? ({ rank: 0, tone: "danger", label: "Non conforme" } as const)
+      : ({ rank: 1, tone: "warning", label: "Réserves à lever" } as const)
+    : { rank: { expired: 0, soon: 1, never: 2, none: 3, ok: 4 }[l.state], ...DUE[l.state] };
+
 function DueCard({ due }: { due: SafetyRegister["due"] }) {
-  const rank = { expired: 0, soon: 1, never: 2, none: 3, ok: 4 };
   return (
     <Card className="mb-5" data-safety-due>
       <CardTitle hint="Dates proposées, à faire valider par un professionnel">Où en est-on ?</CardTitle>
       <ul className="divide-y divide-border">
         {[...due]
-          .sort((a, b) => rank[a.state] - rank[b.state])
+          .sort((a, b) => badgeOf(a).rank - badgeOf(b).rank)
           .map((l) => (
             <li
               key={`${l.kind}-${l.topic}`}
@@ -160,7 +167,7 @@ function DueCard({ due }: { due: SafetyRegister["due"] }) {
                   </p>
                 )}
               </div>
-              <Badge tone={DUE[l.state].tone}>{DUE[l.state].label}</Badge>
+              <Badge tone={badgeOf(l).tone}>{badgeOf(l).label}</Badge>
             </li>
           ))}
       </ul>
@@ -175,8 +182,8 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
         Moyens de secours ({r.devices.length})
       </CardTitle>
       {r.devices.length ? (
-        <ul className="divide-y divide-border">
-          {r.devices.map((d) => (
+        <LongList
+          rows={r.devices.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0">
                 <p className="break-words font-medium">
@@ -199,7 +206,7 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
               )}
             </li>
           ))}
-        </ul>
+        />
       ) : (
         <p className="text-sm text-muted">Aucun moyen de secours enregistré.</p>
       )}
@@ -437,8 +444,8 @@ export default async function SafetyPage({
           <p className="text-sm text-muted">Aucune ligne pour l&apos;instant.</p>
         ) : (
           <PhoneFold label={pluriel(r.entries.length, "ligne")}>
-            <ul className="divide-y divide-border">
-              {r.entries.slice(0, 100).map((e) => (
+            <LongList
+              rows={r.entries.slice(0, 100).map((e) => (
                 <li
                   key={e.id}
                   className={`flex flex-col gap-1 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between ${e.cancelledAt ? "opacity-60" : ""}`}
@@ -473,7 +480,7 @@ export default async function SafetyPage({
                   </div>
                 </li>
               ))}
-            </ul>
+            />
             {r.entries.length > 100 && (
               <p className="text-xs text-muted">Les 100 dernières lignes sont affichées, toutes sont dans le PDF.</p>
             )}

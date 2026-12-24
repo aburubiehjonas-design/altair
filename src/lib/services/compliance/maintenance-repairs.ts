@@ -7,6 +7,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
@@ -50,7 +51,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 const eur = (v: string | null) => (v === null ? null : `${toDecimal(v, "Montant").toFixed(2).replace(".", ",")} €`);
 const amountText = (ht: string | null, ttc: string | null) =>
   [ht && `${eur(ht)} HT`, ttc && `${eur(ttc)} TTC`].filter(Boolean).join(" · ");

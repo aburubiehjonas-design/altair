@@ -25,6 +25,13 @@ export const RESULTS = [
   { code: "reserves", label: "Avec réserves" },
   { code: "non_conforme", label: "Non conforme" },
 ] as const;
+/** Un contrôle non conforme, ou avec des réserves, reste à reprendre jusqu'à la prochaine ligne « Conforme » du même type. */
+export const toRework = (result: string | null | undefined): result is "reserves" | "non_conforme" =>
+  result === "reserves" || result === "non_conforme";
+/** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs). */
+export const topicsOfDevices = (kinds: readonly string[]) => [
+  ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),
+];
 export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === c)?.label ?? null;
 
 /**

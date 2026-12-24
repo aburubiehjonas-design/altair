@@ -29,6 +29,7 @@ export interface SafetyReminder {
   action: string;
 }
 
+const fr = (iso: string) => iso.split("-").reverse().join("/");
 const slotOf = (code: string | null) =>
   code?.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : (code ?? "");
 
@@ -73,9 +74,11 @@ async function remindersOf(
   for (const x of register)
     out.push({
       key: `registre-${x.topic}`,
-      label: `${x.label} : à refaire`,
-      detail: `prévu le ${x.dueOn.split("-").reverse().join("/")}`,
-      late: true,
+      label: x.dueOn
+        ? `${x.label} : à refaire`
+        : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
+      detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
+      late: !!x.dueOn || x.rework === "non_conforme",
       date: x.dueOn,
       href: `/administratif/securite?e=${establishmentId}`,
       action: "Noter",
@@ -174,6 +177,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
   const B = schema.businessDocuments,
     R = schema.duerpRisks,
     V = schema.duerpVersions,
+    G = schema.registerEntries,
     E = schema.establishments,
     D = schema.notificationDeliveries;
   const has = (q: ReturnType<typeof sql>) => sql`exists (${q})`;
@@ -188,6 +192,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt), isNotNull(R.actionDue))}`,
         ),
         has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
+        has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
       ),
     );
   let sent = 0;
