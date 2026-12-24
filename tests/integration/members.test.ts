@@ -170,7 +170,18 @@ describe("membres de l'organisation", () => {
       allEstablishments: true,
     });
     const compta = (await listMembers(A.ctx)).find((m) => m.email === "compta@test.local")!;
-    expect(compta.pendingInviteUntil).toBeTruthy();
+    expect(compta.inviteUntil!.getTime()).toBeGreaterThan(Date.now());
+    // C07-064 : une invitation dépassée se voit dans la liste, avec sa date.
+    const past = new Date(Date.now() - 3_600_000);
+    await db
+      .update(schema.accountInvites)
+      .set({ expiresAt: past })
+      .where(eq(schema.accountInvites.userId, compta.userId));
+    expect((await listMembers(A.ctx)).find((m) => m.id === compta.id)!.inviteUntil).toEqual(past);
+    await db
+      .update(schema.accountInvites)
+      .set({ expiresAt: new Date(Date.now() + 3_600_000) })
+      .where(eq(schema.accountInvites.userId, compta.userId));
     const r2 = await resendInvite(A.ctx, compta.id);
     // Le premier e-mail reste bon tant que le compte n'est pas créé (même adresse, v0.530) ; le retrait ferme tous les liens.
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "compta@test.local" });
