@@ -439,8 +439,9 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   * { animation: none !important; }
 }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
-/* iOS agrandit la page quand un champ a une police < 16 px : on l'évite sur téléphone. */
-@media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; } }
+/* iOS agrandit la page quand un champ a une police < 16 px : jamais moins sur téléphone. Le champ grandit avec le texte choisi
+   par la personne, jusqu'à 22 px ; date et heure ensemble restent à 16 px, sinon l'heure sort du champ. */
+@media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: clamp(16px, 1rem, 22px); } input[type="datetime-local"] { font-size: 16px !important; } }
 .touch-manipulation { touch-action: manipulation; }
 /* Texte agrandi par la personne (tour 20, v0.866) : moins de 19,9 rem de large, police du navigateur ou réglage de l'iPhone
    (attribut posé par src/lib/web/grand-texte.ts ; un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
@@ -456,6 +457,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   /* Une pile (flex-col) ne passe jamais à la ligne : ses éléments partaient dans une deuxième colonne, hors de l'écran. */
   main :is(.flex, .inline-flex):not(.overflow-x-auto) { max-width: 100%; }
   main :is(.flex, .inline-flex):not(.overflow-x-auto, .flex-col, a.inline-flex, button) { flex-wrap: wrap; }
+  /* Case à cocher ou icône d'un message : elle reste à côté de son texte au lieu de passer seule sur une ligne (v0.1121.0). */
+  main :is(label:has(> input:is([type="checkbox"], [type="radio"])), [role="status"], [role="alert"]):is(.flex, .inline-flex) { flex-wrap: nowrap; }
   main :is(.flex, .inline-flex):not(.overflow-x-auto) > * { max-width: 100%; }
   main .truncate { white-space: normal; }
   main [class*="line-clamp-"] { -webkit-line-clamp: none; }

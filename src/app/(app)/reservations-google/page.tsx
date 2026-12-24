@@ -86,7 +86,7 @@ export default async function ReservationsGooglePage({
       <PageHeader
         eyebrow="Marketing · Réservations"
         title="Réservations"
-        description="Toutes vos réservations à venir : Google, votre site, le téléphone. Le bouton « Réserver » de votre fiche Google mène à votre page ALTAIR, sans commission."
+        description="Google, votre site, le téléphone : vos réservations à venir au même endroit."
         actions={
           <EstablishmentPicker action="/reservations-google" establishments={scope.establishments} selected={est.id} />
         }
