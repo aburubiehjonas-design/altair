@@ -1440,3 +1440,4 @@
 
 ## Finance, audit 360° chantier 19, tour 4 (v0.981, 24/12/2026)
 - [x] Abonnements, simulations, historique, serveurs et prévisions : calculs corrigés et testés (C19-030 à C19-039)
+- [x] Tour 7 (v0.1014) : clôtures Cashpad jamais perdues et relues, relevés bancaires (sens, devise, plusieurs comptes), « À payer » (C19-056 à C19-065). Reste : essai sur une vraie caisse Cashpad et un vrai compte Pennylane.
