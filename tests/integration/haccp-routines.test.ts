@@ -1,3 +1,4 @@
+import { removeClosure, saveClosure } from "@/lib/services/haccp/haccp-now";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
@@ -268,6 +269,7 @@ describe("tableau de bord", () => {
     expect(s.oils.total).toBe(2);
     // Une huile, et les deux listes « Fermeture » avec un « Non ».
     expect(s.nonConform7d).toBe(3);
+    expect(s.nonConform).toEqual({ checklists: 2, huiles: 1 });
   });
 
   it("heure limite d'une liste de contrôle : contrôle de saisie et retard du jour", async () => {
@@ -292,6 +294,15 @@ describe("tableau de bord", () => {
       dueBy: "",
     });
     expect(cleared.dueBy).toBeNull();
+    // C01-146 : sans heure, la liste prend l'heure automatique (15 h) ; un jour fermé, rien n'est attendu.
+    const late = await routineStats(A.ctx, est, new Date("2026-06-15T14:00:00Z")); // 16:00 à Paris
+    expect(late.checklists.lateToday).toContain("Avant service (avant 15:00)");
+    await saveClosure(A.ctx, est, { from: "2026-06-15", to: "2026-06-15", label: "Congés" });
+    const closed = await routineStats(A.ctx, est, new Date("2026-06-15T14:00:00Z"));
+    expect(closed.open).toBe(false);
+    expect(closed.checklists).toMatchObject({ lateToday: [], notDoneToday: [] });
+    expect(closed.cleaning).toMatchObject({ lateToday: [], dueToday: 0 });
+    await removeClosure(A.ctx, est, "2026-06-15");
   });
 
   it("heure limite d'un poste de nettoyage : retard le jour où il est à faire", async () => {

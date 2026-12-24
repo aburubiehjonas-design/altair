@@ -29,14 +29,14 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
-import { cleaningDueBy } from "@/lib/haccp/now";
+import { cleaningDueBy, effectiveDueBy } from "@/lib/haccp/now";
 import { isMoment } from "@/lib/ops/service";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
-import { closeForCancelledSourceTx, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openOnDay, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { motifSaisi } from "@/lib/format/motif";
 export type { OfflineMark };
 
@@ -1416,6 +1416,8 @@ export const cancelOilCheck = (ctx: AccessContext, id: string, reason: string, d
 /* ──────────────── Tableau de bord ──────────────── */
 
 export type RoutineStats = {
+  /** Établissement ouvert aujourd'hui (réglage, puis planning) ; fermé, rien n'est attendu. */
+  open: boolean;
   cleaning: {
     last: Date | null;
     total: number;
@@ -1434,6 +1436,8 @@ export type RoutineStats = {
   };
   oils: { last: Date | null; total: number; freshness: Freshness; fryers: number };
   nonConform7d: number;
+  /** Même total, registre par registre. */
+  nonConform: { checklists: number; huiles: number };
 };
 
 export async function routineStats(
@@ -1472,31 +1476,48 @@ export async function routineStats(
   const plan = await cleaningPlan(ctx, establishmentId, { now }, dbx);
   const tasks = plan.flatMap((z0) => z0.tasks);
   const templates = await listChecklistTemplates(ctx, establishmentId, { now }, dbx);
+  // C01-146 : un jour fermé, rien n'est attendu ; et une liste sans heure a son heure automatique, comme « À faire maintenant ».
+  const open = await openOnDay(dbx, establishmentId, serviceDay(now));
+  const [day] = await dbx
+    .select({ defaultDueBy: schema.haccpDaySettings.defaultDueBy })
+    .from(schema.haccpDaySettings)
+    .where(eq(schema.haccpDaySettings.establishmentId, establishmentId));
+  const expectedTasks = open ? tasks : [];
+  const expectedLists = open
+    ? templates
+        .filter((t) => Number(t.doneToday) === 0)
+        .map((t) => ({
+          name: t.template.name,
+          due: effectiveDueBy(t.template.dueBy, t.template.name, day?.defaultDueBy),
+        }))
+    : [];
   const fryers = await listFryers(ctx, establishmentId, dbx);
   const cl = toDate(cs!.last),
     rl = toDate(rs!.last),
     ol = toDate(os!.last);
   return {
+    open,
     cleaning: {
       last: cl,
       total: Number(cs!.total),
       freshness: tasks.length || cl ? freshness(cl, now) : "missing",
-      dueToday: tasks.filter((t) => t.due).length,
+      dueToday: expectedTasks.filter((t) => t.due).length,
       tasks: tasks.length,
-      lateToday: tasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.limit})`),
+      lateToday: expectedTasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.limit})`),
     },
     checklists: {
       last: rl,
       total: Number(rs!.total),
       freshness: freshness(rl, now),
       templates: templates.length,
-      notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name),
-      lateToday: templates
-        .filter((t) => checklistDue(t.template.dueBy, Number(t.doneToday) > 0, serviceHHMM(now)) === "en_retard")
-        .map((t) => `${t.template.name} (avant ${t.template.dueBy})`),
+      notDoneToday: expectedLists.map((l) => l.name),
+      lateToday: expectedLists
+        .filter((l) => checklistDue(l.due, false, serviceHHMM(now)) === "en_retard")
+        .map((l) => `${l.name} (avant ${l.due})`),
     },
     oils: { last: ol, total: Number(os!.total), freshness: freshness(ol, now), fryers: fryers.length },
     nonConform7d: Number(rs!.nc) + Number(os!.nc),
+    nonConform: { checklists: Number(rs!.nc), huiles: Number(os!.nc) },
   };
 }
 

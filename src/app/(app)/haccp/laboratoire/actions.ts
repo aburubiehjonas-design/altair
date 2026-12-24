@@ -112,7 +112,10 @@ export async function cancelLabVisitAction(_p: FormState, f: FormData): Promise<
 export async function addLabDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const kind: LabDocKind = str(f, "kind") === "contrat" ? "contrat" : "rapport";
-  const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
+  const perm = kind === "contrat" ? "haccp.manage" : "haccp.record";
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage(perm);
   try {
     await addLabDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
   } catch (e) {
