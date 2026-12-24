@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { seal } from "@/lib/auth/secret-box";
 import { pool, db, schema } from "@/lib/db/pool";
@@ -61,7 +61,9 @@ const outbox = (kind?: string) =>
       kind
         ? and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind))
         : eq(schema.emailOutbox.organizationId, A.org.id),
-    );
+    )
+    // Sans tri, la base rend les lignes dans l'ordre qu'elle veut : le « dernier code » était parfois un ancien.
+    .orderBy(asc(schema.emailOutbox.createdAt));
 const tokenFrom = (text: string) => /#jeton=([\w-]+)/.exec(text)![1]!;
 const lastCode = async () => {
   const rows = await outbox("signature_code");
