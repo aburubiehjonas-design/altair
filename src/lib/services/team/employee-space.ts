@@ -27,7 +27,17 @@ import {
 } from "@/lib/auth/permissions";
 import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
 import { mask, isActiveOn } from "@/lib/team/hr";
-import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
+import {
+  ABSENCE_KINDS,
+  addDays,
+  blocksLeave,
+  mondayOf,
+  overlapsPart,
+  postedAbsencesText,
+  weekDates,
+  workedMinutes,
+  realWorkedMinutes,
+} from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
 import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -35,7 +45,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
-import { setAbsence } from "@/lib/services/team/planning";
+import { setAbsence, type PostedAbsence } from "@/lib/services/team/planning";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
@@ -1139,8 +1149,44 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
     )
     .orderBy(asc(schema.absenceRequests.startDate));
   const rows = found.map((x) => ({ ...x, r: withVisibleKinds(ctx, [x.r])[0]! }));
+  const waiting = found.filter((x) => x.r.status === "en_attente");
+  // Absences déjà posées sur les jours demandés : accepter les garde (C02-074), le responsable le sait avant de répondre.
+  const P = schema.planningAbsences;
+  const posted = waiting.length
+    ? await dbx
+        .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
+        .from(P)
+        .where(
+          and(
+            eq(P.organizationId, ctx.organizationId),
+            inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))]),
+            gte(
+              P.date,
+              waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), waiting[0]!.r.startDate),
+            ),
+            lte(
+              P.date,
+              waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), waiting[0]!.r.endDate),
+            ),
+          ),
+        )
+    : [];
+  const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
+    withVisibleKinds(
+      ctx,
+      posted.filter(
+        (p) =>
+          p.employeeId === r.employeeId &&
+          p.date >= r.startDate &&
+          p.date <= r.endDate &&
+          overlapsPart(p.part, r.part) &&
+          blocksLeave(p.kind, r.kind),
+      ),
+    ).map(({ date, kind, part }) => ({ date, kind, part }));
   return {
-    pending: rows.filter((x) => x.r.status === "en_attente"),
+    pending: rows
+      .filter((x) => x.r.status === "en_attente")
+      .map((x) => ({ ...x, kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r) })),
     decided: rows
       .filter((x) => x.r.status !== "en_attente")
       .sort((a, b) => (b.r.decidedAt ?? b.r.createdAt).getTime() - (a.r.decidedAt ?? a.r.createdAt).getTime())
@@ -1169,7 +1215,8 @@ export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultD
 
 /**
  * Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif.
- * `holidaysOff` : le restaurant est fermé les jours fériés de la période, posés « Jour férié chômé » et non en congés payés.
+ * Une absence déjà posée (arrêt maladie, férié…) reste : la demande ne prend que les jours libres, et `kept` dit ce qui a
+ * été gardé (C02-074). `holidaysOff` : le restaurant est fermé les jours fériés de la période, posés « Jour férié chômé » et non en congés payés.
  */
 export async function decideAbsenceRequest(
   ctx: AccessContext,
@@ -1178,7 +1225,7 @@ export async function decideAbsenceRequest(
   note?: string | null,
   dbx: DB = defaultDb,
   opts: { holidaysOff?: boolean } = {},
-) {
+): Promise<{ kept: PostedAbsence[] }> {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -1195,6 +1242,7 @@ export async function decideAbsenceRequest(
   await requireEstablishment(ctx, r.est, dbx);
   if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
   const decisionNote = note?.trim().slice(0, 500) || null;
+  let kept: PostedAbsence[] = [];
   await dbx.transaction(async (tx) => {
     // Garde sur le statut : une annulation ou une autre décision arrivée entre-temps l'emporte, rien n'est posté au planning.
     const [done] = await tx
@@ -1210,8 +1258,8 @@ export async function decideAbsenceRequest(
       .returning({ id: schema.absenceRequests.id });
     if (!done) throw new SpaceError("Cette demande a déjà été traitée.");
     // Dans la même transaction : si la suite échoue, l'absence n'est pas posée et la demande reste en attente.
-    if (accept)
-      await setAbsence(
+    if (accept) {
+      const set = await setAbsence(
         ctx,
         {
           employeeId: r.r.employeeId,
@@ -1222,11 +1270,20 @@ export async function decideAbsenceRequest(
           note: r.r.comment,
         },
         tx,
+        { keepExisting: r.r.kind },
       );
+      if (!set.posted)
+        throw new SpaceError(
+          `Ces jours ont déjà une absence : ${postedAbsencesText(set.kept)}. Refusez la demande, ou retirez d'abord cette absence au planning.`,
+        );
+      kept = set.kept;
+    }
     // Tous les fériés de la période, quel que soit le décompte (« ouvrables » : le plus large).
     if (accept && opts.holidaysOff)
       for (const h of holidaysInRequest(r.r, "ouvrables", r.postalCode))
-        await setAbsence(ctx, { employeeId: r.r.employeeId, date: h.date, kind: "ferie" }, tx);
+        await setAbsence(ctx, { employeeId: r.r.employeeId, date: h.date, kind: "ferie" }, tx, {
+          keepExisting: r.r.kind,
+        });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1288,6 +1345,7 @@ export async function decideAbsenceRequest(
         cfg,
       );
   });
+  return { kept };
 }
 
 /* ── Accès salarié (compte et invitation) ──────────────────────────────── */
