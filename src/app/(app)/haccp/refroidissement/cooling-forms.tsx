@@ -184,6 +184,7 @@ export function MeasureForm({
   maxMinutes,
   checkEveryMinutes,
   steps,
+  depart,
 }: {
   id: string;
   establishmentId: string;
@@ -195,6 +196,8 @@ export function MeasureForm({
   maxMinutes: number;
   checkEveryMinutes: number | null;
   steps: string[];
+  /** Heure du serveur à la préparation de la page (voir useHeureServeur). */
+  depart: number;
 }) {
   // HACCP-09 : sans réseau (ou serveur injoignable), la mesure est gardée sur l'appareil avec son heure réelle et
   // envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
@@ -232,7 +235,7 @@ export function MeasureForm({
   const submit = useKeptSubmit(s, action, { offline: true });
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");
-  const now = useHeureServeur(20_000);
+  const now = useHeureServeur(20_000, depart);
   if (useChanged(s) && s.status === "success") {
     setTemp("");
     setNote("");

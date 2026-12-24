@@ -61,7 +61,7 @@ export default async function ReceptionsPage({
       <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0! has-[>.border-dashed]:shadow-none">
         {!rows.length ? (
           <EmptyState title="Aucun contrôle sur la période">
-            Rien pour l&apos;instant&nbsp;: aucune livraison contrôlée n&apos;a été enregistrée.
+            Rien pour l&apos;instant&nbsp;: aucune livraison contrôlée n&apos;a été enregistrée sur ces dates.
           </EmptyState>
         ) : (
           <PhoneMore count={rows.length} step={10}>
