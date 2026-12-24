@@ -67,9 +67,9 @@ export default async function PlatformDataRoomPage() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted">
-          Actif = au moins une action enregistrée (relevé, commande, planning…), hors connexions, automatismes et
-          assistance ALTAIR. Comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)} · fermetures
-          demandées : {nf.format(d.accounts.closing)}.
+          Actif = au moins une action enregistrée (relevé, commande, planning…), hors inscription, connexions,
+          automatismes et assistance ALTAIR. Comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)}{" "}
+          · fermetures demandées : {nf.format(d.accounts.closing)}.
         </p>
       </section>
 
