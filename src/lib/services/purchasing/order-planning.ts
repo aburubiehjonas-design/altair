@@ -20,6 +20,7 @@ import {
   type OrderDayPlan,
 } from "@/lib/purchasing/order-day";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
 import { offerPricesForSuppliers, type OfferPrice } from "@/lib/services/purchasing/supplier-offers";
@@ -101,7 +102,6 @@ export async function orderPlan(
   const from = dayAdd(today, -ORDER_FORECAST_WINDOW_DAYS),
     to = dayAdd(today, -1);
   const S = schema.salesEntries,
-    X = schema.reservationExceptions,
     O = schema.purchaseOrders,
     L = schema.purchaseOrderLines;
   const [suppliers, levels, revenue, closures, open, drafts] = await Promise.all([
@@ -123,19 +123,8 @@ export async function orderPlan(
         ),
       )
       .groupBy(S.businessDate),
-    dbx
-      .select({ day: X.day })
-      .from(X)
-      .where(
-        and(
-          eq(X.organizationId, ctx.organizationId),
-          eq(X.establishmentId, establishmentId),
-          gte(X.day, today),
-          lte(X.day, dayAdd(today, 28)),
-          eq(X.closed, true),
-          isNull(X.serviceId),
-        ),
-      ),
+    // C19-134 : un congé noté dans HACCP ferme aussi ces jours, sinon on commandait pour un restaurant fermé.
+    enteredClosuresUnchecked(ctx, [establishmentId], { from: today, to: dayAdd(today, 28) }, dbx),
     dbx
       .select({ itemId: L.itemId, quantity: L.quantity })
       .from(L)
@@ -168,7 +157,7 @@ export async function orderPlan(
   }
   const windowRevenue = revenue.reduce((s, r) => s.plus(r.amountHt), new D(0));
   const byWeekday = weekdayRevenue(revenue);
-  const closed = new Set(closures.map((c) => String(c.day)));
+  const closed = new Set(closures.map((c) => c.date));
   const incoming = new Map<string, D>();
   for (const r of open) incoming.set(r.itemId, (incoming.get(r.itemId) ?? new D(0)).plus(r.quantity));
 
