@@ -15,6 +15,7 @@ import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
+import { registerOverdue } from "./administratif-registre";
 import { todayParis } from "@/lib/web/scope";
 import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
 
@@ -28,6 +29,7 @@ export interface SafetyReminder {
   action: string;
 }
 
+const fr = (iso: string) => iso.split("-").reverse().join("/");
 const slotOf = (code: string | null) =>
   code?.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : (code ?? "");
 
@@ -63,11 +65,24 @@ async function remindersOf(
   o: { rh: boolean; readable: (d: AdminDoc) => boolean },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, duerp] = await Promise.all([
+  const [docs, register, duerp] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
+    registerOverdue(organizationId, establishmentId, today, dbx),
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx) : null,
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
+  for (const x of register)
+    out.push({
+      key: `registre-${x.topic}`,
+      label: x.dueOn
+        ? `${x.label} : à refaire`
+        : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
+      detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
+      late: !!x.dueOn || x.rework === "non_conforme",
+      date: x.dueOn,
+      href: `/administratif/securite?e=${establishmentId}`,
+      action: "Noter",
+    });
   const href = `/rh/duerp?e=${establishmentId}`;
   if (duerp?.late.length)
     out.push({
@@ -162,6 +177,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
   const B = schema.businessDocuments,
     R = schema.duerpRisks,
     V = schema.duerpVersions,
+    G = schema.registerEntries,
     E = schema.establishments,
     D = schema.notificationDeliveries;
   const has = (q: ReturnType<typeof sql>) => sql`exists (${q})`;
@@ -176,6 +192,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt), isNotNull(R.actionDue))}`,
         ),
         has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
+        has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
       ),
     );
   let sent = 0;

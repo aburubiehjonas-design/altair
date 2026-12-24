@@ -25,6 +25,7 @@ import {
   TriangleAlert,
   Utensils,
   Wine,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { STATE_LABEL, type PieceState, type Progress } from "@/lib/administratif/catalogue";
@@ -53,6 +54,7 @@ const ICONS: Record<string, LucideIcon> = {
   Target,
   Utensils,
   Wine,
+  Wrench,
 };
 export function ControlIcon({ name, className }: { name: string; className?: string }) {
   const I = ICONS[name] ?? FolderOpen;
@@ -95,6 +97,8 @@ const PAGES = [
   { href: "/administratif/controles", label: "Contrôles" },
   { href: "/administratif/documents", label: "Documents" },
   { href: "/administratif/affichage", label: "Affichage obligatoire" },
+  { href: "/administratif/securite", label: "Registre de sécurité" },
+  { href: "/administratif/pannes", label: "Pannes et entretien" },
   { href: "/administratif/annuaire", label: "Annuaire" },
   { href: "/administratif/postes", label: "Fiches de poste" },
   { href: "/administratif/ventes", label: "Étapes de vente" },

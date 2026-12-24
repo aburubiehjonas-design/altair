@@ -413,6 +413,9 @@ export const ORG_KEYS: readonly (readonly [string, string, string])[] = [
   ["haccp_imported_records", "batch_id", "haccp_import_batches"],
   ["signature_requests", "job_sheet_id", "job_sheets"],
   ["sales_quiz_answers", "quiz_id", "sales_quizzes"],
+  ["accident_records", "establishment_id", "establishments"],
+  ["accident_records", "employee_id", "employees"],
+  ["safety_devices", "establishment_id", "establishments"],
 ];
 
 /**

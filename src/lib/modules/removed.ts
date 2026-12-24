@@ -42,7 +42,7 @@ export const KEPT_UNDER_REMOVED: Readonly<Record<string, readonly string[]>> = {
   "/conformite": ["rgpd/export"],
   // Logo et photos des visuels, repris par la carte d'avis et les images des réseaux sociaux (Marketing).
   "/studio": ["logo", "photo"],
-  // Signalement d'une panne (reste masqué avec les outils secondaires, comme avant).
+  // Pannes : signaler, suivre, photo et pièces, ouvertes depuis Administratif › Pannes et entretien (audit 360°).
   "/maintenance": ["panne", "pannes", "photo", "document"],
 };
 

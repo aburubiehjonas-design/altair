@@ -57,7 +57,7 @@ async function currentOf(ctx: AccessContext, establishmentId: string, slot: stri
 /** La pièce est-elle tenue par un module ouvert sur ce compte ? */
 async function heldByModule(ctx: AccessContext, def: PieceDef, dbx: DB): Promise<boolean> {
   if (def.source === "affichage") return true;
-  if (def.source === "document") return false;
+  if (def.source === "document" || def.source === "registre") return false;
   const [org] = await dbx
     .select({ modulePacks: schema.organizations.modulePacks })
     .from(schema.organizations)

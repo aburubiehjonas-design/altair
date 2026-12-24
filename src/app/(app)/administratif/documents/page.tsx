@@ -266,7 +266,9 @@ function Piece({
                 <ExternalLink className="h-4 w-4" aria-hidden />
                 {p.source === "affichage"
                   ? "Préparer les affiches"
-                  : `Ouvrir dans ${p.source === "haccp" ? "HACCP" : "RH"}`}
+                  : p.source === "registre"
+                    ? "Ouvrir le registre"
+                    : `Ouvrir dans ${p.source === "haccp" ? "HACCP" : "RH"}`}
               </Link>
             ) : (
               manage &&
