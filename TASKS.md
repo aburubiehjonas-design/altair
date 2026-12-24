@@ -1512,7 +1512,7 @@
 - [x] Réglages des modules : seuils d'achat à deux, services qui se chevauchent, suppressions confirmées (C07-045 à C07-047, v0.1119)
 - [x] Réglages : connexion coupée signalée aux responsables, réponses aux avis modifiées à deux (C07-048 à C07-050, v0.1147)
 - [x] Réglages : lecture reprise seule après une longue panne, « Tester » sans coupure (C07-051 et C07-052, v0.1147)
-- [x] Réglages : exercice et impôt de la société de nouveau réglables, consignes vers des menus disparus corrigées (C07-053 et C07-054, v0.1207)
+- [x] Réglages : exercice et impôt de la société de nouveau réglables, consignes vers des menus disparus corrigées (C07-053 et C07-054, v0.1179)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
