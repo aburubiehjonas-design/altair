@@ -1,3 +1,4 @@
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -190,22 +191,37 @@ export async function updateCompany(
   companyId: string,
   input: z.input<typeof companySchema>,
   dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "structure.manage");
   const C = schema.companies;
-  const [prev] = await dbx
-    .select()
-    .from(C)
-    .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)));
-  if (!prev) throw new NotFoundError("Société introuvable.");
   if (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(companyId))
     throw new NotFoundError("Société introuvable.");
-  const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse({
-    ...input,
-    isHolding: input.isHolding ?? prev.isHolding,
-  });
-  const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
   return dbx.transaction(async (tx) => {
+    const [prev] = await tx
+      .select()
+      .from(C)
+      .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!prev) throw new NotFoundError("Société introuvable.");
+    const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse({
+      ...fusionner(
+        input,
+        {
+          legalName: prev.legalName,
+          legalForm: prev.legalForm,
+          siren: prev.siren,
+          vatNumber: prev.vatNumber,
+          representativeName: prev.hrSettings?.representativeName,
+          representativeTitle: prev.hrSettings?.representativeTitle,
+          registeredAddress: prev.hrSettings?.registeredAddress,
+        },
+        untouched,
+      ),
+      isHolding: input.isHolding === undefined || untouched.has("isHolding") ? prev.isHolding : input.isHolding,
+    });
+    const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
     if (data.siren && data.siren !== prev.siren) await assertUsableSiren(tx, ctx.organizationId, data.siren, companyId);
     const [c] = await tx
       .update(C)
@@ -351,11 +367,19 @@ export async function updateEstablishment(
   establishmentId: string,
   input: z.input<typeof establishmentUpdateSchema>,
   dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "structure.manage");
-  const before = await requireEstablishment(ctx, establishmentId, dbx);
-  const data = establishmentUpdateSchema.parse(input);
+  const { id } = await requireEstablishment(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select()
+      .from(schema.establishments)
+      .where(and(eq(schema.establishments.id, id), eq(schema.establishments.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!before) throw new NotFoundError("Établissement introuvable.");
+    const data = establishmentUpdateSchema.parse(fusionner(input, before, untouched));
     const [e] = await tx
       .update(schema.establishments)
       .set(data)

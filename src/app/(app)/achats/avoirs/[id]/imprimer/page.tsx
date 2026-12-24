@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -5,7 +6,7 @@ import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/finance/credit-requests";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../../commandes/order-forms";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
@@ -95,9 +96,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
                 {l.note && <p className="text-xs text-gray-600">{l.note}</p>}
               </td>
               <td>{creditReasonLabel(l.reason)}</td>
-              <td className="text-right">
-                {formatQuantity(l.quantity)} {l.unit}
-              </td>
+              <td className="text-right">{unitCount(l.quantity, l.unit)}</td>
               {priceGaps && (
                 <>
                   <td className="text-right">{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td>

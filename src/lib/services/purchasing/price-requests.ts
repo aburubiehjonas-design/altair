@@ -34,12 +34,14 @@ import { hashToken } from "@/lib/services/core/auth";
 import { notify } from "@/lib/services/core/feedback";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import {
+  offerPricesForSuppliers,
   pickOffer,
   recordOfferPriceUnchecked,
   syncCatalogFromOfferUnchecked,
 } from "@/lib/services/purchasing/supplier-offers";
+import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { stockLevels } from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS, orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -329,7 +331,12 @@ async function issueLinks(
   email: boolean,
 ): Promise<SupplierLink[]> {
   const sups = await tx
-    .select({ id: schema.suppliers.id, name: schema.suppliers.name, email: schema.suppliers.email })
+    .select({
+      id: schema.suppliers.id,
+      name: schema.suppliers.name,
+      email: schema.suppliers.email,
+      orderEmail: schema.suppliers.orderEmail,
+    })
     .from(schema.suppliers)
     .where(
       inArray(
@@ -348,7 +355,9 @@ async function issueLinks(
   const cfg = email ? await teamMailConfig(ctx.organizationId, tx) : null; // AC-06 : boîte ALTAIR en secours
   const out: SupplierLink[] = [];
   for (const row of rows) {
-    const s = sups.find((x) => x.id === row.supplierId)!;
+    const found = sups.find((x) => x.id === row.supplierId)!;
+    // Contact de la fiche, à défaut la première boîte « commandes » : sinon le fournisseur passait pour « sans e-mail ».
+    const s = { ...found, email: found.email || orderMailboxes(found)[0] || null };
     const token = randomBytes(32).toString("base64url");
     const link = `${appUrl}/demande-de-prix#jeton=${token}`;
     const mail = priceRequestMail({
@@ -830,6 +839,7 @@ export async function awardPriceRequest(
       ),
     );
   const itemById = new Map(items.map((i) => [i.id, i]));
+  const offerPacks = await offerPricesForSuppliers(ctx, [...bySupplier.keys()], items, dbx);
 
   return dbx.transaction(async (tx) => {
     const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, id)).for("update");
@@ -841,17 +851,20 @@ export async function awardPriceRequest(
       const orderLines = lineIds.map((lineId, i) => {
         const l = lineById.get(lineId)!;
         const it = itemById.get(l.itemId);
-        const packSize = it?.packSize ? new D(it.packSize) : null;
-        // Quantité en unité de stock : colis demandés × contenu du colis au moment de la demande (inchangé si le produit a changé depuis).
-        const quantity = stockQuantity(l);
+        // Quantité demandée, en unité de stock (colis demandés × contenu du colis ce jour-là), puis colis de CE fournisseur
+        // (sa mercuriale, sinon la fiche) : 18 bouteilles chez qui livre par 12 font 2 colis, soit 24.
+        const pack = it ? orderPack(it, offerPacks.get(supplierId)?.get(it.id)) : { size: null, label: null };
+        const packSize = pack.size ? new D(pack.size) : null;
+        const packs = amountInCurrentPack({ packs: null, packSize: null, quantity: stockQuantity(l) }, packSize);
+        const quantity = packSize ? packs.times(packSize) : packs;
         const unitPrice = new D(data.prices.get(supplierId)!.get(lineId)!);
         return {
           organizationId: ctx.organizationId,
           position: i + 1,
           itemId: l.itemId,
-          packs: packSize ? quantity.div(packSize).toFixed(4) : null,
-          packSize: it?.packSize ?? null,
-          packLabel: packSize ? (it?.packLabel ?? "colis") : null,
+          packs: packSize ? packs.toFixed(4) : null,
+          packSize: packSize?.toFixed(4) ?? null,
+          packLabel: packSize ? (pack.label ?? "Colis") : null,
           quantity: quantity.toFixed(4),
           unitPriceHt: unitPrice.toFixed(6),
           lineHt: Money.of(quantity.times(unitPrice)).round().toFixed(),

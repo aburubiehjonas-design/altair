@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ClipboardList } from "lucide-react";
@@ -250,7 +251,7 @@ export default async function StocksPage({
               {calcError && <Alert tone="warning" title={calcError} />}
               {calc && (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table className={`${tableClass} ${PHONE_CARDS}`}>
                     <thead>
                       <tr>
                         <th>Catégorie</th>
@@ -264,18 +265,34 @@ export default async function StocksPage({
                       {calc.byCategory.map((c) => (
                         <tr key={c.category}>
                           <td>{catLabel(c.category)}</td>
-                          <td className="num text-right">{formatEUR(c.opening)}</td>
-                          <td className="num text-right">{formatEUR(c.purchases)}</td>
-                          <td className="num text-right">{formatEUR(c.closing)}</td>
-                          <td className="num text-right font-medium">{formatEUR(c.consumption)}</td>
+                          <td data-label="Stock initial" className="num text-right">
+                            {formatEUR(c.opening)}
+                          </td>
+                          <td data-label="+ Achats" className="num text-right">
+                            {formatEUR(c.purchases)}
+                          </td>
+                          <td data-label="− Stock final" className="num text-right">
+                            {formatEUR(c.closing)}
+                          </td>
+                          <td data-label="= Consommation" className="num text-right font-medium">
+                            {formatEUR(c.consumption)}
+                          </td>
                         </tr>
                       ))}
                       <tr className="font-semibold">
                         <td>Total</td>
-                        <td className="num text-right">{formatEUR(calc.total.opening)}</td>
-                        <td className="num text-right">{formatEUR(calc.total.purchases)}</td>
-                        <td className="num text-right">{formatEUR(calc.total.closing)}</td>
-                        <td className="num text-right">{formatEUR(calc.total.consumption)}</td>
+                        <td data-label="Stock initial" className="num text-right">
+                          {formatEUR(calc.total.opening)}
+                        </td>
+                        <td data-label="+ Achats" className="num text-right">
+                          {formatEUR(calc.total.purchases)}
+                        </td>
+                        <td data-label="− Stock final" className="num text-right">
+                          {formatEUR(calc.total.closing)}
+                        </td>
+                        <td data-label="= Consommation" className="num text-right">
+                          {formatEUR(calc.total.consumption)}
+                        </td>
                       </tr>
                     </tbody>
                   </table>

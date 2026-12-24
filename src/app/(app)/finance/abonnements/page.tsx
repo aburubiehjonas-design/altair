@@ -146,7 +146,7 @@ type Row = Awaited<ReturnType<typeof subscriptionsOverview>>["list"][number];
 
 function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[]; today: string; first?: string }) {
   return (
-    <Card className="min-w-0 overflow-x-auto p-0">
+    <Card className="min-w-0 overflow-x-auto">
       <PhoneTable className={tableClass}>
         <thead>
           <tr>

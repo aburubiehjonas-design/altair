@@ -214,6 +214,12 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       const fw = await q.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(fw <= 390, `Mes fichiers : défilement horizontal ${fw}px`);
       await shot(q, "09c-mes-fichiers-telephone");
+      // Audit 360°, chantier 11 : la cloche ajoutée à « Mon espace » poussait « Déconnexion » hors d'un écran de 320 px.
+      await q.setViewportSize({ width: 320, height: 640 });
+      await q.goto(BASE + "/mon-planning/heures");
+      await q.locator("[data-deconnexion] button:visible").waitFor();
+      const ew = await q.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(ew <= 320, `Mon espace : défilement horizontal ${ew}px`);
       await m.close();
     },
   );

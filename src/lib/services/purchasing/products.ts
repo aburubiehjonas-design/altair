@@ -1267,6 +1267,11 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   if (quantity.lte(0)) throw new ProductError("Quantité trop petite.");
   const price = (await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx)).get(item.id);
   const value = price ? Money.of(quantity.times(price.price)).round() : null;
+  // Plus que le stock connu : enregistré quand même (le comptage peut être en retard), mais signalé (« 100 » pour « 10 »).
+  const known = (await stockLevels(ctx, data.establishmentId, { asOf: data.lossDate }, dbx)).find(
+    (r) => r.item.id === item.id,
+  )?.quantity;
+  const beyondStock = known && known.lt(quantity) ? { known, quantity, unit: item.unit } : null;
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.stockLosses)
@@ -1293,7 +1298,7 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
       entityId: row!.id,
       after: { ...row, closedLots },
     });
-    return Object.assign(row!, { closedLots });
+    return Object.assign(row!, { closedLots, beyondStock });
   });
 }
 

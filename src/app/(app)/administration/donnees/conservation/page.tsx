@@ -31,7 +31,7 @@ export default async function RetentionPage() {
       <PageHeader
         eyebrow="Journal et données"
         title="Durées de conservation"
-        description={`Chaque donnée personnelle est gardée le temps prévu, puis effacée ou anonymisée chaque nuit. Vous êtes prévenu ${NOTICE_DAYS} jours avant au moins, et vous pouvez garder une fiche en écrivant pourquoi.`}
+        description={`Données effacées une fois leur délai passé. Vous êtes prévenu ${NOTICE_DAYS} jours avant.`}
       />
       <div className="mb-4">
         <Alert tone="info" title="Durées tirées des référentiels de la CNIL et du Code du travail.">

@@ -1,3 +1,5 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,7 +12,6 @@ import {
   Money,
   computePurchaseTotals,
   formatEUR,
-  formatQuantity,
   formatUnitPrice,
   formatVatRate,
   type DataStatus,
@@ -104,7 +105,7 @@ export default async function InvoicePage({
         <Card>
           <CardTitle hint={`${pluriel(lines.length, "ligne")}`}>Lignes</CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Désignation</th>
@@ -131,12 +132,18 @@ export default async function InvoicePage({
                         {EXPENSE_CATEGORIES.find((c) => c.code === l.category)?.label}
                       </p>
                     </td>
-                    <td className="num text-right whitespace-nowrap">
-                      {formatQuantity(l.quantity)} {l.unit}
+                    <td data-label="Qté" className="num text-right whitespace-nowrap">
+                      {unitCount(l.quantity, l.unit)}
                     </td>
-                    <td className="num text-right">{formatUnitPrice(l.unitPriceHt)}</td>
-                    <td className="num text-right">{formatVatRate(l.vatRate)}</td>
-                    <td className="num text-right">{formatEUR(Money.of(l.lineHt))}</td>
+                    <td data-label="PU HT" className="num text-right">
+                      {formatUnitPrice(l.unitPriceHt)}
+                    </td>
+                    <td data-label="TVA" className="num text-right">
+                      {formatVatRate(l.vatRate)}
+                    </td>
+                    <td data-label="Total HT" className="num text-right">
+                      {formatEUR(Money.of(l.lineHt))}
+                    </td>
                   </tr>
                 ))}
               </tbody>

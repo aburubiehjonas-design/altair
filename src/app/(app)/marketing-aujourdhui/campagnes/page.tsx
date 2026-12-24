@@ -49,7 +49,7 @@ export default async function GroupCampaignsPage({
           <CardTitle hint="Marqueurs : {etablissement} (nom de l'établissement), {ville}. Le budget est un montant prévu, pour suivre le total du groupe : ALTAIR ne dépense rien.">
             Nouvelle campagne
           </CardTitle>
-          <ActionForm action={createGroupCampaignAction} submit="Envoyer aux établissements pour validation">
+          <ActionForm action={createGroupCampaignAction} uneFois submit="Envoyer aux établissements pour validation">
             <div className="mt-3 space-y-4">
               <div>
                 <Label htmlFor="c-title" required>

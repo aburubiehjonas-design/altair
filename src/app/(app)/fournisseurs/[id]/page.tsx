@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -10,7 +11,7 @@ import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { getSupplier, listInvoices, listSupplierFamilies } from "@/lib/services/purchasing/purchases";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { listOffers } from "@/lib/services/purchasing/supplier-offers";
-import { Money, comparisonBase, formatEUR, formatQuantity, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
+import { Money, comparisonBase, formatEUR, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
 import {
   Alert,
   Badge,
@@ -109,7 +110,7 @@ export default async function SupplierPage({
                   {formatUnitPrice(offer.priceHt)}
                 </td>
                 <td className="num text-right whitespace-nowrap" data-label="Contenu">
-                  {formatQuantity(offer.contentQuantity)} {offer.contentUnit}
+                  {unitCount(offer.contentQuantity, offer.contentUnit)}
                 </td>
                 <td className="num text-right" data-label="Prix normalisé">
                   {n.value ? (
@@ -230,7 +231,7 @@ export default async function SupplierPage({
             <EmptyState title="Aucune facture saisie pour ce fournisseur" />
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -243,8 +244,10 @@ export default async function SupplierPage({
                 <tbody>
                   {invoices.map(({ inv, establishmentName }) => (
                     <tr key={inv.id}>
-                      <td className="num">{day(inv.invoiceDate)}</td>
-                      <td>
+                      <td className="num" data-label="Date">
+                        {day(inv.invoiceDate)}
+                      </td>
+                      <td data-label="N°">
                         {central ? (
                           <Link href={`/achats/factures/${inv.id}`} className="hover:text-accent">
                             {inv.invoiceNumber}
@@ -258,11 +261,13 @@ export default async function SupplierPage({
                           </Badge>
                         )}
                       </td>
-                      <td className="text-xs text-muted">{establishmentName}</td>
-                      <td className="num text-right">
+                      <td className="text-xs text-muted" data-label="Établissement">
+                        {establishmentName}
+                      </td>
+                      <td className="num text-right" data-label="HT">
                         {formatEUR(inv.kind === "credit_note" ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}
                       </td>
-                      <td className="num text-right text-muted">
+                      <td className="num text-right text-muted" data-label="TTC">
                         {formatEUR(
                           inv.kind === "credit_note" ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc),
                         )}

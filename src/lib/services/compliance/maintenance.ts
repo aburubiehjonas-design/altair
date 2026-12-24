@@ -23,6 +23,7 @@ import {
 import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -268,19 +269,22 @@ export async function reportIssue(
       throw new MaintenanceError("La photo doit être une image JPEG, PNG ou WebP.");
   }
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: e.establishmentId,
+      equipmentId: e.id,
+      title: d.title,
+      description: d.description,
+      severity: d.severity,
+      photoMime: mime,
+      reportedBy: ctx.userId,
+    };
+    // Panne envoyée deux fois : une seule fiche, l'équipe n'est prévenue qu'une fois.
+    const deja = await dejaSaisi(tx, schema.maintenanceIssues, `panne:${e.id}`, saisie);
+    if (deja) return { id: deja.id };
     const [row] = await tx
       .insert(schema.maintenanceIssues)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: e.establishmentId,
-        equipmentId: e.id,
-        title: d.title,
-        description: d.description,
-        severity: d.severity,
-        photo: mime ? Buffer.from(photo!) : null,
-        photoMime: mime,
-        reportedBy: ctx.userId,
-      })
+      .values({ ...saisie, photo: mime ? Buffer.from(photo!) : null })
       .returning({ id: schema.maintenanceIssues.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -486,23 +490,23 @@ export async function recordIntervention(
     if (iss.equipmentId !== e.id) throw new MaintenanceError("Cette panne concerne un autre équipement.");
   }
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.maintenanceInterventions)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: e.establishmentId,
-        equipmentId: e.id,
-        issueId: d.issueId,
-        performedOn: d.performedOn,
-        kind: d.kind,
-        provider: d.provider,
-        description: d.description,
-        costHt: d.costHt,
-        invoiceRef: d.invoiceRef,
-        nextDueOn,
-        recordedBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: e.establishmentId,
+      equipmentId: e.id,
+      issueId: d.issueId,
+      performedOn: d.performedOn,
+      kind: d.kind,
+      provider: d.provider,
+      description: d.description,
+      costHt: d.costHt,
+      invoiceRef: d.invoiceRef,
+      nextDueOn,
+      recordedBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.maintenanceInterventions, `intervention:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.maintenanceInterventions).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

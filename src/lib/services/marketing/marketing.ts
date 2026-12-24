@@ -26,6 +26,7 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { hashToken } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
@@ -162,19 +163,25 @@ export async function createCampaign(ctx: AccessContext, input: CampaignInput, d
   assertPermission(ctx, "marketing.manage");
   const v = campaignSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
-  const [row] = await dbx
-    .insert(schema.marketingCampaigns)
-    .values({ organizationId: ctx.organizationId, ...v, createdBy: ctx.userId })
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "campaign.create",
-    entityType: "campaign",
-    entityId: row!.id,
-    after: { title: v.title, segment: v.segment },
+  const saisie = { organizationId: ctx.organizationId, ...v, createdBy: ctx.userId };
+  return dbx.transaction(async (tx) => {
+    // Seulement un brouillon : une campagne déjà partie n'est jamais rendue à la place de la nouvelle.
+    const deja = await dejaSaisi(tx, schema.marketingCampaigns, `campagne:${v.establishmentId}`, {
+      ...saisie,
+      status: "brouillon",
+    });
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.marketingCampaigns).values(saisie).returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.create",
+      entityType: "campaign",
+      entityId: row!.id,
+      after: { title: v.title, segment: v.segment },
+    });
+    return row!;
   });
-  return row!;
 }
 
 export async function updateCampaign(ctx: AccessContext, id: string, input: CampaignInput, dbx: DB = defaultDb) {

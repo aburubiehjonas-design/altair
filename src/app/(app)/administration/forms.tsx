@@ -1,4 +1,5 @@
 "use client";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { useActionState, useState } from "react";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import {
@@ -169,6 +170,20 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
       <input type="hidden" name="companyId" value={company.id} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus({
+          legalName: company.legalName,
+          legalForm: company.legalForm,
+          siren: company.siren,
+          vatNumber: company.vatNumber,
+          representativeName: company.representativeName,
+          representativeTitle: company.representativeTitle,
+          registeredAddress: company.registeredAddress,
+          isHolding: company.isHolding ? "on" : "",
+        })}
+      />
       <CompanyFields prefix={`ce-${company.id.slice(0, 8)}`} values={company} />
       <input type="hidden" name="holdingField" value="1" />
       <HoldingFlag checked={company.isHolding} />
@@ -320,11 +335,14 @@ export function DeleteHoldingButton({ id, label }: { id: string; label: string }
 
 type Identity = { siret?: string | null; apeCode?: string | null; idcc?: string | null };
 
+/** Choix de la liste pour une convention enregistrée : son code, « autre » hors de la liste, vide si non renseignée. */
+const idccChoice = (idcc: string | null | undefined): string =>
+  !idcc ? "" : IDCC_OPTIONS.some((o) => o.code === idcc) ? idcc : "autre";
+
 /** SIRET, code APE et convention collective (IDCC) : saisis à la création comme à la modification. */
 export function IdentityFields({ prefix, values = {} }: { prefix: string; values?: Identity }) {
-  const known = IDCC_OPTIONS.some((o) => o.code === values.idcc);
-  const [choice, setChoice] = useState(values.idcc ? (known ? values.idcc : "autre") : "");
-  const [other, setOther] = useState(known ? "" : (values.idcc ?? ""));
+  const [choice, setChoice] = useState(idccChoice(values.idcc));
+  const [other, setOther] = useState(idccChoice(values.idcc) === "autre" ? (values.idcc ?? "") : "");
   return (
     <fieldset className="space-y-3 rounded-xl border border-border bg-surface-2/60 p-4" data-identity-fields>
       <legend className="float-left w-full p-0 text-sm font-semibold text-fg">Identité de l&apos;établissement</legend>
@@ -430,6 +448,23 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-establishment-edit>
       <input type="hidden" name="establishmentId" value={e.id} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus({
+          name: e.name,
+          kind: e.kind,
+          addressLine: e.addressLine,
+          postalCode: e.postalCode,
+          city: e.city,
+          contactEmail: e.contactEmail,
+          contactPhone: formatPhone(e.contactPhone),
+          siret: e.siret,
+          apeCode: e.apeCode,
+          idccChoice: idccChoice(e.idcc),
+          idccOther: idccChoice(e.idcc) === "autre" ? e.idcc : "",
+        })}
+      />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="ee-name" required>
@@ -487,7 +522,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           <Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={formatPhone(e.contactPhone)} />
         </div>
       </div>
-      <IdentityFields prefix="ee" values={e} />
+      <IdentityFields key={e.idcc ?? ""} prefix="ee" values={e} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer"}
       </Button>

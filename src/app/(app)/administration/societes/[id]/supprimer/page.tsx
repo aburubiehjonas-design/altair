@@ -56,7 +56,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
       <PageHeader
         eyebrow="Administration"
         title={`Supprimer la société « ${p.company.legalName} »`}
-        description="La suppression est définitive : la société, ses établissements et toutes leurs données sont effacés, rien ne pourra être récupéré ensuite."
+        description="Suppression définitive : la société, ses établissements et toutes leurs données."
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
