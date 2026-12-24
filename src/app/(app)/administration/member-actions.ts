@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
   MemberError,
   transferOwnership,
@@ -18,6 +18,8 @@ import {
   setMemberPermissions,
   updateMember,
 } from "@/lib/services/account/members";
+import { stoppedDevicesOf } from "@/lib/services/account/tablets";
+import { logged } from "@/lib/fallback";
 import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
@@ -44,6 +46,13 @@ const scope = (f: FormData) => ({
   allEstablishments: str(f, "scope") !== "restreint",
   establishmentIds: f.getAll("establishmentIds").map(String),
 });
+/** Tablettes que ce changement de droits vient d'arrêter : la cuisine ne le découvre pas en plein service (C07-026). */
+async function stoppedNote(ctx: AccessContext, membershipId: string) {
+  const names = await stoppedDevicesOf(ctx, membershipId).catch(logged("administration/tablettes", [] as string[]));
+  return names.length
+    ? ` Attention, sans ces droits ${names.length > 1 ? "ces appareils s'arrêtent" : "cet appareil s'arrête"} : ${names.join(", ")}. Créez un nouveau code dans les réglages du module.`
+    : "";
+}
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
 
 export async function inviteMemberAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -89,7 +98,7 @@ export async function updateMemberAction(_p: FormState, f: FormData): Promise<Fo
   return {
     status: "success",
     message: changed
-      ? "Accès mis à jour. La personne devra se reconnecter."
+      ? `Accès mis à jour. La personne devra se reconnecter.${await stoppedNote(s.ctx, str(f, "id"))}`
       : "Rien à changer : cet accès est déjà réglé ainsi.",
   };
 }
@@ -118,7 +127,7 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
-    await removeMember(s.ctx, str(f, "id"));
+    await removeMember(s.ctx, str(f, "id"), undefined, { keepDevices: f.get("keepDevices") === "on" });
   } catch (e) {
     return fail(e);
   }
@@ -173,9 +182,10 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
     return {
       status: "success",
       message:
-        !r.added.length && !r.removed.length
+        (!r.added.length && !r.removed.length
           ? "Accès enregistrés : identiques à ceux du rôle."
-          : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+          : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`) +
+        (await stoppedNote(s.ctx, str(f, "id"))),
     };
   } catch (e) {
     return fail(e);
@@ -191,7 +201,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
-      message: `Profil appliqué : ${pluriel(r.added.length, "accès ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+      message: `Profil appliqué : ${pluriel(r.added.length, "accès ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.${await stoppedNote(s.ctx, str(f, "id"))}`,
     };
   } catch (e) {
     return fail(e);
@@ -208,7 +218,7 @@ export async function resetMemberPermissionsAction(_p: FormState, f: FormData): 
   }
   revalidatePath("/administration", "layout");
   revalidatePath(`/administration/membres/${str(f, "id")}`);
-  return { status: "success", message: "Accès ramenés à ceux du rôle." };
+  return { status: "success", message: `Accès ramenés à ceux du rôle.${await stoppedNote(s.ctx, str(f, "id"))}` };
 }
 
 /** Vérifie l'intégrité du journal d'audit chaîné (TRA-001), droit « audit.view ». Lecture seule. */
