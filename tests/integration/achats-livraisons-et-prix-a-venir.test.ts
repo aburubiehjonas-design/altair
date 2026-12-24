@@ -10,6 +10,7 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { parisToday } from "@/lib/services/purchasing/stock";
 import { offerComparison, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { parseMappingScope } from "@/lib/services/purchasing/sales-recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° Achats, tour 5 : commandes oubliées, reliquat, prix à venir. Données fictives.
@@ -106,5 +107,12 @@ describe("Prix d'une mercuriale à venir", () => {
 
   it("une date qui n'existe pas est refusée avec un message", async () => {
     await expect(offre("2", "2026-02-30")).rejects.toThrow(/Date invalide/);
+  });
+});
+
+describe("Date d'effet d'une correspondance de vente", () => {
+  it("un jour qui n'existe pas est refusé avec un message", () => {
+    expect(() => parseMappingScope("2026-02-30")).toThrow(/Portée du changement invalide/);
+    expect(parseMappingScope("2026-02-28")).toEqual({ from: "2026-02-28" });
   });
 });

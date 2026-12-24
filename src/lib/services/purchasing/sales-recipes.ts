@@ -8,6 +8,7 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
@@ -39,7 +40,6 @@ import { matchSoldProductsByName, type NameMatch } from "@/lib/finance/sales-nam
 export class SalesRecipeError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 function assertOrgWide(ctx: AccessContext) {
   assertPermission(ctx, "recipes.manage");
@@ -325,7 +325,7 @@ export async function listSoldProducts(
 ) {
   assertPermission(ctx, "recipes.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!isoDate(period.from) || !isoDate(period.to)) throw new SalesRecipeError("Période invalide.");
+  if (!isCalendarDay(period.from) || !isCalendarDay(period.to)) throw new SalesRecipeError("Période invalide.");
   const showAmounts = hasPermission(ctx, "sales.view");
   const r = await computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx);
   const mapByKey = new Map(r.mappings.map((m) => [m.matchKey, m]));
@@ -403,7 +403,7 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pa
 export function parseMappingScope(v: string | null | undefined): MappingScope {
   if (!v || v === "toujours") return "toujours";
   if (v === "aujourdhui") return { from: parisToday() };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+  if (isCalendarDay(v)) {
     if (v > parisToday()) throw new SalesRecipeError("La date d'effet ne peut pas être dans le futur.");
     return { from: v };
   }

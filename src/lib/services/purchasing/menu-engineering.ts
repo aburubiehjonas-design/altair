@@ -3,6 +3,7 @@
  * Marge au prix d'achat actuel, composition des fiches en vigueur le jour de chaque vente (K-115) : estimation de gestion, pas un résultat comptable.
  * Droits : « recipes.view » ET « sales.view » (les prix moyens et marges révèlent le CA), chaque établissement contrôlé.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { eq } from "drizzle-orm";
@@ -57,7 +58,7 @@ export async function menuEngineering(
   assertPermission(ctx, "recipes.view");
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(period.from) || !/^\d{4}-\d{2}-\d{2}$/.test(period.to) || period.from > period.to)
+  if (!isCalendarDay(period.from) || !isCalendarDay(period.to) || period.from > period.to)
     throw new MenuEngineeringError("Période invalide.");
   const [theo, recipes, costItems, [org]] = await Promise.all([
     computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx),

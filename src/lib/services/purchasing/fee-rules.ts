@@ -75,7 +75,7 @@ export const feeRuleSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de fin invalide"),
+      .refine((v) => v === null || isCalendarDay(v), "Date de fin invalide"),
   })
   .refine((r) => !r.validTo || r.validTo >= r.validFrom, {
     message: "La date de fin précède la date de début",
