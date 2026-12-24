@@ -69,13 +69,9 @@ export function SiteFooter({
         <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           {cols.map((c, i) => (
             // Téléphone : la troisième colonne passe seule à la ligne, ses liens se rangent alors sur deux colonnes.
-            <div key={c.title} className={i === 2 ? "col-span-2 sm:col-span-1" : undefined}>
+            <div key={c.title} className={i === 2 ? "st-foot-wide" : undefined}>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{c.title}</p>
-              <ul
-                className={
-                  i === 2 ? "mt-3 grid grid-cols-2 gap-x-8 gap-y-0.5 sm:block sm:space-y-0.5" : "mt-3 space-y-0.5"
-                }
-              >
+              <ul className="mt-3 space-y-0.5">
                 {c.links.map((l) => (
                   <li key={l.href}>
                     <Link

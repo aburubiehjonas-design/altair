@@ -500,8 +500,10 @@ describe("site public : audit 360° (chantier 09)", () => {
   });
   it("téléphone : pied de page et liste des applications tiennent en peu de place, les mots ne se coupent pas", () => {
     expect(frShown("la base elle-même refuse")).not.toMatch(/elle-même/);
-    expect(readFileSync("src/components/site/footer.tsx", "utf8")).toContain("grid-cols-2 gap-x-8");
-    expect(readFileSync("src/components/site/stores.tsx", "utf8")).toContain("row-span-2");
+    expect(readFileSync("src/components/site/footer.tsx", "utf8")).toContain("st-foot-wide");
+    expect(readFileSync("src/components/site/stores.tsx", "utf8")).toContain("st-app ");
+    // Ces règles restent dans la feuille du site : celle de l'application est au plafond de poids.
+    expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(/\.st-app \{[\s\S]*\.st-foot-wide \{/);
     for (const f of ["securite/page.tsx", "modules/[slug]/page.tsx"])
       expect(readFileSync(`src/app/decouvrir/${f}`, "utf8"), f).toContain("frShown(");
   });

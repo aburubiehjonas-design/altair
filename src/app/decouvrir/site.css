@@ -175,3 +175,41 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(255 255 255 / 0.12); }
   .st-stage-inner { transition: none; }
 }
+
+/*
+ * Téléphone : liste des applications et pied de page plus courts (v0.972). Écrit ici et non en classes Tailwind : celles-ci
+ * partiraient aussi dans la feuille de l'application, dont le poids est plafonné (scripts/budget-poids.mjs).
+ */
+@media (width < 40rem) {
+  .st-app {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr;
+    gap: 0 0.75rem;
+    padding-block: 0.625rem;
+  }
+  .st-app > :first-child {
+    display: contents;
+  }
+  .st-app img {
+    grid-row: span 2;
+  }
+  .st-app > :first-child > span {
+    padding-top: 0.25rem;
+    line-height: 1.25;
+  }
+  .st-app > :last-child {
+    grid-column: 2;
+    column-gap: 1rem;
+  }
+  .st-foot-wide {
+    grid-column: span 2;
+  }
+  .st-foot-wide > ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.125rem 2rem;
+  }
+  .st-foot-wide > ul > li {
+    margin: 0;
+  }
+}
