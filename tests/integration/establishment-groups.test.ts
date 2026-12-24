@@ -6,7 +6,7 @@ import { createEmployee, personnelRegister, updateEmployee } from "@/lib/service
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { createSession, getSession } from "@/lib/services/core/auth";
+import { createSession, getSession, insertUser } from "@/lib/services/core/auth";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import {
   addGroupManager,
@@ -350,6 +350,42 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x1 });
     expect(await register(x1)).toEqual([["2026-01-05", null, null]]);
     expect(await register(x2)).toEqual([]);
+  });
+
+  it("retirer n'exige jamais « Demandé par » et ne rend pas un accès que le restaurant a retiré (C14-105)", async () => {
+    const [g1, g2, g3] = await Promise.all(
+      ["Retrait un", "Retrait deux", "Retrait trois"].map((n) => createEstablishmentGroup(A.userId, n, META)),
+    );
+    const person = await insertUser(db, { email: "double@exemple.test", displayName: "Double accès" });
+    await db.insert(schema.memberships).values({
+      userId: person!.id,
+      organizationId: X.org.id,
+      role: "admin",
+      allEstablishments: false,
+    });
+    await setGroupEstablishments(A.userId, g1!.id, [y1], META);
+    await setGroupEstablishments(A.userId, g2!.id, [x1, x2], META);
+    await setGroupEstablishments(A.userId, g3!.id, [x1, y1], META);
+    const who = { name: "Double accès", email: "double@exemple.test" };
+    await addGroupManager(A.userId, g1!.id, who, META);
+    // C14-107 : son accès propre, limité par le restaurant, n'ouvre pas ces établissements ; l'écran le dit.
+    expect((await addGroupManager(A.userId, g2!.id, who, META)).notOpened).toEqual(["Soleil Lyon", "Soleil Paris"]);
+    await addGroupManager(A.userId, g3!.id, who, META);
+    // Le restaurant X lui retire son accès propre.
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.userId, person!.id), eq(schema.memberships.organizationId, X.org.id)));
+    const only = { ip: META.ip };
+    await setGroupEstablishments(A.userId, g2!.id, [x1], only);
+    await removeGroupManager(A.userId, g1!.id, person!.id, only);
+    expect(await membership(person!.id, X.org.id)).toBeUndefined();
+    // Y vient encore du troisième groupe.
+    expect(await linked((await membership(person!.id, Y.org.id))!.id)).toEqual([y1]);
+    await deleteEstablishmentGroup(A.userId, g3!.id, only);
+    expect(await membership(person!.id, Y.org.id)).toBeUndefined();
+    await deleteEstablishmentGroup(A.userId, g2!.id, only);
+    await deleteEstablishmentGroup(A.userId, g1!.id, only);
+    expect(await membership(person!.id, X.org.id)).toBeUndefined();
   });
 
   it("supprimer le groupe retire les accès qui en venaient, sans toucher aux comptes clients", async () => {

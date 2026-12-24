@@ -26,7 +26,13 @@ import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 
 /** `demande` : qui a demandé l'accès (AA-02, v0.602), obligatoire dès qu'un gérant reçoit ou élargit un accès dans un compte client. */
-type Meta = { ip: string | null; demande?: string | null; onMailQueued?: (organizationId: string) => void };
+type Meta = {
+  ip: string | null;
+  demande?: string | null;
+  onMailQueued?: (organizationId: string) => void;
+  /** Geste qui ne fait que retirer : aucun accès n'est donné ni élargi, donc aucun « Demandé par » à fournir (C14-105). */
+  removeOnly?: boolean;
+};
 
 /** Saisie « Demandé par » nettoyée (5 à 200 caractères), ou null. */
 export function cleanDemande(v: string | null | undefined): string | null {
@@ -119,6 +125,22 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
     .from(schema.memberships)
     .where(eq(schema.memberships.userId, userId))
     .for("update");
+  if (meta.removeOnly)
+    // L'accès propre d'un gérant a pu être retiré par le restaurant : le recréer ici irait contre lui, et l'exiger bloquait
+    // le retrait du gérant ou la suppression du groupe avec « Indiquez qui a demandé cet accès ».
+    for (const [org, set] of byOrg) {
+      const m = current.find((x) => x.org === org);
+      if (m && !m.viaGroup) continue;
+      const has = m
+        ? await tx
+            .select({ id: schema.membershipEstablishments.establishmentId })
+            .from(schema.membershipEstablishments)
+            .where(eq(schema.membershipEstablishments.membershipId, m.id))
+        : [];
+      const left = has.map((h) => h.id).filter((id) => set.has(id));
+      if (left.length) byOrg.set(org, new Set(left));
+      else byOrg.delete(org);
+    }
   const changed: string[] = [];
   const closeSessions = (org: string) =>
     tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, org)));
@@ -164,7 +186,7 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       continue;
     }
     // Gérants ajoutés en Directeur avant la v0.534 : passés Administrateur (choix de Jonas du 17/12).
-    if (m.role !== GROUP_MANAGER_ROLE) {
+    if (m.role !== GROUP_MANAGER_ROLE && !meta.removeOnly) {
       if (!demande) throw new PlatformActionError(DEMANDE_REQUIRED);
       await tx.update(schema.memberships).set({ role: GROUP_MANAGER_ROLE }).where(eq(schema.memberships.id, m.id));
       await closeSessions(org);
@@ -561,11 +583,41 @@ async function replaceEstablishments(
       ip: meta.ip,
     });
   }
-  for (const u of await managersOf(tx, groupId)) await syncManager(tx, adminUserId, u, meta);
+  const removeOnly = !same && kept.every((id) => before.includes(id));
+  for (const u of await managersOf(tx, groupId)) await syncManager(tx, adminUserId, u, { ...meta, removeOnly });
   return kept;
 }
 
-export type GroupInvite = { created: boolean; token: string | null; emailed: boolean; organizationId: string };
+export type GroupInvite = {
+  created: boolean;
+  token: string | null;
+  emailed: boolean;
+  organizationId: string;
+  /** Établissements du groupe que son accès propre chez un client ne lui ouvre pas (le groupe n'y touche jamais). */
+  notOpened: string[];
+};
+
+/** Accès propre limité à d'autres établissements : l'écran annonçait à tort « voit tous les établissements » (C14-107). */
+async function notOpenedFor(tx: Tx, groupId: string, userId: string): Promise<string[]> {
+  const E = schema.establishments,
+    M = schema.memberships,
+    GE = schema.establishmentGroupEstablishments;
+  const rows = await tx
+    .select({ name: E.name })
+    .from(GE)
+    .innerJoin(E, eq(E.id, GE.establishmentId))
+    .innerJoin(M, and(eq(M.organizationId, E.organizationId), eq(M.userId, userId)))
+    .where(
+      and(
+        eq(GE.groupId, groupId),
+        eq(M.viaGroup, false),
+        eq(M.allEstablishments, false),
+        sql`not exists (select 1 from ${schema.membershipEstablishments} me where me.membership_id = ${M.id} and me.establishment_id = ${E.id})`,
+      ),
+    )
+    .orderBy(asc(E.name));
+  return rows.map((r) => r.name);
+}
 
 /**
  * Ajoute un gérant au groupe. Adresse inconnue : compte créé et lien pour choisir son mot de passe (envoyé par e-mail si une
@@ -663,7 +715,7 @@ async function addGroupManagerUnscoped(
       after: { userId: user.id, created, invite: !!token, emailed },
       ip: meta.ip,
     });
-    return { created, token, emailed, organizationId: first.org };
+    return { created, token, emailed, organizationId: first.org, notOpened: await notOpenedFor(tx, g.id, user.id) };
   });
 }
 
@@ -703,7 +755,7 @@ async function removeGroupManagerUnscoped(
       )
       .returning();
     if (!del.length) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
-    await syncManager(tx, adminUserId, userId, meta);
+    await syncManager(tx, adminUserId, userId, { ...meta, removeOnly: true });
     await closeInviteWithoutAccess(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
@@ -731,7 +783,7 @@ async function deleteGroupUnscoped(
     const users = await managersOf(t, g.id);
     await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
     for (const u of users) {
-      await syncManager(t, adminUserId, u, meta);
+      await syncManager(t, adminUserId, u, { ...meta, removeOnly: true });
       await closeInviteWithoutAccess(tx, u);
     }
     await writeAudit(tx, {

@@ -4,6 +4,7 @@ type Org = {
   kind: "demo" | "test" | "production";
   createdAt: Date;
   suspendedAt: Date | null;
+  closureRequestedAt: Date | null;
   establishments: number;
   modulePacks: readonly string[];
 };
@@ -12,7 +13,10 @@ export type FounderSummary = {
   /** Restaurants clients inscrits (ni démo ni compte ALTAIR). */
   restaurants: number;
   establishments: number;
+  /** Suspendus sans suppression prévue, comme la pastille « Suspendus » de la liste (C14-108). */
   suspended: number;
+  /** Effacement prévu, demandé par l'administration ou par le restaurant. */
+  closing: number;
   /** Inscrits ces 7 derniers jours. */
   newThisWeek: number;
   /** Nombre de clients par module choisi, du plus choisi au moins choisi. */
@@ -33,7 +37,8 @@ export function founderSummary(orgs: readonly Org[], now: Date = new Date()): Fo
   return {
     restaurants: real.length,
     establishments: real.reduce((n, o) => n + o.establishments, 0),
-    suspended: real.filter((o) => o.suspendedAt).length,
+    suspended: real.filter((o) => o.suspendedAt && !o.closureRequestedAt).length,
+    closing: real.filter((o) => o.closureRequestedAt).length,
     newThisWeek: real.filter((o) => now.getTime() - o.createdAt.getTime() < WEEK_MS).length,
     modules: [...counts]
       .map(([code, count]) => ({ code, label: PACK_LABEL[code], count }))

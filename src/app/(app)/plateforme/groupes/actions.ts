@@ -115,8 +115,9 @@ export async function addGroupManagerAction(_p: FormState, f: FormData): Promise
       if (!r.token)
         return {
           status: "success",
-          message:
-            "Gérant ajouté. Il se connecte avec son mot de passe habituel et voit maintenant tous les établissements du groupe.",
+          message: r.notOpened.length
+            ? `Gérant ajouté, avec son mot de passe habituel. Il ne voit pas ${r.notOpened.join(", ")} : son accès y est géré par le restaurant, qui doit l'élargir.`
+            : "Gérant ajouté. Il se connecte avec son mot de passe habituel et voit maintenant tous les établissements du groupe.",
         };
       if (r.emailed) deliverAfterResponse(r.organizationId);
       return {

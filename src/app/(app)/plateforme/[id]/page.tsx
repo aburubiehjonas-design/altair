@@ -77,7 +77,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             <dd>
               <a
                 href={`mailto:${owner.email}`}
-                className="inline-flex items-center gap-1 break-all text-accent hover:underline"
+                className="inline-flex min-h-6 items-center gap-1 break-all text-accent hover:underline pointer-coarse:min-h-11"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {owner.email}
@@ -193,7 +193,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                           {e.contactPhone && (
                             <a
                               href={`tel:${e.contactPhone}`}
-                              className="inline-flex items-center gap-1 text-accent hover:underline"
+                              className="inline-flex min-h-6 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
                             >
                               <Phone className="h-3.5 w-3.5" aria-hidden />
                               {formatPhone(e.contactPhone)}
@@ -202,7 +202,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                           {e.contactEmail && (
                             <a
                               href={`mailto:${e.contactEmail}`}
-                              className="inline-flex items-center gap-1 text-accent hover:underline"
+                              className="inline-flex min-h-6 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
                             >
                               <Mail className="h-3.5 w-3.5" aria-hidden />
                               {e.contactEmail}

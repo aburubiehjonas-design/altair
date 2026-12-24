@@ -1,5 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { getTableName, is } from "drizzle-orm";
+import { PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+import { schema } from "@/lib/db/pool";
 import { classifyColumn, domainOf, previewCell, previewShowsValue, SAFE_TABLE } from "@/lib/platform/db-catalog";
 import { domainOfEntity } from "@/lib/services/platform/db-cube";
 import { auditTypesFor, whoLabel } from "@/lib/services/platform/db-explorer";
@@ -119,5 +123,24 @@ describe("catalogue de la base", () => {
   it("relie une table à ses événements du journal", () => {
     expect(auditTypesFor("employees")).toContain("employee");
     expect(auditTypesFor("companies")).toContain("company");
+    // « period_clos » et « payslip_batche » n'existent pas : la fiche affirmait « Aucun événement » (C14-106).
+    expect(auditTypesFor("period_closes")).toContain("period_close");
+    expect(auditTypesFor("payslip_batches")).toContain("payslip_batch");
+    expect(auditTypesFor("stock_losses")).toContain("stock_loss");
+  });
+
+  it("aucun type du journal sans table, sauf ceux qui n'en ont pas", () => {
+    const known = new Set(
+      Object.values(schema).flatMap((t: unknown) => (is(t, PgTable) ? auditTypesFor(getTableName(t)) : [])),
+    );
+    const used = new Set(
+      readdirSync("src", { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.tsx?$/.test(f))
+        .flatMap((f) => [...readFileSync(`src/${f}`, "utf8").matchAll(/entityType: "([a-z_]+)"/g)].map((m) => m[1]!)),
+    );
+    expect(used.size).toBeGreaterThan(100);
+    // Gestes sans fiche : consultation de la base, export du studio, plateforme, base Achats.
+    const without = ["db_cube", "db_table", "pdf_studio", "platform", "platform_catalog"];
+    expect([...used].filter((t) => !known.has(t)).sort()).toEqual(without);
   });
 });
