@@ -24,6 +24,9 @@ export const seesAbsenceReason = (ctx: AccessContext): boolean =>
 export const visibleAbsenceKind = (ctx: AccessContext, kind: string): string =>
   PLAIN_KINDS.has(kind) || seesAbsenceReason(ctx) ? kind : HIDDEN_ABSENCE;
 
+/** Planning imprimé ou affiché en cuisine : le motif de santé, de famille ou de sanction n'y figure pour personne (C02-051). */
+export const postedAbsenceKind = (kind: string): string => (PLAIN_KINDS.has(kind) ? kind : HIDDEN_ABSENCE);
+
 /** Copie des absences avec le motif lisible par ce membre ; le commentaire libre part avec le motif. */
 export function withVisibleKinds<T extends { kind: string }>(ctx: AccessContext, rows: T[]): T[] {
   if (seesAbsenceReason(ctx)) return rows;

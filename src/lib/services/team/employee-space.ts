@@ -14,6 +14,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { userColumns } from "@/lib/db/user-columns";
 import {
   PermissionDeniedError,
@@ -182,6 +183,8 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         and(
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, me.establishmentId),
+          // Un congé accepté : le service resté au planning du responsable n'est plus à faire (C02-050).
+          expectedShift(),
           gte(schema.shifts.date, monday),
           lte(schema.shifts.date, sunday),
         ),
@@ -267,6 +270,7 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
         eq(schema.shifts.organizationId, ctx.organizationId),
         eq(schema.shifts.employeeId, me.id),
         sql`${schema.shifts.establishmentId} <> ${me.establishmentId}`,
+        expectedShift(),
         gte(schema.shifts.date, monday),
         lte(schema.shifts.date, addDays(monday, 6)),
       ),

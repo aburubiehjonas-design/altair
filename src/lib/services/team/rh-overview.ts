@@ -6,6 +6,7 @@
 import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, desc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getWeek } from "@/lib/services/team/planning";
 import { payrollMonth } from "@/lib/services/team/payroll";
@@ -223,6 +224,7 @@ export async function rhWatch(
               and(
                 eq(schema.shifts.organizationId, ctx.organizationId),
                 inArray(schema.shifts.employeeId, ids),
+                expectedShift(),
                 gte(schema.shifts.date, monday),
                 lte(schema.shifts.date, addDays(monday, 6)),
               ),

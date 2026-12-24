@@ -7,7 +7,7 @@
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
@@ -86,6 +86,8 @@ export type PayrollRow = {
   pendingClock: number;
   /** Jours avec une arrivée pointée sans départ, non validés (RH-16) : heures non comptées, à corriger. */
   incompleteDays: string[];
+  /** Jours comptés d'après le planning alors que le salarié est absent une partie du service : heures à vérifier (CA02-10). */
+  halfAbsentDays: string[];
 };
 
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
@@ -103,7 +105,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());
   const org = eq(schema.shifts.organizationId, ctx.organizationId);
-  const [shifts, events, absences, employees] = await Promise.all([
+  const [shifts, events, absences, employees, halfRows] = await Promise.all([
     dbx
       .select()
       .from(schema.shifts)
@@ -150,7 +152,20 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           eq(schema.employees.establishmentId, establishmentId),
         ),
       ),
+    dbx
+      .select({ id: schema.shifts.id })
+      .from(schema.shifts)
+      .where(
+        and(
+          org,
+          eq(schema.shifts.establishmentId, establishmentId),
+          gte(schema.shifts.date, from),
+          lte(schema.shifts.date, to),
+          halfAbsent(),
+        ),
+      ),
   ]);
+  const halfAbsentShifts = new Set(halfRows.map((r) => r.id));
   const ids = new Set<string>([
     ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])),
     ...events.map((e) => e.employeeId),
@@ -303,6 +318,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         absenceDates: {},
         pendingClock: 0,
         incompleteDays: [],
+        halfAbsentDays: [],
       };
       for (const monday of mondays) {
         const sunday = addDays(monday, 6);
@@ -337,6 +353,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           else if (worked > 0 && h.method === "clock") row.days.clock++;
           else if (worked > 0 && h.method === "planning") {
             row.days.planned++;
+            if (halfAbsentShifts.size && mine.some((s) => halfAbsentShifts.has(s.id))) row.halfAbsentDays.push(day);
             if (day < today) row.days.plannedPast++;
             else row.upcomingMin += worked;
           }

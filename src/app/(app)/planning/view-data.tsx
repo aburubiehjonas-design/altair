@@ -219,7 +219,9 @@ export async function loadPlanningView(
       <Badge>Brouillon</Badge>
     );
   const dayMinutes = (d: string) =>
-    allShifts.filter((x) => x.date === d && x.employeeId).reduce((n, x) => n + workedMinutes(x), 0);
+    allShifts
+      .filter((x) => x.date === d && x.employeeId && !w.idleShifts.has(x.id))
+      .reduce((n, x) => n + workedMinutes(x), 0);
   const alertsBy = (empId: string) => w.alerts.filter((a) => a.employeeId === empId);
 
   const { workedWeek, card, clockedLine } = shiftHelpers({ allShifts, clocked, w });
