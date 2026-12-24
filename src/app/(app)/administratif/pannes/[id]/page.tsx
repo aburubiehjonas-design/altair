@@ -11,6 +11,7 @@ import { INTERVENTION_KINDS, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../../scope-data";
 import { DetachInvoiceForm, InterventionForm, InvoiceForm } from "../../../maintenance/forms";
@@ -36,6 +37,7 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
 function SheetForm({ e }: { e: Sheet["equipment"] }) {
   return (
     <ActionForm action={saveSheetAction} hidden={{ id: e.id }} submit="Enregistrer la fiche">
+      <OpenedSince />
       <div className="grid grid-cols-2 items-end gap-3">
         <div>
           <Label htmlFor="fe-m">Entretien tous les (mois)</Label>

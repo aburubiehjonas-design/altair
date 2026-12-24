@@ -59,27 +59,32 @@ export function oldControls(docs: readonly AdminDoc[], establishmentId: string, 
   return out;
 }
 
+/** Un organisme de contrôle se réserve à l'avance : un mois avant à l'accueil, deux semaines avant dans la cloche. */
+const PLAN_DAYS = 30;
+const PLAN_DAYS_BELL = 14;
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
   today: string,
-  o: { rh: boolean; readable: (d: AdminDoc) => boolean },
+  o: { rh: boolean; readable: (d: AdminDoc) => boolean; planDays: number },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
   const [docs, register, duerp] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
-    registerOverdue(organizationId, establishmentId, today, dbx),
+    registerOverdue(organizationId, establishmentId, today, dbx, o.planDays),
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx) : null,
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
-  for (const x of register)
+  // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
+  for (const x of [...register].sort((a, b) => Number(a.soon) - Number(b.soon)))
     out.push({
       key: `registre-${x.key}`,
       label: x.dueOn
-        ? `${x.label} : à refaire`
+        ? `${x.label} : ${x.soon ? "à prévoir" : "à refaire"}`
         : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
       detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
-      late: !!x.dueOn || x.rework === "non_conforme",
+      late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
       date: x.dueOn,
       href: `/administratif/securite?e=${establishmentId}`,
       action: "Noter",
@@ -129,6 +134,7 @@ export async function safetyTodos(
     establishment.id,
     o.today,
     {
+      planDays: PLAN_DAYS,
       rh: o.rh && hasPermission(ctx, "compliance.manage"),
       readable: (d) => hasPermission(ctx, "documents.manage") && canReadSensitivity(ctx, d.sensitivity),
     },
@@ -218,7 +224,11 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         e.org,
         e.id,
         today,
-        { rh: viewOf(e).packs.includes("rh"), readable: (d) => d.sensitivity !== "restreint" },
+        {
+          planDays: PLAN_DAYS_BELL,
+          rh: viewOf(e).packs.includes("rh"),
+          readable: (d) => d.sensitivity !== "restreint",
+        },
         dbx,
       );
       if (!list.length) return;
