@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PhoneMore } from "@/components/ui/phone-more";
@@ -39,7 +39,9 @@ describe("audit 360° : HACCP au téléphone", () => {
   });
 
   it("C01-052 : un registre de plus de 20 lignes se replie sur tous les écrans, jamais à l'impression", () => {
-    const html = renderToStaticMarkup(createElement(PhoneMore, { count: 128, partout: true, children: null }));
+    const html = renderToStaticMarkup(
+      createElement(PhoneMore, { count: 128, partout: true } as ComponentProps<typeof PhoneMore>, "liste"),
+    );
     expect(html).toContain("data-more-partout");
     expect(html).toContain("Afficher les 108 suivantes");
     expect(html).not.toMatch(/sm:hidden|1200px/);
