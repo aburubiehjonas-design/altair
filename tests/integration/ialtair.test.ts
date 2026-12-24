@@ -585,6 +585,29 @@ describe("historique", () => {
     expect(JSON.stringify(apres.messages[1]!.reponse!.blocs)).not.toMatch(/\d €/);
   });
 
+  it("droit complémentaire retiré depuis : motif d'absence et choses à faire masqués, le reste lisible (C13-092)", async () => {
+    const droits: Permission[] = ["sales.view", "finance.view", "team.view", "team.sensitive"];
+    const poser = async (question: string) => (await demander(seul(droits), { question }, vue, NOW)).conversationId;
+    const absences = await poser("absences de novembre"),
+      aFaire = await poser("que dois-je faire aujourd'hui ?");
+    const lu = async (ctx: AccessContext, id: string) =>
+      (await lireConversation(ctx, id, vue.view)).messages[1]!.reponse!.blocs.map((b) => b.sujet);
+    expect(await lu(seul(droits), absences)).toEqual(["absences"]);
+    expect(await lu(seul(droits), aFaire)).toContain("a_faire");
+    // Le sujet reste permis (« team.view »), pas le motif : donnée de santé.
+    expect(await lu(seul(["sales.view", "finance.view", "team.view"]), absences)).toEqual(["refus"]);
+    expect(await lu(seul(["sales.view"]), aFaire)).not.toContain("a_faire");
+    expect(await lu({ ...seul(droits), establishmentIds: [bistrot] }, aFaire)).not.toContain("a_faire");
+    // Un droit gagné ne masque rien.
+    expect(await lu(seul([...droits, "purchases.view"]), absences)).toEqual(["absences"]);
+    // Réponse enregistrée avant cette règle : masquée par prudence, sauf pour qui a tous les droits.
+    await db.execute(
+      sql`UPDATE ai_messages SET tools = (SELECT jsonb_agg(x) FROM jsonb_array_elements(tools) x WHERE x->>'name' <> 'droits') WHERE conversation_id = ${absences} AND role = 'assistant'`,
+    );
+    expect(await lu(seul(droits), absences)).toEqual(["refus"]);
+    expect(await lu(A.ctx, absences)).toEqual(["absences"]);
+  });
+
   it("effacer supprime les messages ; le journal garde le geste, pas la question", async () => {
     const { conversationId } = await demander(A.ctx, { question: "CA secret d'hier" }, vue, NOW);
     await supprimerConversation(A.ctx, conversationId);

@@ -1,0 +1,346 @@
+"use client";
+/**
+ * Formulaires du registre de sécurité. Ceux de chaque ligne (corriger, modifier, annuler) ne sont préparés qu'à leur
+ * ouverture : avec 100 lignes, 30 accidents et 40 salariés, la page pesait 2,6 Mo de formulaires jamais ouverts (C06-114).
+ */
+import { createContext, useContext, type ReactNode } from "react";
+import { ActionForm } from "@/components/ui/action-form";
+import { LazyDetails } from "@/components/ui/lazy-details";
+import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
+import { Input, Label, Select } from "@/components/ui/primitives";
+import { TOPICS } from "@/lib/admin/registers";
+import { DEVICE_KINDS, RESULTS, SAFETY_TOPICS } from "@/lib/admin/safety";
+import type { SafetyRegister } from "@/lib/services/administratif/administratif-registre";
+import {
+  archiveDeviceAction,
+  cancelAccidentAction,
+  cancelEntryAction,
+  correctAccidentAction,
+  correctEntryAction,
+  updateDeviceAction,
+} from "./actions";
+import { small } from "./styles";
+
+const area = "w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm text-fg";
+const fold = "flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8";
+
+/** Champ libellé : `id` et `name` restent liés au même mot. */
+function Field({
+  id,
+  label,
+  required,
+  wide,
+  children,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+/** « Annuler » une ligne, avec son motif. */
+export function CancelRow({ id, of }: { id: string; of: "entry" | "accident" }) {
+  return (
+    <LazyDetails summary="Annuler" summaryClassName={fold}>
+      {() => (
+        <ActionForm
+          action={of === "entry" ? cancelEntryAction : cancelAccidentAction}
+          hidden={{ id }}
+          submit="Annuler cette ligne"
+          buttonClass={small}
+          className="max-w-sm"
+        >
+          <Label htmlFor={`why-${id}`} required>
+            Motif
+          </Label>
+          <Input id={`why-${id}`} name="reason" required minLength={3} maxLength={300} />
+        </ActionForm>
+      )}
+    </LazyDetails>
+  );
+}
+
+type Entry = SafetyRegister["entries"][number];
+
+/** Champs d'une ligne, vides ou repris d'une ligne à corriger. */
+export function EntryFields({ kind, today, e }: { kind: "controle" | "exercice_incendie"; today: string; e?: Entry }) {
+  const drill = kind === "exercice_incendie";
+  const k = e?.id ?? (drill ? "ex" : "co");
+  const own = e?.topic === "autre" ? e.title : "";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
+        <Select id={`${k}-topic`} name="topic" required defaultValue={e?.topic ?? (drill ? undefined : "")}>
+          {!drill && <option value="">Choisir…</option>}
+          {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
+            <option key={t.code} value={t.code}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`${k}-on`} label="Date" required>
+        <Input
+          id={`${k}-on`}
+          name="performedOn"
+          type="date"
+          required
+          max={today}
+          defaultValue={e?.performedOn ?? today}
+        />
+      </Field>
+      {drill ? (
+        <>
+          <Field id={`${k}-n`} label="Nombre de participants" required>
+            <Input
+              id={`${k}-n`}
+              name="participants"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={10000}
+              required
+              defaultValue={e?.participants ?? undefined}
+            />
+          </Field>
+          <Field id={`${k}-min`} label="Durée en minutes">
+            <Input
+              id={`${k}-min`}
+              name="durationMinutes"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1440}
+              defaultValue={e?.durationMinutes ?? undefined}
+            />
+          </Field>
+        </>
+      ) : (
+        <>
+          <Field id={`${k}-title`} label="Nom, si autre contrôle">
+            <Input
+              id={`${k}-title`}
+              name="title"
+              maxLength={160}
+              defaultValue={own}
+              placeholder="Monte-charge, ascenseur"
+            />
+          </Field>
+          <Field id={`${k}-org`} label="Organisme ou technicien">
+            <Input id={`${k}-org`} name="organism" maxLength={160} defaultValue={e?.organism ?? ""} />
+          </Field>
+          <Field id={`${k}-res`} label="Résultat">
+            <Select id={`${k}-res`} name="result" defaultValue={e?.result ?? ""}>
+              <option value="">Non précisé</option>
+              {RESULTS.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
+      )}
+      <Field id={`${k}-next`} label="Prochaine date (sinon proposée)">
+        <Input id={`${k}-next`} name="nextDueOn" type="date" defaultValue={e?.nextDueOn ?? ""} />
+      </Field>
+      <Field id={`${k}-obs`} label="Observations" wide>
+        <textarea
+          id={`${k}-obs`}
+          name="observations"
+          rows={2}
+          maxLength={2000}
+          defaultValue={e?.observations ?? ""}
+          className={area}
+        />
+      </Field>
+    </div>
+  );
+}
+
+export function EntryCorrect({ e, today }: { e: Entry; today: string }) {
+  return (
+    <LazyDetails summary="Corriger" summaryClassName={fold}>
+      {() => (
+        <>
+          <p className="mb-2 text-xs text-muted">
+            La ligne juste s&apos;ajoute au registre. L&apos;ancienne y reste, annulée.
+          </p>
+          <ActionForm action={correctEntryAction} hidden={{ id: e.id }} submit="Enregistrer la correction" uneFois>
+            <EntryFields kind={e.kind} today={today} e={e} />
+          </ActionForm>
+        </>
+      )}
+    </LazyDetails>
+  );
+}
+
+type Device = SafetyRegister["devices"][number];
+
+export function DeviceFields({ d, today }: { d?: Device; today: string }) {
+  const k = d?.id ?? "de";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${k}-k`} label="Type" required>
+        <Select id={`${k}-k`} name="kind" required defaultValue={d?.kind}>
+          {DEVICE_KINDS.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`${k}-l`} label="Emplacement" required>
+        <Input
+          id={`${k}-l`}
+          name="location"
+          required
+          minLength={2}
+          maxLength={120}
+          defaultValue={d?.location}
+          placeholder="Cuisine, près du four"
+        />
+      </Field>
+      <Field id={`${k}-d`} label="Précision">
+        <Input
+          id={`${k}-d`}
+          name="detail"
+          maxLength={160}
+          defaultValue={d?.detail ?? ""}
+          placeholder="Eau 6 litres, n° 12"
+        />
+      </Field>
+      <Field id={`${k}-i`} label="Installé le">
+        <Input id={`${k}-i`} name="installedOn" type="date" max={today} defaultValue={d?.installedOn ?? ""} />
+      </Field>
+    </div>
+  );
+}
+
+export function DeviceEdit({ d, today }: { d: Device; today: string }) {
+  const loadedAt = useLoadedAt(d);
+  return (
+    <LazyDetails summary="Modifier ou retirer" summaryClassName={fold}>
+      {() => (
+        <>
+          <ActionForm action={updateDeviceAction} hidden={{ id: d.id }} submit="Enregistrer">
+            <OpenedSince loadedAt={loadedAt} />
+            <DeviceFields d={d} today={today} />
+          </ActionForm>
+          <ActionForm
+            action={archiveDeviceAction}
+            hidden={{ id: d.id }}
+            submit="Retirer du registre"
+            buttonClass={small}
+            className="mt-3"
+            confirm="Retirer ce moyen de secours du registre ? Il ne sera plus suivi. Vous pourrez le remettre depuis « Moyens de secours retirés »."
+          />
+        </>
+      )}
+    </LazyDetails>
+  );
+}
+
+type Accident = NonNullable<SafetyRegister["accidents"]>[number];
+type Person = { id: string; name: string };
+
+/** Salariés proposés : une seule liste pour toute la page, au lieu d'une copie dans chaque accident. */
+const People = createContext<Person[]>([]);
+export function PeopleProvider({ people, children }: { people: Person[]; children: ReactNode }) {
+  return <People.Provider value={people}>{children}</People.Provider>;
+}
+
+/** Champs d'un accident, vides ou repris d'une ligne à corriger. */
+export function AccidentFields({ a, today }: { a?: Accident; today: string }) {
+  const employees = useContext(People);
+  const k = a?.id ?? "ac";
+  // Salarié parti depuis : il reste choisi, sinon la correction effacerait le lien avec sa fiche.
+  const people =
+    a?.employeeId && !employees.some((e) => e.id === a.employeeId)
+      ? [{ id: a.employeeId, name: a.personName }, ...employees]
+      : employees;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${k}-e`} label="Salarié">
+        <Select id={`${k}-e`} name="employeeId" defaultValue={a?.employeeId ?? ""}>
+          <option value="">Autre personne</option>
+          {people.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`${k}-n`} label="Nom, si autre personne">
+        <Input id={`${k}-n`} name="personName" maxLength={160} defaultValue={a && !a.employeeId ? a.personName : ""} />
+      </Field>
+      <Field id={`${k}-d`} label="Date" required>
+        <Input id={`${k}-d`} name="occurredOn" type="date" required max={today} defaultValue={a?.occurredOn ?? today} />
+      </Field>
+      <Field id={`${k}-t`} label="Heure" required>
+        <Input id={`${k}-t`} name="occurredTime" defaultValue={a?.occurredTime} type="time" required />
+      </Field>
+      <Field id={`${k}-p`} label="Lieu" required wide>
+        <Input
+          id={`${k}-p`}
+          name="place"
+          defaultValue={a?.place}
+          required
+          minLength={2}
+          maxLength={160}
+          placeholder="Cuisine, poste froid"
+        />
+      </Field>
+      <Field id={`${k}-c`} label="Circonstances" required wide>
+        <textarea
+          id={`${k}-c`}
+          name="circumstances"
+          defaultValue={a?.circumstances}
+          required
+          rows={2}
+          maxLength={1000}
+          className={area}
+        />
+      </Field>
+      <Field id={`${k}-i`} label="Blessure et partie du corps" required wide>
+        <Input id={`${k}-i`} name="injury" defaultValue={a?.injury} required minLength={2} maxLength={500} />
+      </Field>
+      <Field id={`${k}-s`} label="Soins donnés" wide>
+        <Input id={`${k}-s`} name="care" defaultValue={a?.care ?? ""} maxLength={500} />
+      </Field>
+      <Field id={`${k}-g`} label="Soins donnés par">
+        <Input id={`${k}-g`} name="caregiver" defaultValue={a?.caregiver ?? ""} maxLength={160} />
+      </Field>
+      <Field id={`${k}-w`} label="Témoin">
+        <Input id={`${k}-w`} name="witness" defaultValue={a?.witness ?? ""} maxLength={160} />
+      </Field>
+    </div>
+  );
+}
+
+export function AccidentCorrect({ a, today }: { a: Accident; today: string }) {
+  return (
+    <LazyDetails summary="Corriger" summaryClassName={fold}>
+      {() => (
+        <>
+          <p className="mb-2 text-xs text-muted">
+            La ligne corrigée prend un nouveau numéro. L&apos;ancienne reste au registre, annulée.
+          </p>
+          <ActionForm action={correctAccidentAction} hidden={{ id: a.id }} submit="Enregistrer la correction" uneFois>
+            <AccidentFields a={a} today={today} />
+          </ActionForm>
+        </>
+      )}
+    </LazyDetails>
+  );
+}

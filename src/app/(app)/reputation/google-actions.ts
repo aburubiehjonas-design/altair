@@ -80,7 +80,7 @@ export async function editScheduledAction(_p: FormState, f: FormData): Promise<F
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Réponse prévue modifiée." };
+  return { status: "success", message: "Réponse enregistrée : elle part à l'heure indiquée, entre 8 h et 22 h." };
 }
 
 export async function cancelScheduledAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -220,6 +220,16 @@ describe("registre de sécurité", () => {
     await expect(archiveSafetyDevice(B.ctx, d.id)).rejects.toThrow(/introuvable/);
     await archiveSafetyDevice(A.ctx, d.id);
     expect((await safetyRegister(A.ctx, est, T)).devices).toHaveLength(0);
+    // Rangés par numéro, comme on les rencontre dans le restaurant (C06-122).
+    const zones = [];
+    for (const location of ["Zone 10", "Zone 2", "Zone 1"])
+      zones.push(await addSafetyDevice(A.ctx, { establishmentId: est, kind: "extincteur", location }));
+    expect((await safetyRegister(A.ctx, est, T)).devices.map((x) => x.location)).toEqual([
+      "Zone 1",
+      "Zone 2",
+      "Zone 10",
+    ]);
+    for (const z of zones) await archiveSafetyDevice(A.ctx, z.id);
     await expect(archiveSafetyDevice(A.ctx, d.id)).rejects.toThrow(/introuvable/);
   });
 });

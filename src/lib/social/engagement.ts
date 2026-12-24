@@ -68,7 +68,8 @@ export function accountStats(a: DiscoveredAccount): AccountStats {
     const tenths = Math.round(((times.length - 1) * 70) / days);
     perWeek = `${Math.floor(tenths / 10)},${tenths % 10}`;
   }
-  const inter = avgLikes === null && avgComments === null ? null : (avgLikes ?? 0) + (avgComments ?? 0);
+  // Un compte peut cacher ses « j'aime » : compter zéro à la place le ferait passer pour un compte sans réaction (C04-165).
+  const inter = avgLikes === null || avgComments === null ? null : avgLikes + avgComments;
   return {
     username: a.username,
     followers: a.followers,
@@ -99,9 +100,10 @@ export function compareAccounts(own: AccountStats, others: AccountStats[]): stri
   const tenths = (s: string | null) => (s === null ? null : Number(s.replace(",", "")));
   const mine = tenths(own.perWeek);
   const faster = others.filter((o) => mine !== null && tenths(o.perWeek) !== null && tenths(o.perWeek)! > mine);
-  if (mine !== null && faster.length)
+  const top = [...faster].sort((a, b) => tenths(b.perWeek)! - tenths(a.perWeek)!)[0];
+  if (mine !== null && top)
     out.push(
-      `${faster.map((o) => `@${o.username}`).join(", ")} publie${faster.length > 1 ? "nt" : ""} plus souvent que vous (${faster[0]!.perWeek} par semaine contre ${own.perWeek}).`,
+      `${faster.map((o) => `@${o.username}`).join(", ")} publie${faster.length > 1 ? "nt" : ""} plus souvent que vous (${faster.length > 1 ? "jusqu'à " : ""}${top.perWeek} par semaine contre ${own.perWeek}).`,
     );
   const best = others
     .filter((o) => o.engagementPerThousand !== null)

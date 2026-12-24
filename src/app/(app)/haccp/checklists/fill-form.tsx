@@ -46,7 +46,12 @@ export function ChecklistFillForm(p: Props) {
   );
   // Liste modifiée par le responsable pendant la saisie : l'écran repart du brouillon, où chaque réponse suit son point. Sans
   // cela, un point ajouté en tête décalait toutes les réponses déjà cochées (tour 24).
-  return <FillForm key={JSON.stringify([ready, p.items])} {...p} ready={ready} />;
+  // Champs actifs une fois la page prête, comme à la réception : un texte tapé avant était effacé (tour 40).
+  return (
+    <fieldset disabled={!ready} className="contents">
+      <FillForm key={JSON.stringify([ready, p.items])} {...p} ready={ready} />
+    </fieldset>
+  );
 }
 
 /** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */

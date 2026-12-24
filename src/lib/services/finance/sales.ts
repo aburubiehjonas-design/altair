@@ -486,6 +486,78 @@ export async function salesGroupedByDay(
     .groupBy(e.businessDate, e.product, e.category);
 }
 
+/**
+ * Combien de tickets dépassent un montant TTC, et les plus gros d'entre eux (IA.LTAIR). Compté en base : une année entière ne
+ * charge pas ses lignes. Un ticket = un établissement, une date et un numéro, comme sur la page Tickets.
+ */
+export async function countTicketsByAmount(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  limite: { de?: string; a?: string; compris?: true },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return { total: 0, gardes: 0, premiers: [] };
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const ref = sql<string>`trim(${e.ticketRef})`;
+  const t = dbx
+    .select({ jour: e.businessDate, ref: ref.as("ref"), ttc: sql<string>`sum(${e.amountTtc})`.as("somme") })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, ref)
+    .as("t");
+  const { de, a, compris } = limite;
+  const garde = and(
+    de ? (compris || a ? sql`${t.ttc} >= ${de}::numeric` : sql`${t.ttc} > ${de}::numeric`) : undefined,
+    a ? (de ? sql`${t.ttc} <= ${a}::numeric` : sql`${t.ttc} < ${a}::numeric`) : undefined,
+  );
+  const [[n], premiers] = await Promise.all([
+    dbx
+      .select({ total: sql<number>`count(*)::int`, gardes: sql<number>`(count(*) FILTER (WHERE ${garde}))::int` })
+      .from(t),
+    dbx
+      .select({ jour: t.jour, ref: t.ref, ttc: sql<string>`${t.ttc}::text`.as("montant") })
+      .from(t)
+      .where(garde)
+      .orderBy(desc(t.ttc), t.jour, t.ref)
+      .limit(10),
+  ]);
+  return { total: n?.total ?? 0, gardes: n?.gardes ?? 0, premiers };
+}
+
+/**
+ * Ventes HT et couverts de chaque jour, par service. L'heure n'est rendue que sans service écrit : elle permet de le
+ * déduire des horaires réglés. `covers` est null si une ligne n'a pas de couverts.
+ */
+export async function salesByDayAndService(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const service = sql<string | null>`nullif(trim(${e.service}), '')`;
+  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${e.service}), '') IS NULL THEN ${e.soldTime}::text END`;
+  return dbx
+    .select({
+      establishmentId: e.establishmentId,
+      businessDate: e.businessDate,
+      service,
+      soldTime,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
+      covers: sql<number | null>`CASE WHEN bool_and(${e.covers} IS NOT NULL) THEN sum(${e.covers})::int END`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, service, soldTime);
+}
+
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),

@@ -419,7 +419,8 @@ export default async function IssuePage({
               <InterventionForm
                 equipment={[{ id: issue.equipmentId, name: issue.equipmentName }]}
                 kinds={INTERVENTION_KINDS}
-                issueId={issue.status !== "resolu" ? issue.id : undefined}
+                issueId={issue.id}
+                repaired={issue.status === "resolu"}
                 today={today}
                 defaultKind="curative"
               />

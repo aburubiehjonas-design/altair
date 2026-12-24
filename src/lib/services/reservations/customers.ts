@@ -15,6 +15,7 @@ import { contient, contientMots } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
+import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 import { writeAudit } from "@/lib/services/core/audit";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
@@ -132,6 +133,20 @@ export const consentSchema = z
   .refine((v) => !(v.email || v.sms || v.whatsapp) || CONSENT_SOURCES.some((s) => s.code === v.source), {
     message: "Indiquez comment le client a donné son accord.",
   });
+
+/** Recherche, filtre et étiquette lus dans l'adresse : la liste et son export montrent les mêmes fiches. */
+export function customerView(get: (key: string) => unknown): { q: string; filter: CustomerFilter; tag: string } {
+  // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
+  const text = (key: string, max: number) => {
+    const v = get(key);
+    return typeof v === "string" ? v.replace(/\0/g, "").trim().slice(0, max) : "";
+  };
+  return {
+    q: text("q", 60),
+    filter: CUSTOMER_FILTERS.find((f) => f.code === get("f"))?.code ?? "tous",
+    tag: text("tag", 30),
+  };
+}
 
 /** Statistiques par client sur les établissements accessibles. */
 function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
@@ -623,6 +638,7 @@ async function eraseCustomerTraces(
   const waiting = or(reachedBy(W.email, W.phone), ids.length ? inArray(W.reservationId, ids) : undefined);
   if (waiting) await tx.delete(W).where(and(eq(W.organizationId, org), waiting));
   for (const name of [...names].filter((n) => n.trim().length >= 2)) await forgetNameInAlerts(tx, org, name);
+  await oublierDansConversations(tx, org, names);
   const mine = <T extends { customerId: unknown; organizationId: unknown }>(t: T) =>
     and(eq(t.customerId as never, id), eq(t.organizationId as never, org));
   await tx.update(schema.campaignRecipients).set({ email: "" }).where(mine(schema.campaignRecipients));
@@ -722,17 +738,27 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
 }
 
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
-export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+export async function exportCustomers(
+  ctx: AccessContext,
+  today: string,
+  dbx: DB = defaultDb,
+  view: { q?: string; filter?: CustomerFilter; tag?: string } = {},
+) {
   assertPermission(ctx, "customers.manage");
   // Une seule requête, toutes les fiches (audit Marketing MK-11 : avant, 200 pages de 50 au plus, coupées sans prévenir).
-  const { rows: all } = await listCustomers(ctx, { today, all: true }, dbx);
+  const { rows: all } = await listCustomers(ctx, { ...view, today, all: true }, dbx);
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
     action: "customer.export",
     entityType: "customer",
     entityId: null,
-    after: { count: all.length },
+    after: {
+      count: all.length,
+      ...(view.filter && view.filter !== "tous" ? { filter: view.filter } : {}),
+      ...(view.tag ? { tag: view.tag } : {}),
+      ...(view.q ? { search: true } : {}),
+    },
   });
   return all;
 }

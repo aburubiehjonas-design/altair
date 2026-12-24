@@ -41,6 +41,15 @@ export const alcoholLicenceLabel = (c: string | null) =>
 export const ERP_CATEGORIES = ["1", "2", "3", "4", "5"] as const;
 
 export const ESTABLISHMENT_KINDS = ["restaurant", "brasserie", "rapide", "cafe", "bar", "autre"] as const;
+/** Type d'établissement, tel qu'il se lit à l'écran. */
+export const ESTABLISHMENT_KIND_LABEL: Record<(typeof ESTABLISHMENT_KINDS)[number], string> = {
+  restaurant: "Restaurant",
+  brasserie: "Brasserie",
+  rapide: "Restauration rapide",
+  cafe: "Café",
+  bar: "Bar",
+  autre: "Autre",
+};
 
 export const PROFILE_FLAGS = [
   "terrace",

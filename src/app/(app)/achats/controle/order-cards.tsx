@@ -103,6 +103,10 @@ export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canM
 
 /** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
 function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
+  const noInvoice = r.invoice.state === "non_connecte" || r.invoice.state === "aucune_facture";
+  // Tour 19 (C03-174) : au téléphone, deux documents absents tiennent dans un seul cadre au lieu de deux.
+  const bothMissing = r.bl.state === "absent" && noInvoice;
+  const doc = bothMissing ? `${DOC} max-md:hidden` : DOC;
   return (
     <li className="rounded-xl border border-border bg-surface p-4 max-md:p-3" data-order-control={r.status}>
       <div className="mb-3 max-md:mb-2">
@@ -143,7 +147,22 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
             </p>
           </div>
         </div>
-        <div className={DOC}>
+        {bothMissing && (
+          <div className={`${DOC} md:hidden`} data-both-missing>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted max-md:whitespace-nowrap">
+              Bon et facture
+            </p>
+            <p className={`text-sm ${DOC_BODY}`}>
+              {MISSING}
+              <span className="block text-xs text-muted">
+                {r.invoice.state === "non_connecte"
+                  ? "pas de photo du bon, Pennylane non connecté"
+                  : "ni photo du bon, ni facture"}
+              </span>
+            </p>
+          </div>
+        )}
+        <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
           {r.bl.state === "absent" ? (
             <p className={`mt-1 text-sm ${DOC_BODY}`}>
@@ -160,7 +179,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
             </div>
           )}
         </div>
-        <div className={DOC}>
+        <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
           {r.invoice.state === "non_connecte" ? (
             <p className={`mt-1 text-sm ${DOC_BODY}`}>

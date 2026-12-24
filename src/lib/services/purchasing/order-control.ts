@@ -19,7 +19,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, type DocumentMatch, type Period } from "@/lib/finance";
+import { Money, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
   invoicesByOrderUnchecked,
@@ -99,16 +99,6 @@ export interface PendingCredit {
 const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const daysBetween = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
-
-/** Surfacturation ligne à ligne : somme des incidences positives seulement. */
-export function overchargedHt(m: DocumentMatch): Money {
-  return Money.sum(
-    // Ligne sans écart signalé (prix dans la tolérance réglée, lot 2 de l'audit du 20/12) : rien à réclamer.
-    m.lines.map((l) =>
-      l.gaps.length && l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero(),
-    ),
-  );
-}
 
 /** Statut d'une commande à partir de ses documents (fonction pure, testée seule). */
 export function controlStatus(

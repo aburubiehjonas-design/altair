@@ -79,11 +79,11 @@ export default async function DatabaseHealthPage() {
           </p>
         </Card>
         <Card data-db-guard>
-          <CardTitle hint="Chaque nuit à partir de 4 h : cloisonnement de chaque table d'un restaurant, rôle d'isolation, délai des requêtes, croissance des tables. Un cloisonnement abîmé déclenche l'alerte par e-mail (signal de vie) et la supervision.">
+          <CardTitle hint="Chaque nuit à partir de 4 h : cloisonnement de chaque table d'un restaurant, rôle d'isolation, registres impossibles à modifier ou à effacer, délai des requêtes, croissance des tables. Une protection abîmée déclenche l'alerte par e-mail (signal de vie) et la supervision.">
             {lastRun
               ? lastRun.ok
-                ? "Garde de la nuit : cloisonnement intact"
-                : "Garde de la nuit : cloisonnement à réparer"
+                ? "Garde de la nuit : tout est protégé"
+                : "Garde de la nuit : protection à réparer"
               : "Garde de la nuit : pas encore passée"}
           </CardTitle>
           {lastRun ? (
@@ -146,12 +146,14 @@ export default async function DatabaseHealthPage() {
           ) : null}
         </Card>
         <Card data-db-speed>
-          <CardTitle hint="Statistiques de PostgreSQL depuis son dernier démarrage, aucune donnée lue. Un index jamais utilisé ralentit chaque écriture sans accélérer aucune lecture ; une grosse table relue en entier manque souvent d'un index.">
+          <CardTitle hint="Statistiques tenues par PostgreSQL, aucune donnée lue. Un index jamais utilisé ralentit chaque écriture sans accélérer aucune lecture ; une grosse table relue en entier manque souvent d'un index.">
             Vitesse de la base
           </CardTitle>
           <p className="text-sm text-muted">
-            {speed.statsSince ? `Comptage depuis le ${dateTimeFr(speed.statsSince)}` : "Comptage non disponible"} ·
-            lectures servies par la mémoire :{" "}
+            {speed.statsSince
+              ? `Comptage depuis ${speed.statsExact ? "" : "au moins "}le ${dateTimeFr(speed.statsSince)}`
+              : "Comptage non disponible"}{" "}
+            · lectures servies par la mémoire :{" "}
             {speed.cacheHitPct === null ? "Donnée manquante" : `${speed.cacheHitPct.toLocaleString("fr-FR")} %`}
           </p>
           <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Requêtes les plus coûteuses</h3>
@@ -168,7 +170,8 @@ export default async function DatabaseHealthPage() {
             </p>
           )}
           <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">
-            Index jamais utilisés ({num(speed.unusedIndexes.length)})
+            Index jamais utilisés ({num(speed.unusedTotal.count)}
+            {speed.unusedTotal.count ? `, ${bytes(speed.unusedTotal.bytes)}` : ""})
           </h3>
           {speed.unusedIndexes.length ? (
             <p className="break-all font-mono text-xs text-muted" data-db-unused-indexes>
@@ -176,7 +179,7 @@ export default async function DatabaseHealthPage() {
                 .slice(0, 20)
                 .map((i) => `${i.index} (${bytes(i.bytes)})`)
                 .join(", ")}
-              {speed.unusedIndexes.length > 20 ? "…" : ""}
+              {speed.unusedTotal.count > 20 ? `, et ${num(speed.unusedTotal.count - 20)} autres plus petits` : ""}
             </p>
           ) : (
             <p className="text-sm text-muted">Aucun.</p>

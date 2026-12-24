@@ -51,6 +51,7 @@ export async function marketingMonthlyReport(
   establishmentId: string,
   month: string,
   dbx: DB = defaultDb,
+  now = new Date(),
 ): Promise<MonthlyReport> {
   const reviewsOk = hasPermission(ctx, "reviews.view");
   const social = hasPermission(ctx, "marketing.view");
@@ -154,7 +155,7 @@ export async function marketingMonthlyReport(
     const [c] = await dbx
       .select({
         n: sql<number>`count(*)::int`,
-        mail: sql<number>`count(*) FILTER (WHERE ${C.consentEmail})::int`,
+        mail: sql<number>`count(*) FILTER (WHERE ${C.consentEmail} AND ${C.email} IS NOT NULL)::int`,
       })
       .from(C)
       .where(
@@ -175,6 +176,7 @@ export async function marketingMonthlyReport(
   return {
     establishment: est.name,
     month,
+    ongoing: month === todayParis(now).slice(0, 7),
     bookings: att ? { bySource: att.bySource, total: att.total, clicks: att.clicks } : null,
     reviews,
     fiche,

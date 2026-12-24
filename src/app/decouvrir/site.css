@@ -53,6 +53,7 @@
 
 /* Boutons */
 .st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding-inline: 24px; border-radius: 999px; font-family: var(--font-display); font-weight: 600; font-size: 15.5px; letter-spacing: -0.01em; white-space: nowrap; transition: transform 220ms var(--st-ease), box-shadow 220ms ease, background-color 160ms ease, border-color 160ms ease; }
+@media (max-width: 359px) { .st-btn { max-width: 100%; height: auto; min-height: 50px; padding: 8px 18px; white-space: normal; text-align: center; } }
 .st-btn:active { transform: scale(0.98); }
 .st-btn-sm { height: 40px; padding-inline: 18px; font-size: 14px; }
 .st-btn-red { background: linear-gradient(180deg, #d93a3e, #b9262a); color: #fff; box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 10px 30px -10px rgb(222 58 58 / 0.75); }
@@ -203,8 +204,8 @@ a.st-store:hover { transform: translateY(-2px); }
   }
 }
 
-/* Métiers au téléphone : la liste complète répète le choix par métier, elle ne sert que sans script. */
-@media (width < 40rem) and (scripting: enabled) {
+/* Métiers : la liste complète répète le choix par métier, elle ne sert que sans script. */
+@media screen and (scripting: enabled) {
   .st-metiers-liste {
     display: none;
   }

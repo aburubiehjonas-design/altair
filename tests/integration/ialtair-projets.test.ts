@@ -5,6 +5,7 @@ import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
@@ -224,6 +225,13 @@ describe("résultat et salaires « prévus »", () => {
     const debut = "Je ne prévois que le chiffre d'affaires. À ce jour : résultat estimé";
     expect((await un("quel est mon bénéfice prévu ce mois-ci ?")).texte).toContain(debut);
     expect((await un("quel est mon bénéfice ce mois-ci ?")).texte).not.toContain("Je ne prévois");
+    // C19-168 : « sera », « à la fin de l'année », « je vais finir le mois ».
+    for (const q of [
+      "quel sera mon bénéfice à la fin de l'année ?",
+      "est-ce que je vais finir le mois dans le vert ?",
+      "combien je vais gagner ce mois-ci ?",
+    ])
+      expect((await un(q)).texte, q).toContain("Je ne prévois");
     expect((await un("quel était mon bénéfice prévu en novembre ?")).texte).not.toContain("Je ne prévois");
   });
 });
@@ -237,6 +245,12 @@ describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
   });
   it("une charge « par mois » se lit sur un mois entier, et les charges variables sans les salaires", async () => {
     expect((await un("combien me coûte le loyer par mois ?")).portee).toContain("novembre 2026");
+    expect((await un("combien coûte mon équipe par mois ?")).portee).toContain("novembre 2026");
+    expect((await un("combien coûte mon équipe ce mois-ci ?")).portee).toContain("décembre 2026");
+    // C19-167 : « par an » donnait le début du mois en cours.
+    for (const q of ["combien je paie de loyer par an ?", "quel est mon bénéfice par an ?", "combien de CA par an ?"])
+      expect((await un(q)).portee, q).toContain("du 1er décembre 2025 au 30 novembre 2026");
+    expect((await un("mes charges annuelles")).portee).toContain("du 1er janvier au 23 décembre 2026");
     const b = await un("mes charges variables ce mois-ci");
     expect(b.titre).toBe("Charges variables");
     expect(b.tableau?.lignes.map((l) => l[0]).join(" ") ?? "").not.toContain("Salaires");
@@ -274,6 +288,53 @@ describe("achats", () => {
     const b = await un("quel est mon budget achats");
     expect(plat(b.texte)).toBe("0,00 € HT engagés sur 500,00 €. Aucun budget dépassé.");
     expect(b.tableau!.lignes).toHaveLength(1);
+  });
+  it("dit les marchandises notées en charges quand aucune facture détaillée ne les porte (C19-166)", async () => {
+    const charge = (category: "food" | "bank_fees", amountHt: string) =>
+      createExpense(B.ctx, {
+        establishmentId: estB,
+        category,
+        label: "Fictif",
+        periodStart: "2026-10-01",
+        periodEnd: "2026-10-31",
+        amountHt,
+        vatRate: "0",
+        dataStatus: "real_unvalidated",
+      });
+    const food = await charge("food", "3100");
+    await charge("bank_fees", "62");
+    const b = await un("combien d'achats en octobre ?", B.ctx);
+    expect(plat(b.texte)).toBe(
+      "3 100,00 € HT de marchandises dans vos charges. Aucune facture d'achat détaillée dans ALTAIR sur cette période.",
+    );
+    expect(b.certitude).toBe("partielle");
+    expect(b.liens![0]!.href).toContain("/finance/charges");
+    // Sans le droit de voir la finance, le montant des charges ne sort pas.
+    const sans = await un("combien d'achats en octobre ?", {
+      ...B.ctx,
+      role: "staff",
+      permissions: new Set<Permission>(["purchases.view"]),
+    });
+    expect(sans.texte).toBe("Aucune facture d'achat sur cette période.");
+    // Une facture détaillée en plus d'une charge gardée : les deux montants sont dits.
+    const s = (await createSupplier(B.ctx, { name: "Maraîcher Fictif" })).id;
+    await createInvoice(B.ctx, {
+      establishmentId: estB,
+      supplierId: s,
+      invoiceNumber: "OCT1",
+      invoiceDate: "2026-10-12",
+      lines: [
+        { label: "Tomates", quantity: "10", unit: "kg", unitPriceHt: "10", vatRate: "5,5", category: "food" },
+      ] as never,
+    });
+    await setDoubleCountDecision(B.ctx, { id: food.id, decision: "keep" });
+    const deux = await un("combien d'achats en octobre ?", B.ctx);
+    expect(plat(deux.texte)).toContain("100,00 € HT d'achats en 1 facture");
+    expect(plat(deux.points!.join(" "))).toMatch(/Vos charges comptent 3 [12]00,00 € HT de marchandises/);
+    // C19-165 : la charge est donnée à part, la réponse ne dit plus qu'elle ne sait pas l'isoler.
+    const frais = await un("combien de frais bancaires en octobre ?", B.ctx);
+    expect(plat(frais.texte)).toContain("62,00 € HT");
+    expect(frais.texte).not.toContain("je ne sais pas isoler");
   });
   it("trouve le produit qui a baissé, la boucherie sous le nom du boucher, et la liste des fournisseurs", async () => {
     const b = await un("quels produits ont baissé");
@@ -347,6 +408,9 @@ describe("bon sujet, ou limite dite", () => {
     ["combien de factures pas encore validées", "Factures à valider"],
     ["qu'est-ce qui périme bientôt", "Dates limites"],
     ["combien me coûte un salarié en moyenne", "Coût moyen d'un salarié"],
+    ["combien coûte un serveur par mois", "Coût moyen d'un salarié"],
+    ["à partir de quel chiffre d'affaires je gagne de l'argent", "Seuil de rentabilité"],
+    ["combien de temps je peux tenir sans vendre", "Trésorerie"],
     ["combien d'heures sup à payer", "Heures supplémentaires"],
     ["combien de personnes travaillent samedi midi", "Qui travaille"],
     ["combien de tva sur mes ventes", "TVA des ventes"],

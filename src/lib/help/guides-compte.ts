@@ -244,6 +244,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Appareils connectés",
     needs: [],
     words: [
+      "nouvelle connexion à mon compte",
+      "quelqu'un s'est connecté",
       "appareil inconnu",
       "volé mon iPhone",
       "volé mon téléphone",
@@ -272,6 +274,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Mes notifications",
     needs: [],
     words: [
+      "mon téléphone sonne trop",
       "je reçois pas les notifications",
       "notification sur iPhone",
       "son de notification",
@@ -458,7 +461,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Lisez le message : il dit ce qui manque ou ce qui bloque.",
       "« incomplète » ou « illisible » : corrigez la case indiquée, puis enregistrez de nouveau.",
-      "« Rechargez la page » : un collègue a changé la fiche pendant ce temps. Rechargez, puis recommencez.",
+      "Un collègue a changé la fiche ? Relisez sa version, puis enregistrez de nouveau pour garder la vôtre. « Rechargez la page » : faites-le, puis recommencez.",
       "« Erreur technique » : attendez une minute, puis réessayez.",
       "Toujours bloqué ? Écrivez à ALTAIR et recopiez le message.",
     ],
@@ -466,6 +469,10 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Écrire à ALTAIR",
     needs: [],
     words: [
+      "un collègue a modifié la fiche",
+      "fichier refusé",
+      "fichier trop lourd",
+      "modifié par un collègue",
       "altair ne répond pas",
       "modifié par quelqu'un d'autre",
       "relevé refusé",

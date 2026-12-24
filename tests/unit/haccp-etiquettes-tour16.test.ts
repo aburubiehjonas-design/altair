@@ -18,6 +18,9 @@ describe("étiquettes cuisine (tour 16)", () => {
     for (const n of ["Curry au lait de coco", "Lait d'amande", "Lait d’avoine", "Lait végétal", "Biscuit sans lait"])
       expect(one(n, ["lait"])).toBe(`${n} (lait)`);
     expect(one("Pain sans gluten", ["gluten"])).toBe("Pain sans gluten (gluten)");
+    for (const n of ["Pain 0 % gluten", "Pain 0% de gluten", "Pain sans aucun gluten", "Pain sans blé ni gluten"])
+      expect(one(n, ["gluten"])).toBe(`${n} (gluten)`); // C01-194
+    expect(one("Pain 10 % gluten", ["gluten"])).toBe("Pain 10 % gluten");
     expect(one("Cake sans gluten ni lait", ["gluten", "lait"])).toBe("Cake sans gluten ni lait (gluten, lait)");
     expect(one("Sauce sans traces de soja", ["soja"])).toBe("Sauce sans traces de soja (soja)");
     // Il est bien là : rien à ajouter.

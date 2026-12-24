@@ -26,6 +26,14 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
     expect(f.recipes[1]!.lines[0]).toMatchObject({ quantity: "2.2", wastePct: "20" });
   });
 
+  it("rendement en ml : gardé en cl, la base n'accepte pas les ml", () => {
+    const f = extractRecipes([
+      ["Fiche", "Portions", "Rendement", "Unité de rendement", "Ingrédient", "Quantité", "Unité"],
+      ["Sirop", "1", "750", "ml", "Sucre", "500", "g"],
+    ]);
+    expect(f.recipes[0]).toMatchObject({ yieldQuantity: "75", yieldUnit: "cl" });
+  });
+
   it("reconnaît d'autres titres, un titre au-dessus de l'en-tête et signale les lignes illisibles", () => {
     const f = extractRecipes([
       ["Export recettes du 01/12"],

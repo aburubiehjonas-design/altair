@@ -26,7 +26,7 @@ import {
   updateMemberAction,
 } from "../../member-actions";
 import { devicesAddedBy } from "@/lib/services/account/tablets";
-import { RoleScope } from "../../members";
+import { InviteBadge, RoleScope } from "../../members";
 import { profilesForRole } from "@/lib/auth/job-profiles";
 
 export const metadata: Metadata = { title: "Accès d'un membre" };
@@ -83,13 +83,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         ) : (
           <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
         )}
-        {!m.hidden &&
-          !m.lastLoginAt &&
-          (m.pendingInviteUntil ? (
-            <Badge tone="warning">invitation en attente</Badge>
-          ) : (
-            <Badge tone="neutral">jamais connecté</Badge>
-          ))}
+        {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
       </div>
 
       {m.editable && (
