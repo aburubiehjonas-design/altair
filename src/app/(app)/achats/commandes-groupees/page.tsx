@@ -100,7 +100,9 @@ export default async function OrderGroupsPage({
         ))}
       <Card>
         {!groups.length ? (
-          <EmptyState title="Aucune commande groupée" />
+          <EmptyState title="Aucune commande groupée">
+            Vos commandes groupées apparaîtront ici, avec leur avancement.
+          </EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className={`${tableClass} ${PHONE_CARDS}`}>
@@ -115,7 +117,7 @@ export default async function OrderGroupsPage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ g, supplierName, orders, totalHt }) => (
+                {groups.map(({ g, status, supplierName, orders, totalHt }) => (
                   <tr key={g.id}>
                     <td>
                       <Link href={`/achats/commandes-groupees/${g.id}`} className="font-medium hover:text-accent">
@@ -133,8 +135,8 @@ export default async function OrderGroupsPage({
                       {formatEUR(Money.of(totalHt))}
                     </td>
                     <td data-label="Statut">
-                      <Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>
-                        {GROUP_STATUS[g.status]}
+                      <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>
+                        {GROUP_STATUS[status]}
                       </Badge>
                     </td>
                   </tr>

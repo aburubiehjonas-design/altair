@@ -71,7 +71,10 @@ export default async function ModuleSettingsPage() {
     <>
       <PageHeader eyebrow="Réglages" title="Modules" description="Les réglages de chaque module, au même endroit." />
       {cards.length === 0 ? (
-        <EmptyState title="Aucun réglage de module pour votre accès" />
+        <EmptyState title="Aucun réglage de module pour votre accès">
+          Vos modules n&apos;ont rien à régler ici, ou votre accès ne permet pas de les régler. La direction peut
+          l&apos;ouvrir dans Réglages › Équipe et accès.
+        </EmptyState>
       ) : (
         <SettingsPage data-module-settings>
           {cards.map((c) => (

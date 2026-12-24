@@ -172,7 +172,9 @@ export default async function PurchaseDashboardPage({
       <Card>
         <CardTitle hint={`${monthName}, du plus cher au moins cher`}>Les 10 produits qui coûtent le plus</CardTitle>
         {!d.top.length ? (
-          <EmptyState title="Aucune réception ce mois-ci" />
+          <EmptyState title="Aucune réception ce mois-ci">
+            Contrôlez une livraison dans Réceptions : ses produits s&apos;ajoutent ici.
+          </EmptyState>
         ) : (
           <>
             {/* Téléphone : une ligne par produit, sans défilement de côté. */}
@@ -250,7 +252,8 @@ function monthShare(v: Money, month: Figure) {
 }
 
 function Bars({ rows, hrefFor, empty }: { rows: Breakdown[]; hrefFor?: (r: Breakdown) => string; empty: string }) {
-  if (!rows.length) return <EmptyState title={empty} />;
+  if (!rows.length)
+    return <EmptyState title={empty}>Contrôlez une livraison dans Réceptions : elle s&apos;ajoute ici.</EmptyState>;
   const max = rows[0]!.ht;
   return (
     <ul className="space-y-3">

@@ -49,7 +49,8 @@ export const PACKS: readonly PackDef[] = [
     code: "rh",
     label: "RH & Planning",
     dashboard: "/planning",
-    pitch: "Planning de l'équipe, pointeuse avec photo et signature, émargement, contrats, congés et documents RH.",
+    pitch:
+      "Planning de l'équipe, pointeuse avec signature (photo au choix), émargement, contrats, congés et documents RH.",
     replaces: "Logiciel de planning et de pointage",
     modules: ["rh", "rh-suivi", "planning", "pointeuse"],
     shortcuts: [

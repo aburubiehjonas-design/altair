@@ -1,4 +1,5 @@
 "use client";
+import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { unitCount } from "@/lib/format/quantite";
 import { useActionState, useMemo, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -56,7 +57,8 @@ export function TemplateForm({
       .filter((x) => !taken.has(x.id))
       .map((x) => ({ value: x.id, name: x.name, hint: x.unit, supplierId: x.supplierId }));
   }, [items, lines]);
-  const invalid = lines.some((l) => !isNum(l.amount));
+  const faulty = lines.filter((l) => !isNum(l.amount));
+  const invalid = faulty.length > 0;
   const payload = JSON.stringify({
     ...head,
     weekdays: days,
@@ -142,7 +144,7 @@ export function TemplateForm({
         {lines.map((l, i) => {
           const it = byId.get(l.itemId);
           return (
-            <li key={l.itemId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+            <li key={l.itemId} data-ligne={l.itemId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
               {/* Nom sur toute la largeur au téléphone (il se coupait en « Prod uit », audit 23/12, tour 10). */}
               <div className="min-w-0 max-sm:basis-full sm:flex-1">
                 <p className="font-medium">{it?.name ?? "Produit archivé"}</p>
@@ -182,8 +184,13 @@ export function TemplateForm({
           onChoose={(itemId) => setLines((x) => [...x, { itemId, amount: "1" }])}
         />
       </div>
-      {invalid && (
-        <p className="text-xs text-danger">Une quantité est vide ou invalide (ex. 2,5) : corrigez-la ci-dessus.</p>
+      {faulty[0] && (
+        <NumberFault
+          id={faulty[0].itemId}
+          name={byId.get(faulty[0].itemId)?.name ?? "Produit archivé"}
+          why={numberFault(faulty[0].amount, "quantité")}
+          others={faulty.length - 1}
+        />
       )}
       <Button type="submit" disabled={p || invalid}>
         {p ? "Enregistrement…" : "Enregistrer la commande récurrente"}

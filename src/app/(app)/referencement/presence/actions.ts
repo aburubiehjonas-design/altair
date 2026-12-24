@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SeoError } from "@/lib/services/marketing/seo";
 import { copyPresence } from "@/lib/services/marketing/presence";
-import { COPY_FIELDS, isCopyField } from "@/lib/seo/presence";
+import { COPY_FIELDS, type CopyField } from "@/lib/seo/presence";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -21,12 +21,10 @@ export async function copyPresenceAction(_p: FormState, f: FormData): Promise<Fo
     });
     revalidatePath("/referencement/presence");
     revalidatePath("/referencement");
+    const names = (l: readonly CopyField[]) => l.map((c) => COPY_FIELDS[c].toLocaleLowerCase("fr-FR")).join(", ");
     return {
       status: "success",
-      message: `Copié : ${done
-        .filter(isCopyField)
-        .map((c) => COPY_FIELDS[c].toLocaleLowerCase("fr-FR"))
-        .join(", ")}.`,
+      message: `Copié : ${names(done.copied)}.${done.skipped.length ? ` Vide dans l'autre établissement, donc laissé tel quel : ${names(done.skipped)}.` : ""}`,
     };
   } catch (e) {
     if (e instanceof SeoError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };

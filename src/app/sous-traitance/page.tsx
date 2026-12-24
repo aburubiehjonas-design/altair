@@ -37,7 +37,8 @@ export default function SousTraitancePage() {
           </li>
           <li>
             <strong>Données</strong> : identité, coordonnées, données de contrat et de temps de travail, numéro de
-            sécurité sociale et IBAN (chiffrés), signatures et photos de pointage si activées, avis clients.
+            sécurité sociale et IBAN (chiffrés), signatures et photos de pointage si activées, distance au restaurant
+            lors d&apos;un pointage au téléphone si une zone est fixée, avis clients.
           </li>
           <li>
             <strong>Durée</strong> : celle de l&apos;utilisation d&apos;ALTAIR, puis 30 jours.
@@ -73,10 +74,8 @@ export default function SousTraitancePage() {
             détail technique des pannes : type d&apos;erreur, endroit du code, écran, version. ALTAIR n&apos;y joint ni
             compte, ni restaurant, ni adresse IP, ni contenu saisi, et masque avant l&apos;envoi les e-mails, numéros et
             textes cités dans le message. Tout ajout ou remplacement est annoncé dans ALTAIR 30 jours avant ; le
-            restaurant peut s&apos;y opposer en fermant son compte. L&apos;assistant d&apos;IA n&apos;est utilisé que si
-            le restaurant l&apos;active avec sa propre clé : les questions et les données nécessaires à la réponse
-            (planning compris, sans motif d&apos;absence) partent alors chez le fournisseur choisi, sous le contrat que
-            le restaurant a passé avec lui.
+            restaurant peut s&apos;y opposer en fermant son compte. Les réponses d&apos;IA.LTAIR sont calculées sur nos
+            serveurs : aucun fournisseur d&apos;intelligence artificielle ne reçoit de données.
           </li>
           <li>
             Aider le restaurant à répondre aux demandes des personnes (accès, correction, suppression…) : la plupart se

@@ -107,6 +107,17 @@ export default async function MotsClesPage({
         </Card>
       </div>
 
+      {k.googlePending && (
+        <div className="mb-4" data-google-pending>
+          <Alert tone="info" title="Fiche Google reliée, premiers chiffres en attente">
+            {k.googlePending.error
+              ? `Dernière réponse de Google : ${k.googlePending.error} `
+              : "ALTAIR les lit une fois par jour. "}
+            En attendant, le plan est tiré de vos autres données.
+          </Alert>
+        </div>
+      )}
+
       {!k.googleLinked && (
         <div className="mb-4">
           <Alert tone="info" title="Fiche Google pas encore reliée">

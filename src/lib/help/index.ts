@@ -121,6 +121,14 @@ const indexed = (title: string, words: readonly string[], body = ""): Indexed =>
   phrases: words.map(searchKey).filter((x) => x.includes(" ")),
 });
 
+/** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
+const INDEX = new WeakMap<object, Indexed>();
+const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
+  let d = INDEX.get(x);
+  if (!d) INDEX.set(x, (d = make(x)));
+  return d;
+};
+
 /** Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes. */
 function wordScore(x: string, d: Indexed): number {
   const whole = WHOLE.has(x);
@@ -165,9 +173,19 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "agrandir le texte",
       "agrandir les lettres",
       "taille du texte",
+      "écrire plus gros",
+      "écriture plus grosse",
       "je vois mal",
     ],
     text: "Sur téléphone, agrandissez le texte dans les réglages du téléphone : ALTAIR suit. Sur ordinateur, appuyez sur Ctrl et + (Cmd et + sur Mac).",
+  },
+  {
+    words: ["bon cadeau", "carte cadeau", "chèque cadeau"],
+    text: "ALTAIR ne vend pas de bons cadeaux. Notez-les dans votre caisse.",
+  },
+  {
+    words: ["note de frais"],
+    text: "ALTAIR n'a pas de notes de frais. Envoyez les tickets à votre comptable ou dans Pennylane.",
   },
   {
     words: ["entretien annuel", "entretien professionnel", "entretien individuel"],
@@ -249,8 +267,8 @@ export function searchHelp(
   const missing = missingFor(asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing) return { guides: [], terms: [], missing };
-  const rank = <T>(items: readonly T[], of: (x: T) => Indexed): T[] => {
-    const docs = items.map(of);
+  const rank = <T extends object>(items: readonly T[], of: (x: T) => Indexed): T[] => {
+    const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
       const s = docs.map((d) => Math.max(wordScore(x, d), alias ? wordScore(alias, d) - 2 : 0));

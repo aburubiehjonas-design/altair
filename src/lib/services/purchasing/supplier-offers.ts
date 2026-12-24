@@ -108,7 +108,7 @@ export const offerSchema = z.object({
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ?? "").trim().replace(",", ".") || null)
+    .transform((v) => typedNumber(v ?? "", "") || null)
     .refine(
       (v) => v === null || (/^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)),
       "Unités par colis : un nombre supérieur à 0 (ex. 20)",

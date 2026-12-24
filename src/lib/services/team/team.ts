@@ -934,7 +934,8 @@ export async function correctContract(
           ...data,
           endDate,
           endReason: next ? c.endReason : endDate ? c.endReason : null,
-          dpaeNote,
+          // Seulement si elle change : un retour de l'URSSAF arrivé entre-temps garde sa remarque.
+          ...(dpaeNote === c.dpaeNote ? {} : { dpaeNote }),
           updatedAt: new Date(),
         })
         .where(eq(C.id, c.id))

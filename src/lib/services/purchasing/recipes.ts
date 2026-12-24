@@ -71,7 +71,7 @@ export const recipeSchema = z
     portions: z
       .string()
       .trim()
-      .transform((v) => v.replace(",", "."))
+      .transform((v) => typedNumber(v, ""))
       .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number.parseFloat(v) > 0, "Nombre de portions invalide"),
     sellingPriceTtc: z
       .string()

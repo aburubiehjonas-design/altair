@@ -21,6 +21,7 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -59,26 +60,36 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   let r: Awaited<ReturnType<typeof saveGooglePostSettings>>;
+  // Seulement ce qui a été touché : les réglages qu'une autre personne vient de changer restent.
+  f.set("jours", f.getAll("weekdays").map(String).sort().join(","));
+  const same = new Set([...champsInchanges(f)].map((k) => (k === "jours" ? "weekdays" : k)));
   try {
-    r = await saveGooglePostSettings(s.ctx, str(f, "establishmentId"), {
-      enabled: on(f, "enabled"),
-      scheduleMode: str(f, "scheduleMode") as "weekdays",
-      weekdays: f.getAll("weekdays").map(String) as unknown as number[],
-      perWeek: str(f, "perWeek") as unknown as number,
-      postTime: str(f, "postTime"),
-      leadHours: str(f, "leadHours") as unknown as number,
-      srcMenu: false, // Studio retiré (audit Marketing MK-05) : source sans contenu
-      srcEvents: false,
-      srcHours: on(f, "srcHours"),
-      srcBestSellers: on(f, "srcBestSellers"),
-      srcSeasonal: on(f, "srcSeasonal"),
-      srcReviews: on(f, "srcReviews"),
-      srcPhotos: on(f, "srcPhotos"),
-      reviewMinRating: str(f, "reviewMinRating") as unknown as number,
-      defaultCtaType: str(f, "defaultCtaType"),
-      defaultCtaUrl: str(f, "defaultCtaUrl"),
-      language: (str(f, "language") || "fr") as "fr",
-    });
+    r = await saveGooglePostSettings(
+      s.ctx,
+      str(f, "establishmentId"),
+      {
+        enabled: on(f, "enabled"),
+        scheduleMode: str(f, "scheduleMode") as "weekdays",
+        weekdays: f.getAll("weekdays").map(String) as unknown as number[],
+        perWeek: str(f, "perWeek") as unknown as number,
+        postTime: str(f, "postTime"),
+        leadHours: str(f, "leadHours") as unknown as number,
+        srcMenu: false, // Studio retiré (audit Marketing MK-05) : source sans contenu
+        srcEvents: false,
+        srcHours: on(f, "srcHours"),
+        srcBestSellers: on(f, "srcBestSellers"),
+        srcSeasonal: on(f, "srcSeasonal"),
+        srcReviews: on(f, "srcReviews"),
+        srcPhotos: on(f, "srcPhotos"),
+        reviewMinRating: str(f, "reviewMinRating") as unknown as number,
+        defaultCtaType: str(f, "defaultCtaType"),
+        defaultCtaUrl: str(f, "defaultCtaUrl"),
+        language: (str(f, "language") || "fr") as "fr",
+      },
+      undefined,
+      undefined,
+      same,
+    );
   } catch (e) {
     return fail(e);
   }

@@ -11,6 +11,7 @@
  */
 import { and, asc, desc, eq, gt, isNull, lt, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -162,7 +163,7 @@ export async function duerpChangedSince(
       .from(t)
       .where(and(eq(t.organizationId, organizationId), eq(t.establishmentId, establishmentId), gt(t.updatedAt, at)))
       .limit(1);
-  const [units, risks] = await Promise.all([after(U), after(R)]);
+  const [units, risks] = await allFor(dbx, [() => after(U), () => after(R)]);
   return units.length + risks.length > 0;
 }
 
@@ -481,34 +482,37 @@ export async function publishDuerp(
     throw new ComplianceError(
       "Indiquez le motif de cette version (création, mise à jour annuelle, accident, nouvel équipement…).",
     );
-  const d = await getDuerp(ctx, establishmentId, dbx);
-  if (!d.counts.risks) throw new ComplianceError("Le DUERP ne contient aucun risque : rien à publier.");
-  const snapshot: DuerpSnapshot = {
-    establishmentName: d.establishment.name,
-    disclaimer: DUERP_DISCLAIMER,
-    units: d.units.map((u) => ({
-      name: u.name,
-      description: u.description,
-      headcount: u.headcount,
-      risks: u.risks.map((r) => ({
-        hazard: r.hazard,
-        situation: r.situation,
-        existingMeasures: r.existingMeasures,
-        gravity: r.gravity,
-        probability: r.probability,
-        score: r.score,
-        priority: r.priority,
-        plannedAction: r.plannedAction,
-        actionOwner: r.actionOwner,
-        actionDue: r.actionDue,
-        actionStatus: r.actionStatus,
-        fromTemplate: r.fromTemplate,
-      })),
-    })),
-  };
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
     // Verrou par établissement : deux publications simultanées ne prennent pas le même numéro.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp:${d.establishment.id}`}))`);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp:${est.id}`}))`);
+    // Contenu lu après l'heure de publication (début de la transaction) : un risque modifié pendant ce temps par une autre
+    // personne est dans la version, ou bien signalé « à publier ». Avant, il n'était ni l'un ni l'autre (C06-076).
+    const d = await getDuerp(ctx, est.id, tx);
+    if (!d.counts.risks) throw new ComplianceError("Le DUERP ne contient aucun risque : rien à publier.");
+    const snapshot: DuerpSnapshot = {
+      establishmentName: d.establishment.name,
+      disclaimer: DUERP_DISCLAIMER,
+      units: d.units.map((u) => ({
+        name: u.name,
+        description: u.description,
+        headcount: u.headcount,
+        risks: u.risks.map((r) => ({
+          hazard: r.hazard,
+          situation: r.situation,
+          existingMeasures: r.existingMeasures,
+          gravity: r.gravity,
+          probability: r.probability,
+          score: r.score,
+          priority: r.priority,
+          plannedAction: r.plannedAction,
+          actionOwner: r.actionOwner,
+          actionDue: r.actionDue,
+          actionStatus: r.actionStatus,
+          fromTemplate: r.fromTemplate,
+        })),
+      })),
+    };
     // Double appui : la même version, avec le même contenu, n'est figée qu'une fois (elle ne s'efface plus ensuite).
     const [deja] = await tx
       .select()

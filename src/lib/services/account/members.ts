@@ -32,6 +32,7 @@ import {
   permissionsForModuleRoles,
 } from "@/lib/auth/module-roles";
 import { memberInvitationMail } from "@/lib/mail/messages";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -731,6 +732,17 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       before: { owner: ctx.userId, role: t.m.role },
       after: { owner: t.m.userId, previousOwnerRole: "admin" },
     });
+    await noticeOwners(
+      tx,
+      ctx.organizationId,
+      {
+        kind: "direction_transferee",
+        title: `Direction transférée à ${t.name}`,
+        body: "Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.",
+        href: "/administration/membres",
+      },
+      [ctx.userId],
+    );
     return { name: t.name };
   });
 }

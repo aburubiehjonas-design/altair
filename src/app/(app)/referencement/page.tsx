@@ -136,6 +136,8 @@ export default async function SeoPage({
     if (o.p && o.p > 1) q.set("p", String(o.p));
     return `/referencement?${q.toString()}#sites`;
   };
+  // Lien d'un critère vers une autre page : elle s'ouvre sur ce restaurant, pas sur le premier de la liste.
+  const forEst = (to: string) => (to.startsWith("/administration") ? to : `${to}?e=${est.id}`);
   const count = (k: string) =>
     g.directories.filter((x) =>
       k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k,
@@ -195,7 +197,7 @@ export default async function SeoPage({
                       (canStructure || !c.href.startsWith("/administration")) && (
                         <>
                           {" "}
-                          <Link href={c.href} className="text-accent underline underline-offset-2">
+                          <Link href={forEst(c.href)} className="text-accent underline underline-offset-2">
                             Ouvrir
                           </Link>
                         </>
@@ -406,7 +408,7 @@ export default async function SeoPage({
                   </div>
                 </ActionForm>
               ) : (
-                <p className="whitespace-pre-line text-sm">{p?.description ?? "Description non renseignée."}</p>
+                <p className="whitespace-pre-line text-sm">{i.description ?? "Description non renseignée."}</p>
               )}
             </Card>
           </div>

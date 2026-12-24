@@ -65,7 +65,7 @@ export const MODULE_APPS: readonly ModuleAppDef[] = [
     code: "pointeuse",
     name: "ALTAIR Pointeuse",
     shortName: "Pointeuse",
-    description: "Pointage avec photo et signature, émargement.",
+    description: "Pointage avec signature (photo au choix), émargement.",
     startUrl: "/pointeuse",
     color: "#0b6b63",
     soft: "#dcf1ec",

@@ -122,7 +122,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
           "Températures produit : refroidissement rapide et remise en température suivis pas à pas.",
           "Contrôle à réception : la livraison attendue vient de votre bon de commande ; vous contrôlez la température, l'état et les quantités.",
           "Plan de nettoyage : les postes du jour selon leur fréquence, à cocher, avec une photo si vous le souhaitez.",
-          "Traçabilité : une photo de l'étiquette suffit pour retrouver lot, date limite et allergènes.",
+          "Traçabilité : ALTAIR lit le lot et la date limite sur la photo de l'étiquette quand ils sont lisibles ; vous vérifiez, et le produit se retrouve par son nom, son lot ou son fournisseur.",
           "Étiquettes : dates limites après ouverture et étiquettes de préparation, prêtes à imprimer.",
           "Huiles de friture et listes de contrôle tracées au même endroit.",
         ],
@@ -346,7 +346,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       { q: "Y a-t-il une limite de fiches techniques ?", a: "Non, sans limite de fiches." },
       {
         q: "Le coût se met-il à jour quand les prix changent ?",
-        a: "Le coût par portion s'appuie sur les prix d'achat de vos produits dans ALTAIR.",
+        a: "Oui. Le coût par portion suit le dernier prix connu de chaque produit : votre dernier achat, sinon votre catalogue. Un prix absent s'affiche « Donnée manquante ».",
       },
     ],
   },

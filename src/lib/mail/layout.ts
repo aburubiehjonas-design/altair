@@ -53,10 +53,20 @@ function button(url: string): string {
 
 /** Corps HTML à partir du texte brut : paragraphes séparés par une ligne vide, retours à la ligne gardés. */
 export function textToHtml(text: string): string {
+  let foot = false;
   return text
     .replace(/\r\n/g, "\n")
     .split(/\n{2,}/)
     .map((block) => {
+      // Après un tiret seul sur sa ligne : pied de message en petit, sans bouton. Le réglage des e-mails (ou le désabonnement)
+      // avait le même gros bouton que l'alerte, juste dessous : on ouvrait l'un pour l'autre.
+      if (/^—(\n|$)/.test(block)) foot = true;
+      if (foot) {
+        const small = block.replace(/^—\n?/, "");
+        return small
+          ? `<p style="margin:14px 0;font-size:12px;color:${MUTED}">${small.split("\n").map(inline).join("<br>")}</p>`
+          : "";
+      }
       const lines = block.split("\n");
       const parts: string[] = [];
       let buf: string[] = [];
