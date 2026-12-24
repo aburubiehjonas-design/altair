@@ -122,6 +122,15 @@ import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
 import { documentsQuiParlent, prixDeVente, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as calculs from "@/lib/services/steering/ialtair-calculs";
+import {
+  calculDemande,
+  phraseDuCalcul,
+  relireEcart,
+  relireRaccourci,
+  sansMotsDuCalcul,
+  suiteDuCalcul,
+} from "@/lib/ialtair/calculs";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
@@ -487,7 +496,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne calcule pas le coût d'un arrêt ou d'une absence : il dépend de l'ancienneté, du contrat et de la prise en charge. Votre cabinet de paie peut vous le donner. Je sais compter les jours d'absence.",
   },
   {
-    mots: /(?<= |^)(?:metres? carres?|m2|rotation des tables|temps (?:\w+ ){0,3}(?:un |les |mes )?clients? (?:\w+ )?restent?|duree (?:moyenne )?(?:d un repas|des repas))(?= |$)/,
+    mots: /(?<= |^)(?:metres? carres?|m2|rotation des tables|(?:ca|chiffre|ventes) par (?:places?|chaises?|sieges?)(?: assises?)?|temps (?:\w+ ){0,3}(?:un |les |mes )?clients? (?:\w+ )?restent?|duree (?:moyenne )?(?:d un repas|des repas))(?= |$)/,
     titre: "Surface et durée des repas",
     texte:
       "Je n'ai ni la surface, ni la durée des repas : je ne peux pas faire ce calcul. Je sais donner les couverts, le ticket moyen et l'heure la plus chargée.",
@@ -581,11 +590,24 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)ebitda(?= |$)/,
-    titre: "EBITDA",
+    mots: /(?<= |^)(?:ebitda|ebe|excedent brut d exploitation|capacite d autofinancement|caf)(?= |$)/,
+    titre: "EBE, EBITDA et autofinancement",
     texte:
-      "Je ne calcule pas l'EBITDA : il se lit dans les comptes de votre expert-comptable. Le plus proche ici est le résultat estimé, avant impôt. Demandez « Quel est mon résultat estimé ? ».",
+      "Je ne calcule ni l'EBE, ni l'EBITDA, ni la capacité d'autofinancement : ils se lisent dans les comptes de votre expert-comptable. Le plus proche ici est le résultat estimé, avant impôt. Demandez « Quel est mon résultat estimé ? ».",
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
+  },
+  {
+    mots: /(?<= |^)delais? moyens? (?:\w+ ){0,2}(?:paiement|reglement)(?= |$)|(?<= |^)(?:paye|payer|regle|regler) (?:\w+ ){0,3}fournisseurs? en combien de (?:temps|jours)(?= |$)/,
+    titre: "Délai de paiement des fournisseurs",
+    texte:
+      "Je ne calcule pas votre délai moyen de paiement. Je sais donner les factures à payer et celles en retard : demandez « Quelles factures dois-je payer ? ».",
+  },
+  {
+    mots: /(?<= |^)coute(?:rait|ra)? (?:un |une )(?:\w+ ){1,3}(?:a |paye |payee )?\d{4} ?(?:€|euros?|net|brut)/,
+    titre: "Coût d'un salaire",
+    texte:
+      "Je ne calcule pas les cotisations ici : elles dépendent du salaire, du contrat et des réductions du moment. La page Simulations part du coût complet, et votre cabinet de paie peut vous le donner.",
+    lien: { href: "/finance/simulations", label: "Ouvrir Simulations" },
   },
   {
     mots: /(?<= |^)(?:taux d )?absenteisme(?= |$)/,
@@ -901,6 +923,36 @@ export function trouverSite(
       plusieurs: deux.map((x) => x.s.id),
     };
   }
+  // « Le CA sans le café » : les autres adresses, et non celle qu'on écarte.
+  const ecarte = entier
+    ? new RegExp(` (?:sans|hors|sauf|hormis|excepte)(?: compter)?(?: (?:le|la|l|au|a|chez))* ${entier.nom} `).exec(
+        ` ${texte} `,
+      )
+    : null;
+  if (ecarte && sites.length > 1)
+    return {
+      id: null,
+      tous: true,
+      texte: ` ${texte} `.replace(ecarte[0], " ").trim(),
+      plusieurs: sites.filter((s) => s.id !== entier!.s.id).map((s) => s.id),
+    };
+  // « La part du café dans le CA » : les ventes de chaque adresse, et non celles du café seul.
+  if (
+    entier &&
+    sites.length > 1 &&
+    /(?<= |^)(?:parts?|poids|pourcentages?|%) (?:\w+ ){0,3}/.test(texte) &&
+    /(?<= |^)(?:ca|chiffre|ventes?|total)(?= |$)/.test(texte)
+  )
+    return {
+      id: null,
+      tous: true,
+      texte:
+        ` ${texte} `
+          .replace(` ${entier.nom} `, " ")
+          .replace(/ (?:parts?|poids|pourcentages?|%) /, " ")
+          .replace(/ (?:dans|du|de|le|la|total)(?= )/g, "")
+          .trim() + " par restaurant",
+    };
   if (entier)
     return {
       id: entier.s.id,
@@ -962,9 +1014,16 @@ const BANALS = new Set(
 
 /** Une question de ventes qui précise un produit, un endroit ou un service ne reçoit pas le total à la place. */
 const VENTES_FILTRABLES = new Set<IntentionId>(["ca", "meilleures_ventes", "ventes_detail"]);
+/** « Combien de couverts à 30 € pour faire 9 000 € » écrit son ticket : il passe avant la simulation au ticket habituel. */
+const compteDe = (texte: string, today: string, periode?: PeriodeLue | null) => {
+  const c = calculDemande(texte, today, periode);
+  return c && (c.genre === "couverts_a" || !simulationDemandee(texte)) ? c : null;
+};
 async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  const compte = compteDe(d.texte, d.today, d.periode);
+  if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
-  if (simulation && (id !== "resultat" || simulation.genre === "ventes"))
+  if (simulation && (id !== "resultat" || simulation.genre === "ventes" || simulation.genre === "prix"))
     return [await projets.simulation(d, simulation)];
   if (VENTES_FILTRABLES.has(id)) {
     const produits = produitsVendus(d.texte),
@@ -1099,6 +1158,14 @@ const rangDemande = (texte: string): "haut" | "bas" | null =>
         )
       ? "haut"
       : null;
+/** « Et pour 220 000 ? » après « il me manque combien pour 250 000 » : le même calcul, un seul mot changé. */
+function suiteChiffree(ecrit: string, avant: Contexte, today: string): Relance | null {
+  const c = avant.precision
+    ? compteDe(avant.precision, today, avant.periode ? lirePeriode(avant.periode, today) : null)
+    : null;
+  const suite = c ? suiteDuCalcul(ecrit, c) : null;
+  return suite ? { genre: "autre", question: phraseDuCalcul(suite), sujets: [calculs.sujetDuCalcul(suite)] } : null;
+}
 /** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
 function suiteDe(ecrit: string, avant: Contexte): Relance | null {
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
@@ -1200,13 +1267,44 @@ export async function repondre(
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
   const rel = avant
-    ? (suiteDe(normaliser(site.texte || brut), avant) ?? relance(normaliser(site.texte || brut), avant.sujets))
+    ? (suiteChiffree(normaliser(site.texte || brut), avant, today) ??
+      suiteDe(normaliser(site.texte || brut), avant) ??
+      relance(normaliser(site.texte || brut), avant.sujets))
     : null;
   const rang =
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
       ? rangDemande(normaliser(site.texte || brut))
       : null;
-  let l = lireQuestion(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  let l = lireQuestion(relireRaccourci(normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut)));
+  // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
+  const ecart = relireEcart(l.texte, today);
+  if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
+  // « Combien je fais en moyenne les jours de semaine » : le CA, tant qu'aucun client n'est nommé.
+  if (
+    l.intentions[0] === "couverts" &&
+    /(?<= |^)(?:je|on|nous) (?:fais|fait|faisons)(?= |$)/.test(l.texte) &&
+    !/(?<= |^)(?:couverts?|clients?|personnes?|monde|ticket|panier|tickets|paniers)(?= |$)/.test(l.texte)
+  )
+    l = { ...l, intentions: ["ca"] };
+  // « À ce rythme je finis à combien ? » : la fin du mois en cours.
+  if (/(?<= |^)(?:a ce rythme|(?:ca|je|on) continue comme ca)(?= |$)/.test(l.texte) && !lirePeriode(l.texte, today))
+    l = { ...l, texte: "prevision du ca de ce mois ci", intentions: ["prevision_ca"], devine: false };
+  // « Top 3 des fournisseurs » : les achats, et non un produit vendu.
+  if (/(?<= |^)(?:top(?: \d+)?|classement) (?:de |des |de mes |mes )?fournisseurs(?= |$)/.test(l.texte))
+    l = {
+      ...l,
+      texte: l.texte.replace(
+        /(?<= |^)(?:top(?: \d+)?|classement) (?:de |des |de mes |mes )?fournisseurs(?= |$)/,
+        "achats",
+      ),
+      intentions: ["achats"],
+      devine: false,
+    };
+  // Une suite reprend la période de la réponse d'avant : « et la marge ? » après six mois de masse salariale.
+  const periodeDuCalcul =
+    lirePeriode(l.texte, today) ?? (rel && avant?.periode ? lirePeriode(avant.periode, today) : null);
+  const compte = compteDe(l.texte, today, periodeDuCalcul);
+  if (compte) l = { ...l, intentions: [calculs.sujetDuCalcul(compte)], devine: false };
   // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
   if (
     personnes?.cites.length &&
@@ -1519,7 +1617,7 @@ export async function repondre(
     );
   }
   // Lue aussi telle qu'elle est écrite : « exporter les ventes » a pu être corrigé en « emporter ».
-  const limite = LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
+  const limite = compte ? undefined : LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
   if (limite) {
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
     return refuser(bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien }), []);
@@ -1580,7 +1678,9 @@ export async function repondre(
     return refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), [], l.intentions);
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
-  const comparee = separerComparaison(completerDates(l.texte));
+  const comparee = compte
+    ? { principal: sansMotsDuCalcul(l.texte, compte), contre: null }
+    : separerComparaison(completerDates(l.texte));
   const { principal } = comparee;
   let { contre } = comparee;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
@@ -1855,10 +1955,11 @@ export async function repondre(
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.
     // « Planning de Yanis », puis « et la semaine prochaine ? » : la personne aussi.
-    precision:
-      precise(l.texte) ||
-      (gardes.includes("prix_produit") && !garde) ||
-      (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
+    precision: compte
+      ? phraseDuCalcul(compte)
+      : precise(l.texte) ||
+          (gardes.includes("prix_produit") && !garde) ||
+          (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
         ? l.texte
         : garde,
     question: redite ?? (reprend && !l.intentions.length ? (avant!.question ?? null) : l.texte),
