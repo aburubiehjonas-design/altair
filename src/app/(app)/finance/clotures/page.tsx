@@ -1,5 +1,6 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import { pluriel } from "@/lib/format/pluriel";
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -209,22 +210,31 @@ export default async function PeriodClosesPage({
               </thead>
               <tbody>
                 {o.open.map((m) => (
-                  <tr key={`${m.establishmentId}:${m.month}`} data-open-month={m.month}>
-                    <td>{monthLabel(m.month)}</td>
-                    <td>{name(m.establishmentId)}</td>
-                    {canEdit && (
-                      <td>
-                        <ActionForm
-                          action={closePeriodAction}
-                          hidden={{ establishmentId: m.establishmentId, month: m.month }}
-                          submit="Clôturer"
-                          pending="…"
-                          buttonClass={buttonClass("secondary", "sm")}
-                          confirm={`Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
-                        />
-                      </td>
+                  <Fragment key={`${m.establishmentId}:${m.month}`}>
+                    <tr data-open-month={m.month}>
+                      <td>{monthLabel(m.month)}</td>
+                      <td>{name(m.establishmentId)}</td>
+                      {canEdit && (
+                        <td>
+                          <ActionForm
+                            action={closePeriodAction}
+                            hidden={{ establishmentId: m.establishmentId, month: m.month }}
+                            submit="Clôturer"
+                            pending="…"
+                            buttonClass={buttonClass("secondary", "sm")}
+                            confirm={`${m.salesGap ? `Ventes à vérifier. ${m.salesGap} Après la clôture, leur import sera refusé. ` : ""}Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
+                          />
+                        </td>
+                      )}
+                    </tr>
+                    {m.salesGap && (
+                      <tr data-sales-gap>
+                        <td colSpan={canEdit ? 3 : 2} className="text-xs text-warning">
+                          Ventes à vérifier avant de clôturer {monthLabel(m.month)}. {m.salesGap}
+                        </td>
+                      </tr>
                     )}
-                  </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </PhoneTable>

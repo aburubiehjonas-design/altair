@@ -240,6 +240,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Seuil de rentabilité (C19-132) : mois en cours arrêté à hier ; ventes en retard dites, et « seuil non atteint » n'est plus en rouge. Charges fixes porte le même avertissement que Résultat (C19-133).
 - Fermetures notées (C19-134) : `enteredClosures` (Réservations et HACCP) partout où un jour fermé compte, y compris l'objectif du mois et les commandes du jour.
 - Bilan d'un mois en cours (C19-135) : un an avant aux mêmes jours de semaine, comme `yearCompareMode`.
+- Clôture d'un mois (C19-137) : les ventes en retard ou les trous du mois sont dits avant de clôturer, car leur import est refusé ensuite. Rien n'est bloqué.
 - Trou au milieu des ventes (C19-128) : au moins 3 jours d'ouverture habituels de suite sans vente, avec des ventes avant et après. Dit comme une information (fermeture possible), aucun chiffre corrigé. Rien n'est dit quand tout le chiffre d'affaires vient du comptable.
 - Écart de stock (C19-127) : les jours d'ouverture sans vente entre les deux inventaires sont dits et rendent l'écart « fiabilité faible ». Au-delà d'un cinquième des jours, l'écart reste affiché mais ne déclenche plus d'alerte et n'est plus comparé.
 

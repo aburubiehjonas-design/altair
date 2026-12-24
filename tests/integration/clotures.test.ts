@@ -22,6 +22,7 @@ import {
   reopenPeriod,
 } from "@/lib/services/finance/period-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { importSalesFile } from "@/lib/services/finance/sales";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // FIN-004 : clôture mensuelle, instantané, écritures refusées dans un mois clos, réouverture motivée, écart chiffré.
@@ -224,6 +225,31 @@ describe("Clôture mensuelle des périodes (FIN-004)", () => {
     const later = await periodCloseOverview(A.ctx, [est], "2027-12-02");
     expect(later.closed.some((c) => c.month === "2026-09")).toBe(false);
     expect(later.older).toContainEqual({ establishmentId: est, month: "2026-09" });
+  });
+});
+
+describe("Ventes pas toutes reçues avant la clôture (C19-137)", () => {
+  it("le mois dont la fin manque est signalé, pas les mois complets ni sans caisse", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Fin manquante SAS" });
+    const id = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fin manquante" })).id;
+    const days: string[] = [];
+    for (let d = "2026-08-01"; d <= "2026-11-20"; d = addDays(d, 1))
+      if (d < "2026-08-10" || d > "2026-08-14") days.push(d);
+    await importSalesFile(A.ctx, {
+      establishmentId: id,
+      fileName: "ventes.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        ...days.map((d, i) => `${d};R${i};Cuisine;110,00;10;5`),
+      ].join("\n"),
+      today: TODAY,
+    });
+    const o = await periodCloseOverview(A.ctx, [id], TODAY);
+    const gap = (m: string) => o.open.find((x) => x.month === m)!.salesGap;
+    expect(gap("2026-11")).toContain("Dernière vente reçue le 20/11/2026, 10 jours");
+    expect(gap("2026-10")).toBeNull();
+    expect(gap("2026-08")).toBe("Aucune vente du 10/08/2026 au 14/08/2026, 5 jours d'ouverture.");
+    expect(gap("2026-07")).toBeNull();
   });
 });
 
