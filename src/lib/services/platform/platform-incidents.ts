@@ -13,6 +13,7 @@ import {
   mustAlert,
   planIncidents,
   tasksCheck,
+  dailyChecks,
   waitsSecondPass,
   type Seen,
 } from "@/lib/platform/incidents";
@@ -24,12 +25,20 @@ const I = schema.platformIncidents;
 
 /** Relevé d'une passe. `checks` : contrôles déjà lus (tests). */
 export async function recordIncidents(
-  failed: readonly { name: string; error: string }[],
+  failed: readonly { name: string; error: string; quotidienne?: boolean }[],
   now: Date = new Date(),
   checks?: readonly Seen[],
   dbx: DB = defaultDb,
+  dailyDone: readonly string[] = [],
 ): Promise<{ started: number; ended: number; notified: number }> {
-  const seen = [...(checks ?? (await collectChecks(now, process.env, dbx))), tasksCheck(failed)];
+  const seen = [
+    ...(checks ?? (await collectChecks(now, process.env, dbx))),
+    tasksCheck(failed.filter((f) => !f.quotidienne)),
+    ...dailyChecks(
+      failed.filter((f) => f.quotidienne),
+      dailyDone,
+    ),
+  ];
   return withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const open = await tx.select().from(I).where(isNull(I.endedAt));

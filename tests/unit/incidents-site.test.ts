@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { incidentDuration, mustAlert, planIncidents, safeTaskError, tasksCheck } from "@/lib/platform/incidents";
+import {
+  dailyChecks,
+  incidentDuration,
+  mustAlert,
+  planIncidents,
+  safeTaskError,
+  tasksCheck,
+} from "@/lib/platform/incidents";
 
 // Audit 360° chantier 14 (C14-025).
 const c = (code: string, status: string, detail = "Détail fictif") => ({ code, label: code, status, detail });
@@ -36,6 +43,16 @@ describe("incidents du site : relevé", () => {
     expect(tasksCheck([{ name: "rappels", error: "délai dépassé" }]).detail).toBe("En échec : rappels (délai dépassé)");
     expect(safeTaskError('Failed query: select 1 params: "x"')).toBe("détail dans le journal du serveur");
     expect(safeTaskError("refus de personne@exemple.test")).toBe("détail dans le journal du serveur");
+  });
+  it("une tâche du jour a son propre incident, fermé seulement quand elle a vraiment retourné (C12-028)", () => {
+    const [ko] = dailyChecks([{ name: "durées de conservation", error: "effacement impossible : sessions" }], []);
+    expect(ko).toMatchObject({ code: "quotidien:durées de conservation", status: "attention" });
+    expect(mustAlert(ko!)).toBe(true);
+    const ouvert = [o("quotidien:durées de conservation", "attention")];
+    expect(planIncidents(dailyChecks([], []), ouvert).end).toEqual([]);
+    expect(planIncidents(dailyChecks([], ["durées de conservation"]), ouvert).end).toEqual([
+      "id-quotidien:durées de conservation",
+    ]);
   });
   it("durée lisible", () => {
     const at = (min: number) => new Date(Date.UTC(2026, 11, 23) + min * 60_000);

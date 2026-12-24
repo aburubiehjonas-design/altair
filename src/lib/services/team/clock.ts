@@ -3,6 +3,7 @@
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
+import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
@@ -1673,43 +1674,47 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
     );
   let establishments = 0,
     applied = 0;
+  const suite = chacun("report des pointages");
   for (const r of rows) {
-    // La journée est marquée faite d'abord : une erreur ne relance pas le report toutes les 15 minutes.
-    const [claimed] = await dbx
-      .update(schema.clockQrSettings)
-      .set({ autoAppliedDay: day })
-      .where(
-        and(
-          eq(schema.clockQrSettings.establishmentId, r.establishmentId),
-          or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`),
-        ),
-      )
-      .returning({ id: schema.clockQrSettings.establishmentId });
-    if (!claimed) continue;
-    const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
-    if (
-      !actor ||
-      !hasPermission(actor, "clock.manage") ||
-      !hasPermission(actor, "team.manage") ||
-      (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))
-    ) {
-      await writeAudit(dbx, {
-        organizationId: r.organizationId,
-        userId: null,
-        action: "clock.auto_apply_skipped",
-        entityType: "establishment",
-        entityId: r.establishmentId,
-        after: { day, reason: "droits de la personne qui a activé le report" },
-      });
-      continue;
-    }
     try {
+      // La journée est marquée faite d'abord : une erreur ne relance pas le report toutes les 15 minutes.
+      const [claimed] = await dbx
+        .update(schema.clockQrSettings)
+        .set({ autoAppliedDay: day })
+        .where(
+          and(
+            eq(schema.clockQrSettings.establishmentId, r.establishmentId),
+            or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`),
+          ),
+        )
+        .returning({ id: schema.clockQrSettings.establishmentId });
+      if (!claimed) continue;
+      const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
+      if (
+        !actor ||
+        !hasPermission(actor, "clock.manage") ||
+        !hasPermission(actor, "team.manage") ||
+        (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))
+      ) {
+        await writeAudit(dbx, {
+          organizationId: r.organizationId,
+          userId: null,
+          action: "clock.auto_apply_skipped",
+          entityType: "establishment",
+          entityId: r.establishmentId,
+          after: { day, reason: "droits de la personne qui a activé le report" },
+        });
+        continue;
+      }
       const res = await applyToPlanning(actor, r.establishmentId, day, now, dbx);
       establishments++;
       applied += res.applied;
     } catch (e) {
-      console.error("[pointeuse:report-auto]", e);
+      // Refus normal (planning verrouillé…) : la personne le voit dans l'émargement. Une vraie erreur est signalée (C12-028).
+      if (e instanceof DomainError) console.warn("[pointeuse:report-auto]", r.establishmentId, e.message);
+      else suite.rater(`établissement ${r.establishmentId}`, e);
     }
   }
+  suite.conclure();
   return { establishments, applied };
 }
