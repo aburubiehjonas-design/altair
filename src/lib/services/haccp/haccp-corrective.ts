@@ -75,7 +75,7 @@ export async function openCorrectiveActionTx(tx: Tx | DB, o: OpenInput): Promise
 }
 
 /**
- * K-808 (chantier HACCP 23/12) : un contrôle saisi non conforme (huile, température produit, refroidissement) garde
+ * K-808 (chantier HACCP 23/12) : un contrôle saisi non conforme (huile, température produit, refroidissement, liste de contrôle) garde
  * l'action immédiate sur sa ligne ET ouvre une action corrective suivie, comme un relevé hors plage : les responsables
  * HACCP sont prévenus et la clôturent après vérification. Idempotent (une action par contrôle).
  */
@@ -84,7 +84,7 @@ export async function openRecordedNcTx(
   ctx: AccessContext,
   o: {
     establishmentId: string;
-    source: Extract<CorrectiveSource, "huile" | "temperature_produit" | "refroidissement">;
+    source: Extract<CorrectiveSource, "huile" | "temperature_produit" | "refroidissement" | "liste_controle">;
     sourceId: string;
     title: string;
     action: string | null;
