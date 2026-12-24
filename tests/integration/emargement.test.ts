@@ -7,6 +7,9 @@ import {
   addManualEvent,
   applyToPlanning,
   approveDay,
+  dayBoard,
+  pendingPunchDays,
+  weekBoard,
   cancelEvent,
   ClockError,
   clockEventSignature,
@@ -380,6 +383,25 @@ describe("Émargement", () => {
         hors(ana, "in", "18:00", JOUR, autre),
       ]);
     await expect(approveDay(B.ctx, est, JOUR)).rejects.toThrow();
+    // AP-109 : les journées à regarder, de la plus ancienne à la plus récente, sans celles d'un mois clos.
+    await expect(pendingPunchDays(B.ctx, est)).rejects.toThrow();
+    await expect(pendingPunchDays(as("viewer"), est)).rejects.toThrow(PermissionDeniedError);
+    expect(await pendingPunchDays(A.ctx, est)).toEqual([
+      { day: JOUR, count: 3 },
+      { day: "2026-11-28", count: 1 },
+    ]);
+    // AP-110 : la semaine montre l'attente au lieu d'une journée vide.
+    const semaine = await weekBoard(A.ctx, est, "2026-11-23", db, new Date("2026-11-30T12:00:00Z"));
+    expect(semaine.rows.find((r) => r.employee.id === bob)!.cells[4]).toMatchObject({
+      day: JOUR,
+      worked: 0,
+      pending: 1,
+    });
+    // AP-111 : parti depuis, sans shift ce jour-là, il reste dans la liste pour corriger son pointage.
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, bob));
+    expect((await dayBoard(A.ctx, est, JOUR)).employees.map((e) => e.id)).toContain(bob);
+    expect((await dayBoard(A.ctx, est, "2026-11-28")).employees.map((e) => e.id)).not.toContain(bob);
+    await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, bob));
     await expect(approveDay(as("viewer"), est, JOUR)).rejects.toThrow(PermissionDeniedError);
     // Deux touchers en même temps : un seul compte.
     const r = await Promise.allSettled([approveDay(A.ctx, est, JOUR), approveDay(A.ctx, est, JOUR)]);
