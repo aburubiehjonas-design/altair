@@ -35,6 +35,7 @@ export function WeekTable({ v }: { v: PlanningView }) {
                 <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-muted">
                   <Link
                     href={`${base}&semaine=${monday}&vue=jour&jour=${d}`}
+                    aria-current={d === today ? "date" : undefined}
                     title={`Voir le ${DAY_LABELS[i]!.toLowerCase()} ${shortDate(d)} · ${fmtHours(dayMinutes(d))} planifiées`}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full px-3 py-0.5",

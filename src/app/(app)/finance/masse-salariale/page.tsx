@@ -234,6 +234,7 @@ export default async function PayrollSettingsPage({
               <Link
                 key={x.key}
                 href={`/finance/masse-salariale?e=${est.id}&p=${x.key}`}
+                aria-current={x.from === period.from && x.to === period.to ? "true" : undefined}
                 className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${x.from === period.from && x.to === period.to ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
               >
                 {x.label}
