@@ -18,7 +18,7 @@
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -1405,7 +1405,7 @@ const PHOTO_MAX_BYTES = 5 * 1024 * 1024,
 /**
  * Photos de l'établissement (et photos communes à l'organisation), sans les photos de produits du catalogue d'achats :
  * d'abord celles jamais publiées sur Google pour cet établissement (les plus anciennes déposées d'abord), puis celles dont la
- * dernière actualité est la plus ancienne. Jamais deux fois la même photo avant que toutes aient servi.
+ * dernière actualité est la plus ancienne. Une actualité écartée ou expirée n'a rien publié : sa photo reste libre. Jamais deux fois la même photo avant que toutes aient servi.
  */
 async function photoQueue(
   organizationId: string,
@@ -1413,7 +1413,7 @@ async function photoQueue(
   dbx: DB,
   o: { unusedOnly: boolean; limit: number },
 ) {
-  const lastUse = sql<Date | null>`(SELECT max(gp.scheduled_for) FROM google_posts gp WHERE gp.photo_media_id = ${M.id} AND gp.establishment_id = ${establishmentId} AND gp.status <> 'annule')`;
+  const lastUse = sql<Date | null>`(SELECT max(gp.scheduled_for) FROM google_posts gp WHERE gp.photo_media_id = ${M.id} AND gp.establishment_id = ${establishmentId} AND gp.status NOT IN ('annule', 'expire'))`;
   return dbx
     .select({ id: M.id, title: M.title, tags: M.tags, createdAt: M.createdAt })
     .from(M)
@@ -1457,7 +1457,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
             eq(P.organizationId, ctx.organizationId),
             eq(P.establishmentId, establishmentId),
             inArray(P.photoMediaId, ids),
-            ne(P.status, "annule"),
+            notInArray(P.status, ["annule", "expire"]),
           ),
         )
         .groupBy(P.photoMediaId)
@@ -1817,8 +1817,10 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
             const queue =
               facts.source === "photo"
                 ? [{ id: facts.mediaId }]
-                : await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 5 });
+                : await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 });
             for (const ph of queue) {
+              // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
+              if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;
               const got = await photoImage(st.organizationId, ph.id, dbx);
               if (got) {
                 image = got.data;
@@ -2052,10 +2054,18 @@ export async function publishDueGooglePosts(
       }
       const st = await settingsRow(organizationId, establishmentId, dbx);
       for (const p of list) {
-        const r =
-          p.status === "publishing"
-            ? await reconcile(p, token, loc, now, dbx, f)
-            : await publishOne(p, st, token, loc, appUrl, now, dbx, f);
+        let r: Awaited<ReturnType<typeof publishOne>> | "reconciled";
+        try {
+          r =
+            p.status === "publishing"
+              ? await reconcile(p, token, loc, now, dbx, f)
+              : await publishOne(p, st, token, loc, appUrl, now, dbx, f);
+        } catch (e) {
+          // Une actualité en erreur ne retient jamais celles des autres établissements ; déjà partie, `reconcile` la retrouvera.
+          console.error("[actualités Google] publication", p.id, safeError(e));
+          res.failed++;
+          continue;
+        }
         if (r === "stop") {
           res.paused++;
           break;
@@ -2304,22 +2314,14 @@ async function publishOne(
     return "blocked";
   }
   const imageUrl = appUrl && claimed.image ? `${appUrl}/api/google-posts/image/${claimed.publicToken}` : null;
+  let sent: Awaited<ReturnType<typeof createLocalPost>>;
   try {
-    const r = await createLocalPost(
+    sent = await createLocalPost(
       token,
       loc,
       inputOf(claimed, imageUrl, claimed.generator === "modele" ? "fr" : (st?.language ?? "fr")),
       f,
     );
-    await finish("publie", {
-      googleName: r.name,
-      googleState: r.state,
-      searchUrl: r.searchUrl,
-      publishedAt: now,
-      lastError: null,
-      nextAttemptAt: null,
-    });
-    return "published";
   } catch (e) {
     if (e instanceof GoogleError && e.code === "no_access" && e.detail === "quota") {
       // Accès API non accordé (quota 0) : en attente, sans consommer d'essai (borné par MAX_LATE_HOURS, voir expireGoogleDrafts).
@@ -2361,6 +2363,17 @@ async function publishOne(
       );
     return "failed";
   }
+  // Hors du `try` : en ligne chez Google, une panne d'enregistrement ici ne doit jamais programmer un second envoi.
+  // L'actualité reste « en cours » et `reconcile` la retrouve.
+  await finish("publie", {
+    googleName: sent.name,
+    googleState: sent.state,
+    searchUrl: sent.searchUrl,
+    publishedAt: now,
+    lastError: null,
+    nextAttemptAt: null,
+  });
+  return "published";
 }
 
 /** Passe complète du planificateur : brouillons expirés, préparation, publication. */

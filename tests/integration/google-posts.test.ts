@@ -929,7 +929,7 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     E = await makeTenant("Lot 8", "owner", ["marketing"]);
     const co = await createCompany(E.ctx, { legalName: "E SAS" });
     est = (await createEstablishment(E.ctx, { companyId: co.id, name: "La Table" })).id;
-    await connectGoogle(E.ctx.organizationId, E.userId, [[est, "locations/88"]]);
+    await connectGoogle(E.ctx.organizationId, E.userId, [[est, "accounts/1/locations/88"]]);
   });
   const close = (day: string, more = {}) =>
     db.insert(X).values({
@@ -1009,5 +1009,37 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     expect((await postOf(p!.id)).facts).toBeNull();
     await expireGoogleDrafts(new Date("2027-03-14T10:00:00Z"));
     expect((await postOf(p!.id)).status).not.toBe("expire");
+  });
+
+  it("en ligne chez Google mais non enregistrée : jamais renvoyée, retrouvée ensuite ; les autres partent quand même", async () => {
+    await db
+      .update(schema.googlePostSettings)
+      .set({ enabled: false })
+      .where(eq(schema.googlePostSettings.establishmentId, est));
+    await db.delete(G).where(eq(G.establishmentId, est));
+    const real = Date.now();
+    const a = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:00", "Première actualité de la semaine."), NOW);
+    const b = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:05", "Deuxième actualité de la semaine."), NOW);
+    let sent = 0;
+    // PostgreSQL refuse le caractère nul : l'enregistrement échoue après l'envoi réussi.
+    const broken: GoogleFetcher = async (url, init) => {
+      const r = await fake(url, init);
+      if (init.method !== "POST" || ++sent > 1) return r;
+      const body = JSON.parse(await r.text()) as object;
+      return res(200, { ...body, searchUrl: "https://g.test/\u0000" });
+    };
+    const out = await publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken);
+    expect(out).toMatchObject({ published: 1, failed: 1 });
+    expect((await postOf(a)).status).toBe("publishing");
+    expect((await postOf(b)).status).toBe("publie");
+    await db
+      .update(G)
+      .set({ updatedAt: new Date(real - 3_600_000) })
+      .where(eq(G.id, a));
+    const again = await publishDueGooglePosts(new Date("2027-03-01T09:50:00Z"), null, db, fake);
+    expect(again).toMatchObject({ reconciled: 1 });
+    expect(await postOf(a)).toMatchObject({ status: "publie", lastError: null });
+    const online = (store.get("accounts/1/locations/88") ?? []).map((x) => x.summary);
+    expect(online.filter((x) => x === "Première actualité de la semaine.")).toHaveLength(1);
   });
 });

@@ -162,6 +162,43 @@ describe("photos des actualités Google", () => {
     }
   });
 
+  it("actualité expirée sans être publiée : sa photo redevient libre ; photos trop petites en tête : passées", async () => {
+    const kept = (await byDay()).filter((x) => x.photoMediaId === ids.img1);
+    const before = await googlePhotoLibrary(A.ctx, est);
+    await db.update(G).set({ status: "expire" }).where(eq(G.photoMediaId, ids.img1!));
+    const [mini] = await db.select().from(M).where(eq(M.id, ids.mini!));
+    const small = await db
+      .insert(M)
+      .values(
+        Array.from({ length: 6 }, (_, i) => ({
+          organizationId: A.org.id,
+          establishmentId: est,
+          title: `Petite ${i}`,
+          source: "upload" as const,
+          mime: mini!.mime,
+          data: mini!.data,
+          size: mini!.size,
+          sha256: `petite-${i}`,
+          createdAt: new Date(Date.UTC(2020, 0, 1, 0, i)),
+        })),
+      )
+      .returning({ id: M.id });
+    try {
+      const lib = await googlePhotoLibrary(A.ctx, est);
+      expect(lib.photos.find((x) => x.id === ids.img1)).toMatchObject({ posts: 0, lastPostAt: null });
+      expect(lib.unused).toBe(before.unused + 1 + small.length);
+      expect(await generateGooglePostDrafts(runOn("2026-12-06"))).toBe(1);
+      const made = (await byDay()).at(-1)!;
+      expect(made.photoMediaId).toBe(ids.img1);
+      expect(made.image).not.toBeNull();
+      await db.delete(G).where(eq(G.id, made.id));
+    } finally {
+      for (const { id } of small) await db.delete(M).where(eq(M.id, id));
+      for (const k of kept) await db.update(G).set({ status: k.status }).where(eq(G.id, k.id));
+      await db.update(schema.googlePostSettings).set({ lastGeneratedAt: null });
+    }
+  });
+
   it("réglage « Mes photos » coupé : aucune photo jointe", async () => {
     await saveGooglePostSettings(A.ctx, est, { ...SETTINGS, srcPhotos: false }, T);
     expect(await generateGooglePostDrafts(runOn("2026-12-06"))).toBe(1);
