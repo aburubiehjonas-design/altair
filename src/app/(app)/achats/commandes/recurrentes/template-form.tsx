@@ -31,7 +31,7 @@ export function TemplateForm({
     lines: { itemId: string; amount: string }[];
   };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveTemplateAction), IDLE);
+  const [s, a, p] = useActionState(sansCoupure(saveTemplateAction, { uneFois: true }), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({
     establishmentId: initial.establishmentId,

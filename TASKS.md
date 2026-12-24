@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360° Achats, tours 2 et 3 (v0.945) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
+- [x] Audit 360° HACCP, C01-058 (v0.942) : fausse alerte « relevés incomplets » corrigée, écarts ouverts à tort clos avec l'explication.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
@@ -33,6 +34,7 @@
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
+- [x] Audit 360°, chantier 21 Google, lot 3 (v0.939) : cinq retours de la relecture indépendante (photos de la fiche, photos des avis).
 - [x] Audit 360°, chantier 21 Google, lot 2 (v0.916, migration 0307) : photos de la fiche, réponse en ligne modifiable, photos des avis.
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.

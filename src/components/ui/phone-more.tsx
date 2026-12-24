@@ -15,8 +15,8 @@ export function PhoneMore({
   children,
 }: {
   count: number;
-  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité) ; 5 pour des cartes (affiches). Doit exister dans globals.css. */
-  step?: 5 | 10 | 20;
+  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité) ; 5 pour des cartes, 3 pour des cartes hautes (affiches). Doit exister dans globals.css. */
+  step?: 3 | 5 | 10 | 20;
   /** Replie aussi la liste sur tablette, jusqu'à 1200 px (registres HACCP de plusieurs centaines de lignes). */
   tablet?: boolean;
   children: React.ReactNode;
@@ -34,7 +34,7 @@ export function PhoneMore({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation ${tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
+          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation print:hidden ${tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
         >
           Afficher {rest > 1 ? `les ${rest} suivantes` : "la suivante"}
         </button>

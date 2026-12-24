@@ -66,6 +66,57 @@ async function vendre(est: string, from: string, jours: number, ht: string) {
     })),
   );
 }
+/** Une journée de septembre détaillée comme une vraie caisse : produit, famille, service, table. */
+async function vendreDetail() {
+  const [batch] = await db
+    .insert(schema.salesImportBatches)
+    .values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: bistrot,
+      source: "csv",
+      fileName: "detail.csv",
+      fileSha256: "detail",
+      rowCount: 5,
+      totalHt: "0",
+      totalTtc: "0",
+      periodFrom: "2026-09-15",
+      periodTo: "2026-09-15",
+      status: "completed",
+      importedBy: A.ctx.userId,
+    })
+    .returning({ id: schema.salesImportBatches.id });
+  const lignes = [
+    ["Côtes du Rhône", "Vins", "4", "80.00", "soir", "Terrasse 2"],
+    ["Verre de vin blanc", "Vins", "2", "10.00", "midi", "Salle 1"],
+    ["Salade vinaigrette", "Entrées", "3", "30.00", "midi", "Salle 1"],
+    ["Côte de bœuf", "Plats", "1", "60.00", "soir", "Terrasse 2"],
+    ["Tarte au citron", "Desserts", "5", "20.00", "soir", "Salle 1"],
+  ] as const;
+  await db.insert(schema.salesEntries).values(
+    lignes.map(([product, category, quantity, ht, service, tableLabel], i) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: bistrot,
+      batchId: batch!.id,
+      businessDate: "2026-09-15",
+      ticketRef: `D${i}`,
+      formatVersion: 2,
+      product,
+      category,
+      quantity,
+      service,
+      tableLabel,
+      channel: product === "Tarte au citron" ? "emporter" : "sur_place",
+      paymentMethod:
+        product === "Côte de bœuf" ? "Mixte" : i === 0 || product === "Salade vinaigrette" ? "CB" : "Espèces",
+      amountHt: ht,
+      vatRate: "0.1000",
+      vatAmount: "0.00",
+      amountTtc: ht,
+      covers: 1,
+      rowHash: `detail-${i}`,
+    })),
+  );
+}
 const plat = (s: string) => s.replace(/[\u202f\u00a0]/g, " ");
 const seul = (permissions: Permission[]): AccessContext => ({
   ...A.ctx,
@@ -85,6 +136,7 @@ beforeAll(async () => {
   comptoir = (await createEstablishment(A.ctx, { companyId, name: "Comptoir Vert" })).id;
   await vendre(bistrot, "2026-11-01", 52, "1000.00"); // jusqu'au 22/12
   await vendre(comptoir, "2026-11-01", 52, "500.00");
+  await vendreDetail();
   const fournisseur = (await createSupplier(A.ctx, { name: "Maraîcher Fictif" })).id;
   await createInvoice(A.ctx, {
     establishmentId: bistrot,
@@ -185,6 +237,94 @@ describe("exactitude", () => {
     expect(r.sujet).toBe("action");
     expect(r.liens).toEqual([page]);
     expect(await db.select({ n: sql<number>`count(*)::int` }).from(schema.purchaseInvoices)).toEqual(avant);
+  });
+});
+
+describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est demandé", () => {
+  const LE = "le 15 septembre 2026";
+  const ca = async (q: string) => (await poser(q)).blocs[0]!;
+
+  it("un produit, une famille, un endroit ou un service : seules leurs ventes sont comptées", async () => {
+    for (const [q, ht] of [
+      [`combien de vin ai-je vendu ${LE}`, "90.00"],
+      [`CA des desserts ${LE}`, "20.00"],
+      [`CA de la terrasse ${LE}`, "140.00"],
+      [`CA du soir ${LE}`, "160.00"],
+      [`on a fait combien ${LE} au midi`, "40.00"],
+    ] as const) {
+      const b = await ca(q);
+      expect(b.chiffres?.[0]?.figure.value, q).toBe(ht);
+      expect(b.certitude, q).toBe(q.includes("terrasse") ? "partielle" : "sure");
+    }
+    expect((await ca(`combien de vin ai-je vendu ${LE}`)).texte).toMatch(/^6 vendus/);
+    // Trouvé par le nom du produit seulement : un autre nom échapperait au compte, la réponse le dit.
+    const cote = await ca(`combien de côtes de bœuf vendues ${LE}`);
+    expect(cote).toMatchObject({ certitude: "partielle" });
+    expect(cote.chiffres![0]!.figure.value).toBe("60.00");
+    const deux = (await poser(`on a vendu plus de vin ou de desserts ${LE}`)).blocs;
+    expect(deux.map((b) => b.chiffres?.[0]?.figure.value)).toEqual(["90.00", "20.00"]);
+  });
+
+  it("ce qui n'est pas dans les ventes est dit, sans chiffre présenté comme la réponse", async () => {
+    const b = await ca("CA des sushis en novembre");
+    expect(b).toMatchObject({ certitude: "absente", chiffres: [] });
+    expect(plat(b.points!.join(" "))).toContain("Toutes ventes confondues : 45 000,00 €");
+    // Les couverts ne se séparent pas par endroit : le total est donné comme un total.
+    const c = await ca("couverts en terrasse en novembre");
+    expect(c.certitude).toBe("partielle");
+    expect(c.texte).toContain("je ne sais pas isoler « terrasse »");
+  });
+
+  it("un moyen de paiement ou un canal nommé reçoit son montant, jamais celui du plus utilisé", async () => {
+    const carte = await ca(`CA en carte bancaire ${LE}`);
+    expect(plat(carte.texte)).toContain("110,00 € TTC en carte bancaire");
+    expect(carte.certitude).toBe("partielle");
+    expect(plat(carte.aSavoir!.join(" "))).toContain("60,00 € sont notés « Mixte »");
+    expect(await ca(`combien en chèque ${LE}`)).toMatchObject({ certitude: "absente" });
+    expect(plat((await ca(`ventes à emporter ${LE}`)).texte)).toMatch(/^À emporter : 20,00 € HT/);
+    expect(await ca(`livraisons deliveroo ${LE}`)).toMatchObject({ certitude: "absente" });
+  });
+
+  it("une condition inconnue est écrite dans la réponse", async () => {
+    for (const [q, mot] of [
+      ["CA des clients japonais en novembre", "japonais"],
+      ["CA de novembre avec la pluie", "pluie"],
+    ] as const) {
+      const b = await ca(q);
+      expect(b.certitude, q).toBe("partielle");
+      expect(b.texte, q).toContain(`« ${mot} »`);
+    }
+    expect((await ca("combien d'heures supplémentaires a fait Alex")).texte).toMatch(/^Je ne compte pas les heures/);
+    expect((await ca("température du frigo")).aSavoir!.join(" ")).toContain("je ne lis pas les températures");
+  });
+
+  it("le salaire d'une personne n'est ni donné, ni remplacé par un autre chiffre", async () => {
+    for (const q of [
+      "combien gagne mon serveur",
+      "combien gagne Alex Démo",
+      "salaire de Maël Essai",
+      "Karim gagne combien",
+    ]) {
+      const b = await ca(q);
+      expect(b.titre, q).toBe("Salaire d'une personne");
+      expect(JSON.stringify(b), q).not.toMatch(/\d €/);
+    }
+    expect((await ca("combien gagne le restaurant en novembre")).sujet).toBe("resultat");
+    expect((await ca("salaires de décembre")).sujet).toBe("personnel");
+  });
+
+  it("une date impossible est signalée, sans chiffre", async () => {
+    for (const q of ["CA du 31 février", "CA du 31/04", "ventes du 10 au 5 décembre", "CA du 31 au 30 novembre"]) {
+      const b = await ca(q);
+      expect(b.titre, q).toBe("Date à vérifier");
+      expect(b.chiffres, q).toBeUndefined();
+    }
+  });
+
+  it("impôts, dette d'un fournisseur et droits à congés ont leur propre réponse", async () => {
+    expect((await ca("combien vais-je payer d'impôts")).titre).toBe("Impôt sur les bénéfices estimé");
+    expect((await ca("combien me doit mon fournisseur")).sujet).toBe("avoirs");
+    expect((await ca("combien de jours de congés payés par mois")).texte).toContain("2,5 jours ouvrables");
   });
 });
 

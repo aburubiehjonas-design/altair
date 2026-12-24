@@ -13,6 +13,16 @@ import {
 } from "@/lib/services/administratif/administratif-documents";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
+import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
+import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
+import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import { controlByCode } from "@/lib/administratif/catalogue";
+import { collectStream, zipStream } from "@/lib/files/zip";
+import { createEmployee } from "@/lib/services/team/team";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { pdfText } from "@/lib/business-docs/date-detect";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { unzipSync, strFromU8 } from "fflate";
 import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -174,5 +184,140 @@ describe("lecture avant dépôt et recherche", () => {
     const { id } = await deposit("autre", "courrier-mairie-2026", { title: "Courrier reçu" });
     const items = (await globalSearch(A.ctx, "courrier-mairie", T)).groups.find((g) => g.key === "documents")!.items;
     expect(items.map((x) => x.href)).toEqual([`/administratif/documents?e=${est}&doc=${id}`]);
+  });
+});
+
+describe("papiers de tous les restaurants", () => {
+  it("le plus urgent d'abord, seulement les établissements visibles, droits vérifiés", async () => {
+    const second = await place(A, "Annexe Rappels");
+    await depositPiece(A.ctx, { establishmentId: second, piece: "elec", expiresOn: "2026-01-01" }, pdf("elec-vieux"));
+    const rows = await groupPapers(A.ctx, { now: NOW });
+    expect(rows[0]).toMatchObject({ id: second, expired: 1, first: { detail: "Expiré le 01/01/2026" } });
+    expect(rows.map((r) => r.id)).not.toContain(estB);
+    expect((await groupPapers({ ...A.ctx, establishmentIds: [est] }, { now: NOW })).map((r) => r.id)).toEqual([est]);
+    await expect(groupPapers(as("staff"))).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("bulletins repris de RH", () => {
+  it("sans second dépôt, seulement pour qui voit les données sensibles, tracés dans le dossier", async () => {
+    const site = await place(A, "Paie Rappels");
+    const period = { from: "2026-09", to: "2026-12" };
+    const paie = async (ctx: AccessContext) =>
+      (await adminBoard(ctx, site, { only: ["paie"], period, now: NOW })).pieces.find((p) => p.code === "paie")!;
+    expect((await paie(A.ctx)).state).toBe("manquant");
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: site,
+      team: "Salle",
+      firstName: "Ana",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-09-01",
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+      },
+    });
+    const slip = (month: string) =>
+      uploadEmployeeFile(A.ctx, id, {
+        category: "bulletin",
+        title: "Bulletin",
+        period: month,
+        fileName: `paie-${month}.pdf`,
+        bytes: new TextEncoder().encode(`%PDF-1.4\n% paie ${month}\n`),
+      });
+    await slip("2026-10");
+    // Septembre manque ; novembre et décembre ne sont pas encore réclamés.
+    expect(await paie(A.ctx)).toMatchObject({
+      state: "verifier",
+      detail: "1 bulletin repris de RH, aucun pour 09/2026",
+      available: true,
+    });
+    await slip("2026-09");
+    expect(await paie(A.ctx)).toMatchObject({ state: "pret", detail: "2 bulletins repris de RH" });
+    expect(await paie(as("viewer"))).toMatchObject({ state: "reserve", payslips: [], available: false });
+
+    const out = await adminDossier(A.ctx, {
+      establishmentId: site,
+      control: controlByCode("libre")!,
+      pieces: ["paie"],
+      period,
+      author: "Direction Fictive",
+      now: NOW,
+    });
+    const files = unzipSync(await collectStream(zipStream(out.entries)));
+    const names = Object.keys(files).filter((n) => n.includes("2026-"));
+    expect(names).toHaveLength(2);
+    expect(strFromU8(files[names[0]!]!)).toContain("% paie 2026-09");
+    const log = await db
+      .select()
+      .from(schema.fileDownloads)
+      .where(
+        and(
+          eq(schema.fileDownloads.organizationId, A.ctx.organizationId),
+          eq(schema.fileDownloads.source, "employee_file"),
+        ),
+      );
+    expect(log).toHaveLength(2);
+  });
+});
+
+describe("factures reprises d'Achats", () => {
+  it("une liste avec avoirs en négatif, jamais « Prêt » sans les originaux, cachée sans droit Achats", async () => {
+    const site = await place(A, "Achats Rappels");
+    const period = { from: "2026-11", to: "2026-12" };
+    const fact = async (ctx: AccessContext) =>
+      (await adminBoard(ctx, site, { only: ["fact"], period, now: NOW })).pieces.find((p) => p.code === "fact")!;
+    expect((await fact(A.ctx)).state).toBe("manquant");
+    const supplierId = (await createSupplier(A.ctx, { name: "Fournisseur Fictif" })).id;
+    const bill = (invoiceNumber: string, invoiceDate: string, unitPriceHt: string, kind: "invoice" | "credit_note") =>
+      createInvoice(A.ctx, {
+        establishmentId: site,
+        supplierId,
+        invoiceNumber,
+        invoiceDate,
+        kind,
+        lines: [
+          {
+            label: "Farine",
+            category: "food",
+            unit: "kg",
+            quantity: "1",
+            unitPriceHt,
+            vatRate: "10",
+            trackPrice: false,
+          },
+        ],
+      });
+    await bill("F-1", "2026-11-05", "100", "invoice");
+    await bill("AV-1", "2026-12-02", "30", "credit_note");
+    await bill("F-0", "2026-10-05", "999", "invoice");
+    const p = await fact(A.ctx);
+    expect(p).toMatchObject({
+      state: "verifier",
+      available: true,
+      detail: "Liste de 2 factures reprise d'Achats, originaux à joindre",
+    });
+    expect(p.purchases.map((x) => [x.number, x.ht, x.ttc])).toEqual([
+      ["F-1", "100.00", "110.00"],
+      ["AV-1", "-30.00", "-33.00"],
+    ]);
+    expect(purchaseTotals(p.purchases)).toEqual({ ht: "70.00", vat: "7.00", ttc: "77.00" });
+    expect(await fact(as("rh"))).toMatchObject({ state: "reserve", purchases: [], available: false });
+
+    const out = await adminDossier(A.ctx, {
+      establishmentId: site,
+      control: controlByCode("libre")!,
+      pieces: ["fact"],
+      period,
+      author: "Direction Fictive",
+      now: NOW,
+    });
+    const files = unzipSync(await collectStream(zipStream(out.entries)));
+    const name = Object.keys(files).find((n) => n.includes("liste-factures-achat-2026-11-01-2026-12-23.pdf"))!;
+    const text = await pdfText(files[name]!);
+    expect(text).toContain("AV-1");
+    expect(text).not.toContain("F-0");
   });
 });

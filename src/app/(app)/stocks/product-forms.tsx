@@ -68,7 +68,7 @@ export function ProductForm({
   zones: string[];
   unitLocked: boolean;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveProductAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(saveProductAction, { uneFois: true }), idle);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;
@@ -250,7 +250,10 @@ export function ProductForm({
         open={!!(initial.allergens?.length || initial.allergenTraces?.length)}
       >
         <summary className="text-sm font-medium">
-          Allergènes <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
+          <span>
+            Allergènes{" "}
+            <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
+          </span>
         </summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
         <input type="hidden" name="allergensVerifiedShown" value="1" />
@@ -398,7 +401,7 @@ export function LossForm({
   reasons: readonly Opt[];
   defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordLossAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(recordLossAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [itemId, setItemId] = useState(defaults.itemId ?? "");
   const [qty, setQty] = useState("");
@@ -522,7 +525,10 @@ function AllergenPicker({ contains, traces }: { contains: string[]; traces: stri
   return (
     <div className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
       {ALLERGENS.map((a) => (
-        <div key={a.code} className="flex items-center justify-between gap-3 border-b border-border/50 py-1.5 text-sm">
+        <div
+          key={a.code}
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 py-1.5 text-sm"
+        >
           <span title={a.hint}>{a.label}</span>
           <span className="flex items-center gap-4 text-xs text-muted">
             <label className="flex items-center gap-1.5">

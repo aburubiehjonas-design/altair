@@ -174,8 +174,23 @@ export function definir(texte: string): Definition | null {
 const DROIT =
   /(?<= |^)(?:(?:peut|peuvent|puis je|doit|doivent|a le droit de) (?:\w+ ){0,3}travaille|legal|legale|legales|obligatoires?|maximum|max|autorisee?s?|convention)/;
 
+/** Droit aux congés, et non la liste des absents : « combien de jours de congés par mois ». */
+const CONGES_DROIT =
+  /(?<= |^)(?:combien de (?:jours? de )?(?:conges?|vacances|cp)(?: payes?)? .*(?:par (?:mois|an|annee)|droit|acquier\w*|cumul\w*)|(?:jours? de )?(?:conges?|cp)(?: payes?)? (?:par (?:mois|an|annee)|acquis par)|droits? (?:a |aux? )(?:combien de )?(?:jours? de )?(?:conges?|cp))(?= |$)/;
+const CONGES: Definition = {
+  titre: "Congés payés",
+  texte:
+    "Un salarié acquiert 2,5 jours ouvrables de congés payés par mois de travail effectif, soit 30 jours ouvrables (5 semaines) pour une année complète.",
+  source: {
+    label: "Code du travail, article L3141-3",
+    url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000033020826",
+  },
+  page: { href: "/equipe/conges", label: "Compteurs de congés" },
+};
+
 /** Règle HCR demandée (« combien d'heures sup », « temps de pause ») ; `sujets` : la question a déjà un autre sens. */
 export function regleDuTravail(texte: string, sujets = 0): Definition | null {
+  if (CONGES_DROIT.test(texte)) return CONGES;
   if (sujets && !DROIT.test(texte)) return null;
   const r = REGLES.find((x) => x.mots.test(texte));
   if (!r) return null;

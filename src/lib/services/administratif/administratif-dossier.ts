@@ -15,6 +15,9 @@ import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { periodLabel } from "@/lib/team/inspection-pack";
 import { DomainError } from "@/lib/errors";
 import { siteUrl } from "@/lib/site/url";
+import { readPayslip } from "@/lib/services/administratif/administratif-paie";
+import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
+import { fileSensitivity } from "@/lib/team/file-rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
 import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
@@ -216,13 +219,33 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
 
   const plan: Planned[] = [];
   const deposited = given.flatMap((p) => p.docs.filter((d) => d.fileName).map((d) => ({ p, d })));
-  if (deposited.reduce((a, x) => a + (x.d.size ?? 0), 0) > MAX_BYTES)
+  const payslips = given.flatMap((p) => p.payslips.map((f) => ({ p, f })));
+  if (deposited.reduce((a, x) => a + (x.d.size ?? 0), 0) + payslips.reduce((a, x) => a + x.f.size, 0) > MAX_BYTES)
     throw new AdminDossierError("Dossier trop volumineux : retirez des pièces ou envoyez-les en deux fois.");
   const rhParts = new Map(
     given.filter((p) => p.source === "rh" && RH_PART[p.code]).map((p) => [RH_PART[p.code]!, p.code]),
   );
   for (const p of given) {
     if (p.source === "document") {
+      if (p.purchases.length) {
+        const days = periodDays(o.period, todayParis(now));
+        plan.push({
+          path: safeZipName([folderOf(p.code), `liste-factures-achat-${days.from}-${days.to}.pdf`], used),
+          load: () => purchasesPdf(p.purchases, days, b.establishment.name),
+        });
+      }
+      for (const f of p.payslips)
+        plan.push({
+          path: safeZipName(
+            [
+              folderOf(p.code),
+              f.period,
+              `${f.employee}${/\.[a-z0-9]{1,5}$/i.exec(f.fileName)?.[0].toLowerCase() ?? ""}`,
+            ],
+            used,
+          ),
+          load: () => readPayslip(ctx, f.id, dbx),
+        });
       for (const d of p.docs) {
         if (!d.fileName) continue;
         const ext = /\.[a-z0-9]{1,5}$/i.exec(d.fileName)?.[0].toLowerCase() ?? "";
@@ -272,6 +295,20 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
           fileName: d.fileName!,
           sha256: d.sha256,
           sensitivity: d.sensitivity,
+          disposition: "zip",
+          ip: o.ip ?? null,
+        })),
+      );
+    if (payslips.length)
+      await tx.insert(schema.fileDownloads).values(
+        payslips.map(({ f }) => ({
+          organizationId: ctx.organizationId,
+          userId: o.external ? null : ctx.userId,
+          source: "employee_file",
+          entityId: f.id,
+          fileName: f.fileName,
+          sha256: f.sha256,
+          sensitivity: fileSensitivity("bulletin"),
           disposition: "zip",
           ip: o.ip ?? null,
         })),

@@ -165,7 +165,11 @@ export default async function InventoryPage({
               const t = inventoryTotals(lines.map((l) => ({ category: l.category, value: l.line.value })));
               return (
                 <>
-                  <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
+                  <div
+                    className="mb-5 grid gap-3"
+                    style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr))" }}
+                    data-inventory-totals
+                  >
                     <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
                       <p className="text-xs font-semibold uppercase tracking-wider text-accent">
                         Total de l&apos;inventaire

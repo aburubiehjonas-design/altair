@@ -18,7 +18,7 @@ export function TransferForm({
   items: Item[];
   today: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createTransferAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createTransferAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [rows, setRows] = useState<{ key: number; itemId: string }[]>([{ key: 0, itemId: "" }]);
   const byId = new Map(items.map((i) => [i.id, i]));

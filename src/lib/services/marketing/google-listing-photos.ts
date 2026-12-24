@@ -3,7 +3,7 @@
  * appuie sur « Ajouter à ma fiche » et confirme. Jamais la photo de couverture ni le logo, jamais deux fois la même photo sur la
  * même fiche, jamais en démonstration ni pendant l'arrêt d'urgence. Une photo ajoutée par ALTAIR peut être retirée d'ici.
  */
-import { and, eq, isNull, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
@@ -60,8 +60,9 @@ export async function listingPhotos(
   const location = await linkedLocation(ctx.organizationId, establishmentId, dbx);
   const rows = location
     ? await dbx
-        .select()
+        .select({ row: L, title: M.title, archivedAt: M.archivedAt })
         .from(L)
+        .innerJoin(M, eq(M.id, L.mediaId))
         .where(
           and(
             eq(L.organizationId, ctx.organizationId),
@@ -69,11 +70,21 @@ export async function listingPhotos(
             eq(L.locationName, location),
           ),
         )
+        .orderBy(desc(L.updatedAt))
     : [];
   return {
     linked: !!location,
+    /** Photos sorties de la photothèque mais toujours en ligne chez Google : à montrer, sinon plus rien ne permet de les retirer. */
+    leftOnline: rows
+      .filter((r) => r.archivedAt && r.row.status === "envoyee")
+      .map((r) => ({
+        id: r.row.mediaId,
+        title: r.title,
+        category: r.row.category,
+        removable: !!r.row.googleName,
+      })),
     byMedia: new Map(
-      rows.map((r) => [
+      rows.map(({ row: r }) => [
         r.mediaId,
         {
           ...listingPhotoState(r, now),

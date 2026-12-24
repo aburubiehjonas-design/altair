@@ -1528,7 +1528,7 @@ export function CatalogShop({
           type="button"
           onClick={() => setOpen(true)}
           data-cart-banner
-          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden"
+          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden"
         >
           <span className="relative shrink-0">
             <ShoppingCart className="h-7 w-7" aria-hidden />
@@ -1536,7 +1536,8 @@ export function CatalogShop({
               {cart.length}
             </span>
           </span>
-          <span className="min-w-0 flex-1">
+          {/* Grands textes : le total passe dessous au lieu d'écraser le libellé lettre par lettre. */}
+          <span className="min-w-0 flex-1 basis-20">
             <span className="block text-lead font-bold">Voir mon panier</span>
             <span className="block text-meta opacity-80">
               {offline ? (
@@ -1557,7 +1558,7 @@ export function CatalogShop({
               )}
             </span>
           </span>
-          <span className="num text-lead font-bold">{formatEUR(total)}</span>
+          <span className="num ml-auto text-lead font-bold">{formatEUR(total)}</span>
           <ArrowRight className="h-6 w-6 shrink-0" aria-hidden />
         </button>
       )}
@@ -1656,7 +1657,7 @@ const ShopRow = memo(function ShopRow({
     </span>
   );
   const price = (
-    <div className="min-w-0 @2xl:text-right" data-price>
+    <div className="min-w-0 flex-1 basis-20 @2xl:flex-none @2xl:text-right" data-price>
       {offer.packSize ? (
         // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
         <>
@@ -1684,7 +1685,7 @@ const ShopRow = memo(function ShopRow({
     </div>
   );
   const control = !canManage ? null : line ? (
-    <div className="flex items-center gap-1" data-stepper>
+    <div className="flex min-w-0 max-w-full items-center gap-1" data-stepper>
       <button
         type="button"
         aria-label={`Retirer un ${it.name}`}
@@ -1779,7 +1780,7 @@ const ShopRow = memo(function ShopRow({
               </p>
             )}
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3 @2xl:mt-0 @2xl:justify-end">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @2xl:mt-0 @2xl:justify-end">
             {price}
             {control}
             <span className="hidden @2xl:block">{heart}</span>

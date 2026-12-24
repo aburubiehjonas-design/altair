@@ -218,6 +218,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         <div className="flex flex-wrap gap-3">
           <ActionForm
             action={sendGroupAction}
+            uneFois
             hidden={{ id: g.id }}
             submit="Valider la commande groupée"
             pending="Validation…"

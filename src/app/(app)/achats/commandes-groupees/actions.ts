@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -31,21 +32,23 @@ const refresh = () => {
 export async function createGroupAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    id = (
-      await createOrderGroup(s.ctx, {
-        supplierId: str(f, "supplierId"),
-        expectedDate: str(f, "expectedDate"),
-        comment: str(f, "comment"),
-        establishmentIds: f.getAll("establishment").map(String),
-      })
-    ).id;
-  } catch (e) {
-    return fail(e);
-  }
-  refresh();
-  redirect(`/achats/commandes-groupees/${id}`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      id = (
+        await createOrderGroup(s.ctx, {
+          supplierId: str(f, "supplierId"),
+          expectedDate: str(f, "expectedDate"),
+          comment: str(f, "comment"),
+          establishmentIds: f.getAll("establishment").map(String),
+        })
+      ).id;
+    } catch (e) {
+      return fail(e);
+    }
+    refresh();
+    redirect(`/achats/commandes-groupees/${id}`);
+  });
 }
 
 export async function addEstablishmentAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -63,17 +66,19 @@ export async function addEstablishmentAction(_p: FormState, f: FormData): Promis
 export async function sendGroupAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let n: string;
-  try {
-    n = await sendOrderGroup(s.ctx, str(f, "id"), todayParis());
-  } catch (e) {
-    return fail(e);
-  }
-  refresh();
-  return {
-    status: "success",
-    message: `Commande groupée ${n} validée : transmettez-la au fournisseur avec l'e-mail prérempli.`,
-  };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let n: string;
+    try {
+      n = await sendOrderGroup(s.ctx, str(f, "id"), todayParis());
+    } catch (e) {
+      return fail(e);
+    }
+    refresh();
+    return {
+      status: "success",
+      message: `Commande groupée ${n} validée : transmettez-la au fournisseur avec l'e-mail prérempli.`,
+    };
+  });
 }
 
 export async function cancelGroupAction(_p: FormState, f: FormData): Promise<FormState> {
