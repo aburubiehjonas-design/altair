@@ -92,6 +92,8 @@ export async function signHygieneRulesAction(_p: FormState, f: FormData): Promis
 /** Prénom de la tablette, ajouté depuis le HACCP : un restaurant qui n'a que ce module n'ouvre pas la page Équipe (tour 27). */
 export async function ajouterPersonneAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("team.manage");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("team.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     let prenom: string;
@@ -115,6 +117,8 @@ export async function ajouterPersonneAction(_p: FormState, f: FormData): Promise
 /** Départ d'une personne : son prénom quitte la tablette, ses relevés et signatures restent. */
 export async function retirerPersonneAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("team.manage");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("team.manage");
   try {
     await setEmployeeArchived(s.ctx, str(f, "employeeId"), true);
