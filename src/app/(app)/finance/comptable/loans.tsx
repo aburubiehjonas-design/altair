@@ -81,7 +81,8 @@ export async function LoansCard({
             )}
             {c.assumedCalendarYear && (
               <p className="mt-1 text-xs text-muted">
-                Mois de clôture non renseigné : exercice supposé du 1er janvier au 31 décembre.
+                Mois de clôture non renseigné (Réglages › Mes restaurants) : exercice supposé du 1er janvier au 31
+                décembre.
               </p>
             )}
           </section>

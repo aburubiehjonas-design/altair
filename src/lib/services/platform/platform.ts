@@ -346,7 +346,7 @@ async function setPlatformMailOrganizationUnscoped(
       if (org.suspendedAt) throw new PlatformActionError("Cette organisation est suspendue : réactivez-la d'abord.");
       if (!(await mailboxSummary(org.id, tx)).active)
         throw new PlatformActionError(
-          "La boîte Gmail de cette organisation n'est pas connectée et testée : connectez-la d'abord dans Équipe › E-mails et signature.",
+          "La boîte Gmail de cette organisation n'est pas connectée et testée : connectez-la d'abord dans Réglages › Connexions.",
         );
       target = org.id;
     }

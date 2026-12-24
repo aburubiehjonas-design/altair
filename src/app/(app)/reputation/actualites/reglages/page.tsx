@@ -81,7 +81,7 @@ export default async function GooglePostSettingsPage({
       <p className="mb-4 text-sm text-muted" data-ai-state>
         {st.state.aiReady
           ? "Textes proposés par l'IA (clé Anthropic de l'organisation, plafond mensuel commun à l'assistant). En cas de souci ou de plafond atteint, ALTAIR utilise ses modèles."
-          : "IA non activée : les textes sont préparés par les modèles d'ALTAIR. Ajoutez une clé dans Intelligence › Réglages pour des textes proposés par l'IA."}
+          : "Textes préparés par les modèles d'ALTAIR."}
       </p>
 
       {manage ? (

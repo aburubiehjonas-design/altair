@@ -397,7 +397,7 @@ export async function homeTodo(
             date: null,
             amount: null,
             minutes: Math.min(2 * rows.length, 30),
-            href: "/reputation?f=a_repondre",
+            href: "/reputation?f=a_repondre#avis",
             action: "Répondre",
           },
         ];

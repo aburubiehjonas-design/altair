@@ -98,7 +98,7 @@ export function ReceptionLists({
                           </p>
                         )}
                         <span
-                          className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
+                          className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]} ${o.state === "recue" ? "max-sm:hidden" : ""}`}
                         >
                           <Clock className="h-4 w-4" aria-hidden />
                           {o.chip}
@@ -107,6 +107,8 @@ export function ReceptionLists({
                       <div className="mt-2 flex shrink-0 items-baseline justify-between gap-3 sm:mt-0 sm:block sm:text-right">
                         <p className="num text-lg font-bold">{o.total}</p>
                         <p className="text-sm text-muted">
+                          {/* Le jour de réception est déjà le titre du groupe : au téléphone, « Reçue » suffit. */}
+                          {o.state === "recue" && <span className="sm:hidden">Reçue · </span>}
                           {o.lines} référence{o.lines > 1 ? "s" : ""}
                         </p>
                       </div>
