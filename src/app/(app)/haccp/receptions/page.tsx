@@ -78,9 +78,13 @@ export default async function ReceptionsPage({
                 </thead>
                 <tbody>
                   {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
-                    <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
+                    <tr key={c.id} className={`relative hover:bg-surface-2 ${c.cancelledAt ? "opacity-50" : ""}`}>
                       <td className="num whitespace-nowrap">
-                        <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
+                        {/* Tour 11 : toute la ligne s'ouvre au doigt (le lien ne faisait que 17 px de haut). */}
+                        <Link
+                          href={`/haccp/receptions/${c.id}`}
+                          className="hover:text-accent after:absolute after:inset-0 after:z-10"
+                        >
                           {fmtDateTime(c.receivedAt)}
                         </Link>
                         {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}

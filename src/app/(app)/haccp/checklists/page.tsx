@@ -158,9 +158,13 @@ export default async function ChecklistsPage({
                     </thead>
                     <tbody>
                       {runs.map(({ run: r, by }) => (
-                        <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                        <tr key={r.id} className={`relative hover:bg-surface-2 ${r.cancelledAt ? "opacity-50" : ""}`}>
                           <td className="num whitespace-nowrap">
-                            <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
+                            {/* Tour 11 : toute la ligne s'ouvre au doigt (le lien ne faisait que 17 px de haut). */}
+                            <Link
+                              href={`/haccp/checklists/resultats/${r.id}`}
+                              className="hover:text-accent after:absolute after:inset-0 after:z-10"
+                            >
                               {fmtDateTime(r.doneAt)}
                             </Link>
                           </td>
