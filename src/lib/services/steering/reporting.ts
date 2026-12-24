@@ -426,16 +426,42 @@ const MONTH_NAMES = [
 const monthName = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
-const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneChargeLines>>>();
+type PayrollEntries = Parameters<typeof computePayrollEstimate>[0];
+const payrollMemo = new WeakMap<object, Map<string, ReturnType<typeof computePayrollEstimate>>>();
+/**
+ * Masse salariale d'une longue période déjà calculée sur les mêmes entrées gardées (`payrollCostInputs`, figées : toute
+ * modification en base donne un autre objet). Pour qui ne lit que le montant : l'heure de calcul est celle du premier calcul.
+ */
+function keptPayroll(inputs: object, entries: PayrollEntries) {
+  if (!Object.isFrozen(inputs)) return computePayrollEstimate(entries);
+  let kept = payrollMemo.get(inputs);
+  if (!kept) payrollMemo.set(inputs, (kept = new Map()));
+  const { period, establishmentIds, payrollCharges, withDetail, isDemo } = entries;
+  const key = JSON.stringify([period, establishmentIds, payrollCharges, withDetail, isDemo]);
+  const hit = kept.get(key);
+  if (hit) return hit;
+  if (kept.size >= 20) kept.clear();
+  const estimate = computePayrollEstimate(entries);
+  kept.set(key, estimate);
+  return estimate;
+}
 
-/** Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements. */
-export function operatingResultFromInputs(
-  inp: OperatingInputs,
-  period: Period,
-  establishmentIds: string[],
-  withDetail: boolean,
-) {
-  const ests = new Set(establishmentIds);
+/**
+ * Partie du calcul qui ne dépend pas de la période (rapprochement Pennylane, biens, lignes des établissements) : faite une fois
+ * par jeu d'entrées et d'établissements, réutilisée par chaque tranche de la vue Bénéfice (NEW-001, audit vitesse 360° lot 7).
+ * Partagée entre les tranches : jamais modifiée.
+ */
+function preparedInputs(inp: OperatingInputs, establishmentIds: readonly string[]) {
+  const key = [...new Set(establishmentIds)].sort().join(",");
+  let memo = preparedMemo.get(inp);
+  if (!memo) preparedMemo.set(inp, (memo = new Map()));
+  let prepared = memo.get(key);
+  if (!prepared) memo.set(key, (prepared = prepareInputs(inp, new Set(establishmentIds))));
+  return prepared;
+}
+const preparedMemo = new WeakMap<OperatingInputs, Map<string, ReturnType<typeof prepareInputs>>>();
+
+function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
   // FIN-008 : une facture inscrite au registre des immobilisations n'est pas une charge du jour ; sa dotation l'est.
   const assets = (inp.assets ?? []).filter((a) => ests.has(a.establishmentId));
   const assetInvoices = new Set(assets.map((a) => a.purchaseInvoiceId).filter((x): x is string => !!x));
@@ -449,23 +475,13 @@ export function operatingResultFromInputs(
   // Jumelles cherchées sur toute la fenêtre des pièces Pennylane (FIN-001) : une facture d'assurance saisie dans ALTAIR il y
   // a 5 mois écarte sa jumelle Pennylane étalée sur 12 mois, quel que soit le mois affiché.
   const docs = inp.pennylane.altairDocs.filter((d) => ests.has(d.establishmentId));
-  // Calcul fait une fois par jeu d'entrées et d'établissements, réutilisé par chaque tranche de la vue Bénéfice (NEW-001).
-  const memoKey = [...ests].sort().join(",");
-  let memo = pennyMemo.get(inp.pennylane);
-  if (!memo) {
-    memo = new Map();
-    pennyMemo.set(inp.pennylane, memo);
-  }
-  const penny =
-    memo.get(memoKey) ??
-    pennylaneChargeLines({
-      invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
-      mapping: inp.pennylane.mapping,
-      altairPurchases: docs,
-      spreads: inp.pennylane.spreads,
-      decisions: inp.pennylane.decisions,
-    });
-  memo.set(memoKey, penny);
+  const penny = pennylaneChargeLines({
+    invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
+    mapping: inp.pennylane.mapping,
+    altairPurchases: docs,
+    spreads: inp.pennylane.spreads,
+    decisions: inp.pennylane.decisions,
+  });
   // Bien lié à sa pièce Pennylane alors que la même facture existe dans les achats ALTAIR (jumelle FIN-001) : la facture
   // ALTAIR est aussi retirée, sinon le bien serait compté en entier ET amorti (une jumelle simple, jamais un relevé).
   // Pièce d'un bien qui récapitule plusieurs factures ALTAIR (« même pièce » confirmé) : elles sortent seulement si leur total
@@ -520,6 +536,51 @@ export function operatingResultFromInputs(
     .filter((p) => !assetRecords.has(p.invoiceId.split(":")[1] ?? ""))
     .map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
   const allPurchases = [...purchases, ...pennyPurchases];
+  const pi = inp.payrollInputs;
+  return {
+    assets,
+    assetRecords,
+    transfers,
+    inventories,
+    docs,
+    penny,
+    mixedStatements,
+    assetNearTwins,
+    allPurchases,
+    pennyPurchases,
+    expenses: inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
+    sales: inp.sales.filter((s) => ests.has(s.establishmentId)),
+    payroll: {
+      days: pi.days.filter((d) => ests.has(d.establishmentId)),
+      bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
+      contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
+      // Heures faites hors de ces établissements : elles ne servent qu'au seuil des heures supplémentaires (C19-021).
+      siblingDays: [...pi.days, ...pi.contextDays, ...pi.siblingDays].filter((d) => !ests.has(d.establishmentId)),
+      companyOf: pi.companyOf,
+      leaveDays: pi.leaveDays,
+      versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
+      notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
+    },
+  };
+}
+
+/**
+ * Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements.
+ * `amountOnly` : l'appelant ne garde que le montant (taux d'impôt), la masse salariale peut venir de `keptPayroll`.
+ */
+export function operatingResultFromInputs(
+  inp: OperatingInputs,
+  period: Period,
+  establishmentIds: string[],
+  withDetail: boolean,
+  { amountOnly = false }: { amountOnly?: boolean } = {},
+) {
+  const ests = new Set(establishmentIds);
+  const { assets, assetRecords, transfers, inventories, docs, penny, mixedStatements, ...prepared } = preparedInputs(
+    inp,
+    establishmentIds,
+  );
+  const { assetNearTwins, allPurchases, pennyPurchases, sales } = prepared;
   const touches = (a: string, b: string) => a <= period.to && b >= period.from;
   const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd) && !assetRecords.has(l.recordId));
   // Les achats de marchandises Pennylane remplacent aussi une saisie du même poste sur les jours qu'ils couvrent.
@@ -540,10 +601,7 @@ export function operatingResultFromInputs(
         supplier: p.supplier,
       })),
   ];
-  const replaced = replacedByPennylane(
-    inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
-    pennyCover,
-  );
+  const replaced = replacedByPennylane(prepared.expenses, pennyCover);
   // Mois finis passés par le comptable (comptes 64) : le vrai coût du personnel remplace l'estimation du planning, sauf si une
   // charge salariale est déjà saisie sur ce mois (audit « chiffres complets », 20/12/2026).
   const extraWarningsEarly: string[] = [];
@@ -613,26 +671,18 @@ export function operatingResultFromInputs(
     period,
   );
   const pi = inp.payrollInputs;
-  const payroll = computePayrollEstimate({
+  const payrollEntries: PayrollEntries = {
     period,
     establishmentIds,
-    days: pi.days.filter((d) => ests.has(d.establishmentId)),
-    bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
-    contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
-    // Heures faites hors de ces établissements : elles ne servent qu'au seuil des heures supplémentaires (C19-021).
-    siblingDays: [...pi.days, ...pi.contextDays, ...pi.siblingDays].filter((d) => !ests.has(d.establishmentId)),
-    companyOf: pi.companyOf,
-    leaveDays: pi.leaveDays,
-    versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
-    notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
+    ...prepared.payroll,
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
     payrollCharges: expenses.filter(isPayrollCharge),
     withDetail,
     confidential: false,
     employeeNames: withDetail ? pi.employeeNames : undefined,
     isDemo: inp.isDemo,
-  });
-  const sales = inp.sales.filter((s) => ests.has(s.establishmentId));
+  };
+  const payroll = amountOnly ? keptPayroll(pi, payrollEntries) : computePayrollEstimate(payrollEntries);
   // Commissions des plateformes et redevances (FIN-FEES-001) : estimées sur les ventes, sauf les jours couverts par une
   // charge réelle du même poste (charge saisie, Pennylane, ou facture d'achat : son mois entier).
   const months = new Map<string, { periodStart: string; periodEnd: string }>();

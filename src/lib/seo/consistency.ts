@@ -111,6 +111,44 @@ export function weekFromServices(hours: readonly { day: number; opens: string; c
   return w;
 }
 
+/** Semaine Google → horaires par jour (jour 1 = lundi). */
+export const hoursFromWeek = (w: WeekHours) =>
+  DAYS.flatMap((d, i) => w[d].map((s) => ({ day: i + 1, opens: s.open, closes: s.close })));
+
+/**
+ * Horaires montrés aux clients : ceux de la fiche Google reliée, sinon ceux déduits des services de réservation (première
+ * arrivée à dernière arrivée + durée d'une table : une estimation, qui ne remplace jamais les vrais horaires).
+ */
+export function shownHours(
+  google: WeekHours | null | undefined,
+  fromServices: readonly { day: number; opens: string; closes: string }[],
+) {
+  return google && hasHours(google) ? hoursFromWeek(google) : [...fromServices];
+}
+
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+/**
+ * Jours où la fiche Google contredit les services de réservation : fermé d'un côté et ouvert de l'autre, ou une arrivée
+ * possible en dehors des heures d'ouverture. Une fin de service estimée différente n'est pas une erreur.
+ */
+export function bookingConflicts(
+  services: readonly { weekdays: readonly number[]; firstTime: string; lastTime: string }[],
+  google: WeekHours,
+): Day[] {
+  return DAYS.filter((d, i) => {
+    const day = services.filter((s) => s.weekdays.includes(i + 1));
+    if (!day.length || !google[d].length) return day.length > 0 !== google[d].length > 0;
+    const open = google[d].map((s) => {
+      const from = minutes(s.open),
+        to = minutes(s.close);
+      return { from, to: to <= from ? to + 1440 : to };
+    });
+    return day.some((s) =>
+      [s.firstTime, s.lastTime].some((t) => !open.some((o) => minutes(t) >= o.from && minutes(t) <= o.to)),
+    );
+  });
+}
+
 /** Jours où les horaires diffèrent. */
 export function hoursDiff(a: WeekHours, b: WeekHours): Day[] {
   const one = (h: WeekHours, d: Day) =>
