@@ -13,6 +13,7 @@ import {
   gardeSiCachee,
   gardeSiQuittee,
   lireFormulaire,
+  pageDeRetour,
   rechercheUtile,
   remettreSaisie,
   remplir,
@@ -75,7 +76,7 @@ export function KeepInput({
       const s = dernier.current;
       // Seulement si la page suivante est la connexion ouverte pour revenir ici (jamais après un envoi réussi).
       const retour = location.pathname === "/login" ? new URLSearchParams(location.search).get("suite") : null;
-      if (!s || Date.now() - s.at > DELAI_REFUS_MS || retour?.split("?")[0] !== s.path) return;
+      if (!s || Date.now() - s.at > DELAI_REFUS_MS || pageDeRetour(retour) !== s.path) return;
       try {
         sessionStorage.setItem(CLE_SAISIE, JSON.stringify(s));
       } catch {
@@ -323,6 +324,7 @@ export function KeepInput({
       // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
       const fenetre = form.closest("dialog");
       if (fenetre && !fenetre.open) fenetre.showModal();
+      for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;

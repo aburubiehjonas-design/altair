@@ -15,6 +15,7 @@ import { contient, contientMots } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
+import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 import { writeAudit } from "@/lib/services/core/audit";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
@@ -623,6 +624,7 @@ async function eraseCustomerTraces(
   const waiting = or(reachedBy(W.email, W.phone), ids.length ? inArray(W.reservationId, ids) : undefined);
   if (waiting) await tx.delete(W).where(and(eq(W.organizationId, org), waiting));
   for (const name of [...names].filter((n) => n.trim().length >= 2)) await forgetNameInAlerts(tx, org, name);
+  await oublierDansConversations(tx, org, names);
   const mine = <T extends { customerId: unknown; organizationId: unknown }>(t: T) =>
     and(eq(t.customerId as never, id), eq(t.organizationId as never, org));
   await tx.update(schema.campaignRecipients).set({ email: "" }).where(mine(schema.campaignRecipients));

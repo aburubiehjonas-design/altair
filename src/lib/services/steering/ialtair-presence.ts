@@ -486,8 +486,62 @@ export const retards: Reponseur = async (d) => {
   });
 };
 
+/** « Qui est en repos la semaine prochaine ? » : les jours sans horaire de chacun, sur sept jours au plus. */
+async function reposSurPeriode(d: Demande, lue: PeriodeLue): Promise<Bloc> {
+  const ids = d.ids.slice(0, SITES_MAX);
+  const jours: string[] = [];
+  for (let j = lue.entiere.from; j <= lue.entiere.to && jours.length < 7; j = addDaysIso(j, 1)) jours.push(j);
+  const [equipe, ...parJour] = await Promise.all([
+    listEmployees(d.ctx, ids),
+    ...jours.map(async (jour) => ({
+      jour,
+      prevus: new Set((await whoWorks(d.ctx, ids, jour)).map((h) => h.s.employeeId)),
+    })),
+  ]);
+  // Un jour sans aucun horaire : planning pas fait ou fermeture, et non toute l'équipe en repos.
+  const faits = parJour.filter((x) => x.prevus.size);
+  const court = (j: string) => `${nomJour(j).slice(0, 3)}. ${j.slice(8)}/${j.slice(5, 7)}`;
+  const lignes = equipe
+    .map(({ employee: e }) => ({ e, libres: faits.filter((x) => !x.prevus.has(e.id)).map((x) => court(x.jour)) }))
+    .filter((x) => x.libres.length);
+  const periode = { from: jours[0]!, to: jours.at(-1)! };
+  return blocChiffres(
+    "absences",
+    d,
+    { ...lue, period: periode, entiere: periode, enCours: false },
+    {
+      titre: "Qui ne travaille pas",
+      texte: faits.length
+        ? `${lignes.length ? pluriel(lignes.length, "personne a", "personnes ont") : "Personne n'a"} au moins un jour sans horaire, sur ${pluriel(faits.length, "jour planifié", "jours planifiés")}.`
+        : "Aucun horaire n'est prévu sur ces jours : le planning n'est pas fait, ou l'établissement est fermé.",
+      chiffres: [],
+      certitude: !faits.length ? "absente" : faits.length < jours.length ? "partielle" : "sure",
+      sources: ["Planning"],
+      ...(lignes.length
+        ? {
+            tableau: {
+              colonnes: ["Personne", "Jours sans horaire"],
+              lignes: lignes.slice(0, 20).map((x) => [nomDe(x.e), x.libres.join(", ")]),
+              ...(lignes.length > 20 ? { reste: `${lignes.length - 20} autres personnes.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: [
+        ...(faits.length && faits.length < jours.length
+          ? [
+              `${pluriel(jours.length - faits.length, "jour")} sans aucun horaire au planning : non compté${jours.length - faits.length > 1 ? "s" : ""}.`,
+            ]
+          : []),
+        ...(lue.entiere.to > periode.to ? ["Je montre les 7 premiers jours de la période."] : []),
+      ],
+      liens: [lienSite(d, "/planning", "Voir le planning")],
+    },
+  );
+}
+
 /** « Qui est off demain ? » : les personnes de l'équipe sans horaire ce jour-là, absentes ou non. */
 export const repos: Reponseur = async (d) => {
+  if (d.periode && d.periode.nature !== "jour") return reposSurPeriode(d, d.periode);
   const lue = periodeDe({ ...d, periode: d.periode?.nature === "jour" ? d.periode : null }, "equipe_jour");
   const jour = lue.entiere.from;
   const ids = d.ids.slice(0, SITES_MAX);
