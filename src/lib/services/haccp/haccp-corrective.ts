@@ -11,6 +11,7 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -544,6 +545,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
   const today = parisDay(now),
     // Journée de service (C01-001) : avant 4 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 4 h.
     yesterday = previousDay(serviceDay(now));
+  const suite = chacun("HACCP");
   const rep: AutomationReport = { opened: 0, silent: 0, missingReadings: 0, missingCleaning: 0, expired: 0 };
   const open = async (o: OpenInput) => {
     const before = await dbx
@@ -563,20 +565,22 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
     .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
   for (const { s, eqName } of sensors) {
-    if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) continue;
-    if (
-      await open({
-        organizationId: s.organizationId,
-        establishmentId: s.establishmentId,
-        source: "sonde_muette",
-        sourceId: s.id,
-        dedupKey: `sonde_muette:${s.id}:${today}`,
-        title: `Sonde « ${s.name} » (${eqName}) muette`,
-        detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
-        detectedAt: now,
-      })
-    )
-      rep.silent++;
+    await suite.essayer(`sonde ${s.id}`, async () => {
+      if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
+      if (
+        await open({
+          organizationId: s.organizationId,
+          establishmentId: s.establishmentId,
+          source: "sonde_muette",
+          sourceId: s.id,
+          dedupKey: `sonde_muette:${s.id}:${today}`,
+          title: `Sonde « ${s.name} » (${eqName}) muette`,
+          detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
+          detectedAt: now,
+        })
+      )
+        rep.silent++;
+    });
   }
 
   // 2. Relevés de température de la veille : un écart par établissement et par jour.
@@ -603,19 +607,21 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     missingByEst.set(e.est, m);
   }
   for (const [est, m] of missingByEst) {
-    if (!(await openOnDay(dbx, est, yesterday))) continue;
-    if (
-      await open({
-        organizationId: m.org,
-        establishmentId: est,
-        source: "releves_manquants",
-        dedupKey: `releves_manquants:${est}:${yesterday}`,
-        title: `Relevés de température incomplets le ${yesterday.split("-").reverse().join("/")}`,
-        detail: `${m.items.join(", ")}. Un relevé oublié ne se saisit pas après coup : noter la cause et la mesure prise (rappel, sonde, organisation).`,
-        detectedAt: now,
-      })
-    )
-      rep.missingReadings++;
+    await suite.essayer(`établissement ${est}`, async () => {
+      if (!(await openOnDay(dbx, est, yesterday))) return;
+      if (
+        await open({
+          organizationId: m.org,
+          establishmentId: est,
+          source: "releves_manquants",
+          dedupKey: `releves_manquants:${est}:${yesterday}`,
+          title: `Relevés de température incomplets le ${yesterday.split("-").reverse().join("/")}`,
+          detail: `${m.items.join(", ")}. Un relevé oublié ne se saisit pas après coup : noter la cause et la mesure prise (rappel, sonde, organisation).`,
+          detectedAt: now,
+        })
+      )
+        rep.missingReadings++;
+    });
   }
 
   // 3. Nettoyage quotidien (« chaque jour », « après chaque service ») non fait la veille.
@@ -657,19 +663,21 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     cleanByEst.set(t.est, m);
   }
   for (const [est, m] of cleanByEst) {
-    if (!(await openOnDay(dbx, est, yesterday))) continue;
-    if (
-      await open({
-        organizationId: m.org,
-        establishmentId: est,
-        source: "nettoyage_manquant",
-        dedupKey: `nettoyage_manquant:${est}:${yesterday}`,
-        title: `Nettoyage non enregistré le ${yesterday.split("-").reverse().join("/")}`,
-        detail: `${m.items.join(", ")}. Refaire le poste aujourd'hui et noter la cause.`,
-        detectedAt: now,
-      })
-    )
-      rep.missingCleaning++;
+    await suite.essayer(`établissement ${est}`, async () => {
+      if (!(await openOnDay(dbx, est, yesterday))) return;
+      if (
+        await open({
+          organizationId: m.org,
+          establishmentId: est,
+          source: "nettoyage_manquant",
+          dedupKey: `nettoyage_manquant:${est}:${yesterday}`,
+          title: `Nettoyage non enregistré le ${yesterday.split("-").reverse().join("/")}`,
+          detail: `${m.items.join(", ")}. Refaire le poste aujourd'hui et noter la cause.`,
+          detectedAt: now,
+        })
+      )
+        rep.missingCleaning++;
+    });
   }
 
   // 4. Lots à DLC dépassée encore ouverts en stock (la DDM dépassée n'est pas un risque sanitaire : non signalée ici).
@@ -698,21 +706,24 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       ),
     );
   for (const l of lots) {
-    if (
-      await open({
-        organizationId: l.org,
-        establishmentId: l.est,
-        source: "date_limite",
-        sourceId: l.id,
-        dedupKey: `date_limite:${l.id}`,
-        title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
-        detail:
-          "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
-        detectedAt: now,
-      })
-    )
-      rep.expired++;
+    await suite.essayer(`lot ${l.id}`, async () => {
+      if (
+        await open({
+          organizationId: l.org,
+          establishmentId: l.est,
+          source: "date_limite",
+          sourceId: l.id,
+          dedupKey: `date_limite:${l.id}`,
+          title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
+          detail:
+            "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
+          detectedAt: now,
+        })
+      )
+        rep.expired++;
+    });
   }
+  suite.conclure();
   return rep;
 }
 
@@ -764,49 +775,56 @@ export async function runCorrectiveReminders(
     .limit(5000);
   const byEst = new Map<string, typeof open>();
   for (const r of open) byEst.set(r.est, [...(byEst.get(r.est) ?? []), r]);
+  const suite = chacun("écarts HACCP ouverts");
   let sent = 0,
     touched = 0;
   for (const [est, rows] of byEst) {
-    const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
-    if (!due.length) continue;
-    const inserted = await dbx
-      .insert(A)
-      .values(
-        due.map(({ r, step }) => ({
-          organizationId: r.org,
-          establishmentId: est,
-          day: parisDay(new Date(r.detectedAt)),
-          taskKey: `ca:${r.id}:${step.key}`,
-          title: r.title.slice(0, 200),
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({ k: A.taskKey });
-    const keys = new Set(inserted.map((x) => x.k));
-    const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
-    if (!fresh.length) continue;
-    touched++;
-    const org = fresh[0]!.r.org,
-      name = fresh[0]!.r.estName;
-    const managers = await membersWith(dbx, org, "haccp.manage", est);
-    const direction = fresh.some((x) => x.step.direction) ? await membersWith(dbx, org, "members.manage", est) : [];
-    const who = [...new Set([...managers, ...direction])];
-    const oldest = fresh.reduce((a, b) => (a.step.hours >= b.step.hours ? a : b));
-    const age = oldest.step.hours >= 24 ? `depuis plus de ${oldest.step.hours} h` : "depuis plus de 2 h";
-    await dispatchNotification(dbx, org, who, {
-      category: "hygiene",
-      kind: "ecart_en_retard",
-      title:
-        fresh.length === 1
-          ? `Écart ouvert ${age} à ${name} : ${fresh[0]!.r.title}`.slice(0, 200)
-          : `${fresh.length} écarts HACCP ouverts ${age} à ${name}`,
-      body: fresh
-        .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
-        .join(" · ")
-        .slice(0, 900),
-      href: `/haccp/actions-correctives?e=${est}`,
+    await suite.essayer(`établissement ${est}`, async () => {
+      const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
+      if (!due.length) return;
+      // Marque et message ensemble (C12-027) : une coupure entre les deux perdait la relance pour toujours.
+      await dbx.transaction(async (tx) => {
+        const inserted = await tx
+          .insert(A)
+          .values(
+            due.map(({ r, step }) => ({
+              organizationId: r.org,
+              establishmentId: est,
+              day: parisDay(new Date(r.detectedAt)),
+              taskKey: `ca:${r.id}:${step.key}`,
+              title: r.title.slice(0, 200),
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ k: A.taskKey });
+        const keys = new Set(inserted.map((x) => x.k));
+        const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
+        if (!fresh.length) return;
+        touched++;
+        const org = fresh[0]!.r.org,
+          name = fresh[0]!.r.estName;
+        const managers = await membersWith(tx, org, "haccp.manage", est);
+        const direction = fresh.some((x) => x.step.direction) ? await membersWith(tx, org, "members.manage", est) : [];
+        const who = [...new Set([...managers, ...direction])];
+        const oldest = fresh.reduce((a, b) => (a.step.hours >= b.step.hours ? a : b));
+        const age = oldest.step.hours >= 24 ? `depuis plus de ${oldest.step.hours} h` : "depuis plus de 2 h";
+        await dispatchNotification(tx, org, who, {
+          category: "hygiene",
+          kind: "ecart_en_retard",
+          title:
+            fresh.length === 1
+              ? `Écart ouvert ${age} à ${name} : ${fresh[0]!.r.title}`.slice(0, 200)
+              : `${fresh.length} écarts HACCP ouverts ${age} à ${name}`,
+          body: fresh
+            .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
+            .join(" · ")
+            .slice(0, 900),
+          href: `/haccp/actions-correctives?e=${est}`,
+        });
+        sent += fresh.length;
+      });
     });
-    sent += fresh.length;
   }
+  suite.conclure();
   return { sent, establishments: touched };
 }

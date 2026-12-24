@@ -13,6 +13,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 
@@ -86,6 +87,7 @@ export async function runDeliveryAlerts(
     );
   const due = rows.filter((r) => r.expectedDate === today && !r.dueAlert);
   const late = rows.filter((r) => r.expectedDate < today && !r.lateAlert);
+  const suite = chacun("livraisons achats");
   let nDue = 0,
     nLate = 0;
   for (const [kind, list] of [
@@ -96,30 +98,36 @@ export async function runDeliveryAlerts(
     for (const r of list) groups.set(`${r.org}|${r.est}`, [...(groups.get(`${r.org}|${r.est}`) ?? []), r]);
     for (const g of groups.values()) {
       const first = g[0]!;
-      const ids = g.map((r) => r.id);
-      // Réservation des commandes avant l'envoi : deux passes simultanées ne préviennent qu'une fois.
-      const col = kind === "du_jour" ? O.deliveryDueAlertAt : O.deliveryLateAlertAt;
-      const claimed = await dbx
-        .update(O)
-        .set(kind === "du_jour" ? { deliveryDueAlertAt: now } : { deliveryLateAlertAt: now })
-        .where(and(inArray(O.id, ids), isNull(col)))
-        .returning({ id: O.id });
-      const mine = g.filter((r) => claimed.some((c) => c.id === r.id));
-      if (!mine.length) continue;
-      const users = await membersWith(dbx, first.org, "purchases.manage", first.est);
-      if (!users.length) continue;
-      const m = deliveryMessage(kind, first.estName, mine);
-      await dispatchNotification(dbx, first.org, users, {
-        category: "achats",
-        kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
-        title: m.title,
-        body: m.body,
-        establishmentId: first.est,
-        href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
+      await suite.essayer(`établissement ${first.est}`, async () => {
+        const ids = g.map((r) => r.id);
+        // Réservation des commandes avant l'envoi : deux passes simultanées ne préviennent qu'une fois. Même
+        // transaction que l'alerte : une coupure entre les deux ne la perd plus.
+        const col = kind === "du_jour" ? O.deliveryDueAlertAt : O.deliveryLateAlertAt;
+        await dbx.transaction(async (tx) => {
+          const claimed = await tx
+            .update(O)
+            .set(kind === "du_jour" ? { deliveryDueAlertAt: now } : { deliveryLateAlertAt: now })
+            .where(and(inArray(O.id, ids), isNull(col)))
+            .returning({ id: O.id });
+          const mine = g.filter((r) => claimed.some((c) => c.id === r.id));
+          if (!mine.length) return;
+          const users = await membersWith(tx, first.org, "purchases.manage", first.est);
+          if (!users.length) return;
+          const m = deliveryMessage(kind, first.estName, mine);
+          await dispatchNotification(tx, first.org, users, {
+            category: "achats",
+            kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
+            title: m.title,
+            body: m.body,
+            establishmentId: first.est,
+            href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
+          });
+          if (kind === "du_jour") nDue += mine.length;
+          else nLate += mine.length;
+        });
       });
-      if (kind === "du_jour") nDue += mine.length;
-      else nLate += mine.length;
     }
   }
+  suite.conclure();
   return { due: nDue, late: nLate };
 }

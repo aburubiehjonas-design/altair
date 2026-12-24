@@ -95,6 +95,7 @@ Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochai
 ## 9. Une saisie envoyée deux fois (C12-001, C12-015)
 
 - Toute création faite par une personne passe par `dejaSaisi` (`src/lib/services/core/double-geste.ts`) avant l'insertion : même personne, mêmes valeurs, moins de 60 secondes = la ligne déjà enregistrée est rendue. Un fichier joint différent compte comme une autre saisie.
+- Table dont la suppression garde la ligne : ajouter `deletedAt: null` (ou `archivedAt`, `endedOn`, le statut attendu) aux valeurs comparées, sinon une saisie supprimée puis refaite aussitôt est perdue (C12-025).
 - Une action qui crée plusieurs lignes ou envoie un message utilise `uneSeuleFois` (`src/lib/web/une-seule-fois.ts`) avec `uneFois` sur le formulaire.
 - Tests : `double-geste-rh`, `double-geste-gestion`, `envois-uniques`.
 
@@ -108,3 +109,16 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une liste rangée dans une seule colonne (mots-clés, lignes à vérifier) se relit sous verrou avant d'être réécrite.
 - Lecture d'un service extérieur : l'état de la connexion s'écrit avec `connexionInchangee` ou `connexionTenue` (`src/lib/services/core/sync-journal.ts`). Si la personne déconnecte pendant la lecture, elle a le dernier mot.
 - Tests : `gestes-simultanes`.
+
+## 12. Supprimer, fusionner, recréer (C12-022 à C12-024)
+
+- Nouvelle table reliée à `employees` : la compter dans `employeeDeletionBlockers`, ou l'écrire dans la liste « part avec la fiche » de `suppression-salarie-arc18` avec sa raison. Le test échoue sinon.
+- Nouvelle table reliée à `customers` : la déplacer dans `mergeCustomers`.
+- Le nom d'un produit archivé reste réservé : un import de tarifs ou de recettes passe par `restoreArchivedItemUnchecked` avant de créer ; le paquet fournisseurs et « Compter en litres » le signalent, la personne décide.
+- Dans une transaction, toute lecture prend `tx`, jamais la connexion d'origine.
+
+## 13. Tâches automatiques (C12-026, C12-027)
+
+- Une tâche qui passe sur plusieurs restaurants les traite avec `chacun` (`src/lib/ops/chacun.ts`) : un échec n'arrête pas les
+  suivants, et `conclure()` le signale à la supervision. Jamais de `catch` qui se contente d'avaler l'erreur.
+- Une colonne « déjà prévenu » ou « déjà envoyé » s'écrit dans la même transaction que la notification ou l'e-mail mis en file.

@@ -106,4 +106,21 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
     expect(prix).toContain("sansCoupure");
     expect(prix).not.toContain("<form action=");
   });
+
+  it("connexion et nouveau mot de passe : une coupure garde le mot de passe tapé, comme le dit le message", () => {
+    const hook = readFileSync("src/components/ui/kept-submit.ts", "utf8");
+    expect(hook.indexOf("estMessageCoupure(s?.error")).toBeGreaterThan(0);
+    expect(hook.indexOf("estMessageCoupure(s?.error")).toBeLessThan(hook.indexOf('el.value = ""'));
+    for (const f of ["src/app/login/login-form.tsx", "src/app/reinitialiser/reset-form.tsx"])
+      expect(readFileSync(f, "utf8"), f).toContain("onSubmit={submit}");
+  });
+
+  it("contrastes forcés de Windows : le nom ALTAIR et les boutons restent dessinés, dans l'application et sur le site", () => {
+    expect(readFileSync("src/components/brand/logo.tsx", "utf8")).toContain("data-wordmark");
+    for (const f of ["src/app/globals.css", "src/app/decouvrir/site.css"]) {
+      const css = readFileSync(f, "utf8").split("@media (forced-colors: active)")[1] ?? "";
+      expect(css, f).toContain("[data-wordmark] { forced-color-adjust: none; background: CanvasText; }");
+      expect(css, f).toContain("{ border: 1px solid; }");
+    }
+  });
 });
