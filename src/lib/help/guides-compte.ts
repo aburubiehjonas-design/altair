@@ -428,6 +428,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Écrire à ALTAIR",
     needs: [],
     words: [
+      "contacter altair",
+      "contacter le support",
       "ça marche pas",
       "site est lent",
       "lent",

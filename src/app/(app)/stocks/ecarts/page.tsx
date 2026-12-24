@@ -285,7 +285,7 @@ export default async function GapPage({
                 Pertes: "Ce que vous avez déclaré jeté, cassé ou perdu.",
                 Théorique: "Ce que vos ventes auraient dû consommer, d'après vos fiches techniques.",
                 "Écart inexpliqué":
-                  "Ce qui est sorti du stock sans vente ni perte déclarée. Au-dessus de 0 : portions trop généreuses, oubli, vol ou ventes pas encore importées.",
+                  "Ce qui est sorti du stock sans vente ni perte déclarée. Au-dessus de 0 : portions trop généreuses, repas du personnel, oubli, vol ou ventes pas encore importées.",
                 "Écart valorisé": "Le même écart, en euros.",
                 Rotation:
                   "Combien de fois le stock s'est renouvelé sur la période. Entre parenthèses, le nombre de jours que dure votre stock.",
