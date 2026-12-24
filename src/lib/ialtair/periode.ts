@@ -742,7 +742,13 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
     );
   if (!m) return null;
   const sens = /apres|suivant|lendemain/.test(m[0]) ? 1 : -1;
-  const pareil = m[1] === "celle" || m[1] === "celui" ? base.nature : m[1];
+  const pareil =
+    m[1] === "celle" || m[1] === "celui"
+      ? // « Le week-end dernier », puis « et celui d'avant ? » : les mêmes jours, sept jours plus tôt.
+        base.nature === "plage" && addDaysIso(base.entiere.from, 6) >= base.entiere.to
+        ? "semaine"
+        : base.nature
+      : m[1];
   const unite = m[3] ? "jour" : m[4] || pareil === "an" ? "annee" : pareil!;
   const { from } = base.entiere;
   const jourDit = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;

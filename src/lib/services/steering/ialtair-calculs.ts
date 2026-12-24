@@ -4,7 +4,7 @@ import { salesSide } from "@/lib/finance/my-money";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Calcul } from "@/lib/ialtair/calculs";
 import { desSalaires } from "@/lib/ialtair/mesures";
-import { lirePeriode, nbJours, nomJour, periodeParDefaut, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -18,6 +18,7 @@ import {
   borneDite,
   douzeMois,
   moisDe,
+  moisFini,
   nomMois,
   semaineCourte,
   estAlcool,
@@ -46,6 +47,7 @@ import {
   serieDeJours,
   ventesEntreHeures,
 } from "@/lib/services/steering/ialtair-mesures";
+import { fermer, joursFeries } from "@/lib/services/steering/ialtair-fermetures";
 import { rythmeDeVente, ventesHors } from "@/lib/services/steering/ialtair-precision";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
@@ -536,14 +538,13 @@ async function familles(d: Demande, c: De<"familles">): Promise<Bloc> {
 }
 
 /** « Il me manque combien pour faire 200 000 € ce mois-ci ? » : le montant écrit, et non l'objectif enregistré. */
-async function manque(d: Demande, c: De<"manque">): Promise<Bloc> {
+async function manque(d: Demande, c: { cible: string }, titre?: string): Promise<Bloc> {
   const lue = periodeDe(d, "ca");
   const { from, to } = lue.entiere;
   const hier = addDaysIso(d.today, -1);
   const fait: Period = { from, to: to < hier ? to : hier };
   const p: PeriodeLue = { ...lue, enCours: false };
   const cible = Money.of(c.cible);
-  const titre = `Pour faire ${formatEUR(cible)} HT`;
   const v = fait.from <= fait.to ? await ventes(d, fait) : null;
   const realise = v && !absent(v.ca) ? Money.of(v.ca.value!) : Money.zero();
   const manquant = cible.sub(realise);
@@ -558,7 +559,7 @@ async function manque(d: Demande, c: De<"manque">): Promise<Bloc> {
     d,
     { ...p, period: lue.entiere },
     {
-      titre,
+      titre: titre ?? `Pour faire ${formatEUR(cible)} HT`,
       texte:
         manquant.compare(Money.zero()) <= 0
           ? `C'est déjà atteint : ${formatEUR(realise)} HT.`
@@ -574,6 +575,34 @@ async function manque(d: Demande, c: De<"manque">): Promise<Bloc> {
       liens: lienVentes(d, p),
     },
   );
+}
+
+/** « Combien il me reste à faire pour battre l'an dernier ? » : le total de la période citée devient le montant à atteindre. */
+async function battre(d: Demande, c: De<"battre">): Promise<Bloc> {
+  const contre = lirePeriode(c.contre, d.today)!;
+  // Décembre se compare à une période de même nature : l'année à l'année, le mois au mois, sauf si la question le dit.
+  const nature = contre.nature === "annee" ? "annee" : contre.nature === "semaine" ? "semaine" : "mois";
+  const p =
+    d.periode ?? lirePeriode({ annee: "cette annee", semaine: "cette semaine", mois: "ce mois" }[nature], d.today)!;
+  // « Ce mois-ci pour battre l'an dernier » : le même mois, un an avant.
+  const unAn = nature === "annee" && p.nature !== "annee";
+  const vise: Period = unAn
+    ? p.nature === "mois"
+      ? monthOf(`${Number(p.entiere.from.slice(0, 4)) - 1}${p.entiere.from.slice(4)}`)
+      : { from: addDaysIso(p.entiere.from, -364), to: addDaysIso(p.entiere.to, -364) }
+    : contre.entiere;
+  const nom = unAn && p.nature === "mois" ? nomMois(vise.from) : contre.dit;
+  const v = await ventes(d, vise);
+  if (absent(v.ca) || vise.from >= p.entiere.from)
+    return blocChiffres("ca", d, p, {
+      titre: `Pour battre ${nom}`,
+      texte: `Je ne peux pas comparer : ${absent(v.ca) ? "aucune vente n'est importée sur la période à battre" : "la période à battre n'est pas finie"}.`,
+      chiffres: [],
+      certitude: "absente",
+      liens: lienVentes(d, p),
+    });
+  const b = await manque({ ...d, periode: p }, { cible: v.ca.value! }, `Pour battre ${nom}`);
+  return { ...b, points: [`À battre : ${valeur(v.ca)}, du ${frDate(vise.from)} au ${frDate(vise.to)}.`] };
 }
 
 /** « Si je fais 10 000 € de plus, je gagne combien ? » : la marge qui reste après les coûts qui suivent les ventes. */
@@ -828,19 +857,6 @@ async function partJours(d: Demande, c: De<"part_jours">): Promise<Bloc> {
   });
 }
 
-/** Le mois fini le plus récent : dans le mois en cours, des factures d'achat manquent souvent. */
-function moisFini(d: Demande): PeriodeLue {
-  const m = monthOf(addDaysIso(monthOf(d.today).from, -1));
-  return {
-    ...periodeParDefaut("mois", d.today),
-    period: m,
-    entiere: m,
-    enCours: false,
-    dit: nomMois(m.from),
-    parDefaut: false,
-  };
-}
-
 /** « Combien de CA pour financer un salaire de 2 500 € ? » : la dépense, divisée par ce que laissent 100 € de ventes. */
 async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: string): Promise<Bloc> {
   const p = moisFini(d);
@@ -992,6 +1008,7 @@ export const sujetDuCalcul = (
   if (c.genre === "par_couvert") return "couverts";
   if (c.genre === "prix_achat") return desSalaires(c.quoi) ? "personnel" : chargeDite(c.quoi) ? "charges" : "achats";
   if (c.genre === "autonomie") return "tresorerie";
+  if (c.genre === "fermer") return "resultat";
   return "ca";
 };
 
@@ -1027,6 +1044,12 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return prixAchat(d, c);
     case "autonomie":
       return autonomie(d);
+    case "fermer":
+      return fermer(d, c);
+    case "feries":
+      return joursFeries(d);
+    case "battre":
+      return battre(d, c);
     case "hors":
       return ventesHors(d, c.quoi);
     case "rythme":

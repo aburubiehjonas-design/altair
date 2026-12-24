@@ -217,7 +217,7 @@ const CHIFFRES = new Set<IntentionId>([
   "prime_cost",
 ]);
 const CONNUS_DES_CHIFFRES = new Set(
-  "ht ttc sa excel variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
+  "ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
     " ",
   ),
 );
@@ -419,7 +419,7 @@ export const demandeNettoyage = (texte: string): boolean =>
 /** « Température des frigos ce matin » : les degrés relevés, et non le nombre de contrôles oubliés ou à faire. */
 export const demandeTemperatures = (texte: string): boolean =>
   ici(
-    "temperatures?|derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)|combien de degres|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,2}(?:sont|est) (?:\\w+ )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
+    "temperatures?|derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)|combien de degres|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,2}(?:sont|est) (?:\\w+ )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|derniers? releves?$|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,3}(?:est|sont|a|fait) (?:a )?(?:combien|quelle temperature)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
   ).test(texte) &&
   !ici("oubli\\w*|manqu\\w*|faire|faits?(?! combien)|faites?|qui|quand|limites?|normes?|reglementaires?|legales?").test(
     texte,
@@ -452,7 +452,9 @@ export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
     texte,
   ) &&
   (periode ||
-    /(?<= |^)(?:qui|a (?:payer|regler|verser)|fait|faites|equipe|(?:j ai|on a) paye)(?= |$)/.test(texte) ||
+    /(?<= |^)(?:qui|(?:a|dois|doit|devons) (?:payer|regler|verser)|fait|faites|equipe|(?:j ai|on a) paye)(?= |$)/.test(
+      texte,
+    ) ||
     heuresDUnePersonne(texte) !== null);
 
 /** « Ma plus grosse facture », « factures de plus de 500 euros » : les factures d'achat elles-mêmes, et non leur total. */

@@ -144,7 +144,7 @@ export const effectif: Reponseur = async (d) => {
     ...(trie && tous.length
       ? {
           tableau: {
-            colonnes: ["Personne", "Contrat", "Heures par semaine"],
+            colonnes: ["Personne", "Contrat", "Heures"],
             nombres: [2],
             lignes: tous
               .slice(0, LIGNES)

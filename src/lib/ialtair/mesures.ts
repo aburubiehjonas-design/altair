@@ -14,7 +14,13 @@ export type Mesure =
   /** Le prix d'un produit acheté, d'une charge ou des salaires qui bouge. */
   | { genre: "prix_achat"; quoi: string; pct: string; sens: 1 | -1 }
   /** « Je tiens combien de temps avec ma trésorerie ». */
-  | { genre: "autonomie" };
+  | { genre: "autonomie" }
+  /** « Si je ferme une semaine en août, je perds combien ». `jours` : la durée écrite, quand ce n'est pas toute la période. */
+  | { genre: "fermer"; jours?: number }
+  /** « Quel jour férié marche le mieux ». */
+  | { genre: "feries" }
+  /** « Il me reste combien à faire pour battre novembre ». */
+  | { genre: "battre"; contre: string };
 
 /** Un horaire de travail, un relevé, une réservation : ces heures-là ne sont pas celles des ventes. */
 const PAS_DES_VENTES = ici(
@@ -91,7 +97,37 @@ const AUTONOMIE = ici(
   "(?:combien de (?:jours|semaines|mois)|combien de temps) (?:\\w+ ){0,5}(?:tresorerie|treso|en banque|avance|tenir|tiens|tient)|(?:jours|semaines|mois) de (?:tresorerie|treso)(?: d avance)?",
 );
 
+const FERMER = ici(
+  "(?:si (?:je |on |nous )?(?:\\w+ )?|(?:interet|coute|perds?|perdre|perte|rentable|vaut le coup) (?:\\w+ ){0,3})ferm(?:e|er|ais|ait|ons|eture)|(?:je |on |nous )ferm(?:e|ons)(?= .*(?:coute|perds?|perdre|manqu\\w*)(?= |$))",
+);
+/** « Si je ferme le lundi » parle de tous les lundis : le jour type de la semaine y répond déjà. */
+const FERMER_CHAQUE = ici(
+  "(?:(?:le |les |tous les )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s)(?! \\d)",
+);
+const DUREES: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4 };
+const FERMER_DUREE = ici("(?:pendant )?(un|une|deux|trois|quatre|\\d{1,2}) (jours?|semaines?)");
+function fermetureDemandee(texte: string): Mesure | null {
+  if (!FERMER.test(texte) || FERMER_CHAQUE.test(texte) || ici("midis?|soirs?|heures?|\\d{1,2} ?h").test(texte))
+    return null;
+  const [, n, unite] = FERMER_DUREE.exec(texte) ?? [];
+  const jours = n ? (DUREES[n] ?? Number(n)) * (unite!.startsWith("sem") ? 7 : 1) : 0;
+  return { genre: "fermer", ...(jours > 0 && jours <= 62 ? { jours } : {}) };
+}
+const FERIES = ici("(?:jours? )?feries?");
+const feriesDemandes = (texte: string): boolean =>
+  FERIES.test(texte) &&
+  ici("ca|chiffres?|ventes?|vend\\w*|marche\\w*|rapporte\\w*|fait|fais|meilleure?s?|pires?").test(texte) &&
+  !ici("ouvr\\w*|ferm\\w*|pay\\w*|travaill\\w*|droit|majore?\\w*|prochains?|demain|equipe|hors|sans|sauf").test(texte);
+const BATTRE = ici(
+  "(?:battre|depasser|egaler|rattraper|faire (?:mieux|plus|autant) (?:que|qu)) ((?:(?:le|la|les|l|mon|ma|en|au|a|record|chiffre|ca|celui|celle|du|de|d) )*(?:(?:mois|semaine|annee|an) (?:derniere?|passee?|precedente?|d avant)|(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?|20\\d\\d))",
+);
+
 export function mesureDemande(texte: string): Mesure | null {
+  const fermer = fermetureDemandee(texte);
+  if (fermer) return fermer;
+  if (feriesDemandes(texte)) return { genre: "feries" };
+  const contre = ici("combien|manque|reste|encore|vais|va|allons").test(texte) ? BATTRE.exec(texte)?.[1] : null;
+  if (contre && !ici("couverts?|clients?|resultat|benefice|marge|avis").test(texte)) return { genre: "battre", contre };
   const serie = serieDemandee(texte);
   if (serie) return serie;
   const achat = PAS_UN_ACHAT.test(texte) ? null : SI_ACHAT.exec(texte);
@@ -129,6 +165,12 @@ export function phraseDeLaMesure(c: Mesure): string {
       return `si ${c.quoi} ${c.sens > 0 ? "augmente" : "baisse"} de ${fr(c.pct)} %`;
     case "autonomie":
       return "combien de jours de tresorerie";
+    case "fermer":
+      return `si je ferme${c.jours ? ` ${c.jours} jours` : ""}`;
+    case "feries":
+      return "ventes des jours feries";
+    case "battre":
+      return `combien il reste pour battre ${c.contre}`;
   }
 }
 
@@ -157,6 +199,12 @@ export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string 
       return reste(texte.replace(SI_ACHAT, " "));
     case "autonomie":
       return "";
+    case "fermer":
+      return reste(texte.replace(FERMER, " ").replace(FERMER_DUREE, " "));
+    case "feries":
+      return reste(texte.replace(FERIES, " "));
+    case "battre":
+      return reste(texte.replace(BATTRE, " "));
     default:
       return null;
   }

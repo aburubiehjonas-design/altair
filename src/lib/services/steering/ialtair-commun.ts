@@ -191,3 +191,16 @@ export function moisDe({ from: debut, to }: Period): Period[] {
   }
   return out;
 }
+
+/** Le mois fini le plus récent : dans le mois en cours, des factures d'achat manquent souvent. */
+export function moisFini(d: Demande): PeriodeLue {
+  const m = monthOf(addDaysIso(monthOf(d.today).from, -1));
+  return {
+    ...periodeParDefaut("mois", d.today),
+    period: m,
+    entiere: m,
+    enCours: false,
+    dit: nomMois(m.from),
+    parDefaut: false,
+  };
+}
