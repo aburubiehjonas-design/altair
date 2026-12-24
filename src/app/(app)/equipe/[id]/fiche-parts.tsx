@@ -58,7 +58,7 @@ export function KeyValues({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="divide-y divide-border rounded-2xl border border-border">
       {rows.map(([k, v]) => (
-        <div key={k} className="grid grid-cols-2 gap-3 px-5 py-3.5 text-sm">
+        <div key={k} className="grid grid-cols-2 gap-3 px-4 py-3.5 text-sm sm:px-5">
           <dt className="text-fg">{k}</dt>
           <dd>{v ?? <span className="text-muted">Non renseigné</span>}</dd>
         </div>

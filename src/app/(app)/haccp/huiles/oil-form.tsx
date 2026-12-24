@@ -92,14 +92,14 @@ export function OilForm({
       </fieldset>
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Type</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex gap-2">
           {kinds.map((k) => (
             <button
               key={k.code}
               type="button"
               aria-pressed={kind === k.code}
               onClick={() => setKind(k.code)}
-              className={`min-h-12 rounded-btn border px-0.5 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
+              className={`min-h-12 flex-auto rounded-btn border px-1 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
             >
               {k.label.split(" (")[0]}
             </button>
