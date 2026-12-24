@@ -4,6 +4,7 @@ import { normaliser } from "@/lib/ialtair/texte";
 import { valeur } from "@/lib/ialtair/reponse";
 import { issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
+import { listCustomers } from "@/lib/services/reservations/customers";
 import { customerAnalysis } from "@/lib/services/reservations/customer-analytics";
 import { LIGNES_MAX, SITES_MAX, blocChiffres, lienSite, type Reponseur } from "@/lib/services/steering/ialtair-commun";
 
@@ -103,6 +104,21 @@ export const pannes: Reponseur = async (d) => {
 
 /** « Combien de clients fidèles ? » : les comptes seulement. Aucun nom de client n'est écrit dans une conversation gardée. */
 export const clients: Reponseur = async (d) => {
+  // « Combien de fiches clients j'ai ? » : le fichier entier, et non les couverts servis.
+  if (/(?<= |^)(?:fiches?|fichier|base)(?= |$)/.test(d.texte)) {
+    const { total } = await listCustomers(d.ctx, { today: d.today });
+    return blocChiffres("clients", d, null, {
+      titre: "Fichier clients",
+      texte: total
+        ? `${pluriel(total, "fiche client", "fiches clients")} dans votre fichier.`
+        : "Votre fichier clients est vide.",
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Clients › fiches"],
+      aSavoir: ["Un client sans fiche n'est pas compté. Une fiche anonymisée non plus."],
+      liens: [{ href: "/clients", label: "Voir les clients" }],
+    });
+  }
   const un = d.sites.length === 1 && d.total > 1 ? d.sites[0]!.id : "all";
   const { figures: f, atRisk } = await customerAnalysis(d.ctx, un, d.today);
   const connus = f.active!.value !== null && f.active!.value !== "0";
