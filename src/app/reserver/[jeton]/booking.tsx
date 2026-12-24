@@ -28,7 +28,8 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   const [times, setTimes] = useState<{ time: string; service: string }[] | null>(null);
   const [time, setTime] = useState("");
   const [loading, start] = useTransition();
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState<false | "coupure" | "panne">(false);
+  const [attempt, setAttempt] = useState(0);
   /** Coordonnées affichées dès la première heure choisie, puis gardées : changer de date ne les efface plus. */
   const [opened, setOpened] = useState(false);
   const [searching, search] = useTransition();
@@ -48,18 +49,23 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
     start(async () => {
       try {
         const free = await timesAction(token, day, covers);
+        if (!free) {
+          setOffline("panne");
+          setTimes([]);
+          return;
+        }
         setTimes(free);
         setTime((t) => (free.some((x) => x.time === t) ? t : ""));
         setOffline(false);
       } catch (e) {
         // Coupure de réseau : on le dit au lieu d'une page d'erreur ; le choix du jour et des couverts reste.
         if (!estCoupureReseau(e)) throw e;
-        setOffline(true);
+        setOffline("coupure");
         setTimes([]);
       }
     });
     // Refus (heure prise entre-temps) : les heures sont relues, celles qui ne sont plus libres disparaissent.
-  }, [token, day, covers, state]);
+  }, [token, day, covers, state, attempt]);
   if (state.status === "done")
     return (
       <div role="status" className="space-y-2 text-sm" data-booking-done>
@@ -133,10 +139,20 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         {loading || times === null ? (
           <p className="text-sm text-muted">Recherche des disponibilités…</p>
         ) : offline ? (
-          <p role="alert" className="text-sm text-danger" data-offline>
-            Pas de connexion : impossible de lire les disponibilités. Vérifiez le réseau, puis changez de jour ou
-            revenez.
-          </p>
+          <div role="alert" className="space-y-2 text-sm" data-offline={offline}>
+            <p className="text-danger">
+              {offline === "coupure"
+                ? "Pas de connexion : impossible de lire les disponibilités. Vérifiez le réseau, puis réessayez."
+                : "Les disponibilités ne s'affichent pas pour le moment. Réessayez, ou appelez le restaurant."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 font-semibold text-fg shadow-xs hover:border-accent"
+            >
+              Réessayer
+            </button>
+          </div>
         ) : !times.length ? (
           <div className="space-y-2 text-sm text-muted" data-no-times>
             <p>
@@ -157,7 +173,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
                       else setNoNext(next.refus ?? "Rien de libre dans le mois qui suit : appelez le restaurant.");
                     } catch (e) {
                       if (!estCoupureReseau(e)) throw e;
-                      setOffline(true);
+                      setOffline("coupure");
                     }
                   })
                 }

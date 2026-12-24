@@ -31,6 +31,7 @@ import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketin
 import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn =
@@ -192,7 +193,10 @@ export default async function SeoPage({
                     {c.href && (canStructure || !c.href.startsWith("/administration")) && (
                       <>
                         {" "}
-                        <Link href={c.href} className="text-accent underline underline-offset-2">
+                        <Link
+                          href={lienEtablissement(c.href, est.id)}
+                          className="text-accent underline underline-offset-2"
+                        >
                           Ouvrir
                         </Link>
                       </>

@@ -147,3 +147,13 @@ export function dishInChinese(name: string, own: Readonly<Record<string, string>
   if (!k) return null;
   return (Object.hasOwn(own, k) ? own[k] : null) || BY_KEY.get(k) || null;
 }
+
+/**
+ * Photos gardées quand le sujet change : celle mise d'office pour le plat précédent s'en va (sinon la photo du premier plat
+ * partait avec le nom du second), celles choisies à la main restent (C04-111).
+ */
+export function photosDuSujet(current: string[], previousAuto?: string, nextAuto?: string): string[] {
+  const untouched = !current.length || (current.length === 1 && current[0] === previousAuto);
+  if (!untouched) return current;
+  return nextAuto ? [nextAuto] : [];
+}

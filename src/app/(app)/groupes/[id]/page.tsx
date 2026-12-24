@@ -72,7 +72,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
           </span>
         }
         actions={
-          <Link href="/groupes" className="text-sm text-accent underline">
+          <Link href={`/groupes?e=${d.establishmentId}`} className="text-sm text-accent underline">
             Tous les groupes
           </Link>
         }
@@ -208,7 +208,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                       ? `ALTAIR la redemande à chaque lecture du compte du Club (toutes les 15 minutes)${
                           d.clubRead.lastSyncAt ? `, dernière lecture le ${stamp(d.clubRead.lastSyncAt)}` : ""
                         }.`
-                      : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Groupes."}
+                      : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Réglages › Connexions."}
                   </p>
                 </div>
               )}

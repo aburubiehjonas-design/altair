@@ -4,6 +4,7 @@ import { groupAction, type GroupState } from "../actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { menuHint, type PublicMenu } from "@/lib/reservations/group-menu-hint";
 
 const KINDS = [
   { code: "groupe", label: "Repas de groupe" },
@@ -13,31 +14,6 @@ const KINDS = [
   { code: "traiteur", label: "Traiteur / à emporter" },
   { code: "autre", label: "Autre" },
 ];
-
-type PublicMenu = {
-  id: string;
-  name: string;
-  category: string;
-  description: string | null;
-  perPerson: string;
-  minGuests: number | null;
-  maxGuests: number | null;
-  availableFrom: string | null;
-  availableTo: string | null;
-};
-const fr = (d: string) => d.split("-").reverse().join("/");
-const euro = (v: string) => `${v.replace(".", ",")} €`;
-function menuHint(m: PublicMenu) {
-  const parts = [`${euro(m.perPerson)} TTC / pers.`];
-  if (m.availableFrom && m.availableTo)
-    parts.push(
-      m.availableFrom === m.availableTo
-        ? `le ${fr(m.availableFrom)}`
-        : `du ${fr(m.availableFrom)} au ${fr(m.availableTo)}`,
-    );
-  if (m.minGuests || m.maxGuests) parts.push(`${m.minGuests ?? 1} à ${m.maxGuests ?? "∞"} pers.`);
-  return parts.join(" · ");
-}
 
 export function GroupRequest({
   token,
