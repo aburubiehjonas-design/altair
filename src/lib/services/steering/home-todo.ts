@@ -13,6 +13,7 @@ import { todayParis } from "@/lib/web/scope";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
 import {
   dayMoment,
+  fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
   fromWatchItem,
@@ -34,6 +35,7 @@ import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { payables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
@@ -155,28 +157,10 @@ export async function homeTodo(
     // Plus de rappel « Commander <fournisseur> » (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
     jobs.push(
       safe("achats", "receptions", async () =>
-        (await receptionsByDate(ctx, ids, now)).days
-          .flatMap((d) => d.orders)
-          .filter((o) => o.state === "en_retard" || o.state === "aujourdhui")
-          .map((o) => ({
-            key: `achats-recevoir-${o.id}`,
-            module: "achats" as const,
-            level: "semaine" as const,
-            title: `Recevoir ${o.supplierName}`,
-            detail: [
-              o.state === "en_retard"
-                ? `attendue le ${o.expectedDate.split("-").reverse().join("/")}`
-                : "attendue aujourd'hui",
-              where(o.establishmentName),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-            date: o.expectedDate,
-            amount: o.totalHt,
-            minutes: 5,
-            href: `/achats/commandes/${o.id}#reception`,
-            action: "Recevoir",
-          })),
+        fromDeliveries(
+          (await receptionsByDate(ctx, ids, now)).days.flatMap((d) => d.orders),
+          (o) => where(o.establishmentName),
+        ),
       ),
     );
     jobs.push(
@@ -278,6 +262,11 @@ export async function homeTodo(
       jobs.push(
         safe("administratif", "securite", () => safetyTodos(ctx, e, { rh: packs.includes("rh"), multi, today })),
       );
+
+  // Pannes et entretien : pour qui les suit ou valide les devis, même sans le menu Administratif (chef de cuisine).
+  if (can("maintenance.view") && (can("maintenance.manage") || can("maintenance.approve")))
+    for (const e of ests)
+      jobs.push(safe("administratif", "entretien", () => maintenanceTodos(ctx, e, { multi, today })));
 
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(

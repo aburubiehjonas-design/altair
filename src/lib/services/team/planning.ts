@@ -2,7 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { postedAbsenceKind, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
@@ -10,10 +10,10 @@ import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
@@ -74,6 +74,7 @@ import {
 import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { employeeForOthers } from "@/lib/services/team/team";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
@@ -713,21 +714,23 @@ export function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): strin
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
 export async function getWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
-  return hidePay(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
+  return forViewer(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
 }
 
 /**
  * Paie d'une personne (chantier 13, C13-008) : coût ÷ heures donnait le taux horaire de chacun à qui voit seulement
- * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent.
+ * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent. L'état civil
+ * et les titres suivent les mêmes droits que la fiche de la personne (C13-026).
  */
-function hidePay<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
+function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
   const paySeen = canReadPayroll(ctx);
-  if (paySeen) return { ...w, paySeen };
+  const rows = w.rows.map((r) => ({ ...r, employee: employeeForOthers(ctx, r.employee) }));
+  if (paySeen) return { ...w, rows, paySeen };
   const bare = <C extends object | null>(c: C): C => (c ? { ...c, hourlyRateGross: null, monthlyGross: null } : c);
   return {
     ...w,
     paySeen,
-    rows: w.rows.map((r) => ({
+    rows: rows.map((r) => ({
       ...r,
       rate: null,
       cost: null,
@@ -748,7 +751,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     asc(sql`lower(${schema.employees.lastName})`),
     asc(sql`lower(${schema.employees.firstName})`),
   ];
-  const [localEmps, shiftRows, edgeShifts, [week]] = await allFor(dbx, [
+  const [localEmps, shiftRows, edgeShifts, [week], idleRows] = await allFor(dbx, [
     () =>
       dbx
         .select()
@@ -791,7 +794,22 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
         .where(
           and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
         ),
+    // Services d'un salarié absent toute la journée : affichés avec leur alerte, mais pas comptés (C02-048).
+    () =>
+      dbx
+        .select({ id: schema.shifts.id })
+        .from(schema.shifts)
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            eq(schema.shifts.establishmentId, establishmentId),
+            gte(schema.shifts.date, monday),
+            lte(schema.shifts.date, sunday),
+            not(expectedShift()),
+          ),
+        ),
   ]);
+  const idleShifts = new Set(idleRows.map((x) => x.id));
   const noteRows = await dbx
     .select()
     .from(schema.planningDayNotes)
@@ -844,13 +862,20 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     const byDay = Object.fromEntries(days.map((d) => [d, own.find((c) => isActiveOn(c, d)) ?? null]));
     const contract = days.map((d) => byDay[d]).find(Boolean) ?? null;
     const empShifts = shiftRows.filter((s) => s.employeeId === e.id);
-    const minutes = empShifts.reduce((n, s) => n + workedMinutes(s), 0);
+    const minutes = empShifts.reduce((n, s) => n + (idleShifts.has(s.id) ? 0 : workedMinutes(s)), 0);
     const realMinutes = empShifts.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
     const meals = empShifts.reduce((n, s) => n + (s.validatedAt ? s.meals : 0), 0);
     const rate = hourlyRate(contract);
     const contractMinutes = contract?.weeklyHours
       ? Math.round(Number(new D(contract.weeklyHours).times(60).toFixed(0)))
       : null;
+    // Heures attendues cette semaine : contrat au prorata des jours, moins les congés et arrêts, comme le cumul (C02-049).
+    const due = weekDue(
+      days,
+      (d) => byDay[d] ?? undefined,
+      allAbsences.filter((a) => a.employeeId === e.id),
+    );
+    const dueMinutes = contractMinutes === null || due === "inconnu" ? null : due;
     return {
       employee: e,
       contract,
@@ -859,7 +884,8 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       absences: absences.filter((a) => a.employeeId === e.id),
       minutes,
       contractMinutes,
-      diffMinutes: contractMinutes === null ? null : minutes - contractMinutes,
+      dueMinutes,
+      diffMinutes: dueMinutes === null ? null : minutes - dueMinutes,
       rate,
       realMinutes,
       meals,
@@ -896,6 +922,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, rowIds),
+            expectedShift(),
             gte(schema.shifts.date, addDays(monday, -77)),
             lte(schema.shifts.date, addDays(monday, -1)),
           ),
@@ -1043,6 +1070,8 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       : ("brouillon" as "brouillon" | "publie" | "modifie"),
     publishedAt: week?.publishedAt ?? null,
     shiftCount: shiftRows.length,
+    /** Services laissés au planning d'un salarié absent toute la journée : affichés, jamais comptés. */
+    idleShifts,
     /** null = toutes les équipes (ou rien de publié) ; sinon les équipes publiées. */
     publishedTeams: week?.publishedAt ? (week.publishedTeams ?? null) : null,
     hasPublishedPdf: !!week?.publishedAt && !!week.publishedPdf,
@@ -1299,6 +1328,9 @@ async function weekTeams(tx: Tx, organizationId: string, establishmentId: string
   return [...new Set([...emps.map((x) => x.t), ...ss.map((x) => x.t)])].sort();
 }
 
+/** Depuis cette date, le PDF archivé n'écrit plus le motif des absences (mise en ligne de la v0.1037 comprise). */
+const NEUTRAL_PDF_SINCE = new Date("2026-12-26T00:00:00Z");
+
 /** PDF archivé à la dernière publication de la semaine (null s'il n'y en a pas). */
 export async function publishedPlanningPdf(
   ctx: AccessContext,
@@ -1319,6 +1351,12 @@ export async function publishedPlanningPdf(
         eq(schema.planningWeeks.weekStart, monday),
       ),
     );
+  // Un PDF archivé avant la C02-051 peut porter le motif d'une absence : refait sans lui pour qui n'y a pas droit.
+  if (w?.at && w.pdf && w.at < NEUTRAL_PDF_SINCE && !seesAbsenceReason(ctx))
+    return {
+      ...(await weekPlanningPdf(ctx, establishmentId, monday, { publishedOnly: true }, dbx)),
+      fileName: `planning-${monday}-publie.pdf`,
+    };
   return w?.at && w.pdf ? { bytes: new Uint8Array(w.pdf), fileName: `planning-${monday}-publie.pdf` } : null;
 }
 
@@ -1624,8 +1662,9 @@ export async function validateDay(
           eq(schema.shifts.date, d),
           sql`${schema.shifts.employeeId} is not null`,
           sql`${schema.shifts.validatedAt} is null`,
-          // Absent toute la journée : son service n'a pas été fait (C02-045).
+          // Absent : son service n'a pas été fait (C02-045). Absent une partie du service : heures à saisir à la main.
           expectedShift(),
+          not(halfAbsent()),
           // Audit ChatGPT PEO-02 (v0.565) : un salarié qui a pointé ce jour-là se valide depuis l'émargement, avec ses
           // heures pointées (écart et motif), jamais « tel que prévu ».
           sql`not exists (select 1 from ${schema.clockEvents} ce where ce.organization_id = ${schema.shifts.organizationId}
@@ -1730,7 +1769,7 @@ export async function weekPerformance(
   const salesBy = new Map(sales.map((x) => [x.date, new D(x.ht)]));
   const rateOf = new Map(w.rows.map((r) => [r.employee.id, r.rate]));
   const days = w.days.map((date) => {
-    const list = w.rows.flatMap((r) => r.shifts).filter((x) => x.date === date);
+    const list = w.rows.flatMap((r) => r.shifts).filter((x) => x.date === date && !w.idleShifts.has(x.id));
     const planned = list.reduce((n, x) => n + workedMinutes(x), 0);
     const validated = list.filter((x) => x.validatedAt);
     const real = validated.reduce((n, x) => n + (realWorkedMinutes(x) ?? 0), 0);
@@ -1824,7 +1863,7 @@ export async function weekPerformance(
       : null,
   };
   return {
-    week: hidePay(ctx, w),
+    week: forViewer(ctx, w),
     canSales,
     laborSeen,
     days: laborSeen ? days : days.map((d) => ({ ...d, plannedCost: null, realCost: null, costPct: null })),
@@ -2371,8 +2410,10 @@ export async function weekPlanningPdf(
               cells: w.days.map((d) => [
                 ...r.absences
                   .filter((a) => a.date === d)
-                  .map((a) => ({ text: absenceLabel(a.kind), color: "#a1a1aa" })),
-                ...r.shifts.filter((x) => x.date === d).map((x) => ({ text: shiftText(x), color: shiftColor(x).hex })),
+                  .map((a) => ({ text: absenceLabel(postedAbsenceKind(a.kind)), color: "#a1a1aa" })),
+                ...r.shifts
+                  .filter((x) => x.date === d && !w.idleShifts.has(x.id))
+                  .map((x) => ({ text: shiftText(x), color: shiftColor(x).hex })),
               ]),
             })),
             ...(open.length
@@ -2697,6 +2738,29 @@ export async function monthPlanningXlsx(
   };
 }
 
+/**
+ * Heures attendues d'un salarié sur une semaine : contrat de chaque jour (avenant en milieu de semaine : C02-027), moins les
+ * congés, maladies, formations… au même crédit que la bande d'heures (1/5 de semaine par jour, 5 jours au plus, jamais le
+ * dimanche ; un congé du mercredi au dimanche ne dispense donc pas du lundi et du mardi, C02-029).
+ * Null sans contrat cette semaine-là ; « inconnu » si la durée du contrat n'est pas saisie.
+ */
+function weekDue(
+  days: string[],
+  contractOn: (day: string) => { weeklyHours: string | null } | undefined,
+  absences: { date: string; kind: string; part: string }[],
+): number | null | "inconnu" {
+  const week = contractWeek(
+    days.map((date) => {
+      const c = contractOn(date);
+      return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+    }),
+  );
+  if (week.unknown.size) return "inconnu";
+  if (week.base === null) return null;
+  const excused = paidAbsenceTenths(absences.filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)));
+  return Math.max(0, week.base - Math.round([...excused].reduce((n, [d, t]) => n + week.credit(d, t), 0)));
+}
+
 /* ───────────── Compteurs de la colonne salarié : cumul d'heures depuis le 1er janvier ───────────── */
 
 type YearDone = { byWeek: Map<string, number>; first: string | null };
@@ -2993,24 +3057,17 @@ export async function cumulativeBalances(
     // Semaine par semaine, chaque jour avec son contrat (avenant en milieu de semaine : C02-027).
     for (let m = mondayOf(first); m <= monday; m = addDays(m, 7)) {
       const days = weekDates(m).filter((d) => d >= yearStart && d <= sunday);
-      const week = contractWeek(
-        days.map((date) => {
-          const c = own.find((x) => isActiveOn(x, date));
-          return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
-        }),
+      const due = weekDue(
+        days,
+        (d) => own.find((c) => isActiveOn(c, d)),
+        days.flatMap((d) => myAbs.get(d) ?? []),
       );
-      if (week.unknown.size) {
+      if (due === "inconnu") {
         unknown = true;
         break;
       }
-      if (week.base === null) continue;
+      if (due === null) continue;
       since ??= days.find((d) => own.some((c) => isActiveOn(c, d))) ?? null;
-      // Congés, maladie, formation… : même crédit que la bande d'heures (1/5 de semaine par jour, 5 jours au plus, jamais le
-      // dimanche). Un congé du mercredi au dimanche ne dispense donc plus du lundi et du mardi (C02-029).
-      const excused = paidAbsenceTenths(
-        days.flatMap((d) => myAbs.get(d) ?? []).filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)),
-      );
-      const due = Math.max(0, week.base - Math.round([...excused].reduce((n, [d, t]) => n + week.credit(d, t), 0)));
       total += (myDone.get(m) ?? 0) - due;
     }
     out.set(id, unknown || !since ? null : { minutes: total, since });

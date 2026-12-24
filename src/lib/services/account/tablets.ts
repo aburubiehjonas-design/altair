@@ -453,6 +453,8 @@ export async function loadTabletSession(
   operatorToken: string | null,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Faux pour une mise à jour automatique de l'écran : personne n'a touché la tablette, le prénom n'est pas prolongé. */
+  prolonger = true,
 ): Promise<TabletSession | null> {
   if (!token || token.length > 100) return null;
   const [row] = await dbx
@@ -502,7 +504,7 @@ export async function loadTabletSession(
     const person = await haccpPersonUser(d, d.operatorEmployeeId, dbx);
     if (person) {
       let until = d.operatorUntil;
-      if (until.getTime() - now.getTime() < (HACCP_PERSON_MINUTES - 5) * 60_000) {
+      if (prolonger && until.getTime() - now.getTime() < (HACCP_PERSON_MINUTES - 5) * 60_000) {
         until = new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000);
         await dbx.update(schema.tabletDevices).set({ operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
       }

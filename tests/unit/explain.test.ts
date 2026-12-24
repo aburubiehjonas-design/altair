@@ -95,6 +95,7 @@ describe("explications en langage simple (FIN-EXPLAIN-001)", () => {
         overheadRatePct: "40",
         taxRatePct: "15",
         totals: { revenueHt: "300", materialCost: "120", margin: "180", profitBeforeTax: "60", profitAfterTax: "50" },
+        uncosted: null,
         materialGap: { theoretical: "120", actual: "150", diff: "30" },
         revenueCoveragePct: "30",
       },
@@ -103,5 +104,34 @@ describe("explications en langage simple (FIN-EXPLAIN-001)", () => {
     expect(e.some((x) => /Entrecôte, 60,00 € après impôt \(6,00 € par assiette\)/.test(x))).toBe(true);
     expect(e.some((x) => /Salade fait perdre de l'argent : 2,00 € par assiette/.test(x))).toBe(true);
     expect(e.some((x) => /30,00 € de marchandises de plus/.test(x))).toBe(true);
+  });
+
+  it("une semaine entamée ne concourt pas face à des semaines entières (C19-069)", () => {
+    const row = (label: string, from: string, to: string, after: string) => ({
+      key: label,
+      label,
+      period: { from, to },
+      line: line({ revenueHt: "1000", profitBeforeTax: after, profitAfterTax: after }),
+      compare: null,
+    });
+    const e = explainProfit({
+      total: line({ revenueHt: "3000", profitBeforeTax: "900", profitAfterTax: "900" }),
+      rows: [
+        row("Semaine 49", "2026-11-30", "2026-12-06", "500"),
+        row("Semaine 50", "2026-12-07", "2026-12-13", "300"),
+        row("Semaine 51", "2026-12-14", "2026-12-17", "100"),
+      ],
+    }).map((x) => norm(x.text));
+    expect(e.find((x) => x.startsWith("Meilleur"))).toMatch(/Semaine 49 .* Moins bon : Semaine 50/);
+    // Février (28 jours) reste comparé aux mois de 31 jours.
+    const m = explainProfit({
+      total: line({ revenueHt: "3000", profitBeforeTax: "900", profitAfterTax: "900" }),
+      rows: [
+        row("janv.", "2026-01-01", "2026-01-31", "500"),
+        row("févr.", "2026-02-01", "2026-02-28", "100"),
+        row("mars", "2026-03-01", "2026-03-20", "50"),
+      ],
+    }).map((x) => norm(x.text));
+    expect(m.find((x) => x.startsWith("Meilleur"))).toMatch(/janv\. .* Moins bon : févr\./);
   });
 });

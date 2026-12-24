@@ -4,7 +4,7 @@
  * signature existantes (Mon espace › Documents) et ne vaut que pour la version signée.
  */
 import { nomFichier } from "@/lib/format/sans-accent";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -214,6 +214,10 @@ export async function getJobSheet(ctx: AccessContext, id: string, today = todayP
   return { ...s, holders: by.get(s.id) ?? [] };
 }
 
+/** Une écriture de fiche à la fois par établissement : sans lui, deux enregistrements simultanés créent la fiche en double. */
+const lockSheets = (tx: DB, establishmentId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fiches-poste:${establishmentId}`}))`);
+
 /** Un intitulé de contrat ne renvoie qu'à une fiche : sinon on ne saurait pas laquelle faire signer. */
 async function assertFree(
   ctx: AccessContext,
@@ -245,13 +249,15 @@ export async function saveJobSheet(
   const sections = v.sections as SheetSections;
   if (!before?.pdfName && !v.mission && !SHEET_SECTIONS.some((s) => sections[s.code]?.length))
     throw new JobSheetError("Écrivez au moins la mission ou une ligne.");
-  await assertFree(ctx, before?.establishmentId ?? est.id, v, id, dbx);
   const text = (s: { title: string; mission: string; sections: SheetSections }) =>
     JSON.stringify([s.title, s.mission, SHEET_SECTIONS.map((x) => s.sections[x.code] ?? [])]);
   const changed =
     !!before && !before.pdfName && text(before) !== text({ title: v.title, mission: v.mission, sections });
   const data = { title: v.title, team: v.team, positions: v.positions, mission: v.mission, sections };
   return dbx.transaction(async (tx) => {
+    const at = before?.establishmentId ?? est.id;
+    await lockSheets(tx, at);
+    await assertFree(ctx, at, v, id, tx);
     const [row] = before
       ? await tx
           .update(J)
@@ -288,17 +294,21 @@ export async function saveJobSheet(
 export async function createMissingSheets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   assertPermission(ctx, "team.view");
-  const { sheets, without } = await listJobSheets(ctx, establishmentId, todayParis(), dbx);
-  const taken = new Set(sheets.flatMap((s) => [s.title, ...s.positions]).map(positionKey));
-  const created: string[] = [];
-  for (const w of without) {
-    const t = templateFor(w.position);
-    if (!t || taken.has(positionKey(t.title))) continue;
-    await createFromTemplate(ctx, establishmentId, t.code, taken, dbx);
-    for (const p of [t.title, ...t.positions]) taken.add(positionKey(p));
-    created.push(t.title);
-  }
-  return created;
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    await lockSheets(tx, est.id);
+    const { sheets, without } = await listJobSheets(ctx, est.id, todayParis(), tx);
+    const taken = new Set(sheets.flatMap((s) => [s.title, ...s.positions]).map(positionKey));
+    const created: string[] = [];
+    for (const w of without) {
+      const t = templateFor(w.position);
+      if (!t || taken.has(positionKey(t.title))) continue;
+      await createFromTemplate(ctx, est.id, t.code, taken, tx);
+      for (const p of [t.title, ...t.positions]) taken.add(positionKey(p));
+      created.push(t.title);
+    }
+    return created;
+  });
 }
 
 async function createFromTemplate(
@@ -345,7 +355,6 @@ export async function importJobSheet(
   } catch {
     throw new JobSheetError("Ce fichier n'est pas un PDF lisible, ou il est protégé par un mot de passe.");
   }
-  await assertFree(ctx, before?.establishmentId ?? est.id, v, id, dbx);
   const pdfName = file.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "fiche-de-poste.pdf";
   const data = {
     title: v.title,
@@ -357,6 +366,9 @@ export async function importJobSheet(
     pdfName,
   };
   return dbx.transaction(async (tx) => {
+    const at = before?.establishmentId ?? est.id;
+    await lockSheets(tx, at);
+    await assertFree(ctx, at, v, id, tx);
     const [row] = before
       ? await tx
           .update(J)

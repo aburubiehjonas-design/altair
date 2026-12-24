@@ -54,6 +54,18 @@ export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; 
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/**
+ * Le mot est-il dans le libellé ? Un mot court (moins de 5 lettres) doit commencer un mot : « eau » rangeait
+ * « BUREAU VALLEE » dans l'énergie (C19-064).
+ */
+function hasKeyword(label: string, keyword: string): boolean {
+  if (!keyword) return false;
+  if (keyword.length >= 5) return label.includes(keyword);
+  for (let i = label.indexOf(keyword); i >= 0; i = label.indexOf(keyword, i + 1))
+    if (i === 0 || !/[a-z]/.test(label[i - 1]!) || !/[a-z]/.test(keyword[0]!)) return true;
+  return false;
+}
+
 /** Première règle qui s'applique (les mots les plus longs d'abord : « remise carte » avant « carte »). */
 export function categorize(
   label: string,
@@ -66,7 +78,7 @@ export function categorize(
   for (const r of sorted) {
     if (r.direction === "in" && out) continue;
     if (r.direction === "out" && !out) continue;
-    if (l.includes(fold(r.keyword).trim())) return r.category;
+    if (hasKeyword(l, fold(r.keyword).trim())) return r.category;
   }
   return null;
 }

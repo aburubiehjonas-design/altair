@@ -7,9 +7,9 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
-import { deliveryFor, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
+import { earliestDelivery, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
@@ -21,9 +21,10 @@ import {
 } from "@/lib/services/purchasing/orders";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
+import { parisHHMM } from "@/lib/team/clock";
 import { templateNote } from "@/lib/purchasing/order-note";
 import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
@@ -56,6 +57,16 @@ async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
   if (!t) return null;
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
+}
+
+/** Accès de la personne au nom de qui les brouillons sont préparés ; null si elle ne peut plus commander pour ce restaurant. */
+async function canPrepare(
+  t: Pick<typeof schema.orderTemplates.$inferSelect, "createdBy" | "organizationId" | "establishmentId">,
+  dbx: DB,
+): Promise<AccessContext | null> {
+  const ctx = await loadAccessContext(t.createdBy, t.organizationId, dbx);
+  if (!ctx || !hasPermission(ctx, "purchases.manage")) return null;
+  return ctx.establishmentIds === null || ctx.establishmentIds.includes(t.establishmentId) ? ctx : null;
 }
 
 async function checkedLines(ctx: AccessContext, lines: { itemId: string; amount: string }[], dbx: DB) {
@@ -105,6 +116,8 @@ export async function saveOrderTemplate(
   const weekdays = normalizeDays(data.weekdays);
   const before = id ? await loadTemplate(ctx, id, dbx) : null;
   if (id && !before) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
+  // La personne qui l'avait créée ne commande plus ici : celle qui l'enregistre reprend la préparation à son nom.
+  const orphan = !!before && !(await canPrepare(before, dbx));
   return dbx.transaction(async (tx) => {
     let tid = id;
     if (before) {
@@ -115,6 +128,7 @@ export async function saveOrderTemplate(
           supplierId: data.supplierId,
           name: data.name,
           weekdays,
+          ...(orphan ? { createdBy: ctx.userId } : {}),
           updatedAt: new Date(),
         })
         .where(eq(schema.orderTemplates.id, before.id));
@@ -238,8 +252,12 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
   if (!sup) throw new OrderTemplateError("Fournisseur archivé : commande récurrente impossible.");
   const day = todayParis(now);
   const expectedDate =
-    deliveryFor(day, { deliveryDays: sup.deliveryDays, cutoff: sup.orderCutoff, leadTimeDays: sup.leadTimeDays }) ??
-    day;
+    // Heure limite passée : la livraison suivante, sinon le bon ne pourrait plus partir à cette date.
+    earliestDelivery(day, parisHHMM(now), {
+      deliveryDays: sup.deliveryDays,
+      cutoff: sup.orderCutoff,
+      leadTimeDays: sup.leadTimeDays,
+    }) ?? day;
   const O = schema.purchaseOrders;
   const existingDraft = async (x: Pick<DB, "select">) =>
     (
@@ -373,9 +391,21 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
   let prepared = 0;
   for (const t of due) {
     try {
-      const ctx = await loadAccessContext(t.createdBy, t.organizationId, dbx);
+      const ctx = await canPrepare(t, dbx);
       if (!ctx) {
+        // Avant, elle s'arrêtait sans que personne ne le sache.
         await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
+        const users = await membersWith(dbx, t.organizationId, "purchases.manage", t.establishmentId, t.createdBy);
+        if (users.length)
+          await dbx.transaction(async (tx) =>
+            dispatchNotification(tx, t.organizationId, users, {
+              category: "commandes",
+              kind: "commande_recurrente",
+              title: `Commande récurrente non préparée : ${t.name}`,
+              body: "La personne qui l'avait créée ne commande plus pour ce restaurant. Ouvrez-la et enregistrez-la pour la reprendre à votre nom.",
+              href: "/achats/commandes/recurrentes",
+            }),
+          );
         continue;
       }
       const r = await prepareFromTemplate(ctx, t.id, now, dbx);
@@ -384,6 +414,7 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         await dbx.transaction(async (tx) =>
           dispatchNotification(tx, t.organizationId, [t.createdBy], {
             category: "commandes",
+            establishmentId: t.establishmentId,
             kind: "commande_recurrente",
             title: `Commande récurrente prête à relire : ${t.name}`,
             body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
@@ -403,6 +434,7 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         .transaction(async (tx) =>
           dispatchNotification(tx, t.organizationId, [t.createdBy], {
             category: "commandes",
+            establishmentId: t.establishmentId,
             kind: "commande_recurrente",
             title: `Commande récurrente non préparée : ${t.name}`,
             body: `${err instanceof DomainError ? err.message : "Une erreur technique a empêché la préparation du brouillon."} Passez la commande à la main si vous en avez besoin.`,

@@ -15,6 +15,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { isActiveOn } from "@/lib/team/hr";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
@@ -154,6 +155,127 @@ export async function myHourBank(
   return row ?? null;
 }
 
+/** Range des lignes par clé, dans l'ordre reçu. */
+function by<T>(rows: readonly T[], key: (r: T) => string) {
+  const m = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = key(r);
+    const l = m.get(k);
+    if (l) l.push(r);
+    else m.set(k, [r]);
+  }
+  return m;
+}
+
+/** Journée d'un salarié, prévue ou pointée, et ses minutes retenues. */
+interface WorkedDay {
+  employeeId: string;
+  date: string;
+  minutes: number;
+}
+/** Une ligne par salarié et par jour : environ dix restaurants de vingt personnes par processus. */
+const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length, 60_000);
+
+/**
+ * Minutes de chaque journée de l'année. L'équipe entière n'est recalculée que si un shift, un pointage ou une absence de ces
+ * salariés a changé (audit vitesse 360°, lot 6 : 34 000 lignes relues à chaque ouverture de la page).
+ */
+async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
+  const load = () => workedDaysUncached(ctx, employeeIds, from, to, dbx);
+  if (dbx !== defaultDb || employeeIds.length < 2) return load();
+  const s = schema.shifts,
+    c = schema.clockEvents,
+    a = schema.planningAbsences,
+    org = ctx.organizationId;
+  return KEPT_DAYS.lire(
+    `${org}|${[...employeeIds].sort().join(",")}|${from}|${to}`,
+    () =>
+      empreinteDe(dbx, [
+        {
+          table: s,
+          where: and(eq(s.organizationId, org), inArray(s.employeeId, employeeIds), gte(s.date, from), lte(s.date, to)),
+        },
+        {
+          table: c,
+          where: and(eq(c.organizationId, org), inArray(c.employeeId, employeeIds), gte(c.day, from), lte(c.day, to)),
+        },
+        // Une absence écarte le service du jour (`expectedShift`).
+        {
+          table: a,
+          where: and(eq(a.organizationId, org), inArray(a.employeeId, employeeIds), gte(a.date, from), lte(a.date, to)),
+        },
+      ]),
+    load,
+  );
+}
+
+async function workedDaysUncached(
+  ctx: AccessContext,
+  employeeIds: string[],
+  from: string,
+  to: string,
+  dbx: DB,
+): Promise<WorkedDay[]> {
+  const [shifts, clockEvents] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          establishmentId: schema.shifts.establishmentId,
+          employeeId: schema.shifts.employeeId,
+          date: schema.shifts.date,
+          startTime: schema.shifts.startTime,
+          endTime: schema.shifts.endTime,
+          breakMinutes: schema.shifts.breakMinutes,
+          actualStart: schema.shifts.actualStart,
+          actualEnd: schema.shifts.actualEnd,
+          actualBreakMinutes: schema.shifts.actualBreakMinutes,
+          noShow: schema.shifts.noShow,
+          validatedAt: schema.shifts.validatedAt,
+        })
+        .from(schema.shifts)
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            inArray(schema.shifts.employeeId, employeeIds),
+            expectedShift(),
+            gte(schema.shifts.date, from),
+            lte(schema.shifts.date, to),
+          ),
+        ),
+    // RH-15 (v0.542) : la pointeuse compte aussi, comme pour la paie (journée validée, sinon pointée, sinon prévue).
+    () =>
+      dbx
+        .select({
+          employeeId: schema.clockEvents.employeeId,
+          establishmentId: schema.clockEvents.establishmentId,
+          day: schema.clockEvents.day,
+          kind: schema.clockEvents.kind,
+          at: schema.clockEvents.at,
+          status: schema.clockEvents.status,
+        })
+        .from(schema.clockEvents)
+        .where(
+          and(
+            eq(schema.clockEvents.organizationId, ctx.organizationId),
+            inArray(schema.clockEvents.employeeId, employeeIds),
+            gte(schema.clockEvents.day, from),
+            lte(schema.clockEvents.day, to),
+            ne(schema.clockEvents.status, "annule"),
+          ),
+        )
+        .orderBy(asc(schema.clockEvents.at)),
+  ]);
+  // PERF-10 (audit performance 19/12/2026) : shifts et pointages rangés par salarié et par jour une seule fois.
+  const shiftsOn = by(shifts, (s) => `${s.employeeId}|${s.date}`),
+    eventsOn = by(clockEvents, (x) => `${x.employeeId}|${x.day}`);
+  return [...new Set([...shiftsOn.keys(), ...eventsOn.keys()])].map((k) => {
+    const [employeeId, date] = k.split("|") as [string, string];
+    // Même règle que la paie et la masse salariale (`dayMinutesAcross`, RH-15).
+    const minutes = dayMinutesAcross(shiftsOn.get(k) ?? [], eventsOn.get(k) ?? [], { plannedFallback: "any" });
+    return { employeeId, date, minutes };
+  });
+}
+
 /** Calcul commun (droits vérifiés par l'appelant). */
 async function computeHourBank(
   ctx: AccessContext,
@@ -178,21 +300,9 @@ async function computeHourBank(
   ).filter((e) => !opts.employeeId || e.id === opts.employeeId);
   const ids = emps.map((e) => e.id);
   if (!ids.length) return [];
-  const [contracts, shifts, absences, adjustments, clockEvents] = await allFor(dbx, [
+  const [contracts, worked, absences, adjustments] = await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
-    () =>
-      dbx
-        .select()
-        .from(schema.shifts)
-        .where(
-          and(
-            eq(schema.shifts.organizationId, ctx.organizationId),
-            inArray(schema.shifts.employeeId, ids),
-            expectedShift(),
-            gte(schema.shifts.date, yearStart),
-            lte(schema.shifts.date, yearEnd),
-          ),
-        ),
+    () => workedDays(ctx, ids, yearStart, yearEnd, dbx),
     () =>
       dbx
         .select()
@@ -216,60 +326,21 @@ async function computeHourBank(
             inArray(schema.hourBankAdjustments.year, [Number(year) - 1, Number(year)]),
           ),
         ),
-    // RH-15 (v0.542) : la pointeuse compte aussi, comme pour la paie (journée validée, sinon pointée, sinon prévue).
-    () =>
-      dbx
-        .select({
-          employeeId: schema.clockEvents.employeeId,
-          establishmentId: schema.clockEvents.establishmentId,
-          day: schema.clockEvents.day,
-          kind: schema.clockEvents.kind,
-          at: schema.clockEvents.at,
-          status: schema.clockEvents.status,
-        })
-        .from(schema.clockEvents)
-        .where(
-          and(
-            eq(schema.clockEvents.organizationId, ctx.organizationId),
-            inArray(schema.clockEvents.employeeId, ids),
-            gte(schema.clockEvents.day, yearStart),
-            lte(schema.clockEvents.day, yearEnd),
-            ne(schema.clockEvents.status, "annule"),
-          ),
-        )
-        .orderBy(asc(schema.clockEvents.at)),
   ]);
   const refMonday = mondayOf(asOf);
   const out: HourBankEmployee[] = [];
-  // PERF-10 (audit performance 19/12/2026) : shifts et pointages rangés par salarié puis par jour une seule fois, au lieu
-  // de refiltrer toute l'année pour chaque jour de chaque salarié (0,76 s avec 3 ans d'historique). Même calcul.
-  const by = <T>(rows: T[], key: (r: T) => string) => {
-    const m = new Map<string, T[]>();
-    for (const r of rows) {
-      const k = key(r);
-      const l = m.get(k);
-      if (l) l.push(r);
-      else m.set(k, [r]);
-    }
-    return m;
-  };
-  const shiftsBy = by(shifts, (s) => s.employeeId ?? ""),
+  const workedBy = by(worked, (w) => w.employeeId),
     absencesBy = by(absences, (a) => a.employeeId),
-    eventsBy = by(clockEvents, (x) => x.employeeId),
     contractsBy = by(contracts, (c) => c.employeeId),
     adjustmentsBy = by(adjustments, (a) => a.employeeId);
   for (const e of emps) {
     const own = contractsBy.get(e.id) ?? [];
-    const mine = shiftsBy.get(e.id) ?? [],
+    const mine = workedBy.get(e.id) ?? [],
       abs = absencesBy.get(e.id) ?? [];
-    const myEvents = eventsBy.get(e.id) ?? [];
-    const shiftsOn = by(mine, (s) => s.date),
-      eventsOn = by(myEvents, (x) => x.day);
-    /** Minutes d'une journée : même règle que la paie et la masse salariale (`dayMinutesAcross`, RH-15). */
-    const dayMinutes = (d: string) =>
-      dayMinutesAcross(shiftsOn.get(d) ?? [], eventsOn.get(d) ?? [], { plannedFallback: "any" });
+    const minutesOn = new Map(mine.map((w) => [w.date, w.minutes]));
+    const dayMinutes = (d: string) => minutesOn.get(d) ?? 0;
     // Un jour seulement pointé compte aussi (C02-028) : sans planning, le compteur restait vide malgré les pointages.
-    const dates = [...mine.map((s) => s.date), ...abs.map((a) => a.date), ...eventsOn.keys()].sort();
+    const dates = [...mine.map((w) => w.date), ...abs.map((a) => a.date)].sort();
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
       .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];

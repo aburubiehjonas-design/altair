@@ -5,6 +5,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
+import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { logged } from "@/lib/fallback";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
@@ -18,7 +20,9 @@ import { asText } from "@/lib/web/action-args";
  * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (« dashboard.view », organisation et
  * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
  */
-export async function quickSearchAction(raw: string): Promise<{ groups: SearchGroup[]; incomplete: boolean }> {
+export async function quickSearchAction(
+  raw: string,
+): Promise<{ groups: SearchGroup[]; incomplete: boolean; suggestion?: string | null }> {
   raw = asText(raw);
   const s = await currentSession();
   if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view"))
@@ -37,5 +41,10 @@ export async function quickSearchAction(raw: string): Promise<{ groups: SearchGr
     viewOf(s.org),
     isCentralPurchasing(s.user),
   );
-  return { groups: open, incomplete };
+  // Rien d'autre que des guides d'aide : le mot connu le plus proche, comme sur la page Recherche.
+  const suggestion =
+    incomplete || open.some((g) => g.key !== help?.key)
+      ? null
+      : await searchSuggestion(ctx, q, todayParis()).catch(logged("recherche-proposition", null));
+  return { groups: open, incomplete, suggestion };
 }

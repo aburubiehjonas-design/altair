@@ -11,9 +11,10 @@ import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { userColumns } from "@/lib/db/user-columns";
 import {
   PermissionDeniedError,
@@ -147,12 +148,31 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         lastName: schema.employees.lastName,
         team: schema.employees.team,
         userId: schema.employees.userId,
+        establishmentId: schema.employees.establishmentId,
       })
       .from(schema.employees)
       .where(
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, me.establishmentId),
+          // Un collègue prêté par un autre restaurant travaille ici cette semaine : il est au planning de l'équipe.
+          or(
+            eq(schema.employees.establishmentId, me.establishmentId),
+            inArray(
+              schema.employees.id,
+              dbx
+                .select({ id: schema.shifts.employeeId })
+                .from(schema.shifts)
+                .where(
+                  and(
+                    eq(schema.shifts.organizationId, ctx.organizationId),
+                    eq(schema.shifts.establishmentId, me.establishmentId),
+                    isNotNull(schema.shifts.employeeId),
+                    gte(schema.shifts.date, monday),
+                    lte(schema.shifts.date, sunday),
+                  ),
+                ),
+            ),
+          ),
         ),
       )
       .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.firstName})`)),
@@ -163,13 +183,16 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         and(
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, me.establishmentId),
+          // Un congé accepté : le service resté au planning du responsable n'est plus à faire (C02-050).
+          expectedShift(),
           gte(schema.shifts.date, monday),
           lte(schema.shifts.date, sunday),
         ),
       )
       .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
   ]);
-  const ids = emps.map((e) => e.id);
+  // Absences d'un collègue prêté : elles relèvent du planning de son restaurant, peut-être pas encore publié.
+  const ids = emps.filter((e) => e.establishmentId === me.establishmentId).map((e) => e.id);
   const absences = ids.length
     ? await dbx
         .select()
@@ -247,6 +270,7 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
         eq(schema.shifts.organizationId, ctx.organizationId),
         eq(schema.shifts.employeeId, me.id),
         sql`${schema.shifts.establishmentId} <> ${me.establishmentId}`,
+        expectedShift(),
         gte(schema.shifts.date, monday),
         lte(schema.shifts.date, addDays(monday, 6)),
       ),
@@ -324,6 +348,8 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     monday: w.monday,
     days: w.days,
     published: w.published || away.length > 0,
+    // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
+    ownPublished: w.published,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
@@ -927,6 +953,7 @@ export async function requestAbsence(
       title: `Demande d'absence : ${me.firstName} ${me.lastName}`,
       body: what,
       href: "/equipe/demandes",
+      establishmentId: me.establishmentId,
       email: false,
     });
     const cfg = await activeMailConfig(ctx.organizationId, tx);

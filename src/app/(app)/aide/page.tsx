@@ -16,16 +16,16 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { safePagePath } from "@/lib/feedback/rules";
 import { GLOSSARY, HELP_AREAS, guidesForPage, searchHelp, termsForPage } from "@/lib/help";
-import { guidesOf } from "@/lib/help/access";
+import { guidesOf, lockedGuide } from "@/lib/help/access";
 import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
 import { Fold } from "@/components/help/fold";
 import { GuideList } from "@/components/help/guide-list";
+import { HelpSearch } from "@/components/help/search-box";
 import { TermText } from "@/components/help/steps";
 import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
 import { faqFor } from "./faq";
-import { HelpSearch } from "./search-box";
 
 export const metadata: Metadata = { title: "Aide" };
 
@@ -61,23 +61,32 @@ export default async function AidePage({
       )}
       <PageHeader title="Aide" />
       <HelpSearch q={q} from={from} />
-      {q ? results() : home()}
+      {q ? await results() : home()}
     </>
   );
 
   /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
-  function results() {
+  async function results() {
     const hits = searchHelp(q, guides);
     const pages = search
       ? (searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
         [])
       : [];
-    const none = !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
+    const locked = hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+    const none = !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
         {hits.missing && (
           <Card data-help-missing>
             <p className="text-body text-fg">{hits.missing}</p>
+          </Card>
+        )}
+        {locked && (
+          <Card data-help-locked>
+            <p className="text-body text-fg">
+              Votre compte n&apos;a pas le droit de faire ce geste : « {locked.title} ». Demandez à la personne qui gère
+              ALTAIR dans votre restaurant.
+            </p>
           </Card>
         )}
         {hits.guides.length > 0 && (

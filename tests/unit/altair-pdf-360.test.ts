@@ -18,7 +18,7 @@ import {
 import { wordRetention } from "@/lib/pdf-engine/parse";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
-import { turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
+import { paperLevel, turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
 import { distinct, leftoverTerms, pageList, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
 
 const words = (s: string) => s.split(" ").map((text) => ({ text }));
@@ -314,5 +314,39 @@ describe("caviarder : ce qui échappe à la lecture du texte (contre-audit)", ()
     expect(pageList(Array.from({ length: 20 }, (_, i) => i + 1))).toMatch(/12…$/);
     const box = { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.2 };
     expect(distinct([box, { ...box, x0: 0.11 }, { ...box, y0: 0.5, y1: 0.6 }])).toBe(2);
+  });
+});
+
+describe("papier d'un scan", () => {
+  const page = (paint: (i: number) => number) => Uint8Array.from({ length: 200 * 200 }, (_, i) => paint(i));
+  it("une écriture pâle est vue sur du papier blanc comme sur du papier gris", () => {
+    expect(
+      paperLevel(
+        page((i) => (i % 50 === 0 ? 215 : 255)),
+        200,
+      ),
+    ).toEqual({ paper: 255, ink: 225, grainy: false });
+    const gray = paperLevel(
+      page((i) => (i % 50 === 0 ? 170 : 205)),
+      200,
+    );
+    expect(gray).toEqual({ paper: 205, ink: 175, grainy: false });
+  });
+  it("le grain du papier n'est pas pris pour de l'encre", () => {
+    const grain = paperLevel(
+      page((i) => 215 + ((i * 7919) % 41)),
+      200,
+    );
+    expect(grain.grainy).toBe(true);
+    expect(grain.ink).toBeLessThan(215);
+    expect(grain.ink).toBeGreaterThan(120);
+  });
+  it("une photo sombre sur une moitié de la page ne cache pas le papier", () => {
+    expect(
+      paperLevel(
+        page((i) => (i < 20_000 ? 40 : 250)),
+        200,
+      ).ink,
+    ).toBe(220);
   });
 });

@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { D, convertQuantity, resolveItemContent } from "@/lib/finance";
@@ -6,6 +7,11 @@ import { isCountUnit } from "@/lib/purchasing/count-units";
 import { writeAudit } from "@/lib/services/core/audit";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { ProductError } from "@/lib/services/purchasing/products";
+import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
+import { orderPack } from "@/lib/purchasing/pack-count";
+
+/** Une autre fiche porte déjà ce nom dans la nouvelle unité. */
+export class SameProductInUnitError extends ProductError {}
 
 /**
  * « Compter en litres » (Jonas, 15/12/2026 : « il fallait mettre 90 litres pour 3 fûts ») : un produit compté au fût, au BIB,
@@ -13,10 +19,12 @@ import { ProductError } from "@/lib/services/purchasing/products";
  *
  * - fiche : unité de stock L (ou kg), conditionnement = la contenance (« Fût » de 30 L) : 3 fûts commandés = 90 L ;
  * - offres : un prix pour 1 fût devient le même prix pour 30 L (1,70 €/L pour 51 € le fût) ;
- * - commandes pas encore reçues : quantité × 30, prix ÷ 30, même montant.
+ * - commandes pas encore reçues : quantité × 30, prix ÷ 30, même montant ;
+ * - prix de la fiche (÷ 30, daté du jour), seuils de stock et lignes de fiches techniques (× 30), prix passés des offres (C03-077).
  *
  * Une offre ou une ligne déjà au colis de 30 (le nombre de litres saisi comme nombre de fûts) était déjà juste en litres :
- * seul le nom de l'unité change, rien n'est multiplié deux fois. Les inventaires et réceptions passés gardent leur nombre.
+ * seul le nom de l'unité change, rien n'est multiplié deux fois. Les inventaires, factures et réceptions passés gardent leur nombre :
+ * ce sont des pièces figées. `unitConvertedAt` empêche de les relire dans la nouvelle unité (stock « à recompter », prix converti).
  */
 export interface ContentUnitPlan {
   from: string;
@@ -42,65 +50,126 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export async function convertItemToContentUnit(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
+  if (!z.uuid().safeParse(itemId).success) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const I = schema.purchaseItems,
     O = schema.supplierOffers,
+    H = schema.supplierOfferPrices,
     L = schema.purchaseOrderLines,
-    P = schema.purchaseOrders;
-  const [item] = await dbx
-    .select()
-    .from(I)
-    .where(and(eq(I.id, itemId), eq(I.organizationId, ctx.organizationId)));
-  if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const plan = contentUnitPlan(item);
-  if (!plan) throw new ProductError("Indiquez d'abord la contenance du produit (ex. 1 fût = 30 L).");
-  const f = new D(plan.factor);
-  const label = item.packLabel ?? cap(plan.from);
+    P = schema.purchaseOrders,
+    S = schema.itemStockSettings,
+    R = schema.recipeLines,
+    V = schema.recipeVersions;
+  const org = ctx.organizationId;
   return dbx.transaction(async (tx) => {
+    // Fiche tenue pendant la conversion : un double appui ne multiplie pas deux fois.
+    const [item] = await tx
+      .select()
+      .from(I)
+      .where(and(eq(I.id, itemId), eq(I.organizationId, org)))
+      .for("update");
+    if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+    const plan = contentUnitPlan(item);
+    if (!plan) throw new ProductError("Indiquez d'abord la contenance du produit (ex. 1 fût = 30 L).");
+    // Le même produit existe déjà en litres (même archivé) : deux fiches ne peuvent pas porter le même nom et la même unité.
+    const [twin] = await tx
+      .select({ id: I.id })
+      .from(I)
+      .where(and(eq(I.organizationId, org), eq(I.unit, plan.to), sql`lower(${I.name}) = lower(${item.name})`))
+      .limit(1);
+    if (twin) throw new SameProductInUnitError(`« ${item.name} » existe déjà en ${plan.to}.`);
+    const f = new D(plan.factor);
+    const label = item.packLabel ?? cap(plan.from);
+    /** Colis exprimé dans la nouvelle unité : carton de 6 bouteilles de 75 cl = 4,5 L, 1 fût = 30 L, « colis de 30 » = déjà des litres. */
+    const newPack = (size: string | null) => (size !== null && new D(size).eq(f) ? f : f.times(size ?? 1));
+
+    const [ests, today] = [
+      await tx
+        .select({ id: schema.establishments.id })
+        .from(schema.establishments)
+        .where(eq(schema.establishments.organizationId, org)),
+      parisToday(),
+    ];
+    const last = (
+      await lastPricesUnchecked(
+        ctx,
+        ests.map((e) => e.id),
+        today,
+        [item.id],
+        tx as unknown as DB,
+        { preferNewerCatalog: true, excludeTransfers: true },
+      )
+    ).get(item.id);
+    const oldPrice = last?.price ?? item.catalogPriceHt;
+    const newPrice = oldPrice === null ? null : new D(oldPrice).div(f).toDecimalPlaces(6).toString();
     await tx
       .update(I)
       .set({
         unit: plan.to,
-        packSize: f.toString(),
+        packSize: newPack(orderPack(item).size).toString(),
         packLabel: label,
         netQuantity: null,
         netUnit: null,
+        ...(newPrice === null ? {} : { catalogPriceHt: newPrice, catalogPriceDate: today }),
+        unitConvertedAt: sql`now()`,
         updatedAt: new Date(),
       })
       .where(eq(I.id, item.id));
+    if (newPrice !== null)
+      await tx.insert(schema.catalogPriceChanges).values({
+        organizationId: org,
+        itemId: item.id,
+        supplierId: last?.supplierId ?? item.defaultSupplierId,
+        oldPriceHt: null,
+        newPriceHt: newPrice,
+        effectiveDate: today,
+        source: "manual",
+        createdBy: ctx.userId,
+      });
+
+    // Offres, archivées comprises : une offre rétablie plus tard doit rester juste.
     const offers = await tx
       .select()
       .from(O)
-      .where(and(eq(O.organizationId, ctx.organizationId), eq(O.itemId, item.id), isNull(O.archivedAt)));
-    let offersDone = 0;
+      .where(and(eq(O.organizationId, org), eq(O.itemId, item.id)));
+    /** Contenu d'une offre dans la nouvelle unité ; null : unité sans rapport, laissée telle quelle. */
+    const content = (quantity: string, unit: string, already: boolean) => {
+      if (unit === plan.from) return already ? new D(quantity) : new D(quantity).times(f);
+      try {
+        return convertQuantity(quantity, unit, plan.to);
+      } catch {
+        return null;
+      }
+    };
     for (const o of offers) {
       // Déjà au colis de 30 : la contenance était déjà en litres sous le nom « fût ».
       const already = o.orderPackSize !== null && new D(o.orderPackSize).eq(f);
-      const content =
-        o.contentUnit === plan.from && !already ? new D(o.contentQuantity).times(f) : new D(o.contentQuantity);
+      const c = content(o.contentQuantity, o.contentUnit, already);
+      const pack = orderPack(item, { packSize: o.orderPackSize, packLabel: o.packLabel });
       await tx
         .update(O)
         .set({
-          contentQuantity: content.toString(),
-          contentUnit: plan.to,
-          orderPackSize: f.toString(),
+          ...(c ? { contentQuantity: c.toString(), contentUnit: plan.to } : {}),
+          orderPackSize: newPack(pack.size).toString(),
           packLabel: o.packLabel ?? label,
           updatedBy: ctx.userId,
           updatedAt: new Date(),
         })
         .where(eq(O.id, o.id));
-      offersDone++;
+      const past = await tx
+        .select({ id: H.id, quantity: H.contentQuantity, unit: H.contentUnit })
+        .from(H)
+        .where(and(eq(H.organizationId, org), eq(H.offerId, o.id)));
+      for (const h of past) {
+        const q = content(h.quantity, h.unit, already);
+        if (q) await tx.update(H).set({ contentQuantity: q.toString(), contentUnit: plan.to }).where(eq(H.id, h.id));
+      }
     }
+
     const open = await tx
       .select({ l: L, establishmentId: P.establishmentId })
       .from(L)
       .innerJoin(P, eq(P.id, L.orderId))
-      .where(
-        and(
-          eq(L.organizationId, ctx.organizationId),
-          eq(L.itemId, item.id),
-          inArray(P.status, ["draft", "sent", "confirmed"]),
-        ),
-      );
+      .where(and(eq(L.organizationId, org), eq(L.itemId, item.id), inArray(P.status, ["draft", "sent", "confirmed"])));
     // Quantités réécrites dans des commandes : jamais dans celles d'un restaurant que la personne ne gère pas (C13-023).
     if (open.some((o) => !canAccessEstablishment(ctx, o.establishmentId)))
       throw new SharedSettingError(
@@ -129,15 +198,69 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
         .where(eq(L.id, l.id));
       linesDone++;
     }
+
+    // Même règle pour les seuils de stock réglés par un autre restaurant.
+    const thresholds = await tx
+      .select({ establishmentId: S.establishmentId })
+      .from(S)
+      .where(and(eq(S.organizationId, org), eq(S.itemId, item.id)));
+    if (thresholds.some((t) => !canAccessEstablishment(ctx, t.establishmentId)))
+      throw new SharedSettingError(
+        "Un autre établissement a réglé des seuils de stock pour ce produit : demandez à un responsable de tous les établissements.",
+      );
+    // Seuils de stock : « au moins 2 fûts » devient « au moins 60 L », jamais « 2 L ».
+    const times = (col: typeof S.minStock | typeof S.targetStock) => sql`round(${col} * ${f.toString()}::numeric, 4)`;
+    await tx
+      .update(S)
+      .set({ minStock: times(S.minStock), targetStock: times(S.targetStock), updatedAt: new Date() })
+      .where(and(eq(S.organizationId, org), eq(S.itemId, item.id)));
+
+    // Fiches techniques dosées « 1 bouteille » : l'unité n'existe plus sur le produit, le coût devenait inconnu.
+    const inNew = (quantity: string) => new D(quantity).times(f).toDecimalPlaces(4).toString();
+    const doses = await tx
+      .select({ id: R.id, quantity: R.quantity })
+      .from(R)
+      .where(and(eq(R.organizationId, org), eq(R.itemId, item.id), eq(R.unit, plan.from)));
+    for (const r of doses)
+      await tx
+        .update(R)
+        .set({ quantity: inNew(r.quantity), unit: plan.to })
+        .where(eq(R.id, r.id));
+    const versions = await tx
+      .select({ id: V.id, lines: V.lines })
+      .from(V)
+      .where(
+        and(
+          eq(V.organizationId, org),
+          sql`${V.lines} @> ${JSON.stringify([{ itemId: item.id, unit: plan.from }])}::jsonb`,
+        ),
+      );
+    for (const v of versions)
+      await tx
+        .update(V)
+        .set({
+          lines: v.lines.map((l) =>
+            l.itemId === item.id && l.unit === plan.from ? { ...l, quantity: inNew(l.quantity), unit: plan.to } : l,
+          ),
+        })
+        .where(eq(V.id, v.id));
+
     await writeAudit(tx, {
-      organizationId: ctx.organizationId,
+      organizationId: org,
       userId: ctx.userId,
       action: "purchase_item.content_unit",
       entityType: "purchase_item",
       entityId: item.id,
-      before: { unit: item.unit, packSize: item.packSize },
-      after: { unit: plan.to, packSize: plan.factor, offers: offersDone, openLines: linesDone },
+      before: { unit: item.unit, packSize: item.packSize, price: oldPrice },
+      after: {
+        unit: plan.to,
+        factor: plan.factor,
+        price: newPrice,
+        offers: offers.length,
+        openLines: linesDone,
+        recipeLines: doses.length,
+      },
     });
-    return { ...plan, label, offers: offersDone, openLines: linesDone };
+    return { ...plan, label, offers: offers.length, openLines: linesDone };
   });
 }

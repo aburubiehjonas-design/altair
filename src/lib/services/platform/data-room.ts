@@ -10,6 +10,7 @@
  * - usage par module sur 30 jours, d'après la famille de l'action (`employee.create` → RH & Planning).
  * Traverse toutes les organisations : réservé au super-administrateur, lu hors cloisonnement (withoutTenant).
  */
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { sql } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
@@ -397,7 +398,7 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
 export function dataRoomCsv(d: DataRoom): string {
   const L: string[] = [];
   const pct = (v: number | null) => (v === null ? "Donnée manquante" : String(v).replace(".", ","));
-  L.push(`Chiffres clés ALTAIR;généré le ${d.generatedAt.toISOString()}`);
+  L.push(`Chiffres clés ALTAIR;généré le ${fmtDateTime(d.generatedAt)}`);
   L.push("");
   L.push("Comptes;Valeur");
   L.push(`Comptes ouverts;${d.accounts.open}`);

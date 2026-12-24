@@ -21,6 +21,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
@@ -277,25 +278,23 @@ interface Fk {
 const q = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 
 async function loadGraph(dbx: Conn) {
-  const fks = (
-    await dbx.execute(sql`
+  const [links, columns] = await allFor(dbx, [
+    () =>
+      dbx.execute(sql`
     SELECT cc.relname AS child, a.attname AS col, pc.relname AS parent, pa.attname AS pcol, c.confdeltype::text AS action, NOT a.attnotnull AS nullable
     FROM pg_constraint c
     JOIN pg_class cc ON cc.oid = c.conrelid JOIN pg_class pc ON pc.oid = c.confrelid
     JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
     JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
     WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND array_length(c.conkey, 1) = 1
-    ORDER BY 1, 2`)
-  ).rows as unknown as Fk[];
-  const withEst = new Set(
-    (
-      (
-        await dbx.execute(
-          sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'establishment_id'`,
-        )
-      ).rows as { table_name: string }[]
-    ).map((r) => r.table_name),
-  );
+    ORDER BY 1, 2`),
+    () =>
+      dbx.execute(
+        sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'establishment_id'`,
+      ),
+  ]);
+  const fks = links.rows as unknown as Fk[];
+  const withEst = new Set((columns.rows as { table_name: string }[]).map((r) => r.table_name));
   return { fks, withEst };
 }
 
@@ -318,6 +317,23 @@ const uuidArray = (ids: string[]) => {
   return `ARRAY[${ids.map((id) => `'${id}'`).join(", ")}]::uuid[]`;
 };
 
+const outsideBlocker = (table: string, n: number) =>
+  `${TABLE_GROUP.get(table)?.label ?? table} d'un autre établissement (${n})`;
+
+/** Compte plusieurs lots de lignes, 25 par requête, trois requêtes à la fois (une seule dans une transaction). */
+async function countTogether(dbx: Conn, parts: { table: string; where: string }[]): Promise<number[]> {
+  const packs = Array.from({ length: Math.ceil(parts.length / 25) }, (_, i) => parts.slice(i * 25, (i + 1) * 25));
+  const counted = await mapLimit(dbx, packs, 3, async (pack) => {
+    const selects = pack.map(
+      ({ table, where }, k) => `SELECT ${k} AS i, count(*)::int AS n FROM ${q(table)} WHERE ${where}`,
+    );
+    const r = await dbx.execute<{ i: number; n: number }>(sql.raw(selects.join(" UNION ALL ")));
+    const n = new Map(r.rows.map((row) => [row.i, row.n]));
+    return pack.map((_, k) => n.get(k) ?? 0);
+  });
+  return counted.flat();
+}
+
 /**
  * Parcourt les données qui dépendent de la racine (établissement ou société), des plus profondes aux plus proches.
  * `scope` = les établissements effacés ensemble (un seul pour un établissement, tous ceux de la société sinon).
@@ -329,6 +345,7 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
   const counts = new Map<string, number>();
   const seen = new Map<string, string[]>(); // mode « count » : une ligne atteinte par deux chemins n'est comptée qu'une fois
   const blockers: string[] = [];
+  const outside: { table: string; where: string }[] = []; // mode « count » : lignes d'autres établissements, comptées ensemble
   const arr = uuidArray(scope);
   const inScope = `= ANY (${arr})`;
   const rootWhere = `id = ANY (${uuidArray([root.id])}) AND organization_id = ANY (${uuidArray([root.organizationId])})`;
@@ -357,12 +374,14 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
       if (fk.col !== "establishment_id" && withEst.has(fk.child)) {
         childWhere = `${refs} AND establishment_id ${inScope}`;
         const others = `${refs} AND establishment_id <> ALL (${arr})`;
-        const n = await count(fk.child, others);
-        if (n > 0) {
-          if (fk.nullable && mode === "delete")
+        // Aperçu : un lien facultatif ne bloque rien, inutile de le compter ; les autres sont comptés à la fin, par paquets.
+        if (mode === "count") {
+          if (!fk.nullable) outside.push({ table: fk.child, where: others });
+        } else {
+          const n = await count(fk.child, others);
+          if (n > 0 && fk.nullable)
             await dbx.execute(sql.raw(`UPDATE ${q(fk.child)} SET ${q(fk.col)} = NULL WHERE ${others}`));
-          else if (!fk.nullable)
-            blockers.push(`${TABLE_GROUP.get(fk.child)?.label ?? fk.child} d'un autre établissement (${n})`);
+          else if (n > 0) blockers.push(outsideBlocker(fk.child, n));
         }
       }
       await visit(fk.child, childWhere, [...path, fk.child]);
@@ -383,21 +402,13 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
   }
   await visit(root.table, rootWhere, [root.table]);
   // Audit vitesse du 23/12/2026 : les tables sont comptées par paquets dans une même requête (avant : une requête par table).
-  const tables = [...seen];
-  for (let i = 0; i < tables.length; i += 25) {
-    const part = tables.slice(i, i + 25);
-    const r = await dbx.execute<{ i: number; n: number }>(
-      sql.raw(
-        part
-          .map(
-            ([table, wheres], k) =>
-              `SELECT ${k} AS i, count(*)::int AS n FROM ${q(table)} WHERE ${wheres.map((w) => `(${w})`).join(" OR ")}`,
-          )
-          .join(" UNION ALL "),
-      ),
-    );
-    for (const row of r.rows) counts.set(part[row.i]![0], row.n);
-  }
+  const tables = [...seen].map(([table, wheres]) => ({ table, where: wheres.map((w) => `(${w})`).join(" OR ") }));
+  const n = await countTogether(dbx, [...tables, ...outside]);
+  tables.forEach((t, i) => counts.set(t.table, n[i]!));
+  outside.forEach((t, i) => {
+    const others = n[tables.length + i]!;
+    if (others > 0) blockers.push(outsideBlocker(t.table, others));
+  });
   return { counts, blockers };
 }
 

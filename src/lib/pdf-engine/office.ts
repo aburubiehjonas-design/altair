@@ -198,6 +198,9 @@ async function soffice(dir: string, args: string[], outDir: string): Promise<voi
     ],
     { cwd: dir },
   );
+  // 137 et 152 : arrêté par la limite de mémoire ou de temps de calcul.
+  if (r.code === 137 || r.code === 152)
+    throw new PdfEngineError("Ce document est trop long ou trop lourd pour être converti en une fois : divisez-le.");
   if (r.code !== 0) throw new PdfEngineError(`LibreOffice n'a pas pu convertir ce fichier (code ${r.code}).`);
 }
 
@@ -385,6 +388,9 @@ async function pdfVersWordTexte(dir: string, pdf: string): Promise<string> {
   return onlyFile(out, "docx");
 }
 
+/** Au-delà, un Word « mise en page » prendrait plus d'une minute et finirait par être arrêté. */
+const WORD_LAYOUT_MAX_PAGES = 300;
+
 /** @internal Mode forcé pour les tests ; « auto » en production. */
 export async function pdfVersOffice(
   dir: string,
@@ -399,7 +405,9 @@ export async function pdfVersOffice(
   const sourceText = p.textPages.join("\n");
   let file = "";
   let checks: QcCheck[] = [];
-  if (mode === "auto") {
+  // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
+  const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
+  if (mode === "auto" && !long) {
     const out = join(dir, "office");
     // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.
     let clean = p.path;
@@ -416,7 +424,7 @@ export async function pdfVersOffice(
     checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
   }
   let texte = false;
-  if (target === "docx" && (mode === "texte" || failed(checks))) {
+  if (target === "docx" && (mode === "texte" || long || failed(checks))) {
     // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
     file = await pdfVersWordTexte(dir, p.path);
     checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
@@ -428,7 +436,7 @@ export async function pdfVersOffice(
       target === "pptx"
         ? "Une diapositive par page, textes et formes modifiables."
         : texte
-          ? "Texte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises."
+          ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
     ],
     engines: ["LibreOffice", "Poppler", "qpdf"],

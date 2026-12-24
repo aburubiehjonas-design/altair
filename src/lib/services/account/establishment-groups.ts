@@ -395,10 +395,21 @@ async function managedGroupNamesUnscoped(userId: string, dbx: DB = defaultDb): P
 
 /* ───────────── Écriture (super-administrateur) ───────────── */
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/**
+ * Une seule écriture de groupe à la fois. Les accès d'un gérant se calculent sur tous ses groupes : deux gestes simultanés
+ * (deux onglets, double appui) se perdaient l'un l'autre et pouvaient laisser un accès en trop ou en moins.
+ */
+const inGroups = <T>(dbx: DB, run: (tx: Tx) => Promise<T>): Promise<T> =>
+  dbx.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('establishment-groups'))`);
+    return run(tx);
+  });
+
 async function createGroupUnscoped(adminUserId: string, name: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   const n = parse(nameSchema, name);
-  return dbx.transaction(async (tx) => {
+  return inGroups(dbx, async (tx) => {
     const [dup] = await tx
       .select({ id: schema.establishmentGroups.id })
       .from(schema.establishmentGroups)
@@ -428,8 +439,8 @@ async function renameGroupUnscoped(
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   const n = parse(nameSchema, name);
-  const g = await loadGroup(dbx, groupId);
-  await dbx.transaction(async (tx) => {
+  await inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
     const [dup] = await tx
       .select({ id: schema.establishmentGroups.id })
       .from(schema.establishmentGroups)
@@ -464,17 +475,34 @@ async function setGroupEstablishmentsUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const g = await loadGroup(dbx, groupId);
-  const ids = [...new Set(establishmentIds.filter(isUuid))];
-  const kept = ids.length
+  return inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
+    const kept = await assertGroupable(tx, establishmentIds);
+    return replaceEstablishments(tx, adminUserId, g.id, await establishmentsOf(tx, g.id), kept, meta);
+  });
+}
+
+const establishmentsOf = async (tx: Tx, groupId: string) =>
+  (
+    await tx
+      .select({ id: schema.establishmentGroupEstablishments.establishmentId })
+      .from(schema.establishmentGroupEstablishments)
+      .where(eq(schema.establishmentGroupEstablishments.groupId, groupId))
+  ).map((r) => r.id);
+
+/** Établissements choisis, tous ouverts et réels ; sinon refus. */
+async function assertGroupable(tx: Tx, establishmentIds: readonly string[]): Promise<string[]> {
+  const ids = [...new Set(establishmentIds)];
+  const valid = ids.filter(isUuid);
+  const kept = valid.length
     ? (
-        await dbx
+        await tx
           .select({ id: schema.establishments.id })
           .from(schema.establishments)
           .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
           .where(
             and(
-              inArray(schema.establishments.id, ids),
+              inArray(schema.establishments.id, valid),
               isNull(schema.organizations.deletedAt),
               eq(schema.organizations.isDemo, false),
             ),
@@ -482,34 +510,36 @@ async function setGroupEstablishmentsUnscoped(
       ).map((r) => r.id)
     : [];
   if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
-  return dbx.transaction(async (tx) => {
-    const t = tx;
-    const before = (
-      await tx
-        .select({ id: schema.establishmentGroupEstablishments.establishmentId })
-        .from(schema.establishmentGroupEstablishments)
-        .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-    ).map((r) => r.id);
+  return kept;
+}
+
+async function replaceEstablishments(
+  tx: Tx,
+  adminUserId: string,
+  groupId: string,
+  before: string[],
+  kept: string[],
+  meta: Meta,
+): Promise<string[]> {
+  await tx
+    .delete(schema.establishmentGroupEstablishments)
+    .where(eq(schema.establishmentGroupEstablishments.groupId, groupId));
+  if (kept.length)
     await tx
-      .delete(schema.establishmentGroupEstablishments)
-      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id));
-    if (kept.length)
-      await tx
-        .insert(schema.establishmentGroupEstablishments)
-        .values(kept.map((establishmentId) => ({ groupId: g.id, establishmentId })));
-    await writeAudit(tx, {
-      organizationId: null,
-      userId: adminUserId,
-      action: "platform.group_establishments",
-      entityType: "establishment_group",
-      entityId: g.id,
-      before: { establishments: before },
-      after: { establishments: kept },
-      ip: meta.ip,
-    });
-    for (const u of await managersOf(t, g.id)) await syncManager(t, adminUserId, u, meta);
-    return kept;
+      .insert(schema.establishmentGroupEstablishments)
+      .values(kept.map((establishmentId) => ({ groupId, establishmentId })));
+  await writeAudit(tx, {
+    organizationId: null,
+    userId: adminUserId,
+    action: "platform.group_establishments",
+    entityType: "establishment_group",
+    entityId: groupId,
+    before: { establishments: before },
+    after: { establishments: kept },
+    ip: meta.ip,
   });
+  for (const u of await managersOf(tx, groupId)) await syncManager(tx, adminUserId, u, meta);
+  return kept;
 }
 
 export type GroupInvite = { created: boolean; token: string | null; emailed: boolean; organizationId: string };
@@ -528,20 +558,20 @@ async function addGroupManagerUnscoped(
 ): Promise<GroupInvite> {
   await assertPlatformAdmin(adminUserId, dbx);
   const d = parse(groupManagerSchema, input);
-  const g = await loadGroup(dbx, groupId);
-  const [first] = await dbx
-    .select({ org: schema.establishments.organizationId })
-    .from(schema.establishmentGroupEstablishments)
-    .innerJoin(
-      schema.establishments,
-      eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId),
-    )
-    .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-    .orderBy(asc(schema.establishments.name))
-    .limit(1);
-  if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
-  return dbx.transaction(async (tx) => {
+  return inGroups(dbx, async (tx) => {
     const t = tx;
+    const g = await loadGroup(tx, groupId);
+    const [first] = await tx
+      .select({ org: schema.establishments.organizationId })
+      .from(schema.establishmentGroupEstablishments)
+      .innerJoin(
+        schema.establishments,
+        eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId),
+      )
+      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
+      .orderBy(asc(schema.establishments.name))
+      .limit(1);
+    if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
     let [u] = await tx
       .select(userColumns)
       .from(schema.users)
@@ -621,9 +651,9 @@ async function removeGroupManagerUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const g = await loadGroup(dbx, groupId);
   if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
-  await dbx.transaction(async (tx) => {
+  await inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
     const del = await tx
       .delete(schema.establishmentGroupManagers)
       .where(
@@ -652,9 +682,9 @@ async function deleteGroupUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const g = await loadGroup(dbx, groupId);
-  await dbx.transaction(async (tx) => {
+  await inGroups(dbx, async (tx) => {
     const t = tx;
+    const g = await loadGroup(tx, groupId);
     const users = await managersOf(t, g.id);
     await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
     for (const u of users) await syncManager(t, adminUserId, u, meta);
@@ -695,16 +725,15 @@ async function setEstablishmentInGroupUnscoped(
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
-  const g = await loadGroup(dbx, groupId);
-  const current = (
-    await dbx
-      .select({ id: schema.establishmentGroupEstablishments.establishmentId })
-      .from(schema.establishmentGroupEstablishments)
-      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-  ).map((r) => r.id);
-  if (current.includes(establishmentId) === inGroup) return current;
-  const next = inGroup ? [...current, establishmentId] : current.filter((id) => id !== establishmentId);
-  return setGroupEstablishmentsUnscoped(adminUserId, g.id, next, meta, dbx);
+  return inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
+    const current = await establishmentsOf(tx, g.id);
+    if (current.includes(establishmentId) === inGroup) return current;
+    const next = inGroup
+      ? [...current, ...(await assertGroupable(tx, [establishmentId]))]
+      : current.filter((id) => id !== establishmentId);
+    return replaceEstablishments(tx, adminUserId, g.id, current, next, meta);
+  });
 }
 
 export const setGroupEstablishments = (...a: Parameters<typeof setGroupEstablishmentsUnscoped>) =>

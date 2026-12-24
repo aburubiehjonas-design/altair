@@ -188,6 +188,25 @@ describe("planning : ni salaire déductible, ni motif d'absence privé (C13-008,
       planningMonthTotals(as(role), est, "2026-11-10", { mode: "budget", today: "2026-11-10" });
     expect((await month("chef")).cell.cost).toBe((await month("manager")).cell.cost);
   });
+  it("état civil et titres suivent les droits de la fiche ; sécurité sociale et IBAN jamais joints (C13-026)", async () => {
+    await db
+      .update(schema.employees)
+      .set({ socialSecurityEnc: "scelle-nir", ibanEnc: "scelle-iban", workPermitNumber: "TitreFictif" })
+      .where(eq(schema.employees.id, emp));
+    const prive = /1990-02-03|VilleFictive|NationFictive|1 rue Fictive|Titulaire Fictif|TitreFictif|scelle-/;
+    for (const role of ["chef", "controller"] as Role[]) {
+      expect(JSON.stringify(await getWeek(as(role), est, "2026-11-10"))).not.toMatch(prive);
+      const reg = await personnelRegister(as(role), [est]);
+      expect(JSON.stringify(reg)).not.toMatch(prive);
+      expect(reg[0]!.c).toMatchObject({ hourlyRateGross: null, monthlyGross: null });
+    }
+    const perf = await weekPerformance(as("chef"), est, "2026-11-10");
+    expect(JSON.stringify(perf.week.rows.map((r) => r.employee))).not.toMatch(prive);
+    const w = JSON.stringify(await getWeek(as("manager"), est, "2026-11-10"));
+    expect(w).toMatch(/VilleFictive/);
+    expect(w).not.toMatch(/scelle-/);
+    expect((await personnelRegister(A.ctx, [est]))[0]!.c.hourlyRateGross).not.toBeNull();
+  });
   it("gérant : rien ne change", async () => {
     const w = await getWeek(as("manager"), est, "2026-11-10");
     expect(w.rows[0]!.rate!.toFixed(2)).toBe("13.00");

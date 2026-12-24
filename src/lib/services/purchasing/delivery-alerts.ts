@@ -114,6 +114,7 @@ export async function runDeliveryAlerts(
         kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
         title: m.title,
         body: m.body,
+        establishmentId: first.est,
         href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
       });
       if (kind === "du_jour") nDue += mine.length;

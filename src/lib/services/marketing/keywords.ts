@@ -6,6 +6,7 @@
  */
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { insightsEnd } from "@/lib/google/insights";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -137,7 +138,7 @@ export async function getKeywordPlan(
   });
   const views = ins
     ? countFigure("seo.views_28", "Vues de la fiche Google (28 jours)", ins.last28.views, {
-        period: { from: addDays(today, -28), to: addDays(today, -1) },
+        period: { from: addDays(insightsEnd(ins), -27), to: insightsEnd(ins) },
         formula: "affichages de la fiche sur Google Maps et Google Recherche, ordinateur et mobile, 28 jours glissants",
         status: "estimated",
         reliability: "high",

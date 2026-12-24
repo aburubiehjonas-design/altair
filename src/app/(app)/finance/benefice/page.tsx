@@ -174,9 +174,23 @@ export default async function ProfitPage({
   };
   // Test de charge 20 restaurants (v0.468) : les deux années de comparaison se calculent en même temps.
   const p1 = data ? comparisonPeriod(data.period, yearMode) : null;
-  const [y1, y2] = await Promise.all([
+  // FIN-16 : météo de Paris-Montsouris et hôtels de Paris : seulement pour des restaurants d'Île-de-France.
+  const IDF = ["75", "77", "78", "91", "92", "93", "94", "95"];
+  const inParisArea = scope.establishments
+    .filter((e) => scope.establishmentIds.includes(e.id))
+    .every((e) => !e.postalCode || IDF.includes(e.postalCode.trim().slice(0, 2)));
+  // Audit vitesse 360° (lot 6) : les plats et le contexte (météo, hôtels) sont lus en même temps que ces deux années.
+  const [y1, y2, dishes, context] = await Promise.all([
     data ? (compare === yearMode ? data : sideCall(data.period)) : null,
     p1 ? sideCall(p1) : null,
+    data ? getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null,
+    data && inParisArea
+      ? readContext(s.ctx, [
+          data.period,
+          ...(data.comparePeriod ? [data.comparePeriod] : []),
+          ...data.rows.flatMap((r) => (r.compare ? [r.compare.period] : [])),
+        ])
+      : null,
   ]);
   const yearOf = (p: { from: string; to: string } | null | undefined) =>
     !p
@@ -189,20 +203,6 @@ export default async function ProfitPage({
   const n1Label = yearOf(y1?.comparePeriod),
     n2Label = yearOf(y2?.comparePeriod);
 
-  const dishes = data ? await getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null;
-  // FIN-16 : météo de Paris-Montsouris et hôtels de Paris : seulement pour des restaurants d'Île-de-France.
-  const IDF = ["75", "77", "78", "91", "92", "93", "94", "95"];
-  const inParisArea = scope.establishments
-    .filter((e) => scope.establishmentIds.includes(e.id))
-    .every((e) => !e.postalCode || IDF.includes(e.postalCode.trim().slice(0, 2)));
-  const context =
-    data && inParisArea
-      ? await readContext(s.ctx, [
-          data.period,
-          ...(data.comparePeriod ? [data.comparePeriod] : []),
-          ...data.rows.flatMap((r) => (r.compare ? [r.compare.period] : [])),
-        ])
-      : null;
   const explained = data
     ? explainProfit({
         total: data.total.line,
@@ -556,6 +556,13 @@ export default async function ProfitPage({
                       </tbody>
                     </PhoneTable>
                   </div>
+                  {dishes.uncosted && (
+                    <p className="mt-2 text-xs text-muted" data-dishes-uncosted>
+                      {pluriel(dishes.uncosted.count, "plat")} sans coût matière connu :{" "}
+                      {money(dishes.uncosted.revenueHt)} de CA HT dans le total, mais ni dans la marge ni dans le
+                      bénéfice.
+                    </p>
+                  )}
                   {dishes.materialGap?.diff != null && (
                     <p className="mt-2 text-xs" data-material-gap>
                       Coût matière d&apos;après les fiches : {formatEUR(Money.of(dishes.materialGap.theoretical))} ·

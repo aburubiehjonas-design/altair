@@ -21,6 +21,15 @@ export function clockMinutes(v: string): number {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
+/** Une vente entre minuit et 5 h appartient à la soirée de la veille (même journée de service que la pointeuse). */
+export const SERVICE_DAY_START_HOUR = 5;
+
+/** Minutes depuis le début de la journée de service : 00:30 vient après 23:50, pas avant l'ouverture. */
+export function serviceMinutes(v: string): number {
+  const m = clockMinutes(v);
+  return m < SERVICE_DAY_START_HOUR * 60 ? m + 1440 : m;
+}
+
 /** Intervalles en minutes sur [0, 1440[ couverts par la plage (deux morceaux si elle passe minuit). */
 function segments(p: Pick<ServicePeriod, "start" | "end">): [number, number][] {
   const s = clockMinutes(p.start),

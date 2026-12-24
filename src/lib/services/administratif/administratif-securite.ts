@@ -197,39 +197,44 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
     );
   let sent = 0;
   for (const e of ests) {
-    const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
-    const [recent] = await dbx
-      .select({ id: D.id })
-      .from(D)
-      .where(
-        and(
-          eq(D.organizationId, e.org),
-          eq(D.category, "securite_restaurant"),
-          eq(D.title, title),
-          gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
-        ),
-      )
-      .limit(1);
-    if (recent) continue;
-    const list = await remindersOf(
-      e.org,
-      e.id,
-      today,
-      { rh: viewOf(e).packs.includes("rh"), readable: (d) => d.sensitivity !== "restreint" },
-      dbx,
-    );
-    if (!list.length) continue;
-    const who = await membersWith(dbx, e.org, "documents.manage", e.id);
-    if (!who.length) continue;
-    const shown = list.slice(0, 4).map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
-    await dispatchNotification(dbx, e.org, who, {
-      category: "securite_restaurant",
-      kind: "securite_a_jour",
-      title,
-      body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
-      href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
-    });
-    sent++;
+    try {
+      const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
+      const [recent] = await dbx
+        .select({ id: D.id })
+        .from(D)
+        .where(
+          and(
+            eq(D.organizationId, e.org),
+            eq(D.category, "securite_restaurant"),
+            eq(D.title, title),
+            gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
+          ),
+        )
+        .limit(1);
+      if (recent) continue;
+      const list = await remindersOf(
+        e.org,
+        e.id,
+        today,
+        { rh: viewOf(e).packs.includes("rh"), readable: (d) => d.sensitivity !== "restreint" },
+        dbx,
+      );
+      if (!list.length) continue;
+      const who = await membersWith(dbx, e.org, "documents.manage", e.id);
+      if (!who.length) continue;
+      const shown = list.slice(0, 4).map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
+      await dispatchNotification(dbx, e.org, who, {
+        category: "securite_restaurant",
+        kind: "securite_a_jour",
+        title,
+        body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
+        href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
+      });
+      sent++;
+    } catch (err) {
+      // Un restaurant en erreur ne prive pas les autres de leur rappel.
+      console.error("[rappels de sécurité]", e.id, err);
+    }
   }
   return sent;
 }

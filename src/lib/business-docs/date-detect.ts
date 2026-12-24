@@ -6,7 +6,9 @@
  *   ALTAIR ne devine jamais une échéance à partir d'une date isolée, ni ne calcule une périodicité.
  * - Le résultat est une proposition, affichée comme « lue dans le document, à vérifier ».
  */
-import { unzlibSync } from "fflate";
+import { inflateSync } from "node:zlib";
+
+const PDF_TEXTE_MAX_OCTETS = 40_000_000;
 
 /** Texte lisible d'un PDF : chaînes littérales des flux (compressés ou non). Limité pour rester rapide. */
 export function pdfText(bytes: Uint8Array, maxChars = 200_000): string {
@@ -16,6 +18,8 @@ export function pdfText(bytes: Uint8Array, maxChars = 200_000): string {
   const re = /stream\r?\n/g;
   let m: RegExpExecArray | null;
   let total = 0;
+  // Contenu décompressé au plus : 1 Mo compressé peut en contenir 1 000, jamais lus en entier (C13-032).
+  let reste = PDF_TEXTE_MAX_OCTETS;
   while ((m = re.exec(raw)) && total < maxChars) {
     const start = m.index + m[0].length;
     const end = raw.indexOf("endstream", start);
@@ -24,8 +28,11 @@ export function pdfText(bytes: Uint8Array, maxChars = 200_000): string {
     let content: string;
     if (/\/FlateDecode/.test(header)) {
       try {
-        content = new TextDecoder("latin1").decode(unzlibSync(bytes.subarray(start, end)));
-      } catch {
+        content = new TextDecoder("latin1").decode(
+          inflateSync(bytes.subarray(start, end), { maxOutputLength: Math.max(1, reste) }),
+        );
+      } catch (e) {
+        if ((e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") break;
         re.lastIndex = end;
         continue;
       }
@@ -34,6 +41,8 @@ export function pdfText(bytes: Uint8Array, maxChars = 200_000): string {
       continue;
     } else content = raw.slice(start, end);
     re.lastIndex = end;
+    reste -= content.length;
+    if (reste <= 0) break;
     const text = textOps(content);
     if (text) {
       parts.push(text);
@@ -49,9 +58,10 @@ function textOps(content: string): string {
   const out: string[] = [];
   for (const block of content.split(/\bET\b/)) {
     // Chaînes littérales (…) et hexadécimales <…> (police simple : un octet par caractère).
-    const strings = [...block.matchAll(/\((?:\\.|[^\\)])*\)|<([0-9A-Fa-f\s]+)>/g)].map((s) =>
-      s[1] !== undefined ? hexString(s[1]) : unescapePdf(s[0].slice(1, -1)),
-    );
+    // Une chaîne jamais fermée est lue jusqu'au bout puis écartée : jamais relue depuis chaque parenthèse (C13-031).
+    const strings = [...block.matchAll(/\((?:\\[^]|[^\\)])*(?:\)|\\?$)|<([0-9A-Fa-f\s]+)>/g)]
+      .filter((s) => s[1] !== undefined || s[0].endsWith(")"))
+      .map((s) => (s[1] !== undefined ? hexString(s[1]) : unescapePdf(s[0].slice(1, -1))));
     if (strings.length) out.push(strings.join(""));
   }
   return out.join("\n");

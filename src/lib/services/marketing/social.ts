@@ -9,6 +9,7 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
@@ -825,12 +826,15 @@ const pageSchema = z.object({
     .string()
     .trim()
     .max(300)
-    .refine((v) => !v || /^https?:\/\/[^\s]+\.[^\s]+$/.test(v), "Site : adresse complète (https://…)"),
+    .refine(
+      (v) => !v || (v.length <= 300 && /^https?:\/\/[^\s]+\.[^\s]+$/.test(v)),
+      "Site : adresse complète (https://…)",
+    ),
   email: z
     .string()
     .trim()
     .max(120)
-    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+    .refine((v) => !v || estAdresseMail(v, 120), "E-mail invalide"),
   hours: z.record(z.string(), z.string()).optional(),
 });
 export type PageInput = z.input<typeof pageSchema>;
@@ -1908,6 +1912,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
         const n = created - before;
         await notify(dbx, st.organizationId, to, {
           kind: "social_a_valider",
+          establishmentId: st.establishmentId,
           title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
           body: `${n > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
           href: "/instagram",
@@ -2139,6 +2144,7 @@ export async function runSocialPublisher(
       try {
         await notify(dbx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, dbx), {
           kind: "social_echec",
+          establishmentId: p.establishmentId,
           title: anyDone ? "Publication parue sur un seul réseau" : "Publication non parue",
           body: errors.join(" · ") || "La publication n'a pas pu être envoyée.",
           href: `/reseaux-sociaux/${p.id}`,

@@ -5,10 +5,20 @@ import { Search } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 
 /**
- * Recherche de la page Aide. Les réponses arrivent pendant qu'on tape ; sans JavaScript, le bouton « Chercher » envoie le
+ * Recherche de l'aide : page Aide, et aide de Mon espace (`action`). Les réponses arrivent pendant qu'on tape ; sans JavaScript, le bouton « Chercher » envoie le
  * même formulaire. `from` : la page d'où l'on vient, gardée pour y revenir.
  */
-export function HelpSearch({ q, from }: { q: string; from: string | null }) {
+export function HelpSearch({
+  q,
+  from = null,
+  action = "/aide",
+  placeholder = "Ex. ajouter un frigo",
+}: {
+  q: string;
+  from?: string | null;
+  action?: string;
+  placeholder?: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -19,11 +29,11 @@ export function HelpSearch({ q, from }: { q: string; from: string | null }) {
       const sp = new URLSearchParams();
       if (value.trim()) sp.set("q", value.trim());
       if (from) sp.set("depuis", from);
-      start(() => router.replace(sp.size ? `/aide?${sp}` : "/aide", { scroll: false }));
+      start(() => router.replace(sp.size ? `${action}?${sp}` : action, { scroll: false }));
     }, 250);
   };
   return (
-    <form method="get" action="/aide" role="search" className="mb-6 max-w-3xl" data-help-search>
+    <form method="get" action={action} role="search" className="mb-6 max-w-3xl" data-help-search>
       <label htmlFor="aide-q" className="mb-2 block text-lead font-semibold text-fg">
         Que voulez-vous faire ?
       </label>
@@ -43,7 +53,7 @@ export function HelpSearch({ q, from }: { q: string; from: string | null }) {
             maxLength={100}
             defaultValue={q}
             onChange={(e) => search(e.target.value)}
-            placeholder="Ex. ajouter un frigo"
+            placeholder={placeholder}
             className="h-12 w-full rounded-2xl border border-border-strong bg-surface pl-12 pr-3 text-base text-fg shadow-xs placeholder:text-muted"
           />
         </div>

@@ -3,7 +3,7 @@
  * les documents de l'établissement (business-docs.ts : droits, confidentialité, versions gardées, audit). Une pièce tenue
  * par un module ouvert (HACCP, RH) ne se dépose pas : elle se tient dans ce module, une seule fois.
  */
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
@@ -84,53 +84,57 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   if (!def) throw new DocError("Choisissez le document.");
   if (await heldByModule(ctx, def, dbx))
     throw new DocError(`« ${def.label} » se tient dans son module : rien à déposer ici.`);
-  // Première ligne libre de la pièce, sinon remplacement ou fichier supplémentaire.
-  let free: string | null = null,
-    current: string | null = null;
-  for (const s of def.slots) {
-    const id = await currentOf(ctx, est.id, s, dbx);
-    if (!id) free ??= s;
-    else current ??= id;
-  }
-  const mode = input.mode ?? (def.many ? "ajouter" : "remplacer");
-  if (current && mode === "remplacer") {
-    const d = await getDocument(ctx, current, todayParis(), dbx);
-    const { id } = await updateDocumentDetailed(
+  return dbx.transaction(async (tx) => {
+    // Un dépôt à la fois par établissement : au même instant, le second voit la ligne prise et range une nouvelle version.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`depot:${est.id}`}))`);
+    // Première ligne libre de la pièce, sinon remplacement ou fichier supplémentaire.
+    let free: string | null = null,
+      current: string | null = null;
+    for (const s of def.slots) {
+      const id = await currentOf(ctx, est.id, s, tx);
+      if (!id) free ??= s;
+      else current ??= id;
+    }
+    const mode = input.mode ?? (def.many ? "ajouter" : "remplacer");
+    if (current && mode === "remplacer") {
+      const d = await getDocument(ctx, current, todayParis(), tx);
+      const { id } = await updateDocumentDetailed(
+        ctx,
+        current,
+        {
+          establishmentId: est.id,
+          category: d.category,
+          title: d.title,
+          party: d.party,
+          reference: d.reference,
+          reminderDays: d.reminderDays,
+          annualCost: cost(d.annualCost),
+          notes: d.notes,
+          sensitivity: d.sensitivity as "normal",
+          ...dates,
+          noticeOn: keptNotice(d.noticeOn, dates.expiresOn),
+        },
+        file,
+        tx,
+      );
+      return { id, duplicate: null };
+    }
+    const code = free && (!current || mode === "ajouter") ? free : `${SERIES_PREFIX}${def.slots[0]!}`;
+    const slot = checklistSlot(code)!;
+    return addDocumentDetailed(
       ctx,
-      current,
       {
         establishmentId: est.id,
-        category: d.category,
-        title: d.title,
-        party: d.party,
-        reference: d.reference,
-        reminderDays: d.reminderDays,
-        annualCost: cost(d.annualCost),
-        notes: d.notes,
-        sensitivity: d.sensitivity as "normal",
+        category: slot.category,
+        title: slot.label,
+        sensitivity: slot.sensitivity ?? "",
+        checklistCode: code,
         ...dates,
-        noticeOn: keptNotice(d.noticeOn, dates.expiresOn),
       },
       file,
-      dbx,
+      tx,
     );
-    return { id, duplicate: null };
-  }
-  const code = free && (!current || mode === "ajouter") ? free : `${SERIES_PREFIX}${def.slots[0]!}`;
-  const slot = checklistSlot(code)!;
-  return addDocumentDetailed(
-    ctx,
-    {
-      establishmentId: est.id,
-      category: slot.category,
-      title: slot.label,
-      sensitivity: slot.sensitivity ?? "",
-      checklistCode: code,
-      ...dates,
-    },
-    file,
-    dbx,
-  );
+  });
 }
 
 /** Corrige les dates d'un document déposé (sans toucher au fichier). */

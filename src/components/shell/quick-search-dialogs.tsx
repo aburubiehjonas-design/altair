@@ -40,11 +40,13 @@ export function QuickSearchDialogs({
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ q: string; groups: SearchGroup[]; failed: boolean }>({
-    q: "",
-    groups: [],
-    failed: false,
-  });
+  const [found, setFound] = useState<{ q: string; groups: SearchGroup[]; failed: boolean; suggestion?: string | null }>(
+    {
+      q: "",
+      groups: [],
+      failed: false,
+    },
+  );
   const [active, setActive] = useState(0);
   const [pending, startTransition] = useTransition();
   const listId = useId();
@@ -69,6 +71,15 @@ export function QuickSearchDialogs({
       section: "Pages",
       kind: "page",
     }));
+    if (found.q === q && found.suggestion)
+      out.push({
+        id: "suggestion",
+        href: `/recherche?q=${encodeURIComponent(found.suggestion)}`,
+        label: `Vouliez-vous dire « ${found.suggestion} » ?`,
+        detail: "",
+        section: "",
+        kind: "all",
+      });
     if (found.q === q)
       for (const g of found.groups)
         for (const it of g.items) {
@@ -115,8 +126,12 @@ export function QuickSearchDialogs({
     timer.current = setTimeout(
       () =>
         startTransition(async () => {
-          const r = await quickSearchAction(q).catch(() => ({ groups: [] as SearchGroup[], incomplete: true }));
-          setFound({ q, groups: r.groups, failed: r.incomplete });
+          const r = await quickSearchAction(q).catch(() => ({
+            groups: [] as SearchGroup[],
+            incomplete: true,
+            suggestion: null,
+          }));
+          setFound({ q, groups: r.groups, failed: r.incomplete, suggestion: r.suggestion });
         }),
       200,
     );

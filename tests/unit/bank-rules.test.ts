@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAmount, parseBankDate, parseCsvStatement, parseOfxStatement, parseStatement } from "@/lib/bank/statement";
+import { matchTransaction } from "@/lib/bank/cash-rules";
 import { addMonths, categorize, matchScore, occurrences, projectBalance } from "@/lib/bank/rules";
 
 describe("relevés bancaires", () => {
@@ -60,6 +61,76 @@ describe("relevés bancaires", () => {
       ["2026-12-03", "1250.4000", "REMISE CB"],
     ]);
     expect(parseStatement("x.ofx", ofx).format).toBe("ofx");
+  });
+});
+
+describe("relevés bancaires, septième tour de l'audit Finance", () => {
+  it("colonne Sens, devise étrangère, en-têtes de deux autres banques, signe moins typographique (C19-061)", () => {
+    const p = parseCsvStatement(
+      [
+        "Date de l'opération;Libellé;Détail de l'écriture;Montant de l'opération;Devise;Sens",
+        "01/12/2026;PRLV;EDF;120,50;EUR;Débit",
+        "",
+        "02/12/2026;REMISE;CB;300,00;EUR;C",
+        "03/12/2026;HOTEL;NEW YORK;90,00;USD;D",
+        "04/12/2026;DIVERS;X;10,00;EUR;?",
+      ].join("\n"),
+    );
+    expect(p.rows.map((r) => [r.label, r.amount])).toEqual([
+      ["PRLV · EDF", "-120.5000"],
+      ["REMISE · CB", "300.0000"],
+    ]);
+    // Numéros de ligne du fichier, ligne vide comprise.
+    expect(p.errors.map((e) => e.line)).toEqual([5, 6]);
+    expect(p.errors[0]!.message).toMatch(/USD/);
+    expect(parseCsvStatement("dateOp;dateVal;label;amount\n2026-12-01;2026-12-02;EDF;−12,30").rows[0]).toMatchObject({
+      valueDate: "2026-12-02",
+      amount: "-12.3000",
+    });
+  });
+
+  const op = (id: string, amount: string, name: string) =>
+    `<STMTTRN><DTPOSTED>20261202<TRNAMT>${amount}<FITID>${id}<NAME>${name}</STMTTRN>`;
+  const account = (id: string, cur: string, ops: string) =>
+    `<STMTRS><CURDEF>${cur}<BANKACCTFROM><ACCTID>${id}</BANKACCTFROM><BANKTRANLIST>${ops}</BANKTRANLIST></STMTRS>`;
+  it("OFX : plusieurs comptes ou une autre monnaie sont refusés, un identifiant répété ne perd rien (C19-061)", () => {
+    const two = parseOfxStatement(
+      `<OFX>${account("00011234", "EUR", op("1", "-5", "A"))}${account("00015678", "EUR", op("2", "-6", "B"))}</OFX>`,
+    );
+    expect(two.rows).toEqual([]);
+    expect(two.errors[0]!.message).toMatch(/2 comptes \(…1234, …5678\)/);
+    expect(parseOfxStatement(`<OFX>${account("1", "USD", op("1", "-5", "A"))}</OFX>`).errors[0]!.message).toMatch(
+      /USD/,
+    );
+    const p = parseOfxStatement(
+      `<OFX>${account("1", "EUR", op("0", "-5", "L&apos;Atelier") + op("0", "-6", "B") + op("0", "-5", "L&apos;Atelier"))}</OFX>`,
+    );
+    expect(p.errors).toEqual([]);
+    expect(p.rows[0]!.label).toBe("L'Atelier");
+    expect(new Set(p.rows.map((r) => r.rowHash)).size).toBe(2);
+    expect(p.rows[2]!.rowHash).toBe(p.rows[0]!.rowHash);
+  });
+
+  it("un mot court ne se cherche plus au milieu d'un mot, une facture n° 12 n'est pas dans « 1234 » (C19-064)", () => {
+    const rules = [{ keyword: "eau", direction: "out", category: "energie" }];
+    expect(categorize("CB BUREAU VALLEE", "-10", rules)).toBeNull();
+    expect(categorize("PRLV EAUX DE PARIS", "-10", rules)).toBe("energie");
+    const inv = (ref: string, number: string) => ({
+      ref,
+      source: "altair_purchase" as const,
+      label: "x",
+      number,
+      amount: "50",
+      date: "2026-12-01",
+      dueDate: null,
+      thirdParty: null,
+    });
+    const tx = { amount: "-50", date: "2026-12-05", label: "VIR FACT 1234", category: null };
+    expect(matchTransaction(tx, [inv("a", "12"), inv("b", "1234")], [], new Set())).toMatchObject({
+      confidence: "sure",
+      invoice: { ref: "b" },
+    });
+    expect(matchTransaction(tx, [inv("a", "12")], [], new Set())).toMatchObject({ confidence: "probable" });
   });
 });
 

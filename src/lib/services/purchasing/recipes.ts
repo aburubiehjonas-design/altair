@@ -536,8 +536,11 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
         .where(eq(schema.recipes.organizationId, ctx.organizationId))
     ).map((x) => x.name.toLowerCase()),
   );
-  let name = `${r.name} (copie)`.slice(0, 120);
-  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${r.name} (copie ${n})`.slice(0, 120);
+  // Le nom est raccourci avant « (copie) », jamais après (C13-033) : avec un nom de 120 signes, la fin coupée rendait toujours
+  // le même nom, et cette recherche ne s'arrêtait jamais (serveur bloqué par un clic sur « Dupliquer »).
+  const base = r.name.slice(0, 100);
+  let name = `${base} (copie)`;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (copie ${n})`;
   return dbx.transaction(async (tx) => {
     const { id: _id, createdAt: _c, archivedAt: _a, createdBy: _b, updatedAt: _u, name: _n, ...rest } = r;
     const [row] = await tx

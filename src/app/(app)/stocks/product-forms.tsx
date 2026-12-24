@@ -20,7 +20,10 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { LOSS_QUEUE_KEY, addLoss } from "@/lib/purchasing/loss-queue";
+import { readStored, writeStored } from "@/lib/react/use-stored";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => (
@@ -385,6 +388,22 @@ export function SettingsForm({
 
 const COMPATIBLE: Record<string, string[]> = { kg: ["kg", "g"], g: ["g", "kg"], L: ["L", "cl"], cl: ["cl", "L"] };
 
+const sendLoss = sansCoupure(recordLossAction, { uneFois: true, attente: () => 20_000 });
+/** Perte gardée sur l'appareil ; stockage plein ou refusé : `prev`, la saisie reste à l'écran. */
+function keepLoss(prev: ProductState, f: FormData, label: string, tried: boolean): ProductState {
+  const kept = f.get(CLE_ENVOI);
+  const next = addLoss(readStored(LOSS_QUEUE_KEY), {
+    key: typeof kept === "string" ? kept : crypto.randomUUID(),
+    label,
+    fields: [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string"),
+    ...(tried ? { triedAt: Date.now() } : {}),
+  });
+  if (next) writeStored(LOSS_QUEUE_KEY, next);
+  return next && readStored(LOSS_QUEUE_KEY) === next
+    ? { status: "success", message: "Pas de réseau : perte gardée sur cet appareil, elle partira toute seule." }
+    : { ...prev, status: "error", message: MESSAGE_COUPURE };
+}
+
 export function LossForm({
   establishments,
   items,
@@ -395,12 +414,19 @@ export function LossForm({
   /** Unités proposées (AC-16) : unité de stock, contenance (cl, g…) et colis. */
   items: { id: string; name: string; unit: string; units?: { value: string; label: string }[] }[];
   reasons: readonly Opt[];
-  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
+  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string; quantity?: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordLossAction, { uneFois: true }), idle);
-  const aSubmit = useKeptSubmit(s, a);
   const [itemId, setItemId] = useState(defaults.itemId ?? "");
-  const [qty, setQty] = useState("");
+  const label = (f: FormData) =>
+    `${items.find((i) => i.id === f.get("itemId"))?.name ?? "Produit"} · ${String(f.get("quantity"))} ${String(f.get("unit"))}`;
+  const [s, a, p] = useEnvoiGarde(async (prev: ProductState, f: FormData): Promise<ProductState> => {
+    // Hors ligne : rien ne part, la perte attend sur l'appareil (KeptLosses l'envoie).
+    if (!navigator.onLine) return keepLoss(prev, f, label(f), false);
+    const r = await sendLoss(prev, f);
+    return r.status === "error" && r.message === MESSAGE_COUPURE ? keepLoss(r, f, label(f), true) : r;
+  }, idle);
+  const aSubmit = useKeptSubmit(s, a, { offline: true });
+  const [qty, setQty] = useState(defaults.quantity ?? "");
   if (useChanged(s) && s.status === "success") {
     setQty("");
   }

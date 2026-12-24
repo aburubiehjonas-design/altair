@@ -2,15 +2,17 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
+import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 
 const SHOWN = 10;
+const MORE = 50;
 
 /**
  * Établissements d'un groupe (C14-009) : ceux du groupe d'abord, puis les autres clients par la recherche. Avec 130 clients,
- * la liste complète faisait 18 écrans de téléphone. Les cases masquées restent dans la page : ce qui est coché est
- * toujours envoyé, même quand la recherche le cache. `defaultChecked` suit le choix en cours : React remet le formulaire à
+ * la liste complète faisait 18 écrans de téléphone. Seuls les clients visibles sont dans la page (C14-042 : 22 000 éléments avec
+ * 2 000 clients) ; ce qui est coché mais caché part dans un champ masqué, donc rien ne se perd. `defaultChecked` suit le choix en cours : React remet le formulaire à
  * ses valeurs par défaut après chaque envoi, même refusé, et les cases cochées seraient perdues.
  */
 export function GroupEstablishments({
@@ -20,10 +22,10 @@ export function GroupEstablishments({
 }: {
   clients: { id: string; name: string; establishments: { id: string; name: string }[] }[];
   selected: string[];
-  elsewhere: Record<string, string>;
+  elsewhere: Record<string, string[]>;
 }) {
   const [q, setQ] = useState("");
-  const [all, setAll] = useState(false);
+  const [extra, setExtra] = useState(0);
   const [checked, setChecked] = useState(() => new Set(selected));
   const [first] = useState(() => new Set(selected));
   const inGroup = (c: (typeof clients)[number]) => c.establishments.some((e) => first.has(e.id));
@@ -32,7 +34,9 @@ export function GroupEstablishments({
     !q.trim() || trouve(c.name, q) || c.establishments.some((e) => trouve(e.name, q));
   const found = sorted.filter(match);
   const limit = Math.max(SHOWN, sorted.filter(inGroup).length);
-  const visible = new Set((all ? found : found.slice(0, limit)).map((c) => c.id));
+  const visible = found.slice(0, limit + extra);
+  const onScreen = new Set(visible.flatMap((c) => c.establishments.map((e) => e.id)));
+  const rest = found.length - visible.length;
   return (
     <div className="space-y-3">
       <div className="flex min-h-11 items-center gap-2 overflow-hidden rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
@@ -40,7 +44,10 @@ export function GroupEstablishments({
         <input
           type="search"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setExtra(0);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.preventDefault();
           }}
@@ -54,8 +61,8 @@ export function GroupEstablishments({
         {pluriel(checked.size, "établissement coché", "établissements cochés")} · {pluriel(found.length, "client")}
       </p>
       <div className="grid gap-3 sm:grid-cols-2" data-groupe-etablissements>
-        {sorted.map((c) => (
-          <fieldset key={c.id} className="rounded-xl border border-border p-3" hidden={!visible.has(c.id)}>
+        {visible.map((c) => (
+          <fieldset key={c.id} className="min-w-0 rounded-xl border border-border p-3">
             <legend className="px-1 text-xs font-semibold text-muted">{c.name}</legend>
             <div className="space-y-1.5">
               {c.establishments.map((e) => (
@@ -71,12 +78,20 @@ export function GroupEstablishments({
                       else next.delete(e.id);
                       setChecked(next);
                     }}
-                    className="h-4 w-4 accent-[var(--color-accent)]"
+                    className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
                   />
-                  <span>{e.name}</span>
+                  <span className="min-w-0 flex-1 break-words">{e.name}</span>
                   {elsewhere[e.id] && (
-                    <Badge tone="neutral" title="Aussi dans ces groupes">
-                      {elsewhere[e.id]}
+                    <Badge
+                      tone="neutral"
+                      title={`Aussi dans : ${elsewhere[e.id]!.join(", ")}`}
+                      className="max-w-[50%] shrink-0"
+                    >
+                      <span className="truncate">
+                        {elsewhere[e.id]!.length > 1
+                          ? `${elsewhere[e.id]!.length} autres groupes`
+                          : elsewhere[e.id]![0]}
+                      </span>
                     </Badge>
                   )}
                 </label>
@@ -85,14 +100,25 @@ export function GroupEstablishments({
           </fieldset>
         ))}
       </div>
+      {[...checked]
+        .filter((id) => !onScreen.has(id))
+        .map((id) => (
+          <input key={id} type="hidden" name="establishmentIds" value={id} />
+        ))}
       {found.length === 0 && <p className="text-sm text-muted">Aucun client ne correspond.</p>}
-      {found.length > limit && (
+      {(rest > 0 || extra > 0) && (
         <button
           type="button"
-          onClick={() => setAll(!all)}
+          onClick={() => setExtra(rest > 0 ? extra + MORE : 0)}
           className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
         >
-          {all ? "Montrer moins" : `Montrer les ${found.length - limit} autres clients`}
+          {rest > MORE
+            ? `Montrer ${MORE} clients de plus (${nombre(rest)} autres)`
+            : rest > 1
+              ? `Montrer les ${rest} autres clients`
+              : rest === 1
+                ? "Montrer l'autre client"
+                : "Montrer moins"}
         </button>
       )}
     </div>

@@ -35,6 +35,9 @@ describe("catalogue de la base", () => {
     expect(previewCell("employees", "iban_enc", "x", "text")).toBe("[secret]");
     expect(previewCell("suppliers", "name", "x".repeat(200), "text")).toHaveLength(80);
     expect(previewCell("x", "y", null)).toBe("—");
+    expect(previewCell("employees", "created_at", new Date("2026-12-31T23:30:00Z"), "timestamp with time zone")).toBe(
+      "01/01/2027 00:30",
+    );
   });
 
   it("aperçu en liste blanche : aucun texte libre d'un restaurant n'est lu (audit admin AA-01, v0.580)", () => {

@@ -8,12 +8,22 @@
  */
 export type TypedUnits = "" | "€" | "%" | "€%" | "€/h" | "€%/h";
 
+/**
+ * Aucun nombre tapé n'est plus long : au-delà, le texte est rendu tel quel et le contrôle du champ le refuse (C13-030). Sans
+ * cette borne, une longue suite d'espaces dans un champ de prix occupait le serveur.
+ */
+const NOMBRE_MAX = 60;
+
 /** « 12€50 » et « 12 € 5 » : des euros et des centimes. */
 export const euroCents = (raw: string): string =>
-  raw.replace(/^(\D*\d[\d\s]*?)\s*€\s*(\d{1,2})\s*$/, (_, e: string, c: string) => `${e},${c.padEnd(2, "0")}`);
+  raw.length > NOMBRE_MAX
+    ? raw
+    : raw.replace(/^(\D*\d[\d\s]*?)\s*€\s*(\d{1,2})\s*$/, (_, e: string, c: string) => `${e},${c.padEnd(2, "0")}`);
 
 export function typedNumber(raw: string, units: TypedUnits = "€"): string {
-  let s = raw.trim().replace(/[−–]/g, "-");
+  let s = raw.trim();
+  if (s.length > NOMBRE_MAX) return s;
+  s = s.replace(/[−–]/g, "-");
   if (units.includes("€")) {
     s = euroCents(s)
       .replace(/^(-?)\s*€\s*/, "$1")

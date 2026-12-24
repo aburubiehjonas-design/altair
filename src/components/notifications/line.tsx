@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { deleteNotificationAction } from "@/app/(app)/notifications/actions";
@@ -11,18 +11,26 @@ export function NotificationLine({ ids, title, children }: { ids: string[]; titl
   const router = useRouter();
   const [gone, setGone] = useState(false);
   const [pending, start] = useTransition();
+  const row = useRef<HTMLLIElement>(null);
   if (gone) return null;
   const remove = () =>
     start(async () => {
+      const buttons = () => [...document.querySelectorAll<HTMLElement>("[data-notif-delete]")];
+      const at = buttons().findIndex((b) => row.current?.contains(b));
       const r = await envoiSansCoupure(deleteNotificationAction(ids), { status: "error", message: GESTE_COUPURE });
       showToast(r.message ?? "", r.status === "error" ? "erreur" : "ok");
       if (r.status === "error") return;
       // Dernière ligne de la page : la page suivante, ou « Aucune notification ».
       if (document.querySelectorAll("[data-notif]").length <= 1) router.refresh();
-      else setGone(true);
+      else {
+        // Au clavier : le bouton de la ligne suivante, sinon de la précédente ; sans cela il fallait repartir du haut de la page.
+        const all = buttons();
+        (all[at + 1] ?? all[at - 1])?.focus({ preventScroll: true });
+        setGone(true);
+      }
     });
   return (
-    <li className="flex items-start" data-notif>
+    <li ref={row} className="flex items-start" data-notif>
       {children}
       <button
         type="button"
