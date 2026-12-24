@@ -2,7 +2,7 @@
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requirePage, requestMeta } from "@/lib/auth/session";
+import { readPushDeviceCookie, requirePage, requestMeta } from "@/lib/auth/session";
 import {
   AccountError,
   beginTotpEnrollment,
@@ -52,7 +52,7 @@ export async function changePasswordAction(_p: FormState, f: FormData): Promise<
     async () => {
       const r = await changePassword(
         s.user.id,
-        { current: cur.data, next, keepSessionId: s.sessionId },
+        { current: cur.data, next, keepSessionId: s.sessionId, keepPushId: await readPushDeviceCookie() },
         await requestMeta(),
       );
       if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);

@@ -13,6 +13,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { writeAudit } from "@/lib/services/core/audit";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
 import {
   MFA_MAX_ATTEMPTS,
   countRecent,
@@ -107,12 +108,12 @@ export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
   };
 }
 
-/** Change le mot de passe, ferme toutes les autres sessions et prévient le titulaire. Rend l'organisation dont la boîte envoie l'e-mail. */
+/** Change le mot de passe, ferme toutes les autres sessions, coupe leurs notifications et prévient le titulaire. Rend l'organisation dont la boîte envoie l'e-mail. */
 export const changePassword = (...a: Parameters<typeof changePasswordUnscoped>) =>
   withoutTenant(() => changePasswordUnscoped(...a));
 async function changePasswordUnscoped(
   userId: string,
-  input: { current: string; next: string; keepSessionId: string },
+  input: { current: string; next: string; keepSessionId: string; keepPushId?: string | null },
   meta: Meta,
   dbx: DB = defaultDb,
 ): Promise<{ mailOrganizationId: string | null }> {
@@ -138,6 +139,7 @@ async function changePasswordUnscoped(
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, input.keepSessionId)));
+    await forgetPushAfterPassword(userId, input.keepPushId ?? null, tx as unknown as DB);
     await cancelPendingLinks(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
