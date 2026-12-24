@@ -1,6 +1,9 @@
 # Feuille de route
 
 **24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
+**24/12/2026 (v0.1342)** : Rappels de sécurité (audit 360°, chantier 06, tour 23) : action de prévention annoncée à l'avance, moyen de secours jamais contrôlé rappelé.
+
+**24/12/2026 (v0.1329)** : Registre de sécurité (audit 360°, chantier 06, tour 22) : ligne corrigée sans tout ressaisir, accident jamais compté deux fois.
 
 **24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
 
