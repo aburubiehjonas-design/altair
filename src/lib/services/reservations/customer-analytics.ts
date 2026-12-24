@@ -238,5 +238,5 @@ export async function customerAnalysis(
       ),
     };
   });
-  return { period, days: ANALYSIS_DAYS, figures, monthly, atRisk, top, isDemo: !!org?.isDemo };
+  return { period, days: ANALYSIS_DAYS, figures, monthly, regulars: a.regulars, atRisk, top, isDemo: !!org?.isDemo };
 }

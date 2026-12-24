@@ -5,6 +5,7 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
+import { deLieu } from "@/lib/format/lieu";
 import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -664,7 +665,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
   const built = buildReplyDraft(r, {
     establishment: name,
-    signature: settings.signature || `L'équipe de ${name}`,
+    signature: settings.signature || `L'équipe ${deLieu(name)}`,
     action: level.action,
     template: level.template,
     keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),

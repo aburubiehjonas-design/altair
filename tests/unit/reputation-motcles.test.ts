@@ -57,7 +57,7 @@ describe("Google v0.280 : mots-clés par note dans les réponses aux avis", () =
       { ...base, action: "remercier", template: null, keywords: ["brunch à Paris"] },
     );
     expect(pos.text).toContain("Bonjour Marie,");
-    expect(pos.text).toContain("Au plaisir de vous retrouver pour brunch à Paris !");
+    expect(pos.text).toContain("Au plaisir de vous retrouver : brunch à Paris.");
     const tpl = buildReplyDraft(
       { author: "Paul", text: "", rating: 5 },
       {
