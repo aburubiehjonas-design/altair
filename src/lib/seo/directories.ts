@@ -1000,7 +1000,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
     steps: [
       "Créez un compte organisateur sur Eventbrite.",
       "Créez l'événement avec l'adresse et la description ci-dessous.",
-      "Ajoutez une affiche (module Affichage, format réseau social).",
+      "Ajoutez une belle photo du lieu ou de la dernière soirée.",
     ],
     fields: ["name", "address", "website", "description"],
     api: { kind: "aucune", note: "API Eventbrite non reliée dans ALTAIR." },
