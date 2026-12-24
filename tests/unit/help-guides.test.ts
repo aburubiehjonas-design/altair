@@ -194,7 +194,7 @@ describe("aide : recherche comme on parle", () => {
     ["donner un accès à ma comptable", "inviter-un-collegue"],
     ["le frigo est trop chaud", "traiter-une-action-corrective"],
     ["température du frigo", "relever-les-temperatures"],
-    ["frigo en panne", "traiter-une-action-corrective"],
+    ["frigo en panne", "suivre-une-panne"],
     ["imprimer une étiquette", "imprimer-une-etiquette-dlc"],
     ["date limite de consommation", "imprimer-une-etiquette-dlc"],
     ["changer l'huile de la friteuse", "controler-lhuile-de-friture"],
