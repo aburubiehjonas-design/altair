@@ -103,14 +103,14 @@ export default async function GroupesPage({
         <Card>
           <p className="text-xs text-muted">À valider chez le Club</p>
           <p className="num mt-2 text-h2 font-bold leading-none text-fg">{inconnu ? INCONNU : list.stats.toValidate}</p>
-          <p className="text-xs text-muted">sous 48 h</p>
+          {!inconnu && <p className="text-xs text-muted">sous 48 h</p>}
         </Card>
         <Card>
           <p className="text-xs text-muted">Chiffre d&apos;affaires TTC prévu</p>
           {list.stats.total === null ? (
             <p className="mt-2 text-sm text-muted">Réservé à la direction</p>
           ) : inconnu ? (
-            <p className="mt-2">{INCONNU}</p>
+            <p className="mt-2 text-h2 leading-none">{INCONNU}</p>
           ) : (
             <>
               <p className="num mt-2 whitespace-nowrap text-lg font-bold leading-none text-fg sm:text-h3">
