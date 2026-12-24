@@ -1,44 +1,10 @@
 erDiagram
-  directory_contacts {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    text name
-    text trade
-    text contact_name
-    text phone
-    text email
-    text siret
-    text address_line
-    text postal_code
-    text city
-    text note
-    boolean urgent
-    timestamptz archived_at
-    uuid created_by FK
-    timestamptz updated_at
-    timestamptz created_at
+  zz_log {
+    bigint n
+    text app
+    text t
+    text op
+    text id
+    text est
+    text org
   }
-  job_sheets {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    text title
-    text team
-    text__ positions
-    text mission
-    jsonb sections
-    integer version
-    bytea pdf
-    text pdf_name
-    timestamptz archived_at
-    uuid created_by FK
-    timestamptz updated_at
-    timestamptz created_at
-  }
-  establishments ||--o{ directory_contacts : "establishment_id"
-  establishments ||--o{ job_sheets : "establishment_id"
-  organizations ||--o{ directory_contacts : "organization_id"
-  organizations ||--o{ job_sheets : "organization_id"
-  users ||--o{ directory_contacts : "created_by"
-  users ||--o{ job_sheets : "created_by"

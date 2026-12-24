@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-321 tables, 4270 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
+322 tables, 4277 colonnes, 1445 clés étrangères, 1526 index, 555 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -17,6 +17,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 24 | [erd/outils.mmd](erd/outils.mmd) |
+| [Autres](#autres) | 1 | [erd/autres.mmd](erd/autres.mmd) |
 
 <a id="securite"></a>
 
@@ -1148,7 +1149,7 @@ Demande d'absence faite par un salarié depuis son espace ; acceptée, elle pose
 | `id` | uuid | non | `gen_random_uuid()` |  |
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `part` | text | non | `'journee'::text` |  |
 | `start_date` | date | non |  |  |
 | `end_date` | date | non |  |  |
@@ -1354,8 +1355,8 @@ Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée 
 | `step` | text | oui |  |  |
 | `category` | text | non | `'employe'::text` |  |
 | `weekly_hours` | numeric(6,2) | oui |  |  |
-| `hourly_rate_gross` | numeric(12,4) | oui |  |  |
-| `monthly_gross` | numeric(19,4) | oui |  |  |
+| `hourly_rate_gross` | numeric(12,4) | oui |  | personnel |
+| `monthly_gross` | numeric(19,4) | oui |  | personnel |
 | `cdd_reason` | text | oui |  | personnel |
 | `replaced_person` | text | oui |  |  |
 | `meal_benefit` | text | oui |  |  |
@@ -1390,7 +1391,7 @@ Fichiers du salarié déposés par la direction (bulletins de paie, pièces, doc
 | `id` | uuid | non | `gen_random_uuid()` |  |
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
-| `category` | text | non |  |  |
+| `category` | text | non |  | personnel |
 | `title` | text | non |  |  |
 | `period` | text | oui |  |  |
 | `file_name` | text | non |  |  |
@@ -1421,10 +1422,10 @@ Mutuelle d'entreprise (v0.211) : adhésion ou dispense d'un salarié, rattachée
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
 | `contract_id` | uuid | oui |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `insurer` | text | oui |  |  |
-| `employer_share` | numeric(19,4) | oui |  |  |
-| `employee_share` | numeric(19,4) | oui |  |  |
+| `employer_share` | numeric(19,4) | oui |  | personnel |
+| `employee_share` | numeric(19,4) | oui |  | personnel |
 | `dispense_reason` | text | oui |  | personnel |
 | `start_date` | date | non |  |  |
 | `end_date` | date | oui |  |  |
@@ -1476,7 +1477,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `em
 
 Index : `employee_reviews_created_by_fkx` `btree (created_by)` ; `employee_reviews_emp_idx` `btree (organization_id, employee_id)` ; `employee_reviews_employee_id_fk_idx` `btree (employee_id)` ; `employee_reviews_file_id_fk_idx` `btree (file_id)` ; `employee_reviews_pkey` (clé primaire) `btree (id)` ; `employee_reviews_reviewer_id_fkx` `btree (reviewer_id)` ; `employee_reviews_reviewer_signed_by_fkx` `btree (reviewer_signed_by)`.
 
-Contrôles : `employee_reviews_done_ck` `CHECK (((status <> 'realise'::text) OR (done_on IS NOT NULL)))` ; `employee_reviews_kind_ck` `CHECK ((kind = ANY (ARRAY['annuel'::text, 'professionnel'::text, 'etat_des_lieux'::text, 'fin_essai'::text])))` ; `employee_reviews_planned_ck` `CHECK (((status <> 'prevu'::text) OR (scheduled_on IS NOT NULL)))` ; `employee_reviews_signatures_ck` `CHECK ((((employee_signature IS NULL) = (employee_signed_at IS NULL)) AND ((reviewer_signature IS NULL) = (reviewer_signed_at IS NULL)) AND (COALESCE(octet_length(employee_signature), 0) <= 102400) AND (COALESCE(octet_length(reviewer_signature), 0) <= 102400)))` ; `employee_reviews_status_ck` `CHECK ((status = ANY (ARRAY['prevu'::text, 'realise'::text, 'annule'::text])))`.
+Contrôles : `employee_reviews_done_ck` `CHECK (((status <> 'realise'::text) OR (done_on IS NOT NULL)))` ; `employee_reviews_kind_ck` `CHECK ((kind = ANY (ARRAY['annuel'::text, 'professionnel'::text, 'etat_des_lieux'::text, 'fin_essai'::text])))` ; `employee_reviews_signatures_ck` `CHECK ((((employee_signature IS NULL) = (employee_signed_at IS NULL)) AND ((reviewer_signature IS NULL) = (reviewer_signed_at IS NULL)) AND (COALESCE(octet_length(employee_signature), 0) <= 102400) AND (COALESCE(octet_length(reviewer_signature), 0) <= 102400)))` ; `employee_reviews_status_ck` `CHECK ((status = ANY (ARRAY['prevu'::text, 'realise'::text, 'annule'::text])))`.
 
 <a id="t-employee_signatures"></a>
 
@@ -1520,8 +1521,6 @@ Clés étrangères : `assessed_by` → users(id), suppression mise à vide ; `em
 
 Index : `employee_skills_assessed_by_fkx` `btree (assessed_by)` ; `employee_skills_employee_id_skill_id_pk` (clé primaire) `btree (employee_id, skill_id)` ; `employee_skills_organization_id_fk_idx` `btree (organization_id)` ; `employee_skills_skill_id_fk_idx` `btree (skill_id)`.
 
-Contrôles : `employee_skills_level_ck` `CHECK (((level >= 0) AND (level <= 4)))`.
-
 <a id="t-employee_trainings"></a>
 
 ### employee_trainings
@@ -1553,7 +1552,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `em
 
 Index : `employee_trainings_created_by_fkx` `btree (created_by)` ; `employee_trainings_emp_idx` `btree (organization_id, employee_id)` ; `employee_trainings_employee_id_fk_idx` `btree (employee_id)` ; `employee_trainings_file_id_fk_idx` `btree (file_id)` ; `employee_trainings_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `employee_trainings_amounts_ck` `CHECK ((((hours IS NULL) OR (hours > (0)::numeric)) AND ((cost IS NULL) OR (cost >= (0)::numeric))))` ; `employee_trainings_done_ck` `CHECK (((status <> 'realisee'::text) OR (done_on IS NOT NULL)))` ; `employee_trainings_status_ck` `CHECK ((status = ANY (ARRAY['prevue'::text, 'realisee'::text, 'annulee'::text])))` ; `employee_trainings_valid_ck` `CHECK (((valid_until IS NULL) OR (done_on IS NULL) OR (valid_until >= done_on)))`.
+Contrôles : `employee_trainings_amounts_ck` `CHECK ((((hours IS NULL) OR (hours > (0)::numeric)) AND ((cost IS NULL) OR (cost >= (0)::numeric))))` ; `employee_trainings_status_ck` `CHECK ((status = ANY (ARRAY['prevue'::text, 'realisee'::text, 'annulee'::text])))` ; `employee_trainings_valid_ck` `CHECK (((valid_until IS NULL) OR (done_on IS NULL) OR (valid_until >= done_on)))`.
 
 <a id="t-employee_transport_allowances"></a>
 
@@ -1568,7 +1567,7 @@ Indemnités de transport mensuelles (v0.211) : abonnement transports publics, fo
 | `employee_id` | uuid | non |  |  |
 | `kind` | text | non |  |  |
 | `label` | text | oui |  |  |
-| `monthly_amount` | numeric(19,4) | non |  |  |
+| `monthly_amount` | numeric(19,4) | non |  | personnel |
 | `start_date` | date | non |  |  |
 | `end_date` | date | oui |  |  |
 | `created_by` | uuid | non |  |  |
@@ -1593,7 +1592,7 @@ Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonne
 | `employee_id` | uuid | non |  |  |
 | `kind` | text | non |  |  |
 | `operator` | text | oui |  |  |
-| `amount` | numeric(19,4) | non |  |  |
+| `amount` | numeric(19,4) | non |  | personnel |
 | `cover_start` | date | non |  |  |
 | `cover_end` | date | non |  |  |
 | `employer_rate_pct` | numeric(5,2) | non | `'50'::numeric` |  |
@@ -1939,7 +1938,7 @@ Primes (v0.135, FIN-PAYROLL-014) : montant brut versé à un salarié à une dat
 | `employee_id` | uuid | non |  |  |
 | `date` | date | non |  |  |
 | `label` | text | non |  |  |
-| `amount_gross` | numeric(19,4) | non |  |  |
+| `amount_gross` | numeric(19,4) | non |  | personnel |
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
@@ -1961,10 +1960,10 @@ Acomptes et saisies sur salaire (v0.267), repris dans l'export du mois pour la o
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `month_from` | text | non |  |  |
 | `month_to` | text | oui |  |  |
-| `amount` | numeric(19,4) | non |  |  |
+| `amount` | numeric(19,4) | non |  | personnel |
 | `status` | text | non | `'demande'::text` |  |
 | `creditor` | text | oui |  |  |
 | `note` | text | oui |  | personnel |
@@ -2070,7 +2069,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `di
 
 Index : `payslip_batches_created_by_fkx` `btree (created_by)` ; `payslip_batches_distributed_by_fkx` `btree (distributed_by)` ; `payslip_batches_est_idx` `btree (establishment_id, period)` ; `payslip_batches_org_idx` `btree (organization_id)` ; `payslip_batches_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `payslip_batches_period_ck` `CHECK ((period ~ '^[0-9]{4}-(0[1-9]\|1[0-2])$'::text))` ; `payslip_batches_size_ck` `CHECK ((size <= 5242880))` ; `payslip_batches_status_ck` `CHECK ((status = ANY (ARRAY['a_verifier'::text, 'distribue'::text, 'annule'::text])))`.
+Contrôles : `payslip_batches_size_ck` `CHECK ((size <= 5242880))` ; `payslip_batches_status_ck` `CHECK ((status = ANY (ARRAY['a_verifier'::text, 'distribue'::text, 'annule'::text])))`.
 
 <a id="t-planning_absences"></a>
 
@@ -2084,7 +2083,7 @@ Journée non travaillée au planning : repos, congé, absence (une ligne par jou
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
 | `date` | date | non |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `part` | text | non | `'journee'::text` |  |
 | `note` | text | oui |  | personnel |
 | `created_by` | uuid | non |  |  |
@@ -2310,8 +2309,6 @@ Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `
 
 Index : `sales_quiz_answers_employee_fkx` `btree (employee_id)` ; `sales_quiz_answers_organization_fkx` `btree (organization_id)` ; `sales_quiz_answers_pkey` (clé primaire) `btree (id)` ; `sales_quiz_answers_uq` (unique) `btree (quiz_id, employee_id)`.
 
-Contrôles : `sales_quiz_answers_ck` `CHECK (((correct >= 0) AND (correct <= total) AND (cardinality(picks) = total)))`.
-
 <a id="t-sales_quizzes"></a>
 
 ### sales_quizzes
@@ -2362,7 +2359,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 
 Index : `shift_templates_created_by_fkx` `btree (created_by)` ; `shift_templates_est_idx` `btree (establishment_id)` ; `shift_templates_organization_id_fk_idx` `btree (organization_id)` ; `shift_templates_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `shift_templates_break_ck` `CHECK (((break_minutes >= 0) AND (break_minutes <= 240)))` ; `shift_templates_meals_ck` `CHECK (((meals >= 0) AND (meals <= 3)))` ; `shift_templates_resume_ck` `CHECK (((resume_start IS NULL) = (resume_end IS NULL)))` ; `shift_templates_time_ck` `CHECK (((start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (start_time <> end_time)))`.
+Contrôles : `shift_templates_break_ck` `CHECK (((break_minutes >= 0) AND (break_minutes <= 240)))` ; `shift_templates_meals_ck` `CHECK (((meals >= 0) AND (meals <= 3)))` ; `shift_templates_resume_ck` `CHECK (((resume_start IS NULL) = (resume_end IS NULL)))`.
 
 <a id="t-shifts"></a>
 
@@ -2449,7 +2446,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `em
 
 Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_job_sheet_idx` `btree (job_sheet_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
 
-Contrôles : `signature_requests_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `signature_requests_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'signe'::text, 'refuse'::text, 'annule'::text])))`.
+Contrôles : `signature_requests_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'signe'::text, 'refuse'::text, 'annule'::text])))`.
 
 <a id="t-skills"></a>
 
@@ -3104,7 +3101,7 @@ Clés étrangères : `closed_by` → users(id), suppression aucune action ; `cre
 
 Index : `haccp_corrective_actions_closed_by_fkx` `btree (closed_by)` ; `haccp_corrective_actions_created_by_fkx` `btree (created_by)` ; `haccp_corrective_actions_dedup_uq` (unique) `btree (organization_id, dedup_key)` ; `haccp_corrective_actions_establishment_id_fk_idx` `btree (establishment_id)` ; `haccp_corrective_actions_id_org_uq` (unique) `btree (id, organization_id)` ; `haccp_corrective_actions_open_idx` `btree (organization_id, establishment_id, detected_at) WHERE (closed_at IS NULL)` ; `haccp_corrective_actions_pkey` (clé primaire) `btree (id)` ; `haccp_corrective_actions_proposed_by_fkx` `btree (proposed_by)`.
 
-Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text, 'liste_controle'::text])))`.
+Contrôles : `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text, 'liste_controle'::text])))`.
 
 Déclencheurs : `haccp_corrective_actions_guard`, `haccp_corrective_actions_no_truncate`.
 
@@ -3530,7 +3527,7 @@ Clés étrangères : `added_by` → users(id), suppression aucune action ; `cont
 
 Index : `lab_documents_added_by_fkx` `btree (added_by)` ; `lab_documents_contract_idx` `btree (contract_id)` ; `lab_documents_est_idx` `btree (establishment_id)` ; `lab_documents_org_idx` `btree (organization_id)` ; `lab_documents_pkey` (clé primaire) `btree (id)` ; `lab_documents_removed_by_fkx` `btree (removed_by)` ; `lab_documents_visit_idx` `btree (visit_id)`.
 
-Contrôles : `lab_documents_kind_ck` `CHECK ((((kind = 'contrat'::text) AND (contract_id IS NOT NULL) AND (visit_id IS NULL)) OR ((kind = 'rapport'::text) AND (visit_id IS NOT NULL) AND (contract_id IS NULL))))` ; `lab_documents_size_ck` `CHECK ((size <= 5242880))`.
+Contrôles : `lab_documents_size_ck` `CHECK ((size <= 5242880))`.
 
 Déclencheurs : `lab_documents_guard`, `lab_documents_no_truncate`.
 
@@ -3638,7 +3635,7 @@ Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `
 
 Index : `maintenance_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `maintenance_invoices_equipment_id_fk_idx` `btree (equipment_id)` ; `maintenance_invoices_est_idx` `btree (organization_id, establishment_id, invoice_date)` ; `maintenance_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_invoices_id_org_uq` (unique) `btree (id, organization_id)` ; `maintenance_invoices_issue_idx` `btree (issue_id)` ; `maintenance_invoices_linked_by_fkx` `btree (linked_by)` ; `maintenance_invoices_pennylane_record_id_fk_idx` `btree (pennylane_record_id)` ; `maintenance_invoices_pennylane_uq` (unique) `btree (pennylane_record_id) WHERE ((pennylane_record_id IS NOT NULL) AND (cancelled_at IS NULL))` ; `maintenance_invoices_pkey` (clé primaire) `btree (id)` ; `maintenance_invoices_quote_id_fk_idx` `btree (quote_id)`.
 
-Contrôles : `maintenance_invoices_amount_ck` `CHECK ((((amount_ht IS NOT NULL) OR (amount_ttc IS NOT NULL)) AND ((amount_ht IS NULL) OR (amount_ht >= (0)::numeric)) AND ((amount_ttc IS NULL) OR (amount_ttc >= (0)::numeric))))` ; `maintenance_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['entretien'::text, 'reparation'::text, 'controle'::text])))` ; `maintenance_invoices_source_ck` `CHECK ((source = ANY (ARRAY['pennylane'::text, 'document'::text, 'saisie'::text])))`.
+Contrôles : `maintenance_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['entretien'::text, 'reparation'::text, 'controle'::text])))` ; `maintenance_invoices_source_ck` `CHECK ((source = ANY (ARRAY['pennylane'::text, 'document'::text, 'saisie'::text])))`.
 
 Déclencheurs : `maintenance_invoices_no_delete`, `maintenance_invoices_no_truncate`.
 
@@ -3708,7 +3705,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `de
 
 Index : `maintenance_quotes_created_by_fkx` `btree (created_by)` ; `maintenance_quotes_decided_by_fkx` `btree (decided_by)` ; `maintenance_quotes_est_idx` `btree (organization_id, establishment_id, status)` ; `maintenance_quotes_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_quotes_id_org_uq` (unique) `btree (id, organization_id)` ; `maintenance_quotes_issue_idx` `btree (issue_id)` ; `maintenance_quotes_one_valid_uq` (unique) `btree (issue_id) WHERE (status = 'valide'::text)` ; `maintenance_quotes_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `maintenance_quotes_amount_ck` `CHECK ((((amount_ht IS NOT NULL) OR (amount_ttc IS NOT NULL)) AND ((amount_ht IS NULL) OR (amount_ht >= (0)::numeric)) AND ((amount_ttc IS NULL) OR (amount_ttc >= (0)::numeric))))` ; `maintenance_quotes_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'valide'::text, 'refuse'::text])))`.
+Contrôles : `maintenance_quotes_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'valide'::text, 'refuse'::text])))`.
 
 Déclencheurs : `maintenance_quotes_no_delete`, `maintenance_quotes_no_truncate`.
 
@@ -3742,7 +3739,7 @@ Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `
 
 Index : `oil_checks_cancelled_by_fkx` `btree (cancelled_by)` ; `oil_checks_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `oil_checks_equipment_id_fk_idx` `btree (equipment_id)` ; `oil_checks_est_idx` `btree (organization_id, establishment_id, checked_at)` ; `oil_checks_establishment_id_fk_idx` `btree (establishment_id)` ; `oil_checks_pkey` (clé primaire) `btree (id)` ; `oil_checks_recorded_by_fkx` `btree (recorded_by)`.
 
-Contrôles : `oil_checks_action_ck` `CHECK ((conform OR (corrective_action IS NOT NULL)))` ; `oil_checks_kind_ck` `CHECK ((kind = ANY (ARRAY['controle'::text, 'filtrage'::text, 'changement'::text])))`.
+Contrôles : `oil_checks_kind_ck` `CHECK ((kind = ANY (ARRAY['controle'::text, 'filtrage'::text, 'changement'::text])))`.
 
 Déclencheurs : `oil_checks_cancel_only`, `oil_checks_no_delete`, `oil_checks_no_truncate`.
 
@@ -3808,7 +3805,7 @@ Clés étrangères : `added_by` → users(id), suppression aucune action ; `cont
 
 Index : `pest_control_documents_added_by_fkx` `btree (added_by)` ; `pest_control_documents_contract_fk_idx` `btree (contract_id)` ; `pest_control_documents_contract_idx` `btree (organization_id, contract_id)` ; `pest_control_documents_est_idx` `btree (establishment_id)` ; `pest_control_documents_pkey` (clé primaire) `btree (id)` ; `pest_control_documents_removed_by_fkx` `btree (removed_by)` ; `pest_control_documents_visit_fk_idx` `btree (visit_id)` ; `pest_control_documents_visit_idx` `btree (organization_id, visit_id)`.
 
-Contrôles : `pest_control_documents_kind_ck` `CHECK ((((kind = 'contrat'::text) AND (contract_id IS NOT NULL) AND (visit_id IS NULL)) OR ((kind = 'bon_passage'::text) AND (visit_id IS NOT NULL) AND (contract_id IS NULL))))` ; `pest_control_documents_size_ck` `CHECK ((size <= 5242880))`.
+Contrôles : `pest_control_documents_size_ck` `CHECK ((size <= 5242880))`.
 
 Déclencheurs : `pest_control_documents_guard`, `pest_control_documents_no_truncate`.
 
@@ -4080,7 +4077,7 @@ Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `
 
 Index : `reception_controls_cancelled_by_fkx` `btree (cancelled_by)` ; `reception_controls_est_idx` `btree (organization_id, establishment_id, received_at)` ; `reception_controls_establishment_id_fk_idx` `btree (establishment_id)` ; `reception_controls_id_org_uq` (unique) `btree (id, organization_id)` ; `reception_controls_pkey` (clé primaire) `btree (id)` ; `reception_controls_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `reception_controls_recorded_by_fkx` `btree (recorded_by)` ; `reception_controls_replaces_idx` `btree (replaces_id)` ; `reception_controls_supplier_id_fk_idx` `btree (supplier_id)`.
 
-Contrôles : `reception_controls_action_ck` `CHECK ((conform OR (corrective_action IS NOT NULL)))` ; `reception_controls_decision_ck` `CHECK ((decision = ANY (ARRAY['accepte'::text, 'accepte_reserve'::text, 'refuse'::text])))`.
+Contrôles : `reception_controls_decision_ck` `CHECK ((decision = ANY (ARRAY['accepte'::text, 'accepte_reserve'::text, 'refuse'::text])))`.
 
 Déclencheurs : `reception_controls_cancel_only`, `reception_controls_no_delete`, `reception_controls_no_truncate`.
 
@@ -5445,7 +5442,7 @@ Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `
 
 Index : `purchase_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `purchase_invoices_created_by_fkx` `btree (created_by)` ; `purchase_invoices_credit_request_id_fk_idx` `btree (credit_request_id)` ; `purchase_invoices_credit_request_idx` `btree (credit_request_id) WHERE (credit_request_id IS NOT NULL)` ; `purchase_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `purchase_invoices_number_uq` (unique) `btree (organization_id, supplier_id, kind, lower(invoice_number)) WHERE (cancelled_at IS NULL)` ; `purchase_invoices_order_uq` (unique) `btree (purchase_order_id) WHERE ((cancelled_at IS NULL) AND (kind = 'invoice'::text) AND (purchase_order_id IS NOT NULL))` ; `purchase_invoices_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_invoices_period_idx` `btree (organization_id, establishment_id, invoice_date)` ; `purchase_invoices_pkey` (clé primaire) `btree (id)` ; `purchase_invoices_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `purchase_invoices_supplier_id_fk_idx` `btree (supplier_id)`.
 
-Contrôles : `purchase_invoices_due_ck` `CHECK (((due_date IS NULL) OR (due_date >= invoice_date)))` ; `purchase_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['invoice'::text, 'credit_note'::text])))` ; `purchase_invoices_ttc_ck` `CHECK ((total_ttc = (total_ht + total_vat)))`.
+Contrôles : `purchase_invoices_due_ck` `CHECK (((due_date IS NULL) OR (due_date >= invoice_date)))` ; `purchase_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['invoice'::text, 'credit_note'::text])))`.
 
 Déclencheurs : `purchase_invoice_amounts_immutable`, `purchase_invoices_no_truncate`.
 
@@ -5679,7 +5676,7 @@ Clés étrangères : `item_id` → purchase_items(id), suppression refusée ; `o
 
 Index : `recipe_lines_item_id_fk_idx` `btree (item_id)` ; `recipe_lines_organization_id_fk_idx` `btree (organization_id)` ; `recipe_lines_pkey` (clé primaire) `btree (id)` ; `recipe_lines_recipe_idx` `btree (recipe_id)` ; `recipe_lines_sub_idx` `btree (sub_recipe_id)`.
 
-Contrôles : `recipe_lines_qty_ck` `CHECK ((quantity > (0)::numeric))` ; `recipe_lines_self_ck` `CHECK (((sub_recipe_id IS NULL) OR (sub_recipe_id <> recipe_id)))` ; `recipe_lines_source_ck` `CHECK (((item_id IS NULL) <> (sub_recipe_id IS NULL)))` ; `recipe_lines_waste_ck` `CHECK (((waste_pct IS NULL) OR ((waste_pct >= (0)::numeric) AND (waste_pct < (100)::numeric))))`.
+Contrôles : `recipe_lines_qty_ck` `CHECK ((quantity > (0)::numeric))` ; `recipe_lines_waste_ck` `CHECK (((waste_pct IS NULL) OR ((waste_pct >= (0)::numeric) AND (waste_pct < (100)::numeric))))`.
 
 <a id="t-recipe_versions"></a>
 
@@ -5705,7 +5702,7 @@ Clés étrangères : `created_by` → users(id), suppression mise à vide ; `org
 
 Index : `recipe_versions_created_by_fkx` `btree (created_by)` ; `recipe_versions_from_uq` (unique) `btree (recipe_id, effective_from)` ; `recipe_versions_no_uq` (unique) `btree (recipe_id, version)` ; `recipe_versions_org_idx` `btree (organization_id, effective_from)` ; `recipe_versions_origin_uq` (unique) `btree (recipe_id) WHERE (effective_from IS NULL)` ; `recipe_versions_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `recipe_versions_ck` `CHECK (((version >= 1) AND (portions > (0)::numeric) AND ((version = 1) = (effective_from IS NULL))))` ; `recipe_versions_yield_unit_ck` `CHECK (((yield_unit IS NULL) OR (yield_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text]))))`.
+Contrôles : `recipe_versions_yield_unit_ck` `CHECK (((yield_unit IS NULL) OR (yield_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text]))))`.
 
 <a id="t-recipes"></a>
 
@@ -6417,7 +6414,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `do
 
 Index : `fixed_assets_created_by_fkx` `btree (created_by)` ; `fixed_assets_document_id_fk_idx` `btree (document_id)` ; `fixed_assets_est_idx` `btree (organization_id, establishment_id)` ; `fixed_assets_establishment_id_fk_idx` `btree (establishment_id)` ; `fixed_assets_invoice_uq` (unique) `btree (purchase_invoice_id) WHERE (purchase_invoice_id IS NOT NULL)` ; `fixed_assets_pennylane_record_id_fk_idx` `btree (pennylane_record_id)` ; `fixed_assets_pennylane_uq` (unique) `btree (pennylane_record_id) WHERE (pennylane_record_id IS NOT NULL)` ; `fixed_assets_pkey` (clé primaire) `btree (id)` ; `fixed_assets_purchase_invoice_id_fk_idx` `btree (purchase_invoice_id)` ; `fixed_assets_supplier_id_fk_idx` `btree (supplier_id)`.
 
-Contrôles : `fixed_assets_amounts_ck` `CHECK ((((amount_ht IS NULL) OR (amount_ht >= (0)::numeric)) AND ((lease_residual_ht IS NULL) OR (lease_residual_ht >= (0)::numeric))))` ; `fixed_assets_category_ck` `CHECK ((category = ANY (ARRAY['materiel_cuisine'::text, 'mobilier'::text, 'informatique'::text, 'agencement'::text, 'vehicule'::text, 'autre'::text])))` ; `fixed_assets_disposal_ck` `CHECK (((disposed_on IS NULL) OR ((disposed_on >= acquired_on) AND (disposal_reason IS NOT NULL))))` ; `fixed_assets_financing_ck` `CHECK ((financing = ANY (ARRAY['achat'::text, 'credit_bail'::text, 'location_financiere'::text])))` ; `fixed_assets_lease_ck` `CHECK (((financing = 'achat'::text) OR ((lease_monthly_ht IS NOT NULL) AND (lease_monthly_ht > (0)::numeric) AND (lease_end_on IS NOT NULL) AND (lease_end_on > acquired_on))))` ; `fixed_assets_life_ck` `CHECK (((useful_life_months IS NULL) OR ((useful_life_months >= 1) AND (useful_life_months <= 600))))` ; `fixed_assets_purchase_ck` `CHECK (((financing <> 'achat'::text) OR ((amount_ht IS NOT NULL) AND (amount_ht > (0)::numeric) AND (useful_life_months IS NOT NULL))))`.
+Contrôles : `fixed_assets_amounts_ck` `CHECK ((((amount_ht IS NULL) OR (amount_ht >= (0)::numeric)) AND ((lease_residual_ht IS NULL) OR (lease_residual_ht >= (0)::numeric))))` ; `fixed_assets_category_ck` `CHECK ((category = ANY (ARRAY['materiel_cuisine'::text, 'mobilier'::text, 'informatique'::text, 'agencement'::text, 'vehicule'::text, 'autre'::text])))` ; `fixed_assets_disposal_ck` `CHECK (((disposed_on IS NULL) OR ((disposed_on >= acquired_on) AND (disposal_reason IS NOT NULL))))` ; `fixed_assets_financing_ck` `CHECK ((financing = ANY (ARRAY['achat'::text, 'credit_bail'::text, 'location_financiere'::text])))` ; `fixed_assets_lease_ck` `CHECK (((financing = 'achat'::text) OR ((lease_monthly_ht IS NOT NULL) AND (lease_monthly_ht > (0)::numeric) AND (lease_end_on IS NOT NULL) AND (lease_end_on > acquired_on))))` ; `fixed_assets_life_ck` `CHECK (((useful_life_months IS NULL) OR ((useful_life_months >= 1) AND (useful_life_months <= 600))))`.
 
 <a id="t-forecast_events"></a>
 
@@ -6712,7 +6709,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 
 Index : `report_schedules_created_by_fkx` `btree (created_by)` ; `report_schedules_establishment_id_fk_idx` `btree (establishment_id)` ; `report_schedules_org_idx` `btree (organization_id)` ; `report_schedules_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `report_schedules_audience_ck` `CHECK (((audience IS NULL) OR (audience = ANY (ARRAY['proprietaire'::text, 'direction'::text, 'comptable'::text, 'equipe'::text, 'cuisine'::text]))))` ; `report_schedules_closing_ck` `CHECK (((kind <> 'fermeture'::text) OR ((frequency = 'daily'::text) AND (establishment_id IS NOT NULL))))` ; `report_schedules_days_ck` `CHECK (((frequency <> 'daily'::text) OR CASE     WHEN (jsonb_typeof(weekdays) = 'array'::text) THEN (jsonb_array_length(weekdays) >= 1)     ELSE false END))` ; `report_schedules_freq_ck` `CHECK ((frequency = ANY (ARRAY['daily'::text, 'weekly'::text, 'monthly'::text])))` ; `report_schedules_kind_ck` `CHECK ((kind = ANY (ARRAY['gestion'::text, 'fermeture'::text, 'groupe'::text])))` ; `report_schedules_time_ck` `CHECK ((send_time ~ '^(0[5-9]\|1[0-9]\|2[0-2]):(00\|15\|30\|45)$'::text))`.
+Contrôles : `report_schedules_audience_ck` `CHECK (((audience IS NULL) OR (audience = ANY (ARRAY['proprietaire'::text, 'direction'::text, 'comptable'::text, 'equipe'::text, 'cuisine'::text]))))` ; `report_schedules_closing_ck` `CHECK (((kind <> 'fermeture'::text) OR ((frequency = 'daily'::text) AND (establishment_id IS NOT NULL))))` ; `report_schedules_freq_ck` `CHECK ((frequency = ANY (ARRAY['daily'::text, 'weekly'::text, 'monthly'::text])))` ; `report_schedules_kind_ck` `CHECK ((kind = ANY (ARRAY['gestion'::text, 'fermeture'::text, 'groupe'::text])))` ; `report_schedules_time_ck` `CHECK ((send_time ~ '^(0[5-9]\|1[0-9]\|2[0-2]):(00\|15\|30\|45)$'::text))`.
 
 <a id="t-sales_entries"></a>
 
@@ -6888,7 +6885,7 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 
 Index : `sales_month_history_imported_by_idx` `btree (imported_by)` ; `sales_month_history_org_idx` `btree (organization_id, month)` ; `sales_month_history_pkey` (clé primaire) `btree (id)` ; `sales_month_history_uq` (unique) `btree (establishment_id, month, kind, category, label)`.
 
-Contrôles : `sales_month_history_kind_ck` `CHECK ((kind = ANY (ARRAY['total'::text, 'vat'::text, 'category'::text, 'product'::text, 'payment'::text])))` ; `sales_month_history_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))`.
+Contrôles : `sales_month_history_kind_ck` `CHECK ((kind = ANY (ARRAY['total'::text, 'vat'::text, 'category'::text, 'product'::text, 'payment'::text])))`.
 
 <a id="t-sales_payments"></a>
 
@@ -7009,8 +7006,6 @@ Horaires de service par établissement (ex.
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
 Index : `sales_service_periods_created_by_fkx` `btree (created_by)` ; `sales_service_periods_name_uq` (unique) `btree (establishment_id, lower(name))` ; `sales_service_periods_organization_id_fk_idx` `btree (organization_id)` ; `sales_service_periods_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `sales_service_periods_time_ck` `CHECK (((start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (start_time <> end_time)))`.
 
 <a id="t-school_holiday_periods"></a>
 
@@ -7359,7 +7354,7 @@ Clés étrangères : `establishment_id` → establishments(id), suppression refu
 
 Index : `floor_items_establishment_id_fk_idx` `btree (establishment_id)` ; `floor_items_id_org_uq` (unique) `btree (id, organization_id)` ; `floor_items_organization_id_fk_idx` `btree (organization_id)` ; `floor_items_pkey` (clé primaire) `btree (id)` ; `floor_items_room_idx` `btree (room_id)` ; `floor_items_table_label_uq` (unique) `btree (establishment_id, lower(label)) WHERE ((kind = 'table'::text) AND (archived_at IS NULL))`.
 
-Contrôles : `floor_items_kind_ck` `CHECK ((kind = ANY (ARRAY['table'::text, 'wall'::text, 'bar'::text, 'door'::text, 'window'::text, 'pillar'::text, 'plant'::text, 'zone'::text, 'text'::text])))` ; `floor_items_size_ck` `CHECK ((((w >= 5) AND (w <= 10000)) AND ((h >= 5) AND (h <= 10000)) AND ((rotation >= 0) AND (rotation <= 359))))` ; `floor_items_table_ck` `CHECK (((kind <> 'table'::text) OR ((shape = ANY (ARRAY['round'::text, 'square'::text, 'rect'::text])) AND (label IS NOT NULL) AND ((seats >= 1) AND (seats <= 40)))))`.
+Contrôles : `floor_items_kind_ck` `CHECK ((kind = ANY (ARRAY['table'::text, 'wall'::text, 'bar'::text, 'door'::text, 'window'::text, 'pillar'::text, 'plant'::text, 'zone'::text, 'text'::text])))` ; `floor_items_size_ck` `CHECK ((((w >= 5) AND (w <= 10000)) AND ((h >= 5) AND (h <= 10000)) AND ((rotation >= 0) AND (rotation <= 359))))`.
 
 <a id="t-floor_rooms"></a>
 
@@ -7588,7 +7583,7 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 
 Index : `group_bookings_day_idx` `btree (organization_id, establishment_id, day)` ; `group_bookings_id_org_uq` (unique) `btree (id, organization_id)` ; `group_bookings_pkey` (clé primaire) `btree (id)` ; `group_bookings_ref_uq` (unique) `btree (establishment_id, source, external_ref)`.
 
-Contrôles : `group_bookings_origin_ck` `CHECK ((origin = ANY (ARRAY['compte'::text, 'pdf'::text])))` ; `group_bookings_pax_ck` `CHECK ((((pax >= 0) AND (pax <= 2000)) AND ((free_pax >= 0) AND (free_pax <= 2000)) AND ((child_pax >= 0) AND (child_pax <= 2000)) AND ((child_free_pax >= 0) AND (child_free_pax <= 2000))))` ; `group_bookings_service_ck` `CHECK ((service = ANY (ARRAY['dejeuner'::text, 'diner'::text, 'autre'::text])))` ; `group_bookings_state_ck` `CHECK ((state = ANY (ARRAY['option'::text, 'confirmee'::text, 'annulee'::text])))` ; `group_bookings_time_ck` `CHECK (("time" ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text))`.
+Contrôles : `group_bookings_origin_ck` `CHECK ((origin = ANY (ARRAY['compte'::text, 'pdf'::text])))` ; `group_bookings_pax_ck` `CHECK ((((pax >= 0) AND (pax <= 2000)) AND ((free_pax >= 0) AND (free_pax <= 2000)) AND ((child_pax >= 0) AND (child_pax <= 2000)) AND ((child_free_pax >= 0) AND (child_free_pax <= 2000))))` ; `group_bookings_service_ck` `CHECK ((service = ANY (ARRAY['dejeuner'::text, 'diner'::text, 'autre'::text])))` ; `group_bookings_state_ck` `CHECK ((state = ANY (ARRAY['option'::text, 'confirmee'::text, 'annulee'::text])))`.
 
 <a id="t-group_campaign_sites"></a>
 
@@ -7636,7 +7631,7 @@ Clés étrangères : `created_by` → users(id), suppression mise à vide ; `med
 
 Index : `group_campaigns_created_by_idx` `btree (created_by)` ; `group_campaigns_id_org_uq` (unique) `btree (id, organization_id)` ; `group_campaigns_media_idx` `btree (media_id)` ; `group_campaigns_org_idx` `btree (organization_id, scheduled_at)` ; `group_campaigns_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `group_campaigns_content_ck` `CHECK (((google_text IS NOT NULL) OR (social_caption IS NOT NULL)))` ; `group_campaigns_title_ck` `CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80)))`.
+Contrôles : `group_campaigns_title_ck` `CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80)))`.
 
 <a id="t-lead_activities"></a>
 
@@ -7714,7 +7709,7 @@ Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visi
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `customer_id` | uuid | non |  |  |
-| `code` | text | non |  |  |
+| `code` | text | non |  | personnel |
 | `source` | text | non |  |  |
 | `last_stamp_at` | timestamptz | oui |  |  |
 | `apple_wallet_at` | timestamptz | oui |  |  |
@@ -8086,7 +8081,7 @@ Clés étrangères : `establishment_id` → establishments(id), suppression refu
 
 Index : `reservation_services_est_idx` `btree (organization_id, establishment_id)` ; `reservation_services_establishment_id_fk_idx` `btree (establishment_id)` ; `reservation_services_id_org_uq` (unique) `btree (id, organization_id)` ; `reservation_services_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `reservation_services_cap_ck` `CHECK ((((slot_capacity IS NULL) OR (slot_capacity > 0)) AND ((service_capacity IS NULL) OR (service_capacity > 0))))` ; `reservation_services_slot_ck` `CHECK (((slot_minutes = ANY (ARRAY[15, 30, 60])) AND ((duration_minutes >= 15) AND (duration_minutes <= 720))))` ; `reservation_services_time_ck` `CHECK (((first_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (last_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))`.
+Contrôles : `reservation_services_cap_ck` `CHECK ((((slot_capacity IS NULL) OR (slot_capacity > 0)) AND ((service_capacity IS NULL) OR (service_capacity > 0))))` ; `reservation_services_slot_ck` `CHECK (((slot_minutes = ANY (ARRAY[15, 30, 60])) AND ((duration_minutes >= 15) AND (duration_minutes <= 720))))`.
 
 <a id="t-reservation_settings"></a>
 
@@ -8142,8 +8137,6 @@ Clés étrangères : `establishment_id` → establishments(id), suppression refu
 
 Index : `reservation_tables_establishment_id_fk_idx` `btree (establishment_id)` ; `reservation_tables_no_overlap` `gist (table_id, tstzrange(starts_at, ends_at, '[)'::text)) WHERE (released_at IS NULL)` ; `reservation_tables_organization_id_fk_idx` `btree (organization_id)` ; `reservation_tables_pkey` (clé primaire) `btree (id)` ; `reservation_tables_res_idx` `btree (reservation_id)` ; `reservation_tables_table_idx` `btree (table_id, starts_at)`.
 
-Contrôles : `reservation_tables_range_ck` `CHECK ((ends_at > starts_at))`.
-
 <a id="t-reservation_waitlist"></a>
 
 ### reservation_waitlist
@@ -8177,7 +8170,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 
 Index : `reservation_waitlist_created_by_fkx` `btree (created_by)` ; `reservation_waitlist_day_idx` `btree (organization_id, establishment_id, day)` ; `reservation_waitlist_establishment_id_fk_idx` `btree (establishment_id)` ; `reservation_waitlist_offered_from_reservation_id_fk_idx` `btree (offered_from_reservation_id)` ; `reservation_waitlist_pkey` (clé primaire) `btree (id)` ; `reservation_waitlist_reservation_id_fk_idx` `btree (reservation_id)`.
 
-Contrôles : `reservation_waitlist_contact_ck` `CHECK (((phone IS NOT NULL) OR (email IS NOT NULL)))` ; `reservation_waitlist_covers_ck` `CHECK (((covers >= 1) AND (covers <= 500)))` ; `reservation_waitlist_offered_time_ck` `CHECK (((offered_time IS NULL) OR (offered_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `reservation_waitlist_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'proposee'::text, 'convertie'::text, 'annulee'::text])))` ; `reservation_waitlist_time_ck` `CHECK (((time_from ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (time_to ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (time_to >= time_from)))`.
+Contrôles : `reservation_waitlist_covers_ck` `CHECK (((covers >= 1) AND (covers <= 500)))` ; `reservation_waitlist_offered_time_ck` `CHECK (((offered_time IS NULL) OR (offered_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `reservation_waitlist_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'proposee'::text, 'convertie'::text, 'annulee'::text])))`.
 
 Déclencheurs : `reservation_waitlist_normalize_contacts`.
 
@@ -8222,7 +8215,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `cu
 
 Index : `reservations_created_by_fkx` `btree (created_by)` ; `reservations_customer_idx` `btree (customer_id)` ; `reservations_day_idx` `btree (organization_id, establishment_id, day)` ; `reservations_establishment_id_fk_idx` `btree (establishment_id)` ; `reservations_external_ref_uq` (unique) `btree (establishment_id, source, external_ref) WHERE (external_ref IS NOT NULL)` ; `reservations_id_org_uq` (unique) `btree (id, organization_id)` ; `reservations_manage_token_uq` (unique) `btree (manage_token)` ; `reservations_pkey` (clé primaire) `btree (id)` ; `reservations_service_id_fk_idx` `btree (service_id)`.
 
-Contrôles : `reservations_covers_ck` `CHECK (((covers >= 1) AND (covers <= 500)))` ; `reservations_source_ck` `CHECK ((source = ANY (ARRAY['telephone'::text, 'sur_place'::text, 'email'::text, 'site'::text, 'reseaux'::text, 'google'::text, 'thefork'::text, 'opentable'::text, 'digichef'::text, 'autre'::text])))` ; `reservations_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'confirmee'::text, 'arrivee'::text, 'terminee'::text, 'no_show'::text, 'annulee'::text])))` ; `reservations_time_ck` `CHECK ((("time" ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (ends_at > starts_at)))`.
+Contrôles : `reservations_covers_ck` `CHECK (((covers >= 1) AND (covers <= 500)))` ; `reservations_source_ck` `CHECK ((source = ANY (ARRAY['telephone'::text, 'sur_place'::text, 'email'::text, 'site'::text, 'reseaux'::text, 'google'::text, 'thefork'::text, 'opentable'::text, 'digichef'::text, 'autre'::text])))` ; `reservations_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'confirmee'::text, 'arrivee'::text, 'terminee'::text, 'no_show'::text, 'annulee'::text])))`.
 
 Déclencheurs : `reservations_normalize_contacts`.
 
@@ -8490,7 +8483,7 @@ Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `cr
 
 Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_id_org_uq` (unique) `btree (id, organization_id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_video_idx` `btree (video_id)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
 
-Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_kind_ck` `CHECK (((kind = ANY (ARRAY['post'::text, 'carrousel'::text, 'story'::text, 'reel'::text])) AND (cardinality(media_ids) <= 10) AND ((kind <> 'carrousel'::text) OR (cardinality(media_ids) >= 2)) AND ((kind = 'reel'::text) = (video_id IS NOT NULL))))` ; `social_posts_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
+Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
 
 <a id="t-social_settings"></a>
 
@@ -8730,7 +8723,7 @@ Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `cr
 
 Index : `xiaohongshu_posts_approved_by_idx` `btree (approved_by)` ; `xiaohongshu_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `xiaohongshu_posts_comments_idx` `btree (comments_at) WHERE (comments_at IS NOT NULL)` ; `xiaohongshu_posts_created_by_idx` `btree (created_by)` ; `xiaohongshu_posts_establishment_idx` `btree (establishment_id)` ; `xiaohongshu_posts_pkey` (clé primaire) `btree (id)` ; `xiaohongshu_posts_remind_idx` `btree (remind_at) WHERE (remind_at IS NOT NULL)` ; `xiaohongshu_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)`.
 
-Contrôles : `xiaohongshu_posts_kind_ck` `CHECK ((kind = ANY (ARRAY['plat'::text, 'menu'::text, 'soiree'::text, 'fermeture'::text, 'ambiance'::text])))` ; `xiaohongshu_posts_media_ck` `CHECK (((cardinality(media_ids) >= 1) AND (cardinality(media_ids) <= 18)))` ; `xiaohongshu_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'photo'::text, 'fermeture'::text, 'menu'::text, 'instagram'::text])))` ; `xiaohongshu_posts_stats_ck` `CHECK (((COALESCE(views, 0) >= 0) AND (COALESCE(likes, 0) >= 0) AND (COALESCE(saves, 0) >= 0) AND (COALESCE(comments, 0) >= 0)))` ; `xiaohongshu_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'prete'::text, 'programmee'::text, 'publiee'::text, 'annulee'::text])))` ; `xiaohongshu_posts_text_ck` `CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 20)) AND ((char_length(body) >= 1) AND (char_length(body) <= 1000)) AND (cardinality(hashtags) <= 10)))`.
+Contrôles : `xiaohongshu_posts_kind_ck` `CHECK ((kind = ANY (ARRAY['plat'::text, 'menu'::text, 'soiree'::text, 'fermeture'::text, 'ambiance'::text])))` ; `xiaohongshu_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'photo'::text, 'fermeture'::text, 'menu'::text, 'instagram'::text])))` ; `xiaohongshu_posts_stats_ck` `CHECK (((COALESCE(views, 0) >= 0) AND (COALESCE(likes, 0) >= 0) AND (COALESCE(saves, 0) >= 0) AND (COALESCE(comments, 0) >= 0)))` ; `xiaohongshu_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'prete'::text, 'programmee'::text, 'publiee'::text, 'annulee'::text])))` ; `xiaohongshu_posts_text_ck` `CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 20)) AND ((char_length(body) >= 1) AND (char_length(body) <= 1000)) AND (cardinality(hashtags) <= 10)))`.
 
 <a id="t-xiaohongshu_profiles"></a>
 
@@ -9171,7 +9164,7 @@ Clés étrangères : `attachment_id` → email_attachments(id), suppression mise
 
 Index : `email_outbox_attachment_id_fk_idx` `btree (attachment_id)` ; `email_outbox_id_org_uq` (unique) `btree (id, organization_id)` ; `email_outbox_pending_idx` `btree (organization_id, status)` ; `email_outbox_pkey` (clé primaire) `btree (id)` ; `email_outbox_queue_idx` `btree (created_at) WHERE (status = 'en_attente'::text)`.
 
-Contrôles : `email_outbox_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `email_outbox_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'envoye'::text, 'echec'::text])))` ; `email_outbox_via_ck` `CHECK (((via IS NULL) OR (via = 'plateforme'::text)))`.
+Contrôles : `email_outbox_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'envoye'::text, 'echec'::text])))` ; `email_outbox_via_ck` `CHECK (((via IS NULL) OR (via = 'plateforme'::text)))`.
 
 <a id="t-feedback_comments"></a>
 
@@ -9453,3 +9446,27 @@ Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade 
 Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_id_org_uq` (unique) `btree (id, organization_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
+
+<a id="autres"></a>
+
+## Autres
+
+| Table | Rôle | Colonnes | Isolation |
+|---|---|---|---|
+| [zz_log](#t-zz_log) | — | 7 | commune |
+
+<a id="t-zz_log"></a>
+
+### zz_log
+
+Rôle non décrit dans le schéma.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `n` | bigint | non | `nextval('zz_log_n_seq'::regclass)` |  |
+| `app` | text | oui |  |  |
+| `t` | text | oui |  |  |
+| `op` | text | oui |  |  |
+| `id` | text | oui |  |  |
+| `est` | text | oui |  |  |
+| `org` | text | oui |  |  |
