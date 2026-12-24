@@ -71,7 +71,10 @@ export async function salesGuide(ctx: AccessContext, establishmentId: string, db
 }
 
 type Patch = Partial<typeof G.$inferInsert>;
-/** Lit la ligne verrouillée, applique le changement et l'écrit au journal. */
+/**
+ * Lit la ligne verrouillée, applique le changement et l'écrit au journal. Rend `short` : QCM activé, mais plus assez de questions
+ * pour en faire un (il ne s'ouvre alors pour personne).
+ */
 async function change(
   ctx: AccessContext,
   establishmentId: string,
@@ -81,7 +84,7 @@ async function change(
 ) {
   assertPermission(ctx, "compliance.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await tx
       .insert(G)
       .values({
@@ -92,7 +95,8 @@ async function change(
       })
       .onConflictDoNothing();
     await tx.select({ id: G.establishmentId }).from(G).where(eq(G.establishmentId, est.id)).for("update");
-    const { patch, after } = apply(await loadGuide(ctx.organizationId, est.id, tx as unknown as DB));
+    const g = await loadGuide(ctx.organizationId, est.id, tx as unknown as DB);
+    const { patch, after } = apply(g);
     await tx
       .update(G)
       .set({ ...patch, updatedBy: ctx.userId, updatedAt: new Date() })
@@ -105,6 +109,10 @@ async function change(
       entityId: est.id,
       after,
     });
+    const steps = patch.steps ?? g.steps;
+    const custom = patch.quizCustom ?? g.custom;
+    const enabled = patch.quizEnabled ?? g.enabled;
+    return { short: enabled && !drawQuiz({ steps, custom, size: g.size, seed: "essai" }).length };
   });
 }
 
@@ -116,7 +124,7 @@ export async function saveStep(
   dbx: DB = defaultDb,
 ) {
   const v = stepSchema.parse(input);
-  await change(
+  return change(
     ctx,
     establishmentId,
     "sales_guide.step",
@@ -130,7 +138,7 @@ export async function saveStep(
         : [...g.steps, { id: randomUUID().slice(0, 8), ...v }];
       const old = g.steps.find((s) => s.id === id);
       const same = !!old && (Object.keys(v) as (keyof typeof v)[]).every((k) => old[k] === v[k]);
-      return { patch: { steps, version: g.version + (same ? 0 : 1) }, after: { ...v } };
+      return { patch: { steps, version: g.version + (same ? 0 : 1) }, after: { ...v, id: id ?? steps.at(-1)!.id } };
     },
     dbx,
   );
@@ -144,7 +152,7 @@ export async function moveStep(
   by: -1 | 1,
   dbx: DB = defaultDb,
 ) {
-  await change(
+  return change(
     ctx,
     establishmentId,
     "sales_guide.order",
@@ -162,7 +170,7 @@ export async function moveStep(
 }
 
 export async function removeStep(ctx: AccessContext, establishmentId: string, id: string, dbx: DB = defaultDb) {
-  await change(
+  return change(
     ctx,
     establishmentId,
     "sales_guide.remove",
@@ -193,12 +201,16 @@ export async function saveQuizSettings(
   dbx: DB = defaultDb,
   today = todayParis(),
 ) {
-  const v = quizSettingsSchema.parse(input);
+  // Arrêter doit toujours marcher, même sans poste ni jour coché : les réglages enregistrés restent alors tels quels.
+  const read = quizSettingsSchema.safeParse(input);
+  if (enable && !read.success) throw read.error;
+  const v = read.data;
   await change(
     ctx,
     establishmentId,
     enable ? "sales_quiz.settings" : "sales_quiz.stop",
     (g) => {
+      if (!v) return { patch: { quizEnabled: false }, after: { enabled: false } };
       const days = [...new Set(v.days)].sort((a, b) => a - b);
       if (enable && drawQuiz({ steps: g.steps, custom: g.custom, size: v.size, seed: "essai" }).length < v.size)
         throw new SalesGuideError(
@@ -247,7 +259,7 @@ export async function saveQuestion(
   dbx: DB = defaultDb,
 ) {
   const v = questionSchema.parse(input);
-  await change(
+  return change(
     ctx,
     establishmentId,
     "sales_quiz.question",
@@ -262,13 +274,13 @@ export async function saveQuestion(
             ...g.custom.filter((c) => !key || c.replaces !== key),
             { id: randomUUID().slice(0, 8), ...v, stepId, replaces: key },
           ];
-      return { patch: { quizCustom: custom }, after: { text: v.text } };
+      return { patch: { quizCustom: custom }, after: { text: v.text, id: key } };
     },
     dbx,
   );
 }
 export async function removeQuestion(ctx: AccessContext, establishmentId: string, key: string, dbx: DB = defaultDb) {
-  await change(
+  return change(
     ctx,
     establishmentId,
     "sales_quiz.question_remove",
@@ -351,6 +363,10 @@ export async function quizBoard(
     const k = positionKey(p.position);
     positions.set(k, { position: positions.get(k)?.position ?? p.position, count: (positions.get(k)?.count ?? 0) + 1 });
   }
+  // Un poste choisi que personne n'occupe en ce moment reste affiché : sinon « Enregistrer » le retirerait sans rien dire.
+  const chosen = new Set(g.positions.map(positionKey));
+  for (const p of g.positions)
+    if (!positions.has(positionKey(p))) positions.set(positionKey(p), { position: p, count: 0 });
   const audience = await quizAudience(ctx, establishmentId, g, today, dbx);
   const notes = await quizNotes(
     ctx.organizationId,
@@ -377,6 +393,8 @@ export async function quizBoard(
     day,
     questions: await drawFor(ctx.organizationId, establishmentId, g, day, dbx),
     positions: [...positions.values()].sort((a, b) => a.position.localeCompare(b.position, "fr")),
+    /** Postes choisis, écrits comme dans `positions` (« serveur » et « Serveur » sont le même poste). */
+    chosen: [...positions].filter(([k]) => chosen.has(k)).map(([, p]) => p.position),
     audience: audience.map((a) => ({
       id: a.id,
       name: `${a.firstName} ${a.lastName}`,

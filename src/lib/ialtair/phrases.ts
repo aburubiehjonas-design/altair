@@ -1008,6 +1008,9 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     les credits fournisseurs
   `,
   stock: `
+    quels produits periment bientot
+    qu est ce qui va perimer
+    des produits perimes
     ou en sont les stocks de vin
     ou en est la reserve
     je n ai plus de quoi
@@ -1236,7 +1239,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     planning de vendredi
     qui bosse samedi
     il me manque quelqu un demain
-    quels employes sont en retard ce matin
     qui est de service ce soir
     a quelle heure arrive lea
     qui n a pas pointe
@@ -1269,7 +1271,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     le planning du jour
     l equipe de ce soir
     qui est de service
-    qui est en retard ce matin
   `,
   absences: `
     qui a pose des jours de conge
@@ -1306,6 +1307,8 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     des arrets maladie
   `,
   retards: `
+    quels employes sont en retard ce matin
+    qui est en retard ce matin
     qui est en retard aujourd hui
     qui est arrive en retard cette semaine
     qui n a pas pointe ce matin
@@ -1337,10 +1340,8 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     les temperatures des frigos sont bonnes
     est ce que le menage a ete fait
     on est prets pour un controle d hygiene
-    quels produits periment bientot
     le frigo est a la bonne temperature
     les releves sont a jour
-    qu est ce qui va perimer
     la plonge a ete nettoyee
     il y a un rappel de produit
     est ce que l hygiene est au point
@@ -1368,7 +1369,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     la cuisine est elle propre
     nettoyage a faire
     l huile de friture est a changer
-    des produits perimes
     des dates depassees
     les etiquettes sont elles faites
     pret pour un controle sanitaire

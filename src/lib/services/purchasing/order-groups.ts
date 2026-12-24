@@ -12,7 +12,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
@@ -79,6 +79,18 @@ async function loadGroup(ctx: AccessContext, id: string, dbx: DB) {
     .orderBy(asc(O.createdAt));
   for (const e of new Set(children.map((c) => c.establishmentId))) await requireEstablishment(ctx, e, dbx);
   return { g, children };
+}
+
+/** La commande groupée s'ouvre-t-elle pour cette personne ? Non si l'un de ses établissements n'est pas dans son compte. */
+export async function canOpenOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "purchases.view");
+  try {
+    await loadGroup(ctx, id, dbx);
+    return true;
+  } catch (e) {
+    if (e instanceof PermissionDeniedError && e.permission === "establishment") return false;
+    throw e;
+  }
 }
 
 /**

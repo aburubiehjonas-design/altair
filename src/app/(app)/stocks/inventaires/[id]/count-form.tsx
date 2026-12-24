@@ -440,6 +440,9 @@ export function CountForm({
           </div>
         </div>
         {invalid && <p className="mt-2 text-xs text-danger">Une quantité est invalide (ex. 2,5).</p>}
+        {!invalid && !counted && (
+          <p className="mt-2 text-xs text-muted">Comptez au moins un produit pour pouvoir valider.</p>
+        )}
         <div aria-live="polite" className="empty:hidden mt-2">
           {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         </div>

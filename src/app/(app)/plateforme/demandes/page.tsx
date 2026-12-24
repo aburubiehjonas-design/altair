@@ -105,6 +105,9 @@ export default async function RequestsPage({
                     <span>{moduleLabel(it.module)}</span>
                     <span>{it.author ?? "Ancien membre"}</span>
                     <span>{dateTimeFr(it.createdAt)}</span>
+                    {it.toHandle && it.replied && (
+                      <span className="font-medium text-fg">Attend depuis le {dateTimeFr(it.waitingSince)}</span>
+                    )}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
