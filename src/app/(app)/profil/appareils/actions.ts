@@ -10,7 +10,7 @@ import { asForm } from "@/lib/web/action-args";
 function fail(e: unknown): FormState {
   if (e instanceof AccountError) return { status: "error", message: e.message };
   console.error("[appareils connectés]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
 }
 
 /** Déconnecte un appareil (champ `ref`), ou tous les autres quand le formulaire porte `tous`. */

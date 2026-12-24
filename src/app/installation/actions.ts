@@ -11,7 +11,7 @@ export type SetupState = { error: string | null; values: { orgName: string; emai
 const schema = z.object({
   token: z.string().min(1).max(256),
   orgName: z.string().trim().min(2, "Nom de l'organisation trop court").max(120),
-  email: z.string().trim().email("Adresse e-mail invalide").max(200),
+  email: z.string().trim().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").max(200),
   displayName: z.string().trim().min(2, "Nom affiché trop court").max(120),
   password: z.string().max(256),
   confirm: z.string().max(256),

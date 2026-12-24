@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -139,7 +140,7 @@ export default async function RhPayslipsPage({
               </form>
             }
           >
-            Suivi de {monthLabel(month)}
+            Suivi {deMois(monthLabel(month))}
           </CardTitle>
           {!status.length ? (
             <p className="text-sm text-muted">Aucun salarié sous contrat ce mois-ci.</p>
@@ -199,11 +200,11 @@ export default async function RhPayslipsPage({
               : undefined
           }
         >
-          Contrôle des bulletins de {monthLabel(month)}
+          Contrôle des bulletins {deMois(monthLabel(month))}
         </CardTitle>
         {!control.sent ? (
           <p className="text-sm text-muted">
-            Variables de {monthLabel(month)} pas encore envoyées à la comptable : rien à comparer.{" "}
+            Variables {deMois(monthLabel(month))} pas encore envoyées à la comptable : rien à comparer.{" "}
             <Link className="font-semibold text-accent underline" href={`/rh/fin-de-mois?e=${est.id}&mois=${month}`}>
               Fin de mois
             </Link>

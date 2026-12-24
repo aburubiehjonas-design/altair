@@ -13,7 +13,7 @@ const fail = (e: unknown, tag: string): Result => {
     return { ok: false, message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof PermissionDeniedError) return { ok: false, message: e.message };
   console.error(tag, e);
-  return { ok: false, message: "Erreur technique : rien n'a été enregistré." };
+  return { ok: false, message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 };
 
 /** Panneau du planning (v0.357) : ventes budgétées de la semaine saisies directement dans la case du jour. */

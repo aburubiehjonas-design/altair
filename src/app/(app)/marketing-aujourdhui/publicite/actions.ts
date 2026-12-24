@@ -9,7 +9,7 @@ import { asForm } from "@/lib/web/action-args";
 const fail = (e: unknown, what: string): FormState => {
   if (e instanceof AdsError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error(`[publicité] ${what}`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+  return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 };
 
 /** Budget mensuel prévu (comparaison et alertes seulement : ALTAIR ne dépense rien). */

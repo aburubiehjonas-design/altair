@@ -144,6 +144,6 @@ export async function saveTabletPushAction(input: { platform: string; token: str
     if ((e as { name?: string }).name === "ZodError")
       return { status: "error", message: "Jeton de notification refusé." };
     console.error("[tablette:notifications]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
 }

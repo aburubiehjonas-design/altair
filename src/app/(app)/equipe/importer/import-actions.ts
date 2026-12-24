@@ -13,7 +13,7 @@ function message(e: unknown): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
   if (e instanceof AutofillError || e instanceof SetupFileError || e instanceof PermissionDeniedError) return e.message;
   console.error("[import équipe]", e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }
 
 async function readFile(f: FormData) {

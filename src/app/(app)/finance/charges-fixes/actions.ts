@@ -37,7 +37,10 @@ export async function createFixedChargeAction(_prev: FormState, form: FormData):
     if (e instanceof FinancialInputError || e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
       return { status: "error", message: e.message };
     console.error("[charges-fixes] création", e);
-    return { status: "error", message: "Erreur technique : la charge n'a pas été enregistrée." };
+    return {
+      status: "error",
+      message: "Erreur technique : la charge n'a pas été enregistrée. Réessayez dans un instant.",
+    };
   }
   revalidatePath("/", "layout");
   return { status: "success", message: `${kind.label} ajouté(e) aux charges fixes.` };

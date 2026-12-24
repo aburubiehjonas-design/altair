@@ -6,7 +6,8 @@
  * - PDF → Word (texte modifiable, mise en page approchée) et PDF → PowerPoint (une diapositive par page).
  *
  * Sécurité : un profil LibreOffice neuf par traitement, dans le dossier de travail effacé à la fin, avec macros
- * interdites, liens externes jamais mis à jour et références non fiables bloquées. Le format réel est lu dans le
+ * interdites, liens externes jamais mis à jour et références non fiables bloquées ; les liens vers d'autres fichiers ou
+ * sites sont en plus retirés du document avant la conversion (external-links.ts). Le format réel est lu dans le
  * contenu (archive OOXML/ODF, fichier OLE, RTF, texte UTF-8), jamais dans l'extension seule.
  * Contrôle de chaque conversion : PDF valide, pages, mots et montants retrouvés par rapport au texte de la source.
  */
@@ -15,6 +16,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { unzipSync } from "fflate";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { withoutExternalLinks } from "./external-links";
 import { putInput } from "./inspect";
 import { missingAmounts, normalizedWords, oneWordPerLine, wordRetention } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
@@ -291,7 +293,12 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
     const inside = join(dir, `entree-${i}`);
     await mkdir(inside);
     const label = stem(f.name).replace(/[^\p{L}\p{N} _()-]/gu, "_");
-    const src = await putInput(inside, `${label}.${fmt.ext}`, bytes);
+    const alone = withoutExternalLinks(fmt.ext, bytes);
+    if (alone.removed)
+      notes.push(
+        `${f.name} : ${pluriel(alone.removed, "élément")} à aller chercher dans un autre fichier ou sur un site (image liée, par exemple) : non repris. Pour l'avoir dans le PDF, insérez-le dans le document.`,
+      );
+    const src = await putInput(inside, `${label}.${fmt.ext}`, alone.bytes);
     const out = join(dir, `pdf-${i}`);
     const infilter =
       fmt.ext === "csv"

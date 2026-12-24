@@ -59,7 +59,7 @@ function toError(e: unknown): OrderState {
   )
     return { status: "error", message: e.message };
   console.error("[commandes]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 

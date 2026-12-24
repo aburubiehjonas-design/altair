@@ -92,7 +92,8 @@ export type ResendState = { done: boolean; error: string | null };
 export async function resendAction(_p: ResendState, f: FormData): Promise<ResendState> {
   f = asForm(f);
   const email = String(f.get("email") ?? "").trim();
-  if (!estAdresseMail(email)) return { done: false, error: "Adresse e-mail invalide." };
+  if (!estAdresseMail(email))
+    return { done: false, error: "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)." };
   try {
     const r = await resendVerification(email, await requestMeta());
     if (!r.ok) return { done: false, error: r.error };

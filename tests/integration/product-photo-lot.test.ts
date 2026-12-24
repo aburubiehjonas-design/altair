@@ -130,6 +130,6 @@ describe("photos de produits en lot (v0.353)", () => {
       replaceOwn: false,
       overrides: { [two.file]: foreign!.id },
     });
-    expect(r.failed[0]!.reason).toBe("Produit introuvable.");
+    expect(r.failed[0]!.reason).toMatch(/^Produit introuvable\. Rechargez la page/);
   });
 });

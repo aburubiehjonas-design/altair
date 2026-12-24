@@ -335,7 +335,11 @@ export const readingsSchema = z.object({
     .max(200),
   /** Saisie hors ligne (v0.172) : heure réelle du relevé sur l'appareil (HX-02 : 12 h au plus, 72 h pour un responsable). */
   offline: z
-    .object({ readAt: z.string().datetime({ offset: true, message: "Heure du relevé hors ligne invalide" }) })
+    .object({
+      readAt: z
+        .string()
+        .datetime({ offset: true, message: "Heure du relevé hors ligne incomplète : écrivez-la comme 14:30." }),
+    })
     .optional()
     .nullable(),
 });

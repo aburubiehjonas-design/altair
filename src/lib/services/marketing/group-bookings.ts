@@ -557,7 +557,9 @@ export async function connectClub(
   if (login.length > 200 || password.length > 200)
     throw new GroupBookingError("Identifiant ou mot de passe trop long.");
   if (!encryptionAvailable())
-    throw new GroupBookingError("Chiffrement indisponible sur ce serveur : rien n'a été enregistré.");
+    throw new GroupBookingError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const secretEnc = seal(JSON.stringify({ login, password }));
   const cfg = { connectedBy: ctx.userId };
   await dbx.transaction(async (tx) => {

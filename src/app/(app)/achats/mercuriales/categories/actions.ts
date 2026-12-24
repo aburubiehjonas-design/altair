@@ -30,7 +30,7 @@ async function run(label: string, task: () => Promise<string | void>): Promise<F
     if (e instanceof FamilySettingsError) return { ok: false, message: e.message };
     if (e instanceof ZodError) return { ok: false, message: "Saisie invalide." };
     console.error(`[categories] ${label}`, e);
-    return { ok: false, message: "Erreur technique : rien n'a été enregistré." };
+    return { ok: false, message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 

@@ -8,7 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
-import { declareNoPassAction, submitMyPassAction } from "../actions";
+import { declareNoPassAction, submitMyPassAction, withdrawMyPassAction } from "../actions";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Mon transport" };
@@ -106,6 +106,12 @@ export default async function MyTransport() {
             action={declareNoPassAction}
             hidden={{ month }}
             submit="Je n'ai plus d'abonnement"
+            confirm={{
+              title: "Vous n'avez plus d'abonnement ?",
+              message:
+                "Plus aucun justificatif ne vous sera demandé et rien ne sera remboursé, jusqu'à votre prochain envoi.",
+              confirmLabel: "Je n'ai plus d'abonnement",
+            }}
             className="mt-2 space-y-0"
           />
         )}
@@ -117,7 +123,7 @@ export default async function MyTransport() {
         ) : (
           <ul className="divide-y divide-border">
             {t.passes.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <b className="block">{p.label}</b>
                   <span className="text-xs text-muted">
@@ -125,16 +131,32 @@ export default async function MyTransport() {
                   </span>
                   {p.refusalReason && <span className="block text-xs text-danger">Refusé : {p.refusalReason}</span>}
                 </span>
-                <span
-                  className={
-                    p.review === "valide"
-                      ? "font-semibold text-success"
-                      : p.review === "refuse"
-                        ? "font-semibold text-danger"
-                        : "text-warning"
-                  }
-                >
-                  {p.review === "valide" ? "Validé" : p.review === "refuse" ? "Refusé" : "En vérification"}
+                <span className="flex items-center gap-2">
+                  <span
+                    className={
+                      p.review === "valide"
+                        ? "font-semibold text-success"
+                        : p.review === "refuse"
+                          ? "font-semibold text-danger"
+                          : "text-warning"
+                    }
+                  >
+                    {p.review === "valide" ? "Validé" : p.review === "refuse" ? "Refusé" : "En vérification"}
+                  </span>
+                  {p.canWithdraw && (
+                    <ActionForm
+                      action={withdrawMyPassAction}
+                      hidden={{ id: p.id }}
+                      submit="Retirer"
+                      confirm={{
+                        title: "Retirer ce justificatif ?",
+                        message: "Votre responsable ne le vérifiera pas. Vous pourrez en envoyer un autre.",
+                        confirmLabel: "Retirer le justificatif",
+                      }}
+                      className="space-y-0"
+                      buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                    />
+                  )}
                 </span>
               </li>
             ))}

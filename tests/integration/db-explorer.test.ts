@@ -105,6 +105,24 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(all.orgs.some((o) => o.id === client.org.id)).toBe(true);
   });
 
+  it("sources : connecteur débranché exprès, client suspendu ou supprimé jamais comptés en erreur (C14-056)", async () => {
+    const IC = schema.integrationConnections;
+    const read = async () => (await dbSources(admin.userId)).connectors.find((c) => c.provider === "pennylane");
+    const org = (v: Partial<typeof schema.organizations.$inferInsert>) =>
+      db.update(schema.organizations).set(v).where(eq(schema.organizations.id, client.org.id));
+    await db
+      .insert(IC)
+      .values({ organizationId: client.org.id, provider: "pennylane", status: "error", lastError: "Refusé" });
+    expect(await read()).toMatchObject({ orgs: 1, connected: 0, errors: 1 });
+    await org({ suspendedAt: new Date() });
+    expect(await read()).toBeUndefined();
+    await org({ suspendedAt: null, deletedAt: new Date() });
+    expect(await read()).toBeUndefined();
+    await org({ deletedAt: null });
+    await db.update(IC).set({ status: "disabled" }).where(eq(IC.organizationId, client.org.id));
+    expect(await read()).toBeUndefined();
+  });
+
   it("la lecture se fait en transaction en lecture seule (aucune écriture possible)", async () => {
     // Même mécanisme que le service : la base refuse l'écriture.
     await expect(

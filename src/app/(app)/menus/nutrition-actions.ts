@@ -21,7 +21,10 @@ export async function setProductCiqualAction(_p: FormState, f: FormData): Promis
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     if (e instanceof Error && /introuvable/.test(e.message)) return { status: "error", message: e.message };
     console.error("[fiche-nutrition]", e);
-    return { status: "error", message: "Erreur technique : l'aliment n'a pas été enregistré." };
+    return {
+      status: "error",
+      message: "Erreur technique : l'aliment n'a pas été enregistré. Réessayez dans un instant.",
+    };
   }
   if (/^[0-9a-f-]{36}$/.test(recipeId)) revalidatePath(`/menus/${recipeId}`);
   return {

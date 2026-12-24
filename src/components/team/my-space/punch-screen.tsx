@@ -27,7 +27,8 @@ export async function PunchScreen({
       info = await qrPunchInfo(s.ctx, est, token);
     } catch (e) {
       if (!(e instanceof ClockError)) console.error("[pointer]", e);
-      error = e instanceof ClockError ? e.message : "Erreur technique : pointez sur la borne.";
+      error =
+        e instanceof ClockError ? e.message : "Erreur technique : pointez sur la borne. Réessayez dans un instant.";
     }
     return (
       <>

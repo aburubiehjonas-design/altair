@@ -29,7 +29,11 @@ function fail(e: unknown): { ok: false; message: string; reason?: PdfErrorReason
   if (e instanceof PdfEngineError) return { ok: false, message: e.message, reason: e.reason };
   if (e instanceof FileUploadError || e instanceof MarketingFileError || e instanceof PermissionDeniedError)
     return { ok: false, message: e.message };
-  if (e instanceof z.ZodError) return { ok: false, message: e.issues[0]?.message ?? "Données invalides." };
+  if (e instanceof z.ZodError)
+    return {
+      ok: false,
+      message: e.issues[0]?.message ?? "Un champ n'a pas pu être lu : rechargez la page, puis recommencez.",
+    };
   console.error("[altair-pdf]", e instanceof Error ? e.name : "erreur");
   return { ok: false, message: "Erreur technique : réessayez." };
 }
