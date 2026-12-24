@@ -57,11 +57,24 @@ const VERB: Record<string, string> = {
   login: "Connexion",
 };
 
+/** Nom et identifiant : deux clients ou deux restaurants du même nom ne s'additionnent plus en une seule ligne (C14-092). */
+const SEP = "\u001f";
+const named = (v: string) => v.split(SEP)[0]!;
 const common = (date: SQL): Dim[] => [
-  { key: "client", label: "Client", expr: sql`coalesce(o.name, 'Plateforme')` },
+  {
+    key: "client",
+    label: "Client",
+    expr: sql`coalesce(o.name || ${SEP}::text || o.id::text, 'Plateforme')`,
+    display: named,
+  },
   { key: "mois", label: "Mois", expr: sql`to_char(${date} AT TIME ZONE ${PARIS}, 'YYYY-MM')`, display: month },
   { key: "jour", label: "Jour de la semaine", expr: sql`to_char(${date} AT TIME ZONE ${PARIS}, 'ID')`, display: day },
-  { key: "etablissement", label: "Restaurant", expr: sql`coalesce(e.name, 'Sans restaurant')` },
+  {
+    key: "etablissement",
+    label: "Restaurant",
+    expr: sql`coalesce(e.name || ${SEP}::text || e.id::text, 'Sans restaurant')`,
+    display: named,
+  },
 ];
 
 /** Domaine d'un type du journal (« employee » → RH et planning), calculé à partir du catalogue des tables. */
@@ -237,6 +250,16 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       );
     const rows = ordered(rowTotal, rowDim);
     const cols = ordered(colTotal, colDim);
+    // Même nom deux fois : le début de l'identifiant les distingue à l'écran et dans le fichier.
+    const labels = (keys: string[], dim: Dim) => {
+      const shown = keys.map((k) => dim.display?.(k) ?? k);
+      return keys.map((k, i) => {
+        const id = k.split(SEP)[1];
+        return id && shown.filter((x) => x === shown[i]).length > 1 ? `${shown[i]} (${id.slice(0, 8)})` : shown[i]!;
+      });
+    };
+    const rowLabels = labels(rows, rowDim);
+    const colLabels = labels(cols, colDim);
     return {
       subject: { key: s.key, label: s.label, hint: s.hint },
       rowDim: { key: rowDim.key, label: rowDim.label },
@@ -244,8 +267,8 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       measure: { key: measure.key, label: measure.label, kind: measure.kind },
       months,
       since,
-      rows: rows.map((k) => ({ key: k, label: rowDim.display?.(k) ?? k, total: rowTotal.get(k)! })),
-      cols: cols.map((k) => ({ key: k, label: colDim.display?.(k) ?? k, total: colTotal.get(k)! })),
+      rows: rows.map((k, i) => ({ key: k, label: rowLabels[i]!, total: rowTotal.get(k)! })),
+      cols: cols.map((k, i) => ({ key: k, label: colLabels[i]!, total: colTotal.get(k)! })),
       cell: (a: string, b: string) => cells.get(`${a}\u0000${b}`) ?? null,
       total,
     };
