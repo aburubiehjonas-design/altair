@@ -1,4 +1,5 @@
 "use client";
+import { CHECKLIST_DRAFT_PREFIX } from "@/lib/haccp/checklist-draft";
 import { ROUND_DRAFT_PREFIX } from "@/lib/haccp/round-draft";
 import { RECEPTION_DRAFT_PREFIX } from "@/lib/haccp/reception-draft";
 import { clearBurstPhotos } from "@/lib/haccp/burst-photos";
@@ -118,7 +119,8 @@ export function ClearOfflineCopy() {
     // Réception HACCP commencée sur cet appareil : ne se montre pas à la personne suivante. Les relevés en attente d'envoi restent.
     try {
       for (const k of Object.keys(localStorage))
-        if (k.startsWith(RECEPTION_DRAFT_PREFIX) || k.startsWith(ROUND_DRAFT_PREFIX)) localStorage.removeItem(k);
+        if ([RECEPTION_DRAFT_PREFIX, ROUND_DRAFT_PREFIX, CHECKLIST_DRAFT_PREFIX].some((p) => k.startsWith(p)))
+          localStorage.removeItem(k);
     } catch {
       /* stockage indisponible */
     }
