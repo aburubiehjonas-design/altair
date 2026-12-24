@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1223)** : Aide, audit 360°, tour 13 : un guide pour chaque page, boutons gris expliqués.
+**24/12/2026 (v0.1195)** : Aide, audit 360°, tour 13 : un guide pour chaque page, boutons gris expliqués.
 
 **24/12/2026 (v0.1214)** : Aide, audit 360°, tour 12 : explications au survol lisibles au doigt, 9 guides.
 
