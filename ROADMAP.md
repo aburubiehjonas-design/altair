@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1225)** : Registre de sécurité (audit 360°, chantier 06, tour 13) : ligne annulée par erreur remise, rapport ajouté à côté compté pour le bon contrôle, date future refusée.
+**24/12/2026 (v0.1212)** : Registre de sécurité (audit 360°, chantier 06, tour 13) : ligne annulée par erreur remise, rapport ajouté à côté compté pour le bon contrôle, date future refusée.
 
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
