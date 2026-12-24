@@ -365,7 +365,7 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
   });
 
   it("site 100/100 (tour 3) : les onglets de modules de l'accueil restent tous visibles sur tablette", () => {
-    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1280 px (7 modules depuis v0.936).
+    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1280 px (7 modules depuis v0.948).
     const ex = readFileSync("src/components/site/explorers.tsx", "utf8");
     expect(ex).toContain("xl:flex-nowrap xl:overflow-x-auto");
     expect(ex).not.toContain("sm:flex-nowrap");

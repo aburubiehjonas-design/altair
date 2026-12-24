@@ -201,7 +201,7 @@ export default async function SiteHome() {
         </div>
       </section>
 
-      {/* 8. IA.LTAIR (v0.936) : la question et sa vraie réponse, capturées dans l'application. */}
+      {/* 8. IA.LTAIR (v0.948) : la question et sa vraie réponse, capturées dans l'application. */}
       <section className="st-wrap py-16 sm:py-20" data-home-ialtair>
         <SectionHead
           eyebrow="IA.LTAIR"

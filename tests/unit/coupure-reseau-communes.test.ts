@@ -45,6 +45,14 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
     const e = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;push;/;307;" });
     await expect(sansCoupureErreur<L>(() => Promise.reject(e))({ error: null, email: "" }, f)).rejects.toBe(e);
   });
+  it("dossier du contrôleur : une coupure propose « Réessayer », jamais « lien plus valable » ni une attente sans fin", () => {
+    const view = readFileSync("src/app/controle/view.tsx", "utf8");
+    expect(view).toMatch(/shareInfoAction\(token\)\.then\(setInfo, \(\) => setFailed\(true\)\)/);
+    expect(view).toContain("Réessayer");
+    expect(readFileSync("src/app/controle/actions.ts", "utf8")).toMatch(
+      /console\.error\("\[controle\]", e\);\s+throw e;/,
+    );
+  });
   it("chaque formulaire de ces pages garde la saisie si le réseau coupe", () => {
     const dirs = [
       "(app)/administratif",

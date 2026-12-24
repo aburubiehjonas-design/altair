@@ -686,7 +686,7 @@ const HOME_QUESTIONS = ["Quels modules", "Dois-je utiliser", "ALTAIR remplace", 
 export const HOME_FAQ = HOME_QUESTIONS.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
 
 /**
- * IA.LTAIR sur l'accueil (v0.936). Des règles et des calculs, aucun service d'intelligence artificielle : le site le dit.
+ * IA.LTAIR sur l'accueil (v0.948). Des règles et des calculs, aucun service d'intelligence artificielle : le site le dit.
  * Chaque question ci-dessous a été posée dans l'application et a reçu une réponse.
  */
 export const IALTAIR = frDeep({

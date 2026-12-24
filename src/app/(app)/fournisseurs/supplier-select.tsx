@@ -117,7 +117,7 @@ export function SupplierSelectList({
   return (
     <>
       {canManage && items.length > 0 && (
-        <div className="mb-3 flex min-h-8 items-center justify-end gap-3 text-sm">
+        <div className="flex min-h-8 items-center sm:mb-3 justify-end gap-3 text-sm">
           {done && (
             <p role="status" className="mr-auto text-success">
               {done}

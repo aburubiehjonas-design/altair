@@ -18,6 +18,9 @@ import { setPayDecision } from "@/lib/services/finance/payables";
 import { and, eq } from "drizzle-orm";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { valeur } from "@/lib/ialtair/reponse";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -232,6 +235,16 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect(p.balanceSource).toBe("pennylane");
     expect(p.figures.balance).toMatchObject({ value: "10000.00", status: "real_unvalidated" });
     expect(p.figures.balance.warnings.join(" ")).toMatch(/devise étrangère/);
+
+    // IA.LTAIR donne le même solde et la même prévision que la page (contre-audit du 23/12/2026).
+    const vue = { view: viewOf({ modulePacks: PACKS.map((x) => x.code) }), isDemo: false };
+    const poser = (q: string) => repondre(A.ctx, q, vue, null, new Date(`${TODAY}T11:00:00Z`));
+    const b = (await poser("combien ai-je en banque ?")).blocs[0]!;
+    expect(b.texte).toBe(
+      `${valeur(p.figures.balance)} en banque. Solde prévu dans 30 jours : ${valeur(p.figures.end)}.`,
+    );
+    const a = (await poser("y a-t-il des anomalies dans mes chiffres ?")).blocs[0]!;
+    expect(a.constats!.some((c) => /trésorerie tendue/.test(c.titre))).toBe(p.breach !== null);
 
     const tx = new Map(p.txs.map((t) => [t.id, t]));
     expect(tx.get("1")).toMatchObject({

@@ -100,10 +100,13 @@ export function RecipeForm({
   defaultMarginPct: string;
   categories?: RecipeCategoryOption[];
 }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(saveRecipeAction), {
-    status: "idle",
-    message: null,
-  });
+  const [state, action, pending] = useActionState<StockState, FormData>(
+    sansCoupure(saveRecipeAction, { uneFois: true }),
+    {
+      status: "idle",
+      message: null,
+    },
+  );
   const actionSubmit = useKeptSubmit(state, action);
   const [head, setHead] = useState({
     name: initial.name,
@@ -307,7 +310,6 @@ export function RecipeForm({
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              capture="environment"
               className="sr-only"
               aria-label="Photo du plat"
               onChange={(e) => void pickPhoto(e.target.files?.[0])}
@@ -323,6 +325,18 @@ export function RecipeForm({
                   ? "Prête : envoyée avec la fiche."
                   : "Facultative, modifiable ensuite."}
             </p>
+            {!photo?.busy && (
+              <label className="mt-1 mr-3 hidden cursor-pointer text-xs font-semibold text-accent underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                Prendre une photo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => void pickPhoto(e.target.files?.[0])}
+                />
+              </label>
+            )}
             {photo && !photo.busy && (
               <button
                 type="button"

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -27,28 +28,33 @@ function toError(e: unknown): FormState {
 export async function saveTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = String(f.get("id") ?? "") || null;
-  let saved: string;
-  try {
-    saved = (await saveOrderTemplate(s.ctx, id, JSON.parse(String(f.get("payload") ?? "{}")) as OrderTemplateInput)).id;
-  } catch (e) {
-    return e instanceof SyntaxError ? { status: "error", message: "Formulaire invalide." } : toError(e);
-  }
-  revalidatePath("/achats/commandes/recurrentes");
-  redirect(`/achats/commandes/recurrentes/${saved}?ok=1`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = String(f.get("id") ?? "") || null;
+    let saved: string;
+    try {
+      saved = (await saveOrderTemplate(s.ctx, id, JSON.parse(String(f.get("payload") ?? "{}")) as OrderTemplateInput))
+        .id;
+    } catch (e) {
+      return e instanceof SyntaxError ? { status: "error", message: "Formulaire invalide." } : toError(e);
+    }
+    revalidatePath("/achats/commandes/recurrentes");
+    redirect(`/achats/commandes/recurrentes/${saved}?ok=1`);
+  });
 }
 
 export async function prepareTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    id = (await prepareFromTemplate(s.ctx, String(f.get("id") ?? ""))).id;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  redirect(`/achats/commandes/${id}`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      id = (await prepareFromTemplate(s.ctx, String(f.get("id") ?? ""))).id;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    redirect(`/achats/commandes/${id}`);
+  });
 }
 
 export async function toggleTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
