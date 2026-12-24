@@ -1591,3 +1591,4 @@
 - [x] Tour 21 (v0.1230) : budget et objectif annuel comparés sur les journées terminées, pas de faux retard quand des ventes manquent (C19-130, C19-131).
 - [x] Tour 19 (v0.1188) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)
 - [x] Tour 22 (v0.1237) : seuil de rentabilité arrêté à hier, ventes manquantes dites dans Prévisions et Charges fixes (C19-132, C19-133).
+- [x] Tour 23 (v0.1240) : congés HACCP dans l'objectif et les commandes, bilan du mois comparé aux mêmes jours de semaine (C19-134 à C19-136).
