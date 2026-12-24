@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { OfflineAction } from "@/lib/haccp/offline-actions";
-import type { OfflineBatch } from "@/lib/haccp/offline-queue";
-import { limiteEnvoi, resteAEnvoyer, suiteDe } from "@/lib/haccp/offline-suite";
+import { OFFLINE_ACTIONS_KEY, type OfflineAction } from "@/lib/haccp/offline-actions";
+import { OFFLINE_KEY } from "@/lib/haccp/offline-queue";
+import { limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
 import { OFFLINE_MAX_HOURS, checkDeclaredTime } from "@/lib/haccp/offline-time";
 
 const T = Date.UTC(2026, 11, 24, 20, 0);
@@ -39,15 +39,18 @@ describe("longue journée sans réseau (appli HACCP, tour 18)", () => {
     expect(suiteDe(action({ kind: "nettoyage", taskIds: ["t"], comment: "" }))).toBeNull();
   });
 
-  it("compte tout ce que l'appareil garderait s'il était déconnecté", () => {
-    const e = { equipmentId: "f", temperature: "3", correctiveAction: "", comment: "", clientRef: "r" };
-    const tournee: OfflineBatch = { id: "1", establishmentId: "e", readAt: h(0).toISOString(), entries: [e, e] };
-    expect(resteAEnvoyer([mesure("a")], [tournee])).toBe(3);
-    expect(resteAEnvoyer([], [])).toBe(0);
+  it("la déconnexion lit les deux files de l'appareil, sans rien charger du réseau", () => {
+    const src = readFileSync("src/components/shell/device-logout.tsx", "utf8");
+    expect(src).toContain(`"${OFFLINE_ACTIONS_KEY}"`);
+    expect(src).toContain(`"${OFFLINE_KEY}"`);
+    expect(src).not.toMatch(/\bimport\(/);
   });
 
   it("« Qui êtes-vous ? » envoie aussi, sans préparer d'écrans vides", () => {
-    expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).toContain("<HaccpOfflineSync attente />");
+    const page = readFileSync("src/app/(app)/layout.tsx", "utf8");
+    expect(page).toContain("<EnvoiEnAttente />");
+    // Mise en page commune : le code hors ligne ne doit pas peser sur les autres modules.
+    expect(page).not.toContain("haccp/offline-sync");
     const src = readFileSync("src/app/(app)/haccp/offline-sync.tsx", "utf8");
     expect(src).toMatch(/if \(attente\) return;[\s\S]{0,200}prepareOfflinePages\(\)/);
   });

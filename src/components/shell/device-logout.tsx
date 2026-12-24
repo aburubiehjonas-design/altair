@@ -21,15 +21,20 @@ function waitingPunches(): number {
     return 0;
   }
 }
-/** Appli HACCP, tour 18 : saisies faites sans réseau encore sur l'appareil ; déconnecté, il ne les enverrait jamais. */
-async function waitingHaccp(): Promise<number> {
+/**
+ * Appli HACCP, tour 18 : saisies faites sans réseau encore sur l'appareil ; déconnecté, il ne les enverrait jamais. Lu ici
+ * directement : un fichier chargé à la demande manquerait justement quand le réseau est coupé.
+ */
+function waitingHaccp(): number {
   try {
-    const [a, q, s] = await Promise.all([
-      import("@/lib/haccp/offline-actions"),
-      import("@/lib/haccp/offline-queue"),
-      import("@/lib/haccp/offline-suite"),
-    ]);
-    return s.resteAEnvoyer(a.readActions(localStorage), q.readQueue(localStorage));
+    const liste = (cle: string): unknown[] => {
+      const v: unknown = JSON.parse(localStorage.getItem(cle) ?? "[]");
+      return Array.isArray(v) ? v : [];
+    };
+    const releves = liste("altair:haccp:releves-hors-ligne:v1") as { entries?: unknown[] }[];
+    return (
+      liste("altair:haccp:actions-hors-ligne:v1").length + releves.reduce((n, b) => n + (b?.entries?.length ?? 0), 0)
+    );
   } catch {
     return 0;
   }
@@ -70,7 +75,7 @@ export function DeviceLogout({
         type="button"
         onClick={() => {
           if (mode === "pointeuse") setWaiting(waitingPunches());
-          if (mode === "haccp") void waitingHaccp().then(setWaiting);
+          if (mode === "haccp") setWaiting(waitingHaccp());
           ref.current?.showModal();
         }}
         data-device-logout

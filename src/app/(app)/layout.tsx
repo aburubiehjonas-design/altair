@@ -30,7 +30,7 @@ import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
-import { HaccpOfflineSync } from "./haccp/offline-sync";
+import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
@@ -162,7 +162,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {needPerson ? (
             <>
               <div className="mx-auto max-w-2xl">
-                <HaccpOfflineSync attente />
+                <EnvoiEnAttente />
               </div>
               <HaccpWhoGate people={people} back={back} late={late} />
             </>

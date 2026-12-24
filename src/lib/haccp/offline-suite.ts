@@ -1,5 +1,4 @@
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
-import type { OfflineBatch } from "@/lib/haccp/offline-queue";
 
 /** Ancienneté acceptée au retour du réseau pour toute l'équipe ; au-delà, un responsable HACCP seulement. */
 export const OFFLINE_MAX_HOURS = 12;
@@ -20,7 +19,3 @@ export function limiteEnvoi(dates: readonly string[], now: number): number | nul
 /** Suite de mesures à garder dans l'ordre : le refroidissement concerné, sinon `null`. */
 export const suiteDe = (a: OfflineAction): string | null =>
   a.payload.kind === "refroidissement" ? a.payload.coolingId : null;
-
-/** Nombre de saisies encore à envoyer sur cet appareil (relevés, nettoyages, listes, huiles, refroidissements). */
-export const resteAEnvoyer = (actions: readonly OfflineAction[], tournees: readonly OfflineBatch[]): number =>
-  actions.length + tournees.reduce((n, b) => n + b.entries.length, 0);
