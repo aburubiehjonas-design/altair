@@ -277,7 +277,7 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
     });
     expect(
       await registerRestaurant(input("bad3@test.local", { contactEmail: "pas-un-mail" }), META, guard()),
-    ).toMatchObject({ ok: false, error: "E-mail de la société invalide." });
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/^E-mail de la société : vérifiez/) });
   });
 });
 
