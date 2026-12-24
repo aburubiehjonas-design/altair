@@ -1119,7 +1119,10 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const blocs = Array.isArray(r) ? r : [r];
   // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
   const dit = blocs[0]?.sujet;
-  const ignores = nonPrisEnCompte(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id);
+  // « Frais bancaires » : la réponse donne déjà cette charge à part, sous ce nom (C19-165).
+  const ignores = nonPrisEnCompte(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id).filter(
+    (m) => dit !== "charges" || !finance.chargeDite(m)?.[1].test(m),
+  );
   if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
   // Les factures appliquent la leur.
   const limite =
