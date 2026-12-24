@@ -160,7 +160,14 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
-    const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
+    const r = await setMemberPermissions(
+      s.ctx,
+      str(f, "id"),
+      f.getAll("permissions").map(String),
+      undefined,
+      undefined,
+      str(f, "role") || undefined,
+    );
     revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {

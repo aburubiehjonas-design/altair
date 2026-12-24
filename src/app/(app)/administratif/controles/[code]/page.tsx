@@ -25,6 +25,7 @@ import { consentedPieces, listAdminShares } from "@/lib/services/administratif/a
 import { SHARE_DURATIONS } from "@/lib/services/compliance/compliance-share";
 import { pluriel } from "@/lib/format/pluriel";
 import { Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { loadScope } from "../../../scope-data";
 import { pickEstablishment } from "../../../rh/rh-shell";
@@ -134,28 +135,38 @@ export default async function ControlePage({
           <Card>
             <CardTitle hint="Seules les pièces cochées entrent dans le dossier.">Choisir les pièces</CardTitle>
             <div className="gap-6 sm:columns-2 xl:columns-3">
-              {families.map((f) => (
-                <fieldset key={f} className="mb-4 break-inside-avoid">
-                  <legend className="mb-1 text-sm font-semibold">{familyLabel(f)}</legend>
-                  {[...b.pieces, ...b.others]
-                    .filter((x) => x.family === f)
-                    .map((x) => (
-                      <label key={x.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
-                        <input
-                          type="checkbox"
-                          name="pieces"
-                          value={x.code}
-                          defaultChecked={codes.includes(x.code)}
-                          className="h-5 w-5 shrink-0"
-                        />
-                        <span className="min-w-0">
-                          {x.label}
-                          {!x.available && <span className="text-muted"> (aucun fichier)</span>}
-                        </span>
-                      </label>
-                    ))}
-                </fieldset>
-              ))}
+              {families.map((f) => {
+                const list = [...b.pieces, ...b.others].filter((x) => x.family === f);
+                const ready = list.filter((x) => x.available).length;
+                return (
+                  <fieldset key={f} className="mb-4 break-inside-avoid max-sm:mb-2" data-family={f}>
+                    <legend className="mb-1 text-sm font-semibold max-sm:sr-only">{familyLabel(f)}</legend>
+                    {/* Au téléphone : une ligne par famille, ouverte quand une pièce y est déjà cochée. */}
+                    <PhoneFold
+                      label={`${familyLabel(f)} : ${ready} sur ${list.length} avec un fichier`}
+                      open={list.some((x) => codes.includes(x.code))}
+                    >
+                      <div>
+                        {list.map((x) => (
+                          <label key={x.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+                            <input
+                              type="checkbox"
+                              name="pieces"
+                              value={x.code}
+                              defaultChecked={codes.includes(x.code)}
+                              className="h-5 w-5 shrink-0"
+                            />
+                            <span className="min-w-0">
+                              {x.label}
+                              {!x.available && <span className="text-muted"> (aucun fichier)</span>}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </PhoneFold>
+                  </fieldset>
+                );
+              })}
             </div>
             <button type="submit" className={buttonClass() + " h-11"}>
               Préparer ce dossier

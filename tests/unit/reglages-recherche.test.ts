@@ -38,6 +38,11 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     ["photo pointage", "/pointeuse/reglages"],
     ["seuil", "/achats/reglages"],
     ["contrat", "/rh/trames"],
+    ["logo", "/reputation/lien"],
+    ["code postal", "/administration/etablissements/courant"],
+    ["associé", "/administration/membres"],
+    ["SMTP", "/equipe/emails"],
+    ["imprimante", "/haccp/etiquettes"],
   ])("%s", (q, href) => expect(first(q)).toContain(href));
 
   it("une faute de frappe est pardonnée, un mot sans rapport ne donne rien", () => {

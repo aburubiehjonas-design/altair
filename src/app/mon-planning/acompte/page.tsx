@@ -58,7 +58,7 @@ export default async function MyAdvance() {
           submit="Envoyer la demande"
           uneFois
           className="space-y-3"
-          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+          buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
         >
           <div>
             <Label htmlFor="adv-amount" required>

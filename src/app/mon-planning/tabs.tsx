@@ -83,7 +83,7 @@ export function MyAppTabs({
             const active = isActive(path, t);
             const I = t.icon;
             return (
-              <li key={t.href} className="min-w-0 flex-1">
+              <li key={t.href} className="min-w-11 flex-auto">
                 <Link
                   href={t.href}
                   aria-current={active ? "page" : undefined}
