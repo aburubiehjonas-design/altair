@@ -19,6 +19,7 @@
 import { and, eq, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { allFor, mapLimit } from "@/lib/db/concurrency";
@@ -593,6 +594,12 @@ export async function deleteEstablishment(
         haccpArchives,
         counts: Object.fromEntries([...counts].filter(([, n]) => n > 0)),
       },
+    });
+    await noticeOwners(tx, ctx.organizationId, {
+      kind: "restaurant_supprime",
+      title: `Restaurant supprimé : ${e.name}`,
+      body: "Toutes ses données ont été effacées. Si ce n'était pas voulu, changez votre mot de passe et prévenez l'équipe ALTAIR.",
+      href: "/administration",
     });
     return { name: e.name, haccpArchives, ...s };
   });
