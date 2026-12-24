@@ -9,6 +9,9 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1195)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.
+**24/12/2026 (v0.1183)** : AltairPDF : « Vérifier une facture » comprend remises, frais, consignes et acomptes ; « Effacer les métadonnées » accepte les PDF à signets ; calques masqués respectés.
+
+**24/12/2026 (v0.1211)** : AltairPDF : signets, fichiers joints et champs à remplir gardés ; feuilles Excel larges sur une page ; scan en PowerPoint.
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 

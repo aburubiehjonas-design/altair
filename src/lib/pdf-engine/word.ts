@@ -16,18 +16,21 @@ import { listImages, type PageImage } from "./page-objects";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
 import type { PreparedPdf } from "./prepare";
 import { RULES_DPI, pageRules, ruledTables, type Rules } from "./ruled";
+import { inkOf } from "./ink";
 import { drawnWords, findDrawings } from "./drawings";
 import type { PlacedWord } from "./rows";
 import { scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
 import { uprightText } from "./upright";
-import { isDark, pageItems, paperOf, parseStyles, type PlacedImage, type WordPage } from "./word-layout";
+import { pageItems, paperOf, parseStyles, type PlacedImage, type WordPage } from "./word-layout";
 
 const ZOOM = 3;
 const IMAGE_DPI = 200;
 /** Images reprises au plus dans un document : au-delà, un motif répété à chaque page remplirait la mémoire. */
 const MAX_IMAGES = 400;
 const BATCH = 20;
+/** Définition où se mesurent la couleur et la graisse d'un texte scanné. */
+export const SCAN_DPI = 200;
 
 type Where = PageImage & { page: number };
 
@@ -121,11 +124,17 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
   return all.length - kept.length;
 }
 
+/** Couleur et épaisseur de trait d'une zone d'une page scannée, en points. */
+export function lookAt(page: Raster | null, b: { x0: number; y0: number; x1: number; y1: number }) {
+  const ink = page && inkOf(page, SCAN_DPI / 72, b);
+  return ink ? { color: ink.color, stem: (ink.stem * 72) / SCAN_DPI } : null;
+}
+
 /**
  * Pages sans texte lues par OCR, et remises droites. Une page dont on ne tire presque rien (photo, page blanche) garde son
  * image.
  */
-async function readScans(dir: string, source: PreparedPdf, path: string, pages: { blocks: PlacedWord[][][] }[]) {
+export async function readScans(dir: string, source: PreparedPdf, path: string, pages: { blocks: PlacedWord[][][] }[]) {
   const bare = pages.flatMap((p, i) => (p.blocks.length ? [] : [i + 1]));
   const words = new Map<number, { width: number; list: OcrWord[] }>();
   if (bare.length > OCR_MAX_PAGES_PER_JOB) {
@@ -282,11 +291,11 @@ export async function editableWord(
   const read: string[] = [];
   for (const [n, words] of scans.words) {
     const page = pages[n - 1]!;
-    const seen = await renderPage(dir, p.viewPath, n, RULES_DPI, false);
+    const seen = await renderPage(dir, p.viewPath, n, SCAN_DPI, false);
     const scale = page.w / words.width;
     Object.assign(
       page,
-      scanLayout(words.list, scale, (b) => !!seen && isDark(seen, RULES_DPI / 72, b)),
+      scanLayout(words.list, scale, (b) => lookAt(seen, b)),
       { scan: true },
     );
     read.push(...page.blocks.flat(2).map((w) => w.text));
