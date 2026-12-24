@@ -1,6 +1,6 @@
 import { todayParis } from "@/lib/web/scope";
 import { LateSalesAlert } from "@/components/finance/late-sales";
-import { lateSalesOn } from "@/lib/services/finance/forecast";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { InvoiceLink } from "@/components/purchasing/invoice-link";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -40,7 +40,7 @@ export default async function ResultPage({
   const canStock = hasPermission(s.ctx, "stock.view");
   const canTeam = hasPermission(s.ctx, "team.view");
   const canPayrollSettings = hasPermission(s.ctx, "budget.manage");
-  const [r, salesOrVolume, flags, expenses, split, late] = await Promise.all([
+  const [r, salesOrVolume, flags, expenses, split, arrivals] = await Promise.all([
     getOperatingResult(s.ctx, scope.establishmentIds, scope.period),
     // Période trop volumineuse pour le détail ligne à ligne (TEC-001) : message, le résultat reste calculé en base.
     canSales
@@ -52,7 +52,7 @@ export default async function ResultPage({
     canExpenses ? doubleCountFlags(s.ctx, scope.establishmentIds, scope.period) : null,
     canExpenses ? listExpenses(s.ctx, scope.establishmentIds, scope.period) : [],
     revenueSplit(s.ctx, scope.establishmentIds, scope.period),
-    lateSalesOn(s.ctx, scope.establishmentIds, scope.period, todayParis()),
+    salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis()),
   ]);
   const sales = typeof salesOrVolume === "string" ? null : salesOrVolume;
   const volumeNotice = typeof salesOrVolume === "string" ? salesOrVolume : null;
@@ -131,7 +131,8 @@ export default async function ResultPage({
         </div>
       )}
       <LateSalesAlert
-        late={late}
+        {...arrivals}
+        fromBooks={r.revenueFromBooks === "all"}
         names={
           new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]))
         }

@@ -8,7 +8,7 @@ import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtDateTime, isCalendarDay } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import {
@@ -66,6 +66,7 @@ const ok = (b: boolean | null) => (b === null ? "-" : b ? "Conforme" : "NON CONF
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
 export function dossierPeriodError(p: Period): string | null {
+  if (!isCalendarDay(p.from) || !isCalendarDay(p.to)) return "Période invalide.";
   const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
   if (!Number.isFinite(days) || days < 0) return "Période invalide.";
   if (days >= MAX_DAYS) return "Période trop longue : un an au maximum par dossier.";
@@ -856,7 +857,7 @@ function importedBlocks(
         `${f.fileName}\n${importKindLabel(f.kind)}`,
         fmtDateTime(f.createdAt),
         f.by,
-        f.recordCount ? String(f.recordCount) : "document",
+        f.recordCount ? String(f.recordCount) : f.periodFrom ? "document" : "document, dates non lues",
         f.sha256.replace(/(.{22})(?=.)/g, "$1 "),
       ]),
       size: 8,

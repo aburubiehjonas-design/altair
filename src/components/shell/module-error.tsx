@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
 import { showToast } from "@/components/ui/toast";
 import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { useReprisePanne } from "@/lib/web/reprise-panne";
 import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
 import { refusAcces } from "@/lib/web/refus-acces";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
@@ -47,6 +49,17 @@ export function ModuleError({
   const [miseAJour, setMiseAJour] = useState(() => estErreurNouvelleVersion(error));
   const coupure = estCoupureReseau(error);
   const refus = refusAcces(error);
+  const router = useRouter();
+  const [depuis] = useState(() => Date.now());
+  /** Page redemandée au serveur, puis `KeepInput` remet ce que l'envoi en échec contenait (appli HACCP, tour 22). */
+  const reessayer = () => {
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+    window.dispatchEvent(new CustomEvent(SAISIE_A_REMETTRE, { cancelable: true, detail: { depuis } }));
+  };
+  const enPanne = useReprisePanne(!miseAJour && !coupure && !refus, reessayer);
   useEffect(() => {
     // Envoi sans réseau (tour 38) : ce n'est pas une panne. La page revient aussitôt, avec la saisie (`KeepInput`) et un message.
     if (coupure) {
@@ -100,6 +113,7 @@ export function ModuleError({
       <p className="mt-2 text-sm text-muted">
         L&apos;opération n&apos;a pas abouti et aucune donnée partielle n&apos;a été affichée. Vos autres modules
         fonctionnent normalement.
+        {enPanne && " ALTAIR ne répond pas : cet écran reviendra tout seul."}
         {error.digest && (
           <>
             {" "}
@@ -108,7 +122,7 @@ export function ModuleError({
         )}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={reset}>
+        <Button variant="secondary" onClick={reessayer}>
           Réessayer
         </Button>
         <Link href={home} className={buttonClass("ghost")}>

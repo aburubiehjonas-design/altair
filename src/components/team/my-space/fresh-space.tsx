@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { retourTardif } from "@/lib/home/fresh";
+import { signalApres } from "@/lib/web/demande-json";
 
 /** Le planning peut changer à tout moment : deux minutes hors de l'appli suffisent pour le relire. */
 const ABSENCE_MS = 2 * 60_000;
@@ -32,7 +33,7 @@ export function FreshSpace() {
       enCours = true;
       try {
         // Wi-Fi sans internet : sans ce contrôle, Next remplacerait la page par un chargement complet.
-        const r = await fetch("/api/session", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+        const r = await fetch("/api/session", { cache: "no-store", signal: signalApres(5000) });
         if (r.ok && libre()) {
           vu.current = Date.now();
           router.refresh();

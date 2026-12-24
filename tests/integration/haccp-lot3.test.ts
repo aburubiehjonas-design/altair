@@ -245,6 +245,39 @@ describe("HX-07 : le rappel d'un lot retrouve les préparations", () => {
 });
 
 describe("HX-09 : alertes sanitaires", () => {
+  it("C01-126 : accents différents et production notée, le produit cité est le bon", async () => {
+    const base = {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      dlc: day(ago(-1)),
+      shelfLifeDays: 3,
+      format: "62x100",
+      printedBy: A.ctx.userId,
+      kind: "production",
+      producedAt: ago(1),
+    };
+    const photo = { organizationId: A.ctx.organizationId, establishmentId: est, takenAt: ago(2), dlc: day(ago(-3)) };
+    await db.insert(schema.traceLabels).values([
+      { ...photo, productLabel: "Beurre doux", lotNumber: "ZK-88", usage: "production", recordedBy: A.ctx.userId },
+      {
+        ...photo,
+        productLabel: "Crème épaisse",
+        lotNumber: "ZK-88",
+        usage: "production",
+        productionName: "Sauce du chef",
+        recordedBy: A.ctx.userId,
+      },
+    ]);
+    await db.insert(schema.kitchenLabels).values([
+      { ...base, productLabel: "Quiche", lotNumber: "L-ZK-1", ingredients: [{ name: "CREME EPAISSE", allergens: [] }] },
+      { ...base, productLabel: "Sauce du chef", lotNumber: "L-ZK-2", ingredients: [] },
+    ]);
+    const r = await searchLot(A.ctx, [est], "ZK-88");
+    const by = Object.fromEntries(r.preparations.map((p) => [p.lotNumber, p]));
+    expect(by["L-ZK-1"]).toMatchObject({ link: "ingredient", via: "Crème épaisse" });
+    expect(by["L-ZK-2"]).toMatchObject({ link: "production", via: "Crème épaisse" });
+  });
+
   it("rappel fournisseur : un écart par site concerné, idempotent, préparations listées", async () => {
     const r = await startSupplierRecall(cook, {
       establishmentIds: [est, est2],

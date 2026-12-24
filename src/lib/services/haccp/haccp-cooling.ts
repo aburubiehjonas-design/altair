@@ -434,6 +434,28 @@ export function curveOf(
   ];
 }
 
+/** Écart toléré entre la fin déjà reçue et son renvoi (heure du serveur d'un côté, de l'appareil de l'autre). */
+const SAME_END_MS = 10 * 60_000;
+
+async function finishedCooling(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) return null;
+  const [r] = await dbx
+    .select()
+    .from(P)
+    .where(
+      and(
+        eq(P.id, id),
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.kind, "refroidissement"),
+        eq(P.status, "termine"),
+        isNull(P.cancelledAt),
+      ),
+    );
+  if (!r) return null;
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return r;
+}
+
 /** Termine : mesure de fin, sortie de zone de danger et conformité calculées par le serveur ; action corrective si écart. */
 export async function finishCooling(
   ctx: AccessContext,
@@ -448,8 +470,20 @@ export async function finishCooling(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
-  const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
+  if (input.offline) {
+    const done = await finishedCooling(ctx, input.id, dbx);
+    if (done?.endAt && done.endTemp) {
+      const gap = Math.abs(new Date(done.endAt).getTime() - Date.parse(input.offline.at));
+      // Renvoi de la même fin après une coupure : rien à refaire.
+      if (done.completedBy === ctx.userId && toDecimal(done.endTemp).eq(toDecimal(t)) && gap <= SAME_END_MS)
+        return { ...done, minutes: null, problems: [] as string[], remarks: [] as string[] };
+      throw new HaccpError(
+        `« ${done.productLabel} » a été terminé entre-temps avec une autre mesure (${done.endTemp.replace(".", ",")} °C) : la vôtre n'est pas enregistrée.`,
+      );
+    }
+  }
+  const r = await loadRunning(ctx, input.id, dbx);
   return dbx.transaction(async (tx) => {
     await lockRunning(tx, r.id);
     const pts = (await pointsOf(ctx.organizationId, [r.id], tx)).get(r.id) ?? [];
