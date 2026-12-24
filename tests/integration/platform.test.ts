@@ -134,7 +134,10 @@ describe("inscriptions ouvertes ou fermées", () => {
     expect(await signupAvailability()).toEqual({ open: false, reason: "closed" });
     await setSignupOpen(A.userId, true, { ip: META.ip });
     expect((await getPlatformSettings()).signupOpen).toBe(true);
+    // Déjà ouvertes (autre onglet) : aucune ligne de journal de plus (C14-090).
+    expect(await setSignupOpen(A.userId, true, { ip: META.ip })).toEqual({ signupOpen: true, changed: false });
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, A.userId));
+    expect(audit.filter((x) => x.action === "platform.signup_open")).toHaveLength(1);
     expect(audit.map((x) => x.action)).toEqual(
       expect.arrayContaining(["platform.signup_close", "platform.signup_open"]),
     );

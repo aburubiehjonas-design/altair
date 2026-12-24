@@ -131,6 +131,16 @@ describe("modules et usage d'un client", () => {
       changed: true,
     });
     expect((await setClientModules(A.userId, R.org.id, ["haccp", "rh"], META)).changed).toBe(false);
+    // Le restaurant a ajouté Achats pendant que la page était ouverte : gardé (C14-088).
+    const set = (modulePacks: string[]) =>
+      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, R.org.id));
+    await set(["haccp", "rh", "achats"]);
+    const seen = ["haccp", "rh"];
+    expect((await setClientModules(A.userId, R.org.id, ["haccp", "rh"], { ...META, seen })).changed).toBe(false);
+    // Il a retiré HACCP, l'administration retire RH : il ne resterait rien, refusé.
+    await set(["rh"]);
+    await expect(setClientModules(A.userId, R.org.id, ["haccp"], { ...META, seen })).rejects.toThrow(/entre-temps/);
+    await set(["haccp", "rh"]);
     const log = await audits("platform.module_packs");
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ org: R.org.id, after: { packs: ["haccp", "rh"] } });

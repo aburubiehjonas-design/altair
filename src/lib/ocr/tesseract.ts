@@ -6,11 +6,14 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { logged } from "@/lib/fallback";
-import { safeToDecode } from "@/lib/images/safe-image";
+import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
+import { sansTraits, versPgm } from "@/lib/ocr/sans-traits";
+import { readPnm } from "@/lib/pdf-engine/page-raster";
+import { imageLooksWhole } from "@/lib/social/rules";
 
 export class OcrError extends Error {}
 export type OcrMime = "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
@@ -98,13 +101,36 @@ function run(cmd: string, args: string[], input?: Buffer): Promise<string> {
 const tesseract = (file: string) =>
   run("tesseract", [file, "stdout", "-l", "fra+eng", "--psm", "6", "-c", "preserve_interword_spaces=1"]);
 
-/** Texte d'une photo ou d'un PDF (texte du PDF s'il en contient, sinon pages converties en images puis lues). */
-export async function ocrDocument(bytes: Uint8Array, mime: OcrMime): Promise<string> {
-  if (process.env.ALTAIR_OCR_TRANSPORT !== "mock") return oneAtATime(() => ocrNow(bytes, mime));
-  return ocrNow(bytes, mime);
+/** Grand côté, en points, d'une photo remise au propre : au-delà, la lecture n'y gagne rien. */
+const CLEAN_SIDE = 2400;
+
+/** Photo décodée en gris, réduite si besoin, sans ses traits. */
+async function cleanPhoto(bytes: Uint8Array): Promise<Buffer> {
+  // Une photo coupée ferait planter tout le serveur au décodage, sans erreur rattrapable.
+  if (!imageLooksWhole(bytes)) throw new OcrError("Photo incomplète : reprenez la photo du document.");
+  const image = await loadImageSafe(bytes);
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const k = Math.min(1, CLEAN_SIDE / Math.max(image.width, image.height));
+  const width = Math.max(1, Math.round(image.width * k)),
+    height = Math.max(1, Math.round(image.height * k));
+  const c = createCanvas(width, height).getContext("2d");
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, width, height);
+  c.drawImage(image, 0, 0, width, height);
+  const rgba = c.getImageData(0, 0, width, height).data;
+  const data = new Uint8Array(width * height);
+  for (let i = 0; i < data.length; i++)
+    data[i] = (rgba[4 * i]! * 77 + rgba[4 * i + 1]! * 150 + rgba[4 * i + 2]! * 29) >> 8;
+  return versPgm(sansTraits({ width, height, data }));
 }
 
-async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
+/** Texte d'une photo ou d'un PDF (texte du PDF s'il en contient, sinon pages converties en images puis lues). */
+export async function ocrDocument(bytes: Uint8Array, mime: OcrMime, clean = false): Promise<string> {
+  if (process.env.ALTAIR_OCR_TRANSPORT !== "mock") return oneAtATime(() => ocrNow(bytes, mime, clean));
+  return ocrNow(bytes, mime, clean);
+}
+
+async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise<string> {
   if (process.env.ALTAIR_OCR_TRANSPORT === "mock") {
     const s = Buffer.from(bytes).toString("latin1");
     const i = s.indexOf("ALTAIR-OCR:");
@@ -119,7 +145,10 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
     // Image trop grande une fois décodée (une photo de 246 Ko peut faire 45 000 × 45 000 pixels) : refusée sans lecture.
     if (mime !== "application/pdf") {
       if (!safeToDecode(bytes)) throw new OcrError("Image trop grande pour être lue : reprenez une photo du bon.");
-      return await tesseract(src);
+      if (!clean) return await tesseract(src);
+      const page = join(dir, "propre.pgm");
+      await writeFile(page, await cleanPhoto(bytes));
+      return await tesseract(page);
     }
     // PDF produit par un logiciel : le texte est déjà dedans, mise en page conservée.
     const text = await run("pdftotext", ["-layout", "-l", String(OCR_MAX_PAGES), src, "-"]).catch(
@@ -128,11 +157,11 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
     if (/[a-z]{3}.*\d/i.test(text)) return text;
     // PDF scanné : pages en images (2 400 pixels pour le grand côté, soit ~200 dpi pour un A4), puis OCR. Taille bornée
     // quelle que soit la page déclarée par le PDF (une page de 5 m de côté à 200 dpi = 40 000 × 40 000 pixels).
-    // TIFF et non PNG : Poppler compresse le PNG au maximum, jusqu'à 16 s par page scannée.
+    // TIFF (PGM pour une page à remettre au propre) et non PNG : Poppler compresse le PNG au maximum, jusqu'à 16 s par page scannée.
     await run("pdftoppm", [
       "-scale-to",
       "2400",
-      "-tiff",
+      clean ? "-gray" : "-tiff",
       "-f",
       "1",
       "-l",
@@ -140,13 +169,34 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
       src,
       join(dir, "page"),
     ]);
-    const pages = (await readdir(dir)).filter((f) => f.startsWith("page") && f.endsWith(".tif")).sort();
+    const pages = (await readdir(dir)).filter((f) => f.startsWith("page") && /\.(?:tif|pgm)$/.test(f)).sort();
     let out = "";
+    for (const p of clean ? pages : []) {
+      const gray = readPnm(await readFile(join(dir, p)));
+      if (gray?.per === 1) await writeFile(join(dir, p), versPgm(sansTraits(gray)));
+    }
     for (const p of pages) out += `${await tesseract(join(dir, p))}\n`;
     return out;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+/**
+ * Meilleure de deux lectures : le document tel quel, puis, si `score` n'atteint pas `enough`, le document remis au propre (sans
+ * les traits du tableau). La seconde ne remplace la première que si son score est meilleur ; son échec ne change rien.
+ */
+export async function ocrBest(
+  bytes: Uint8Array,
+  mime: OcrMime,
+  score: (text: string) => number,
+  enough: number,
+): Promise<string> {
+  const first = await ocrDocument(bytes, mime);
+  const reached = score(first);
+  if (reached >= enough) return first;
+  const second = await ocrDocument(bytes, mime, true).catch(logged("lecture-sans-traits", ""));
+  return second && score(second) > reached ? second : first;
 }
 
 /** Réponse de Tesseract sur le sens de la page : degrés à tourner dans le sens des aiguilles, null si droite ou incertaine. */

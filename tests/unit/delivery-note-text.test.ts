@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDeliveryNoteText, parseProductLine } from "@/lib/ocr/delivery-note-text";
+import { parseDeliveryNoteText, parseProductLine, readQuality } from "@/lib/ocr/delivery-note-text";
 import { labelSimilarity } from "@/lib/finance";
 
 // Texte réellement produit par Tesseract 5 (fra+eng, --psm 6) sur une photo de bon de livraison inclinée et bruitée.
@@ -77,5 +77,133 @@ describe("Lecture par règles du texte d'un bon de livraison", () => {
 
   it("ligature Œ : « Œufs » reconnu dans « Oeufs plein air »", () => {
     expect(labelSimilarity("Œufs", "Oeufs plein air")).toBeGreaterThan(0.6);
+  });
+});
+
+// Audit 360° Achats, tour 15 : lignes réellement produites par Tesseract 5 sur des bons fictifs de sept mises en page.
+describe("Mises en page courantes des bons (tour 15)", () => {
+  const row = (l: string) => {
+    const p = parseProductLine(l);
+    return p && [p.label, p.quantity, p.unit, p.unitPriceHt, p.lineHt];
+  };
+
+  it("quantité et prix dans deux colonnes voisines : 2 fûts à 128 €, pas 2 128 fûts (C03-151)", () => {
+    expect(row("LEF30      Leffe blonde fût 30L        2          128,00         256,00")).toEqual([
+      "Leffe blonde fût 30L",
+      "2",
+      null,
+      "128",
+      "256",
+    ]);
+    expect(row("Farine T55   1 000 kg   1,05   1 050,00")).toEqual(["Farine T55", "1000", "kg", "1.05", "1050"]);
+  });
+
+  it("commandé et livré sans prix : « 1L   24   24 » n'est pas 1 L à 24 € (C03-152)", () => {
+    expect(row("LAIO1     Lait demi-écrémé 1L        24        24        pce")).toEqual([
+      "Lait demi-écrémé 1L",
+      "24",
+      "pce",
+      null,
+      null,
+    ]);
+    expect(row("BEU25     Beurre doux plaque 250g    20        16        pce")).toEqual([
+      "Beurre doux plaque 250g",
+      "16",
+      "pce",
+      null,
+      null,
+    ]);
+  });
+
+  it("remise imprimée avant le montant : prix net (C03-153)", () => {
+    expect(row("COC33   Coca-Cola 33cl VP    x24     5     14,40      10%      64,80")).toEqual([
+      "Coca-Cola 33cl VP x24",
+      "5",
+      null,
+      "12.96",
+      "64.8",
+    ]);
+  });
+
+  it("milliers au prix et au montant, quantité en tête mal lue ou perdue (C03-154)", () => {
+    expect(row("2     CT     Gobelets carton 25cl x1000      1 021,00      2 042,00")).toEqual([
+      "Gobelets carton 25cl x1000",
+      "2",
+      "CT",
+      "1021",
+      "2042",
+    ]);
+    expect(row("4)     U     Bidon liquide vaisselle 5L     14,90      14,90")).toEqual([
+      "Bidon liquide vaisselle 5L",
+      "1",
+      "U",
+      "14.9",
+      "14.9",
+    ]);
+    expect(row("3439495007851    FARINE T55 SAC 25KG 17,90      71,60     B")).toEqual([
+      "FARINE T55 SAC 25KG",
+      "4",
+      null,
+      "17.9",
+      "71.6",
+    ]);
+  });
+
+  it("lot et date limite ne sont ni quantité ni prix", () => {
+    expect(row("V1021   Bavette d'aloyau   L26357A   04/01/2027   6   8,450   16,90   142,81")).toEqual([
+      "Bavette d'aloyau L26357A",
+      "8.45",
+      null,
+      "16.9",
+      "142.81",
+    ]);
+  });
+
+  it("quantité perdue sur un bon avec des prix : à vérifier, jamais un montant pris pour une quantité (C03-155)", () => {
+    const names = ["Huile tournesol", "Farine T55"];
+    const r = parseDeliveryNoteText(
+      "HUILE TOURNESOL 5L 56,94          B\nFARINE T55 SAC 25KG     4     17,90     71,60",
+      names,
+    );
+    expect(r.lines.map((l) => [l.quantity, l.unitPriceHt, l.lineHt])).toEqual([
+      [null, null, "56.94"],
+      ["4", "17.9", "71.6"],
+    ]);
+    expect(readQuality(r, names)).toBe(2);
+  });
+
+  it("millésime ou calibre dans le nom : jamais la quantité (C03-157)", () => {
+    expect(row("CH2022    Chablis 2022 Domaine Roy     12        79,20")!.slice(0, 2)).toEqual([
+      "Chablis 2022 Domaine Roy",
+      "12",
+    ]);
+    expect(row("Crevettes roses 40/60       3,0        24,80")!.slice(0, 2)).toEqual(["Crevettes roses 40/60", "3"]);
+  });
+
+  it("l'en-tête dit ce que valent les colonnes : prix unitaire seul, commandé puis livré (C03-158)", () => {
+    const read = (t: string, names: string[]) =>
+      parseDeliveryNoteText(t, names).lines.map((l) => [l.quantity, l.unitPriceHt, l.lineHt]);
+    expect(
+      read("Désignation    Quantité    Prix\nBaguette tradition      40       0,95", ["Baguette tradition"]),
+    ).toEqual([["40", "0.95", null]]);
+    expect(read("Désignation   Cdé   Livré\nBeurre doux plaque     20      16", ["Beurre doux"])).toEqual([
+      ["16", null, null],
+    ]);
+    expect(read("Libellé   Colis   PCB   Total UV\nYaourt nature     3     24     72", ["Yaourt nature"])).toEqual([
+      ["72", null, null],
+    ]);
+  });
+
+  it("une lettre mal lue est corrigée d'après la commande, sans inventer de produit", () => {
+    const label = (t: string, names: string[]) => parseDeliveryNoteText(t, names).lines.map((l) => l.label);
+    expect(label("Cétes rosé    24     6,40    153,60", ["Côtes rosé"])).toEqual(["cotes rosé"]);
+    expect(label("l     3439495007851    FARINE TSS SAC    4    17,90    71,60", ["Farine T55"])).toEqual([
+      "FARINE t55 SAC",
+    ]);
+    expect(label("Pommes gala    4    2,00    8,00", ["Poires conférence"])).toEqual(["Pommes gala"]);
+  });
+
+  it("le nom du fournisseur n'est jamais une ligne de TVA ou de total", () => {
+    expect(parseDeliveryNoteText("TVA 5,5 % : 28,18 €\nTotal HT\nMaison Durand").supplierName).toBe("Maison Durand");
   });
 });

@@ -28,6 +28,7 @@ import {
   manualEventAction,
 } from "./actions";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { PendingDays } from "./pending-days";
 
 export const metadata: Metadata = { title: "Pointeuse" };
 
@@ -102,7 +103,7 @@ export default async function ClockDayPage({
                 hidden={{ id: e.id }}
                 submit="Valider"
                 className="inline-block space-y-0"
-                buttonClass="h-6 rounded-md border border-border px-2 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                buttonClass="h-6 rounded-md border border-border px-2 text-xs pointer-coarse:h-11 pointer-coarse:px-4 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               />
             )}
             {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}
@@ -174,6 +175,7 @@ export default async function ClockDayPage({
               </Card>
             ))}
           </div>
+          {canManage && <PendingDays ctx={s.ctx} establishmentId={est.id} day={day} href={q} />}
           {canManage && waiting > 1 && (
             <Alert tone="warning" title={`${waiting} pointages faits hors ligne attendent votre accord`}>
               Ils ne comptent pas encore. Validez-les un par un ci-dessous, ou tous ensemble.

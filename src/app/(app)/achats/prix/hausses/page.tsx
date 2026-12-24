@@ -82,7 +82,7 @@ export default async function PriceRiseAlertsPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {alerts.map(({ row, recipes, cheaper, draft }) => {
+          {alerts.map(({ row, recipes, cheaper, previousSupplier, draft }) => {
             const m = row.measure;
             return (
               <Card
@@ -105,6 +105,11 @@ export default async function PriceRiseAlertsPage() {
                       {row.item.unit} · du {day(m.reference!.date)} au {day(m.current!.date)} · {m.current!.supplier} (
                       {SOURCE[m.current!.source] ?? m.current!.source})
                     </p>
+                    {previousSupplier && (
+                      <p className="mt-1 text-sm" data-supplier-changed>
+                        Changement de fournisseur : vous l&apos;achetiez chez {previousSupplier}.
+                      </p>
+                    )}
                   </div>
                   <div className="sm:text-right">
                     <p className="text-xs text-muted">Surcoût / an</p>
