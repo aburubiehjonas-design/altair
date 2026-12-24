@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { personalTouch, reviewFeel } from "@/lib/reputation/personal-touch";
+import { draftLanguage } from "@/lib/reputation/reply-safety";
 import { themesOf } from "@/lib/reputation/rules";
 
 /** Tour 27 : la réponse d'avis (parfois publiée seule) ne remercie jamais d'un reproche et ne s'excuse pas d'un compliment. */
@@ -61,5 +62,15 @@ describe("Sujets des avis : les pluriels comptent", () => {
     ["Portions copieuses", "quantite"],
   ] as const)("« %s »", (text, theme) => {
     expect(themesOf(text)).toContain(theme);
+  });
+});
+
+describe("Langue du brouillon", () => {
+  it("avis courts en anglais reconnus, français et modèle du restaurant respectés", () => {
+    for (const t of ["Great food", "Very good!", "Highly recommended", "The food was great and we loved it"])
+      expect(draftLanguage(t, false, "fr"), t).toBe("en");
+    for (const t of ["Super", "Parfait", "Le best burger", "Très bon", null, "Excellent restaurant"])
+      expect(draftLanguage(t, false, "fr"), String(t)).toBe("fr");
+    expect(draftLanguage("Great food", true, "fr")).toBe("fr");
   });
 });

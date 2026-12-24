@@ -517,6 +517,10 @@ function greeting(first: string | null, tone: Tone, lang: Lang) {
   return first ? `Bonjour ${first},` : "Bonjour,";
 }
 
+/** Signature quand le restaurant n'en a pas choisi, dans la langue de la réponse. */
+export const defaultSignature = (establishment: string, lang: Lang) =>
+  lang === "en" ? `The team at ${establishment.trim()}` : `L'équipe ${deLieu(establishment)}`;
+
 export interface DraftOptions {
   establishment: string;
   signature: string;

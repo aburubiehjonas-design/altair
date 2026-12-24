@@ -319,6 +319,31 @@ export function reviewLanguage(text: string | null | undefined): "fr" | "en" | n
   return null;
 }
 
+/** Mots qui suffisent à reconnaître un avis anglais de deux ou trois mots (« Great food », « Very good »). */
+const EN_SHORT = new Set(
+  "great good very the food staff friendly amazing awesome lovely delicious tasty loved perfect was recommended highly wonderful".split(
+    " ",
+  ),
+);
+
+/**
+ * Langue du brouillon d'ALTAIR : celle de l'avis (texte d'origine, sans la traduction de Google) quand elle est reconnue,
+ * sinon celle des réglages. Un modèle écrit par le restaurant garde toujours sa langue. Même règle pour la réponse
+ * proposée à l'écran et pour la publication automatique.
+ */
+export function draftLanguage(original: string | null, hasTemplate: boolean, fallback: "fr" | "en"): "fr" | "en" {
+  if (hasTemplate) return fallback;
+  const known = reviewLanguage(original);
+  if (known) return known;
+  const words = norm(original ?? "")
+    .replace(/[^a-z' ]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length > 1 && words.length < 4 && words.some((w) => EN_SHORT.has(w)) && !words.some((w) => FR_WORDS.has(w)))
+    return "en";
+  return fallback;
+}
+
 export interface AutoReplyCheck {
   /** Raisons de ne pas publier sans relecture (vide : publiable). */
   hold: string[];
