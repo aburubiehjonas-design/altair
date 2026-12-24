@@ -6,6 +6,7 @@
  * Réglage commun à toute la plateforme : aucune organisation visée ; écriture réservée à l'administrateur ALTAIR,
  * journalisée (writeAudit).
  */
+import { todayParis } from "@/lib/web/scope";
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -54,15 +55,19 @@ async function write(
 ): Promise<Promotion> {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
+    // Ligne unique relue sous verrou : deux coches simultanées ne s'effacent plus l'une l'autre.
+    await tx.insert(schema.platformSettings).values({ id: 1 }).onConflictDoNothing();
+    await tx
+      .select({ id: schema.platformSettings.id })
+      .from(schema.platformSettings)
+      .where(eq(schema.platformSettings.id, 1))
+      .for("no key update");
     const before = await readPromotionUnscoped(tx as unknown as DB);
     const after = next(before);
     await tx
-      .insert(schema.platformSettings)
-      .values({ id: 1, promotion: after, updatedBy: adminUserId, updatedAt: new Date() })
-      .onConflictDoUpdate({
-        target: schema.platformSettings.id,
-        set: { promotion: after, updatedBy: adminUserId, updatedAt: new Date() },
-      });
+      .update(schema.platformSettings)
+      .set({ promotion: after, updatedBy: adminUserId, updatedAt: new Date() })
+      .where(eq(schema.platformSettings.id, 1));
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -99,7 +104,7 @@ export async function setActionDone(
   done: boolean,
   meta: Meta = { ip: null },
   dbx: DB = defaultDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = todayParis(),
 ) {
   if (!GOOGLE_ACTIONS.some((a) => a.id === actionId && !a.doneOn && !a.auto)) {
     throw new PlatformActionError("Action inconnue.");
