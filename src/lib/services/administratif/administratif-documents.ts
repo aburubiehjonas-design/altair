@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
-import { SERIES_PREFIX, checklistSlot } from "@/lib/business-docs/checklist";
+import { SERIES_PREFIX, baseCode, checklistSlot } from "@/lib/business-docs/checklist";
 import { viewOf } from "@/lib/modules/packs";
 import {
   DocError,
@@ -30,6 +30,8 @@ export interface DepositInput {
   expiresOn?: string | null;
   /** « remplacer » : le fichier en cours est rangé dans les anciennes versions ; « ajouter » : côte à côte. */
   mode?: "remplacer" | "ajouter" | null;
+  /** Document à remplacer quand la pièce en a plusieurs ; sans lui, le premier. */
+  replaceId?: string | null;
 }
 
 /** Montant relu de la base (4 décimales) au format saisi (2). */
@@ -103,8 +105,12 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
       else current ??= id;
     }
     const mode = input.mode ?? (def.many ? "ajouter" : "remplacer");
+    if (mode === "remplacer" && input.replaceId) current = input.replaceId;
     if (current && mode === "remplacer") {
       const d = await getDocument(ctx, current, todayParis(), tx);
+      // Archivé ou changé de pièce pendant la saisie : on ne range jamais le fichier sur un autre papier que celui choisi.
+      if (d.archivedAt || d.establishmentId !== est.id || !def.slots.includes(baseCode(d.checklistCode) ?? ""))
+        throw new DocError("Le document à remplacer n'est plus là : rechargez la page, puis choisissez à nouveau.");
       const { id } = await updateDocumentDetailed(
         ctx,
         current,
