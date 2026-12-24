@@ -53,4 +53,33 @@ describe("Appli MARKETING : un texte commencé n'est plus perdu (tour 13)", () =
     const vide = formulaire([photo("a"), photo("b")], "");
     expect(trouverFormulaire(lu, { forms: [vide] } as unknown as Document)).toBe(vide);
   });
+
+  it("ne met jamais le texte d'un restaurant dans le formulaire d'un autre (tour 15)", () => {
+    class Select {
+      name = "establishmentId";
+      type = "select-one";
+      multiple = false;
+      constructor(
+        public value: string,
+        public options: { value: string }[],
+      ) {}
+      getAttribute = () => null;
+      matches = () => false;
+    }
+    vi.stubGlobal("HTMLSelectElement", Select);
+    const page = (value: string, ...ids: string[]) => {
+      const f = formulaire([], "Ma légende");
+      (f.elements as unknown as unknown[]).push(
+        new Select(
+          value,
+          ids.map((v) => ({ value: v })),
+        ),
+      );
+      return f;
+    };
+    const lu = lireFormulaire(page("a", "a", "b"));
+    const deux = page("b", "a", "b");
+    expect(trouverFormulaire(lu, { forms: [deux] } as unknown as Document)).toBe(deux);
+    expect(trouverFormulaire(lu, { forms: [page("b", "b")] } as unknown as Document)).toBeNull();
+  });
 });

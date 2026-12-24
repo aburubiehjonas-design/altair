@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
@@ -21,6 +21,9 @@ import {
   trouverFormulaire,
   type Saisie,
 } from "@/lib/web/saisie-gardee";
+
+/** Listes « Restaurant » de l'en-tête et de la page. */
+const CHOIX_RESTAURANT = "[data-restaurant-switcher], [data-establishment-picker]";
 
 const oublier = () => {
   try {
@@ -48,6 +51,8 @@ export function KeepInput({
   const envoye = useRef<HTMLFormElement | null>(null);
   const touche = useRef<{ form: HTMLFormElement; path: string; at: number } | null>(null);
   const enSuspens = useRef<Saisie | null>(null);
+  const quitte = useRef<HTMLFormElement | null>(null);
+  const [changements, setChangements] = useState(0);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
   useEffect(() => {
@@ -88,6 +93,15 @@ export function KeepInput({
   useEffect(() => {
     const tape = (e: Event) => {
       const form = (e.target as HTMLInputElement | null)?.form;
+      // Autre restaurant choisi en pleine rédaction : le texte attend le retour, toujours lié au premier.
+      if (form?.matches(CHOIX_RESTAURANT) && gardeSiQuittee(location.pathname)) {
+        if (!touche.current) return;
+        garder();
+        quitte.current = touche.current.form;
+        touche.current = null;
+        setChangements((n) => n + 1);
+        return;
+      }
       // Une recherche n'est pas une saisie.
       if (!form || form.getAttribute("method")?.toLowerCase() === "get" || form.closest("[role=search]")) return;
       touche.current = { form, path: location.pathname, at: Date.now() };
@@ -288,7 +302,9 @@ export function KeepInput({
     const essayer = () => {
       if (voulue && location.search !== voulue) return false;
       const form = trouverFormulaire(s, document);
-      if (!form) return false;
+      // Le changement de restaurant n'est pas encore affiché : ce formulaire est celui que l'on quitte.
+      if (!form || form === quitte.current) return false;
+      quitte.current = null;
       oublier();
       // Téléphone lent : la personne écrit déjà dans le formulaire, son nouveau texte passe avant l'ancien.
       if (touche.current?.form === form) return true;
@@ -308,6 +324,6 @@ export function KeepInput({
       clearTimeout(t);
       obs?.disconnect();
     };
-  }, [owner, path, router]);
+  }, [owner, path, router, changements]);
   return null;
 }

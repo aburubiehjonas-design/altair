@@ -135,9 +135,18 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
   return communs / Math.max(a.length, b.length, 1);
 }
 
+/** Restaurant choisi dans une liste : s'il n'y est plus proposé, ce texte n'est pas pour ce formulaire. */
+const autreRestaurant = (form: HTMLFormElement, champs: Champ[]) => {
+  const voulu = champs.find((c) => c.name === "establishmentId")?.value;
+  const liste = champsDe(form).find((e) => e.name === "establishmentId");
+  return !!voulu && liste instanceof HTMLSelectElement && !Array.from(liste.options).some((o) => o.value === voulu);
+};
+
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
-  const proches = Array.from(doc.forms).filter((f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6);
+  const proches = Array.from(doc.forms).filter(
+    (f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6 && !autreRestaurant(f, saisie.champs),
+  );
   const trouves = proches.filter((f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton);
   if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
   // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
