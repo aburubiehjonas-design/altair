@@ -41,6 +41,7 @@ import { budgetVsActual } from "@/lib/services/finance/budget";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
+import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
   ACHATS_INCOMPLETS,
@@ -575,11 +576,10 @@ type Cle = {
 
 async function resultats(d: Demande, p: PeriodeLue) {
   const c = references(d, p);
-  const [r, avant, an] = await Promise.all([
-    getOperatingResult(d.ctx, d.ids, p.period),
-    getOperatingResult(d.ctx, d.ids, c.avant),
-    getOperatingResult(d.ctx, d.ids, c.an),
-  ]);
+  // Nourriture et boissons sur leur propre CA, comme les pages vers lesquelles la réponse envoie (C19-099).
+  const parFamille = async (q: PeriodeLue["period"]) =>
+    withSideRatios(d.ctx, d.ids, q, await getOperatingResult(d.ctx, d.ids, q));
+  const [r, avant, an] = await Promise.all([parFamille(p.period), parFamille(c.avant), parFamille(c.an)]);
   const k = (cle: Cle, baisseBonne = false): Chiffre => ({
     figure: r[cle],
     avant: avant[cle],
@@ -662,7 +662,7 @@ export const matiere: Reponseur = async (d) => {
   const connu = !absent(r.costOfGoods);
   return blocChiffres("matiere", d, p, {
     texte: connu
-      ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Les marchandises ont coûté ${valeur(r.costOfGoods)} : nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT.`
+      ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Les marchandises ont coûté ${valeur(r.costOfGoods)} : ${r.foodOnSide ? `nourriture ${valeur(r.foodCostRatio)} des ventes de nourriture, boissons ${valeur(r.beverageCostRatio)} des ventes de boissons` : `nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT`}.`
       : "Je n'ai pas de coût des marchandises : aucune facture d'achat sur cette période.",
     points: [
       achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.foodCostRatio, BENCHMARKS.materialPct, USAGE),

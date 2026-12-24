@@ -11,7 +11,9 @@ import { NeverReadAlert } from "@/components/finance/never-read";
 import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
-import { saleState, SALE_STATES } from "./state";
+import { pluriel } from "@/lib/format/pluriel";
+import { ownKey } from "@/lib/web/params";
+import { SALE_STATES, saleState, toCollect } from "./state";
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Factures client" };
@@ -59,18 +61,21 @@ export default async function SalesInvoicesPage({
     const cid = ((r.raw as Record<string, unknown>).customer as { id?: unknown } | null)?.id;
     return r.thirdParty ?? (cid != null ? names.get(`${r.establishmentId}:${String(cid)}`) : undefined) ?? "Client";
   };
-  const due = rows
-    .filter((r) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial")
-    .reduce((a, r) => a.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero());
+  const due = toCollect(rows);
   const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
   const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey]! : null;
   return (
     <>
       <PageHeader
         eyebrow="Finance"
         title="Factures client"
-        meta={unknown ? undefined : `À encaisser : ${formatEUR(due)}`}
+        meta={
+          unknown
+            ? undefined
+            : `À encaisser : ${formatEUR(due.total)}${due.unknown ? ` + ${pluriel(due.unknown, "facture")} au reste inconnu` : ""}`
+        }
         actions={
           write && (
             <Link

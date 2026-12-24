@@ -8,6 +8,8 @@ import { and, eq, gte, inArray, isNull, lte, max, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  type OperatingResult,
+  costOnSide,
   Money,
   addDays,
   comparisonPeriod,
@@ -255,6 +257,29 @@ export async function revenueSplit(
   // Au moins 95 % du CA rangé et les deux côtés présents, sinon la part reste sur le CA total (avec la mention).
   if (total.isZero() || food.isZero() || drinks.isZero() || none.mul(20).compare(total) > 0) return null;
   return { foodHt: food.toFixed(), drinksHt: drinks.toFixed() };
+}
+
+/**
+ * Le même résultat, avec les coûts nourriture et boissons sur leur propre CA (`costOnSide`) : ce que montrent Mon argent,
+ * Budget et Résultat. `foodBaseHt` est le CA qui sert de base au coût nourriture (C19-099).
+ */
+export async function withSideRatios(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  p: Period,
+  r: OperatingResult,
+  dbx: DB = defaultDb,
+): Promise<OperatingResult & { foodBaseHt: string | null; foodOnSide: boolean }> {
+  const split = await revenueSplit(ctx, establishmentIds, p, dbx);
+  const food = costOnSide(r, split, "food");
+  const foodOnSide = split !== null && food !== r.foodCostRatio;
+  return {
+    ...r,
+    foodCostRatio: food,
+    beverageCostRatio: costOnSide(r, split, "beverage"),
+    foodBaseHt: foodOnSide ? split.foodHt : r.revenueHt.value,
+    foodOnSide,
+  };
 }
 
 const PAST_YEARS = new TtlCache<MoneyYear>(10 * 60 * 1000, 300);
