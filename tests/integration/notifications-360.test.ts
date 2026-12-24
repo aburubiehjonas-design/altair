@@ -826,6 +826,20 @@ describe("e-mails de la nuit (tour 18)", () => {
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
     expect((await mails()).every((m) => m.status === "envoye")).toBe(true);
   });
+  it("le lien de l'e-mail vers la page de l'alerte la marque comme lue, les autres liens non (tour 29)", async () => {
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "hygiene",
+      kind: "ecart_en_retard",
+      title: "Écart à traiter",
+      href: "/haccp/actions-correctives",
+      email: ({ link, cfg }) => ({ subject: "Écart", text: `${link}\n${cfg.appUrl}/haccp/suivi` }),
+    });
+    const [m] = await mails();
+    const [n] = await db.select().from(N).where(eq(N.title, "Écart à traiter"));
+    expect(m!.text).toMatch(new RegExp(`/haccp/actions-correctives[^\\s]*[?&]avis=${n!.id}`));
+    expect(m!.text.match(/avis=/g)).toHaveLength(1);
+    expect(await markTouchedNotification(staff.userId, n!.id)).toBe(1);
+  });
   it("au matin : ni ce qui est lu, ni ce qui est supprimé", async () => {
     at("2026-12-23T01:10:00Z");
     for (const x of ["Lue", "Supprimée", "Restée"]) await alert(x, "acces_conserve");

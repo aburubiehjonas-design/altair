@@ -29,27 +29,49 @@ export function companyKeyValid(organizationId: string, key: string | null): boo
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
-/** Texte d'un e-mail : chaque page d'ALTAIR y ouvre d'abord la société de l'alerte. Liens à jeton (« # ») laissés tels quels. */
-export function linksToCompany(text: string, appUrl: string, organizationId: string): string {
+/** Récrit les adresses d'ALTAIR d'un texte ; accueil et liens à jeton (« # ») laissés tels quels. */
+function eachLink(text: string, appUrl: string, param: (link: string) => string | null): string {
   if (!appUrl) return text;
   const base = appUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(new RegExp(`${base}/[^\\s<>"]*`, "g"), (url) => {
     // Ponctuation de la phrase, pas de l'adresse.
     const end = /[.,;:!?)»]*$/.exec(url)![0];
     const link = url.slice(0, url.length - end.length);
-    if (link.includes("#") || link.length <= appUrl.length + 1) return url;
-    return `${link}${link.includes("?") ? "&" : "?"}${COMPANY_PARAM}=${organizationId}.${companyKey(organizationId)}${end}`;
+    const add = link.includes("#") || link.length <= appUrl.length + 1 ? null : param(link);
+    return add ? `${link}${link.includes("?") ? "&" : "?"}${add}${end}` : url;
   });
 }
 
-/** Page demandée avec « soc= » : adresse qui change de société puis ouvre la page, ou null (paramètre absent ou illisible). */
+/** Texte d'un e-mail : chaque page d'ALTAIR y ouvre d'abord la société de l'alerte. */
+export const linksToCompany = (text: string, appUrl: string, organizationId: string): string =>
+  eachLink(text, appUrl, () => `${COMPANY_PARAM}=${organizationId}.${companyKey(organizationId)}`);
+
+/** Texte d'un e-mail d'alerte : ouvrir la page de l'alerte la marque comme lue dans la cloche (tour 29). */
+export const NOTICE_PARAM = "avis";
+export function linksToNotice(text: string, appUrl: string, href: string, noticeId: string): string {
+  const page = appUrl + href.split(/[?#]/)[0]!;
+  return eachLink(text, appUrl, (link) => (link.split("?")[0] === page ? `${NOTICE_PARAM}=${noticeId}` : null));
+}
+const NOTICE = new RegExp(`^${UUID}$`, "i");
+
+/**
+ * Page demandée avec « soc= » ou « avis= » : adresse qui change de société, marque l'alerte comme lue, puis ouvre la page.
+ * Null si aucun des deux n'est lisible.
+ */
 export function companySwitchUrl(pathname: string, params: URLSearchParams): string | null {
   const m = VALUE.exec(params.get(COMPANY_PARAM) ?? "");
-  if (!m) return null;
+  const asked = params.get(NOTICE_PARAM) ?? "";
+  const notice = NOTICE.test(asked) ? asked : null;
+  if (!m && !notice) return null;
   const rest = new URLSearchParams(params);
-  rest.delete(COMPANY_PARAM);
+  if (m) rest.delete(COMPANY_PARAM);
+  if (notice) rest.delete(NOTICE_PARAM);
   const vers = `${pathname}${rest.size ? `?${rest}` : ""}`;
-  return `/api/notifications/ouvrir?${new URLSearchParams({ societe: m[1]!, cle: m[2]!, vers })}`;
+  return `/api/notifications/ouvrir?${new URLSearchParams({
+    ...(m ? { societe: m[1]!, cle: m[2]! } : {}),
+    ...(notice ? { avis: notice } : {}),
+    vers,
+  })}`;
 }
 
 /**

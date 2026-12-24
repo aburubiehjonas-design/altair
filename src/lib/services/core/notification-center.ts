@@ -62,7 +62,7 @@ import {
   pushTag,
 } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
-import { linksToCompany } from "@/lib/notify/company-link";
+import { linksToCompany, linksToNotice } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
@@ -519,7 +519,9 @@ export async function dispatchNotification(
               );
         // La nuit, un e-mail fait sonner le même téléphone : il attend 7 h avec le reste.
         const wait = quietNight(p.id) ? later : null;
-        const text = `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
+        // Ouvrir la page de l'alerte depuis l'e-mail la marque comme lue dans la cloche.
+        const said = href && noticeId ? linksToNotice(m.text, cfg.appUrl, href, noticeId) : m.text;
+        const text = `${said}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
         const id = await enqueueMailId(
           dbx,
           organizationId,
