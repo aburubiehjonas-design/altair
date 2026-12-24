@@ -282,4 +282,31 @@ describe("PDF et envois", () => {
     await sell(["2026-12-26"], shut);
     expect(await runObjectiveSendings("2026-12-28", "09:05")).toEqual({ sent: 1, skipped: 0 });
   });
+  it("boîte d'envoi coupée le lundi : l'envoi attend trois jours au lieu d'être perdu (C05-054)", async () => {
+    const O = schema.organizations;
+    const cut = (suspendedAt: Date | null) => db.update(O).set({ suspendedAt }).where(eq(O.id, A.ctx.organizationId));
+    const company = (await createCompany(A.ctx, { legalName: "Boîte coupée SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot boîte coupée" })).id;
+    await saveObjectiveSendings(
+      A.ctx,
+      place,
+      { week: true, review: false, plan: false, recipients: [A.ctx.userId] },
+      "2027-02-03",
+    );
+    await sell(daysBetween("2027-02-01", "2027-02-28"), place);
+    const mine = async () => (await mails()).filter((m) => m.subject.endsWith("Bistrot boîte coupée")).length;
+    await cut(new Date());
+    await runObjectiveSendings("2027-02-08", "09:00");
+    expect(await mine()).toBe(0);
+    await cut(null);
+    await runObjectiveSendings("2027-02-09", "09:00");
+    expect(await mine()).toBe(1);
+    // Coupée plus de trois jours : la période est passée, rien ne part en retard.
+    await cut(new Date());
+    await runObjectiveSendings("2027-02-15", "09:00");
+    await runObjectiveSendings("2027-02-19", "09:00");
+    await cut(null);
+    await runObjectiveSendings("2027-02-20", "09:00");
+    expect(await mine()).toBe(1);
+  });
 });

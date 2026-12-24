@@ -161,17 +161,12 @@ export default async function RhHourBankPage({
                           <span className="inline-flex gap-2">
                             <Link
                               href={link(e.id, "corriger")}
-                              scroll={false}
                               className={`${btn} border border-border bg-surface hover:bg-surface-2`}
                             >
                               Corriger
                             </Link>
                             {Math.abs(yearEnd) >= 30 && e.reportedOut === null && (
-                              <Link
-                                href={link(e.id, "reporter")}
-                                scroll={false}
-                                className={`${btn} bg-accent text-white`}
-                              >
+                              <Link href={link(e.id, "reporter")} className={`${btn} bg-accent text-white`}>
                                 Reporter sur {year + 1}
                               </Link>
                             )}

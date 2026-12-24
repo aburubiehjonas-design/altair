@@ -471,19 +471,32 @@ async function renameGroupUnscoped(
   });
 }
 
-/** Établissements du groupe (remplace la sélection) ; les accès des gérants suivent aussitôt. */
+/**
+ * Établissements du groupe ; les accès des gérants suivent aussitôt. `seen` : ceux du groupe à l'ouverture de la page. Seuls les
+ * changements faits sur cette page s'appliquent : un établissement ajouté entre-temps depuis la fiche d'un client était retiré
+ * sans un mot, et le gérant perdait son accès (C14-072). Sans `seen`, la sélection remplace tout.
+ */
 async function setGroupEstablishmentsUnscoped(
   adminUserId: string,
   groupId: string,
   establishmentIds: readonly string[],
-  meta: Meta = { ip: null },
+  meta: Meta & { seen?: readonly string[] } = { ip: null },
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   return inGroups(dbx, async (tx) => {
     const g = await loadGroup(tx, groupId);
-    const kept = await assertGroupable(tx, establishmentIds);
-    return replaceEstablishments(tx, adminUserId, g.id, await establishmentsOf(tx, g.id), kept, meta);
+    const before = await establishmentsOf(tx, g.id);
+    const { seen } = meta;
+    const wanted = seen
+      ? [
+          // Coché et déjà là à l'ouverture, mais retiré entre-temps ailleurs : reste retiré.
+          ...establishmentIds.filter((id) => !seen.includes(id) || before.includes(id)),
+          ...before.filter((id) => !seen.includes(id)),
+        ]
+      : establishmentIds;
+    const kept = await assertGroupable(tx, wanted);
+    return replaceEstablishments(tx, adminUserId, g.id, before, kept, meta);
   });
 }
 

@@ -269,6 +269,17 @@ describe("Navigo et transports", () => {
     const wrong = await send("908");
     expect(await answer()).toBe("depose");
     expect(await unread()).toBeGreaterThan(0);
+    // C02-105 : refusé par le responsable, il ne répond plus à la demande ; un nouvel envoi y répond.
+    await reviewPass(A.ctx, wrong.id, { accept: false, reason: "Photo illisible" });
+    expect((await answer()) ?? null).toBeNull();
+    await db
+      .update(schema.employeeTransportPasses)
+      .set({ review: "a_verifier" })
+      .where(eq(schema.employeeTransportPasses.id, wrong.id));
+    await db
+      .update(R)
+      .set({ answer: "depose" })
+      .where(and(eq(R.employeeId, lina), eq(R.month, "2027-12")));
     const mine = (await myTransport(linaCtx, "2027-12-05")).passes;
     expect(mine.find((p) => p.id === wrong.id)!.canWithdraw).toBe(true);
     expect(mine.filter((p) => p.review === "valide").some((p) => p.canWithdraw)).toBe(false);

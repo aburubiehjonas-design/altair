@@ -201,6 +201,8 @@ export default async function SensorsPage({
                               <Badge tone="danger">Muette</Badge>
                             ) : lastConform === false ? (
                               <Badge tone="danger">Hors plage</Badge>
+                            ) : !x.lastSeenAt ? (
+                              <Badge tone="warning">En attente de mesure</Badge>
                             ) : (
                               <Badge tone="success">Active</Badge>
                             )}

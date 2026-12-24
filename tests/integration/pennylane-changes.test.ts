@@ -12,6 +12,7 @@ let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const TOKEN = "pl_test_0123456789abcdefWXYZ";
 let changes: { processed_at: string }[] = [];
+let operations: { processed_at: string }[] = [];
 const paths: string[] = [];
 const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({
   status,
@@ -24,6 +25,7 @@ const fake: Fetcher = async (url) => {
   paths.push(path + (u.searchParams.get("start_date") ? `?${u.searchParams.get("start_date")}` : ""));
   if (path === "/me") return res(200, { user: { first_name: "T" }, company: { id: 3, name: "Bistrot SAS" } });
   if (path === "/changelogs/supplier_invoices") return res(200, { items: changes, has_more: false, next_cursor: null });
+  if (path === "/changelogs/transactions") return res(200, { items: operations, has_more: false, next_cursor: null });
   return res(200, { items: [], has_more: false, next_cursor: null });
 };
 const IC = schema.integrationConnections;
@@ -81,6 +83,20 @@ describe("Pennylane dans ALTAIR, lot 6 : temps réel", () => {
     expect((await cfg()).changesSince).toBe("2026-12-17T10:03:12.000Z");
     // Audit ChatGPT OPS-11 : le résultat de la lecture reste enregistré (seul le repère est écrit après elle).
     expect((await cfg()).lastSync).toBeTruthy();
+  });
+
+  it("un repère par journal : une opération plus récente ne cache pas une facture changée juste avant (C12-049)", async () => {
+    operations = [{ processed_at: "2026-12-17T10:15:02.000Z" }];
+    expect((await runPennylaneChanges(new Date("2026-12-17T10:15:05Z"), db, fake)).synced).toBe(1);
+    // Changée à 10:15:01, juste après la lecture du journal des factures.
+    changes = [{ processed_at: "2026-12-17T10:15:01.000Z" }];
+    paths.length = 0;
+    expect((await runPennylaneChanges(new Date("2026-12-17T10:20:00Z"), db, fake)).synced).toBe(1);
+    expect(paths).toContain("/supplier_invoices");
+    expect(paths).not.toContain("/transactions");
+    paths.length = 0;
+    expect((await runPennylaneChanges(new Date("2026-12-17T10:25:00Z"), db, fake)).synced).toBe(0);
+    operations = [];
   });
 
   it("repère expiré (422) : lecture complète avant le nouveau repère", async () => {

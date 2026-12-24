@@ -212,6 +212,12 @@ export async function ContratsTab({
   return (
     <div className="space-y-6">
       {flash && <Alert tone="success" title={flash} />}
+      {flash && sp.signature === "annulee" && (
+        <Alert tone="warning" title="La demande de signature en cours est annulée">
+          Le document envoyé au salarié ne correspond plus au contrat. Renvoyez-le à signer depuis l&apos;onglet
+          Documents.
+        </Alert>
+      )}
       <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-fg">Contrats</h2>
 
       <Section

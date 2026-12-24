@@ -8,6 +8,7 @@
  * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -291,12 +292,8 @@ export async function scanDeliveryNote(
           await dbx
             .update(schema.integrationConnections)
             .set({ status: "error", lastError: e.message })
-            .where(
-              and(
-                eq(schema.integrationConnections.id, c!.id),
-                eq(schema.integrationConnections.organizationId, ctx.organizationId),
-              ),
-            );
+            // Une nouvelle clé enregistrée pendant la lecture n'est pas marquée en erreur (C12-050).
+            .where(connexionInchangee(c!));
         // IA indisponible (clé refusée, refus, réseau) : la lecture locale prend le relais (audit IA-02).
         engine = "ocr";
         extracted = await readLocally();

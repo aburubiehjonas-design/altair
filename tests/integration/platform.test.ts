@@ -16,6 +16,7 @@ import {
   reactivateOrganization,
   setPlatformMailOrganization,
   setSignupOpen,
+  signupChangedOn,
   suspendOrganization,
 } from "@/lib/services/platform/platform";
 import { seal } from "@/lib/auth/secret-box";
@@ -340,6 +341,28 @@ describe("boîte d'envoi de la plateforme", () => {
       ip: META.ip,
       after: { mailOrganizationId: A.org.id },
     });
+
+    // Boîte coupée après coup : le choix reste enregistré, l'enregistrer à nouveau ne le retire pas (C14-073).
+    await db
+      .update(schema.integrationConnections)
+      .set({ status: "error" })
+      .where(eq(schema.integrationConnections.organizationId, A.org.id));
+    expect((await listPlatformMailboxes(A.userId))[0]!.active).toBe(false);
+    expect(await setPlatformMailOrganization(A.userId, A.org.id)).toMatchObject({ changed: false });
+    expect((await getPlatformSettings()).mailOrganizationId).toBe(A.org.id);
+    await db
+      .update(schema.integrationConnections)
+      .set({ status: "connected" })
+      .where(eq(schema.integrationConnections.organizationId, A.org.id));
+
+    // Date des inscriptions : celle du journal, que la boîte d'envoi ne change pas (C14-074).
+    await setSignupOpen(A.userId, true);
+    const at = await signupChangedOn(A.userId);
+    await setPlatformMailOrganization(A.userId, null);
+    expect(at).toBeInstanceOf(Date);
+    expect(await signupChangedOn(A.userId)).toEqual(at);
+    await expect(signupChangedOn(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    await setPlatformMailOrganization(A.userId, A.org.id);
 
     // Retrait : l'inscription se ferme (aucun compte qui ne pourrait pas être confirmé).
     await setPlatformMailOrganization(A.userId, null);

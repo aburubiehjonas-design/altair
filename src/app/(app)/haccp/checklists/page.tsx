@@ -1,7 +1,7 @@
-import { serviceHHMM } from "@/lib/haccp/service-time";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
-import { checklistDue } from "@/lib/haccp/rules";
+import { heure } from "@/lib/haccp/now";
+import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -30,12 +30,15 @@ export default async function ChecklistsPage({
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
-  const [templates, runs] = est
+  const [templates, runs, now] = est
     ? await Promise.all([
         listChecklistTemplates(s.ctx, est.id, { includeArchived: canManage }),
         listChecklistRuns(s.ctx, [est.id], { from: minus(today, 30), to: today }),
+        haccpNow(s.ctx, est.id),
       ])
-    : [[], []];
+    : [[], [], null];
+  // Mêmes heures limites et mêmes jours fermés que « À faire maintenant » (C01-146).
+  const waiting = new Map(now?.tasks.map((t) => [t.key, t]));
   const active = templates.filter((t) => !t.template.archivedAt);
   return (
     <>
@@ -88,13 +91,19 @@ export default async function ChecklistsPage({
                       </p>
                     </div>
                     {(() => {
-                      const due = checklistDue(t.dueBy, Number(doneToday) > 0, serviceHHMM(new Date()));
-                      return due === "faite" ? (
+                      const task = waiting.get(`liste:${t.id}`);
+                      return Number(doneToday) > 0 ? (
                         <Badge tone="success">Faite aujourd&apos;hui</Badge>
-                      ) : due === "en_retard" ? (
-                        <Badge tone="danger">En retard (avant {t.dueBy})</Badge>
+                      ) : !now?.open ? (
+                        <Badge>Fermé aujourd&apos;hui</Badge>
+                      ) : task?.dueBy ? (
+                        <Badge tone={task.state === "en_retard" ? "danger" : "warning"}>
+                          {task.state === "en_retard"
+                            ? `En retard (avant ${heure(task.dueBy)})`
+                            : `À faire avant ${heure(task.dueBy)}`}
+                        </Badge>
                       ) : (
-                        <Badge tone="warning">{t.dueBy ? `À faire avant ${t.dueBy}` : "À faire"}</Badge>
+                        <Badge>À partir de demain</Badge>
                       );
                     })()}
                   </div>

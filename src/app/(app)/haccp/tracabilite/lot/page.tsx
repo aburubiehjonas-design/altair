@@ -5,6 +5,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { decisionLabel } from "@/lib/services/haccp/haccp";
+import { closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
+import { traceUsageLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
@@ -223,7 +225,7 @@ export default async function LotSearchPage({
                         </td>
                         <td data-label="DLC">{fr(x.dlc)}</td>
                         <td data-label="Usage" className="text-sm">
-                          {x.usage}
+                          {traceUsageLabel(x.usage)}
                         </td>
                       </tr>
                     ))}
@@ -262,7 +264,7 @@ export default async function LotSearchPage({
                         <td data-label="Reçu le">{fr(x.receivedOn)}</td>
                         <td data-label="État">
                           {x.closedReason ? (
-                            <Badge>Clos ({x.closedReason})</Badge>
+                            <Badge>Clos : {closeReasonLabel(x.closedReason)}</Badge>
                           ) : (
                             <Badge tone="warning">Ouvert</Badge>
                           )}
