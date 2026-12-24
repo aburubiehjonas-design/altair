@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1227)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
+**24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
