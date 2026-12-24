@@ -3,13 +3,12 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { todayParis } from "@/lib/web/scope";
+import { dayAdd, proposedDelivery } from "@/lib/purchasing/order-day";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { NewOrderForm } from "../order-forms";
 
 export const metadata: Metadata = { title: "Nouveau bon de commande" };
-const addDays = (d: string, n: number) =>
-  new Date(Date.parse(d + "T12:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function NewOrderPage({
   searchParams,
@@ -26,7 +25,7 @@ export default async function NewOrderPage({
       : suppliers.length === 1
         ? suppliers[0]!.id
         : "";
-  const lead = suppliers.find((x) => x.id === wanted)?.leadTimeDays ?? 1;
+  const now = new Date();
   return (
     <>
       <PageHeader
@@ -53,11 +52,17 @@ export default async function NewOrderPage({
         ) : (
           <NewOrderForm
             establishments={scope.establishments}
-            suppliers={suppliers.map((x) => ({ id: x.id, name: x.name, cutoff: x.orderCutoff, lead: x.leadTimeDays }))}
+            suppliers={suppliers.map((x) => ({
+              id: x.id,
+              name: x.name,
+              cutoff: x.orderCutoff,
+              lead: x.leadTimeDays,
+              delivery: proposedDelivery(x, now),
+            }))}
             defaults={{
               establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
               supplierId: wanted,
-              expectedDate: addDays(todayParis(), Math.max(lead, 1)),
+              expectedDate: dayAdd(todayParis(now), 1),
               today: todayParis(),
             }}
           />

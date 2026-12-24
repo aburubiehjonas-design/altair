@@ -6,6 +6,9 @@ import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { useDraft } from "@/lib/react/use-draft";
+import { parseOrderDraft, type OrderDraft } from "@/lib/purchasing/form-drafts";
 import { AlertTriangle, Check, Printer } from "lucide-react";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import {
@@ -32,7 +35,6 @@ import {
   type ReceptionDraft,
   type ReceptionExtra as Extra,
 } from "@/lib/purchasing/reception-draft";
-import { addDays } from "@/lib/reservations/rules";
 import { ReceptionMoment } from "./reception-moment";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
@@ -54,16 +56,17 @@ export function NewOrderForm({
   defaults,
 }: {
   establishments: { id: string; name: string }[];
-  suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
+  /** `delivery` : première livraison possible selon ses jours, son délai et son heure limite. */
+  suppliers: { id: string; name: string; cutoff: string | null; lead: number | null; delivery: string }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
   const [s, a, p] = useActionState(sansCoupure(createOrderAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
-  // Date proposée d'après le délai du fournisseur choisi, tant que la personne n'a pas tapé la sienne.
+  // Date proposée d'après les jours de livraison et le délai du fournisseur choisi, tant que la personne n'a pas tapé la sienne.
   const [typedDate, setTypedDate] = useState<string | null>(null);
-  const date = typedDate ?? (cur ? addDays(defaults.today, Math.max(cur.lead ?? 1, 1)) : defaults.expectedDate);
+  const date = typedDate ?? cur?.delivery ?? defaults.expectedDate;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -211,7 +214,10 @@ export function OrderEditor({
   supplier,
   group,
   today,
+  draftKey = null,
 }: {
+  /** Saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement du bon. */
+  draftKey?: string | null;
   /** Jour de Paris : pas de date de livraison passée (AC-05). */
   today?: string;
   orderId: string;
@@ -228,7 +234,18 @@ export function OrderEditor({
     email?: string | null;
   };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveOrderAction), idle);
+  const send = useMemo(
+    () => async (prev: OrderState, f: FormData) => {
+      try {
+        return await saveOrderAction(prev, f);
+      } catch (e) {
+        if (draftKey && isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    },
+    [draftKey],
+  );
+  const [s, a, p] = useActionState(sansCoupure(send), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({ expectedDate: initial.expectedDate, comment: initial.comment });
   const startRows = useMemo(() => {
@@ -323,8 +340,55 @@ export function OrderEditor({
   };
   const suggestions = rows.filter((r) => r.suggested).length;
 
+  // Bon quitté sans enregistrer (appel, appli fermée) : seules les lignes changées sont gardées sur l'appareil.
+  const base = JSON.stringify(initial);
+  /** Dernière saisie enregistrée : au départ celle du bon, puis celle du dernier « Enregistrer » réussi. */
+  const [saved, setSaved] = useState({ head, values });
+  const [sent, setSent] = useState(saved);
+  if (useChanged(s) && s.status === "success") setSaved(sent);
+  const changed = Object.entries(values).filter(([id, v]) => {
+    const was = saved.values[id];
+    return v.amount !== (was?.amount ?? "") || (was ? v.price !== was.price : false);
+  });
+  const draft = useDraft(
+    draftKey,
+    JSON.stringify({ base, head, values: Object.fromEntries(changed) } satisfies OrderDraft),
+    changed.length > 0 || head.expectedDate !== saved.head.expectedDate || head.comment !== saved.head.comment,
+  );
+  const found = parseOrderDraft(
+    draft.found,
+    base,
+    (id) => rows.some((r) => r.itemId === id) || others.some((o) => o[0] === id),
+  );
+  const resume = () => {
+    if (!found) return;
+    const missing = Object.keys(found.values).filter((id) => !rows.some((r) => r.itemId === id));
+    setRows((rs) => [...others.filter((o) => missing.includes(o[0])).map((o) => otherRow(o, supplier.name)), ...rs]);
+    setHead(found.head);
+    setValues((v) => ({ ...v, ...found.values }));
+  };
+
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-5">
+    <form
+      action={a}
+      onSubmit={(e) => {
+        setSent({ head, values });
+        aSubmit(e);
+      }}
+      className="space-y-5"
+    >
+      {found && (
+        <Alert tone="warning" title="Des changements non enregistrés ont été retrouvés sur cet appareil">
+          <div className="mt-2 flex flex-wrap gap-2" data-order-draft>
+            <Button type="button" size="sm" onClick={resume}>
+              Reprendre
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={draft.drop}>
+              Effacer
+            </Button>
+          </div>
+        </Alert>
+      )}
       <input type="hidden" name="id" value={orderId} />
       <input type="hidden" name="payload" value={payload} />
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
@@ -722,6 +786,20 @@ export function ReceptionForm({
     writeStored(draftKey, JSON.stringify({ vals, temps, extra, done: [...doneIds] } satisfies ReceptionDraft));
   };
   const openLine = lines.find((l) => l.id === openId) ?? null;
+  /** Saisie d'avant l'ouverture de la fenêtre : « Annuler » la remet (avant, une quantité tapée puis annulée restait un écart). */
+  const [before, setBefore] = useState<{ v: { q: string; p: string }; t?: string; x?: Extra } | null>(null);
+  const openWindow = (id: string) => {
+    setBefore({ v: vals[id]!, t: temps[id], x: extra[id] });
+    setOpenId(id);
+  };
+  const cancelWindow = () => {
+    if (openId && before) {
+      setVals((y) => ({ ...y, [openId]: before.v }));
+      setTemps((y) => ({ ...y, [openId]: before.t ?? "" }));
+      setExtra((y) => ({ ...y, [openId]: before.x ?? {} }));
+    }
+    setOpenId(null);
+  };
   const cold = haccp ? lines.filter((l) => l.temp && !l.temp.doubt) : [];
   const unsure = haccp ? lines.filter((l) => l.temp?.doubt) : [];
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
@@ -805,7 +883,7 @@ export function ReceptionForm({
               )}
               <button
                 type="button"
-                onClick={() => setOpenId(l.id)}
+                onClick={() => openWindow(l.id)}
                 data-reception-line={l.name}
                 data-state={bad ? "ecart" : done.has(l.id) ? "conforme" : "a_valider"}
                 className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left touch-manipulation ${bad ? "border-danger/50 bg-danger/5" : done.has(l.id) ? "border-success/40 bg-success/5" : "border-border bg-surface hover:border-accent"}`}
@@ -881,7 +959,7 @@ export function ReceptionForm({
               aria-label={l.name}
               data-reception-modal
               onClick={(e) => {
-                if (e.target === e.currentTarget) setOpenId(null);
+                if (e.target === e.currentTarget) cancelWindow();
               }}
             >
               <DialogKeyboard />
@@ -911,7 +989,7 @@ export function ReceptionForm({
                         type="button"
                         onClick={() => step(-1)}
                         aria-label="Moins"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent touch-manipulation"
                       >
                         −
                       </button>
@@ -926,7 +1004,7 @@ export function ReceptionForm({
                         type="button"
                         onClick={() => step(1)}
                         aria-label="Plus"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent touch-manipulation"
                       >
                         +
                       </button>
@@ -1043,7 +1121,7 @@ export function ReceptionForm({
                   </div>
                 </details>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setOpenId(null)} data-dialog-close>
+                  <Button type="button" variant="secondary" onClick={cancelWindow} data-dialog-close>
                     Annuler
                   </Button>
                   <Button
