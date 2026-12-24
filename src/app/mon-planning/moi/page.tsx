@@ -283,11 +283,23 @@ export default async function MyProfilePage() {
                 </div>
                 <div>
                   <Label htmlFor="me-ec">Contact d&apos;urgence</Label>
-                  <Input id="me-ec" name="emergencyContact" defaultValue={e.emergencyContact ?? ""} />
+                  {/* Sans remplissage automatique : le téléphone proposait le nom et le numéro du salarié lui-même. */}
+                  <Input
+                    id="me-ec"
+                    name="emergencyContact"
+                    autoComplete="off"
+                    defaultValue={e.emergencyContact ?? ""}
+                  />
                 </div>
                 <div>
                   <Label htmlFor="me-ep">Son téléphone</Label>
-                  <Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={formatPhone(e.emergencyPhone)} />
+                  <Input
+                    id="me-ep"
+                    name="emergencyPhone"
+                    type="tel"
+                    autoComplete="off"
+                    defaultValue={formatPhone(e.emergencyPhone)}
+                  />
                 </div>
               </div>
             </ActionForm>

@@ -51,7 +51,10 @@ export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
                   id={`cf-${k}`}
                   name={k}
                   type={k === "birthDate" ? "date" : k === "emergencyPhone" ? "tel" : "text"}
-                  inputMode={k === "socialSecurity" ? "numeric" : k === "postalCode" ? "numeric" : undefined}
+                  // Numéro de sécurité sociale au clavier complet : né en Corse, il contient « 2A » ou « 2B ».
+                  inputMode={k === "postalCode" ? "numeric" : undefined}
+                  autoCapitalize={k === "iban" || k === "socialSecurity" ? "characters" : undefined}
+                  spellCheck={k === "iban" || k === "socialSecurity" ? false : undefined}
                   autoComplete={
                     k === "postalCode"
                       ? "postal-code"
