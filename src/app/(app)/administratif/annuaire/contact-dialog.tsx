@@ -2,7 +2,7 @@
 import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useEffect, useId, useRef, useState, useTransition, type RefObject } from "react";
 import { Search, X } from "lucide-react";
-import { CONTACT_TRADES, TRADE_GROUPS, tradeOf } from "@/lib/administratif/directory";
+import { CONTACT_TRADES, TRADE_GROUPS, siretStillFits, tradeOf } from "@/lib/administratif/directory";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { OpenedSince } from "@/components/ui/opened-since";
@@ -57,6 +57,9 @@ export function ContactDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const phone = useRef<HTMLInputElement>(null);
   const [v, setV] = useState(draft);
+  /** Nom auquel le SIRET appartient. */
+  const [found, setFound] = useState(draft.name);
+  const siret = v.siret && siretStillFits(v.name, found) ? v.siret : "";
   const [rows, setRows] = useState<Company[]>([]);
   const [info, setInfo] = useState<string | null>(null);
   const [searching, startSearch] = useTransition();
@@ -102,6 +105,7 @@ export function ContactDialog({
       trade,
       urgent: v.trade ? v.urgent : trade ? tradeOf(trade).urgent : v.urgent,
     });
+    setFound(c.name);
     setRows([]);
     setInfo("Fiche remplie avec l'annuaire public des entreprises. Il reste le téléphone.");
     phone.current?.focus();
@@ -139,7 +143,7 @@ export function ContactDialog({
         <form onSubmit={submit} className="space-y-4">
           <input type="hidden" name="establishmentId" value={establishmentId} />
           <input type="hidden" name="id" value={v.id ?? ""} />
-          <input type="hidden" name="siret" value={v.siret} />
+          <input type="hidden" name="siret" value={siret} />
           {v.id && <OpenedSince loadedAt={loadedAt} />}
           <div>
             <Label htmlFor={id("name")} required>
@@ -154,7 +158,7 @@ export function ContactDialog({
                 autoComplete="off"
                 onChange={(e) => set({ name: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key !== "Enter" || v.siret) return;
+                  if (e.key !== "Enter" || siret) return;
                   e.preventDefault();
                   find();
                 }}
@@ -244,8 +248,9 @@ export function ContactDialog({
           </label>
           <details open={!!v.addressLine}>
             <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
-              Adresse
+              Adresse{siret && " et SIRET"}
             </summary>
+            {siret && <p className="text-sm text-muted">SIRET {siret}</p>}
             <div className="mt-2 grid gap-4 sm:grid-cols-[1fr_7rem_10rem]">
               {text("addressLine", "Rue")}
               {text("postalCode", "Code postal", { inputMode: "numeric" })}

@@ -24,7 +24,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { saveRotationAction } from "./actions";
 import { Pager } from "@/components/ui/pager";
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rotation du stock" };
@@ -218,7 +218,10 @@ export default async function RotationPage({
                         </span>
                       )}
                     </td>
-                    <td data-label="Conso. théorique / jour" className="num text-right">
+                    <td
+                      data-label="Conso. théorique / jour"
+                      className={`num text-right ${vide(x.state === "non_couvert")}`}
+                    >
                       {x.state === "non_couvert" ? (
                         <span className="text-xs text-muted">non couvert</span>
                       ) : x.daily === null ? (
@@ -227,7 +230,10 @@ export default async function RotationPage({
                         unitCount(x.daily, x.row.item.unit)
                       )}
                     </td>
-                    <td data-label="Jours de couverture" className="num text-right font-medium">
+                    <td
+                      data-label="Jours de couverture"
+                      className={`num text-right font-medium ${vide(x.state === "non_couvert")}`}
+                    >
                       {x.state === "dormant" ? (
                         <span className="text-xs font-normal text-muted">aucune consommation théorique</span>
                       ) : x.state === "non_couvert" ? (
@@ -238,10 +244,10 @@ export default async function RotationPage({
                         `${x.days.toString().replace(".", ",")} j`
                       )}
                     </td>
-                    <td data-label="Seuil" className="num text-right text-muted">
+                    <td data-label="Seuil" className={`num text-right text-muted ${vide(x.threshold === null)}`}>
                       {x.threshold === null ? "—" : `${x.threshold} j`}
                     </td>
-                    <td data-label="Valeur HT" className="num text-right">
+                    <td data-label="Valeur HT" className={`num text-right ${vide(!x.row.value)}`}>
                       {x.row.value ? formatEUR(x.row.value) : "—"}
                     </td>
                     <td data-label="État">{STATE[x.state]}</td>
