@@ -1878,6 +1878,8 @@ export interface ReceptionControlLine {
   unit: string;
   ordered: D;
   received: D;
+  /** Arrivé ensuite avec un reliquat et couvert par la facture de cette commande (0 sinon). */
+  receivedLater: D;
   orderedUnitPrice: D;
   receivedUnitPrice: D | null;
   /** Σ des lignes des factures non annulées liées à la commande (même produit), en unité de stock ; null = Donnée manquante. */
@@ -1888,6 +1890,41 @@ export interface ReceptionControlLine {
 }
 
 type Order = typeof schema.purchaseOrders.$inferSelect;
+
+/**
+ * Reliquats d'une commande (audit 360° Achats, tour 13) : un reliquat non annulé porte le manquant, qui ne se réclame donc pas
+ * sur la commande d'origine ; ce qui est arrivé ensuite, sans facture à part, est couvert par la facture d'origine.
+ */
+async function backorderCover(ctx: AccessContext, orderId: string, dbx: DB) {
+  const O = schema.purchaseOrders,
+    L = schema.purchaseOrderLines;
+  const arrived = new Map<string, D>();
+  const seen: string[] = [];
+  for (let from = [orderId]; from.length;) {
+    const next = await dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.backorderOfId, from), ne(O.status, "cancelled")));
+    from = next.map((x) => x.id).filter((id) => !seen.includes(id));
+    seen.push(...from);
+  }
+  if (seen.length) {
+    const rows = await dbx
+      .select({ itemId: L.itemId, quantity: L.receivedQuantity })
+      .from(L)
+      .innerJoin(O, eq(O.id, L.orderId))
+      .where(
+        and(
+          eq(O.organizationId, ctx.organizationId),
+          inArray(O.id, seen),
+          eq(O.status, "received"),
+          sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL AND pi.kind = 'invoice')`,
+        ),
+      );
+    for (const x of rows) arrived.set(x.itemId, (arrived.get(x.itemId) ?? new D(0)).plus(x.quantity ?? "0"));
+  }
+  return { exists: seen.length > 0, arrived };
+}
 
 /** Contrôle commandé / reçu / facturé d'une commande reçue. Ne vérifie aucun droit : l'appelant a chargé la commande dans son périmètre. */
 export async function receptionControlUnchecked(ctx: AccessContext, o: Order, dbx: DB = defaultDb) {
@@ -1921,6 +1958,7 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
       ),
     );
   const hasInvoice = invLines.length > 0;
+  const later = await backorderCover(ctx, o.id, dbx);
   const out: ReceptionControlLine[] = lines.map(({ line: l, name, unit }) => {
     let invoiced: D | null = null,
       reason: string | null = hasInvoice ? null : "aucune facture liée à la commande",
@@ -1940,6 +1978,10 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
     }
     const ordered = new D(l.quantity),
       received = new D(l.receivedQuantity ?? "0");
+    // Seule la part facturée au-delà de la première livraison compte : une facture des 8 kg livrés d'abord reste juste.
+    const receivedLater = invoiced
+      ? D.min(later.arrived.get(l.itemId) ?? 0, D.max(0, invoiced.minus(received)))
+      : new D(0);
     return {
       lineId: l.id,
       itemId: l.itemId,
@@ -1947,13 +1989,20 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
       unit,
       ordered,
       received,
+      receivedLater,
       orderedUnitPrice: new D(l.unitPriceHt),
       receivedUnitPrice: l.receivedUnitPriceHt ? new D(l.receivedUnitPriceHt) : null,
       invoiced,
       invoicedReason: reason,
       invoicedUnitPrice:
         invoiced && invoiced.gt(0) ? amount.amount.div(invoiced).toDecimalPlaces(6, D.ROUND_HALF_UP) : null,
-      control: receptionLineControl({ ordered, received, invoiced, tolerancePct: control.receptionTolerancePct }),
+      control: receptionLineControl({
+        ordered,
+        received,
+        receivedLater,
+        invoiced,
+        tolerancePct: control.receptionTolerancePct,
+      }),
     };
   });
   const status = out.some((l) => l.control.status === "ecart")
@@ -1964,6 +2013,8 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
   return {
     lines: out,
     hasInvoice,
+    /** Le manquant est attendu ou arrivé avec un reliquat : il ne se réclame pas. */
+    hasBackorder: later.exists,
     tolerancePct: control.receptionTolerancePct,
     toleranceOrigin: control.origin.receptionTolerancePct,
     status: status as "ok" | "ecart" | "donnee_manquante",
@@ -2010,7 +2061,10 @@ export async function receptionGaps(
   const out = [];
   for (const r of orders) {
     const c = await receptionControlUnchecked(ctx, r.order, dbx);
-    const gaps = c.lines.filter((l) => l.control.status === "ecart");
+    // Manquant suivi par un reliquat : rien à réclamer, donc pas d'alerte (sauf quantité facturée en trop).
+    const gaps = c.lines.filter(
+      (l) => l.control.status === "ecart" && (!c.hasBackorder || l.control.invoicedOutside || l.received.gt(l.ordered)),
+    );
     if (gaps.length) out.push({ ...r, tolerancePct: c.tolerancePct, lines: gaps });
   }
   return out;

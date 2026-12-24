@@ -187,7 +187,14 @@ export function OrderDetails({ v }: { v: OrderView }) {
                             {unitCount(l.ordered, l.unit)}
                           </td>
                           <td data-label="Reçu" className="num text-right">
-                            {unitCount(l.received, l.unit)}
+                            <div className="min-w-0 max-md:text-right">
+                              {unitCount(l.received, l.unit)}
+                              {l.receivedLater.gt(0) && (
+                                <span className="block text-xs text-muted">
+                                  puis {unitCount(l.receivedLater, l.unit)} en reliquat
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td
                             data-label="Écart reçu"
@@ -240,8 +247,9 @@ export function OrderDetails({ v }: { v: OrderView }) {
                 </div>
                 {control.status === "ecart" && (
                   <p className="mt-3 text-xs text-muted">
-                    Écart hors tolérance : une demande d&apos;avoir propose les quantités manquantes et la quantité
-                    facturée en trop.
+                    {control.hasBackorder
+                      ? "Écart hors tolérance : le manquant est suivi par le reliquat, seule une quantité facturée en trop se réclame."
+                      : "Écart hors tolérance : une demande d'avoir propose les quantités manquantes et la quantité facturée en trop."}
                   </p>
                 )}
               </section>
