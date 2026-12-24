@@ -13,7 +13,15 @@ export const DELAI_REFUS_MS = 60_000;
 /** Envoi coupé par le réseau : l'écran d'erreur s'efface et demande à `KeepInput` de remettre la saisie. */
 export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
-export type Champ = { name: string; type: string; value: string; checked?: boolean };
+/** La page va se recharger : `KeepInput` garde d'abord la saisie commencée, et la remet ensuite. */
+export const SAISIE_A_GARDER = "altair:saisie-a-garder";
+
+export function rechargerEnGardant(): void {
+  window.dispatchEvent(new Event(SAISIE_A_GARDER));
+  window.location.reload();
+}
+
+export type Champ = { name: string; type: string; value: string; checked?: boolean; perime?: boolean };
 export type Saisie = {
   path: string;
   owner: string;
@@ -22,6 +30,8 @@ export type Saisie = {
   bouton: string;
   champs: Champ[];
   appuis?: string[];
+  /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
+  tapeLe?: number;
 };
 
 type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis">;
@@ -143,7 +153,7 @@ export function remplir(form: HTMLFormElement, champs: Champ[]): void {
   const k = cles(presents.map(cleDe));
   presents.forEach((e, i) => {
     const c = voulus.get(k[i]!);
-    if (!c) return;
+    if (!c || c.perime) return;
     if (c.checked !== undefined) {
       // Bouton radio : seul celui qui était choisi est touché.
       if (e.type === "radio" && e.value !== c.value) return;
@@ -158,6 +168,13 @@ export function remplir(form: HTMLFormElement, champs: Champ[]): void {
     e.dispatchEvent(new Event("input", { bubbles: true }));
     e.dispatchEvent(new Event("change", { bubbles: true }));
   });
+}
+
+const jourParis = (ms: number) => new Date(ms).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+/** Saisie commencée un autre jour : ses dates étaient celles de la veille, la page rechargée propose les bonnes. */
+export function sansDatesDeLaVeille(s: Saisie, now: number): Saisie {
+  if (jourParis(s.tapeLe ?? s.at) === jourParis(now)) return s;
+  return { ...s, champs: s.champs.map((c) => (/^date/.test(c.type) ? { ...c, perime: true } : c)) };
 }
 
 /** Saisie encore valable ? (forme lisible, moins de 30 minutes) */
