@@ -90,7 +90,7 @@ export function NotificationBell({ initial, href = "/notifications" }: { initial
           {n > 0 && (
             <span
               aria-hidden
-              className="absolute -top-2 left-1/2 grid h-4 min-w-4 place-items-center rounded-full bg-aube px-0.5 text-xs font-bold leading-none text-white"
+              className="absolute -top-2 left-1/2 grid h-4 min-w-4 place-items-center whitespace-nowrap rounded-full bg-aube px-0.5 text-xs font-bold leading-none text-white"
             >
               {n > 99 ? "99+" : n}
             </span>

@@ -11,6 +11,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { ShowToday } from "./show-today";
 
 const VIEWS = [
   { key: "shifts", label: "Mes shifts" },
@@ -180,6 +181,7 @@ export async function TeamPlanningScreen({
           )}
           {view === "semaine" && (
             <Card className="overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Planning de la semaine">
+              <ShowToday week={monday} />
               <table className="w-full min-w-[720px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-surface-2/70">
@@ -189,6 +191,7 @@ export async function TeamPlanningScreen({
                     {w.days.map((d, i) => (
                       <th
                         key={d}
+                        data-today={d === today || undefined}
                         className={cn("px-2 py-2.5 text-left font-semibold text-muted", d === today && "text-accent")}
                       >
                         {DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}
@@ -208,7 +211,7 @@ export async function TeamPlanningScreen({
                           {p.shifts
                             .filter((x) => x.date === d)
                             .map((x) => (
-                              <div key={x.id}>
+                              <div key={x.id} className="whitespace-nowrap">
                                 {x.startTime}–{x.endTime}
                               </div>
                             ))}

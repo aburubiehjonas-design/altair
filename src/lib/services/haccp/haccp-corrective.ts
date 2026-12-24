@@ -12,7 +12,7 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } f
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
@@ -491,6 +491,37 @@ export async function openCorrectiveCount(ctx: AccessContext, establishmentId: s
       and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId), isNull(CA.closedAt)),
     );
   return { open: Number(r!.n), oldest: r!.oldest ? new Date(r!.oldest) : null };
+}
+
+export type OpenGap = {
+  establishmentId: string;
+  source: string;
+  title: string;
+  detectedAt: Date;
+  /** Un salarié a dit ce qu'il a fait : un responsable doit valider. */
+  proposed: boolean;
+};
+
+/** Écarts et rappels de produits encore ouverts de plusieurs restaurants, en une lecture (accueil « À faire »). */
+export async function openGaps(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<OpenGap[]> {
+  assertPermission(ctx, "haccp.view");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return [];
+  return dbx
+    .select({
+      establishmentId: CA.establishmentId,
+      source: CA.source,
+      title: CA.title,
+      detectedAt: CA.detectedAt,
+      proposed: sql<boolean>`${CA.proposedAt} is not null`,
+    })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), inArray(CA.establishmentId, allowed), isNull(CA.closedAt)))
+    .orderBy(desc(CA.detectedAt), desc(CA.id));
 }
 
 /* ──────────────── Détection automatique (planificateur) ──────────────── */
