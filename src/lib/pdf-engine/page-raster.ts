@@ -69,14 +69,15 @@ export async function renderPages(
   pdf: string,
   runs: [number, number][],
   dpi: number,
+  gray = false,
 ): Promise<Map<number, Raster>> {
   const found = new Map<number, Raster>();
   for (const [from, to] of runs) {
     const name = `suite-${randomBytes(6).toString("hex")}`;
-    const args = ["-q", "-r", String(dpi), "-f", String(from), "-l", String(to), pdf, join(dir, name)];
-    await runEngine("pdftoppm", args, { cwd: dir });
+    const args = ["-q", "-r", String(dpi), ...(gray ? ["-gray"] : []), "-f", String(from), "-l", String(to)];
+    await runEngine("pdftoppm", [...args, pdf, join(dir, name)], { cwd: dir });
     for (const f of await readdir(dir)) {
-      const n = f.startsWith(`${name}-`) ? Number(/-(\d+)\.ppm$/.exec(f)?.[1]) : 0;
+      const n = f.startsWith(`${name}-`) ? Number(/-(\d+)\.p[gp]m$/.exec(f)?.[1]) : 0;
       if (!n) continue;
       const image = readPnm(await readFile(join(dir, f)));
       if (image) found.set(n, image);
