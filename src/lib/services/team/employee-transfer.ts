@@ -15,15 +15,8 @@ import { and, desc, eq, gte, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import {
-  assertPermission,
-  effectivePermissions,
-  hasPermission,
-  type AccessContext,
-  type Role,
-} from "@/lib/auth/permissions";
-import { isEmployeeRole } from "@/lib/team/access-parts";
-import { moveDeductions } from "@/lib/services/team/payroll-deductions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { moveEmployee, type MovedAccess } from "@/lib/services/team/employee-move";
 import { addDays } from "@/lib/finance";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -51,8 +44,7 @@ export type TransferResult =
       mode: "meme_compte";
       employeeId: string;
       futureShifts: number;
-      /** Accès du salarié à ALTAIR : `suivi` = il passe au nouvel établissement, `a_verifier` = laissé tel quel, `aucun` = rien à changer. */
-      access: "suivi" | "a_verifier" | "aucun";
+      access: MovedAccess;
     }
   | { mode: "autre_compte"; employeeId: string; organizationId: string; sensitiveCopied: boolean };
 
@@ -123,36 +115,6 @@ async function transferTargetsUnscoped(
   );
 }
 
-/**
- * L'accès d'un salarié est limité à son établissement : sans ce suivi, « Mon espace » lui était refusé après la mutation
- * (C02-033). Seuls les accès d'équipe (employé, cuisine, RH) suivent, et seulement si la personne qui transfère a
- * elle-même ces droits. L'accès d'un responsable ne change jamais tout seul : il est signalé.
- */
-async function moveAccess(
-  tx: Pick<DB, "select" | "insert" | "delete">,
-  ctx: AccessContext,
-  userId: string | null,
-  from: string,
-  to: string,
-): Promise<"suivi" | "a_verifier" | "aucun"> {
-  if (!userId) return "aucun";
-  const M = schema.memberships,
-    L = schema.membershipEstablishments;
-  const [m] = await tx
-    .select()
-    .from(M)
-    .where(and(eq(M.userId, userId), eq(M.organizationId, ctx.organizationId)));
-  if (!m || m.allEstablishments) return "aucun";
-  const links = (await tx.select({ id: L.establishmentId }).from(L).where(eq(L.membershipId, m.id))).map((l) => l.id);
-  if (links.includes(to) && !links.includes(from)) return "aucun";
-  const rights = effectivePermissions(m.role as Role, m.permissionsAdded, m.permissionsRemoved);
-  if (!isEmployeeRole(m.role) || [...rights].some((p) => !hasPermission(ctx, p)))
-    return links.includes(to) ? "aucun" : "a_verifier";
-  await tx.delete(L).where(and(eq(L.membershipId, m.id), eq(L.establishmentId, from)));
-  await tx.insert(L).values({ membershipId: m.id, establishmentId: to }).onConflictDoNothing();
-  return "suivi";
-}
-
 async function transferEmployeeUnscoped(
   ctx: AccessContext,
   employeeId: string,
@@ -192,41 +154,11 @@ async function transferEmployeeUnscoped(
         ),
       )) as [{ n: number }];
     const access = await dbx.transaction(async (tx) => {
-      const followed = await moveAccess(tx, ctx, e.userId, e.establishmentId, target.id);
-      const deductions = await moveDeductions(tx, {
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        from: e.establishmentId,
-        to: target.id,
-        month: date.slice(0, 7),
-      });
-      const B = schema.payrollBonuses;
-      const bonuses = await tx
-        .update(B)
-        .set({ establishmentId: target.id })
-        .where(
-          and(
-            eq(B.organizationId, ctx.organizationId),
-            eq(B.employeeId, e.id),
-            eq(B.establishmentId, e.establishmentId),
-            gte(B.date, date),
-          ),
-        )
-        .returning({ id: B.id });
+      const followed = await moveEmployee(tx, ctx, e, target.id, date);
       await tx
         .update(schema.employees)
         .set({ establishmentId: target.id, updatedAt: new Date() })
         .where(eq(schema.employees.id, e.id));
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "employee.transfer",
-        entityType: "employee",
-        entityId: e.id,
-        establishmentId: target.id,
-        before: { establishmentId: e.establishmentId },
-        after: { establishmentId: target.id, date, access: followed, deductions, bonuses: bonuses.length },
-      });
       return followed;
     });
     return { mode: "meme_compte", employeeId: e.id, futureShifts: n, access };

@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee } from "@/lib/services/team/team";
+import { createEmployee, personnelRegister, updateEmployee } from "@/lib/services/team/team";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { createSession, getSession } from "@/lib/services/core/auth";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
@@ -294,6 +296,30 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
       (await monthVariables(X.ctx, x2, month)).filter((v) => v.employeeId === emp.id).map((v) => v.values.saisie);
     expect((await names("2026-11")).filter(Boolean)).toHaveLength(1);
     expect((await names("2026-12")).filter(Boolean)).toHaveLength(0);
+  });
+
+  it("changer l'établissement sur la fiche vaut mutation : accès, registre du personnel ; annulé le jour même, une seule ligne", async () => {
+    const values = { team: "Salle", firstName: "Omar", birthName: "Fiche", email: "omar@exemple.test" };
+    const emp = await createEmployee(X.ctx, {
+      ...values,
+      establishmentId: x1,
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    await grantEmployeeAccess(X.ctx, emp.id);
+    const register = async (est: string) =>
+      (await personnelRegister(X.ctx, [est]))
+        .filter((r) => r.e.id === emp.id)
+        .map((r) => [r.entryDate, r.lastEndDate, r.transfer]);
+    expect((await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x1 })).movedAccess).toBeNull();
+    const today = todayParis();
+    expect((await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x2 })).movedAccess).toBe("suivi");
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, emp.id));
+    expect((await loadAccessContext(e!.userId!, X.org.id))?.establishmentIds).toEqual([x2]);
+    expect(await register(x1)).toEqual([["2026-01-05", addDays(today, -1), "depart"]]);
+    expect(await register(x2)).toEqual([[today, null, "arrivee"]]);
+    await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x1 });
+    expect(await register(x1)).toEqual([["2026-01-05", null, null]]);
+    expect(await register(x2)).toEqual([]);
   });
 
   it("supprimer le groupe retire les accès qui en venaient, sans toucher aux comptes clients", async () => {

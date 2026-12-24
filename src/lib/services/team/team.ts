@@ -53,11 +53,13 @@ import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee-exit";
+import { moveEmployee } from "@/lib/services/team/employee-move";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { D, addDays, computePayrollEstimate } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { todayParis } from "@/lib/web/scope";
 
 export class TeamError extends DomainError {}
 const NEXT_DUE_REFUSED = "Votre rôle ne permet pas de saisir la date de prochaine visite médicale.";
@@ -509,6 +511,12 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
   const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
   return dbx.transaction(async (tx) => {
+    // Changer l'établissement ici vaut mutation à la date du jour (C02-033) : sans cela, le registre du personnel oubliait
+    // l'ancien établissement et « Mon espace » était refusé au salarié.
+    const access =
+      data.establishmentId === before.establishmentId
+        ? null
+        : await moveEmployee(tx, ctx, before, data.establishmentId, todayParis());
     const [row] = await tx
       .update(schema.employees)
       .set({
@@ -535,7 +543,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
       before: redact(before),
       after: redact(row!),
     });
-    return row!;
+    return { ...row!, movedAccess: access };
   });
 }
 
@@ -1532,7 +1540,14 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
       from = m.date;
     }
     out.push({ est, from, to: null });
-    return out;
+    // Changement annulé le jour même : la période vide disparaît et l'établissement d'origine n'a qu'une seule ligne.
+    const merged: typeof out = [];
+    for (const g of out.filter((g) => g.to === null || g.to >= g.from)) {
+      const prev = merged.at(-1);
+      if (prev?.est === g.est) prev.to = g.to;
+      else merged.push(g);
+    }
+    return merged;
   };
   const sees = seesHrSensitive(ctx),
     civil = seesCivilStatus(ctx);

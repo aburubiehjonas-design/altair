@@ -112,6 +112,11 @@ export function EmployeeForm({
               </option>
             ))}
           </Select>
+          {employee && establishments.length > 1 && (
+            <p className="mt-1 text-xs text-muted">
+              En changer vaut mutation à la date du jour (registre du personnel, accès, acomptes et saisies).
+            </p>
+          )}
         </div>
         <div>
           <Label htmlFor="e-team" required>
