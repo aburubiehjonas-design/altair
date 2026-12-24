@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1040)** : Pannes et entretien (audit 360°, chantier 06, tour 5) : l'accueil et la cloche rappellent les pannes bloquantes, les devis à valider et les entretiens en retard.
+
 **24/12/2026 (v0.1008)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.994)** : cybersécurité, tour 3 : le reste des réglages communs est réservé aux personnes qui gèrent tous les restaurants, et le motif d'annulation d'un accident est chiffré.
