@@ -151,6 +151,25 @@ const AMBIGUOUS_DRINK_WORDS = new Set(["bar", "cafe", "cafes", "jus", "chaud", "
 const FRUIT_WORDS = new Set(["fruit", "fruits", "orange", "oranges", "pomme", "pommes", "presse", "presses", "frais"]);
 const STOP_WORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "et", "a", "au", "aux"]);
 
+/**
+ * Coût nourriture ou boissons en % de son propre CA quand la caisse distingue les deux (C-03), sinon en % du CA total.
+ * Une seule règle pour Mon argent, Budget, les objectifs calculés et l'alerte de coût nourriture (C19-094).
+ */
+export function costOnSide(r: OperatingResult, split: RevenueSplit | null, side: "food" | "beverage"): Figure {
+  const f = side === "food" ? r.foodCostRatio : r.beverageCostRatio;
+  const base = side === "food" ? "CA nourriture" : "CA boissons";
+  const sideHt = side === "food" ? split?.foodHt : split?.drinksHt;
+  const amount = r.chargesByCategory.find((c) => c.category === side)?.amountHt;
+  if (!sideHt || amount === undefined || f.value === null) return f;
+  const den = Money.of(sideHt);
+  if (den.isZero()) return f;
+  return {
+    ...f,
+    value: Money.of(amount).amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+    formula: `${f.label} HT ÷ ${base} HT × 100`,
+  };
+}
+
 /** Les huit cartes de « Mon argent » pour une période. */
 export function moneyCards(r: OperatingResult, losses: LossTotal, split: RevenueSplit | null = null): MoneyCard[] {
   const base = r.revenueHt;

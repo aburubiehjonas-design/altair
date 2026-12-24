@@ -87,7 +87,7 @@ export default async function GooglePostSettingsPage({
           buttonClass={primary}
         >
           <Card>
-            <CardTitle hint="ALTAIR prépare chaque actualité au moins le nombre d'heures choisi avant son créneau (une passe par jour, vers 6 h). Changer le rythme annule les actualités automatiques non validées qui n'en font plus partie. Une seule actualité par jour ; elle attend votre validation, sauf si la publication automatique est activée plus bas.">
+            <CardTitle hint="ALTAIR prépare chaque actualité vers 6 h du matin, au moins le nombre d'heures choisi avant sa sortie. Il y en a une par jour au plus, et elle attend votre accord, sauf si la publication automatique est activée plus bas. Changer le rythme annule les actualités prévues que vous n'avez pas encore validées et qui n'en font plus partie.">
               Rythme
             </CardTitle>
             <label className={check}>

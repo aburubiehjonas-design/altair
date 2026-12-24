@@ -276,6 +276,54 @@ export async function countAll(kind: ThrottleKind, minutes: number, dbx: DB = de
   return row?.n ?? 0;
 }
 
+/**
+ * Prend une place sous une limite « tant de demandes par connexion », de façon atomique (audit 360°, chantier 13, tour 8) :
+ * compter puis enregistrer plus tard laissait passer toute une rafale envoyée au même instant. `null` : limite atteinte.
+ * Sinon, une fonction qui rend la place, à appeler si la demande est finalement refusée. Sans adresse IP : pas de limite.
+ */
+export async function reserverPlace(
+  ip: string | null,
+  kind: string,
+  minutes: number,
+  max: number,
+  dbx: DB = defaultDb,
+): Promise<(() => Promise<void>) | null> {
+  if (!ip) return async () => undefined;
+  const t = schema.authThrottle;
+  const id = await dbx.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`limite:${kind}:${ip}`}, 0))`);
+    const [n] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(t)
+      .where(and(eq(t.ip, ip), eq(t.kind, kind), gt(t.createdAt, new Date(Date.now() - minutes * 60_000))));
+    if ((n?.n ?? 0) >= max) return null;
+    // Heure de l'écriture, pas celle du début de la transaction : une rafale attend son tour sur le verrou.
+    const [row] = await tx
+      .insert(t)
+      .values({ ip, kind, createdAt: sql`clock_timestamp()` })
+      .returning({ id: t.id });
+    return row!.id;
+  });
+  if (id === null) return null;
+  return async () => void (await dbx.delete(t).where(eq(t.id, id)));
+}
+
+/** `reserverPlace` autour d'un travail : la place est rendue si le travail échoue (demande refusée, saisie impossible). */
+export async function sousLimite<T>(
+  limite: { ip: string | null; kind: string; minutes: number; max: number; refus: () => Error },
+  dbx: DB,
+  travail: (rendre: () => Promise<void>) => Promise<T>,
+): Promise<T> {
+  const rendre = await reserverPlace(limite.ip, limite.kind, limite.minutes, limite.max, dbx);
+  if (!rendre) throw limite.refus();
+  try {
+    return await travail(rendre);
+  } catch (e) {
+    await rendre();
+    throw e;
+  }
+}
+
 export async function recordFailure(ip: string | null, kind: ThrottleKind, dbx: DB = defaultDb): Promise<void> {
   if (!ip) return;
   await dbx.insert(schema.authThrottle).values({ ip, kind });

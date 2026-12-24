@@ -91,7 +91,7 @@ export default async function ServersPage({
       <PageHeader
         eyebrow="ALTAIR Ventes"
         title="Serveurs et productivité"
-        description="Chaque nom de serveur de la caisse est relié à sa fiche salarié, automatiquement quand le prénom ou le nom suffit. Le CA par heure travaillée utilise les heures validées, pointées, sinon le planning publié : aucune saisie en plus. Estimation de gestion, jamais une évaluation individuelle officielle."
+        description="ALTAIR relie chaque nom de la caisse à la fiche du salarié. Les ventes par heure utilisent les heures validées ou pointées, sinon le planning publié. C'est une estimation, jamais une évaluation officielle d'une personne."
         actions={
           <span className="flex flex-wrap items-end gap-2 [&>a]:h-10">
             <Link

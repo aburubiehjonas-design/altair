@@ -169,7 +169,7 @@ export default async function CommissionsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Commissions et redevances"
-        description="Commissions des plateformes (Uber Eats, Deliveroo, TheFork…) et redevances de franchise calculées seules à partir de vos ventes : vous réglez le taux du contrat une fois, ALTAIR ajoute chaque jour la charge au résultat, au bénéfice et au pré-bilan. Dès qu'une facture réelle du même poste arrive (Pennylane, Achats, Charges), elle remplace l'estimation : jamais de double comptage."
+        description="Uber Eats, Deliveroo, TheFork ou une franchise prennent une part de vos ventes. Indiquez le taux de votre contrat une fois : ALTAIR compte cette charge chaque jour. Quand la vraie facture arrive, elle remplace l'estimation. Rien n'est compté deux fois."
         actions={
           <ScopeFilter
             action="/finance/commissions"

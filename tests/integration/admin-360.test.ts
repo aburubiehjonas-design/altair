@@ -22,6 +22,7 @@ import {
 } from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { systemChecks } from "@/lib/services/platform/supervision";
+import { expireStaleMails } from "@/lib/services/core/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° chantier 14 (v0.901). Comptes fictifs, aucun e-mail réel.
@@ -138,6 +139,14 @@ describe("modules et usage d'un client", () => {
     await act("planning.publish");
     await act("auth.login");
     await act("stock.recompute", "systeme");
+    // Réponse d'ALTAIR à une demande : écrite chez le client, ce n'est pas son activité (C14-044).
+    await writeAudit(db, {
+      organizationId: C.org.id,
+      userId: A.userId,
+      action: "feedback.answer",
+      entityType: "feedback",
+      source: "web",
+    });
     const u = await clientUsage(A.userId, R.org.id);
     expect(u).toMatchObject({ people30: 1, actions30: 3, requests: { total: 0, waiting: 0 } });
     expect(u.modules).toEqual([
@@ -160,15 +169,17 @@ describe("journal de l'administration", () => {
     });
     const all = await adminJournal(A.userId);
     expect(all.lines.every((l) => l.label !== "Base de données consultée")).toBe(true);
-    expect(all.lines[0]).toMatchObject({
+    expect(all.lines[0]!.label).toBe("Réponse d'ALTAIR à une demande");
+    expect(all.lines[1]).toMatchObject({
       label: "Modules changés par ALTAIR",
       client: { id: R.org.id, name: "Crêperie Émile", deleted: false },
     });
-    expect(all.lines[0]!.detail).toContain("→ HACCP, RH & Planning");
+    expect(all.lines[1]!.detail).toContain("→ HACCP, RH & Planning");
     expect((await adminJournal(A.userId, { kind: "consultations" })).total).toBe(1);
     expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(3);
     expect((await adminJournal(A.userId, { kind: "clients", q: "emile" })).total).toBe(1);
     expect((await adminJournal(A.userId, { q: "cafe" })).lines.map((l) => l.label)).toEqual([
+      "Réponse d'ALTAIR à une demande",
       "Connexion débloquée par ALTAIR",
     ]);
   });
@@ -180,6 +191,21 @@ describe("journal de l'administration", () => {
     const j = await adminJournal(A.userId, { kind: "groupes" });
     expect(j.lines.map((l) => l.detail)).toEqual(expect.arrayContaining(["Groupe fictif", "Ancien"]));
     expect(j.lines.every((l) => l.client === null)).toBe(true);
+  });
+
+  it("réponse à une demande et adresse des mercuriales d'un groupe y figurent, pas celle d'un restaurant (C14-045)", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Groupe mercuriale");
+    const adresse = (entityType: string, entityId: string, organizationId: string | null) =>
+      writeAudit(db, { organizationId, userId: A.userId, action: "price_list_inbox.create", entityType, entityId });
+    await adresse("establishment_group", g.id, null);
+    await adresse("establishment", R.org.id, R.org.id);
+    const j = await adminJournal(A.userId, { kind: "groupes", q: "" });
+    expect(j.lines.filter((l) => l.label.startsWith("Adresse des mercuriales")).map((l) => l.detail)).toEqual([
+      "Groupe Groupe mercuriale",
+    ]);
+    const clients = await adminJournal(A.userId, { kind: "clients" });
+    expect(clients.lines.find((l) => l.label === "Réponse d'ALTAIR à une demande")?.client?.id).toBe(C.org.id);
+    expect((await adminJournal(A.userId)).lines.map((l) => l.label)).toContain("Réponse d'ALTAIR à une demande");
   });
 
   it("liste les administrateurs ALTAIR", async () => {
@@ -199,6 +225,18 @@ describe("journal de l'administration", () => {
 });
 
 describe("chiffres et supervision", () => {
+  it("une action d'avant la note d'origine compte si une personne l'a faite, pas un automatisme", async () => {
+    const N = await makeTenant("Ancien client");
+    const avant = (await dataRoom(A.userId)).active.orgs30;
+    await db.insert(schema.auditLog).values({ organizationId: N.org.id, action: "stock.recompute", entityType: "x" });
+    expect((await dataRoom(A.userId)).active.orgs30).toBe(avant);
+    await db
+      .insert(schema.auditLog)
+      .values({ organizationId: N.org.id, userId: N.userId, action: "shift.create", entityType: "x" });
+    expect((await dataRoom(A.userId)).active.orgs30).toBe(avant + 1);
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, N.org.id));
+  });
+
   it("une inscription effacée n'est plus un client, mais reste dans le parcours", async () => {
     const P = await makeTenant(PURGED_SIGNUP_NAME);
     await db
@@ -247,5 +285,37 @@ describe("chiffres et supervision", () => {
     expect(conn.items).toEqual([expect.objectContaining({ label: "Café", organizationId: C.org.id })]);
     expect(conn.items![0]!.detail).toContain("Pennylane");
     expect(c.map((x) => x.code)).toEqual(expect.arrayContaining(["disque", "memoire", "charge"]));
+  });
+
+  it("client suspendu, connecteur débranché, e-mail abandonné : ni fausse alerte, ni oubli (C14-046)", async () => {
+    const O = schema.emailOutbox;
+    const IC = schema.integrationConnections;
+    const T = await makeTenant("Traiteur fictif");
+    const old = new Date(Date.now() - 2 * 3_600_000);
+    const mail = { organizationId: T.org.id, kind: "test", toEmail: "x@example.com", subject: "Test", text: "Test" };
+    await db.delete(O);
+    await db.delete(IC);
+    await db.insert(O).values([{ ...mail, createdAt: old }]);
+    await db.insert(IC).values({ organizationId: T.org.id, provider: "pennylane", status: "error" });
+    const read = async () => {
+      const c = await systemChecks(A.userId);
+      return ["emails", "connecteurs"].map((code) => c.find((x) => x.code === code)!.status);
+    };
+    expect(await read()).toEqual(["attention", "attention"]);
+    // Suspendu : ses e-mails attendent exprès, et personne ne peut rebrancher son connecteur.
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, T.org.id));
+    expect(await read()).toEqual(["ok", "ok"]);
+    await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, T.org.id));
+    // Débranché exprès après des échecs : plus une panne.
+    await db.update(IC).set({ status: "disabled", consecutiveFailures: 3 });
+    expect((await read())[1]).toBe("ok");
+    // Resté 7 jours en file puis abandonné par le planificateur : signalé, au lieu de disparaître.
+    await db.update(O).set({ createdAt: new Date(Date.now() - 7 * 86_400_000 - 60_000) });
+    expect(await expireStaleMails()).toBe(1);
+    const mails = (await systemChecks(A.userId)).find((x) => x.code === "emails")!;
+    expect(mails.status).toBe("attention");
+    expect(mails.items).toEqual([expect.objectContaining({ label: "Traiteur fictif" })]);
+    await db.update(O).set({ createdAt: new Date(Date.now() - 9 * 86_400_000) });
+    expect((await read())[0]).toBe("ok");
   });
 });

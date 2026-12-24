@@ -382,10 +382,21 @@ export const TOOLS: ToolDef[] = [
     id: "pdf-vers-word",
     category: "convertir",
     label: "PDF en Word",
-    hint: "Texte modifiable, mise en page approchée",
+    hint: "Textes, tableaux et images modifiables",
     icon: "FileType",
     ...PDF1,
-    options: [],
+    options: [
+      {
+        key: "rendu",
+        label: "Résultat",
+        type: "select",
+        choices: [
+          { value: "modifiable", label: "Facile à modifier (vrais tableaux)" },
+          { value: "identique", label: "Même mise en page (cadres fixes)" },
+        ],
+        default: "modifiable",
+      },
+    ],
     keywords: "word docx modifier éditable convertir",
   },
   {

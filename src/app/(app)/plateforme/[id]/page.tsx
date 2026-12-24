@@ -7,7 +7,7 @@ import { PACK_CODES, PACK_LABEL, normalizePacks } from "@/lib/modules/packs";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { assistanceHistory, getPlatformClient } from "@/lib/services/platform/platform-admin";
 import { formatPhone } from "@/lib/contact";
-import { formatSiret } from "@/lib/platform/assistance";
+import { assistanceDuration, formatSiret } from "@/lib/platform/assistance";
 import { listOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
 import { SuppliersCard } from "./suppliers-card";
 import { CustomerRefsCard } from "./customer-refs-card";
@@ -57,7 +57,9 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const [visits, usage] = await Promise.all([assistanceHistory(s.user.id, id), clientUsage(s.user.id, id)]);
   const packs = normalizePacks(c.modulePacks);
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
-  const owner = c.members.find((m) => m.role === "owner" && !m.platformAdmin) ?? null;
+  // Un propriétaire désactivé ne répond plus : le suivant d'abord (C14-052).
+  const owners = c.members.filter((m) => m.role === "owner" && !m.platformAdmin);
+  const owner = owners.find((m) => !m.disabled) ?? owners[0] ?? null;
   const groups = [...new Map(c.establishments.flatMap((e) => e.groups).map((g) => [g.id, g])).values()];
   // Lier à un groupe depuis la fiche (AD-18) : tous les groupes, sauf pour le compte de démonstration (refusé).
   const allGroups = c.isDemo ? [] : await listEstablishmentGroups(s.user.id);
@@ -425,9 +427,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   <li key={v.startedAt.toISOString()} className="py-2.5 first:pt-0 last:pb-0">
                     <p className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-medium">{dateTimeFr(v.startedAt)}</span>
-                      <span className="text-xs text-muted">
-                        {v.minutes === null ? "Fermée au bout de 2 h (sans « Quitter »)" : `${v.minutes} min`}
-                      </span>
+                      <span className="text-xs text-muted">{assistanceDuration(v)}</span>
                     </p>
                     <p className="text-xs text-muted">
                       {[v.adminName, v.accountName ? `compte de ${v.accountName}` : null].filter(Boolean).join(" · ")}

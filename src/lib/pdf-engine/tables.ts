@@ -6,7 +6,7 @@
  * n'est deviné : un mot n'est jamais perdu, et un nombre n'est écrit comme nombre que si son écriture est sans ambiguïté.
  */
 import { height, toRows, type Cell, type PlacedWord, type Row } from "./rows";
-import { ruledTables, type Rules } from "./ruled";
+import { gridText, ruledTables, type Rules } from "./ruled";
 
 export type { PlacedWord };
 
@@ -32,7 +32,7 @@ function bands(rows: Row[], crossing: number): [number, number][] {
   return out;
 }
 
-const columnOf = (c: Cell, cols: [number, number][]) => {
+export const columnOf = (c: Pick<Cell, "x0" | "x1">, cols: [number, number][]) => {
   const first = cols.findIndex(([a, b]) => Math.min(b, c.x1) - Math.max(a, c.x0) > 0);
   if (first >= 0) return first;
   const mid = (c.x0 + c.x1) / 2;
@@ -49,7 +49,7 @@ const clashes = (rows: Row[], cols: [number, number][]) =>
   rows.reduce((n, r) => n + r.cells.length - new Set(r.cells.map((c) => columnOf(c, cols))).size, 0);
 
 /** Colonnes d'un groupe de lignes, et le nombre de cases qui y tomberaient à deux au même endroit. */
-function columnsOf(g: Row[]): { cols: [number, number][]; clash: number } {
+export function columnsOf(g: Row[]): { cols: [number, number][]; clash: number } {
   const multi = g.filter((r) => r.cells.length > 1);
   let cols: [number, number][] = [[-Infinity, Infinity]];
   if (!multi.length) return { cols, clash: 0 };
@@ -91,8 +91,8 @@ function joinAiry(groups: Row[][]): Row[][] {
   return out;
 }
 
-/** Lignes et colonnes de mots sans trait : groupes séparés par un grand blanc, chacun avec ses colonnes. */
-function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] {
+/** Lignes regroupées : un grand blanc sépare deux groupes, sauf dans un relevé aux lignes espacées. */
+export function rowGroups(words: PlacedWord[]): Row[][] {
   const groups: Row[][] = [];
   for (const r of toRows(words)) {
     const g = groups.at(-1);
@@ -100,7 +100,12 @@ function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] 
     if (g && prev && r.y0 - prev.y1 < 1.6 * height(prev)) g.push(r);
     else groups.push([r]);
   }
-  return joinAiry(groups).map((g) => {
+  return joinAiry(groups);
+}
+
+/** Lignes et colonnes de mots sans trait : chaque groupe avec ses colonnes. */
+function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] {
+  return rowGroups(words).map((g) => {
     const { cols } = columnsOf(g);
     const grid = g.map((r) => {
       const line: string[] = [];
@@ -127,7 +132,7 @@ export function pageGrid(words: PlacedWord[], rules?: Rules): { grid: string[][]
   for (const t of ruled) {
     const above = free.filter((w) => (w.y0 + w.y1) / 2 < t.y0);
     free = free.filter((w) => !above.includes(w));
-    blocks.push(...freeGrids(above), { grid: t.rows, table: true });
+    blocks.push(...freeGrids(above), { grid: gridText(t), table: true });
   }
   blocks.push(...freeGrids(free));
   return {

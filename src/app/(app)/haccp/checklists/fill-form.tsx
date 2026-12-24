@@ -289,7 +289,7 @@ function FillForm({
         className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg"
       />
       {/* AP2-06 (v0.741) : message sur fond plein, le texte des cartes ne passe plus au travers. */}
-      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]">
+      <div className="sticky [@media(max-height:520px)]:static bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]">
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {offlineMsg ? (
             <Alert tone="warning" title={offlineMsg} />
