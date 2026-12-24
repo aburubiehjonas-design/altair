@@ -151,6 +151,6 @@ export function pickQrPlatform(cands: QrCandidate[]): QrCandidate | null {
 export function cleanUrl(raw: string | null | undefined): string | null | undefined {
   const s = (raw ?? "").trim();
   if (!s) return null;
-  if (s.length > 500 || !/^https:\/\/[^\s]+$/i.test(s)) return undefined;
+  if (s.length > 500 || !/^https:\/\/[^\s]+$/i.test(s) || !URL.canParse(s)) return undefined;
   return s;
 }

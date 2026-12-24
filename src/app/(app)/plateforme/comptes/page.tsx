@@ -62,7 +62,7 @@ export default async function PlatformAccountsPage({
             type="search"
             defaultValue={q}
             maxLength={100}
-            placeholder="Nom, e-mail ou restaurant de la personne"
+            placeholder="Nom, e-mail, nom d'utilisateur ou restaurant"
             className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
@@ -97,7 +97,10 @@ export default async function PlatformAccountsPage({
                     {a.disabled && <Badge tone="neutral">Désactivé</Badge>}
                     {a.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
                   </p>
-                  <p className="break-all text-xs text-muted">{a.email}</p>
+                  <p className="break-all text-xs text-muted">
+                    {a.email}
+                    {a.username ? ` · nom d'utilisateur : ${a.username}` : ""}
+                  </p>
                   <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
                     {a.restaurants.map((x) => (
                       <span key={x.id}>

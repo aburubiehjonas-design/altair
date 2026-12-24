@@ -1159,7 +1159,7 @@ export async function NetworkConnection({
                 </div>
                 <div>
                   <Label htmlFor="token" required>
-                    Jeton de la page
+                    Clé d&apos;accès de la page
                   </Label>
                   <Input id="token" name="token" type="password" required autoComplete="off" />
                 </div>

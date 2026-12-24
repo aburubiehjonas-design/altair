@@ -24,6 +24,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
+import { untilMorning } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 
@@ -661,7 +662,14 @@ export async function runPaymentNoticesFor(
             const outboxId = await enqueueMailId(
               tx,
               organizationId,
-              { kind: PAYMENT_NOTICE_KIND, to: g.to, subject: mail.subject, text: mail.text },
+              {
+                kind: PAYMENT_NOTICE_KIND,
+                to: g.to,
+                subject: mail.subject,
+                text: mail.text,
+                // Paiement lu en banque pendant la nuit : le fournisseur ne reçoit pas un e-mail à 3 h.
+                notBefore: untilMorning(PAYMENT_NOTICE_KIND, now),
+              },
               cfg,
             );
             if (!outboxId) continue;

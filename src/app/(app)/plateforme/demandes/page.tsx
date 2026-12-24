@@ -78,8 +78,33 @@ export default async function RequestsPage({
           </Link>
         )}
       </form>
+      {client && (
+        <p className="mb-4 text-sm text-muted" data-demandes-client>
+          {r.client ? (
+            <>
+              Demandes de{" "}
+              <Link href={`/plateforme/${r.client.id}`} className="break-words font-medium text-accent hover:underline">
+                {r.client.name}
+              </Link>{" "}
+              seulement.
+            </>
+          ) : (
+            "Client introuvable."
+          )}{" "}
+          <Link
+            href={`/plateforme/demandes?filtre=${filter}`}
+            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+          >
+            Voir tous les clients
+          </Link>
+        </p>
+      )}
       {!r.items.length ? (
-        <EmptyState title={filter === "a-traiter" && !q && !kind ? "Rien à traiter" : "Aucune demande ici"}>
+        <EmptyState
+          title={
+            filter === "a-traiter" && !q && !kind && (!client || r.client) ? "Rien à traiter" : "Aucune demande ici"
+          }
+        >
           Les restaurants écrivent depuis le logo IA.LTAIR en haut de leur écran.
         </EmptyState>
       ) : (
