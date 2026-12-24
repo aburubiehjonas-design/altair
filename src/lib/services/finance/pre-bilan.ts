@@ -213,6 +213,8 @@ export async function getPreBilan(
           ),
         )
     : [];
+  // Par établissement : deux inventaires du même restaurant ne remplacent pas celui qui manque dans l'autre.
+  const allCounted = new Set(closing.map((c) => c.establishmentId)).size >= establishmentIds.length;
   const monthsWithoutSales = months.rows
     .filter((r) => r.line.revenueHt.value === null || Money.of(r.line.revenueHt.value).isZero())
     .map((r) => r.label);
@@ -231,9 +233,9 @@ export async function getPreBilan(
         : "Tous les postes essentiels ont des charges.",
     },
     {
-      ok: finished ? closing.length >= establishmentIds.length : null,
+      ok: finished ? allCounted : null,
       text:
-        closing.length >= establishmentIds.length && establishmentIds.length
+        allCounted && establishmentIds.length
           ? "Inventaire de fin d'exercice validé."
           : `Inventaire de clôture à faire et à valider autour du ${end.split("-").reverse().join("/")} (stock final du bilan).`,
     },

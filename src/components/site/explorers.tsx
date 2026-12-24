@@ -7,6 +7,7 @@ import { ROLES, type RoleGroup } from "@/lib/site/roles";
 import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
 import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
+import { frShown } from "@/lib/site/typo";
 
 /** Défilement automatique : grand écran, souris, et animations acceptées. */
 const AUTO_OK = "(min-width: 1024px) and (hover: hover) and (prefers-reduced-motion: no-preference)";
@@ -95,7 +96,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
                   <Check className="h-3 w-3" aria-hidden />
                 </span>
                 <span>
-                  <b className="font-semibold">{f.title}.</b> <span className="text-muted">{f.text}</span>
+                  <b className="font-semibold">{f.title}.</b> <span className="text-muted">{frShown(f.text)}</span>
                 </span>
               </li>
             ))}
