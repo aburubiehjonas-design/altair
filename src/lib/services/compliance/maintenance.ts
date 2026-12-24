@@ -4,10 +4,10 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError as MaintenanceError } from "@/lib/haccp/errors";
 import {
   INTERVENTION_KINDS,
@@ -358,30 +358,137 @@ export async function reportIssue(
       entityId: row!.id,
       after: { ...d, photo: !!mime },
     });
-    // Direction et responsables maintenance de l'établissement prévenus aussitôt (cloche, e-mail, téléphone selon leurs choix).
-    const to = [
-      ...new Set([
-        ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", e.establishmentId, ctx.userId)),
-        ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", e.establishmentId, ctx.userId)),
-      ]),
-    ];
-    if (to.length) {
-      const [me] = await tx
-        .select({ name: schema.users.displayName })
-        .from(schema.users)
-        .where(eq(schema.users.id, ctx.userId));
-      const sev = d.severity === "bloquant" ? "Panne bloquante" : d.severity === "genant" ? "Panne" : "Petite panne";
-      await dispatchNotification(tx, ctx.organizationId, to, {
-        category: "maintenance",
-        // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
-        kind: d.severity === "bloquant" || d.severity === "genant" ? "panne_signalee" : "petite_panne",
-        title: `${sev} : ${e.name}`,
-        body: `${d.title}${me ? ` · signalée par ${me.name}` : ""}`,
-        establishmentId: e.establishmentId,
-        href: `/maintenance/pannes/${row!.id}`,
-      });
-    }
+    await tellIssue(tx, ctx, { ...d, id: row!.id }, e, "signalée");
     return row!;
+  });
+}
+
+/** Direction et responsables maintenance de l'établissement prévenus aussitôt (cloche, e-mail, téléphone selon leurs choix). */
+async function tellIssue(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: { id: string; title: string; severity: IssueSeverity },
+  equipment: { name: string; establishmentId: string },
+  how: "signalée" | "corrigée",
+) {
+  const to = [
+    ...new Set([
+      ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", equipment.establishmentId, ctx.userId)),
+      ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", equipment.establishmentId, ctx.userId)),
+    ]),
+  ];
+  if (!to.length) return;
+  const [me] = await tx
+    .select({ name: schema.users.displayName })
+    .from(schema.users)
+    .where(eq(schema.users.id, ctx.userId));
+  const sev =
+    issue.severity === "bloquant" ? "Panne bloquante" : issue.severity === "genant" ? "Panne" : "Petite panne";
+  await dispatchNotification(tx, ctx.organizationId, to, {
+    category: "maintenance",
+    // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
+    kind: issue.severity === "mineur" ? "petite_panne" : "panne_signalee",
+    title: `${sev} : ${equipment.name}`,
+    body: `${issue.title}${me ? ` · ${how} par ${me.name}` : ""}`,
+    establishmentId: equipment.establishmentId,
+    href: `/maintenance/pannes/${issue.id}`,
+  });
+}
+
+/** Corriger un signalement : la gestion tant que la panne n'est pas réparée, son auteur tant que personne ne l'a prise en charge. */
+export const canCorrectIssue = (ctx: AccessContext, issue: { status: string; reportedBy: string }) =>
+  issue.status !== "resolu" &&
+  (hasPermission(ctx, "maintenance.manage") ||
+    (issue.status === "ouvert" && issue.reportedBy === ctx.userId && hasPermission(ctx, "maintenance.report")));
+
+/** Devis, facture ou intervention déjà notés : la panne ne peut plus passer sur un autre équipement. */
+async function issueHasPapers(dbx: DB | Tx, issueId: string) {
+  const [r] = await dbx
+    .select({
+      any: sql<boolean>`exists (select 1 from maintenance_quotes where issue_id = ${issueId}::uuid) or exists (select 1 from maintenance_invoices where issue_id = ${issueId}::uuid) or exists (select 1 from maintenance_interventions where issue_id = ${issueId}::uuid)`,
+    })
+    .from(schema.maintenanceIssues)
+    .where(eq(schema.maintenanceIssues.id, issueId));
+  return !!r?.any;
+}
+
+/** Équipements proposés pour corriger une panne ; vide quand elle a déjà un devis, une facture ou une intervention. */
+export async function equipmentForCorrection(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
+  const issue = await getIssue(ctx, issueId, dbx);
+  if (!canCorrectIssue(ctx, issue) || (await issueHasPapers(dbx, issue.id))) return [];
+  const e = schema.equipment;
+  return dbx
+    .select({ id: e.id, name: e.name })
+    .from(e)
+    .where(
+      and(
+        eq(e.organizationId, ctx.organizationId),
+        eq(e.establishmentId, issue.establishmentId),
+        or(isNull(e.archivedAt), eq(e.id, issue.equipmentId)),
+      ),
+    )
+    .orderBy(asc(e.position), asc(e.name));
+}
+
+/**
+ * Signalement corrigé (mauvais équipement, gravité ou texte). La direction n'est prévenue de nouveau que si la panne devient
+ * plus grave ou change d'équipement : son ancienne alerte, devenue fausse, s'éteint.
+ */
+export async function correctIssue(
+  ctx: AccessContext,
+  id: string,
+  input: z.input<typeof issueSchema>,
+  dbx: DB = defaultDb,
+) {
+  const d = issueSchema.parse(input);
+  const before = await getIssue(ctx, id, dbx);
+  if (before.status === "resolu") throw new MaintenanceError("Cette panne est réparée : rouvrez-la pour la corriger.");
+  if (!canCorrectIssue(ctx, before)) {
+    if (before.reportedBy === ctx.userId)
+      throw new MaintenanceError("Cette panne est déjà prise en charge : demandez la correction à un responsable.");
+    throw new PermissionDeniedError("maintenance.manage");
+  }
+  const e = await loadEquipment(ctx, d.equipmentId, dbx);
+  const moved = e.id !== before.equipmentId;
+  if (e.establishmentId !== before.establishmentId)
+    throw new MaintenanceError("Choisissez un équipement du même établissement.");
+  if (moved && e.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
+  return dbx.transaction(async (tx) => {
+    const p = schema.maintenanceIssues;
+    await tx.select({ id: p.id }).from(p).where(eq(p.id, before.id)).for("no key update");
+    if (moved && (await issueHasPapers(tx, before.id)))
+      throw new MaintenanceError(
+        "Cette panne a déjà un devis, une facture ou une intervention : elle reste sur son équipement.",
+      );
+    const [row] = await tx
+      .update(p)
+      .set({ equipmentId: e.id, title: d.title, description: d.description, severity: d.severity })
+      .where(and(eq(p.id, before.id), eq(p.status, before.status)))
+      .returning({ id: p.id });
+    if (!row) throw new MaintenanceError("Le suivi de cette panne vient de changer : rechargez la page.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_issue.correct",
+      entityType: "maintenance_issue",
+      entityId: before.id,
+      before: {
+        equipmentId: before.equipmentId,
+        title: before.title,
+        description: before.description,
+        severity: before.severity,
+      },
+      after: d,
+    });
+    const rank = (s: string) => ISSUE_SEVERITIES.findIndex((x) => x.code === s);
+    if (moved || rank(d.severity) < rank(before.severity)) {
+      await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["panne_signalee", "petite_panne"],
+        href: `/maintenance/pannes/${before.id}`,
+      });
+      await tellIssue(tx, ctx, { ...d, id: before.id }, e, "corrigée");
+    }
+    return row;
   });
 }
 
@@ -597,11 +704,21 @@ export async function setIssueStatus(
       await markRepaired(tx, ctx, before, resolution!);
       return { id: before.id, status };
     }
+    // Page restée ouverte : « Prendre en charge » ne rouvre pas une panne réparée entre-temps, « Rouvrir » n'annule pas une prise en charge.
+    const p = schema.maintenanceIssues;
     const [row] = await tx
-      .update(schema.maintenanceIssues)
+      .update(p)
       .set({ status, resolution: null, resolvedAt: null, resolvedBy: null })
-      .where(eq(schema.maintenanceIssues.id, before.id))
-      .returning({ id: schema.maintenanceIssues.id, status: schema.maintenanceIssues.status });
+      .where(and(eq(p.id, before.id), eq(p.status, status === "en_cours" ? "ouvert" : "resolu")))
+      .returning({ id: p.id, status: p.status });
+    if (!row) {
+      const { status: current } = await getIssue(ctx, before.id, tx as unknown as DB);
+      if (status === "en_cours" && current === "resolu")
+        throw new MaintenanceError(
+          "Cette panne vient d'être marquée réparée. Rechargez la page pour voir ce qui a été fait.",
+        );
+      return { id: before.id, status: current };
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -611,7 +728,7 @@ export async function setIssueStatus(
       before: { status: before.status },
       after: { status, resolution: null },
     });
-    if (before.status === "resolu") await tellReopened(tx, ctx, before, before.title);
+    if (status === "ouvert") await tellReopened(tx, ctx, before, before.title);
     return row!;
   });
 }
