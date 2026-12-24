@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Card, Input } from "@/components/ui/primitives";
-import { aRefermer, decalage } from "@/lib/web/volets-flottants";
+import { aRefermer, decalage, garderDansEcran } from "@/lib/web/volets-flottants";
 import { ModuleError } from "@/components/shell/module-error";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
@@ -175,6 +175,24 @@ describe("volets ouverts au téléphone", () => {
   it("la bulle « ? » et le menu Mon compte sont ramenés dans l'écran à l'ouverture", () => {
     expect(de("ui/hint.tsx")).toMatch(/ref=\{placerVolet\}\s+role="tooltip"/);
     expect(de("shell/account-menu.tsx")).toMatch(/ref=\{placerVolet\}\s+role="menu"/);
+  });
+  it("un volet ramené dans l'écran l'est par une marge : la page ne garde pas sa largeur d'avant", () => {
+    const style: Record<string, string> = {};
+    const volet = (droite: boolean) =>
+      ({
+        style,
+        getBoundingClientRect() {
+          const m = parseFloat((droite ? style.marginRight : style.marginLeft) || "0") * (droite ? -1 : 1);
+          return { left: 134 + m, right: 390 + m };
+        },
+      }) as unknown as HTMLElement;
+    vi.stubGlobal("document", { documentElement: { clientWidth: 320 } });
+    vi.stubGlobal("getComputedStyle", () => ({ zoom: "1" }));
+    garderDansEcran(volet(false));
+    expect(style).toMatchObject({ transition: "none", marginLeft: "-78px", marginRight: "" });
+    garderDansEcran(volet(true));
+    expect(style).toMatchObject({ marginLeft: "", marginRight: "78px" });
+    vi.unstubAllGlobals();
   });
   it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
     const code = de("planning/stats-dock.tsx");
