@@ -53,6 +53,42 @@ const AUTRES: readonly {
     apres: ["ca", "couverts", "resultat", "personnel", "achats"],
     question: "par restaurant",
   },
+  // « Quel jour je vends le plus ? », puis « et le moins ? », « à quelle heure ? ».
+  {
+    mots: toute("le moins"),
+    apres: ["ventes_detail"],
+    question: "quel jour je vends le moins",
+    sujets: ["ventes_detail"],
+  },
+  {
+    mots: toute("a quelle heure(?: surtout)?"),
+    apres: ["ventes_detail"],
+    question: "ventes par heure",
+    sujets: ["ventes_detail"],
+  },
+  { mots: toute("(?:en|combien en|c est combien en) (?:%|pourcent\\w*)"), question: "" },
+  {
+    mots: toute(
+      "(?:combien de |en |quelles? )?(?:minutes?|durees?)|(?:de |en )?combien de (?:minutes|temps)(?: en tout)?",
+    ),
+    apres: ["retards"],
+    question: "",
+  },
+  {
+    mots: toute(
+      "(?:a |je la |on la |faut la )?(?:payer|paye|paie|declarer|declare) (?:avant )?quand|(?:c est )?quand (?:a |que je la )?(?:payer|paye|declarer)",
+    ),
+    apres: ["tva"],
+    question: "quand payer la tva",
+    sujets: ["echeances"],
+  },
+  // « CA du mois ? », puis « et sans les livraisons ? » : les ventes livrées, et non les livraisons des fournisseurs.
+  {
+    mots: toute("(?:sans|hors) (?:la |les )?livraisons?"),
+    apres: ["ca", "couverts", "ventes_detail"],
+    question: "ca hors livraison",
+    sujets: ["ca"],
+  },
   { mots: toute("(?:une |la plus )?grandes? tables?"), apres: ["reservations"], question: "" },
   {
     mots: toute("(?:elle|elles|c) (?:est|sont) (?:deja )?(?:payee?s?|reglee?s?)"),
@@ -173,7 +209,7 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
   if (POURQUOI.test(ecrit)) return { genre: "pourquoi" };
   if (JUGER.test(ecrit) || HABITUDE.test(ecrit)) return { genre: "juger" };
   if (FORMULE.test(ecrit)) return { genre: "formule" };
-  if (MEME.test(ecrit)) return { genre: "meme" };
+  if (MEME.test(ecrit) && !(sujets.includes("ventes_detail") && /quelle heure/.test(ecrit))) return { genre: "meme" };
   if (sujets.includes("objectif") && toute("(?:il (?:me |en )?(?:manque|faut|reste) )?combien par jour").test(ecrit))
     return { genre: "meme" };
   if (

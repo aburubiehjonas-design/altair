@@ -30,6 +30,7 @@
 
 **24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
 **24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
+**24/12/2026 (v0.1334)** : cybersécurité, audit 360°, tour 25 : les fichiers Excel, Word, ZIP et CSV reçus s'ouvrent sous contrôle, et un e-mail illisible n'arrête plus les mercuriales.
 **24/12/2026 (v0.1322)** : cybersécurité, audit 360°, tour 24 : tous les PDF déposés s'ouvrent sous contrôle (paie, fiches de poste, signature, dossier de contrôle, AltairPDF).
 **24/12/2026 (v0.1331)** : cybersécurité, audit 360°, tour 23 : AltairPDF ne se laisse plus ralentir par un document anormal.
 
@@ -103,6 +104,8 @@
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
+**24/12/2026 (v0.1323)** : AltairPDF : « Caviarder » reconnaît les lettres d'autres langues (ß, ł, ø) et signale un nom écrit dans l'autre sens.
+
 **24/12/2026 (v0.1275)** : AltairPDF : noms à apostrophe noircis par « Caviarder », tableaux Excel ordinaires convertis (montants en euros, colonnes étroites), image abîmée qui ne bloque plus le serveur, liens d'un sommaire gardés après une fusion, copie d'un PDF signé signalée.
 
 **24/12/2026 (v0.1253)** : AltairPDF : classeurs aux feuilles masquées convertis, CSV fidèles, « Réparer » garde les restrictions, images détourées en un fichier, perte de mot de passe signalée ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.
@@ -124,6 +127,8 @@
 **24/12/2026 (v0.1267)** : appli Planning (Mon espace) : pointage sans réseau ni position refusé tout de suite, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 
 **24/12/2026 (v0.1289)** : appli Planning (Mon espace) : titres lisibles dans Mes documents sur téléphone, bande d'heures et signature entières sur tablette.
+
+**24/12/2026 (v0.1325)** : appli Planning (Mon espace) : contrat terminé dit clairement, retours identiques, alerte de connexion qui ouvre Mon compte.
 
 **24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 

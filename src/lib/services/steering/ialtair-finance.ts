@@ -49,6 +49,7 @@ import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
+import { listTransactions } from "@/lib/services/finance/bank";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";
@@ -1214,7 +1215,62 @@ export const charges: Reponseur = async (d) => {
 
 /* ───────── Banque et factures ───────── */
 
+/** « Virements reçus hier », « prélèvements du mois » : les opérations des relevés, et non le solde. */
+const MOUVEMENTS =
+  /(?<= |^)(?:virements?|prelevements?|versements?|mouvements?|operations?|entrees?|sorties?|(?:recu|entre|arrive) (?:\w+ ){0,3}(?:en banque|sur (?:le|mon) compte))(?= |$)/;
+async function mouvements(d: Demande): Promise<Bloc> {
+  const p = d.periode ?? lirePeriode("ce mois", d.today)!;
+  const lus = await Promise.all(
+    d.sites.map(async (s) => ({
+      s,
+      t: await listTransactions(d.ctx, { establishmentId: s.id, from: p.period.from, to: p.period.to }),
+    })),
+  );
+  const n = lus.reduce((k, x) => k + x.t.total, 0);
+  const recu = Money.sum(lus.map((x) => Money.of(x.t.inflow))),
+    sorti = Money.sum(lus.map((x) => Money.of(x.t.outflow))).negate();
+  // Le sens demandé seulement ; sans précision, les deux.
+  const entrant = /(?<= |^)(?:recus?|entrants?|entrees?|encaisses?|entre|arrives?|versements?)(?= |$)/.test(d.texte),
+    sortant = /(?<= |^)(?:sortants?|sorties?|emis|prelevements?)(?= |$)/.test(d.texte) && !entrant;
+  const lignes = lus
+    .flatMap(({ s, t }) => t.rows.map((r) => ({ s, r, montant: Money.of(r.amount) })))
+    .filter(({ montant }) => (entrant ? !montant.isNegative() : sortant ? montant.isNegative() : true))
+    .sort((a, b) => b.r.bookingDate.localeCompare(a.r.bookingDate));
+  return blocChiffres("tresorerie", d, p, {
+    titre: entrant ? "Argent reçu en banque" : sortant ? "Argent sorti de la banque" : "Mouvements bancaires",
+    texte: !n
+      ? "Aucune opération bancaire n'est connue sur cette période."
+      : entrant
+        ? `${formatEUR(recu)} reçus en banque.`
+        : sortant
+          ? `${formatEUR(sorti)} sortis de la banque.`
+          : `${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
+    chiffres: [],
+    certitude: n ? "partielle" : "absente",
+    sources: ["Banque › opérations des relevés importés"],
+    ...(lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Date", "Montant", "Libellé", ...(d.sites.length > 1 ? ["Établissement"] : [])],
+            nombres: [1],
+            lignes: lignes
+              .slice(0, LIGNES_MAX)
+              .map(({ s, r, montant }) => [
+                frDate(r.bookingDate),
+                formatEUR(montant),
+                r.label,
+                ...(d.sites.length > 1 ? [s.name] : []),
+              ]),
+          },
+        }
+      : {}),
+    aSavoir: ["Toutes les opérations sont comptées : remises de carte, espèces déposées, virements et prélèvements."],
+    liens: [{ href: "/banque", label: "Voir la banque" }],
+  });
+}
+
 export const tresorerie: Reponseur = async (d) => {
+  if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
   // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
   const visee = d.periode && d.periode.entiere.to > d.today ? d.periode.entiere.to : null;

@@ -1,4 +1,5 @@
 "use client";
+import { HolidayDelivery } from "../commandes/holiday-delivery";
 import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { unitCount } from "@/lib/format/quantite";
@@ -73,6 +74,8 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { LostCartLines } from "@/components/purchasing/lost-cart-lines";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { orderDoubt } from "@/lib/purchasing/typing-doubts";
 import { cn } from "@/components/ui/cn";
 import { loadSharedCartAction, saveSharedCartAction, submitCartAction, type CartState } from "./actions";
 import { BudgetBar, type PosteBudgetView } from "@/components/purchasing/budget-bar";
@@ -681,9 +684,21 @@ export function CatalogShop({
     );
   });
   const below = groups.filter((g) => g.fst && !g.fst.ok);
-  const submit = (send: boolean, onlyFranco = false) => {
+  const submit = async (send: boolean, onlyFranco = false) => {
     const skip = new Set(onlyFranco ? below.map((g) => g.s.id) : []);
     const lines = cart.filter((l) => !skip.has(l.supplierId));
+    if (send) {
+      const doubt = orderDoubt(
+        lines.flatMap((l) => {
+          const it = byId.get(l.itemId);
+          if (!it) return [];
+          const { size, label } = packOf(it, l.supplierId);
+          const usual = it.usual ? fromUnits(it, l.supplierId, it.usual.quantity) : null;
+          return [{ name: it.name, unit: size ? (label ?? "Colis") : it.unit, amount: l.amount, usual }];
+        }),
+      );
+      if (doubt && !(await askConfirm({ message: doubt, confirmLabel: "Oui, commander", danger: false }))) return;
+    }
     setKeepLines(cart.filter((l) => skip.has(l.supplierId)));
     setKept(below.filter((g) => skip.has(g.s.id)).map((g) => g.s.name));
     setFrancoAsk(false);
@@ -873,6 +888,7 @@ export function CatalogShop({
                         aria-hidden
                       />
                     </button>
+                    <HolidayDelivery date={o.date} />
                     {o.pick && (
                       <div className="mt-2 rounded-2xl border border-border bg-surface p-2" data-cart-days>
                         {pairs && (
