@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { personalTouch, reviewFeel } from "@/lib/reputation/personal-touch";
+import { themesOf } from "@/lib/reputation/rules";
 
 /** Tour 27 : la réponse d'avis (parfois publiée seule) ne remercie jamais d'un reproche et ne s'excuse pas d'un compliment. */
 describe("Phrase personnalisée : reproches sans mot négatif", () => {
@@ -48,5 +49,17 @@ describe("Phrase personnalisée : reproches sans mot négatif", () => {
     ])
       expect(reviewFeel(t, 5).regretted, t).toEqual([]);
     expect(reviewFeel("Service rapide mais froid", 4).regretted).not.toContain("cuisine");
+  });
+});
+
+describe("Sujets des avis : les pluriels comptent", () => {
+  it.each([
+    ["Desserts excellents", "cuisine"],
+    ["Serveurs souriants", "service"],
+    ["Plats froids", "cuisine"],
+    ["Un peu chers", "prix"],
+    ["Portions copieuses", "quantite"],
+  ] as const)("« %s »", (text, theme) => {
+    expect(themesOf(text)).toContain(theme);
   });
 });
