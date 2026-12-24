@@ -3,7 +3,6 @@ import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -23,6 +22,7 @@ import {
   isCode,
   refreshCustomerCards,
 } from "@/lib/services/marketing/loyalty-cards";
+import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -161,7 +161,7 @@ export async function redeemRewardAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     return fail(e);
   }
-  after(() => refreshCustomerCards(s.ctx.organizationId, str(f, "customerId"), todayParis()));
+  refreshCardsAfterResponse(s.ctx.organizationId, str(f, "customerId"));
   revalidatePath("/clients", "layout");
   return {
     status: "success",
@@ -186,7 +186,7 @@ export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<F
   } catch (e) {
     return fail(e);
   }
-  after(() => refreshCustomerCards(s.ctx.organizationId, str(f, "customerId"), todayParis()));
+  refreshCardsAfterResponse(s.ctx.organizationId, str(f, "customerId"));
   revalidatePath("/clients", "layout");
   return { status: "success", message: "Ajustement enregistré." };
 }
