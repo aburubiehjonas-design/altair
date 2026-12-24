@@ -200,6 +200,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Taux = contrat en vigueur **le jour travaillé** (`isActiveOn`, avenant : la version la plus récente qui couvre le jour) : `hourly_rate_gross` (méthode `hourly`) ; sinon salaire mensuel brut ÷ (durée hebdomadaire du contrat × 52 ÷ 12) (méthode `monthly_converted`, règle déjà appliquée par `hourlyRate()` au planning, documentée ici ; fiabilité au plus moyenne) ; sinon **Donnée manquante** pour ces heures (dirigeant, stagiaire sans gratification saisie, contrat sans taux, aucun contrat ce jour-là) : elles sont comptées dans les heures mais pas valorisées, avertissement « masse salariale sous-estimée », fiabilité faible.
 - Brut = Σ taux × minutes ÷ 60 en décimal, **sans arrondi intermédiaire** (§2 ; `grossCost()`, qui arrondit à chaque appel, n'est pas utilisé) ; arrondi au centime seulement sur les totaux (établissement, sélection, salarié du détail).
 - Inclus depuis le lot 8 (v0.187, FIN-011) : majorations des heures au-delà de 35 h (HCR +10/+20/+50 %) et des heures complémentaires (+10 % puis +25 %), calculées sur la **semaine entière** (lundi → dimanche, jours hors période lus sans être chiffrés) et rattachées au dernier jour travaillé de la semaine, dans le mois qui le contient ; provision de congés payés de 10 % (règle du dixième) ; primes saisies. Repas validés : la nourriture est déjà dans le coût des marchandises et l'avantage est repris sur le net, seules les **cotisations patronales** sur l'avantage s'ajoutent à la masse chargée (jamais au brut).
+- Plusieurs établissements d'une même société (v0.932) : le seuil de la semaine compte aussi les heures validées ou pointées des autres établissements, comme la feuille de paie (FIN-012, `splitWeekAcross`). Chaque établissement garde les heures majorées faites chez lui ; un planning non pointé ailleurs ne compte pas. Deux sociétés = deux employeurs, donc deux semaines séparées.
 - Non inclus, cité dans les avertissements : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (voir FIN-PAYROLL-003).
 - Fiabilité : faible si un taux manque ou si des pointages sont à valider ; moyenne si des heures viennent du planning, d'un salaire mensuel converti, ou si des heures majorées existent ; élevée sinon.
 
@@ -417,6 +418,8 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
 - TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
 - Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
+- Avoirs fournisseurs (v0.932) : un avoir non utilisé diminue les factures à payer du même fournisseur, de la plus proche échéance à la plus lointaine. Il n'est jamais une entrée d'argent ; la part sans facture à diminuer est signalée et non comptée.
+- Relevés importés (v0.932) : mêmes règles pour les sorties habituelles, lues dans les opérations des relevés.
 - Statut « Donnée prévisionnelle », jamais un résultat comptable.
 
 ### FIN-LOAN-001 — Emprunts (v0.899)

@@ -5,8 +5,11 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { ROLES, type RoleGroup } from "@/lib/site/roles";
 import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
-import { shotSrcSet } from "@/lib/site/shots";
+import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
+
+/** Défilement automatique : grand écran, souris, et animations acceptées. */
+const AUTO_OK = "(min-width: 1024px) and (hover: hover) and (prefers-reduced-motion: no-preference)";
 
 /**
  * Explorateur de l'écosystème (accueil) : un onglet par module en service, la capture réelle change avec lui.
@@ -17,7 +20,8 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
   const [auto, setAuto] = useState(true);
   const count = MODULES.length;
   useEffect(() => {
-    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Au doigt, jamais : chaque module a sa hauteur, et la page bougeait sous les yeux du lecteur toutes les 5 secondes.
+    if (!auto || !window.matchMedia(AUTO_OK).matches) return;
     const t = setInterval(() => setI((v) => (v + 1) % count), 5200);
     return () => clearInterval(t);
   }, [auto, count]);
@@ -27,7 +31,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
       <div
         role="tablist"
         aria-label="Modules ALTAIR"
-        className="mx-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-3xl border border-border bg-surface p-1.5 shadow-xs lg:w-fit lg:flex-nowrap lg:overflow-x-auto lg:rounded-full"
+        className="mx-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-3xl border border-border bg-surface p-1.5 shadow-xs xl:w-fit xl:flex-nowrap xl:overflow-x-auto xl:rounded-full"
       >
         {MODULES.map((mod, k) => (
           <button
@@ -107,12 +111,35 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
             className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
             style={{ background: m.soft }}
           />
-          <figure className="st-browser">
+          {/* Téléphone : la page captée sur téléphone, lisible ; la capture d'ordinateur y tombait à 340 px de large. */}
+          <figure className="st-phone mx-auto w-[68%] max-w-[280px] sm:hidden">
+            <div className="grid">
+              {MODULES.map((mod, k) => {
+                const src = phoneVariant(mod.shots.desktop.src) ?? mod.shots.desktop.src;
+                return (
+                  <Img
+                    key={mod.slug}
+                    src={src}
+                    srcSet={shotSrcSet(src)}
+                    sizes="280px"
+                    alt={k === i ? mod.shots.desktop.alt : ""}
+                    aria-hidden={k !== i}
+                    width={560}
+                    height={1212}
+                    loading="lazy"
+                    decoding="async"
+                    className={`[grid-area:1/1] transition-opacity duration-500 ${k === i ? "opacity-100" : "opacity-0"}`}
+                  />
+                );
+              })}
+            </div>
+          </figure>
+          <figure className="st-browser hidden sm:block">
             <div className="st-browser-bar" aria-hidden>
               <i />
               <i />
               <i />
-              <span>altair</span>
+              <span>altair.paris</span>
             </div>
             {/* Toutes les captures sont empilées : le changement d'onglet est un fondu, sans image blanche. */}
             <div className="relative aspect-[16/10]">

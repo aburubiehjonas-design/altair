@@ -82,7 +82,7 @@ export default async function EstablishmentPage({
       <PageHeader
         eyebrow="Mes restaurants"
         title={`Fiche de « ${e.name} »`}
-        description="Identité reprise sur les contrats, devis et documents d'employeur. Tapez le SIRET : la fiche se remplit depuis l'annuaire public des entreprises."
+        description="Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule."
       />
       {tabs.length > 1 && (
         <nav

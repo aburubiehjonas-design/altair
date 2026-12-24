@@ -119,11 +119,11 @@ const NEEDS_EXPIRY = ["assur", "sacem", "cam"];
  * fichier dont la suite est déposée à côté ne compte plus.
  */
 export function documentVerdict(
-  def: Pick<PieceDef, "maxAgeDays"> & { code?: string },
+  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional"> & { code?: string },
   docs: AdminDoc[],
   today: string,
 ): Verdict {
-  if (!docs.length) return v("manquant", "À déposer");
+  if (!docs.length) return def.optional ? v("na", def.optional) : v("manquant", "À déposer");
   const files = docs.filter((d) => d.fileName);
   if (!files.length) return v("verifier", "Fichier à joindre", false);
   const current = stillCurrent(files);
@@ -139,8 +139,15 @@ export function documentVerdict(
     return { ...v("verifier", text.charAt(0).toUpperCase() + text.slice(1)), days: next.days };
   }
   const last = files.map((d) => d.issuedOn ?? d.createdOn).sort((a, b) => b.localeCompare(a))[0]!;
-  if (def.maxAgeDays && (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays)
-    return v("verifier", `Date du ${fr(last)}, à renouveler`);
+  if (
+    def.maxAgeDays &&
+    !(def.recurring && first) &&
+    (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays
+  )
+    return v(
+      "verifier",
+      def.recurring ? `Dernier passage le ${fr(last)}, il y a plus d'un an` : `Date du ${fr(last)}, à renouveler`,
+    );
   // Un papier qui se renouvelle toujours : sans échéance notée, aucun rappel ne pourrait partir.
   if (def.code && NEEDS_EXPIRY.includes(def.code) && current.some((d) => !d.expiresOn))
     return v("verifier", "Échéance à indiquer");
@@ -153,7 +160,11 @@ export function documentVerdict(
   return v("pret", text.charAt(0).toUpperCase() + text.slice(1));
 }
 
-async function loadDocs(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<AdminDoc[]> {
+export async function loadDocs(
+  ctx: Pick<AccessContext, "organizationId">,
+  establishmentId: string,
+  dbx: DB,
+): Promise<AdminDoc[]> {
   const B = schema.businessDocuments;
   const rows = await dbx
     .select({
@@ -248,7 +259,7 @@ export interface AdminBoard {
   activity: Activity;
   period: MonthPeriod;
   pieces: PieceView[];
-  /** Documents déposés hors des 40 pièces. */
+  /** Documents déposés hors des 42 pièces. */
   others: PieceView[];
   modules: { haccp: boolean; rh: boolean };
 }

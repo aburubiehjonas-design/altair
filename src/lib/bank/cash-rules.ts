@@ -10,25 +10,50 @@ import { addMonths, categorize, type BankCategory } from "./rules";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Catégories Pennylane fréquentes → catégorie de trésorerie ALTAIR (mots du libellé de la catégorie). */
+/**
+ * Catégories Pennylane fréquentes → catégorie de trésorerie ALTAIR (mots entiers du libellé, singulier ou pluriel).
+ * C19-020 : la recherche se faisait au milieu des mots. « Frais de paiement » contient « paie » et devenait un salaire,
+ * « Fournitures de bureau » contient « eau » et devenait de l'énergie.
+ */
 const PENNYLANE_CATEGORY_WORDS: { words: string[]; category: BankCategory }[] = [
+  { words: ["cfe", "cotisation fonciere", "taxe sur les salaires", "taxe sur salaire"], category: "impots_tva" },
   {
-    words: ["urssaf", "charges sociales", "cotisation", "retraite", "mutuelle", "prevoyance"],
+    words: ["urssaf", "charge sociale", "cotisation", "retraite", "mutuelle", "prevoyance"],
     category: "charges_sociales",
   },
-  { words: ["salaire", "remuneration du personnel", "paie"], category: "salaires" },
-  { words: ["tva", "impot", "taxe", "cfe", "dgfip"], category: "impots_tva" },
+  { words: ["salaire", "remuneration du personnel", "paie", "paye"], category: "salaires" },
+  { words: ["tva", "impot", "taxe", "dgfip"], category: "impots_tva" },
   { words: ["loyer", "location immobiliere"], category: "loyer" },
   { words: ["electricite", "energie", "gaz", "eau"], category: "energie" },
-  { words: ["frais bancaire", "commission", "agios"], category: "frais_bancaires" },
+  { words: ["frais bancaire", "frais de paiement", "commission", "agio"], category: "frais_bancaires" },
   { words: ["emprunt", "pret"], category: "emprunt" },
-  { words: ["achat de marchandise", "matiere premiere", "marchandise", "fournisseur"], category: "fournisseurs" },
+  { words: ["matiere premiere", "marchandise", "fournisseur"], category: "fournisseurs" },
   { words: ["entretien", "reparation", "maintenance"], category: "entretien" },
-  { words: ["assurance", "telephone", "logiciel", "abonnement", "honoraire"], category: "frais_generaux" },
+  {
+    words: ["assurance", "telephone", "telephonie", "internet", "logiciel", "abonnement", "honoraire"],
+    category: "frais_generaux",
+  },
   { words: ["immobilisation", "investissement", "materiel"], category: "investissement" },
   { words: ["virement interne", "transfert interne"], category: "virement_interne" },
   { words: ["vente", "chiffre d'affaires", "encaissement"], category: "ventes_autres" },
 ];
+const plain = (s: string) =>
+  fold(s)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+const PENNYLANE_CATEGORY_RULES = PENNYLANE_CATEGORY_WORDS.map(({ words, category }) => ({
+  category,
+  re: new RegExp(
+    `\\b(${words
+      .map((w) =>
+        plain(w)
+          .split(" ")
+          .map((x) => `${x}[sx]?`)
+          .join(" "),
+      )
+      .join("|")})\\b`,
+  ),
+}));
 
 export type CategorySource = "pennylane" | "rule" | "invoice" | "sales" | null;
 
@@ -39,8 +64,8 @@ export function classifyTransaction(
 ): { category: string | null; source: CategorySource } {
   const inflow = !Money.of(tx.amount).isNegative();
   for (const c of tx.categories) {
-    const l = fold(c);
-    const hit = PENNYLANE_CATEGORY_WORDS.find((x) => x.words.some((w) => l.includes(w)));
+    const l = plain(c);
+    const hit = PENNYLANE_CATEGORY_RULES.find((x) => x.re.test(l));
     if (hit && (hit.category === "virement_interne" || hit.category.startsWith("ventes") === inflow))
       return { category: hit.category, source: "pennylane" };
   }

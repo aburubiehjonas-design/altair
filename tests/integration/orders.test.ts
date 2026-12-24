@@ -184,7 +184,7 @@ describe("Bon de commande", () => {
     await expect(saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [] })).rejects.toThrow(/envoyée/);
     const mail = orderEmailText((await getOrder(A.ctx, po))!, "Le Bistrot");
     expect(mail.subject).toContain(n);
-    expect(mail.body).toContain("Lait entier : 4 Pack de 6 L");
+    expect(mail.body).toContain("Lait entier : 4 packs de 6 L");
     const empty = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-21" })).id;
     await expect(sendOrder(A.ctx, empty)).rejects.toThrow(/au moins un produit/);
     await deleteDraftOrder(A.ctx, empty);

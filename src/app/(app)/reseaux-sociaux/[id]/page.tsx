@@ -13,7 +13,14 @@ import {
   parisTime,
   type SocialStatus,
 } from "@/lib/social/rules";
-import { AWAITING_ACCESS, SocialError, getPost, postsNeedingImage, sourceText } from "@/lib/services/marketing/social";
+import {
+  AWAITING_ACCESS,
+  SocialError,
+  getPost,
+  getMetaStatus,
+  postsNeedingImage,
+  sourceText,
+} from "@/lib/services/marketing/social";
 import { formatOf } from "@/lib/studio/rules";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -22,6 +29,7 @@ import { approvePostAction, cancelPostAction, retryPostAction, updatePostAction 
 import { copyPostAction } from "../engagement-actions";
 import { copyTargets } from "@/lib/services/marketing/social-engagement";
 import { ImageRenderer } from "../image-renderer";
+import { NotLinked } from "@/components/social/network-views";
 import { CaptionField } from "@/components/social/caption-field";
 
 export const metadata: Metadata = { title: "Publication" };
@@ -81,6 +89,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const missing = p.networks.filter((n) => !p.external[n]).map(networkLabel);
   // Recopier (v0.699) : publication photo, vers les autres établissements accessibles.
   const copyable = manage && p.status !== "annule" && p.kind !== "reel" && !p.visualId && p.mediaIds.length > 0;
+  // Une publication à venir ne part pas tant que le compte n'est pas relié : le dire ici aussi.
+  const waiting = p.status === "planifie" || p.status === "a_valider";
+  const metaState = waiting ? (await getMetaStatus(s.ctx, p.establishmentId)).state : "connected";
   const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];
   return (
     <>
@@ -139,6 +150,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         <Badge tone={st.tone}>{st.label}</Badge>
         {p.status === "planifie" && p.lastError === AWAITING_ACCESS && <Badge>en attente d&apos;accès Meta</Badge>}
       </div>
+      <NotLinked network={p.networks[0] === "facebook" ? "facebook" : "instagram"} state={metaState} />
       {p.lastError && (
         <div className="mb-4">
           <Alert tone={p.status === "planifie" ? "warning" : "danger"} title={p.lastError} />

@@ -100,7 +100,20 @@ export const transferSchema = z.object({
 });
 export type TransferInput = z.input<typeof transferSchema>;
 
+/**
+ * Enregistre un transfert. Un seul à la fois par établissement de départ : deux personnes qui transfèrent en même temps les
+ * dernières bouteilles sont contrôlées l'une après l'autre, la deuxième voit le stock déjà sorti.
+ */
 export async function createTransfer(ctx: AccessContext, input: TransferInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const { fromEstablishmentId } = transferSchema.parse(input);
+  return dbx.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`stock-transfer:${fromEstablishmentId}`}))`);
+    return createTransferLocked(ctx, input, tx);
+  });
+}
+
+async function createTransferLocked(ctx: AccessContext, input: TransferInput, dbx: DB) {
   assertPermission(ctx, "stock.manage");
   const data = transferSchema.parse(input);
   if (data.fromEstablishmentId === data.toEstablishmentId)
@@ -133,6 +146,12 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
   const levels = new Map(
     (await stockLevels(ctx, from.id, { asOf: data.transferDate }, dbx)).map((r) => [r.item.id, r]),
   );
+  // Transfert daté d'hier ou d'avant : ce qui est sorti depuis compte aussi, sinon le stock d'aujourd'hui passerait sous zéro.
+  const now = today();
+  const current =
+    data.transferDate < now
+      ? new Map((await stockLevels(ctx, from.id, { asOf: now }, dbx)).map((r) => [r.item.id, r.quantity]))
+      : null;
   const method = await getValuationMethod(ctx, dbx);
   const lines = data.lines.map((l, i) => {
     const it = items.get(l.itemId)!;
@@ -151,6 +170,11 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
           : `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés pour ${fmtQ(known)} ${it.unit} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     }
+    const left = current?.get(it.id) ?? null;
+    if (!data.allowBeyondStock && left !== null && left.lt(quantity))
+      throw new StockTransferError(
+        `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés le ${frDate(data.transferDate)}, mais il n'en reste que ${fmtQ(left)} ${it.unit} aujourd'hui à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+      );
     const cost = row ? exitUnitCost(method, known, quantity, row.valuationInput) : null;
     if (cost === null)
       throw new StockTransferError(

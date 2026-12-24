@@ -202,7 +202,9 @@ export function CreditRequestForm({
             disabled={locked}
             value={head.supplierId}
             onChange={(e) => setHead({ ...head, supplierId: e.target.value })}
+            required
           >
+            <option value="">Choisir un fournisseur…</option>
             {suppliers.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}

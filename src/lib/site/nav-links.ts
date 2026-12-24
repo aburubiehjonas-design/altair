@@ -30,7 +30,7 @@ export const GUIDE_LINKS: NavLink[] = [
   {
     href: "/decouvrir/solutions/pointeuse-restaurant",
     label: "Pointeuse restaurant",
-    hint: "Sur tablette, photo et signature",
+    hint: "Sur tablette, sans badge ni code",
   },
   {
     href: "/decouvrir/solutions/commande-fournisseurs-restaurant",

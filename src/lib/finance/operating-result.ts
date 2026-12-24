@@ -433,10 +433,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
         ? "consommation (stock initial + achats − stock final)"
         : "consommation ou achats selon l'établissement";
   };
+  // Deux restaurants dans le même cas donnent la même phrase : elle n'est écrite qu'une fois.
   const cogsWarnings = [
-    ...cogsDetail.filter((d) => d.method === "purchases").map((d) => d.reason),
-    ...cogsDetail.flatMap((d) => d.fallbackCategories.map((f) => `${f.reason}.`)),
-    ...cogsDetail.flatMap((d) => d.warnings),
+    ...new Set([
+      ...cogsDetail.filter((d) => d.method === "purchases").map((d) => d.reason),
+      ...cogsDetail.flatMap((d) => d.fallbackCategories.map((f) => `${f.reason}.`)),
+      ...cogsDetail.flatMap((d) => d.warnings),
+    ]),
   ];
   const cogsReliability: Reliability = cogsDetail.length
     ? cogsDetail.map((d) => d.reliability).reduce((a, b) => (RANK[b] < RANK[a] ? b : a))

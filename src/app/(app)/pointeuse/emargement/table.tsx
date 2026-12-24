@@ -1,5 +1,6 @@
 "use client";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
+import { cn } from "@/components/ui/cn";
 import { Img } from "@/components/ui/img";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -290,9 +291,15 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
   return (
     <>
       <div className="@container flex flex-col gap-3">
-        {/* Cartes : la barre reste au bas de l'écran, « Valider » suit la liste. */}
+        {/* Cartes : la barre suit la liste ; dès qu'un shift est coché, elle reste au bas de l'écran. */}
         {(selectable.length > 0 || msg) && (
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2 px-4 py-3 @max-5xl:sticky @max-5xl:bottom-[calc(var(--tabbar-h)+0.5rem)] @max-5xl:z-10 @max-5xl:order-last @max-5xl:shadow-card">
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2 px-4 py-3 @max-5xl:order-last",
+              (chosen.length > 0 || msg) &&
+                "@max-5xl:sticky @max-5xl:bottom-[calc(var(--tabbar-h)+0.5rem)] @max-5xl:z-10 @max-5xl:shadow-card",
+            )}
+          >
             <p className="text-sm text-muted">
               {chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}
               {blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}

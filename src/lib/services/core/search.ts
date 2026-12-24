@@ -6,7 +6,8 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
-import { contient } from "@/lib/db/contient";
+import { contient, contientCode } from "@/lib/db/contient";
+import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
@@ -16,6 +17,7 @@ import { normalizeBarcode } from "@/lib/stock/barcode";
 import { Money, formatEUR } from "@/lib/finance";
 import { logged } from "@/lib/fallback";
 import { equipmentKindLabel } from "@/lib/haccp/rules";
+import { leadHref } from "@/lib/commercial/rules";
 
 export const SEARCH_LIMIT = 6;
 export type SearchGroup = {
@@ -52,7 +54,10 @@ export async function globalSearch(
   today: string,
   dbx: DB = defaultDb,
 ): Promise<{ q: string; groups: SearchGroup[]; incomplete: boolean }> {
-  const q = rawQuery.replace(/\s+/g, " ").trim().slice(0, 60);
+  const q = rawQuery
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim()
+    .slice(0, 60);
   if (q.length < 2) return { q, groups: [], incomplete: false };
   const like = likePattern(q);
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
@@ -229,7 +234,7 @@ export async function globalSearch(
     const l = schema.leads;
     tasks.push(
       dbx
-        .select({ id: l.id, title: l.title, contact: l.contactName, company: l.company })
+        .select({ id: l.id, est: l.establishmentId, title: l.title, contact: l.contactName, company: l.company })
         .from(l)
         .where(
           and(
@@ -242,12 +247,12 @@ export async function globalSearch(
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
           key: "commercial",
-          label: "Demandes commerciales",
+          label: "Demandes de groupe",
           items: rows.map((x) => ({
             id: x.id,
             title: x.title,
             detail: [x.contact, x.company].filter(Boolean).join(" · "),
-            href: `/commercial/${x.id}`,
+            href: leadHref(x.est, x.id),
           })),
         })),
     );
@@ -270,6 +275,7 @@ export async function globalSearch(
               contient(b.party, like),
               contient(b.reference, like),
               contient(b.fileName, like),
+              q.length >= 3 ? contentMatches(q.trim().split(/\s+/)) : undefined,
             ),
           ),
         )
@@ -301,7 +307,7 @@ export async function globalSearch(
           lines: sql<number>`count(*)::int`,
         })
         .from(e)
-        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contient(e.ticketRef, like)))
+        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contientCode(e.ticketRef, like)))
         .groupBy(e.establishmentId, e.businessDate, e.ticketRef)
         .orderBy(desc(e.businessDate), asc(e.ticketRef))
         .limit(SEARCH_LIMIT)

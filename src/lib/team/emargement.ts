@@ -141,9 +141,23 @@ export function realDuration(start: string, end: string, breakMinutes: number): 
   return Math.max(0, r.end - r.start - breakMinutes);
 }
 
+/** Au plus 4 h de part et d'autre de 5 h : les deux heures se suivent, elles ne sont pas à un jour d'écart. */
+const AROUND_CUTOFF_MINUTES = 24 * 60 - 4 * 60;
+
+/**
+ * Écart (minutes) entre deux heures d'un même service : positif = plus tard. La journée de service change à 5 h : sans
+ * correction, 4 h 55 pour 5 h 30 donnerait 23 h 25 de retard au lieu de 35 min d'avance (contre-audit 360°, C02-021).
+ */
+export function minutesApart(plannedHHMM: string, actualHHMM: string): number {
+  const gap = serviceMinutes(actualHHMM) - serviceMinutes(plannedHHMM);
+  if (gap > AROUND_CUTOFF_MINUTES) return gap - 24 * 60;
+  if (gap < -AROUND_CUTOFF_MINUTES) return gap + 24 * 60;
+  return gap;
+}
+
 /** Écart (minutes) d'un pointage par rapport à l'heure prévue : positif = plus tard. */
 export function minutesLate(plannedHHMM: string, at: Date): number {
-  return instantMinutes(at) - serviceMinutes(plannedHHMM);
+  return minutesApart(plannedHHMM, parisHHMM(at));
 }
 
 /** Pointage hors tolérance (arrivée en retard, départ anticipé ou tardif de plus de 5 min). */

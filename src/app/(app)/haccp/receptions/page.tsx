@@ -58,7 +58,7 @@ export default async function ReceptionsPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0 has-[>.border-dashed]:shadow-none">
+      <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0! has-[>.border-dashed]:shadow-none">
         {!rows.length ? (
           <EmptyState title="Aucun contrôle sur la période">
             Rien pour l&apos;instant&nbsp;: aucune livraison contrôlée n&apos;a été enregistrée.

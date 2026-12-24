@@ -7,6 +7,7 @@
  * restaurant. ALTAIR ne revendique aucune certification. Les modules masqués restent « Bientôt ».
  */
 import type { ModuleSlug } from "./catalog";
+import { frDeep } from "./typo";
 
 export interface Guide {
   slug: string;
@@ -23,7 +24,7 @@ export interface Guide {
   faq: { q: string; a: string }[];
 }
 
-export const GUIDES: Guide[] = [
+export const GUIDES: Guide[] = frDeep<Guide[]>([
   {
     slug: "logiciel-restaurant",
     label: "Logiciel de restaurant tout-en-un",
@@ -49,10 +50,11 @@ export const GUIDES: Guide[] = [
         ],
         bullets: [
           "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite, accès en lecture seule pour l'inspecteur.",
-          "RH & Planning : planning de la semaine par glisser-déposer, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, registre unique du personnel, export mensuel pour le comptable.",
+          "RH & Planning : planning de la semaine par glisser-déposer, pointeuse sur tablette avec signature, fiches salariés, contrats, congés, registre unique du personnel, export mensuel pour le comptable.",
           "Achats : commandes fournisseurs avec bon de commande envoyé par e-mail, réception sur tablette, demandes d'avoir, inventaires chiffrés, fiches techniques et coût par portion.",
           "Marketing : avis et fiche Google, Instagram et Facebook, newsletter, carte de fidélité, menus et affiches rangés.",
           "Finance, avec votre compte Pennylane : bénéfice avant et après impôt, factures rapprochées des commandes, échéances et trésorerie.",
+          "Administratif : documents et échéances, un dossier par contrôle à donner par QR code, affichage obligatoire prêt à imprimer.",
           "Plusieurs sociétés et établissements dans un seul compte, avec des rôles par module.",
         ],
       },
@@ -215,7 +217,7 @@ export const GUIDES: Guide[] = [
         h2: "Comment fonctionne la pointeuse ALTAIR",
         paragraphs: [],
         bullets: [
-          "Sur la tablette de l'établissement, sans code à retenir : une photo, une signature, l'heure est enregistrée.",
+          "Sur la tablette de l'établissement, sans code à retenir : une signature, l'heure est enregistrée. La photo de contrôle se règle : jamais, au hasard ou à chaque pointage.",
           "La pointeuse affiche les présents, les pauses et les points d'attention.",
           "L'émargement montre, jour par jour, les heures pointées et les écarts avec le planning.",
           "Les heures du mois rejoignent l'export transmis au comptable.",
@@ -328,7 +330,7 @@ export const GUIDES: Guide[] = [
       },
     ],
   },
-];
+]);
 
 export const guideBySlug = (slug: string) => GUIDES.find((g) => g.slug === slug);
 export const guidePath = (slug: string) => `/decouvrir/solutions/${slug}`;

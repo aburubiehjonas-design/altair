@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -259,7 +260,7 @@ export default async function PennylanePricesPage({
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass} data-pennylane-prices>
+                <table className={`${tableClass} ${PHONE_CARDS}`} data-pennylane-prices>
                   <thead>
                     <tr>
                       <th>Article</th>
@@ -277,18 +278,24 @@ export default async function PennylanePricesPage({
                             {l.name}
                           </Link>
                         </td>
-                        <td className="num text-right whitespace-nowrap">
+                        <td data-label="Prix HT" className="num text-right whitespace-nowrap">
                           {formatUnitPrice(l.price)} / {l.unit}
                         </td>
-                        <td className="text-xs">
-                          {l.supplier ?? "—"}
-                          <br />
-                          <span className="text-muted">{day(l.date)}</span>
+                        <td data-label="Fournisseur, date" className="text-xs">
+                          <div className="min-w-0 max-md:text-right">
+                            {l.supplier ?? "—"}
+                            <br />
+                            <span className="text-muted">{day(l.date)}</span>
+                          </div>
                         </td>
-                        <td className="text-xs">
-                          {l.label} <Badge tone="neutral">{METHOD[l.method] ?? l.method}</Badge>
+                        <td data-label="Libellé lu" className="text-xs">
+                          <div className="min-w-0 max-md:text-right">
+                            {l.label} <Badge tone="neutral">{METHOD[l.method] ?? l.method}</Badge>
+                          </div>
                         </td>
-                        <td className="num text-right">{l.lines}</td>
+                        <td data-label="Lignes" className="num text-right">
+                          {l.lines}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

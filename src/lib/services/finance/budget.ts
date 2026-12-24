@@ -30,6 +30,8 @@ import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
+import { comparisonPeriod } from "@/lib/finance/profit";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 
 export class BudgetError extends DomainError {}
@@ -330,11 +332,12 @@ export async function budgetVsActual(
   // Mois en cours : réalisé sur les jours écoulés, comme l'objectif au prorata ; sinon les charges mensuelles
   // (loyer, salaires) compteraient en entier face à un chiffre d'affaires partiel.
   const actualPeriod = current ? { from: period.from, to: today } : period;
-  // Même période l'an dernier : repère de la part des achats (C-02, comme Mon argent et Bénéfice).
+  // Même période l'an dernier : repère de la part des achats (C-02). Même règle de dates que Mon argent (mois en cours : mêmes
+  // jours de la semaine), sinon les deux pages annonçaient deux montants manquants différents (C19-028).
   const [r, split, lastYear] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
     revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
-    getOperatingResult(ctx, establishmentIds, sameYearsBack(actualPeriod, 1), dbx),
+    getOperatingResult(ctx, establishmentIds, comparisonPeriod(actualPeriod, yearCompareMode(actualPeriod))!, dbx),
   ]);
   // C-03 (audit 21/12) : même base que Mon argent. Coût nourriture en % du CA nourriture, boissons en % du CA boissons,
   // quand la caisse range les ventes ; sinon le CA total, comme avant.

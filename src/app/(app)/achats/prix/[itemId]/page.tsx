@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -13,7 +14,7 @@ import {
   PRICE_KIND_LABELS,
   type PriceKind,
 } from "@/lib/services/purchasing/supplier-offers";
-import { D, fmtThreshold, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { D, fmtThreshold, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {
   Badge,
@@ -165,9 +166,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
               </dd>
               <dt className="text-muted">Acheté sur 12 mois</dt>
               <dd>
-                <span className="num">
-                  {formatQuantity(rise.quantity12m)} {h.item.unit}
-                </span>{" "}
+                <span className="num">{unitCount(rise.quantity12m, h.item.unit)}</span>{" "}
                 <span className="text-xs text-muted">
                   factures hors commande et réceptions, avoirs déduits, sans les transferts
                 </span>
@@ -230,7 +229,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                       {formatUnitPrice(r.offer.offer.priceHt)}
                     </td>
                     <td className="num text-right whitespace-nowrap" data-label="Contenu">
-                      {formatQuantity(r.offer.offer.contentQuantity)} {r.offer.offer.contentUnit}
+                      {unitCount(r.offer.offer.contentQuantity, r.offer.offer.contentUnit)}
                     </td>
                     <td className="num text-right" data-label={`Prix ${cmp.base.label}`}>
                       {r.normalized ? (
@@ -278,7 +277,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                                 return (
                                   <li key={p.id}>
                                     {day(p.effectiveDate)} : {formatUnitPrice(p.priceHt)} /{" "}
-                                    {formatQuantity(p.contentQuantity)} {p.contentUnit}{" "}
+                                    {unitCount(p.contentQuantity, p.contentUnit)}{" "}
                                     <span className="text-muted">
                                       ({SOURCE[p.source] ?? p.source}
                                       {p.priceKind

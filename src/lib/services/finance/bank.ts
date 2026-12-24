@@ -14,9 +14,12 @@ import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
+import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import { applySupplierCredits, creditNotes, creditSuffix } from "@/lib/bank/supplier-credits";
 import {
   BANK_CATEGORIES,
   DEFAULT_RULES,
+  bankCategoryLabel,
   categorize,
   isBankCategory,
   matchScore,
@@ -1008,6 +1011,32 @@ const baseFigure = (
   ...extra,
 });
 
+/** Opérations des relevés importés entre deux dates, pour reconnaître les sorties habituelles. */
+export async function statementHistory(
+  ctx: AccessContext,
+  establishmentId: string,
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+): Promise<PastTx[]> {
+  assertPermission(ctx, "bank.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.bankTransactions;
+  const rows = await dbx
+    .select({ date: t.bookingDate, amount: t.amount, category: t.category, invoiceId: t.purchaseInvoiceId })
+    .from(t)
+    .where(
+      and(
+        eq(t.organizationId, ctx.organizationId),
+        eq(t.establishmentId, establishmentId),
+        gte(t.bookingDate, from),
+        lte(t.bookingDate, to),
+        activeAccount(t.accountId),
+      ),
+    );
+  return rows.map((r) => ({ date: r.date, amount: r.amount, category: r.category, invoiced: !!r.invoiceId }));
+}
+
 /**
  * Trésorerie d'un établissement : solde des comptes, prévision sur `horizon` jours (7, 30, 90 ou 365),
  * factures à payer, flux prévus et encaissements de ventes estimés (moyenne par jour de la semaine des 8 dernières semaines de relevés).
@@ -1056,6 +1085,7 @@ export async function treasury(
       totalTtc: i.totalTtc,
       invoiceDate: i.invoiceDate,
       dueDate: i.dueDate,
+      supplierId: i.supplierId,
       supplier: schema.suppliers.name,
       terms: schema.suppliers.paymentTermsDays,
     })
@@ -1072,22 +1102,31 @@ export async function treasury(
       ),
     )
     .orderBy(asc(i.invoiceDate));
-  const invoiceFlows: (Flow & { overdue: boolean; supplier: string; id: string })[] = unpaid
-    .map((u) => {
-      const due = u.dueDate ?? addDays(u.invoiceDate, u.terms ?? 30);
-      const amt = u.kind === "credit_note" ? Money.of(u.totalTtc).toFixed() : Money.of(u.totalTtc).negate().toFixed();
-      return {
-        id: u.id,
-        date: due,
-        amount: amt,
-        label: `${u.supplier} · facture ${u.number}`,
-        kind: "facture" as const,
-        ref: u.id,
-        overdue: due < today,
-        supplier: u.supplier,
-      };
-    })
-    .filter((f) => f.date >= since && f.date <= end);
+  // C19-017 : un avoir diminue les factures à payer du même fournisseur, il n'est jamais une entrée d'argent.
+  const dueOf = (u: (typeof unpaid)[number]) => u.dueDate ?? addDays(u.invoiceDate, u.terms ?? 30);
+  const openBills = unpaid.filter((u) => u.kind !== "credit_note" && dueOf(u) >= since);
+  const credits = unpaid.filter((u) => u.kind === "credit_note");
+  const credited = applySupplierCredits(
+    openBills.map((u) => ({ id: u.id, supplier: u.supplierId, due: dueOf(u), amount: Money.of(u.totalTtc) })),
+    credits.map((u) => ({
+      supplier: u.supplierId,
+      number: u.number,
+      date: u.invoiceDate,
+      amount: Money.of(u.totalTtc),
+    })),
+  );
+  const invoiceFlows: (Flow & { overdue: boolean; supplier: string; id: string })[] = openBills
+    .map((u) => ({
+      id: u.id,
+      date: dueOf(u),
+      amount: credited.rest.get(u.id)!.negate().toFixed(),
+      label: `${u.supplier} · facture ${u.number}${creditSuffix(credited.usedOn.get(u.id))}`,
+      kind: "facture" as const,
+      ref: u.id,
+      overdue: dueOf(u) < today,
+      supplier: u.supplier,
+    }))
+    .filter((f) => f.date <= end && !Money.of(f.amount).isZero());
 
   const plans = await listPlanItems(ctx, establishmentId, dbx);
   const planFlows: Flow[] = plans.flatMap((p) =>
@@ -1122,9 +1161,10 @@ export async function treasury(
   const salesFlows: Flow[] = [];
   let salesNote: string | null = null;
   if (opts.includeSales !== false && histDays >= 28) {
-    const weeks = Math.max(1, Math.round(Math.min(56, histDays) / 7));
+    // Semaines entières seulement (C19-002) : sinon un jour de semaine compte une fois de plus que le diviseur.
+    const weeks = Math.floor(Math.min(56, histDays) / 7);
     const byWeekday = new Map<number, Money>();
-    for (const h of hist) {
+    for (const h of hist.filter((x) => x.d >= addDays(today, -7 * weeks))) {
       const wd = new Date(`${h.d}T12:00:00Z`).getUTCDay();
       byWeekday.set(wd, (byWeekday.get(wd) ?? Money.zero()).add(Money.of(h.total)));
     }
@@ -1139,7 +1179,39 @@ export async function treasury(
     salesNote =
       "Pas assez d'historique (4 semaines de relevés classés « ventes ») pour estimer les encaissements : ils ne sont pas comptés.";
 
-  const proj = projectBalance(start, today, days, [...invoiceFlows, ...planFlows, ...salesFlows]);
+  // C19-019 : les encaissements estimés ne vont jamais sans les sorties habituelles, comme sur la page Trésorerie.
+  const habitualFlows: Flow[] = [];
+  let missingOutflows: string[] = [];
+  if (salesFlows.length) {
+    const past = await statementHistory(ctx, establishmentId, addDays(today, -215), today, dbx);
+    const planned = new Set(
+      plans
+        .filter((p) => Money.of(p.amount).isNegative() && p.category && occurrences(p, today, end).length)
+        .map((p) => p.category!),
+    );
+    const habitual = habitualOutflows(past, today, end, planned);
+    const purchases = upcomingPurchases(
+      past,
+      [
+        ...invoiceFlows.filter((f) => !f.overdue),
+        ...plans
+          .filter((p) => p.category === "fournisseurs" && Money.of(p.amount).isNegative())
+          .flatMap((p) => occurrences(p, today, end).map((date) => ({ date, amount: p.amount }))),
+      ].map((f) => ({ date: f.date, amount: Money.of(f.amount).negate().toFixed() })),
+      today,
+      end,
+    );
+    for (const f of [...habitual, ...(purchases?.flows ?? [])])
+      habitualFlows.push({ date: f.date, amount: f.amount, label: f.label, kind: "prevu" });
+    const seen = new Set<string>([
+      ...planned,
+      ...habitual.map((f) => f.category),
+      ...habitualOutflows(past, today, addDays(today, 100), planned).map((f) => f.category),
+    ]);
+    missingOutflows = ESSENTIAL_CATEGORIES.filter((c) => !seen.has(c)).map((c) => bankCategoryLabel(c));
+  }
+
+  const proj = projectBalance(start, today, days, [...invoiceFlows, ...planFlows, ...salesFlows, ...habitualFlows]);
   const threshold = Money.sum(accounts.map((a) => Money.of(a.account.alertThreshold)));
   const breach = proj.series.find((s) => Money.of(s.balance).compare(threshold) < 0) ?? null;
   const sum = (f: Flow[]) => Money.sum(f.map((x) => Money.of(x.amount))).toFixed();
@@ -1175,7 +1247,9 @@ export async function treasury(
       end,
       "forecast",
       "Solde actuel + factures fournisseurs à payer + flux prévus" +
-        (salesFlows.length ? " + encaissements de ventes estimés" : ""),
+        (salesFlows.length
+          ? " + encaissements de ventes estimés + sorties habituelles (salaires, cotisations, loyer, achats…)"
+          : ""),
       [
         "Relevés bancaires",
         "Factures fournisseurs non payées",
@@ -1186,6 +1260,12 @@ export async function treasury(
         isDemo,
         warnings: [
           ...(salesNote ? [salesNote] : []),
+          ...(missingOutflows.length
+            ? [
+                `Solde prévu trop optimiste : ces sorties ne sont ni reconnues dans les relevés ni saisies dans Flux prévus : ${missingOutflows.join(", ")}.`,
+              ]
+            : []),
+          ...creditNotes(credited),
           ...(toClassify ? [`${pluriel(toClassify, "opération")} à classer.`] : []),
         ],
       },
@@ -1211,15 +1291,18 @@ export async function treasury(
       today,
       end,
       "real_unvalidated",
-      "Somme TTC des factures non payées et non rapprochées dont l'échéance tombe avant la fin de la période (en retard comprises)",
+      "Somme TTC des factures non payées et non rapprochées dont l'échéance tombe avant la fin de la période (en retard comprises), avoirs du même fournisseur déduits",
       ["Achats › factures fournisseurs"],
       {
         isDemo,
-        warnings: invoiceFlows.some((f) => f.overdue)
-          ? [
-              `${pluriel(invoiceFlows.filter((f) => f.overdue).length, "facture en retard ou déjà payée", "factures en retard ou déjà payées")} hors relevé : à vérifier.`,
-            ]
-          : [],
+        warnings: [
+          ...(invoiceFlows.some((f) => f.overdue)
+            ? [
+                `${pluriel(invoiceFlows.filter((f) => f.overdue).length, "facture en retard ou déjà payée", "factures en retard ou déjà payées")} hors relevé : à vérifier.`,
+              ]
+            : []),
+          ...creditNotes(credited),
+        ],
       },
     ),
   };
@@ -1240,6 +1323,15 @@ export async function treasury(
     plans: planFlows.sort((a, b) => a.date.localeCompare(b.date)),
     salesTotal: salesFlows.length ? sum(salesFlows) : null,
     salesNote,
+    missingOutflows,
+    credits: credits.map((u) => ({
+      id: u.id,
+      supplier: u.supplier,
+      number: u.number,
+      date: u.invoiceDate,
+      amount: u.totalTtc,
+    })),
+    habitualTotal: habitualFlows.length ? sum(habitualFlows) : null,
     totals: {
       invoices: sum(invoiceFlows),
       planIn: sum(planFlows.filter((f) => !Money.of(f.amount).isNegative())),
