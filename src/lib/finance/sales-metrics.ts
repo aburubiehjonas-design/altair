@@ -99,7 +99,7 @@ export const NOT_PROVIDED = "Non renseigné";
 export const UNCLASSIFIED = "Non classé";
 
 const v2Reason = (col: string) =>
-  `Absent des ventes importées sur la période : importez au format ALTAIR v2 avec la colonne ${col} (Ventes › Formats acceptés).`;
+  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (Ventes › Formats acceptés).`;
 export const SALES_UNAVAILABLE: readonly { key: string; label: string; reason: string }[] = [
   { key: "hour", label: "Ventes par heure", reason: v2Reason("« heure »") },
   {

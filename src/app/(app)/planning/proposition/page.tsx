@@ -165,7 +165,12 @@ export default async function PlanningProposalPage({
                   </td>
                   <td className="num text-right">
                     {d.forecastHt === null ? (
-                      <span className="text-xs text-muted">Donnée manquante</span>
+                      <span
+                        data-manque="Pas assez de ventes passées pour prévoir ce jour."
+                        className="text-xs text-muted"
+                      >
+                        Donnée manquante
+                      </span>
                     ) : (
                       <>
                         {formatEUR(Money.of(d.forecastHt))}{" "}

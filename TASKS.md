@@ -3,6 +3,9 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
+- [x] Audit 360°, chantier 17, Aide, lot 25 (v0.1312) : guides alignés sur les notes 0.1264 à 0.1289.
+- [x] Audit 360°, chantier 17, Aide, lot 24 (v0.1326) : raison précise des « Donnée manquante » des tableaux.
+- [x] Audit 360°, chantier 04 Marketing, tour 20 (v0.1313) : 10 défauts des réponses aux avis, de l'analyse des clients et des réseaux (C04-136 à C04-145, CA04-01).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1287) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
@@ -12,7 +15,6 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
 - [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1277) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 22 (v0.1281) : « Donnée manquante » expliquée, avec le geste.
-- [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1297) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 20 (v0.1296) : 11 guides, nouveautés 0.1190 à 0.1242 relues.
 - [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1291) : cases des fiches de détail expliquées.
 - [x] Audit 360°, chantier 17, Aide, lot 18 (v0.1270) : cases difficiles expliquées.
@@ -235,6 +237,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 18 à 20 (v0.1310) : destination du QR code, nouvelle actualité, notes et listes d'avis, réglages à plusieurs, limite de couverts.
 - [x] Audit 360°, chantier 21 Google, lot 17 (v0.1266) : saisie liée à son restaurant, carte et lien d'avis.
 - [x] Audit 360°, chantier 21 Google, lot 16 (v0.1221) : lien de réservation des actualités, réglages à plusieurs, état des connexions, pause des publications.
 - [x] Audit 360°, chantier 21 Google, lot 15 (v0.1238) : référencement complété par la fiche Google, fausses différences, copie entre restaurants, score des mots-clés.

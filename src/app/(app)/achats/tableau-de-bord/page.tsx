@@ -303,7 +303,9 @@ function Change({
     return (
       <span className="num whitespace-nowrap text-xs" data-n1>
         {previous === null ? (
-          <span className="text-muted">Donnée manquante</span>
+          <span data-manque="Aucun achat connu sur la même période un an avant." className="text-muted">
+            Donnée manquante
+          </span>
         ) : (
           <>
             {formatEUR(previous)}

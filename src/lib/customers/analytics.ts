@@ -54,6 +54,8 @@ export interface ClientAnalysis {
   honoredInWindow: number;
   noShowsInWindow: number;
   coversInWindow: number;
+  /** Clients venus au moins 3 fois, toutes périodes confondues. */
+  regulars: number;
   /** Habitués (≥ 3 visites) sans visite depuis plus de 90 jours, les plus récents d'abord. */
   atRisk: CustomerStats[];
   /** Meilleurs clients de la fenêtre (visites puis couverts). */
@@ -110,6 +112,7 @@ export function analyzeClients(
     honoredInWindow: inWindow.filter((r) => HONORED.has(r.status)).length,
     noShowsInWindow: inWindow.filter((r) => r.status === "no_show").length,
     coversInWindow: active.reduce((a, s) => a + s.coversInWindow, 0),
+    regulars: stats.filter((s) => s.visits >= REGULAR_VISITS).length,
     atRisk: stats
       .filter((s) => s.visits >= REGULAR_VISITS && daysBetween(s.lastVisit, today) > INACTIVE_DAYS)
       .sort((a, b) => b.lastVisit.localeCompare(a.lastVisit) || b.visits - a.visits)

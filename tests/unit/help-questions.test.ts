@@ -3,6 +3,23 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "ajouter-une-personne-au-haccp": [
+    "ajouter un prénom à l'équipe haccp",
+    "la tablette ne montre aucun prénom",
+    "ajouter quelqu'un sur la tablette",
+  ],
+  "changer-de-prestataire-nuisibles": ["changer de prestataire nuisibles", "nouveau contrat dératisation"],
+  "accepter-les-pointages-hors-ligne": ["accepter les pointages hors ligne", "accepter plusieurs pointages"],
+  "relancer-une-signature": ["le salarié n'a pas signé", "relancer un salarié pour signer"],
+  "noter-un-repas-du-personnel": ["repas du personnel"],
+  "savoir-si-je-peux-embaucher": ["simulation", "puis-je embaucher"],
+  "comparer-avec-le-comptable": ["écart avec le comptable"],
+  "rouvrir-une-panne": ["rouvrir une panne", "devis mal saisi", "panne pas réparée"],
+  "comparer-son-instagram": ["comparer mon instagram"],
+  "valider-une-publication": ["publication à valider"],
+  "preparer-une-campagne-du-groupe": ["campagne du groupe"],
+  "ajouter-une-hotte": ["ajouter une hotte"],
+  "personnaliser-laccueil": ["personnaliser l'accueil", "masquer mise en place"],
   "retrouver-un-lot": ["clore un lot"],
   "completer-une-donnee-manquante": ["donnée manquante", "pourquoi il manque un chiffre"],
   "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
@@ -101,7 +118,7 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "completer-une-fiche-client": ["retrouver un client", "client regulier"],
   "figer-un-mois": ["clôturer novembre", "bloquer un mois"],
-  "noter-un-prelevement-de-laboratoire": ["analyse labo"],
+  "noter-un-prelevement-de-laboratoire": ["changer de laboratoire", "analyse labo"],
   "controler-lassiette": ["peser les assiettes"],
   "changer-la-fiche-du-restaurant": ["adresse du resto fausse", "mettre mon siret", "changer le nom du restaurant"],
   "traiter-une-action-corrective": [
@@ -265,7 +282,7 @@ const QUESTIONS: Record<string, string[]> = {
     "inspecteur hygiene",
   ],
   "suivre-les-nuisibles": ["j'ai vu une souris", "cafards dans la cuisine"],
-  "verifier-les-rappels-de-produits": ["rappel produit lidl"],
+  "verifier-les-rappels-de-produits": ["produit rappelé livré après", "rappel produit lidl"],
   "declarer-une-intoxication": ["un client a vomi", "intoxication alimentaire"],
   "envoyer-la-dpae": ["declarer un salarie urssaf"],
   "corriger-un-pointage": [
@@ -326,6 +343,7 @@ const QUESTIONS: Record<string, string[]> = {
   "importer-les-ventes": ["ventes manquantes", "importer z de caisse"],
   "publier-sur-instagram": ["programmer un post", "poster sur instagram", "poster une photo sur insta"],
   "repondre-a-un-groupe": [
+    "groupe à valider",
     "devis pour un groupe",
     "acompte d'un groupe",
     "privatiser la salle",
@@ -380,6 +398,8 @@ describe("aide : questions tapées en plein service", () => {
     ["je me suis trompé de montant acompte", "annuler-mon-acompte"],
     ["mauvaise photo transport", "envoyer-mon-justificatif-de-transport"],
     ["pointer depuis mon telephone", "pointer-avec-mon-telephone"],
+    ["position introuvable", "pointer-avec-mon-telephone"],
+    ["pointer sans réseau", "pointer-avec-mon-telephone"],
     ["oublié de pointer", "prevenir-dun-retard"],
     ["deces dans la famille", "demander-une-absence"],
     ["je peux pas travailler samedi", "donner-mes-disponibilites"],

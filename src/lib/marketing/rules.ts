@@ -96,13 +96,18 @@ export function inSegment(segment: string, c: AudienceStats, today: string): boo
 export function personalize(text: string, firstName: string | null): string {
   const f = firstName?.trim();
   if (f) return text.replace(/\{pr[ée]nom\}/gi, () => f);
-  return text
-    .replace(
-      /(^[ \t]*|[.!?…][ \t]+)\{pr[ée]nom\}[ \t]*[,:!]*[ \t]*(\p{L}?)/gimu,
-      (_m, before: string, next: string) => before + next.toLocaleUpperCase("fr-FR"),
-    )
-    .replace(/,[ \t]*\{pr[ée]nom\}(?=[ \t]*(?:[,.!?;:]|$))/gimu, "")
-    .replace(/[ \t]?\{pr[ée]nom\}/gi, "");
+  return (
+    text
+      // « Cher {prénom}, » sans prénom : « Bonjour, », jamais « Cher, ».
+      .replace(/(?<!\p{L})Ch(?:er|ère)(?:\(e\)|[·.]e|\/chère)?[ \t]+\{pr[ée]nom\}/giu, "Bonjour")
+      .replace(/(?<!\p{L})Dear[ \t]+\{pr[ée]nom\}/giu, "Hello")
+      .replace(
+        /((?:^|[.!?…][ \t]+)[^\p{L}\p{N}{}\n]*)\{pr[ée]nom\}[ \t]*[,:!]*[ \t]*(\p{L}?)/gimu,
+        (_m, before: string, next: string) => before + next.toLocaleUpperCase("fr-FR"),
+      )
+      .replace(/,[ \t]*\{pr[ée]nom\}(?=[ \t]*(?:[,.!?;:]|$))/gimu, "")
+      .replace(/[ \t]?\{pr[ée]nom\}/gi, "")
+  );
 }
 
 export function campaignText(

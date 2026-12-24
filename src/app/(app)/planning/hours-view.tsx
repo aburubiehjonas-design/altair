@@ -112,7 +112,16 @@ export function HoursView({ v }: { v: PlanningView }) {
                     )}
                   </td>
                   <td className="num text-right">
-                    {d.salesHt ? eur(d.salesHt) : <span className="text-muted">Donnée manquante</span>}
+                    {d.salesHt ? (
+                      eur(d.salesHt)
+                    ) : (
+                      <span
+                        data-manque="Les ventes de ce jour ne sont pas arrivées, ou votre rôle ne les montre pas."
+                        className="text-muted"
+                      >
+                        Donnée manquante
+                      </span>
+                    )}
                   </td>
                   <td className="num text-right">
                     {!perf.laborSeen ? reserved : eur(d.allValidated ? d.realCost : d.plannedCost)}

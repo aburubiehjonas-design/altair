@@ -12,6 +12,7 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
+import { deLieu } from "@/lib/format/lieu";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -74,6 +75,7 @@ import {
   type Tx,
 } from "@/lib/services/marketing/google-connection";
 import { DomainError } from "@/lib/errors";
+import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { REVIEW_GONE, isReviewDeleted } from "@/lib/google/moderation";
 import { parisInstant } from "@/lib/social/rules";
@@ -209,7 +211,7 @@ async function draftFor(
   const language = !level.template && detected ? detected : pol.language;
   const d = buildReplyDraft(review, {
     establishment: name,
-    signature: facts.signature || `L'équipe de ${name}`,
+    signature: facts.signature || `L'équipe ${deLieu(name)}`,
     action: level.action,
     template: level.template,
     keywords: await facts.keywords.get(lv)!,
@@ -1552,9 +1554,12 @@ export async function editScheduledReply(
   text: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Empreinte de la réponse affichée : celle qu'un collègue vient d'écrire n'est jamais remplacée sans être lue. */
+  vue = "",
 ) {
   const p = await loadPublication(ctx, reviewId, dbx);
   if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette réponse n'est plus modifiable.");
+  if (vue && ![vue, versionTexte(text)].includes(versionTexte(p.text))) throw new AutopublishError(CHANGE_AVANT_SAISIE);
   const t = await checkReplyText(ctx, p.establishmentId, text, dbx);
   const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
   await dbx.transaction(async (tx) => {
@@ -1572,7 +1577,7 @@ export async function editScheduledReply(
         requestedBy: ctx.userId,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)))
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE), vue ? eq(P.text, p.text) : undefined))
       .returning({ id: P.id });
     if (!done) throw new AutopublishError(ALREADY_LEFT);
     await writeAudit(tx, {
