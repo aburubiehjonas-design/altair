@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Copy, FileDown, Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { SHEET_SECTIONS } from "@/lib/administratif/job-sheets";
 import { getJobSheet, type SheetHolder, type SignState } from "@/lib/services/administratif/administratif-postes";
 import { ActionForm } from "@/components/ui/action-form";
@@ -70,7 +70,7 @@ export default async function SheetPage({
   const s = await requirePage("compliance.view");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const sheet = await getJobSheet(s.ctx, id).catch((e) => {
-    if (e instanceof NotFoundError) notFound();
+    if (e instanceof NotFoundError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const scope = await loadScope(s.ctx, { e: sheet.establishmentId }, { allowAll: false });
