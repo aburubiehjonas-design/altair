@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getWeek } from "@/lib/services/team/planning";
-import { payrollMonth } from "@/lib/services/team/payroll";
+import { payrollToConfirm } from "@/lib/services/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -365,10 +365,11 @@ async function planningAndHoursItems(
 ): Promise<WatchItem[]> {
   const out: WatchItem[] = [];
   const e = `?e=${establishmentId}`;
-  // Semaine et mois lus ensemble (la fiche de paie du mois n'est lue que si l'on peut la voir, comme avant).
+  // Semaine et mois lus ensemble (les heures du mois ne sont lues que si l'on peut voir la paie, comme avant).
   const [week, p] = await allFor(dbx, [
     () => getWeek(ctx, establishmentId, today, dbx),
-    () => (canReadPayroll(ctx) ? payrollMonth(ctx, establishmentId, today.slice(0, 7), dbx) : Promise.resolve(null)),
+    () =>
+      canReadPayroll(ctx) ? payrollToConfirm(ctx, establishmentId, today.slice(0, 7), dbx) : Promise.resolve(null),
   ] as const);
   const danger = week.alerts.filter((a) => a.level === "danger").length;
   if (week.alerts.length)
@@ -381,8 +382,8 @@ async function planningAndHoursItems(
       action: "Planning",
     });
   if (!p) return out;
-  const unconfirmed = p.rows.filter((r) => r.days.plannedPast > 0);
-  const days = unconfirmed.reduce((t, r) => t + r.days.plannedPast, 0);
+  const unconfirmed = p.filter((r) => r.plannedPast > 0);
+  const days = unconfirmed.reduce((t, r) => t + r.plannedPast, 0);
   if (days)
     out.push({
       key: "heures-a-confirmer",
@@ -390,12 +391,12 @@ async function planningAndHoursItems(
       title: "Heures à confirmer",
       detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${unconfirmed
         .slice(0, 4)
-        .map((r) => r.employee.name)
+        .map((r) => r.name)
         .join(", ")}${unconfirmed.length > 4 ? "…" : ""})`,
       href: `/pointeuse/emargement${e}`,
       action: "Émargement",
     });
-  const pending = p.rows.reduce((t, r) => t + r.pendingClock, 0);
+  const pending = p.reduce((t, r) => t + r.pendingClock, 0);
   if (pending)
     out.push({
       key: "pointages-a-valider",
