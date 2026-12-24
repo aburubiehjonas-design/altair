@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.996)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.968)** : cybersécurité, tour 2 : une personne limitée à un restaurant ne change ni ne supprime plus ce qui sert à tous les restaurants du compte.
 **24/12/2026 (v0.985)** : Pannes et entretien (audit 360°, chantier 06, tour 3) : une fiche par équipement avec périodicité, dépanneur et historique ; prochaine date d'entretien toujours juste.
 **24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
