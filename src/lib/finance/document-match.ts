@@ -71,6 +71,26 @@ export function priceGapWithinTolerance(
   return priceGap.abs().lte(expectedPrice.abs().times(tol).div(100));
 }
 
+/**
+ * Écart de prix unitaire, au centime. Deux cas où l'arrondi trompait (audit 360° Achats, tour 13) :
+ * - le montant de la ligne est celui attendu, arrondi au centime près : aucun écart (3 × 1,335 € = 4,00 € imprimé) ;
+ * - produit à quelques centimes : 0,021 € devenu 0,024 € passait inaperçu, alors que 5 000 gobelets coûtent 15 € de plus. Sous
+ *   1 € l'unité, un écart d'au moins 1 % et 10 centimes sur la ligne compte, au dix-millième d'euro.
+ */
+export function unitPriceGap(price: D, expected: D, quantity: D | null, lineHt: D | null): D {
+  const zero = new D(0);
+  const real = price.minus(expected);
+  if (lineHt !== null && quantity !== null && lineHt.minus(quantity.times(expected)).abs().lte("0.005")) return zero;
+  const cents = price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expected.toDecimalPlaces(2, D.ROUND_HALF_UP));
+  const small =
+    expected.gt(0) &&
+    expected.lt(1) &&
+    quantity !== null &&
+    real.abs().div(expected).gte("0.01") &&
+    real.abs().times(quantity).gte("0.10");
+  return cents.isZero() && small ? real.toDecimalPlaces(4, D.ROUND_HALF_UP) : cents;
+}
+
 const STOP = new Set([
   "de",
   "du",
@@ -376,8 +396,7 @@ export function compareLine(
   const expQ = new D(e.quantity),
     expP = new D(e.unitPriceHt);
   const quantityGap = docQ === null ? null : docQ.minus(expQ);
-  const priceGap =
-    price === null ? null : price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expP.toDecimalPlaces(2, D.ROUND_HALF_UP));
+  const priceGap = price === null ? null : unitPriceGap(price, expP, docQ, lineHt);
   if (quantityGap !== null && !quantityGap.isZero()) gaps.push(docQ!.isZero() ? "manquant" : "quantite");
   const tolerated =
     priceGap !== null && !priceGap.isZero() && priceGapWithinTolerance(priceGap, expP, opts.priceTolerancePct);

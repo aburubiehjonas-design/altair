@@ -81,4 +81,4 @@ Attaques sur copie locale uniquement. Isolation : toutes les actions serveur et 
 - Délai maximal d'une requête : 30 s par défaut (ALTAIR_DB_STATEMENT_TIMEOUT_MS, 1 s à 2 min) ; 5 s et lecture seule pour Admin ALTAIR › Base de données.
 - Chaque nuit (4 h) : contrôle du cloisonnement de toutes les tables, du rôle d'isolation et de la croissance des tables (`src/lib/services/platform/db-guard.ts`). Un cloisonnement abîmé fait échouer le signal de vie (e-mail Healthchecks.io) et met la supervision en panne.
 - Journal d'audit : l'adresse IP est effacée 1 an après l'action (v0.498, ADR-309) ; c'est la seule modification que la garde du journal accepte, et la vérification de la chaîne reste complète (`content_hash`).
-
+- Afflux (v0.1274) : les fichiers en base sont plafonnés par restaurant et par jour, et refusés avant que le disque soit plein (`src/lib/db/garde-fichiers.ts`, posé sur la colonne `bytea`). Ce qu'un tiers écrit par un lien ou une adresse (réponse à une demande de prix, mercuriale par e-mail, appareil Wallet) a toujours un plafond par lien.

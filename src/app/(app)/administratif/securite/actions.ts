@@ -15,7 +15,9 @@ import {
   addSafetyDevice,
   archiveSafetyDevice,
   cancelAccident,
+  correctAccident,
   restoreAccident,
+  restoreSafetyDevice,
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import type { DeviceKind } from "@/lib/admin/safety";
@@ -108,6 +110,24 @@ export async function archiveDeviceAction(_p: FormState, f: FormData): Promise<F
   return run(f, "Moyen de secours retiré.", (ctx) => archiveSafetyDevice(ctx, str(f, "id")));
 }
 
+export async function restoreDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Moyen de secours remis au registre.", (ctx) => restoreSafetyDevice(ctx, str(f, "id")));
+}
+
+const accidentOf = (f: FormData) => ({
+  employeeId: str(f, "employeeId"),
+  personName: str(f, "personName"),
+  occurredOn: str(f, "occurredOn"),
+  occurredTime: str(f, "occurredTime"),
+  place: str(f, "place"),
+  circumstances: str(f, "circumstances"),
+  injury: str(f, "injury"),
+  care: str(f, "care"),
+  caregiver: str(f, "caregiver"),
+  witness: str(f, "witness"),
+});
+
 export async function addAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Accident noté dans le registre.", (ctx) =>
@@ -115,19 +135,17 @@ export async function addAccidentAction(_p: FormState, f: FormData): Promise<For
       ctx,
       {
         establishmentId: str(f, "establishmentId"),
-        employeeId: str(f, "employeeId"),
-        personName: str(f, "personName"),
-        occurredOn: str(f, "occurredOn"),
-        occurredTime: str(f, "occurredTime"),
-        place: str(f, "place"),
-        circumstances: str(f, "circumstances"),
-        injury: str(f, "injury"),
-        care: str(f, "care"),
-        caregiver: str(f, "caregiver"),
-        witness: str(f, "witness"),
+        ...accidentOf(f),
       },
       todayParis(),
     ),
+  );
+}
+
+export async function correctAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accident corrigé : il porte un nouveau numéro.", (ctx) =>
+    correctAccident(ctx, str(f, "id"), accidentOf(f), todayParis()),
   );
 }
 

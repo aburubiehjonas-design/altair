@@ -6,6 +6,7 @@ import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import {
   LIGNES_MAX,
   SITES_MAX,
+  avecNomsProches,
   blocChiffres,
   lienPeriode,
   periodeDe,
@@ -16,6 +17,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { correspond, demandeProduitParJour } from "@/lib/ialtair/precision";
 import { nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { remplacer } from "@/lib/ialtair/noms";
 import { normaliser } from "@/lib/ialtair/texte";
 import { hasPermission } from "@/lib/auth/permissions";
 import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
@@ -89,6 +91,60 @@ async function repartiesParJour(d: Demande, p: PeriodeLue, mot: string) {
 }
 
 /** Ventes d'un produit, d'une famille ou d'un endroit, nommés comme dans la caisse. */
+export async function prixDeVente(d: Demande, mot: string): Promise<Bloc> {
+  const p = periodeDe(d, "ca");
+  const tout = await salesGrouped(d.ctx, d.ids, p.period, "article");
+  const lignes = tout.filter((x) => correspond(x.nom, mot));
+  if (!lignes.length) {
+    const proche = avecNomsProches(
+      d,
+      mot,
+      tout.flatMap((x) => (x.nom ? [x.nom] : [])),
+    );
+    if (proche) return prixDeVente(proche, remplacer(mot, proche.lus!));
+  }
+  const parNom = new Map<string, Ligne[]>();
+  for (const x of lignes) parNom.set(x.nom!, [...(parNom.get(x.nom!) ?? []), x]);
+  const prix = [...parNom]
+    .flatMap(([nom, xs]) => {
+      if (xs.some((x) => x.quantity === null)) return [];
+      const n = xs.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"));
+      return n.greaterThan(0) ? [{ nom, n, ttc: somme(xs, "amountTtc").div(n) }] : [];
+    })
+    .sort((a, b) => b.n.comparedTo(a.n));
+  const base = {
+    titre: `Prix de vente : ${mot}`,
+    chiffres: [],
+    sources: SOURCES,
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  };
+  if (!prix.length)
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: `Je ne peux pas donner le prix de vente de « ${mot} » : aucune vente de la période ne porte ce nom avec sa quantité.`,
+      certitude: "absente",
+    });
+  return blocChiffres("ca", d, p, {
+    ...base,
+    texte: `${prix[0]!.nom} : ${formatEUR(prix[0]!.ttc)} TTC en moyenne.`,
+    certitude: "sure",
+    ...(prix.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Prix moyen TTC"],
+            nombres: [1],
+            lignes: prix.slice(0, LIGNES_MAX).map((x) => [x.nom, formatEUR(x.ttc)]),
+            ...(prix.length > LIGNES_MAX ? { reste: `${prix.length - LIGNES_MAX} autres produits.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(p.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
+      "Prix moyen des ventes de la période, remises comprises : il peut différer du prix écrit sur la carte.",
+    ],
+  });
+}
+
 export async function ventesDe(d: Demande, mot: string, par: "article" | "endroit"): Promise<Bloc> {
   const p = periodeDe(d, "ca");
   const c = references(d, p);
@@ -97,6 +153,14 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
     return { tout, lignes: tout.filter((x) => correspond(x.nom, mot) || correspond(x.groupe, mot)) };
   };
   const [ici, avant] = await Promise.all([lire(p.period), lire(c.avant)]);
+  if (!ici.lignes.length) {
+    const proche = avecNomsProches(
+      d,
+      mot,
+      ici.tout.flatMap((x) => [x.nom, x.groupe].filter((n): n is string => n !== null)),
+    );
+    if (proche) return ventesDe(proche, remplacer(mot, proche.lus!), par);
+  }
   if (!ici.lignes.length) return introuvable(d, p, mot, ici.tout.length ? somme(ici.tout, "amountHt") : null);
   const f = (lignes: Ligne[], period: Period) =>
     chiffre({

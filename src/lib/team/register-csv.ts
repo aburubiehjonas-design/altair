@@ -3,13 +3,9 @@
  * Partagé par la route /equipe/registre et le dossier du mode S.O.S. contrôle (v0.90).
  */
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { csvCell as cell } from "@/lib/web/csv";
 import type { personnelRegister } from "@/lib/services/team/team";
 
-const cell = (v: string | null | undefined) => {
-  const s = v ?? "";
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
 const GENDER: Record<string, string> = { F: "F", M: "M", X: "X" };
 

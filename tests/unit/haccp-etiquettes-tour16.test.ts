@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { fmtLabelTime } from "@/lib/format/date-heure";
+import { compositionText } from "@/lib/haccp/kitchen-labels";
+import { ALLERGENS } from "@/lib/recipes/allergens";
+
+const one = (name: string, allergens: string[]) => compositionText([{ name, allergens }]);
+
+describe("étiquettes cuisine (tour 16)", () => {
+  it("un allergène est toujours écrit, même si un autre mot lui ressemble (C01-149)", () => {
+    expect(one("Sauce laitue", ["lait"])).toBe("Sauce laitue (lait)");
+    expect(one("Salade de fruits", ["fruits_coque"])).toBe("Salade de fruits (fruits à coque)");
+    expect(one("Lait entier", ["lait"])).toBe("Lait entier");
+    expect(one("Œuf dur", ["oeufs"])).toBe("Œuf dur");
+    expect(one("Oeufs plein air", ["oeufs"])).toBe("Oeufs plein air");
+  });
+  it("le libellé de chacun des 14 allergènes le cite", () => {
+    for (const a of ALLERGENS) expect(one(a.label, [a.code])).toBe(a.label);
+  });
+  it("une étiquette saisie après coup n'affiche pas d'heure inventée (C01-147)", () => {
+    expect(fmtLabelTime(new Date("2026-12-20T12:00:00Z"))).toBe("20/12/2026");
+    expect(fmtLabelTime(new Date("2026-12-20T12:00:01.250Z"))).toBe("20/12/2026 13:00");
+  });
+  it("base vide ou nom introuvable : l'étiquette au nom tapé reste possible (C01-153)", () => {
+    const f = readFileSync("src/app/(app)/haccp/etiquettes/label-form.tsx", "utf8");
+    expect(f.match(/\{freeButton\(/g)).toHaveLength(2);
+  });
+});
