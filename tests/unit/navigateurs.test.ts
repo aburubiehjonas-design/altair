@@ -166,10 +166,14 @@ describe("texte du téléphone à 200 %", () => {
     );
   });
   it("la règle suit aussi le réglage de l'iPhone, qui fixe la racine en pixels", () => {
-    const joue = (largeur: number, racine: number) => {
+    const joue = (largeur: number, racine: number, posee = "") => {
       const marque: Record<string, boolean> = {};
       const ecoutes: (() => void)[] = [];
-      const documentElement = { clientWidth: largeur, toggleAttribute: (n: string, v: boolean) => (marque[n] = v) };
+      const documentElement = {
+        clientWidth: largeur,
+        style: { fontSize: posee },
+        toggleAttribute: (n: string, v: boolean) => (marque[n] = v),
+      };
       new Function("document", "getComputedStyle", "innerWidth", "screen", "addEventListener", grandTexteScript)(
         { documentElement, addEventListener: (_: string, f: () => void) => ecoutes.push(f) },
         () => ({ fontSize: `${racine}px` }),
@@ -187,6 +191,7 @@ describe("texte du téléphone à 200 %", () => {
       return avant;
     };
     expect(joue(390, 25.6)).toBe(true); // iPhone, texte au maximum
+    expect(joue(390, 16, "25.6px")).toBe(true); // « Réduire les animations » : la taille calculée est encore l'ancienne
     expect(joue(390, 32)).toBe(true); // police du navigateur à 200 %
     expect(joue(320, 16)).toBe(false);
     expect(joue(390, 17)).toBe(false);
