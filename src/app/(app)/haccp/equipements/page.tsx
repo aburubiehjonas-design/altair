@@ -132,7 +132,7 @@ export default async function EquipmentPage({
                             <span className="inline-flex items-start gap-1 text-xs max-sm:-ml-2.5">
                               {!e.archivedAt && (
                                 <Link
-                                  href={`/haccp/equipements?e=${est.id}&edit=${e.id}`}
+                                  href={`/haccp/equipements?e=${est.id}&edit=${e.id}#modifier`}
                                   className="inline-flex h-8 items-center rounded-btn px-2.5 max-sm:h-11 text-meta font-semibold text-accent hover:bg-accent-soft"
                                 >
                                   Modifier
@@ -173,7 +173,7 @@ export default async function EquipmentPage({
           </Card>
           {canManage && (
             <FoldUnless open={addFirst}>
-              <Card className={addFirst ? "order-first xl:order-none xl:self-start" : "xl:self-start"}>
+              <Card id="modifier" className={addFirst ? "order-first xl:order-none xl:self-start" : "xl:self-start"}>
                 <CardTitle
                   action={
                     editing ? (

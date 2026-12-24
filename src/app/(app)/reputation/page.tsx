@@ -198,7 +198,7 @@ export default async function ReputationPage({
             }))}
           />
           {theme && (
-            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>
+            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
               Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
               <Link href={link(filter)} className="text-accent underline">
                 Retirer ce thème
@@ -316,7 +316,7 @@ export default async function ReputationPage({
                   {themes.themes.map((t) => (
                     <li key={t.code}>
                       <Link
-                        href={link("tous", t.code)}
+                        href={`${link("tous", t.code)}#theme-choisi`}
                         className="-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 lg:min-h-0 text-sm hover:bg-surface-2"
                         data-theme={t.code}
                         aria-current={theme === t.code ? "page" : undefined}
