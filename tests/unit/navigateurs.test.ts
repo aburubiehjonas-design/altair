@@ -153,3 +153,10 @@ describe("tablette en paysage (1024 px)", () => {
     expect(code).not.toMatch(/lg:col-span|lg:hidden|lg:grid"/);
   });
 });
+
+describe("texte du téléphone à 200 %", () => {
+  it("la cloche grandit comme son compteur (rem), sinon il la recouvre", () => {
+    const { code } = tsx.find(({ f }) => f.endsWith("notifications/bell.tsx"))!;
+    expect(code).toMatch(/<Bell className="h-\[1\.125rem\] w-\[1\.125rem\]"/);
+  });
+});

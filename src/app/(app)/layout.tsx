@@ -371,7 +371,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div
             role="status"
             data-annonce-erreurs
-            className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg max-sm:flex-nowrap max-sm:justify-between max-sm:text-left"
+            className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg min-[20rem]:max-sm:flex-nowrap max-sm:justify-between max-sm:text-left"
           >
             <span>
               À partir du {SUIVI_ERREURS_DEBUT_LABEL}, le détail technique des pannes sera envoyé à Sentry (Allemagne),
