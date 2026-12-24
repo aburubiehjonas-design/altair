@@ -188,7 +188,7 @@ async function listPlatformOrganizationsUnscoped(
       admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
       ownerEmail: sql<
         string | null
-      >`(array_agg(${u.email} order by ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
+      >`(array_agg(${u.email} order by (${u.disabledAt} is not null), ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
     })
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))

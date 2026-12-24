@@ -236,6 +236,16 @@ describe("suspension d'une organisation", () => {
     expect(await states()).toEqual({ campagne: "envoye", suspension: "echec" });
   });
 
+  it("contact du client : un propriétaire encore actif passe avant un propriétaire désactivé (C14-052)", async () => {
+    const K = await makeTenant("Kiosque");
+    const N = await makeTenant("Relais");
+    await db.insert(schema.memberships).values({ userId: N.userId, organizationId: K.org.id, role: "owner" });
+    const email = async () => (await listPlatformOrganizations(A.userId)).find((o) => o.id === K.org.id)!.ownerEmail;
+    expect(await email()).toMatch(/^kiosque-/);
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, K.userId));
+    expect(await email()).toMatch(/^relais-/);
+  });
+
   it("un compte membre d'une autre organisation active garde l'accès à celle-ci", async () => {
     const B = await makeTenant("Bistrot");
     await db.insert(schema.memberships).values({ userId: B.userId, organizationId: R.org.id, role: "manager" });

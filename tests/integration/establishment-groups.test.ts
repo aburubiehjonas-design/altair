@@ -22,7 +22,11 @@ import { createDeduction, monthDeductions } from "@/lib/services/team/payroll-de
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { monthVariables } from "@/lib/services/finance/month-close";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
+import { deleteCompany } from "@/lib/services/account/company-deletion";
+import { eraseOrganization } from "@/lib/services/platform/platform-admin";
+import { withTenant } from "@/lib/db/tenant";
+import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.20", demande: "Propriétaire, e-mail du 18/12" };
 let A: Awaited<ReturnType<typeof makeTenant>>; // ALTAIR (super-administrateur)
@@ -357,5 +361,52 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, gerant))).toHaveLength(0);
     expect(await listEstablishmentGroups(A.userId)).toEqual([]);
     expect((await db.select().from(schema.establishments)).length).toBe(3);
+  });
+});
+
+describe("un client efface ce que le groupe ouvrait (C14-050, C14-051)", () => {
+  let Z: Awaited<ReturnType<typeof makeTenant>>, W: Awaited<ReturnType<typeof makeTenant>>;
+  let z1: string, z2: string, w1: string, company: string, groupId: string, gerant: string;
+
+  beforeAll(async () => {
+    Z = await makeTenant("Zephyr");
+    W = await makeTenant("Vent");
+    company = (await createCompany(Z.ctx, { legalName: "Zephyr SAS" })).id;
+    z1 = (await createEstablishment(Z.ctx, { companyId: company, name: "Zephyr Nord" })).id;
+    z2 = (await createEstablishment(Z.ctx, { companyId: company, name: "Zephyr Sud" })).id;
+    const cw = await createCompany(W.ctx, { legalName: "Vent SAS" });
+    w1 = (await createEstablishment(W.ctx, { companyId: cw.id, name: "Vent" })).id;
+    groupId = (await createEstablishmentGroup(A.userId, "Groupe des vents", META)).id;
+    await setGroupEstablishments(A.userId, groupId, [z1, z2, w1], META);
+    await addGroupManager(A.userId, groupId, { name: "Gérant fictif", email: "vents@exemple.test" }, META);
+    gerant = (await db.select().from(schema.users).where(eq(schema.users.email, "vents@exemple.test")))[0]!.id;
+    await markArchivesTaken();
+  });
+
+  it("dernier établissement effacé par le propriétaire : l'accès du gérant se ferme, pas avant", async () => {
+    const { token } = await createSession(gerant, { ip: null, userAgent: null });
+    await db.update(schema.sessions).set({ organizationId: Z.org.id }).where(eq(schema.sessions.userId, gerant));
+    expect(await getSession(token)).not.toBeNull();
+    // Comme sur le site : la requête du propriétaire est isolée à son compte (RLS).
+    await withTenant(Z.org.id, () => deleteEstablishment(Z.ctx, { establishmentId: z1, confirmName: "Zephyr Nord" }));
+    expect(await linked((await membership(gerant, Z.org.id))!.id)).toEqual([z2]);
+    await withTenant(Z.org.id, () => deleteCompany(Z.ctx, { companyId: company, confirmName: "Zephyr SAS" }));
+    expect(await membership(gerant, Z.org.id)).toBeUndefined();
+    expect(await membership(gerant, W.org.id)).toBeDefined();
+    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, gerant))).toEqual([]);
+    const log = await db
+      .select({ userId: schema.auditLog.userId })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, Z.org.id), eq(schema.auditLog.action, "member.remove")));
+    expect(log).toEqual([{ userId: Z.userId }]);
+  });
+
+  it("client effacé : son gérant sans autre accès quitte le groupe, au lieu d'y rester « Compte supprimé »", async () => {
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, W.org.id));
+    await db.transaction((tx) =>
+      eraseOrganization(tx, org!, { userId: null, action: "organization.closed", ip: null }),
+    );
+    const g = (await listEstablishmentGroups(A.userId)).find((x) => x.id === groupId)!;
+    expect(g).toMatchObject({ establishments: [], managers: [] });
   });
 });
