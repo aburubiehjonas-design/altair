@@ -29,15 +29,15 @@ const TODAY = "2026-12-22";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, empty: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
-const sell = async (days: string[]) => {
+const sell = async (days: string[], place = est) => {
   const [batch] = await db
     .insert(schema.salesImportBatches)
     .values({
       organizationId: A.ctx.organizationId,
-      establishmentId: est,
+      establishmentId: place,
       source: "csv",
       fileName: `${days[0]}.csv`,
-      fileSha256: days[0]!,
+      fileSha256: `${place}-${days[0]}`,
       rowCount: days.length,
       totalHt: "0",
       totalTtc: "0",
@@ -50,7 +50,7 @@ const sell = async (days: string[]) => {
   await db.insert(schema.salesEntries).values(
     days.map((d) => ({
       organizationId: A.ctx.organizationId,
-      establishmentId: est,
+      establishmentId: place,
       batchId: batch!.id,
       businessDate: d,
       ticketRef: d,
@@ -91,6 +91,14 @@ describe("Objectif du mois", () => {
     expect(o.rest).toBe("13200.00");
     expect(o.daysLeft).toBe(9);
     expect(o.slots).toBeNull();
+  });
+  it("mois préparé longtemps à l'avance : les 8 dernières semaines connues servent (C05-027)", async () => {
+    await saveObjective(A.ctx, est, { month: "2027-05", revenueTtc: "33 000", covers: "" }, TODAY);
+    const o = await objectiveMonth(A.ctx, est, "2027-05", TODAY);
+    expect(o).toMatchObject({ profileKnown: true, canConvert: true, recentAverage: "22.00" });
+    expect(o.goal).toMatchObject({ ht: "30000.00", covers: 1500 });
+    // Fermé le dimanche : cinq dimanches en mai 2027.
+    expect(o.openDays).toBe(26);
   });
   it("sans vente importée, le HT est demandé et rien n'est inventé", async () => {
     await expect(
@@ -223,5 +231,19 @@ describe("PDF et envois", () => {
     await sell(daysBetween("2026-12-28", "2027-01-03"));
     expect(await runObjectiveSendings(addDays("2027-01-03", 1), "09:00")).toEqual({ sent: 0, skipped: 0 });
     expect((await mails()).filter((m) => m.toEmail === "parti@test.local")).toHaveLength(0);
+  });
+  it("fermé le dimanche : le point part le lundi, sans attendre une vente qui ne viendra pas (C05-028)", async () => {
+    const company = (await createCompany(A.ctx, { legalName: "Fermé dimanche SAS" })).id;
+    const shut = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot fermé dimanche" })).id;
+    await sell(
+      daysBetween("2026-10-26", "2026-12-25").filter((d) => isoWeekday(d) !== 7),
+      shut,
+    );
+    const on = { week: true, review: false, plan: false, recipients: [A.ctx.userId] };
+    await saveObjectiveSendings(A.ctx, shut, on, TODAY);
+    // Le samedi manque encore : on attend.
+    expect(await runObjectiveSendings("2026-12-28", "09:00")).toEqual({ sent: 0, skipped: 0 });
+    await sell(["2026-12-26"], shut);
+    expect(await runObjectiveSendings("2026-12-28", "09:05")).toEqual({ sent: 1, skipped: 0 });
   });
 });

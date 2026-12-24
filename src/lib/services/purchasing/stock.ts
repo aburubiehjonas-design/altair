@@ -410,6 +410,8 @@ export async function createInventory(
     })
     .parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  // Un inventaire validé ne s'annule pas : daté de l'an prochain par erreur, il resterait « le dernier » jusque-là.
+  if (data.countDate > parisToday()) throw new StockError("La date de l'inventaire ne peut pas être dans le futur.");
   await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.countDate, (m) => new StockError(m), {
     inventory: true,
   });
@@ -584,6 +586,10 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const data = await getInventory(ctx, id, dbx);
   if (!data) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (data.inv.status !== "draft") throw new StockError("Inventaire déjà validé.");
+  if (data.inv.countDate > parisToday())
+    throw new StockError(
+      `Cet inventaire est daté du ${frDate(data.inv.countDate)} : il se valide à partir de ce jour. Si la date est fausse, supprimez ce brouillon et recommencez avec la bonne date.`,
+    );
   await assertStockPeriodOpen(
     dbx,
     ctx.organizationId,
@@ -655,6 +661,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
         throw new StockError(
           "Les quantités de cet inventaire viennent d'être modifiées : rechargez la page puis validez à nouveau.",
         );
+      const valued: { id: string; cost: string; value: string }[] = [];
       for (const l of data.lines) {
         const last = prices.get(l.line.itemId)!.price;
         const pl = prevLines.get(l.line.itemId);
@@ -666,11 +673,16 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
         const cost = (v.unitCost ?? toDecimal(last)).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
         const value = v.value ?? inventoryLineValue(l.line.quantity, last)!;
         total = total.add(value);
-        await tx
-          .update(schema.inventoryLines)
-          .set({ unitCost: cost, value: value.toFixed() })
-          .where(eq(schema.inventoryLines.id, l.line.id));
+        valued.push({ id: l.line.id, cost, value: value.toFixed() });
       }
+      // Une seule requête par paquet de 500 lignes : ligne par ligne, 1 000 produits faisaient 1 000 allers-retours.
+      for (let i = 0; i < valued.length; i += 500)
+        await tx.execute(sql`UPDATE inventory_lines l SET unit_cost = v.cost::numeric, value = v.value::numeric
+          FROM (VALUES ${sql.join(
+            valued.slice(i, i + 500).map((v) => sql`(${v.id}, ${v.cost}, ${v.value})`),
+            sql`, `,
+          )}) AS v(id, cost, value)
+          WHERE l.id = v.id::uuid AND l.inventory_id = ${id} AND l.organization_id = ${ctx.organizationId}`);
       await tx
         .update(schema.inventories)
         .set({ status: "validated", totalValue: total.toFixed(), validatedBy: ctx.userId, validatedAt: new Date() })
