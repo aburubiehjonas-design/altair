@@ -7,7 +7,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { jourParis } from "@/lib/format/date-heure";
-import { mondayOf } from "@/lib/team/planning";
+import { hourBankYear, hourBankYearStart } from "@/lib/services/team/hour-bank";
 
 interface RestChange {
   /** Mois (AAAA-MM) à partir duquel le réglage vaut. */
@@ -22,6 +22,24 @@ export function restOnMonth(changes: readonly RestChange[], month: string, curre
   return changes.findLast((c) => c.month <= month)?.after ?? changes[0]!.before;
 }
 
+interface BankChange {
+  /** Jour où la bande d'heures a été activée ou coupée. */
+  date: string;
+  before: boolean;
+  after: boolean;
+}
+
+/**
+ * Les heures d'une année sont-elles dans la bande d'heures ? Elle compte toute l'année en cours dès qu'elle est activée, et
+ * plus rien dès qu'elle est coupée. Une année finie garde l'état de sa dernière semaine : son solde a été réglé ou reporté,
+ * la couper ou la réactiver ensuite n'y change rien (C02-112).
+ */
+export function bankCoversYear(changes: readonly BankChange[], year: number, today: string, current: boolean): boolean {
+  const next = hourBankYearStart(year + 1);
+  if (today < next || !changes.length) return current;
+  return changes.findLast((c) => c.date < next)?.after ?? changes[0]!.before;
+}
+
 export interface RestRules {
   /** Les heures supplémentaires d'une semaine (son lundi) vont-elles au repos compensateur dans ce restaurant ? */
   creditsRest: (establishmentId: string, monday: string) => boolean;
@@ -32,7 +50,11 @@ export interface RestRules {
 }
 
 /** Réglages de tous les restaurants de l'organisation. L'appelant a vérifié les droits. */
-export async function restRules(organizationId: string, dbx: DB): Promise<RestRules> {
+export async function restRules(
+  organizationId: string,
+  dbx: DB,
+  today: string = jourParis(new Date()),
+): Promise<RestRules> {
   const A = schema.auditLog,
     L = schema.leaveSettings,
     E = schema.establishments;
@@ -40,18 +62,28 @@ export async function restRules(organizationId: string, dbx: DB): Promise<RestRu
     dbx
       .select({ action: A.action, entityId: A.entityId, before: A.before, after: A.after, at: A.createdAt })
       .from(A)
-      .where(and(eq(A.organizationId, organizationId), inArray(A.action, ["leave.settings", "hour_bank.enable"])))
+      .where(
+        and(
+          eq(A.organizationId, organizationId),
+          inArray(A.action, ["leave.settings", "hour_bank.enable", "hour_bank.disable"]),
+        ),
+      )
       .orderBy(asc(A.chainSeq)),
     dbx.select({ id: L.establishmentId, on: L.overtimeAsRest }).from(L).where(eq(L.organizationId, organizationId)),
     dbx.select({ id: E.id, hourBank: E.hourBank }).from(E).where(eq(E.organizationId, organizationId)),
   ]);
   const changes = new Map<string, RestChange[]>();
-  const bankFrom = new Map<string, string>();
+  const bankChanges = new Map<string, BankChange[]>();
   for (const l of log) {
     const id = l.entityId ?? "";
-    if (l.action === "hour_bank.enable") {
-      // La bande d'heures compte toute son année : celle du jour où elle est activée.
-      bankFrom.set(id, mondayOf(jourParis(l.at)).slice(0, 4));
+    if (l.action.startsWith("hour_bank.")) {
+      const was = l.before as { hourBank?: boolean } | null,
+        now = l.after as { date?: string } | null;
+      const on = l.action === "hour_bank.enable";
+      bankChanges.set(id, [
+        ...(bankChanges.get(id) ?? []),
+        { date: now?.date ?? jourParis(l.at), before: was?.hourBank ?? !on, after: on },
+      ]);
       continue;
     }
     const after = l.after as { overtimeAsRest?: boolean; month?: string } | null;
@@ -66,15 +98,14 @@ export async function restRules(organizationId: string, dbx: DB): Promise<RestRu
     ]);
   }
   const current = new Map(settings.map((s) => [s.id, s.on]));
-  const bank = new Map(places.filter((p) => p.hourBank).map((p) => [p.id, bankFrom.get(p.id) ?? ""]));
+  const bankNow = new Set(places.filter((p) => p.hourBank).map((p) => p.id));
   const restOn = (id: string, month: string) => restOnMonth(changes.get(id) ?? [], month, current.get(id) ?? false);
   return {
     restOn,
     everRest: (id) => (current.get(id) ?? false) || (changes.get(id) ?? []).some((c) => c.before || c.after),
     creditsRest: (id, monday) => {
-      const from = bank.get(id);
       // Bande d'heures : l'écart de la semaine y est déjà compté, il ne donne pas aussi du repos.
-      if (from !== undefined && monday.slice(0, 4) >= from) return false;
+      if (bankCoversYear(bankChanges.get(id) ?? [], hourBankYear(monday), today, bankNow.has(id))) return false;
       return restOn(id, monday.slice(0, 7));
     },
   };

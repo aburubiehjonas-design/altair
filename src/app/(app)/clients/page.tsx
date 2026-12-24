@@ -176,7 +176,7 @@ export default async function CustomersPage({
           {page > 1 && (
             <Link
               href={link({ p: String(page - 1) })}
-              className="rounded-btn border border-border px-3 py-2 font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex min-h-11 items-center rounded-btn border border-border px-3 font-semibold bg-surface lg:min-h-9 shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Précédente
             </Link>
@@ -187,7 +187,7 @@ export default async function CustomersPage({
           {page < list.pages && (
             <Link
               href={link({ p: String(page + 1) })}
-              className="rounded-btn border border-border px-3 py-2 font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex min-h-11 items-center rounded-btn border border-border px-3 font-semibold bg-surface lg:min-h-9 shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Suivante
             </Link>

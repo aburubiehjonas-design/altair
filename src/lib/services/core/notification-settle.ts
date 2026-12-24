@@ -122,9 +122,10 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       where p.review = 'a_verifier' and ${sameScope(sql`x`)}`,
   },
   {
+    // Délai de signature passé : le salarié ne peut plus signer, un nouvel envoi le préviendra.
     kinds: ["document_a_signer"],
     open: sql`select 1 from ${schema.signatureRequests} x join ${schema.employees} e on e.id = x.employee_id
-      where x.status = 'en_attente' and x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id`,
+      where x.status = 'en_attente' and x.expires_at > now() and x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id`,
   },
   {
     kinds: ["automatisation_a_valider"],

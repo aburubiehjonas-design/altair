@@ -7,7 +7,7 @@
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { seasonalMoments } from "@/lib/google-posts/rules";
+import { anonymizeReviewExcerpt, seasonalMoments } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
   bestPostingTimes,
@@ -291,7 +291,8 @@ export async function socialInsights(
     const [n] = await dbx
       .select({
         n: sql<number>`count(*)::int`,
-        last: sql<string | null>`(array_agg(${RV.text} ORDER BY ${RV.reviewedOn} DESC))[1]`,
+        last: sql<string | null>`(array_agg(${RV.text} ORDER BY ${RV.reviewedOn} DESC, ${RV.id}))[1]`,
+        author: sql<string | null>`(array_agg(${RV.author} ORDER BY ${RV.reviewedOn} DESC, ${RV.id}))[1]`,
       })
       .from(RV)
       .where(
@@ -311,7 +312,9 @@ export async function socialInsights(
         detail:
           "Le plus récent est repris dans la légende, sans le nom du client. Ajoutez une photo de la salle ou d'un plat.",
         href: program("avis"),
-        caption: n.last ? ideaCaption({ kind: "avis", text: n.last }, e.name) : null,
+        caption: n.last
+          ? ideaCaption({ kind: "avis", text: anonymizeReviewExcerpt(n.last, n.author, 400) }, e.name)
+          : null,
         mediaId: null,
       });
   }

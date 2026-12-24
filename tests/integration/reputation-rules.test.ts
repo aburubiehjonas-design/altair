@@ -682,4 +682,58 @@ describe("automatisation « avis_negatif »", () => {
     expect((await runAutomations(A.ctx.organizationId, "2026-12-01", 9)).notified).toBe(0);
     expect(rule.trigger).toBe("avis_negatif");
   });
+
+  it("destinataire en congé : cloche seule pour ce qu'un collègue présent reçoit aussi (audit notifications, tour 24)", async () => {
+    const org = A.ctx.organizationId;
+    const { notifications: N, notificationDeliveries: D, pushSubscriptions: S } = schema;
+    await db.delete(schema.automationRuns);
+    await db.delete(D);
+    await db.delete(N);
+    await db.delete(S);
+    for (const id of [u.owner!, u.manager!])
+      await db.insert(S).values({
+        organizationId: org,
+        userId: id,
+        endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
+        p256dh: "B".repeat(87),
+        auth: "a".repeat(22),
+      });
+    const [e] = await db
+      .insert(schema.employees)
+      .values({
+        organizationId: org,
+        establishmentId: est1,
+        team: "Direction",
+        registryNumber: 9100,
+        firstName: "Olga",
+        birthName: "Test",
+        lastName: "Test",
+        userId: u.owner!,
+      })
+      .returning({ id: schema.employees.id });
+    await db.insert(schema.planningAbsences).values({
+      organizationId: org,
+      employeeId: e!.id,
+      date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }),
+      kind: "conge_paye",
+      createdBy: u.owner!,
+    });
+    await runAutomations(org, TODAY, 10);
+    const bells = async (id: string) => (await bell(id, "automatisation")).map((x) => x.href!).sort();
+    const rang = async (id: string) =>
+      (
+        await db
+          .select()
+          .from(D)
+          .where(and(eq(D.userId, id), eq(D.channel, "push"), eq(D.status, "en_attente")))
+      )
+        .map((d) => (d.payload as { href: string }).href)
+        .sort();
+    const [owner, manager] = [await bells(u.owner!), await bells(u.manager!)];
+    expect(manager.length).toBeGreaterThan(0);
+    expect(await rang(u.manager!)).toEqual(manager);
+    // L'autre restaurant n'a personne d'autre : la personne en congé reste prévenue sur son téléphone.
+    expect(owner.length).toBeGreaterThan(manager.length);
+    expect(await rang(u.owner!)).toEqual(owner.filter((h) => !manager.includes(h)));
+  });
 });

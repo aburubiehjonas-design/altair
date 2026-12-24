@@ -200,6 +200,7 @@ export default async function ReputationPage({
           {theme && (
             <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
               Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
+              <span className="text-xs text-muted">12 derniers mois</span>
               <Link href={link(filter)} className="text-accent underline">
                 Retirer ce thème
               </Link>

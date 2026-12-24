@@ -58,6 +58,13 @@ export default async function ClockWeekPage({
   };
   /** Une journée ; `short` : carte du téléphone, où sept jours tiennent sur une ligne. */
   const cellText = (c: Row["cells"][number], short = false) => {
+    // Pointé sans réseau, pas encore accepté : ni « Départ manquant », ni « 0 h 00 ».
+    if (c.pending)
+      return (
+        <span className="text-warning" aria-label="Pointage hors ligne à valider">
+          {short ? "à val." : "À valider"}
+        </span>
+      );
     if (c.running) return <span className="text-info">{short ? "là" : "En cours"}</span>;
     if (c.worked === null)
       return short ? (
@@ -76,7 +83,7 @@ export default async function ClockWeekPage({
       <PageHeader
         eyebrow="RH & Planning"
         title="Heures pointées de la semaine"
-        description="Heures pointées et validées, comparées au planning. « Départ manquant » : la sortie n'a pas été pointée ce jour-là."
+        description="Heures pointées et validées, comparées au planning. « Départ manquant » : la sortie n'a pas été pointée ce jour-là. « À valider » : un pointage fait sans réseau attend l'accord du responsable et ne compte pas encore."
         actions={
           <EstablishmentPicker
             action="/pointeuse/semaine"
@@ -116,7 +123,7 @@ export default async function ClockWeekPage({
               <ul className="grid items-start gap-2 @3xl:grid-cols-2 @3xl:gap-3 @5xl:hidden">
                 {w.rows.map((r) => {
                   const gap = gapOf(r);
-                  const missing = r.cells.filter((c) => c.worked === null && !c.running);
+                  const missing = r.cells.filter((c) => c.worked === null && !c.running && !c.pending);
                   return (
                     <li key={r.employee.id}>
                       <Card className="p-3.5" data-week-card>
@@ -150,6 +157,15 @@ export default async function ClockWeekPage({
                             </li>
                           ))}
                         </ul>
+                        {r.cells.some((c) => c.pending) && (
+                          <p className="mt-2 text-xs text-warning">
+                            Pointage hors ligne à valider :{" "}
+                            {r.cells
+                              .filter((c) => c.pending)
+                              .map((c) => dayLabel(c.day))
+                              .join(", ")}
+                          </p>
+                        )}
                         {missing.length > 0 && (
                           <p className="mt-2 text-xs text-warning">
                             Départ manquant : {missing.map((c) => dayLabel(c.day)).join(", ")}

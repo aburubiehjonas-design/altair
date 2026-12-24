@@ -251,6 +251,8 @@ async function setSignupOpenUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const before = await getPlatformSettings(tx);
+    // Page restée ouverte ailleurs : déjà fait. Une ligne de journal de plus changeait la date affichée (C14-090).
+    if (before.signupOpen === open) return { signupOpen: open, changed: false };
     await tx
       .insert(schema.platformSettings)
       .values({ id: 1, signupOpen: open, updatedBy: adminUserId, updatedAt: new Date() })
@@ -269,7 +271,7 @@ async function setSignupOpenUnscoped(
       after: { signupOpen: open },
       ip: meta.ip,
     });
-    return { signupOpen: open };
+    return { signupOpen: open, changed: true };
   });
 }
 

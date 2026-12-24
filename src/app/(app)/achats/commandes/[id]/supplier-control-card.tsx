@@ -53,10 +53,15 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
                   {!l.doc ? (
                     "absent"
                   ) : l.docQuantity === null ? (
-                    <span className="text-xs text-muted">Donnée manquante</span>
+                    <span
+                      data-manque="Le document du fournisseur ne donne pas cette quantité."
+                      className="text-xs text-muted"
+                    >
+                      Donnée manquante
+                    </span>
                   ) : (
                     <>
-                      {formatQuantity(l.docQuantity)} {l.expected?.unit ?? l.doc.unit ?? ""}
+                      {unitCount(l.docQuantity, l.expected?.unit ?? l.doc.unit)}
                       {l.doc.quantity &&
                       (l.doc.unit || !l.docQuantity.eq(l.doc.quantity)) &&
                       l.doc.unit !== l.expected?.unit ? (
@@ -78,7 +83,12 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
                 <div className="min-w-0 max-md:text-right">
                   {l.docUnitPrice === null ? (
                     l.doc ? (
-                      <span className="text-xs text-muted">Donnée manquante</span>
+                      <span
+                        data-manque="Le document du fournisseur ne donne pas ce prix."
+                        className="text-xs text-muted"
+                      >
+                        Donnée manquante
+                      </span>
                     ) : (
                       "—"
                     )

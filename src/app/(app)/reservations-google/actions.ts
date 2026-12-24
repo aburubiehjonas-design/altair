@@ -25,6 +25,7 @@ import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { normalizePhone, type ReservationSource } from "@/lib/reservations/rules";
 
@@ -45,24 +46,30 @@ export async function openPageAction(_p: FormState, f: FormData): Promise<FormSt
   const s = await requirePage("reservations.settings");
   const establishmentId = str(f, "establishmentId"),
     enabled = str(f, "enabled") === "1";
+  let open;
   try {
     const cur = await getOnlineSettings(s.ctx, establishmentId);
-    await saveOnlineSettings(s.ctx, {
-      establishmentId,
-      enabled,
-      maxCovers: str(f, "maxCovers") || String(cur.maxCovers),
-      autoConfirm: str(f, "autoConfirm") === "1",
-      leadMinutes: str(f, "leadMinutes") || String(cur.leadMinutes),
-      days: str(f, "days") || String(cur.days),
-      message: f.has("message") ? str(f, "message") : cur.message,
-      // Case montrée à ceux qui peuvent traiter ces demandes (page Groupes) ; sinon le réglage ne bouge pas.
-      groups: hasPermission(s.ctx, "quotes.manage") ? str(f, "groups") === "1" : cur.groups,
-    });
+    const saved = await saveOnlineSettings(
+      s.ctx,
+      {
+        establishmentId,
+        enabled,
+        maxCovers: str(f, "maxCovers") || String(cur.maxCovers),
+        autoConfirm: str(f, "autoConfirm") === "1",
+        leadMinutes: str(f, "leadMinutes") || String(cur.leadMinutes),
+        days: str(f, "days") || String(cur.days),
+        message: f.has("message") ? str(f, "message") : cur.message,
+        // Case montrée à ceux qui peuvent traiter ces demandes (page Groupes) ; sinon le réglage ne bouge pas.
+        groups: hasPermission(s.ctx, "quotes.manage") ? str(f, "groups") === "1" : cur.groups,
+      },
+      { inchanges: champsInchanges(f) },
+    );
+    open = saved.onlineEnabled;
   } catch (e) {
     return fail(e);
   }
   revalidatePath(PATH);
-  return { status: "success", message: enabled ? "Page de réservation ouverte." : "Page de réservation fermée." };
+  return { status: "success", message: `Réglages enregistrés. Page de réservation ${open ? "ouverte" : "fermée"}.` };
 }
 
 export async function servicesAction(_p: FormState, f: FormData): Promise<FormState> {

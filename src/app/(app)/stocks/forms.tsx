@@ -55,6 +55,10 @@ export function NewInventoryForm({
           <Input id="n-label" name="label" placeholder="Ex. Fin de mois" />
         </div>
       </div>
+      <p className="text-xs text-muted" data-count-day>
+        Le comptage vaut pour la fin de cette journée. Vous comptez le matin, avant les livraisons ? Choisissez la
+        veille.
+      </p>
       <Button type="submit" size="sm" disabled={p}>
         Commencer l&apos;inventaire
       </Button>

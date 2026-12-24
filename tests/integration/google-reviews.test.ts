@@ -477,7 +477,7 @@ describe("publication automatique", () => {
     const p5 = (await pubOf(n5.reviewId))!;
     expect(p5).toMatchObject({ status: "scheduled", scheduledFor: new Date(now.getTime() + 3_600_000) });
     expect(p5.text).toMatch(/^Bonjour Marie,/);
-    expect(p5.text).toMatch(/L'équipe de Le Bistrot$/);
+    expect(p5.text).toMatch(/L'équipe du Bistrot$/);
     expect((await pubOf(n1.reviewId))!.scheduledFor).toEqual(new Date(now.getTime() + 48 * 3_600_000));
     // Avant le délai : rien.
     await publishDueReplies(A.ctx.organizationId, at("2026-11-30T09:50:00Z"), db, fake);

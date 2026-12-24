@@ -13,6 +13,8 @@ import {
   D,
   cheaperSupplier,
   costRecipeGraph,
+  MATCH_THRESHOLD,
+  labelSimilarity,
   normalizeStockPrice,
   potentialSaving,
   recipeRiseImpact,
@@ -45,7 +47,8 @@ export interface RiseCheaper {
 }
 export interface RiseDraft {
   to: string;
-  supplierName: string;
+  /** null : aucun fournisseur connu pour ce prix (prix catalogue sans fournisseur, facture sans nom). */
+  supplierName: string | null;
   subject: string;
   text: string;
 }
@@ -54,8 +57,13 @@ export interface PriceRiseAlert {
   /** Fiches touchées (plats d'abord, puis préparations) ; null sans le droit « recipes.view ». */
   recipes: RiseRecipe[] | null;
   cheaper: RiseCheaper | null;
+  /** Fournisseur du prix de référence quand ce n'est pas celui du dernier prix : changement de fournisseur, pas une hausse de tarif. */
+  previousSupplier: string | null;
   draft: RiseDraft;
 }
+
+/** Libellés mis à la place d'un fournisseur inconnu par la lecture des prix : jamais le destinataire d'un e-mail. */
+const NO_SUPPLIER = new Set(["Prix catalogue", "Facture Pennylane"]);
 
 /** Prix unitaire : sans zéros inutiles, au moins 2 décimales, virgule française. */
 const price = (v: D | string) => {
@@ -173,10 +181,14 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
       }
     }
 
-    const supplierName = supplier?.name ?? m.current!.supplier ?? "Fournisseur";
+    const known = (n: string | null | undefined) => (n && !NO_SUPPLIER.has(n) ? n.trim() : null);
+    const supplierName = supplier?.name ?? known(m.current!.supplier);
+    // « METRO FRANCE » sur la facture et « Metro » dans la liste : le même fournisseur.
+    const before = known(m.reference!.supplier);
+    const previousSupplier =
+      before && supplierName && labelSimilarity(before, supplierName) < MATCH_THRESHOLD ? before : null;
     const mail = negotiationEmail({
-      reason: "hausse",
-      supplierName,
+      reason: previousSupplier || !before || !supplierName ? "changement" : "hausse",
       contactName: supplier?.contactName ?? null,
       itemName: row.item.name,
       unit: row.item.unit,
@@ -194,6 +206,7 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
       row,
       recipes,
       cheaper,
+      previousSupplier,
       draft: { to: supplier?.email ?? "", supplierName, subject: mail.subject, text: mail.text },
     };
   });

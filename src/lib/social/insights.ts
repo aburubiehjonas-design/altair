@@ -1,4 +1,5 @@
 import { D } from "@/lib/finance/decimal";
+import { deLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 
 /**
@@ -114,7 +115,7 @@ export function ideaCaption(
     case "plat":
       return `${idea.dish}, l'un des plats les plus demandés chez ${restaurant}.\nEt vous, vous l'avez déjà goûté ?`;
     case "nouveau":
-      return `Nouveau à la carte de ${restaurant} : ${idea.dish}.\nVenez le découvrir et dites-nous ce que vous en pensez.`;
+      return `Nouveau à la carte ${deLieu(restaurant)} : ${idea.dish}.\nVenez le découvrir et dites-nous ce que vous en pensez.`;
     case "moment":
       return `${idea.hint}\nRéservez votre table chez ${restaurant}.`;
     case "avis": {

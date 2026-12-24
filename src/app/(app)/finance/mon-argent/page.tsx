@@ -767,6 +767,7 @@ export default async function MyMoneyPage({
                         {m.tickets === null ? (
                           m.groupedSales ? (
                             <span
+                              data-manque="La caisse envoie des ventes regroupées, pas un ticket par client."
                               className="text-xs"
                               title="La caisse envoie des ventes regroupées, pas un ticket par client."
                             >

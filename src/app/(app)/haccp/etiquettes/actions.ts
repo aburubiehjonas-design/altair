@@ -70,6 +70,8 @@ export async function printLabelAction(_p: LabelPrintState, f: FormData): Promis
         copies: str(f, "copies"),
         remember: f.get("remember") === "on",
         preparedBy: str(f, "preparedBy"),
+        allergens: f.getAll("allergens").map(String),
+        noAllergen: f.get("noAllergen") === "on",
       });
       revalidatePath("/haccp", "layout");
       const token = createPrintToken({ org: s.ctx.organizationId, ids: [r.id] });

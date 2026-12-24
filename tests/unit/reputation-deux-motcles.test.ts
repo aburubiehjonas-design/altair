@@ -24,9 +24,7 @@ describe("Réponses aux avis v0.287 : deux mots-clés par réponse positive", ()
       { author: "Marie Dupont", text: "Très bon", rating: 5 },
       { ...base, action: "remercier", template: null, keywords: ["brasserie Paris", "terrasse"] },
     );
-    expect(pos.text).toMatch(
-      /Au plaisir de vous retrouver pour (brasserie Paris|terrasse), et à très vite pour (brasserie Paris|terrasse) !/,
-    );
+    expect(pos.text).toMatch(/Au plaisir de vous retrouver : (brasserie Paris|terrasse), (brasserie Paris|terrasse)\./);
     const neg = buildReplyDraft(
       { author: "Luc", text: "Froid", rating: 1 },
       { ...base, action: "alerte", template: null, keywords: ["brasserie Paris", "terrasse"] },

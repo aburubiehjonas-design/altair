@@ -104,6 +104,22 @@ export async function listServices(ctx: AccessContext, establishmentId: string, 
     .orderBy(asc(s.sortOrder), asc(s.firstTime));
 }
 
+type Limite = { active: boolean; slotCapacity: number | null; serviceCapacity: number | null };
+const sansLimite = (s: Limite) => s.active && s.slotCapacity === null && s.serviceCapacity === null;
+
+/** Page publique ouverte : un service sans limite accepterait toutes les demandes venues de Google (même règle qu'à l'ouverture, MK-17). */
+async function refuserSansLimite(tx: Pick<DB, "select">, d: Limite & { establishmentId: string; name: string }) {
+  if (!sansLimite(d)) return;
+  const [rs] = await tx
+    .select({ open: schema.reservationSettings.onlineEnabled })
+    .from(schema.reservationSettings)
+    .where(eq(schema.reservationSettings.establishmentId, d.establishmentId));
+  if (rs?.open)
+    throw new ReservationError(
+      `Indiquez le nombre de couverts possibles pour ${d.name} : votre page de réservation est ouverte, toutes les demandes seraient acceptées.`,
+    );
+}
+
 export async function saveService(ctx: AccessContext, id: string | null, input: ServiceInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.settings");
   const d = serviceSchema.parse(input);
@@ -130,6 +146,8 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
         );
       if (!before || before.establishmentId !== d.establishmentId)
         throw new ReservationError("Service introuvable.", { code: "introuvable" });
+      // Un service déjà sans limite sur une page ouverte (réglage ancien) reste modifiable.
+      if (!sansLimite(before)) await refuserSansLimite(tx, d);
       const [row] = await tx
         .update(schema.reservationServices)
         .set(values)
@@ -146,6 +164,7 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
       });
       return row!;
     }
+    await refuserSansLimite(tx, d);
     const [{ n }] = (await tx
       .select({ n: sql<number>`coalesce(max(${schema.reservationServices.sortOrder}), -1)::int + 1` })
       .from(schema.reservationServices)
