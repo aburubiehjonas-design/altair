@@ -10,6 +10,7 @@ import { useEffect, useRef } from "react";
  * la position est alors notée juste avant l'envoi (sessionStorage, 15 s) et reprise au chargement.
  */
 const KEY = "altair-keep-scroll";
+const okOf = (query: string) => new URLSearchParams(query).get("ok");
 export function KeepScroll() {
   const path = usePathname();
   const query = useSearchParams().toString();
@@ -51,7 +52,10 @@ export function KeepScroll() {
   }, []);
   useEffect(() => {
     const prev = at.current;
-    if (prev.path === path && prev.query !== query && prev.y > 0 && !window.location.hash) {
+    // Réponse à un envoi, montrée en haut de la page (AnswerOnTop) : y rester, sinon elle passe inaperçue.
+    const answered =
+      !!document.querySelector("[data-answer-on-top]") && okOf(query) !== null && okOf(query) !== okOf(prev.query);
+    if (prev.path === path && prev.query !== query && prev.y > 0 && !window.location.hash && !answered) {
       const y = prev.y;
       requestAnimationFrame(() =>
         requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior })),
