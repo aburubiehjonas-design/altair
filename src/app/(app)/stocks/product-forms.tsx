@@ -414,7 +414,7 @@ export function LossForm({
   /** Unités proposées (AC-16) : unité de stock, contenance (cl, g…) et colis. */
   items: { id: string; name: string; unit: string; units?: { value: string; label: string }[] }[];
   reasons: readonly Opt[];
-  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
+  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string; quantity?: string };
 }) {
   const [itemId, setItemId] = useState(defaults.itemId ?? "");
   const label = (f: FormData) =>
@@ -426,7 +426,7 @@ export function LossForm({
     return r.status === "error" && r.message === MESSAGE_COUPURE ? keepLoss(r, f, label(f), true) : r;
   }, idle);
   const aSubmit = useKeptSubmit(s, a, { offline: true });
-  const [qty, setQty] = useState("");
+  const [qty, setQty] = useState(defaults.quantity ?? "");
   if (useChanged(s) && s.status === "success") {
     setQty("");
   }
