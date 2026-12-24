@@ -1,10 +1,12 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { getTransfer } from "@/lib/services/purchasing/stock-transfers";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CancelTransferForm } from "../transfer-form";
 import { logged } from "@/lib/fallback";
@@ -60,7 +62,7 @@ export default async function TransferPage({
             Produits
           </CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -77,11 +79,15 @@ export default async function TransferPage({
                         {l.name}
                       </Link>
                     </td>
-                    <td className="num text-right">
-                      {formatQuantity(l.line.quantity)} {l.unit}
+                    <td data-label="Quantité" className="num text-right">
+                      {unitCount(l.line.quantity, l.unit)}
                     </td>
-                    <td className="num text-right">{formatUnitPrice(l.line.unitCost)}</td>
-                    <td className="num text-right">{formatEUR(Money.of(l.line.value))}</td>
+                    <td data-label="Coût unitaire HT" className="num text-right">
+                      {formatUnitPrice(l.line.unitCost)}
+                    </td>
+                    <td data-label="Valeur HT" className="num text-right">
+                      {formatEUR(Money.of(l.line.value))}
+                    </td>
                   </tr>
                 ))}
               </tbody>

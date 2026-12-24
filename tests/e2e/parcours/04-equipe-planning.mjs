@@ -149,6 +149,15 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.mouse.up();
     await row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h30" }).waitFor();
     assert.equal(await p.locator("[data-shift-popover]").count(), 0, "étirer n'ouvre pas la fenêtre du shift");
+    // Audit 360° (C02-020) : supprimer dans la fenêtre complète s'annule aussi.
+    const kept = row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h30" });
+    await kept.click();
+    await p.locator("[data-shift-popover]").getByRole("link", { name: "Plus d'options" }).click();
+    await p.click("button:has-text('Supprimer ce shift')");
+    await p.locator("[data-planning-toast]", { hasText: "Shift supprimé" }).waitFor();
+    await kept.waitFor({ state: "detached" });
+    await p.locator("[data-undo]").first().click();
+    await kept.waitFor();
     // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
     await p.getByRole("link", { name: "Semaine", exact: true }).click();
     await p.waitForLoadState("networkidle");

@@ -16,6 +16,8 @@ import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure, type Period } from "@/lib/finance";
+import { purchasesGap } from "@/lib/finance/purchases-check";
+import { addDaysIso } from "@/lib/social/rules";
 import { eurFigure, missingFigure } from "@/lib/reports/closing";
 import { lastWeek, previousPeriod } from "@/lib/reports/period";
 import {
@@ -233,6 +235,34 @@ async function lastStockGap(
   };
 }
 
+/** Période habituelle de référence : les 90 jours qui précèdent. */
+const USUAL_DAYS = 90;
+const INCOMPLETE_WARNING = "Factures d'achat sans doute pas toutes arrivées : ratio trop bas, non classé.";
+
+/**
+ * Factures d'achat sans doute incomplètes (même règle que l'accueil et « Mon argent », C-02) : coût nourriture sous la moitié
+ * de la part habituelle, soit à la même période l'an dernier, soit sur les 90 jours précédents (restaurant de moins d'un an).
+ */
+async function foodInvoicesIncomplete(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  ratio: string | null,
+  dbx: DB,
+): Promise<boolean> {
+  if (ratio === null) return false;
+  const lastYear = (d: string) => addDaysIso(d, -364);
+  const refs = await Promise.all(
+    [
+      { from: lastYear(period.from), to: lastYear(period.to) },
+      { from: addDaysIso(period.from, -USUAL_DAYS), to: addDaysIso(period.from, -1) },
+    ].map((p) => getOperatingResult(ctx, [establishmentId], p, dbx)),
+  );
+  // Un ratio est déjà une part du CA : comparé tel quel, sur 100 € de ventes.
+  const share = (v: string | null) => ({ purchasesHt: v, revenueHt: "100" });
+  return refs.some((r) => purchasesGap(share(ratio), share(r.foodCostRatio.value)) !== null);
+}
+
 /**
  * Comparatif des établissements accessibles sur une période. Droit « purchases.view » ; chaque bloc selon le droit de son
  * module (ratio matière et CA : « finance.view » ; pertes et écart de stock : « stock.view »). Un bloc sans droit reste
@@ -266,16 +296,23 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
           canFinance ? getOperatingResult(ctx, [e.id], period, dbx) : null,
           canStock ? lastStockGap(ctx, e.id, asOf, isDemo, dbx) : null,
         ]);
-        return { op, gap };
+        const incomplete = op ? await foodInvoicesIncomplete(ctx, e.id, period, op.foodCostRatio.value, dbx) : false;
+        return { op, gap, incomplete };
       }),
     ),
   ]);
   const rows: ComparisonRow[] = [];
   for (const [i, e] of ests.entries()) {
-    const op = perEst[i]!.op;
+    const { op, incomplete } = perEst[i]!;
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
     const foodCost = op
-      ? { ...op.foodCostRatio, key: "compare.food_cost", label: "Ratio matière (coût nourriture)" }
+      ? {
+          ...op.foodCostRatio,
+          key: "compare.food_cost",
+          label: "Ratio matière (coût nourriture)",
+          warnings: incomplete ? [INCOMPLETE_WARNING, ...op.foodCostRatio.warnings] : op.foodCostRatio.warnings,
+          reliability: incomplete ? ("low" as const) : op.foodCostRatio.reliability,
+        }
       : noRight("compare.food_cost", "Ratio matière (coût nourriture)", "percent", "Finance");
     const loss = canStock ? losses.get(e.id)! : noRight("compare.losses", "Pertes déclarées", "EUR", "Stocks");
     const gap = perEst[i]!.gap ?? {
@@ -315,7 +352,14 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
         warnings: credits.length ? [`${pluriel(credits.length, "demande")} en cours.`] : [],
       }),
     };
-    rows.push({ establishmentId: e.id, name: e.name, revenue, figures, stockGapPeriod: gap.period });
+    rows.push({
+      establishmentId: e.id,
+      name: e.name,
+      revenue,
+      figures,
+      purchasesIncomplete: incomplete,
+      stockGapPeriod: gap.period,
+    });
   }
   const ranked = rankEstablishments(rows);
   return {
@@ -370,6 +414,7 @@ export async function weeklyDigestFor(
       purchases: cur.get(e.id)!,
       previousPurchases: prev.get(e.id)!,
       foodCost: op ? op.foodCostRatio : null,
+      purchasesIncomplete: op ? await foodInvoicesIncomplete(ctx, e.id, week, op.foodCostRatio.value, dbx) : false,
       losses: losses?.get(e.id) ?? null,
       stockGap: fresh?.figure ?? null,
       stockGapPeriod: fresh?.period ?? null,

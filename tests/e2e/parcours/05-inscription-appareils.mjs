@@ -209,6 +209,13 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.goto(BASE + "/achats/catalogue");
     if (await p.locator("[data-catalog]").count()) {
       await addToCart(p);
+      // Audit 360°, chantier 11 : au bout de la page, la barre du panier couvrait le lien d'aide.
+      await p.waitForFunction(() => {
+        window.scrollTo(0, document.body.scrollHeight);
+        const aide = document.querySelector('[data-help-trigger="line"]')?.getBoundingClientRect();
+        const barre = document.querySelector("[data-cart-banner]")?.getBoundingClientRect();
+        return aide && barre && aide.height > 0 && aide.bottom <= barre.top;
+      });
       await p.locator("[data-cart-banner]").click();
       await p.locator("[data-cart-supplier]").first().waitFor();
       assert.equal(await p.locator("[data-module-header]").isVisible(), false, "un seul en-tête dans le panier");

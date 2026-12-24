@@ -1,3 +1,4 @@
+import { D, type DecimalInput } from "@/lib/finance/decimal";
 import { COUNT_UNITS } from "./count-units";
 /**
  * Nombre d'unités par colis lu dans un nom de produit ou un libellé fournisseur (v0.417) : « Eau gazeuse 50clx20 » → 20,
@@ -60,4 +61,18 @@ export function orderPack(
   if (item.packSize) return { size: item.packSize, label: item.packLabel ?? "Colis" };
   const fromName = namePackSize(item);
   return fromName ? { size: fromName, label: "Pack" } : { size: null, label: item.packLabel };
+}
+
+/**
+ * Quantité à saisir (en colis d'aujourd'hui, sinon en unités) pour garder ce qu'une ligne commande déjà. Le colis a pu changer
+ * depuis (nouvelle mercuriale, demande de prix) : « 24 bouteilles » reste 2 colis de 12, jamais 24 colis. Colis entamé : arrondi
+ * au-dessus.
+ */
+export function amountInCurrentPack(
+  line: { packs: DecimalInput | null; packSize: DecimalInput | null; quantity: DecimalInput },
+  size: DecimalInput | null,
+): D {
+  if (!size) return new D(line.quantity);
+  if (line.packs && line.packSize && new D(line.packSize).eq(size)) return new D(line.packs);
+  return new D(line.quantity).div(size).ceil();
 }

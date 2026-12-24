@@ -23,7 +23,9 @@ export default async function NewOrderPage({
   const wanted =
     typeof sp.fournisseur === "string" && suppliers.some((x) => x.id === sp.fournisseur)
       ? sp.fournisseur
-      : (suppliers[0]?.id ?? "");
+      : suppliers.length === 1
+        ? suppliers[0]!.id
+        : "";
   const lead = suppliers.find((x) => x.id === wanted)?.leadTimeDays ?? 1;
   return (
     <>
