@@ -199,6 +199,7 @@ export function Sidebar({
           href="/"
           aria-current={home ? "page" : undefined}
           className={`${navRow(home)} mb-3`}
+          aria-label="Accueil"
           data-nav-home
         >
           <span className={`${iconTile} text-fg`}>

@@ -1,3 +1,4 @@
+import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -225,5 +226,20 @@ describe("comparer les établissements (lot 6 Achats)", () => {
     expect(row(late).figures.foodCost.warnings[0]).toMatch(/Factures d'achat/);
     expect(row(full)).toMatchObject({ purchasesIncomplete: false, rank: 1 });
     expect(c.flags.foodCost.size).toBe(0);
+
+    // C19-124 : regardé le 20 décembre, les ventes s'arrêtent au 5. Aucun des deux n'est classé.
+    const month = { from: "2026-12-01", to: "2026-12-20" };
+    const later = await compareEstablishments(C.ctx, month, "2026-12-20");
+    expect(later.rows.map((r) => [r.salesLateSince, r.rank])).toEqual([
+      ["2026-12-05", null],
+      ["2026-12-05", null],
+    ]);
+    expect(later.rows[0]!.figures.foodCost.warnings[0]).toContain("Ventes reçues jusqu'au 05/12/2026 seulement");
+    // Un mois passé suivi d'autres ventes : c'était une fermeture, rien ne manque.
+    expect(await lateSalesOn(C.ctx, [full], { from: "2026-11-01", to: "2026-11-30" }, "2026-12-07")).toEqual([]);
+    expect(await lateSalesOn(C.ctx, [full], month, "2026-12-20")).toEqual([
+      { id: full, until: "2026-12-05", missing: 14 },
+    ]);
+    expect(await lateSalesOn(C.ctx, [full], month, "2026-12-01")).toEqual([]);
   });
 });
