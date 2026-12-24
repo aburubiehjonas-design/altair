@@ -225,7 +225,7 @@ a.st-store:hover { transform: translateY(-2px); }
     border-radius: 0;
     box-shadow: none;
   }
-  .st-fonctions > li + li {
+  .st-fonctions > li:not(:first-child) {
     border-top: 1px solid var(--color-border);
   }
   .st-fonctions > li > :is(h3, p) {
