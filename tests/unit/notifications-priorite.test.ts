@@ -84,6 +84,13 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(at("2026-12-22T21:59:00Z")).toBeNull();
     expect(at("2026-12-23T01:10:00Z", "temperature_hors_plage")).toBeNull();
   });
+  it("compte ou IBAN changé : prévenu tout de suite, même en pleine nuit (C13-065)", () => {
+    for (const kind of [
+      ...["compte_mot_de_passe", "compte_identifiant", "compte_email", "iban_modifie"],
+      ...["essais_mot_de_passe", "connexion_nouvel_appareil"],
+    ])
+      expect(nightDeferral(kind, new Date("2026-12-23T01:00:00Z")), kind).toBeNull();
+  });
   it("résume la nuit en une ligne, et ouvre la page commune quand il y en a une", () => {
     const n = (title: string, href: string | null) => ({ title, href });
     expect(nightSummary([n("A", "/x"), n("B", "/x"), n("C", "/x"), n("D", "/x"), n("D", "/x")])).toEqual({

@@ -3,7 +3,7 @@
  * PDF ont une rotation (/Rotate, scans paysage), une zone visible plus petite que la page (/CropBox) ou une origine
  * décalée : écrire en coordonnées brutes pose alors un numéro de travers ou hors de la page. Règles pures.
  */
-import { degrees, type PDFPage } from "pdf-lib";
+import { degrees, PDFName, type PDFPage } from "pdf-lib";
 import { shownSize, toPdfPoint } from "./annotate";
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -17,8 +17,35 @@ export function intersect(a: Box, b: Box): Box {
   return width > 1 && height > 1 ? { x, y, width, height } : b;
 }
 
+/**
+ * Formats de page inhabituels, ramenés à ce que les lecteurs affichent : sans format écrit, « Letter » ; coins écrits à
+ * l'envers (admis par la norme), remis à l'endroit. pdf-lib s'arrêterait net ou rendrait une largeur négative.
+ */
+export function ensureSize(page: PDFPage) {
+  const has = (name: string) => page.node.getInheritableAttribute(PDFName.of(name));
+  if (!has("MediaBox")) page.setMediaBox(0, 0, 612, 792);
+  const upright = (b: Box) => ({
+    x: Math.min(b.x, b.x + b.width),
+    y: Math.min(b.y, b.y + b.height),
+    w: Math.abs(b.width),
+    h: Math.abs(b.height),
+  });
+  const media = page.getMediaBox();
+  if (media.width < 0 || media.height < 0) {
+    const { x, y, w, h } = upright(media);
+    page.setMediaBox(x, y, w, h);
+  }
+  if (!has("CropBox")) return;
+  const crop = page.getCropBox();
+  if (crop.width < 0 || crop.height < 0) {
+    const { x, y, w, h } = upright(crop);
+    page.setCropBox(x, y, w, h);
+  }
+}
+
 /** Zone visible, rotation (0, 90, 180, 270) et taille affichée d'une page. */
 export function pageView(page: PDFPage) {
+  ensureSize(page);
   const box = intersect(page.getCropBox(), page.getMediaBox());
   const rot = (((Math.round(page.getRotation().angle / 90) * 90) % 360) + 360) % 360;
   const shown = shownSize(box, rot);

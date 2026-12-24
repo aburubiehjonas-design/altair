@@ -1,3 +1,4 @@
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import type { ComponentProps, ReactNode } from "react";
@@ -75,6 +76,7 @@ export default async function MercurialesPage({
   ]);
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
+  const canProduct = hasPermission(s.ctx, "stock.view");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
   // Toute la mercuriale, ou un produit chez tous ses fournisseurs : ce que tous les établissements utilisent (C13-015).
   const canDeleteShared = canDelete && (await coversAllEstablishments(s.ctx));
@@ -401,14 +403,14 @@ export default async function MercurialesPage({
                               size="md"
                             />
                             <span className="min-w-0">
-                              <Link
-                                href={`/stocks/produits/${r.offer.itemId}`}
+                              <LienOuTexte
+                                href={canProduct ? `/stocks/produits/${r.offer.itemId}` : null}
                                 className="line-clamp-3 font-semibold break-words hover:text-accent"
                                 title={r.itemName}
                                 data-product-link
                               >
                                 {r.itemName}
-                              </Link>
+                              </LienOuTexte>
                               {r.family && <p className="text-xs text-muted">{r.family}</p>}
                               {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
                               <p className="line-clamp-2 text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
@@ -480,14 +482,18 @@ export default async function MercurialesPage({
                               size="md"
                             />
                             <span className="min-w-0">
-                              <Link
-                                href={`/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`}
+                              <LienOuTexte
+                                href={
+                                  canProduct
+                                    ? `/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`
+                                    : null
+                                }
                                 className="line-clamp-3 font-medium break-words hover:text-accent"
                                 title={r.offer.label ?? r.itemName}
                                 data-offer-link
                               >
                                 {r.offer.label ?? r.itemName}
-                              </Link>
+                              </LienOuTexte>
                               <p className="text-xs text-muted">
                                 {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}
                               </p>

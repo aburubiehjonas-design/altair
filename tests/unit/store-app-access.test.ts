@@ -31,5 +31,7 @@ describe("barre du module Achats (AP2-16, v0.741)", () => {
   });
   it("tablette appairée (sans menu) : les fiches restent en bas", () => {
     expect(purchasingTabs("/achats/accueil", { inventory: true, recipes: true, tablet: true })).toContain("/menus");
+    // Rôle « Finance » : il lit les achats sans le stock, « Commander » lui serait refusé (C08-081).
+    expect(purchasingTabs("/achats/accueil", { inventory: false })?.[0]).toBe("/achats/commandes");
   });
 });

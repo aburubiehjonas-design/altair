@@ -18,6 +18,7 @@ import {
   type SimulationLevers,
   type SimulationLine,
 } from "@/lib/finance";
+import { lateSalesNotice } from "@/lib/home/late-sales";
 import { monthOf } from "@/lib/reports/period";
 import {
   Alert,
@@ -462,6 +463,19 @@ export default async function PrevisionsPage({
           Seuil de rentabilité — {monthLabel(month)}
           {prof.inProgress ? `, du 1er au ${fmtDay(prof.period.to)}` : ""}
         </CardTitle>
+        {prof.salesLate.length > 0 && (
+          <div className="mb-3" data-late-sales>
+            <Alert tone="warning" title="Ventes pas toutes reçues : le seuil est peut-être déjà atteint">
+              {lateSalesNotice(
+                prof.salesLate,
+                new Map(
+                  scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+                ),
+              )}{" "}
+              Les charges de ces jours comptent déjà. La simulation part des mêmes ventes.
+            </Alert>
+          </div>
+        )}
         {prof.purchasesGap && (
           <div className="mb-3" data-purchases-gap>
             <Alert tone="warning" title="Achats sans doute incomplets : le seuil paraît trop bas">
@@ -489,8 +503,8 @@ export default async function PrevisionsPage({
               variables devient du résultat.
             </>
           ) : (
-            <span className="text-danger">
-              Seuil non atteint {prof.inProgress ? "à ce jour" : "sur ce mois"} : le CA HT (
+            <span className={prof.salesLate.length ? "text-muted" : "text-danger"}>
+              Seuil non atteint {prof.inProgress ? "à hier" : "sur ce mois"} : le CA HT (
               {formatFigure(prof.result.revenueHt)}) reste sous le seuil.
             </span>
           )}

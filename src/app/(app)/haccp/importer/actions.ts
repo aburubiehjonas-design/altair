@@ -67,5 +67,5 @@ export async function cancelImportAction(_p: FormState, f: FormData): Promise<Fo
     return { status: "error", message: fail(e).message };
   }
   revalidatePath("/haccp/importer");
-  return { status: "success", message: "Import annulé." };
+  return { status: "success", message: "Import annulé : les lignes de ce fichier ne comptent plus." };
 }

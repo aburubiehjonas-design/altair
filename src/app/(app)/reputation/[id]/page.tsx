@@ -271,7 +271,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     ) : (
                       <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
                         Brouillon préparé selon vos{" "}
-                        <Link href="/reputation/reponses" className="text-accent underline">
+                        <Link href={`/reputation/reponses?e=${r.establishmentId}`} className="text-accent underline">
                           réponses aux avis
                         </Link>{" "}
                         ({r.rating} ★), sans IA. Relisez-le : il part dans la minute, entre 8 h et 22 h.
@@ -319,7 +319,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur{" "}
                     {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par
                     ALTAIR (elle annule une publication automatique prévue).{" "}
-                    <Link href="/reputation/reponses" className="text-accent underline">
+                    <Link href={`/reputation/reponses?e=${r.establishmentId}`} className="text-accent underline">
                       Réponses aux avis
                     </Link>
                   </p>

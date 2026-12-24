@@ -25,6 +25,27 @@ describe("pages choisies", () => {
     expect("error" in parsePageRanges("paires", 1)).toBe(true);
     expect("error" in parsePageRanges("-2", 5)).toBe(true);
   });
+  it("comprend une phrase ordinaire", () => {
+    for (const [said, pages] of [
+      ["1 à 3", [1, 2, 3]],
+      ["Pages 1 à 3 et 5", [1, 2, 3, 5]],
+      ["de 2 au 4", [2, 3, 4]],
+      ["2 à la dernière", [2, 3, 4, 5]],
+      ["la première et la dernière", [1, 5]],
+      ["3 jusqu'à fin", [3, 4, 5]],
+      ["toutes", [1, 2, 3, 4, 5]],
+    ] as const)
+      expect(parsePageRanges(said, 5), said).toEqual({ pages });
+    expect("error" in parsePageRanges("les pages", 5)).toBe(true);
+    expect("error" in parsePageRanges("1 ou 3", 5)).toBe(true);
+  });
+  it("borne une demande démesurée et le texte repris dans le message", () => {
+    expect(parsePageRanges("1-1000,".repeat(50), 1000)).toEqual({
+      error: "Trop de pages demandées : 5000 au plus en une fois.",
+    });
+    const r = parsePageRanges("é".repeat(400), 5);
+    expect("error" in r && r.error.length).toBeLessThan(120);
+  });
 });
 
 describe("mots à masquer", () => {

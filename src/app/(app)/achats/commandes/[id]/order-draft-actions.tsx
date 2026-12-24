@@ -1,4 +1,5 @@
-import { FormPending } from "@/components/ui/form-pending";
+import { pluriel } from "@/lib/format/pluriel";
+import { AskForm } from "@/components/ui/ask-form";
 import { amountInCurrentPack } from "@/lib/purchasing/pack-count";
 import { francoAmount } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
@@ -37,13 +38,20 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
                 .join(" · ") || undefined
             }
             action={
-              <form action={deleteDraftOrderAction}>
-                <FormPending />
+              <AskForm
+                action={deleteDraftOrderAction}
+                confirmLabel="Supprimer"
+                message={
+                  lines.length
+                    ? `Supprimer ce brouillon ? Ses ${pluriel(lines.length, "produit")} ne pourront pas être retrouvés.`
+                    : "Supprimer ce brouillon ? Il ne pourra pas être retrouvé."
+                }
+              >
                 <input type="hidden" name="id" value={id} />
                 <Button type="submit" variant="ghost" size="sm">
                   Supprimer le brouillon
                 </Button>
-              </form>
+              </AskForm>
             }
           >
             Produits à commander

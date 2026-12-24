@@ -119,6 +119,9 @@ export function missedShift(input: {
   return gone[0]?.startTime.slice(0, 5) ?? null;
 }
 
+/** Pause réelle la plus longue : une grande coupure dans un seul shift (14 h 30 à 19 h) dépasse les 4 h d'une pause prévue. */
+export const MAX_REAL_BREAK_MINUTES = 600;
+
 /** Heures réelles proposées pour un shift d'après ses périodes pointées (null si rien de pointé ou période en cours). */
 export type RealHours = { start: string; end: string; breakMinutes: number; breakClocked: boolean };
 export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): RealHours | null {
@@ -131,7 +134,8 @@ export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): Real
   const clockedBreak = Math.max(0, span - worked);
   // Pause non pointée : on retient la pause prévue (le responsable corrige si elle n'a pas été prise).
   const breakClocked = clockedBreak > 0;
-  const breakMinutes = Math.min(240, breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1)));
+  // La pause pointée est reprise en entier : ramenée à 4 h, une longue coupure devenait du temps payé (AP-103).
+  const breakMinutes = breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1));
   return { start: parisHHMM(first.start), end: parisHHMM(last.end!), breakMinutes, breakClocked };
 }
 

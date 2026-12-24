@@ -134,7 +134,7 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/administration", "layout");
   // Depuis la fiche du membre (audit Réglages RG-12, lot 2) : retour à la liste, la fiche n'existe plus.
   if (str(f, "from") === "fiche") redirect("/administration/membres?supprime=1");
-  return { status: "success", message: "Membre supprimé." };
+  return { status: "success", message: "Membre supprimé : cette personne n'a plus accès. Son historique reste." };
 }
 
 /** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */

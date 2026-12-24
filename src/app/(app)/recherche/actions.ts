@@ -1,13 +1,13 @@
 "use server";
 import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { canSearch } from "@/lib/shell/navigation";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
 import { searchSuggestion } from "@/lib/services/core/search-suggest";
 import { logged } from "@/lib/fallback";
-import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
 import { helpGroup } from "@/lib/help";
@@ -17,7 +17,7 @@ import { menuCategories, settingEntries } from "../menu-categories";
 import { asText } from "@/lib/web/action-args";
 
 /**
- * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (« dashboard.view », organisation et
+ * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (`canSearch`, organisation et
  * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
  */
 export async function quickSearchAction(
@@ -25,8 +25,7 @@ export async function quickSearchAction(
 ): Promise<{ groups: SearchGroup[]; incomplete: boolean; suggestion?: string | null }> {
   raw = asText(raw);
   const s = await currentSession();
-  if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view"))
-    return { groups: [], incomplete: false };
+  if (!s?.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
   const ctx = s.ctx;
   const { q, groups, incomplete } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,

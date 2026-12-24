@@ -86,5 +86,5 @@ export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     return { status: "error", message: errorMessage(e, "retrait") };
   }
-  return { status: "success", message: "Appareil retiré." };
+  return { status: "success", message: "Appareil retiré : il n'a plus accès à rien." };
 }
