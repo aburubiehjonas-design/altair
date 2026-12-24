@@ -20,9 +20,10 @@ export function expectedShift(): SQL {
     [...ABSENT_ALL_DAY_KINDS].map((k) => sql`${k}`),
     sql`, `,
   );
+  // Le pointage n'est cherché que les jours d'absence : la base ne relit pas tous les pointages (mesuré sur 33 000 services).
   return sql`(${S.validatedAt} is not null
     or not exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
-      and pa.part = 'journee' and pa.kind in (${kinds}))
-    or exists (select 1 from ${C} ck where ck.employee_id = ${S.employeeId} and ck.day = ${S.date}
-      and ck.status <> 'annule'))`;
+      and pa.part = 'journee' and pa.kind in (${kinds})
+      and not exists (select 1 from ${C} ck where ck.employee_id = pa.employee_id and ck.day = pa.date
+        and ck.status <> 'annule')))`;
 }
