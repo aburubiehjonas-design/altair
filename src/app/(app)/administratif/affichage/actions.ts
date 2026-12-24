@@ -11,6 +11,8 @@ import {
   postingRecordId,
   savePosting,
 } from "@/lib/services/compliance/compliance-postings";
+import { postingConcerned } from "@/lib/administratif/catalogue";
+import { loadActivity } from "@/lib/services/administratif/administratif-board";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -75,13 +77,16 @@ export async function markRhPostedAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage();
   try {
+    const est = str(f, "establishmentId");
+    const activity = await loadActivity(s.ctx, est);
     const n = await markPostingsPosted(
       s.ctx,
-      str(f, "establishmentId"),
+      est,
       str(f, "code") || null,
       todayParis(),
       undefined,
       scopeOf(s.ctx),
+      (code) => !postingConcerned(code, activity),
     );
     revalidatePath("/administratif", "layout");
     return { status: "success", message: n > 1 ? `${n} affiches notées au mur.` : "Notée au mur." };
