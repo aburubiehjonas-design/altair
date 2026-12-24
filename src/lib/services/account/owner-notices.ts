@@ -1,7 +1,7 @@
 /**
  * Décisions graves sur le compte (audit 360° C07-055, 24/12/2026) : fermeture demandée ou annulée, restaurant ou société
- * effacé, direction transférée, accès de direction donné, export complet (C13-076). Avant, rien ne partait : une session laissée ouverte suffisait pour programmer l'effacement de
- * tout le compte, et le propriétaire ne l'apprenait qu'en rouvrant ALTAIR. Il reçoit maintenant la cloche, l'e-mail et le
+ * effacé, direction transférée, archive complète téléchargée, accès de direction donné (C13-076). Avant, rien ne partait :
+ * une session laissée ouverte suffisait pour programmer l'effacement de tout le compte, et le propriétaire ne l'apprenait qu'en rouvrant ALTAIR. Il reçoit maintenant la cloche, l'e-mail et le
  * téléphone (sujet « Sécurité du compte »), dans la transaction de la décision.
  */
 import { and, eq, isNull } from "drizzle-orm";

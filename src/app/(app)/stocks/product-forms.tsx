@@ -517,14 +517,18 @@ export function LossForm({
   );
 }
 
-export function CancelLossForm({ id }: { id: string }) {
+export function CancelLossForm({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(sansCoupure(cancelLossAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">
-        Annuler
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 px-1 text-xs text-muted hover:text-danger lg:min-h-0"
+      >
+        Annuler<span className="sr-only"> la perte de {name}</span>
       </button>
     );
   return (
@@ -532,7 +536,8 @@ export function CancelLossForm({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <Input
         name="reason"
-        aria-label="Motif d'annulation"
+        aria-label={`Motif d'annulation de la perte de ${name}`}
+        autoFocus
         placeholder="Motif"
         className="h-8 w-36 text-xs"
         required

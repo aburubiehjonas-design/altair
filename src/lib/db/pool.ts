@@ -3,6 +3,7 @@ import type { ExtractTablesWithRelations } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import { Pool, type PoolClient } from "pg";
 import * as schema from "./schema";
+import { poserGardeFichiers } from "./garde-fichiers";
 import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
 
 type Db = NodePgDatabase<typeof schema> & { $client: Pool };
@@ -69,6 +70,7 @@ export function poolLimits(env: Record<string, string | undefined> = process.env
 /** Connexion créée à la première utilisation (et non à l'import) : le build n'exige pas de base. */
 function getPool(): Pool {
   if (!globalForDb.altairPool) {
+    poserGardeFichiers();
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL manquant : copier .env.example vers .env.local");
     globalForDb.altairPool = new TenantPool({ connectionString: url, ...poolLimits() });

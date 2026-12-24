@@ -138,5 +138,16 @@ describe("HACCP › Personnel", () => {
       signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: other, drawing: pngDataUrl(), agreed: true }),
     ).rejects.toBeInstanceOf(HaccpError);
     await expect(hygieneSignatureImage(B.ctx, leo)).resolves.toBeNull();
+    // C01-152 : muté dans un autre établissement, sa signature reste lisible par le responsable du nouveau.
+    const { establishmentId: before } = (
+      await db.select().from(schema.employees).where(eq(schema.employees.id, leo))
+    )[0]!;
+    const { establishmentId: there } = (
+      await db.select().from(schema.employees).where(eq(schema.employees.id, other))
+    )[0]!;
+    await db.update(schema.employees).set({ establishmentId: there }).where(eq(schema.employees.id, leo));
+    const chefThere = { ...as("cuisine"), establishmentIds: [there] };
+    await expect(hygieneSignatureImage(chefThere, leo)).resolves.not.toBeNull();
+    await db.update(schema.employees).set({ establishmentId: before }).where(eq(schema.employees.id, leo));
   });
 });

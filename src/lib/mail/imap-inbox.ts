@@ -6,8 +6,8 @@
  * - Identification : adresse et mot de passe d'application Google de la boîte d'envoi (le même mot de passe ouvre l'IMAP).
  */
 import { ImapFlow } from "imapflow";
-import { simpleParser, type AddressObject } from "mailparser";
-import type { InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
+import { simpleParser } from "mailparser";
+import type { InboxFetcher, InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
 import {
   INBOX_MAX_ATTACHMENT_BYTES,
   senderAuthenticated,
@@ -18,6 +18,10 @@ import {
 const MAX_MESSAGES = 60;
 /** Taille d'un e-mail téléchargé au plus (pièces jointes comprises). */
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
+/** Poids téléchargé au plus par passage : tout tient en mémoire à la fois. Le reste attend le passage suivant. */
+const MAX_PASS_BYTES = 40 * 1024 * 1024;
+/** En-têtes lus au plus par passage : un flot de courrier sans rapport ne cache pas une mercuriale. */
+const MAX_HEADERS = 2000;
 
 /** Options de lecture : aucune conversion du corps (HTML → texte, texte → HTML, liens). */
 export const SAFE_PARSE = {
@@ -27,10 +31,7 @@ export const SAFE_PARSE = {
   skipImageLinks: true,
 } as const;
 
-const addresses = (a: AddressObject | AddressObject[] | undefined): string[] =>
-  (Array.isArray(a) ? a : a ? [a] : []).flatMap((x) => x.value.map((v) => v.address ?? "")).filter(Boolean);
-
-export async function fetchInboxMessages(box: { user: string; pass: string }, since: Date): Promise<InboxMessage[]> {
+export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
   const client = new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
@@ -46,9 +47,9 @@ export async function fetchInboxMessages(box: { user: string; pass: string }, si
     try {
       const uids = (await client.search({ since }, { uid: true })) || [];
       // En-têtes d'abord : on ne télécharge que les e-mails adressés à un alias de mercuriales.
-      const wanted: number[] = [];
+      const seen: { uid: number; size: number; messageId: string; rcpt: string[]; tokens: string[] }[] = [];
       for await (const m of client.fetch(
-        uids.slice(-400),
+        uids.slice(-MAX_HEADERS),
         { uid: true, envelope: true, size: true, headers: ["delivered-to", "x-original-to"] },
         { uid: true },
       )) {
@@ -58,16 +59,25 @@ export async function fetchInboxMessages(box: { user: string; pass: string }, si
           ...(env?.cc ?? []).map((a) => a.address ?? ""),
           m.headers?.toString() ?? "",
         ];
-        if (tokensFromRecipients(rcpt).length && (m.size ?? 0) <= MAX_SOURCE_BYTES) wanted.push(m.uid);
+        const tokens = tokensFromRecipients(rcpt),
+          size = m.size ?? 0;
+        if (tokens.length && size <= MAX_SOURCE_BYTES)
+          seen.push({ uid: m.uid, size, messageId: env?.messageId ?? `uid-${m.uid}`, rcpt, tokens });
       }
-      for (const uid of wanted.slice(-MAX_MESSAGES)) {
+      const keep = await aLire(seen);
+      let bytes = 0;
+      // Les plus anciens d'abord : ce qui ne tient pas dans ce passage est pris au suivant, jamais oublié.
+      for (const { uid, size, messageId, rcpt } of seen.filter((_, i) => keep[i]).slice(0, MAX_MESSAGES)) {
+        if (bytes && bytes + size > MAX_PASS_BYTES) break;
+        bytes += size;
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
         if (!msg || !msg.source) continue;
         // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas,
         // htmlparser2/domutils ne voient donc jamais un HTML piégé envoyé par un inconnu (GHSA-42h4-gpjh-8xhf).
         const p = await simpleParser(msg.source, SAFE_PARSE);
         out.push({
-          messageId: p.messageId ?? `uid-${uid}`,
+          // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
+          messageId,
           from: p.from?.text ?? null,
           // Premier en-tête Authentication-Results (écrit par Gmail à la réception) : seul lui prouve l'expéditeur.
           senderVerified: senderAuthenticated(
@@ -76,12 +86,7 @@ export async function fetchInboxMessages(box: { user: string; pass: string }, si
           ),
           subject: p.subject ?? null,
           date: p.date ?? new Date(),
-          recipients: [
-            ...addresses(p.to),
-            ...addresses(p.cc),
-            String(p.headers.get("delivered-to") ?? ""),
-            String(p.headers.get("x-original-to") ?? ""),
-          ],
+          recipients: rcpt,
           attachments: p.attachments
             .filter((a) => a.size <= INBOX_MAX_ATTACHMENT_BYTES)
             .map((a) => ({
@@ -99,4 +104,4 @@ export async function fetchInboxMessages(box: { user: string; pass: string }, si
     await client.logout().catch(() => client.close());
   }
   return out;
-}
+};

@@ -406,3 +406,24 @@ describe("repas du personnel", () => {
     await expect(staffMealRecap(B.ctx, est, "2026-12")).rejects.toThrow(PermissionDeniedError);
   });
 });
+
+describe("étiquettes saisies après coup et durées mémorisées (tour 16)", () => {
+  const base = { establishmentId: "", kind: "ouverture" as const, preparedBy: "Max F." };
+  it("une durée trop longue à mémoriser est expliquée, l'étiquette seule passe (C01-148)", async () => {
+    const o = { ...base, establishmentId: est, itemId: creme, days: 75 };
+    await expect(printKitchenLabel(chef, { ...o, remember: true }, NOW)).rejects.toThrow(/60 jours au plus/);
+    expect((await printKitchenLabel(chef, o, NOW)).passed).toBe(false);
+    await expect(
+      printKitchenLabel(chef, { ...o, kind: "decongelation", days: 45, remember: true }, NOW),
+    ).rejects.toThrow(/30 jours au plus/);
+  });
+  it("un jour passé : date dépassée signalée, aucune heure imprimée (C01-147, C01-150)", async () => {
+    const r = await printKitchenLabel(
+      chef,
+      { ...base, establishmentId: est, productLabel: "Fond brun", day: "2026-11-26", days: 2 },
+      NOW,
+    );
+    expect(r).toMatchObject({ dlc: "2026-11-28", passed: true });
+    expect((await labelsForPrint(chef, [r.id])).labels[0]!.producedAt).toBe("26/11/2026");
+  });
+});

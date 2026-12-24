@@ -286,6 +286,12 @@ export interface PlannedAbsence {
   part: string;
 }
 /** `rule` : la bulle « ? » qui explique la règle en une phrase avec sa source (src/lib/help/rules.ts, AUTONOMIE-005). */
+/** Un service est-il publié ? La semaine peut l'être pour une partie des équipes seulement (`null` : toutes). */
+export const publishedForTeam = (
+  week: { publishedAt: Date | null; publishedTeams: string[] | null } | null | undefined,
+  team: string,
+): boolean => !!week?.publishedAt && (!week.publishedTeams || week.publishedTeams.includes(team));
+
 /**
  * Délai de prévenance (audit RH RHP-10, v0.597) : un horaire de salarié à temps partiel changé après la publication,
  * moins de 7 jours avant le jour concerné (3 jours avec accord, art. L3123-24 et L3123-31, à valider par le cabinet).

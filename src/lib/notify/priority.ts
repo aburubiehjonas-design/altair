@@ -88,7 +88,7 @@ const NIGHT_OK = new Set([
   "societe_supprimee",
   "direction_transferee",
   "acces_direction",
-  "export_complet",
+  "archive_telechargee",
   "oubli_pointage",
   "commande_a_valider",
   "resume_groupe",

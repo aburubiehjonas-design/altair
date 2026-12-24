@@ -1,3 +1,4 @@
+import { AskForm } from "@/components/ui/ask-form";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -410,13 +411,16 @@ export default async function CreditRequestPage({
                     />
                   </a>
                   {open && canManage && (
-                    <form action={removeCreditPhotoAction}>
-                      <FormPending />
+                    <AskForm
+                      action={removeCreditPhotoAction}
+                      confirmLabel="Retirer"
+                      message="Retirer cette photo ? Elle est effacée de la demande et ne pourra pas être retrouvée."
+                    >
                       <input type="hidden" name="photoId" value={p.id} />
                       <button type="submit" className="text-xs text-muted hover:text-danger">
                         Retirer
                       </button>
-                    </form>
+                    </AskForm>
                   )}
                 </li>
               ))}

@@ -45,7 +45,7 @@ describe("Décisions graves : le propriétaire est toujours prévenu (C13-075, C
   it("export complet : cloche et e-mail, même quand l'e-mail de ce sujet est coupé", async () => {
     await setPreference(A.ctx, { category: "securite", channel: "email", enabled: false });
     await exportOrganizationData(A.ctx);
-    expect(await bell(A, "export_complet")).toHaveLength(1);
+    expect(await bell(A, "archive_telechargee")).toHaveLength(1);
     const [owner] = await db
       .select({ email: schema.users.email })
       .from(schema.users)
@@ -54,7 +54,7 @@ describe("Décisions graves : le propriétaire est toujours prévenu (C13-075, C
       .select({ subject: schema.emailOutbox.subject })
       .from(schema.emailOutbox)
       .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.toEmail, owner!.email)));
-    expect(mails.map((m) => m.subject)).toEqual(["Toutes les données du compte ont été téléchargées (ALTAIR)"]);
+    expect(mails.map((m) => m.subject)).toEqual(["Archive complète du compte téléchargée (ALTAIR)"]);
   });
 
   it("accès de direction donné : à l'invitation, au changement de rôle, à l'accès ajouté ; pas pour un accès ordinaire", async () => {

@@ -24,8 +24,8 @@ import { open } from "@/lib/auth/secret-box";
 import { csvCell, csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
-import { writeAudit } from "@/lib/services/core/audit";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { writeAudit } from "@/lib/services/core/audit";
 import { tableLabel } from "@/lib/services/account/establishment-deletion";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
@@ -322,12 +322,12 @@ export async function exportOrganizationData(
       entityId: org.id,
       after: { fileName },
     });
-    // Une session laissée ouverte suffit pour emporter toutes les données : le propriétaire l'apprend aussitôt (C13-076).
+    // Toutes les données du compte sortent d'ALTAIR : le propriétaire le sait, même si sa session a servi à un autre (C07-058).
     await noticeOwners(tx, org.id, {
-      kind: "export_complet",
-      title: "Toutes les données du compte ont été téléchargées",
-      body: `L'archive complète de « ${org.name} » vient d'être demandée. Si ce n'était pas voulu, changez votre mot de passe et prévenez tout de suite l'équipe ALTAIR.`,
-      href: "/administration/journal",
+      kind: "archive_telechargee",
+      title: "Archive complète du compte téléchargée",
+      body: `Elle contient toutes les données de « ${org.name} », salariés et paie compris. Si ce n'était pas vous, changez votre mot de passe dans Mon compte.`,
+      href: "/profil",
     });
   });
   return { fileName, entries: entries(dbx, org.id, intro, taken) };
