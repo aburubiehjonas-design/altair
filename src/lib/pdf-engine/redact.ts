@@ -52,6 +52,7 @@ import {
   type ToolRun,
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
+import { evenLight } from "./ocr-light";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
 import { normalizedWords, plainXml } from "./parse";
@@ -452,13 +453,16 @@ async function readBoxes(
   });
   const share = (w: number, h: number) => (b: Box) => ({ x0: b.x0 / w, y0: b.y0 / h, x1: b.x1 / w, y1: b.y1 / h });
   await read(image, "3", "fra+eng", share(width, height));
+  // Photo prise avec une ombre : un nom de la zone sombre échappait à toutes les lectures.
+  const clear = await evenLight(image);
+  if (clear) await read(clear, "3", "fra+eng", share(width, height));
   if (sure < UPRIGHT_WORDS) {
-    const { path, turn } = await uprightForOcr(dir, image);
+    const { path, turn } = await uprightForOcr(dir, clear ?? image);
     const side = turn === 90 || turn === 270;
     const back = share(side ? height : width, side ? width : height);
     if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
   }
-  for await (const v of variants(image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
+  for await (const v of variants(clear ?? image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
   await eraseImages(dir, basename(image, ".png"));
   return boxes;
 }

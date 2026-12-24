@@ -225,3 +225,47 @@ it("C01-191 : une limite s'écrit en mots, la police n'a pas les signes ≤ et �
   const { text } = await extractText(await getDocumentProxy(b), { mergePages: true });
   expect(text).toContain("max. -18 °C. Maintien : min. 63 °C.");
 });
+
+describe("tableaux : rien ne se perd entre deux pages", () => {
+  const meta = { title: "t", author: "a" };
+  const columns = [
+    { label: "Date", width: 1 },
+    { label: "Observations", width: 3 },
+  ];
+  const zones = (n: number) => Array.from({ length: n }, (_, i) => `Zone ${i + 1} conforme`);
+  const perPage = async (b: Uint8Array) =>
+    (await extractText(await getDocumentProxy(b), { mergePages: false })).text.map((t) => t.replace(/\s+/g, " "));
+
+  it("C06-119 : une ligne plus haute qu'une page continue page suivante, en entier", async () => {
+    const rows = [
+      ["01/01/2026", zones(200).join("\n")],
+      ["02/01/2026", "Ligne suivante"],
+    ];
+    const text = await perPage(await renderPdf([{ kind: "table", size: 8, columns, rows }], meta));
+    const all = text.join(" ");
+    for (const z of zones(200)) expect(all).toContain(z);
+    expect(all).toContain("02/01/2026 Ligne suivante");
+    // L'en-tête est répété en haut de chaque page.
+    expect(text.length).toBeGreaterThan(2);
+    for (const t of text) expect(t).toContain("Observations");
+  });
+
+  it("C06-120 : ni le titre ni l'en-tête ne restent seuls en bas de page", async () => {
+    // Le tableau commence à toutes les hauteurs possibles de la page.
+    for (let size = 0; size <= 700; size += 20) {
+      const text = await perPage(
+        await renderPdf(
+          [
+            { kind: "space", size },
+            { kind: "heading", text: "Contrôles et visites" },
+            { kind: "table", size: 8, columns, rows: [["01/01/2026", zones(30).join("\n")]] },
+          ],
+          meta,
+        ),
+      );
+      const page = text.find((t) => t.includes("Contrôles et visites"))!;
+      expect(page, `départ à ${size}`).toContain("Zone 3 conforme");
+      for (const z of zones(30)) expect(text.join(" ")).toContain(z);
+    }
+  }, 30_000);
+});

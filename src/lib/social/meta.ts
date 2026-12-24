@@ -48,6 +48,8 @@ export class MetaError extends Error {
   constructor(
     message: string,
     readonly retryable = false,
+    /** Publication ou commentaire qui n'existe plus chez Meta (code 100, sous-code 33). */
+    readonly gone = false,
   ) {
     super(message);
   }
@@ -153,7 +155,11 @@ async function call(
   if (refusal) throw new MetaError(...refusal);
   if (err.code === 9 || err.code === 4 || err.code === 32)
     throw new MetaError(`Limite de Meta atteinte, nouvel essai plus tard (${msg}).`, true);
-  throw new MetaError(`Meta a refusé la requête (${msg}).`, res.status === 429 || res.status >= 500);
+  throw new MetaError(
+    `Meta a refusé la requête (${msg}).`,
+    res.status === 429 || res.status >= 500,
+    err.code === 100 && err.error_subcode === 33,
+  );
 }
 
 /* ──────────────── Connexion (OAuth) ──────────────── */
@@ -592,17 +598,42 @@ export async function listComments(
   ownName: string | null,
   fetcher: MetaFetcher = defaultFetcher(),
 ): Promise<SocialComment[]> {
+  return (await readComments(c, network, mediaId, ownName, fetcher)).comments;
+}
+
+/** Pages de 50 commentaires lues au plus pour une publication. */
+export const COMMENT_PAGES = 4;
+
+/** Commentaires d'une publication, page après page ; `more` : il en reste au-delà de la limite. */
+export async function readComments(
+  c: MetaConnection,
+  network: "instagram" | "facebook",
+  mediaId: string,
+  ownName: string | null,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<{ comments: SocialComment[]; more: boolean }> {
   if (!commentId(mediaId)) throw new MetaError("Publication inconnue chez Meta.");
   const ig = network === "instagram";
-  const b = await call(fetcher, c.token, "GET", `/${mediaId}/comments`, {
-    fields: ig
-      ? "id,text,username,timestamp,replies.limit(20){username}"
-      : "id,message,from,created_time,comments.limit(20){from}",
-    limit: "50",
-    // Facebook rend d'abord les plus anciens ; Instagram, déjà les plus récents.
-    ...(ig ? {} : { order: "reverse_chronological" }),
-  });
-  const data = Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [];
+  const data: Record<string, unknown>[] = [];
+  let after: string | null = null,
+    more = false;
+  for (let page = 0; page < COMMENT_PAGES; page++) {
+    const b = await call(fetcher, c.token, "GET", `/${mediaId}/comments`, {
+      fields: ig
+        ? "id,text,username,timestamp,replies.limit(20){username}"
+        : "id,message,from,created_time,comments.limit(20){from}",
+      limit: "50",
+      // Facebook rend d'abord les plus anciens ; Instagram, déjà les plus récents.
+      ...(ig ? {} : { order: "reverse_chronological" }),
+      ...(after ? { after } : {}),
+    });
+    if (Array.isArray(b.data)) data.push(...(b.data as Record<string, unknown>[]));
+    const paging = b.paging as { next?: unknown; cursors?: { after?: unknown } } | undefined;
+    const next: unknown = paging?.next ? paging.cursors?.after : null;
+    more = !!paging?.next;
+    if (typeof next !== "string" || !next || next === after) break;
+    after = next;
+  }
   const own = ownName?.toLowerCase() ?? null;
   const out: SocialComment[] = [];
   for (const r of data) {
@@ -627,7 +658,7 @@ export async function listComments(
     const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);
     out.push({ id: r.id, network, author: from, text, createdAt: at, answered });
   }
-  return out;
+  return { comments: out, more };
 }
 
 /**

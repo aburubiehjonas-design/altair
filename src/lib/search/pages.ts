@@ -5,6 +5,7 @@
  */
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
+import { withoutPeriod } from "@/lib/search/phrase";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
 /** Accents, casse et pluriel simple ignorés. */
@@ -33,13 +34,30 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "licenciement",
     "solde de tout compte",
     "mutuelle",
+    "rupture conventionnelle",
+    "renvoyer",
+    "stagiaire",
+    "apprenti",
+    "saisonnier",
+    "médecine du travail",
+    "visite médicale",
     "titre de séjour",
   ],
-  "/equipe/nouveau": ["embauche", "embaucher un salarié", "ajouter un salarié", "nouveau salarié", "dpae"],
+  "/equipe/nouveau": [
+    "embauche",
+    "embaucher",
+    "stagiaire",
+    "apprenti",
+    "saisonnier",
+    "embaucher un salarié",
+    "ajouter un salarié",
+    "nouveau salarié",
+    "dpae",
+  ],
   "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter"],
   "/pointeuse": ["pointage", "badgeuse", "heures"],
   "/altair-pdf": ["pdf"],
-  "/achats/receptions": ["livraison", "réception", "bon de livraison"],
+  "/achats/receptions": ["livraison", "colis", "réception", "bon de livraison"],
   "/rh/bande-heures": ["heures supplémentaires", "heures sup"],
   "/rh/fin-de-mois": ["export comptable", "envoyer les heures", "variables de paie", "heures sup"],
   "/ventes": ["chiffre d'affaires", "ca", "caisse", "ticket"],
@@ -51,7 +69,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/stocks/produits/nouveau": ["code barre"],
   "/stocks/ratio-matiere": ["food cost", "coût matière"],
   "/stocks/pertes": ["perte", "casse", "gaspillage"],
-  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google"],
+  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google", "répondre aux avis"],
   "/reservations-google": ["réserver une table", "couverts"],
   "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
   "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge"],
@@ -96,8 +114,28 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/achats/accueil": ["achats"],
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
-  "/administratif/securite": ["registre", "incendie", "extincteur", "evacuation", "accident", "alarme"],
-  "/administratif/pannes": ["panne", "maintenance", "entretien", "reparation", "devis", "cout des reparations"],
+  "/administratif/securite": [
+    "registre",
+    "incendie",
+    "extincteur",
+    "evacuation",
+    "accident",
+    "alarme",
+    "document unique",
+  ],
+  "/administratif/pannes": [
+    "panne",
+    "maintenance",
+    "entretien",
+    "reparation",
+    "depanneur",
+    "reparateur",
+    "fuite",
+    "fuit",
+    "en panne",
+    "devis",
+    "cout des reparations",
+  ],
   "/administratif/affichage": ["affiches", "affichage"],
   "/administratif/annuaire": [
     "prestataire",
@@ -123,7 +161,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administratif/postes": ["fiche de poste", "mission", "poste", "maitre d'hotel", "chef de rang"],
   "/rh/transports": ["navigo", "transport"],
   "/rh/trames": ["contrat", "cdi", "cdd", "extra"],
-  "/rh/duerp": ["duerp", "risques"],
+  "/rh/duerp": ["duerp", "document unique", "risques"],
 };
 
 /**
@@ -277,14 +315,32 @@ export function bestMatches<T>(
   return { items: kept.slice(0, limit).map((x) => x.item), weak: best >= WEAK, exact: best < 0 };
 }
 
+/** Pages qui répondent à la recherche ; à défaut de vraie réponse, la même recherche sans sa période (« congés août »). */
 export function searchPages(
   categories: readonly NavCategory[],
   rawQuery: string,
   can: (permission: string) => boolean = () => false,
   limit = 6,
 ): SearchGroup | null {
+  const whole = rankPages(categories, rawQuery, can);
+  const best = (found: typeof whole) => Math.min(...found.map((f) => f.rank));
+  const short = best(whole) < 3 ? null : withoutPeriod(rawQuery);
+  const other = short ? rankPages(categories, short, can) : [];
+  // Sans la période, seule une vraie réponse compte : pas une ressemblance à un mot que la personne n'a pas tapé seul.
+  const shortened = best(other) < Math.min(WEAK, best(whole));
+  const found = shortened ? other : whole;
+  return found.length
+    ? { key: "pages", label: "Pages", ...bestMatches(found, limit), ...(shortened ? { shortened, exact: false } : {}) }
+    : null;
+}
+
+function rankPages(
+  categories: readonly NavCategory[],
+  rawQuery: string,
+  can: (permission: string) => boolean,
+): { item: SearchGroup["items"][number]; rank: number }[] {
   const q = searchKey(rawQuery);
-  if (q.length < 2) return null;
+  if (q.length < 2) return [];
   const seen = new Set<string>();
   const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
   const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
@@ -312,5 +368,5 @@ export function searchPages(
     for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
   // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
   for (const c of categories) for (const p of subPagesOf(c, can)) consider(p.href, p.label, c.label, p.words ?? []);
-  return found.length ? { key: "pages", label: "Pages", ...bestMatches(found, limit) } : null;
+  return found;
 }

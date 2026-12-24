@@ -18,7 +18,17 @@ export type { SignatureCheck };
 
 export interface SignatureReport {
   signatures: SignatureCheck[];
+  /** Signatures au-delà de `SIGNATURES_MAX`, comptées mais non vérifiées. */
+  unchecked: number;
 }
+
+const SIGNATURES_MAX = 20;
+/**
+ * Texte hexadécimal d'une signature, réserve de zéros comprise (une vraie prend de 20 Ko à 1 Mo), et de toutes celles du
+ * fichier. Au-delà rien n'est ouvert : le fichier fabriqué occuperait le serveur (C13-094).
+ */
+const SIGNATURE_CHARS = 4 * 1024 * 1024;
+const FILE_CHARS = 2 * SIGNATURE_CHARS;
 
 const DIGEST: Record<string, string> = {
   "1.3.14.3.2.26": "sha1",
@@ -37,7 +47,35 @@ const cn = (attrs: { shortName?: string; value?: unknown }[]) =>
 type Asn1 = forge.asn1.Asn1;
 const kids = (n: Asn1) => (Array.isArray(n.value) ? (n.value as Asn1[]) : []);
 
-function checkOne(file: Buffer, latin: string, m: RegExpExecArray, index: number): SignatureCheck {
+/**
+ * Le certificat que la signature désigne, par émetteur et numéro de série ou par identifiant de clé. Lui seul est essayé : les
+ * certificats joints ne sont que sa chaîne, et des milliers de certificats fabriqués coûtaient chacun un calcul (C13-094).
+ */
+function signerCert(sid: Asn1, set: Asn1 | undefined, certs: forge.pki.Certificate[]) {
+  if (sid.tagClass === forge.asn1.Class.CONTEXT_SPECIFIC) {
+    const id = forge.util.bytesToHex(sid.value as string);
+    return certs.find(
+      (c) =>
+        (c.getExtension("subjectKeyIdentifier") as { subjectKeyIdentifier?: string } | null)?.subjectKeyIdentifier ===
+        id,
+    );
+  }
+  const der = (n: Asn1 | undefined) => (n ? forge.asn1.toDer(n).getBytes() : "");
+  const [issuer, serial] = kids(sid).map(der);
+  const at = (set ? kids(set) : []).findIndex((c) => {
+    const tbs = kids(kids(c)[0]!).filter((n) => n.tagClass === forge.asn1.Class.UNIVERSAL);
+    return der(tbs[0]) === serial && der(tbs[2]) === issuer;
+  });
+  return at < 0 ? undefined : certs[at];
+}
+
+function checkOne(
+  file: Buffer,
+  latin: string,
+  m: RegExpExecArray,
+  index: number,
+  room: { chars: number },
+): SignatureCheck {
   const [a, b, c, d] = [m[1], m[2], m[3], m[4]].map(Number) as [number, number, number, number];
   const base: SignatureCheck = {
     index,
@@ -58,6 +96,10 @@ function checkOne(file: Buffer, latin: string, m: RegExpExecArray, index: number
   const mDate = around.match(/\/M\s*\(D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?/);
   if (mDate) base.signedAt = `${mDate[1]}-${mDate[2]}-${mDate[3]}${mDate[4] ? `T${mDate[4]}:${mDate[5] ?? "00"}` : ""}`;
   if (b <= 0 || c <= a + b || c + d > file.length) return { ...base, problem: "Plage signée invalide" };
+  const chars = c - (a + b);
+  if (chars > Math.min(SIGNATURE_CHARS, room.chars))
+    return { ...base, problem: "Signature trop volumineuse : elle n'a pas été vérifiée" };
+  room.chars -= chars;
   const padded = latin.slice(a + b, c).replace(/[<>\s]/g, "");
   let size = padded.length;
   while (padded.endsWith("00", size)) size -= 2;
@@ -75,7 +117,8 @@ function checkOne(file: Buffer, latin: string, m: RegExpExecArray, index: number
     const si = kids(signerInfo);
     const digestOid = forge.asn1.derToOid(kids(si[2]!)[0]!.value as string);
     const algo = DIGEST[digestOid];
-    const attrsNode = si.find((n) => n.tagClass === forge.asn1.Class.CONTEXT_SPECIFIC && n.type === 0);
+    // Après l'empreinte : l'identifiant de clé du signataire porte la même étiquette que les attributs signés.
+    const attrsNode = si.slice(3).find((n) => n.tagClass === forge.asn1.Class.CONTEXT_SPECIFIC && n.type === 0);
     const sigNode = si[si.length - 1]!;
     const signature = Buffer.from(sigNode.value as string, "binary");
     const certs = p7.certificates ?? [];
@@ -103,33 +146,20 @@ function checkOne(file: Buffer, latin: string, m: RegExpExecArray, index: number
       base.digestOk = null;
       toVerify = signed;
     }
-    for (const cert of certs) {
-      try {
-        const key = createPublicKey(forge.pki.publicKeyToPem(cert.publicKey as forge.pki.rsa.PublicKey));
-        if (cryptoVerify(algo, toVerify, key, signature)) {
-          base.signatureOk = true;
-          base.signer = cn(cert.subject.attributes);
-          base.issuer = cn(cert.issuer.attributes);
-          base.certificate = {
-            validFrom: cert.validity.notBefore.toISOString().slice(0, 10),
-            validTo: cert.validity.notAfter.toISOString().slice(0, 10),
-            selfSigned: cert.isIssuer(cert),
-          };
-          break;
-        }
-      } catch {
-        /* clé non RSA lisible par forge ou certificat d'une autre chaîne : suivant */
-      }
-    }
-    if (base.signatureOk !== true) {
-      base.signatureOk = certs.length ? false : null;
-      if (!certs.length) base.problem = "Aucun certificat joint à la signature";
-      const c0 = certs[0];
-      if (c0) {
-        base.signer = cn(c0.subject.attributes);
-        base.issuer = cn(c0.issuer.attributes);
-      }
-    }
+    if (!certs.length) return { ...base, problem: "Aucun certificat joint à la signature" };
+    const certSet = sd.find((n) => n.tagClass === forge.asn1.Class.CONTEXT_SPECIFIC && n.type === 0);
+    const cert = signerCert(si[1]!, certSet, certs);
+    if (!cert) return { ...base, problem: "Le certificat du signataire n'est pas joint à la signature" };
+    base.signer = cn(cert.subject.attributes);
+    base.issuer = cn(cert.issuer.attributes);
+    const key = createPublicKey(forge.pki.publicKeyToPem(cert.publicKey as forge.pki.rsa.PublicKey));
+    base.signatureOk = cryptoVerify(algo, toVerify, key, signature);
+    if (base.signatureOk)
+      base.certificate = {
+        validFrom: cert.validity.notBefore.toISOString().slice(0, 10),
+        validTo: cert.validity.notAfter.toISOString().slice(0, 10),
+        selfSigned: cert.isIssuer(cert),
+      };
   } catch {
     return { ...base, problem: "Format de signature non pris en charge (seul PKCS#7 / CMS est lu)" };
   }
@@ -142,7 +172,13 @@ export async function verifySignatures(bytes: Uint8Array): Promise<SignatureRepo
   const re = /\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g;
   const out: SignatureCheck[] = [];
   let m: RegExpExecArray | null;
-  let i = 0;
-  while ((m = re.exec(latin)) && i < 20) out.push(checkOne(file, latin, m, ++i));
-  return { signatures: out };
+  let found = 0;
+  const room = { chars: FILE_CHARS };
+  while ((m = re.exec(latin))) {
+    if (++found > SIGNATURES_MAX) continue;
+    out.push(checkOne(file, latin, m, found, room));
+    // Les autres demandes passent entre deux signatures.
+    await new Promise((done) => setImmediate(done));
+  }
+  return { signatures: out, unchecked: Math.max(0, found - SIGNATURES_MAX) };
 }

@@ -481,7 +481,8 @@ export function MethodForm({
             id={`m-r-${p}`}
             name="checkEveryMinutes"
             inputMode="numeric"
-            defaultValue={initial?.checkEveryMinutes ? String(initial.checkEveryMinutes) : "30"}
+            // Méthode réglée sans rappel : le champ reste vide, sinon l'enregistrer remettait 30 min (C01-193).
+            defaultValue={initial ? String(initial.checkEveryMinutes ?? "") : "30"}
             placeholder="Vide : pas de rappel"
           />
         </div>

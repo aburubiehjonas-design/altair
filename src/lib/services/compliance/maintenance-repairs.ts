@@ -15,6 +15,7 @@ import type { Figure } from "@/lib/finance/data-status";
 import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
 import type { ReadDocument } from "@/lib/maintenance/invoice-text";
 import {
+  MATCH_DAYS_AFTER_REPAIR,
   autoMatches,
   buildCostReport,
   htKnown,
@@ -499,6 +500,10 @@ async function hasInvoice(dbx: DB | Tx, issueId: string) {
     .limit(1);
   return !!active;
 }
+/** Facture détachée : l'alerte « Facture rattachée », devenue fausse, s'éteint (C06-117). */
+const settleInvoice = (tx: Tx, organizationId: string, issueId: string | null) =>
+  issueId &&
+  settleNotifications(tx, organizationId, { kinds: ["facture_rattachee"], href: `/maintenance/pannes/${issueId}` });
 /** Pièces Pennylane déjà rattachées une fois (même détachées) : jamais reprises automatiquement. */
 async function usedRecordIds(dbx: DB | Tx, organizationId: string, activeOnly: boolean) {
   const rows = await dbx
@@ -583,6 +588,7 @@ async function followPennylane(organizationId: string, establishmentId: string, 
         .where(and(eq(I.id, r.id), isNull(I.cancelledAt)))
         .returning({ id: I.id });
       if (!row) return;
+      if (r.gone) await settleInvoice(tx, organizationId, r.issueId);
       await writeAudit(tx, {
         organizationId,
         userId: null,
@@ -600,7 +606,7 @@ async function followPennylane(organizationId: string, establishmentId: string, 
  * Rattachement automatique (après chaque lecture Pennylane et à la validation d'un devis) : pour chaque panne de
  * l'établissement dont un devis est validé et qui n'a pas encore de facture, la facture Pennylane du même réparateur
  * dont le montant colle au devis (à 10 % près) est rattachée, seulement s'il n'y en a qu'une et qu'elle ne va qu'à une
- * seule panne. Sans personne connectée.
+ * seule panne. Une facture datée de plus de six mois après la réparation n'est que proposée. Sans personne connectée.
  */
 export async function autoLinkInvoices(
   organizationId: string,
@@ -620,6 +626,7 @@ export async function autoLinkInvoices(
       equipmentId: P.equipmentId,
       equipmentName: schema.equipment.name,
       title: P.title,
+      resolvedAt: P.resolvedAt,
     })
     .from(Q)
     .innerJoin(P, eq(P.id, Q.issueId))
@@ -641,9 +648,13 @@ export async function autoLinkInvoices(
     await usedRecordIds(dbx, organizationId, false),
   );
   const matches = autoMatches(
-    open.map((o) =>
-      scoreCandidates({ repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn }, all),
-    ),
+    open.map((o) => {
+      const until = o.resolvedAt && parisDay(new Date(o.resolvedAt.getTime() + MATCH_DAYS_AFTER_REPAIR * 86_400_000));
+      return scoreCandidates(
+        { repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn },
+        until ? all.filter((c) => !c.date || c.date <= until) : all,
+      );
+    }),
   );
   for (const [n, o] of open.entries()) {
     const best = matches[n];
@@ -651,7 +662,8 @@ export async function autoLinkInvoices(
     const c = all.find((x) => x.id === best.candidate.id)!;
     const ok = await dbx.transaction(async (tx) => {
       await unSeulGeste(tx, `facture-panne:${o.issueId}`);
-      if (await hasInvoice(tx, o.issueId)) return false;
+      // Relus une fois son tour venu : facture déposée, ou devis abandonné, pendant la recherche.
+      if ((await hasInvoice(tx, o.issueId)) || !(await hasValidQuote(tx, o.issueId))) return false;
       const [row] = await tx
         .insert(I)
         .values({
@@ -925,6 +937,7 @@ export async function detachInvoice(ctx: AccessContext, id: string, reason: stri
       .where(and(eq(I.id, id), isNull(I.cancelledAt)))
       .returning({ id: I.id });
     if (!done) throw new MaintenanceError("Déjà détachée.");
+    await settleInvoice(tx, ctx.organizationId, r.issueId);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

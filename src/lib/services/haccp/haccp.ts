@@ -1076,7 +1076,9 @@ export async function createReceptionControl(
   if (!conform && correctiveTextProblem(data.correctiveAction))
     throw new HaccpError(`Non-conformité constatée : ${correctiveTextProblem(data.correctiveAction)}`);
   if (!conform && data.decision === "accepte")
-    throw new HaccpError("Non-conformité constatée : choisissez « Acceptée avec réserves » ou « Livraison refusée ».");
+    throw new HaccpError(
+      "Non-conformité constatée : choisissez « Accepter avec réserves » ou « Refuser la livraison ».",
+    );
   return dbx.transaction(async (tx) => {
     // C01-004 : une correction reprend les lots créés par le contrôle corrigé au lieu d'en créer d'autres.
     const replacedLots = replaced ? await controlOwnLots(tx, ctx, replaced.id) : [];

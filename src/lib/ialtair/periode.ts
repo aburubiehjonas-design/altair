@@ -667,7 +667,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     has("(?:en |annee |de |sur )?(20\\d\\d)(?! (?:net|brut|euros?|€|couverts?|clients?))") ??
     has("(?:en|annee) (2\\d)(?= $)");
   if (m) return faire("annee", an(Number(m[1]!.padStart(4, "20"))), `l'année ${m[1]!.padStart(4, "20")}`);
-  if (has("cette annee|annee en cours|exercice|debut de l annee|debut d annee|l annee|annuel|annuelle|sur un an"))
+  if (has("cette annee|annee en cours|exercice|debut de l annee|debut d annee|l annee|annuels?|annuelles?|sur un an"))
     return faire("annee", an(annee(today)), "cette année");
   if (has("aujourd hui|ce jour|ce matin|ce midi|ce soir|ce service|du jour|en ce moment|maintenant|la journee"))
     return jour(today, "aujourd'hui");
@@ -794,6 +794,14 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       avantDit: "L'année d'avant",
       an: sameYearsBack(p.period, 2),
       anDit: "Deux ans avant",
+    };
+  // « Le week-end dernier », « de jeudi à samedi » : les mêmes jours de la semaine, jamais un jeudi face à un samedi (C19-171).
+  if (nbJours(p.period) < 7)
+    return {
+      avant: decale(-7),
+      avantDit: "Mêmes jours, la semaine d'avant",
+      an: decale(-364),
+      anDit: "Mêmes jours, un an avant",
     };
   return {
     avant: previousPeriod(p.period),

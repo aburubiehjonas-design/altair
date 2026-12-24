@@ -159,6 +159,8 @@ describe("campagnes e-mail", () => {
 
     // Résultats : une réservation de Léa prise après l'envoi compte, une réservation antérieure non.
     await visit(ids.habitue!, "2026-12-10", "confirmee", new Date(Date.now() + 60_000));
+    // Une réservation annulée n'est pas un résultat de la campagne.
+    await visit(ids.habitue!, "2026-12-11", "annulee", new Date(Date.now() + 60_000));
     const r = await getCampaign(A.ctx, c!.id, TODAY);
     expect(r.results).toMatchObject({ bookings: 1, covers: 2, honored: 0, unsubscribed: 1 });
 
