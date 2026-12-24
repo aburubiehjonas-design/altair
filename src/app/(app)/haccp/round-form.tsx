@@ -187,7 +187,9 @@ export function RoundForm({
       onInput={(e) => remember(e.currentTarget)}
       onClick={(e) => remember(e.currentTarget)}
       className="space-y-3 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40"
-      key={`${ready}-${round}`}
+      // Recréé seulement pour remettre une tournée gardée : sinon une température tapée pendant que la page finissait de
+      // charger disparaissait sous le doigt (tour 40).
+      key={`${kept ? "reprise" : "neuve"}-${round}`}
     >
       {kept && (
         <div
