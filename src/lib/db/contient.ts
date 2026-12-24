@@ -15,7 +15,12 @@ const simple = (colonne: SQLWrapper): SQL =>
   sql`replace(replace(replace(lower(translate(${colonne}, ${AVEC}, ${SANS})), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss')`;
 const echappe = (m: string) => m.replace(/[%_\\]/g, (x) => `\\${x}`);
 
-export const contient = (colonne: SQLWrapper, motif: string): SQL => sql`${simple(colonne)} LIKE ${sansAccent(motif)}`;
+/**
+ * Un texte sans lettre accentuée (autant d'octets que de caractères) n'a rien à retirer : le mettre en minuscules suffit. Sur
+ * 100 000 opérations de banque, `translate` ligne par ligne prenait près de deux secondes (tour 14 de l'accueil).
+ */
+export const contient = (colonne: SQLWrapper, motif: string): SQL =>
+  sql`(case when octet_length(${colonne}) = char_length(${colonne}) then lower(${colonne}) else ${simple(colonne)} end LIKE ${sansAccent(motif)})`;
 
 /**
  * Ordre des résultats : le nom exact, puis ceux qui commencent par ce qui est tapé, puis ceux où un mot commence ainsi, puis le

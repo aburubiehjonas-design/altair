@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 export const DOMAINES = {
   administratif:
     "administratif-achats administratif-activity administratif-annuaire administratif-board administratif-contenu administratif-documents administratif-entretien administratif-dossier administratif-ensemble administratif-lecture administratif-objectifs administratif-objectifs-envois administratif-paie administratif-postes administratif-qcm administratif-rappels administratif-registre administratif-securite administratif-share administratif-ventes",
-  core: "assistance-guard double-geste audit audit-chain scope access auth notification-center notification-settle mail company-mail file-downloads sync-journal search search-suggest alerts alerts-common alerts-operations alerts-supply feedback edit-conflict",
+  core: "assistance-guard double-geste audit audit-chain scope access auth notification-center notification-settle mail company-mail file-downloads sync-journal search search-more search-suggest alerts alerts-common alerts-operations alerts-supply feedback edit-conflict",
   account:
     "account account-closure account-erasure accounts-setup ape-refresh company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs my-account profile-photo connected-devices onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
   haccp:
