@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { MODULES } from "@/lib/site/catalog";
 import { SiteIcon } from "./icons";
+import { frShown } from "@/lib/site/typo";
 
 /** Scènes du site public : grandes compositions animées, rendues côté serveur (le mouvement est en CSS). */
 
@@ -159,7 +160,7 @@ export function FaqList({ items }: { items: { q: string; a: string }[] }) {
               aria-hidden
             />
           </summary>
-          <p className="pb-6 text-body leading-relaxed text-muted">{f.a}</p>
+          <p className="pb-6 text-body leading-relaxed text-muted">{frShown(f.a)}</p>
         </details>
       ))}
     </div>
