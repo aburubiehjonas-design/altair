@@ -1,3 +1,4 @@
+import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 /**
  * Réservation en ligne : page publique /reserver/<jeton> (désactivée par défaut, ouverte par la direction).
@@ -272,14 +273,21 @@ export const publicBookingSchema = z.object({
     .refine(isCalendarDay, "Date invalide"),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choisissez une heure"),
   covers: z.coerce.number().int().min(1, "Nombre de personnes invalide"),
-  name: z.string().trim().min(2, "Votre nom").max(80),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Votre nom")
+    .max(80)
+    .transform(surUneLigne)
+    .refine((v) => !contientUnLien(v), "Écrivez votre nom sans adresse de site"),
   firstName: z
     .string()
     .trim()
     .max(60)
     .optional()
     .nullable()
-    .transform((v) => v || null),
+    .transform((v) => (v ? surUneLigne(v) : null))
+    .refine((v) => !v || !contientUnLien(v), "Écrivez votre prénom sans adresse de site"),
   phone: z
     .string()
     .trim()
@@ -301,7 +309,8 @@ export const publicBookingSchema = z.object({
     .max(300)
     .optional()
     .nullable()
-    .transform((v) => v || null),
+    .transform((v) => v || null)
+    .refine((v) => !v || !contientUnLien(v), "Retirez le lien de votre demande"),
   /** Champ piège invisible : rempli seulement par les robots. */
   website: z.string().optional().nullable(),
   /** Accords cochés par le client (cases jamais cochées d'avance) : nouvelles du restaurant par e-mail et par WhatsApp. */
@@ -485,7 +494,13 @@ export const publicGroupSchema = z
       .int("Nombre de personnes invalide")
       .min(1, "Nombre de personnes invalide")
       .max(5000, "Nombre de personnes invalide"),
-    contactName: z.string().trim().min(2, "Votre nom").max(120),
+    contactName: z
+      .string()
+      .trim()
+      .min(2, "Votre nom")
+      .max(120)
+      .transform(surUneLigne)
+      .refine((v) => !contientUnLien(v), "Écrivez votre nom sans adresse de site"),
     company: z
       .string()
       .trim()
