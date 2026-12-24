@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
+import { ClearAfterLogout } from "@/components/pwa/clear-after-logout";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
@@ -30,6 +31,7 @@ export default async function SiteHome() {
   const haccp = MODULES[0]!;
   return (
     <>
+      <ClearAfterLogout />
       {/* L'introduction animée (voile marine + logo, 1,7 s) a été retirée en v0.566 : elle masquait l'accueil à chaque visite. */}
       {/* 1. Accroche */}
       <section className="ink st-night pb-10 pt-28 sm:pt-32">

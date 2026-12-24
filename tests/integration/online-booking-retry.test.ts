@@ -12,7 +12,9 @@ import { closeDays, createDefaultServices } from "@/lib/services/reservations/re
 import {
   publicBook,
   publicGroupRequest,
+  NEXT_DAY_IP_LIMIT,
   publicNextDay,
+  publicNextDayFor,
   publicTimes,
   saveOnlineSettings,
 } from "@/lib/services/reservations/online-booking";
@@ -103,5 +105,32 @@ describe("Réservation en ligne : renvoi, prochaine date, page du client", () =>
     const a = await ask("Menu unique");
     expect((await ask("Menu unique")).leadId).toBe(a.leadId);
     expect((await ask("Menu unique, en terrasse")).leadId).not.toBe(a.leadId);
+  });
+
+  it("une demande renvoyée ne compte qu'une fois dans la limite par connexion", async () => {
+    const meta = { ip: "203.0.113.77", userAgent: "vitest" };
+    const places = () => db.$count(schema.authThrottle, eq(schema.authThrottle.ip, meta.ip));
+    const table = guest({ day: addDays(DAY, 6), name: "Limite" });
+    await publicBook(token, table, meta);
+    for (let i = 0; i < 3; i++) await publicBook(token, table, meta);
+    expect(await places()).toBe(1);
+    const ask = () =>
+      publicGroupRequest(
+        token,
+        { eventKind: "groupe", eventDate: DAY, guests: "25", contactName: "Limite", phone: "0611223344" },
+        meta,
+      );
+    await ask();
+    for (let i = 0; i < 3; i++) await ask();
+    expect(await places()).toBe(2);
+  });
+
+  it("« Prochaine date libre » est limitée par connexion, même en rafale", async () => {
+    const meta = { ip: "203.0.113.78", userAgent: "vitest" };
+    const r = await Promise.allSettled(
+      Array.from({ length: NEXT_DAY_IP_LIMIT + 10 }, () => publicNextDayFor(token, DAY, 2, meta)),
+    );
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(NEXT_DAY_IP_LIMIT);
+    expect(await publicNextDayFor(token, DAY, 2, { ...meta, ip: "203.0.113.79" })).not.toBeNull();
   });
 });

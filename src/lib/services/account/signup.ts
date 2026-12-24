@@ -41,6 +41,7 @@ import {
   hashToken,
   isThrottled,
   recordFailure,
+  reserverPlace,
   validatePasswordPolicy,
   verifyPassword,
 } from "@/lib/services/core/auth";
@@ -483,6 +484,7 @@ export async function registerRestaurant(
 ): Promise<SignupResult> {
   const avail = await signupAvailability(dbx);
   if (!avail.open) return { ok: false, error: UNAVAILABLE_MESSAGE[avail.reason] };
+  // Contrôle rapide ici ; la place est prise pour de bon plus bas (`reserverPlace`), une fois la saisie valable.
   if ((await isThrottled(meta.ip, dbx)) || (await countRecent(meta.ip, "signup", 60, dbx)) >= SIGNUP_LIMITS.perIpHour)
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
   // Champ piège rempli : un robot. Rien n'est créé.
@@ -505,7 +507,8 @@ export async function registerRestaurant(
   const v = parsed.data;
   const policy = validatePasswordPolicy(v.password);
   if (policy) return { ok: false, error: policy };
-  await recordFailure(meta.ip, "signup", dbx);
+  if (!(await reserverPlace(meta.ip, "signup", 60, SIGNUP_LIMITS.perIpHour, dbx)))
+    return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
   const mail = await platformMail(dbx);
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (await platformQuotaReached(dbx, mail.organizationId, meta.ip))
@@ -633,10 +636,9 @@ export async function resendVerification(
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (
     (await isThrottled(meta.ip, dbx)) ||
-    (await countRecent(meta.ip, "signup_resend", 60, dbx)) >= SIGNUP_LIMITS.resendPerIpHour
+    !(await reserverPlace(meta.ip, "signup_resend", 60, SIGNUP_LIMITS.resendPerIpHour, dbx))
   )
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
-  await recordFailure(meta.ip, "signup_resend", dbx);
   const normalized = email.trim().toLowerCase().slice(0, 200);
   const user = normalized ? await userByEmail(dbx, normalized) : null;
   if (!user || user.disabledAt || !user.emailVerificationPending) return { ok: true, sent: false };
@@ -838,11 +840,10 @@ export async function lookupSiretForSignup(
 ): Promise<CompanyFacts> {
   const avail = await signupAvailability(dbx);
   if (!avail.open) throw new DirectoryError(UNAVAILABLE_MESSAGE[avail.reason]);
-  if ((await countRecent(meta.ip, "signup_siret", 60, dbx)) >= SIGNUP_LIMITS.siretLookupsPerIpHour)
+  if (!(await reserverPlace(meta.ip, "signup_siret", 60, SIGNUP_LIMITS.siretLookupsPerIpHour, dbx)))
     throw new DirectoryError(
       "Trop de recherches depuis cette connexion : remplissez la fiche à la main ou réessayez dans une heure.",
     );
-  await recordFailure(meta.ip, "signup_siret", dbx);
   const facts = await lookupCompanyFacts(String(raw ?? "").slice(0, 30), fetcher);
   if (!facts)
     throw new DirectoryError(
