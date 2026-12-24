@@ -285,6 +285,14 @@ describe("Signature électronique", () => {
     expect(await signatureView({ token }, META)).toMatchObject({ status: "annule" });
     reqId = second;
     await resendSignature(A.ctx, reqId);
+    // Renvoyé : dit aussi dans la cloche et sur le téléphone, une seule alerte « non lue » à la fin.
+    const bell = await db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_a_signer")),
+      );
+    expect(bell.filter((n) => !n.readAt).map((n) => n.body)).toEqual([expect.stringMatching(/^Rappel : /)]);
     const links = (await outbox("signature_demande")).map((m) => tokenFrom(m.text));
     token = links.at(-1)!;
     expect(await signatureView({ token: links.at(-2)! }, META)).toBeNull();

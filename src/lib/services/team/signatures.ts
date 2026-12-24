@@ -341,6 +341,26 @@ export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
+/** Rappel dans la cloche et sur le téléphone du salarié, à la place de la demande précédente. */
+async function remindInApp(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  r: Pick<Row, "organizationId" | "kind" | "title">,
+  userId: string | null,
+) {
+  if (!userId) return;
+  const title = `Document à signer : ${HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title}`;
+  const href = "/mon-planning/documents";
+  await settleNotifications(tx, r.organizationId, { kinds: ["document_a_signer"], title, href, userIds: [userId] });
+  await dispatchNotification(tx, r.organizationId, [userId], {
+    category: "documents_rh",
+    kind: "document_a_signer",
+    title,
+    body: "Rappel : il attend toujours votre signature dans Mon planning › Documents.",
+    href,
+    email: false,
+  });
+}
+
 /** Nouveau lien (l'ancien ne fonctionne plus), valable 14 jours. */
 export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
@@ -392,6 +412,7 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       ))
     )
       throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
+    await remindInApp(tx, r, e.userId);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -513,24 +534,7 @@ export async function runSignatureReminders(
             cfg,
           );
           // La demande prévenait aussi le téléphone, la relance non : un salarié qui ne lit pas ses e-mails n'était pas relancé.
-          if (e?.userId) {
-            const title = `Document à signer : ${HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title}`;
-            const href = "/mon-planning/documents";
-            await settleNotifications(tx, r.organizationId, {
-              kinds: ["document_a_signer"],
-              title,
-              href,
-              userIds: [e.userId],
-            });
-            await dispatchNotification(tx, r.organizationId, [e.userId], {
-              category: "documents_rh",
-              kind: "document_a_signer",
-              title,
-              body: "Rappel : il attend toujours votre signature dans Mon planning › Documents.",
-              href,
-              email: false,
-            });
-          }
+          await remindInApp(tx, r, e?.userId ?? null);
           await writeAudit(tx, {
             organizationId: r.organizationId,
             userId: null,

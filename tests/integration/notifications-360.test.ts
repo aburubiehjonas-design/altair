@@ -695,6 +695,19 @@ describe("pendant un congé (tour 20)", () => {
     expect(await pushed()).toEqual([A.ctx.userId]);
     expect(await db.select().from(N).where(eq(N.userId, staff.userId))).toHaveLength(1);
   });
+  it("demande d'un salarié, commande à valider : un responsable présent suffit (tour 25)", async () => {
+    await absence("journee");
+    for (const [kind, category] of [
+      ["absence_demande", "absences"],
+      ["transport_depose", "documents_rh"],
+      ["commande_a_valider", "commandes"],
+      ["oubli_pointage", "planning"],
+    ] as const) {
+      await db.delete(D);
+      await send(kind, category);
+      expect([kind, await pushed()]).toEqual([kind, [A.ctx.userId]]);
+    }
+  });
   it("urgence, sujet personnel, demi-journée ou repos de la semaine : comme d'habitude", async () => {
     await absence("journee");
     await send("temperature_hors_plage");
