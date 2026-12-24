@@ -11,13 +11,32 @@ export type LogLevel = "error" | "warn" | "info";
 
 const MAX_LINE = 8_000;
 
-function describeError(e: Error): { name: string; message: string; stack?: string } {
+/**
+ * Requête refusée par la base : Drizzle écrit les valeurs envoyées (« params: … ») dans le message. Elles portent des noms,
+ * des adresses ou des montants : jamais dans le journal (audit 360°, C13-028).
+ */
+const sansValeurs = (texte: string) => texte.replace(/(Failed query:[\s\S]*?\n\s*params:)[\s\S]*$/, "$1 <masqués>");
+
+/** Ce qui aide à corriger une requête refusée : code et noms du schéma, jamais les valeurs (`detail`, message). */
+function repereBase(cause: unknown): string | undefined {
+  if (!cause || typeof cause !== "object") return undefined;
+  const c = cause as Record<string, unknown>;
+  const parts = [c.code, c.table, c.column, c.constraint].filter(
+    (v): v is string => typeof v === "string" && /^\w{1,80}$/.test(v),
+  );
+  return parts.length ? parts.join(" ") : undefined;
+}
+
+function describeError(e: Error): { name: string; message: string; db?: string; stack?: string } {
   const stack = e.stack
     ?.split("\n")
-    .slice(1, 6)
     .map((l) => l.trim())
+    // Les lignes d'appel seulement : un message sur plusieurs lignes est répété en tête de la pile.
+    .filter((l) => l.startsWith("at "))
+    .slice(0, 5)
     .join(" | ");
-  return { name: e.name, message: e.message, ...(stack ? { stack } : {}) };
+  const db = repereBase(e.cause);
+  return { name: e.name, message: sansValeurs(e.message), ...(db ? { db } : {}), ...(stack ? { stack } : {}) };
 }
 
 /** Ligne JSON d'un événement ; `[module]` en tête du premier texte devient le champ `scope`. */
@@ -37,7 +56,7 @@ export function formatLogLine(level: LogLevel, args: unknown[], now: Date = new 
     t: now.toISOString(),
     level,
     ...(scope ? { scope } : {}),
-    msg: format(...others).trim(),
+    msg: sansValeurs(format(...others).trim()),
   };
   if (errors.length) line.err = errors.length === 1 ? describeError(errors[0]!) : errors.map(describeError);
   const json = JSON.stringify(line);

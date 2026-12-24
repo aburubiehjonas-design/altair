@@ -54,7 +54,8 @@ const methodCodes = COOLING_METHODS.map((m) => m.code) as [CoolingMethodKind, ..
 
 /** Quantité en kg (« 4,5 », « 12 ») : chaîne décimale positive, jamais de flottant. */
 function parseKg(raw: string | null | undefined): string | null {
-  const v = typedNumber((raw ?? "").trim().replace(/\s*kg$/i, ""), "");
+  const saisie = (raw ?? "").trim();
+  const v = typedNumber(saisie.length > 60 ? saisie : saisie.replace(/\s*kg$/i, ""), "");
   if (!v) return null;
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) throw new HaccpError(`Quantité illisible : « ${raw} » (en kg, ex. 4,5).`);
   const d = toDecimal(v);
@@ -300,6 +301,20 @@ export async function startCooling(ctx: AccessContext, input: z.input<typeof coo
   });
 }
 
+/**
+ * Appli HACCP, tour 15 : deux tablettes sur le même refroidissement. Dans la transaction, la ligne est verrouillée : une mesure
+ * ne s'ajoute plus après la fin, et la fin est jugée avec toutes les mesures, même celle qu'un collègue prend au même moment.
+ */
+async function lockRunning(tx: Pick<DB, "select">, id: string) {
+  const [cur] = await tx
+    .select({ status: P.status, cancelledAt: P.cancelledAt })
+    .from(P)
+    .where(eq(P.id, id))
+    .for("update");
+  if (cur?.status !== "en_cours" || cur.cancelledAt)
+    throw new HaccpError("Ce refroidissement vient d'être terminé par quelqu'un d'autre : rechargez la page.");
+}
+
 async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new HaccpError("Refroidissement introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -356,6 +371,7 @@ export async function addCoolingPoint(
   const typed = input.note?.trim().slice(0, 160) || null;
   const note = input.offline ? [typed, OFFLINE_NOTE].filter(Boolean).join(" · ") : typed;
   return dbx.transaction(async (tx) => {
+    await lockRunning(tx, r.id);
     const [row] = await tx
       .insert(PT)
       .values({
@@ -381,7 +397,7 @@ export async function addCoolingPoint(
   });
 }
 
-async function pointsOf(organizationId: string, ids: string[], dbx: DB) {
+async function pointsOf(organizationId: string, ids: string[], dbx: Pick<DB, "select">) {
   if (!ids.length) return new Map<string, { point: typeof PT.$inferSelect; by: string }[]>();
   const rows = await dbx
     .select({ point: PT, by: schema.users.displayName })
@@ -434,24 +450,25 @@ export async function finishCooling(
   assertPermission(ctx, "haccp.record");
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
-  const pts = (await pointsOf(ctx.organizationId, [r.id], dbx)).get(r.id) ?? [];
-  const endAt = input.offline ? offlineCoolingTime(r, input.offline, now, hasPermission(ctx, "haccp.manage")) : now;
-  const lastPoint = pts.filter((p) => !p.point.cancelledAt).at(-1);
-  if (lastPoint && endAt.getTime() < new Date(lastPoint.point.measuredAt).getTime())
-    throw new HaccpError("Heure de fin avant la dernière mesure : vérifiez l'heure de l'appareil.");
-  const curve = [...curveOf(r, pts), { at: endAt, temp: t, kind: "fin" as const }];
-  const a = analyseCooling(curve, { targetTemp: r.targetTemp, maxMinutes: r.maxMinutes, finished: true });
-  const action = input.correctiveAction?.trim() || null;
-  if (!a.conform && !action)
-    throw new HaccpError(
-      `Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
-    );
-  if (!a.conform && correctiveTextProblem(action))
-    throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
-  const comment =
-    [r.comment, input.comment?.trim(), input.offline ? `fin ${OFFLINE_NOTE}` : null].filter(Boolean).join(" · ") ||
-    null;
   return dbx.transaction(async (tx) => {
+    await lockRunning(tx, r.id);
+    const pts = (await pointsOf(ctx.organizationId, [r.id], tx)).get(r.id) ?? [];
+    const endAt = input.offline ? offlineCoolingTime(r, input.offline, now, hasPermission(ctx, "haccp.manage")) : now;
+    const lastPoint = pts.filter((p) => !p.point.cancelledAt).at(-1);
+    if (lastPoint && endAt.getTime() < new Date(lastPoint.point.measuredAt).getTime())
+      throw new HaccpError("Heure de fin avant la dernière mesure : vérifiez l'heure de l'appareil.");
+    const curve = [...curveOf(r, pts), { at: endAt, temp: t, kind: "fin" as const }];
+    const a = analyseCooling(curve, { targetTemp: r.targetTemp, maxMinutes: r.maxMinutes, finished: true });
+    const action = input.correctiveAction?.trim() || null;
+    if (!a.conform && !action)
+      throw new HaccpError(
+        `Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
+      );
+    if (!a.conform && correctiveTextProblem(action))
+      throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
+    const comment =
+      [r.comment, input.comment?.trim(), input.offline ? `fin ${OFFLINE_NOTE}` : null].filter(Boolean).join(" · ") ||
+      null;
     const [row] = await tx
       .update(P)
       .set({
@@ -508,6 +525,7 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
   if (parent?.status !== "en_cours")
     throw new HaccpError("Refroidissement terminé : annulez le refroidissement entier avec un motif.");
   await dbx.transaction(async (tx) => {
+    await lockRunning(tx, p.productTemperatureId);
     const [row] = await tx
       .update(PT)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })

@@ -72,7 +72,7 @@ export default async function Dashboard({
     serviceBriefing(s0.ctx, view.packs, new Date(), undefined, ids).catch(
       logged("accueil-jour", {} as ServiceBriefing),
     ),
-    homeSetup(s0.ctx, view.packs).catch(logged("accueil-mise-en-place", null)),
+    homeSetup(s0.ctx, view.packs, undefined, one?.id).catch(logged("accueil-mise-en-place", null)),
     homeHidden(s0.ctx).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
     ready,
   ]);
@@ -110,6 +110,7 @@ export default async function Dashboard({
             brief={{
               urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
               openShifts: briefing.team?.open ?? 0,
+              away: briefing.team?.away ?? 0,
               lateDeliveries: briefing.deliveries?.late ?? 0,
             }}
             connectHref={hasPermission(s0.ctx, "structure.manage") ? "/administration/connexions" : null}
@@ -141,7 +142,7 @@ async function FiguresBlock({
 }: {
   figures: Promise<HomeFigures | null | "error">;
   hidden: ReadonlySet<HomeItemKey>;
-  brief: Pick<BriefInput, "urgent" | "openShifts" | "lateDeliveries">;
+  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">;
   connectHref: string | null;
 }) {
   const f = await figures;

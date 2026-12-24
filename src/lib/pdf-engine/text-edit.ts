@@ -242,13 +242,20 @@ const pad = (n: number, bytes: number) =>
     .padStart(bytes * 2, "0")
     .toUpperCase();
 
+/** Textes entre deux mots d'une table de police, en une seule lecture (C13-031) ; un bloc jamais fermé est ignoré. */
+const blocs = (texte: string, debut: string, fin: string): string[] =>
+  texte
+    .split(debut)
+    .slice(1)
+    .flatMap((p) => (p.includes(fin) ? [p.slice(0, p.indexOf(fin))] : []));
+
 /** Lit une table ToUnicode (bfchar, bfrange, codespacerange) à l'envers : lettre → code. Règle pure. */
 export function parseToUnicode(cmap: string): FontCodes {
   const map = new Map<string, string>();
   let bytes = 0;
-  const cs = /begincodespacerange([\s\S]*?)endcodespacerange/.exec(cmap);
-  if (cs) {
-    const m = /<([0-9a-f]+)>/i.exec(cs[1]!);
+  const cs = blocs(cmap, "begincodespacerange", "endcodespacerange")[0];
+  if (cs !== undefined) {
+    const m = /<([0-9a-f]+)>/i.exec(cs);
     if (m) bytes = m[1]!.length / 2;
   }
   const put = (code: string, uni: string) => {
@@ -256,10 +263,10 @@ export function parseToUnicode(cmap: string): FontCodes {
     if (!bytes) bytes = code.length / 2;
     if (!map.has(uni)) map.set(uni, code.toUpperCase());
   };
-  for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
-    for (const m of block[1]!.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi)) put(m[1]!, hexToStr(m[2]!));
-  for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-    for (const m of block[1]!.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\]]*\])/gi)) {
+  for (const block of blocs(cmap, "beginbfchar", "endbfchar"))
+    for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi)) put(m[1]!, hexToStr(m[2]!));
+  for (const block of blocs(cmap, "beginbfrange", "endbfrange")) {
+    for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\][]*\])/gi)) {
       const lo = parseInt(m[1]!, 16),
         hi = parseInt(m[2]!, 16),
         n = m[1]!.length / 2;

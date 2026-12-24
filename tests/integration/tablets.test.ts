@@ -335,6 +335,9 @@ describe("Tablettes de l'établissement", () => {
     expect(withTom.user.displayName).toBe("Tom F. · Tablette HACCP Cuisine A-08");
     expect(withTom.ctx.userId).not.toBe(t.ctx.userId);
     expect([...(withTom.ctx.permissions ?? [])].sort()).toEqual(["haccp.record", "haccp.view"]);
+    // Tour 14 : l'écran qui se met à jour seul ne prolonge pas le prénom ; un vrai passage, si.
+    const seul = (await loadTabletSession(token, op, at(15), undefined, false))!;
+    expect(seul.operator).toMatchObject({ employeeId: tom, until: withTom.operator!.until });
     // Même compte à chaque choix ; prolongé à l'usage, expiré sans usage.
     const again = (await loadTabletSession(token, op, at(20)))!;
     expect(again.ctx.userId).toBe(withTom.ctx.userId);
