@@ -72,7 +72,7 @@ describe("rappels de pannes et d'entretien", () => {
     expect(t).toMatchObject({
       title: "Entretien en retard : Hotte",
       level: "semaine",
-      href: `/administratif/pannes/${hood}`,
+      href: `/administratif/pannes/${hood}?noter=1#interventions`,
     });
     await recordIntervention(A.ctx, {
       equipmentId: hood,

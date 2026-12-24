@@ -141,16 +141,19 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
           )}
 
           {row.sickReturn && (
-            <Alert
-              tone="warning"
-              title={`Retour d'arrêt : informer le salarié avant le ${fr(row.sickReturn.informBy)}`}
-            >
-              Arrêt du {fr(row.sickReturn.from)} au {fr(row.sickReturn.to)}. Dans le mois qui suit la reprise, le
-              salarié doit connaître son nombre de jours de congés ({fmtDays(cp.total)}) et la date jusqu&apos;à
-              laquelle il peut les prendre : les congés que l&apos;arrêt l&apos;a empêché de prendre se reportent sur{" "}
-              {SICK_CARRY_MONTHS} mois à compter de cette information (C. trav. art. L3141-19-1 et L3141-19-3).
-              S&apos;il a accès à son espace salarié, il l&apos;y voit ; un courrier ou le bulletin de paie le confirme.
-            </Alert>
+            <div id="retour-arret" className="scroll-mt-24">
+              <Alert
+                tone="warning"
+                title={`Retour d'arrêt : informer le salarié avant le ${fr(row.sickReturn.informBy)}`}
+              >
+                Arrêt du {fr(row.sickReturn.from)} au {fr(row.sickReturn.to)}. Dans le mois qui suit la reprise, le
+                salarié doit connaître son nombre de jours de congés ({fmtDays(cp.total)}) et la date jusqu&apos;à
+                laquelle il peut les prendre : les congés que l&apos;arrêt l&apos;a empêché de prendre se reportent sur{" "}
+                {SICK_CARRY_MONTHS} mois à compter de cette information (C. trav. art. L3141-19-1 et L3141-19-3).
+                S&apos;il a accès à son espace salarié, il l&apos;y voit ; un courrier ou le bulletin de paie le
+                confirme.
+              </Alert>
+            </div>
           )}
 
           {periods.map((p) => (

@@ -150,7 +150,7 @@ async function remindersOf(
       mine.map((s) => ({
         equipment: s.name,
         detail: `prévu le ${fr(s.dueOn)}`,
-        href: `/administratif/pannes/${s.id}`,
+        href: `/administratif/pannes/${s.id}${late ? "?noter=1#interventions" : ""}`,
       })),
       late ? "Entretien en retard" : "Entretien à prévoir",
       late ? "entretiens en retard" : "entretiens à prévoir",
