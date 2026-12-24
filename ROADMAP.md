@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1082)** : Sécurité (audit 360°, chantier 13, tour 7) : une adresse, un prix ou un fichier fabriqués pour occuper le serveur sont refusés aussitôt.
+**24/12/2026 (v0.1057)** : Sécurité (audit 360°, chantier 13, tour 7) : une adresse, un prix ou un fichier fabriqués pour occuper le serveur sont refusés aussitôt.
 
 **24/12/2026 (v0.1036)** : Achats (audit 360°, tour 7) : « Compter en litres » convertit prix, seuils, recettes et cartons.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
