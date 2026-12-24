@@ -66,7 +66,7 @@ export function ActionForm({
         disabled={p}
         className={
           buttonClass ??
-          "inline-flex h-10 pointer-coarse:h-12 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+          "inline-flex min-h-10 pointer-coarse:min-h-12 py-1 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
         }
       >
         {p ? pending : submit}

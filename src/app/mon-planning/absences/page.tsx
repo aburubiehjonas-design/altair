@@ -111,7 +111,7 @@ export default async function MyAbsences() {
             pending="Envoi…"
             reset
             className="space-y-3"
-            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+            buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
           >
             <div className="grid grid-cols-2 gap-3">
               {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}

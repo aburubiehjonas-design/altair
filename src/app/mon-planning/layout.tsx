@@ -105,8 +105,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         aria-label="Se déconnecter"
       >
         <LogOut className="h-4 w-4" aria-hidden />
-        {/* Très grand texte ou petit téléphone : l'icône seule, sinon le bouton sortait de l'écran. */}
-        <span className="@max-[16rem]:hidden">Déconnexion</span>
+        {/* Très grand texte ou téléphone de moins de 376 px : l'icône seule, sinon le bouton sortait de l'écran. */}
+        <span className="@max-[21.5rem]:hidden">Déconnexion</span>
       </button>
     </form>
   );
@@ -140,9 +140,12 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       <div className="min-w-0 flex-1">
         {/* Téléphone : bandeau en haut, onglets en bas. */}
         <header className="@container sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-          <AltairMark className="h-7 w-7 shrink-0" title="ALTAIR" />
-          <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">Mon espace</span>
-          <div className="ml-auto flex items-center">
+          {/* Petit téléphone ou très grand texte : la cloche, l'aide et la déconnexion restent à l'écran, le nom puis le logo laissent la place. */}
+          <AltairMark className="h-7 w-7 shrink-0 @max-[12rem]:hidden" title="ALTAIR" />
+          <span className="whitespace-nowrap font-display text-body font-bold tracking-[-0.01em] text-fg @max-[17rem]:hidden">
+            Mon espace
+          </span>
+          <div className="ml-auto flex shrink-0 items-center">
             {bell}
             {self && (
               <Link

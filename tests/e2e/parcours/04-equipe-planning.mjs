@@ -513,6 +513,16 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await cold.getByRole("link", { name: "Voir mon planning gardé" }).waitFor();
       await cold.close();
       await ctx.setOffline(false);
+      // Petit iPhone (320 px) : le bandeau (cloche, aide, déconnexion) tient dans l'écran, normal puis en très grand texte.
+      const phone = m.viewportSize();
+      await m.setViewportSize({ width: 320, height: 568 });
+      for (const size of [16, 26]) {
+        await m.goto(BASE + "/mon-planning");
+        await m.addStyleTag({ content: `html{font-size:${size}px!important}` });
+        const width = await m.evaluate(() => document.documentElement.scrollWidth);
+        if (width > 320) throw new Error(`Mon espace déborde de l'écran : ${width} px sur 320 (texte ${size} px)`);
+      }
+      await m.setViewportSize(phone);
       await m.goto(BASE + "/equipe");
       await m.waitForURL(/acces-refuse/);
       // v0.376 : jamais enfermé sur ce refus (application PLANNING) : compte nommé, déconnexion et son propre planning.
