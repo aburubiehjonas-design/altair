@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { Hint } from "@/components/ui/hint";
@@ -112,8 +113,8 @@ export default async function PayrollPage({
             mensuel.
           </Alert>
           <p className="text-sm text-muted">
-            {est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines
-            dont le lundi tombe dans le mois). Absences : mois civil.
+            {est.name} · paie {deMois(label)} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks}{" "}
+            semaines dont le lundi tombe dans le mois). Absences : mois civil.
           </p>
           {p.hourBank && (
             <Alert tone="info" title="Bande d'heures activée">

@@ -1,4 +1,5 @@
 "use server";
+import { deMois } from "@/lib/home/dates";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -145,7 +146,7 @@ export async function closeMonthAction(_p: FormState, f: FormData): Promise<Form
         month: str(f, "month"),
         note: str(f, "note"),
       });
-      return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
+      return `Envoi ${deMois(monthLabel(row.month))} enregistré (version ${row.version}).`;
     },
     ["/rh/fin-de-mois"],
   );

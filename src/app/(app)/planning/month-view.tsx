@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Printer } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
@@ -131,7 +132,7 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
         className="relative hidden overflow-x-auto rounded-tile border border-border bg-surface sm:block"
         tabIndex={0}
         role="region"
-        aria-label={`Planning de ${m.monthLabel} (défilement horizontal)`}
+        aria-label={`Planning ${deMois(m.monthLabel)} (défilement horizontal)`}
       >
         <table className="w-full border-collapse text-xs" data-month-grid data-dense>
           <thead>
