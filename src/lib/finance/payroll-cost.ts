@@ -310,10 +310,15 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
 
   // Heures faites ailleurs, par salarié et par semaine. Un planning non pointé dans un autre établissement ne déplace pas le
   // seuil (même règle que la feuille de paie) : la somme des établissements reste égale au groupe.
+  // PERF (audit performance 19/12/2026, lot 1) : seuls les jours à 6 jours ou moins de la période peuvent appartenir à
+  // une semaine dont le dernier jour travaillé tombe dans la période ; les autres semaines sont écartées plus bas de toute
+  // façon. Même résultat, sans recalculer toute l'année pour chacun des 12 mois du Bénéfice et du Pré-bilan.
+  const poolFrom = addDays(period.from, -6),
+    poolTo = addDays(period.to, 6);
   const realByWeek = new Map<string, Map<string, PayrollDayInput>>();
   if (input.companyOf)
     for (const d of [...input.days, ...(input.contextDays ?? []), ...(input.siblingDays ?? [])]) {
-      if (d.minutes <= 0 || d.method === "planning") continue;
+      if (d.minutes <= 0 || d.method === "planning" || d.date < poolFrom || d.date > poolTo) continue;
       const k = `${d.employeeId}|${mondayKey(d.date)}`;
       const g = realByWeek.get(k) ?? new Map<string, PayrollDayInput>();
       g.set(`${d.establishmentId}|${d.date}`, d);
@@ -374,11 +379,6 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     // jour travaillé. La semaine est lue en entier (jours de la période, jours hors période fournis) : une semaine coupée par
     // la fin du mois n'est majorée qu'une fois, dans le mois qui contient son dernier jour travaillé. Durée du contrat :
     // celle de ce dernier jour.
-    // PERF (audit performance 19/12/2026, lot 1) : seuls les jours à 6 jours ou moins de la période peuvent appartenir à
-    // une semaine dont le dernier jour travaillé tombe dans la période ; les autres semaines sont écartées plus bas de toute
-    // façon. Même résultat, sans recalculer toute l'année pour chacun des 12 mois du Bénéfice et du Pré-bilan.
-    const poolFrom = addDays(period.from, -6),
-      poolTo = addDays(period.to, 6);
     const weekPool = [...input.days, ...(input.contextDays ?? [])].filter(
       (d) => d.establishmentId === est && d.minutes > 0 && d.date >= poolFrom && d.date <= poolTo,
     );
