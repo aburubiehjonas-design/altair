@@ -198,7 +198,7 @@ export default async function PlatformSitePage({
                 <Alert tone="warning" title={`${mail.name ?? "Boîte choisie"} : pas une organisation de test`} />
               ) : (
                 <Alert tone="danger" title="Aucune boîte utilisable">
-                  Connectez le Gmail de votre société de test (Équipe › E-mails et signature), puis choisissez-la ici.
+                  Connectez le Gmail de votre société de test (Réglages › Connexions), puis choisissez-la ici.
                 </Alert>
               )}
             </div>

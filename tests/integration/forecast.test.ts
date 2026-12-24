@@ -3,7 +3,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
-import { dailyActuals, profitability, revenueForecast } from "@/lib/services/finance/forecast";
+import { dailyActuals, enteredClosures, profitability, revenueForecast } from "@/lib/services/finance/forecast";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -122,6 +122,24 @@ describe("prévisions (FIN-FORECAST-001 à 003)", () => {
     expect(sun!.revenue).toMatchObject({ value: null, status: "missing" });
     expect(f.total.value).toBeNull();
     expect(f.knownTotal).toBe("1100.00");
+  });
+
+  it("fermeture notée dans HACCP : prévue fermée, sauf si « On est ouvert » a été touché", async () => {
+    const day = { from: "2026-12-04", to: "2026-12-04" };
+    const st = {
+      organizationId: A.org.id,
+      establishmentId: est,
+      closures: [{ from: "2026-12-01", to: "2026-12-05", label: "Congés" }],
+    };
+    await db.insert(schema.haccpDaySettings).values(st);
+    const f = await revenueForecast(A.ctx, [est], day);
+    expect(f.days[0]).toMatchObject({ closed: true, revenue: { value: "0.00" } });
+    // Le 5 est aussi fermé dans les Réservations : compté une fois.
+    expect(await enteredClosures(A.ctx, [est], { from: "2026-12-04", to: "2026-12-31" })).toHaveLength(2);
+    await db.update(schema.haccpDaySettings).set({ openDays: ["2026-12-04"] });
+    expect((await revenueForecast(A.ctx, [est], day)).days[0]!.closed).toBe(false);
+    await expect(enteredClosures(B.ctx, [est], day)).rejects.toThrow();
+    await db.delete(schema.haccpDaySettings);
   });
 
   it("droits, périmètre et isolation entre organisations", async () => {

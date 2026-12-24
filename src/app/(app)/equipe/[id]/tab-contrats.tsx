@@ -924,7 +924,11 @@ export function DpaeBlock({
   const btn =
     "inline-flex h-8 items-center rounded-btn bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
   return (
-    <div className="mb-2 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs" data-dpae={st}>
+    <div
+      id={st.startsWith("non_enregistree") ? "dpae" : undefined}
+      className="mb-2 scroll-mt-24 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs"
+      data-dpae={st}
+    >
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium">DPAE</span>
         <Badge

@@ -8,6 +8,7 @@ import { saisiePrecoceScript } from "@/lib/web/saisie-precoce";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { FileWeightGuard } from "@/components/ui/file-weight-guard";
+import { ExplicationAuDoigt } from "@/components/ui/explication-au-doigt";
 import { ToastHost } from "@/components/ui/toast";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
@@ -88,6 +89,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <ConfirmHost />
         <ToastHost />
+        <ExplicationAuDoigt />
         <FileWeightGuard />
         <VitalsReporter />
         <MiseAJourAuto />

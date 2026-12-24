@@ -17,6 +17,7 @@ import {
   type Period,
   type RevenueForecast,
 } from "@/lib/finance";
+import { notableDatesOn, publicHolidayOn } from "@/lib/forecast/calendar";
 import { deMois } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
 import { pluriel } from "@/lib/format/pluriel";
@@ -108,6 +109,20 @@ export function lastSalesDay(
   };
 }
 
+/** Jours où un restaurant ne vend pas comme un jour ordinaire, en plus des jours fériés. */
+const SPECIAL = new Set(["Saint-Valentin", "Pâques", "Fête des mères", "Réveillon de Noël", "Réveillon du Nouvel An"]);
+const specialDay = (d: string) => publicHolidayOn(d) ?? notableDatesOn(d).find((x) => SPECIAL.has(x)) ?? null;
+
+/**
+ * Le même jour de semaine un an avant tombe parfois sur une fête : le jeudi 24 décembre 2026 se compare au jeudi 25 décembre
+ * 2025. L'évolution n'aurait pas de sens ; rend le motif à afficher à sa place, ou null si les deux jours se comparent.
+ */
+export function unlikeDays(day: string, lastYear: string): string | null {
+  const now = specialDay(day),
+    before = specialDay(lastYear);
+  return now === before ? null : now ? `${now}, sans comparaison` : `${before} l'an dernier`;
+}
+
 /** CA HT d'un jour, pour les restaurants donnés (null si aucun n'a de vente ce jour-là). */
 export function dayFigure(
   rows: readonly DailyActual[],
@@ -166,13 +181,17 @@ export function closedWeekdays(
  * Restaurants dont les ventes n'arrivent pas jusqu'à la fin de la période (jours habituels de fermeture mis à part), avec
  * leur dernier jour reçu. Un mois incomplet face à un mois entier annoncerait une fausse baisse, une fausse perte et une
  * masse salariale trop haute : l'accueil le dit au lieu de comparer. Un restaurant sans aucune vente lue n'est pas compté.
+ * Un jour de fermeture noté (`noted`) ou un jour férié sans vente n'est pas un retard : le lendemain de Noël, un restaurant
+ * fermé le 25 ne voit pas « chiffres incomplets ». Si la caisse est vraiment en retard, le jour ouvré suivant le montre.
  */
 export function lateSales(
   rows: readonly DailyActual[],
   establishmentIds: readonly string[],
   period: Period,
   closed: ReadonlyMap<string, ReadonlySet<number>>,
+  noted: readonly { establishmentId: string; date: string }[] = [],
 ): { id: string; until: string }[] {
+  const off = new Set(noted.map((c) => `${c.establishmentId}|${c.date}`));
   return establishmentIds.flatMap((id) => {
     const until = rows
       .filter((r) => r.establishmentId === id && r.date <= period.to)
@@ -181,7 +200,7 @@ export function lateSales(
       .at(-1);
     if (!until) return [];
     for (let d = addDaysIso(until, 1); d <= period.to; d = addDaysIso(d, 1))
-      if (!closed.get(id)?.has(weekdayOf(d))) return [{ id, until }];
+      if (!closed.get(id)?.has(weekdayOf(d)) && !off.has(`${id}|${d}`) && !publicHolidayOn(d)) return [{ id, until }];
     return [];
   });
 }

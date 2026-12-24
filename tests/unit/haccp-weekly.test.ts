@@ -50,6 +50,34 @@ const grid: DailyGrid = {
 };
 
 describe("Résumé HACCP du lundi (H-14)", () => {
+  it("C01-108 : des livraisons contrôlées sans commande ne compensent pas des relevés oubliés", () => {
+    const week = ["2026-12-07", "2026-12-08"].map((day) => ({ day, open: true, today: false }));
+    const row = (module: "temperatures" | "receptions", label: string, cells: DailyGrid["rows"][0]["cells"]) => ({
+      module,
+      label,
+      href: "",
+      cells,
+    });
+    const w = weeklyLines({
+      days: week,
+      rows: [
+        row("temperatures", "Relevés", [
+          { done: 1, expected: 2 },
+          { done: 0, expected: 2 },
+        ]),
+        row("receptions", "Réceptions", [
+          { done: 3, expected: null },
+          { done: 1, expected: 1 },
+        ]),
+      ],
+    });
+    expect(w.lines).toEqual([
+      { label: "Relevés", done: 1, expected: 4 },
+      { label: "Réceptions", done: 1, expected: 1 },
+    ]);
+    expect([w.done, w.expected]).toEqual([2, 5]);
+  });
+
   it("compte les jours ouverts, plafonne le surplus, garde les jours incomplets", () => {
     const w = weeklyLines(grid);
     expect(w.lines).toEqual([

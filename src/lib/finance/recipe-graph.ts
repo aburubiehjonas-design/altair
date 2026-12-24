@@ -91,15 +91,30 @@ export function costRecipeGraph(
   const done = new Map<string, GraphCost>();
   const visiting = new Set<string>();
 
-  const visit = (id: string, depth: number): GraphCost | null => {
+  // Niveaux sous chaque fiche (1 = sans préparation). La limite se juge sur la fiche elle-même : comptée depuis le plat visité en
+  // premier, elle faisait perdre son coût à une préparation simple utilisée au bout d'une longue chaîne (C03-120).
+  const levels = new Map<string, number>();
+  const level = (id: string, path: ReadonlySet<string>): number => {
+    const known = levels.get(id);
+    if (known !== undefined) return known;
+    if (path.has(id)) return 0; // boucle : signalée plus bas
+    const next = new Set(path).add(id);
+    let below = 0;
+    for (const l of byId.get(id)?.lines ?? [])
+      if (l.subRecipeId && byId.has(l.subRecipeId)) below = Math.max(below, level(l.subRecipeId, next));
+    levels.set(id, below + 1);
+    return below + 1;
+  };
+
+  const visit = (id: string): GraphCost | null => {
     const known = done.get(id);
     if (known) return known;
     const r = byId.get(id);
     if (!r) return null;
     if (visiting.has(id)) return null; // boucle : signalée par l'appelant
     visiting.add(id);
-    let cycle = false,
-      tooDeep = depth > MAX_RECIPE_DEPTH;
+    let cycle = false;
+    const tooDeep = level(id, new Set()) > MAX_RECIPE_DEPTH;
     const lines: RecipeLineCost[] = r.lines.map((l) => {
       if (l.itemId) {
         const it = items.get(l.itemId);
@@ -116,9 +131,8 @@ export function costRecipeGraph(
         cycle = cycle || !!sub;
         return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null };
       }
-      const c = tooDeep ? null : visit(sub.id, depth + 1);
+      const c = visit(sub.id);
       if (c?.cycle) cycle = true;
-      if (c?.tooDeep) tooDeep = true;
       try {
         return {
           quantity: grossQuantity(l.quantity, l.wastePct),
@@ -148,7 +162,7 @@ export function costRecipeGraph(
     return result;
   };
 
-  for (const r of recipes) visit(r.id, 1);
+  for (const r of recipes) visit(r.id);
   return done;
 }
 

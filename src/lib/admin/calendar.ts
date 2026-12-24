@@ -133,13 +133,13 @@ export function buildDeadlines(
       missing.push({
         ...base,
         what: `${c.name} : mois de clôture de l'exercice`,
-        href: "/conformite/calendrier#reglages",
+        href: "/administration",
       });
     if (c.settings?.corporateTax === null || c.settings?.corporateTax === undefined)
       missing.push({
         ...base,
         what: `${c.name} : soumise ou non à l'impôt sur les sociétés`,
-        href: "/conformite/calendrier#reglages",
+        href: "/administration",
       });
     if (end) {
       for (let y = Number(from.slice(0, 4)) - 1; y <= Number(to.slice(0, 4)) + 1; y++) {
