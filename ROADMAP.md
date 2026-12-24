@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1299)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
+**24/12/2026 (v0.1281)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
 
 **24/12/2026 (v0.1297)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
 
