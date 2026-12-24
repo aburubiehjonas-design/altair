@@ -118,13 +118,21 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
     if (!fresh.length) return 0;
 
     const told = new Set<Due>();
+    // Un seul envoi pour ceux qui lisent les mêmes papiers : le centre sait alors qui, parmi eux, est en congé.
+    const groups = new Map<string, { users: string[]; mine: Due[] }>();
     for (const userId of await membersWith(tx, org, "documents.manage", est)) {
       const ctx = await loadAccessContext(userId, org, tx as unknown as DB);
       if (!ctx || !hasPermission(ctx, "compliance.view")) continue;
       const mine = fresh.filter((x) => canReadSensitivity(ctx, x.doc.sensitivity));
       if (!mine.length) continue;
+      const key = mine.map((x) => `${x.doc.id}|${reminderKey(x.reminder)}`).join();
+      const g = groups.get(key);
+      if (g) g.users.push(userId);
+      else groups.set(key, { users: [userId], mine });
+    }
+    for (const { users, mine } of groups.values()) {
       const { title, body, href } = reminderMessage(mine, est);
-      await dispatchNotification(tx, org, [userId], {
+      await dispatchNotification(tx, org, users, {
         category: REMINDER_CATEGORY,
         kind: REMINDER_KIND,
         title,
