@@ -27,7 +27,7 @@ import {
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -87,6 +87,9 @@ async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig>
   if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
   return cfg;
 }
+
+/** E-mail de la fiche aujourd'hui, ou null s'il a été retiré. */
+const currentEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
 
 async function employeeOf(r: Row, dbx: DB) {
   const [e] = await dbx.select().from(schema.employees).where(eq(schema.employees.id, r.employeeId));
@@ -326,6 +329,9 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   if (r.status !== "en_attente") throw new SignatureError("Cette demande n'est plus en attente.");
   const cfg = await requireMail(ctx.organizationId, dbx);
   const { e, organization } = await employeeOf(r, dbx);
+  // Adresse corrigée sur la fiche depuis l'envoi : le contrat ne repart jamais à l'ancienne (C02-063).
+  const to = currentEmail(e.email);
+  if (!to) throw new SignatureError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
   await dbx.transaction(async (tx) => {
@@ -334,6 +340,7 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       .set({
         tokenHash: hashToken(token),
         expiresAt,
+        signerEmail: to,
         codeHash: null,
         codesSent: 0,
         codeAttempts: 0,
@@ -357,19 +364,14 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(
-      tx,
-      ctx.organizationId,
-      { kind: "signature_demande", to: r.signerEmail, ...m, signatureRequestId: r.id },
-      cfg,
-    );
+    await enqueueMail(tx, ctx.organizationId, { kind: "signature_demande", to, ...m, signatureRequestId: r.id }, cfg);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "signature.resend",
       entityType: "employee",
       entityId: r.employeeId,
-      after: { id: r.id },
+      after: { id: r.id, ...(to !== r.signerEmail ? { emailChanged: true } : {}) },
     });
   });
 }
@@ -436,9 +438,11 @@ export async function runSignatureReminders(
       const cfg = await teamMailConfig(r.organizationId, dbx);
       if (!cfg) return;
       const [e] = await dbx
-        .select({ firstName: schema.employees.firstName })
+        .select({ firstName: schema.employees.firstName, email: schema.employees.email })
         .from(schema.employees)
         .where(eq(schema.employees.id, r.employeeId));
+      const to = currentEmail(e?.email);
+      if (!to) return;
       const [o] = await dbx
         .select({ name: schema.organizations.name })
         .from(schema.organizations)
@@ -450,6 +454,8 @@ export async function runSignatureReminders(
           .update(sr)
           .set({
             tokenHash: hashToken(token),
+            // Un code déjà parti à l'ancienne adresse ne sert plus.
+            ...(to !== r.signerEmail ? { signerEmail: to, codeHash: null } : {}),
             remindersSent: r.remindersSent + 1,
             lastReminderAt: now,
             events: appendEvent(event("relance")),
@@ -465,12 +471,7 @@ export async function runSignatureReminders(
           expiresAt: r.expiresAt,
           sender: cfg.senderName,
         });
-        await enqueueMail(
-          tx,
-          r.organizationId,
-          { kind: "signature_relance", to: r.signerEmail, ...m, signatureRequestId: r.id },
-          cfg,
-        );
+        await enqueueMail(tx, r.organizationId, { kind: "signature_relance", to, ...m, signatureRequestId: r.id }, cfg);
         await writeAudit(tx, {
           organizationId: r.organizationId,
           userId: null,
@@ -690,6 +691,30 @@ export const signInputSchema = z.object({
   drawing: z.string().max(140_000, "Signature tracée trop lourde : effacez et recommencez.").optional().nullable(),
 });
 
+/**
+ * Réponse du salarié, dite dans l'application aux responsables de son restaurant : l'e-mail ne part que si le restaurant a
+ * relié sa propre boîte, sinon personne n'apprenait un refus (C02-062). Le motif du refus reste sur la fiche.
+ */
+async function tellManagers(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  r: Row,
+  employee: { firstName: string; lastName: string },
+  answer: "signe" | "refuse",
+  signerUserId: string | null,
+) {
+  const name = `${employee.firstName} ${employee.lastName}`.trim();
+  const managers = await membersWith(tx, r.organizationId, "team.manage", r.establishmentId, signerUserId);
+  if (!managers.length) return;
+  await dispatchNotification(tx, r.organizationId, managers, {
+    category: "documents_rh",
+    kind: answer === "signe" ? "document_signe" : "document_refuse",
+    title: answer === "signe" ? `Document signé par ${name}` : `Signature refusée par ${name}`,
+    body: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
+    href: `/equipe/${r.employeeId}?onglet=documents`,
+    email: false,
+  });
+}
+
 /** Vérifie le code, scelle le PDF, le range sur la fiche et envoie l'exemplaire signé aux deux parties. */
 export async function signDocument(
   loc: Locator,
@@ -842,6 +867,7 @@ async function finalizeSignature(
           cfg,
         );
     }
+    await tellManagers(tx, r, e, "signe", e.userId);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,
@@ -919,6 +945,7 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
         },
         cfg,
       );
+    await tellManagers(tx, r, e, "refuse", e.userId);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,

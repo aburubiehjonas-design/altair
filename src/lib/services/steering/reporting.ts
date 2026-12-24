@@ -1,3 +1,4 @@
+import { allFor } from "@/lib/db/concurrency";
 import { cache } from "react";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
@@ -205,40 +206,41 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
   const A = schema.fixedAssets;
   const { revenue: books, payroll: booksPayroll, payrollShared } = await booksRevenueInputs(ctx, establishmentIds, dbx);
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, assets] =
-    await Promise.all([
-      getOrganization(ctx, dbx),
-      listSalesTotals(ctx, establishmentIds, period, dbx),
-      purchaseLines(ctx, establishmentIds, fetch, dbx),
+    await allFor(dbx, [
+      () => getOrganization(ctx, dbx),
+      () => listSalesTotals(ctx, establishmentIds, period, dbx),
+      () => purchaseLines(ctx, establishmentIds, fetch, dbx),
       // Transferts entre établissements (FIN-STOCK-008) : montants signés, jamais des achats (exclus du double comptage).
-      transferValuesByCategoryUnchecked(ctx, establishmentIds, fetch, dbx),
-      getValuationMethod(ctx, dbx),
-      lastSalesImport(ctx, establishmentIds, dbx),
-      payrollCostInputs(ctx, establishmentIds, period, dbx),
-      pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
-      feeRulesUnchecked(ctx, establishmentIds, dbx),
+      () => transferValuesByCategoryUnchecked(ctx, establishmentIds, fetch, dbx),
+      () => getValuationMethod(ctx, dbx),
+      () => lastSalesImport(ctx, establishmentIds, dbx),
+      () => payrollCostInputs(ctx, establishmentIds, period, dbx),
+      () => pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
+      () => feeRulesUnchecked(ctx, establishmentIds, dbx),
       // Immobilisations achetées (FIN-008) : leur facture sort des charges du jour, leur coût est réparti sur leur durée d'usage.
-      establishmentIds.length
-        ? dbx
-            .select({
-              id: A.id,
-              establishmentId: A.establishmentId,
-              label: A.label,
-              acquiredOn: A.acquiredOn,
-              amountHt: A.amountHt,
-              usefulLifeMonths: A.usefulLifeMonths,
-              disposedOn: A.disposedOn,
-              purchaseInvoiceId: A.purchaseInvoiceId,
-              pennylaneRecordId: A.pennylaneRecordId,
-            })
-            .from(A)
-            .where(
-              and(
-                eq(A.organizationId, ctx.organizationId),
-                inArray(A.establishmentId, establishmentIds),
-                eq(A.financing, "achat"),
-              ),
-            )
-        : [],
+      () =>
+        establishmentIds.length
+          ? dbx
+              .select({
+                id: A.id,
+                establishmentId: A.establishmentId,
+                label: A.label,
+                acquiredOn: A.acquiredOn,
+                amountHt: A.amountHt,
+                usefulLifeMonths: A.usefulLifeMonths,
+                disposedOn: A.disposedOn,
+                purchaseInvoiceId: A.purchaseInvoiceId,
+                pennylaneRecordId: A.pennylaneRecordId,
+              })
+              .from(A)
+              .where(
+                and(
+                  eq(A.organizationId, ctx.organizationId),
+                  inArray(A.establishmentId, establishmentIds),
+                  eq(A.financing, "achat"),
+                ),
+              )
+          : [],
     ]);
   return {
     isDemo: org?.isDemo ?? false,
@@ -872,42 +874,44 @@ export async function pennylaneChargeInputs(
   // Une pièce étalée (jusqu'à 12 mois) peut couvrir la fenêtre : lecture depuis 11 mois avant son début.
   const from = `${addDays(`${window.from.slice(0, 7)}-01`, -334).slice(0, 7)}-01`;
   const to = addDays(window.to, 31);
-  const [rows, maps, spreadRows, altairDocs, decisionRows] = await Promise.all([
-    dbx
-      .select({
-        id: R.id,
-        establishmentId: R.establishmentId,
-        date: R.date,
-        number: R.number,
-        thirdParty: R.thirdParty,
-        raw: R.raw,
-        categories: R.categories,
-      })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, ctx.organizationId),
-          inArray(R.establishmentId, establishmentIds),
-          eq(R.kind, "supplier_invoice"),
-          gte(R.date, from),
-          lte(R.date, to),
-          sql`${R.raw}->>'archived_at' IS NULL`,
+  const [rows, maps, spreadRows, altairDocs, decisionRows] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          id: R.id,
+          establishmentId: R.establishmentId,
+          date: R.date,
+          number: R.number,
+          thirdParty: R.thirdParty,
+          raw: R.raw,
+          categories: R.categories,
+        })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            inArray(R.establishmentId, establishmentIds),
+            eq(R.kind, "supplier_invoice"),
+            gte(R.date, from),
+            lte(R.date, to),
+            sql`${R.raw}->>'archived_at' IS NULL`,
+          ),
         ),
-      ),
-    dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
-    dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
+    () => dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
+    () => dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
     // Factures d'achat ALTAIR sur la même fenêtre (à 3 jours près de chaque bord), pour le seul rapprochement pièce à pièce.
-    purchaseDocHeaders(ctx, establishmentIds, { from: addDays(from, -5), to: addDays(to, 5) }, dbx),
+    () => purchaseDocHeaders(ctx, establishmentIds, { from: addDays(from, -5), to: addDays(to, 5) }, dbx),
     // Décisions « même pièce / distincte » sur les quasi-jumelles (NEW-002).
-    dbx
-      .select({
-        recordId: X.pennylaneRecordId,
-        purchaseInvoiceId: X.purchaseInvoiceId,
-        decision: X.decision,
-        coveredInvoiceIds: X.coveredInvoiceIds,
-      })
-      .from(X)
-      .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))),
+    () =>
+      dbx
+        .select({
+          recordId: X.pennylaneRecordId,
+          purchaseInvoiceId: X.purchaseInvoiceId,
+          decision: X.decision,
+          coveredInvoiceIds: X.coveredInvoiceIds,
+        })
+        .from(X)
+        .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))),
   ]);
   for (const d of decisionRows)
     if (d.decision === "same" || d.decision === "distinct")

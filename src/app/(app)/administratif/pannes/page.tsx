@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { equipmentRegister, listInterventions, listIssues } from "@/lib/services/compliance/maintenance";
 import { pendingQuotes, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
+import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { INTERVENTION_KINDS, interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
@@ -184,8 +185,14 @@ export default async function IssuesPage({
           <details className="mt-2">
             <summary className={opener}>Noter un entretien ou une réparation</summary>
             <InterventionForm
-              equipment={equipment.map((r) => ({ id: r.equipment.id, name: r.equipment.name }))}
+              equipment={equipment.map((r) => ({
+                id: r.equipment.id,
+                name: r.equipment.name,
+                kind: r.equipment.kind,
+              }))}
               kinds={INTERVENTION_KINDS}
+              known={open.map((i) => ({ id: i.id, equipmentId: i.equipmentId, title: i.title }))}
+              registerTopics={can("compliance.manage") ? REGISTER_CHOICES : []}
               today={todayParis()}
             />
           </details>

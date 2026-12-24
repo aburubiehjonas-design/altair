@@ -130,6 +130,8 @@ export async function recordTrace(
   input: TraceInput,
   photo: Uint8Array[] | Uint8Array | null,
   dbx: DB = defaultDb,
+  /** Heure de la photo, prise avant l'envoi (rafale) ; `created_at` garde l'heure de réception. */
+  takenAt?: Date,
 ) {
   assertPermission(ctx, "haccp.record");
   const data = traceSchema.parse(input);
@@ -166,6 +168,7 @@ export async function recordTrace(
         productionName: data.productionName,
         comment: data.comment,
         recordedBy: ctx.userId,
+        ...(takenAt ? { takenAt } : {}),
       })
       .returning({ id: schema.traceLabels.id, takenAt: schema.traceLabels.takenAt });
     await insertPhotos(tx, ctx, row!.id, data.establishmentId, photos);
@@ -175,7 +178,7 @@ export async function recordTrace(
       action: "trace.record",
       entityType: "trace_label",
       entityId: row!.id,
-      after: { ...data, photos: photos.length },
+      after: { ...data, photos: photos.length, ...(takenAt ? { takenAt: takenAt.toISOString() } : {}) },
     });
     return row!;
   });

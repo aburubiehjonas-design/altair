@@ -288,4 +288,76 @@ describe("durées de conservation", () => {
     }
     for (const id of [echec, attente]) expect(await text(id)).toBe(lien);
   });
+
+  it("lecture groupée (C12-030) : même résultat que les règles une par une, préavis et effacement compris", async () => {
+    const C = await makeTenant("Gamma"),
+      D = await makeTenant("Delta");
+    const client = async (org: string) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO customers (organization_id, first_name, last_name, created_at, updated_at) VALUES ($1, 'Léa', 'Fictive', $2, $2) RETURNING id`,
+          [org, ago(4 * 365)],
+        )
+      )[0]!.id;
+    const etats = (org: string) =>
+      q(
+        `SELECT rule_key, first_notice_at, last_notice_at, last_notice_count, last_run_at, last_applied
+        FROM retention_states WHERE organization_id = $1 ORDER BY rule_key`,
+        [org],
+      );
+    const orgs = [C.ctx.organizationId, D.ctx.organizationId] as const;
+    for (const org of orgs) {
+      await client(org);
+      // Règle calme aujourd'hui, mais qui a effacé 7 fiches par le passé : son dernier passage compte désormais 0.
+      await q(
+        `INSERT INTO retention_states (organization_id, rule_key, first_notice_at, last_applied) VALUES ($1, 'prospects', $2, 7)`,
+        [org, ago(100)],
+      );
+    }
+    for (const jours of [0, 31]) {
+      const at = new Date(NOW.getTime() + jours * 86_400_000);
+      // Delta : règles une par une, comme avant ; Gamma : passe de la nuit.
+      for (const r of RETENTION_RULES) await runRetentionRule(orgs[1], r.key, at);
+      expect((await runRetention(at, { hour: 3 })).failed).toEqual([]);
+      expect(await etats(orgs[0])).toEqual(await etats(orgs[1]));
+      expect(await etats(orgs[0])).toHaveLength(RETENTION_RULES.length);
+    }
+    expect(await etats(orgs[0])).toContainEqual(expect.objectContaining({ rule_key: "clients", last_applied: 1 }));
+    expect(await etats(orgs[0])).toContainEqual(expect.objectContaining({ rule_key: "prospects", last_applied: 0 }));
+    expect(await q(`SELECT DISTINCT last_name FROM customers WHERE organization_id = ANY($1)`, [orgs])).toEqual([
+      { last_name: "Client anonymisé" },
+    ]);
+  });
+
+  it("lecture groupée refusée : toutes les règles sont quand même déroulées (C12-030)", async () => {
+    const at = new Date(NOW.getTime() + 60 * 86_400_000);
+    let refus = 0;
+    const base = new Proxy(db, {
+      get: (cible, nom) => {
+        const v = Reflect.get(cible, nom) as unknown;
+        if (nom !== "execute") return typeof v === "function" ? (v.bind(cible) as unknown) : v;
+        return (query: Parameters<typeof db.execute>[0]) => {
+          if (JSON.stringify((query as { queryChunks?: unknown }).queryChunks).includes("::text AS k WHERE")) {
+            refus++;
+            throw new Error("panne simulée");
+          }
+          return db.execute(query);
+        };
+      },
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await runRetention(at, { hour: 3 }, base);
+      expect(refus).toBe(r.organizations);
+      expect(refus).toBeGreaterThan(0);
+      expect(r.failed).toEqual([]);
+    } finally {
+      log.mockRestore();
+    }
+    const passees = await q(
+      `SELECT s.rule_key FROM retention_states s JOIN organizations o ON o.id = s.organization_id WHERE o.name LIKE 'Gamma%' AND s.last_run_at = $1`,
+      [at],
+    );
+    expect(passees).toHaveLength(RETENTION_RULES.length);
+  });
 });

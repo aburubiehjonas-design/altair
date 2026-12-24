@@ -34,8 +34,8 @@ export async function haccpPeriodSummary(
 ) {
   if (!DAY_RE.test(period.from) || !DAY_RE.test(period.to)) throw new HaccpError("Période invalide.");
   // Noms de colonnes fixes (ci-dessous) ; dates passées en paramètres (vérifiées au format AAAA-MM-JJ juste au-dessus).
-  // Mêmes jours que les registres : la journée HACCP (4 h à 4 h), sauf les écarts et l'historique importé.
-  const CALENDAR = ["detected_at", "occurred_at"];
+  // Mêmes jours que les registres : la journée HACCP (4 h à 4 h), sauf l'historique importé.
+  const CALENDAR = ["occurred_at"];
   const between = (col: string) =>
     (CALENDAR.includes(col) ? parisDayBetween : serviceDayBetween)(sql.raw(col), period.from, period.to);
   const q = async (table: string, at: string, nc: string | null, extra: string | null) => {

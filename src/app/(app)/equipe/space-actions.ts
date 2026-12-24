@@ -17,6 +17,7 @@ import {
   setEmployeePassword,
   uploadEmployeeFileDetailed,
 } from "@/lib/services/team/employee-space";
+import { postedAbsencesText } from "@/lib/team/planning";
 import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -171,10 +172,12 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   f = asForm(f);
   const s = await requirePage("team.manage");
   const accept = str(f, "decision") === "accept";
+  let kept = "";
   try {
-    await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"), undefined, {
+    const r = await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"), undefined, {
       holidaysOff: str(f, "holidaysOff") === "1",
     });
+    if (r.kept.length) kept = ` Déjà posé et gardé : ${postedAbsencesText(r.kept)}.`;
   } catch (e) {
     return fail(e);
   }
@@ -183,6 +186,6 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/planning");
   return {
     status: "success",
-    message: accept ? "Demande acceptée : l'absence est posée au planning." : "Demande refusée.",
+    message: accept ? `Demande acceptée : l'absence est posée au planning.${kept}` : "Demande refusée.",
   };
 }

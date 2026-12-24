@@ -9,7 +9,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { latestByTopic, topicOf } from "@/lib/admin/registers";
+import { latestByTopic, proposedNextDue, topicOf } from "@/lib/admin/registers";
 import {
   ACCIDENT_NOTE,
   DEVICE_KINDS,
@@ -35,7 +35,10 @@ import { viewOf } from "@/lib/modules/packs";
 export class SafetyError extends DomainError {}
 const D = schema.safetyDevices,
   A = schema.accidentRecords,
-  R = schema.registerEntries;
+  R = schema.registerEntries,
+  B = schema.businessDocuments,
+  I = schema.maintenanceInterventions,
+  Q = schema.equipment;
 const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const uuid = z.string().uuid();
 const opt = (max: number, label: string) =>
@@ -176,8 +179,12 @@ export async function registerOverdue(
       nextDueOn: R.nextDueOn,
       source: R.source,
       result: R.result,
+      documentExpires: B.expiresOn,
+      // Écrite avec un entretien qui a sa propre date : c'est l'équipement qui est rappelé, pas deux fois la même chose.
+      followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and ${I.nextDueOn} is not null and ${Q.archivedAt} is null) else false end`,
     })
     .from(R)
+    .leftJoin(B, eq(B.id, R.documentId))
     .where(
       and(
         eq(R.organizationId, organizationId),
@@ -194,10 +201,14 @@ export async function registerOverdue(
     const reworks = openReworks(mine);
     return latestByTopic(mine, [], today).flatMap((l) => {
       const rework = reworks.get(l.key);
-      // Un rapport déposé est déjà rappelé par sa pièce (Documents) : son échéance ne se répète pas ici.
-      const late = l.state === "expired" && l.last!.source === "saisie";
-      const soon =
-        !late && !rework && within !== undefined && l.last!.source === "saisie" && l.days !== null && l.days <= within;
+      const last = l.last!;
+      // Un rapport déposé est déjà rappelé par sa pièce (Documents), sauf si la date vient d'une saisie et pas du rapport.
+      const mineToRemind =
+        last.source === "saisie"
+          ? within === undefined || !last.followed
+          : !last.documentExpires && last.nextDueOn !== proposedNextDue(kind, last.topic, last.performedOn);
+      const late = l.state === "expired" && mineToRemind;
+      const soon = !late && !rework && within !== undefined && mineToRemind && l.days !== null && l.days <= within;
       if (!late && !rework && !soon) return [];
       return {
         key: l.key,
@@ -225,10 +236,16 @@ const deviceSchema = z.object({
     .refine((v) => v === null || isCalendarDay(v), "Date invalide."),
 });
 
+function pastDay(installedOn: string | null) {
+  if (installedOn && installedOn > todayParis())
+    throw new SafetyError("La date d'installation ne peut pas être dans le futur.");
+}
+
 export async function addSafetyDevice(ctx: AccessContext, input: z.input<typeof deviceSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   const d = deviceSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
+  pastDay(d.installedOn);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(D)
@@ -256,6 +273,7 @@ export async function updateSafetyDevice(
   assertPermission(ctx, "compliance.manage");
   const before = await loadDevice(ctx, id, dbx);
   const d = deviceSchema.omit({ establishmentId: true }).parse(input);
+  pastDay(d.installedOn);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(D)

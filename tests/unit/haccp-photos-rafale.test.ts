@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BURST_PHOTOS_MAX_AGE_MS, usableBurstPhotos, type BurstPhoto } from "@/lib/haccp/burst-photos";
+import { BURST_PHOTOS_MAX_AGE_MS, photoTakenAt, usableBurstPhotos, type BurstPhoto } from "@/lib/haccp/burst-photos";
 import { MESSAGE_COUPURE, sansCoupure, signatureSaisie } from "@/lib/web/coupure-reseau";
 import { photoFile } from "@/lib/web/shrink-photo";
 
@@ -24,6 +24,20 @@ describe("photos en rafale gardées sur l'appareil (appli HACCP, tour 8)", () =>
       photo("vide", T, "a", ""),
     ];
     expect(usableBurstPhotos(l, "a", T)).toEqual([]);
+  });
+  it("C01-090 : l'étiquette porte l'heure de la photo, pas celle de l'envoi", () => {
+    const now = new Date(T);
+    expect(photoTakenAt(String(50 * 60_000), now)).toEqual(new Date(T - 50 * 60_000));
+    // Envoi immédiat, âge absent, abîmé ou de plus de 12 h : l'heure du serveur.
+    for (const age of ["5000", null, "", "-60000", "1e9", "abc", String(12 * 3_600_000 + 1)])
+      expect(photoTakenAt(age, now)).toBeUndefined();
+  });
+  it("C01-091 : le moment choisi est gardé avec les photos", () => {
+    const l = [{ ...photo("1", T - 1000), usage: "decongelation" }];
+    expect(usableBurstPhotos(l, "a", T)[0]!.usage).toBe("decongelation");
+    const src = readFileSync("src/app/(app)/haccp/tracabilite/burst-form.tsx", "utf8");
+    expect(src.match(/keepBurstPhoto\(\{[^}]*usage/g)).toHaveLength(3);
+    expect(src).toContain("setUsage(moment)");
   });
   it("la déconnexion efface aussi les photos", () => {
     expect(readFileSync("src/lib/pwa/effacer-copies.ts", "utf8")).toContain("clearBurstPhotos();");
