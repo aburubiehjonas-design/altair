@@ -129,8 +129,7 @@ export function HoursView({ v }: { v: PlanningView }) {
             Planifié: "Les heures prévues au planning.",
             Réel: "Les heures vraiment faites, une fois les shifts validés.",
             "Coût brut": "Les heures multipliées par le salaire horaire, sans les cotisations ni les primes.",
-            "€ / h":
-              "Les ventes hors taxes pour une heure travaillée. À comparer d'un jour à l'autre.",
+            "€ / h": "Les ventes hors taxes pour une heure travaillée. À comparer d'un jour à l'autre.",
             "% du CA": "Sur 100 € vendus hors taxes, combien paient le salaire brut de l'équipe.",
           }}
         />

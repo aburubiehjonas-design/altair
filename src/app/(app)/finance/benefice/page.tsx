@@ -29,6 +29,9 @@ import { Alert, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/
 import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { LateSalesAlert } from "@/components/finance/late-sales";
+import { salesArrivals } from "@/lib/services/finance/forecast";
+import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { resetTaxSettingsAction, saveTaxSettingsAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -181,7 +184,7 @@ export default async function ProfitPage({
     .filter((e) => scope.establishmentIds.includes(e.id))
     .every((e) => !e.postalCode || IDF.includes(e.postalCode.trim().slice(0, 2)));
   // Audit vitesse 360° (lot 6) : les plats et le contexte (météo, hôtels) sont lus en même temps que ces deux années.
-  const [y1, y2, dishes, context] = await Promise.all([
+  const [y1, y2, dishes, context, arrivals] = await Promise.all([
     data ? (compare === yearMode ? data : sideCall(data.period)) : null,
     p1 ? sideCall(p1) : null,
     data ? getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null,
@@ -192,6 +195,7 @@ export default async function ProfitPage({
           ...data.rows.flatMap((r) => (r.compare ? [r.compare.period] : [])),
         ])
       : null,
+    data ? salesArrivals(s.ctx, scope.establishmentIds, data.period, todayParis()) : { late: [], holes: [] },
   ]);
   const yearOf = (p: { from: string; to: string } | null | undefined) =>
     !p
@@ -307,6 +311,15 @@ export default async function ProfitPage({
 
       {data && t && (
         <>
+          <LateSalesAlert
+            {...arrivals}
+            fromBooks={data.revenueFromBooks}
+            names={
+              new Map(
+                scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+              )
+            }
+          />
           <div
             className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
             data-section="profit-cards"

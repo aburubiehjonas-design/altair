@@ -88,6 +88,16 @@ export interface SpecialDay {
 }
 export const MAX_ADDITIONAL_PHONES = 2;
 export const MAX_ADDITIONAL_CATEGORIES = 9;
+/**
+ * Une catégorie devient la principale : l'ancienne passe en secondaire. Liste pleine : l'ancienne sort, et on le dit
+ * (`dropped`) ; si la nouvelle vient des secondaires, sa place libérée suffit (C04-113, l'ancienne disparaissait en silence).
+ */
+export function promoteCategory(primary: CategoryRef | null, additional: CategoryRef[], next: CategoryRef) {
+  const rest = additional.filter((x) => x.name !== next.name);
+  if (!primary || primary.name === next.name) return { primary: next, additional: rest, dropped: null };
+  if (rest.length >= MAX_ADDITIONAL_CATEGORIES) return { primary: next, additional: rest, dropped: primary };
+  return { primary: next, additional: [...rest, primary], dropped: null };
+}
 export const MAX_ADDRESS_LINES = 5;
 export const MAX_LABELS = 10;
 export const TITLE_MAX = 100;

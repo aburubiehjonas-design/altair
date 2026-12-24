@@ -154,8 +154,9 @@ export default async function SemainePage({
                   )
                 ) : (
                   <>
-                    Reste à faire : <strong className="num">{euros(r.rest)}</strong> en {pluriel(r.daysLeft, "jour")},
-                    soit <strong className="num">{euros(r.restPerDay)}</strong> par jour.
+                    Reste à faire à partir du {dayLabel(r.restFrom)} : <strong className="num">{euros(r.rest)}</strong>{" "}
+                    en {pluriel(r.daysLeft, "jour")}, soit <strong className="num">{euros(r.restPerDay)}</strong> par
+                    jour.
                   </>
                 )}
               </p>

@@ -226,25 +226,26 @@ export async function listCustomers(
       break;
   }
   const where = and(...conds);
-  const page = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
-  const [rows, totals] = await allFor(dbx, [
-    () => {
-      const q = dbx
-        .select({
-          c,
-          bookings: st.bookings,
-          visits,
-          noShows: st.noShows,
-          lastVisit,
-          nextBooking: st.nextBooking,
-        })
-        .from(c)
-        .leftJoin(st, eq(st.customerId, c.id))
-        .leftJoin(sp, eq(sp.customerId, c.id))
-        .where(where)
-        .orderBy(sql`${lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
-      return opts.all ? q : q.limit(CUSTOMERS_PER_PAGE).offset((page - 1) * CUSTOMERS_PER_PAGE);
-    },
+  const wanted = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
+  const read = (n: number) => {
+    const q = dbx
+      .select({
+        c,
+        bookings: st.bookings,
+        visits,
+        noShows: st.noShows,
+        lastVisit,
+        nextBooking: st.nextBooking,
+      })
+      .from(c)
+      .leftJoin(st, eq(st.customerId, c.id))
+      .leftJoin(sp, eq(sp.customerId, c.id))
+      .where(where)
+      .orderBy(sql`${lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
+    return opts.all ? q : q.limit(CUSTOMERS_PER_PAGE).offset((n - 1) * CUSTOMERS_PER_PAGE);
+  };
+  const [asked, totals] = await allFor(dbx, [
+    () => read(wanted),
     () =>
       dbx
         .select({ total: sql<number>`count(*)::int` })
@@ -254,6 +255,10 @@ export async function listCustomers(
         .where(where),
   ]);
   const total = totals[0]?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / CUSTOMERS_PER_PAGE));
+  // Page au-delà de la dernière (adresse gardée, clients effacés depuis) : la dernière page, pas une liste vide (C04-108).
+  const page = opts.all ? 1 : Math.min(wanted, pages);
+  const rows = page < wanted && !opts.all ? await read(page) : asked;
   return {
     rows: rows.map((r) => ({
       ...r.c,
@@ -265,7 +270,7 @@ export async function listCustomers(
     })),
     total,
     page,
-    pages: Math.max(1, Math.ceil(total / CUSTOMERS_PER_PAGE)),
+    pages,
   };
 }
 
