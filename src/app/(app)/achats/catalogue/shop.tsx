@@ -41,7 +41,7 @@ import {
   orderForDeliveryLabel,
 } from "@/lib/purchasing/order-day";
 import { familyIcon, productIllustration } from "@/lib/purchasing/product-images";
-import { D, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
+import { D, Money, deliveryFee, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
 import { fasterAdvice, minimumAdvice, type SpeedSupplier } from "@/lib/purchasing/best-supplier";
@@ -98,6 +98,15 @@ type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean
 const SYNC_WAIT_MS = 12_000;
 const SUBMIT_WAIT_MS = 45_000;
 type CartLine = { itemId: string; supplierId: string; amount: string };
+
+/** Frais de livraison du bon, comme le serveur les ajoutera ; règle illisible : rien n'est annoncé, le serveur tranche. */
+const feeOf = (s: Supplier, ht: Money) => {
+  try {
+    return deliveryFee(s.fee, ht);
+  } catch {
+    return Money.zero();
+  }
+};
 
 const dayLabel = (iso: string | null) =>
   iso
@@ -543,14 +552,18 @@ export function CatalogShop({
               lines.map((x) => ({ item: x.it, stockQty: qtyOf(x.it, sid, x.line.amount), ht: x.ht.toFixed() })),
             )
           : null;
-        return { s, lines, ht: Money.sum(lines.map((x) => x.ht)), fst };
+        const ht = Money.sum(lines.map((x) => x.ht));
+        return { s, lines, ht, fee: s ? feeOf(s, ht) : Money.zero(), fst };
       })
       .filter((g) => g.s)
       .sort(
         (a, b) => (a.s.delivery ?? "9").localeCompare(b.s.delivery ?? "9") || a.s.name.localeCompare(b.s.name, "fr"),
       );
   }, [cart, byId, sup]);
-  const total = Money.sum(groups.map((g) => g.ht));
+  // Frais de livraison compris, comme sur les bons et dans le budget : sans eux, un panier annoncé sous le budget partait
+  // « à valider ».
+  const fees = Money.sum(groups.map((g) => g.fee));
+  const total = Money.sum(groups.map((g) => g.ht)).add(fees);
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
   // Panier parti : le prochain envoi est un nouveau panier (nouvel identifiant), remis à zéro hors rendu.
@@ -1084,6 +1097,7 @@ export function CatalogShop({
                     <span className="num">{formatEUR(g.ht)}</span>
                   </li>
                 ))}
+                <CartFees fees={fees} />
               </ul>
               <div className="mt-3 flex items-baseline justify-between">
                 <span className="text-sm font-semibold">Total HT</span>
@@ -1504,6 +1518,7 @@ export function CatalogShop({
                     </p>
                   </li>
                 ))}
+                <CartFees fees={fees} />
               </ul>
             )}
             <div className="mt-4 flex items-baseline justify-between">
@@ -1589,6 +1604,16 @@ export function CatalogShop({
         />
       )}
     </div>
+  );
+}
+
+function CartFees({ fees }: { fees: Money }) {
+  if (fees.isZero()) return null;
+  return (
+    <li className="flex justify-between gap-3 text-meta text-muted" data-cart-fees>
+      <span>Frais de livraison</span>
+      <span className="num">{formatEUR(fees)}</span>
+    </li>
   );
 }
 
