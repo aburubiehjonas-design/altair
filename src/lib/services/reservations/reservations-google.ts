@@ -2,15 +2,23 @@
  * Marketing › Réservations Google (v0.447) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
-import { and, asc, between, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { addDays } from "@/lib/reservations/rules";
+import { addDays, isCounted } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const UPCOMING_DAYS = 14;
 
-/** Réservations non annulées des 14 prochains jours, regroupées par jour avec le total des couverts. */
+/** Jours passés où une réservation confirmée attend encore « Arrivée » ou « Non venue ». */
+export const TO_RECORD_DAYS = 7;
+
+/**
+ * Réservations à venir, regroupées par jour avec le total des couverts : `days` pour les 14 prochains jours, `later` au-delà
+ * (la page publique accepte jusqu'à un an d'avance : une demande lointaine doit se voir et se confirmer, C04-039).
+ * `toRecord` : réservations confirmées des 7 derniers jours dont personne n'a noté la venue. Une réservation « Non venue »
+ * reste visible le jour même (pour corriger), sans compter dans les couverts.
+ */
 export async function upcomingReservations(
   ctx: AccessContext,
   establishmentId: string,
@@ -20,6 +28,7 @@ export async function upcomingReservations(
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const R = schema.reservations;
+  const lastDay = addDays(today, UPCOMING_DAYS - 1);
   const rows = await dbx
     .select({
       id: R.id,
@@ -37,24 +46,26 @@ export async function upcomingReservations(
       and(
         eq(R.organizationId, ctx.organizationId),
         eq(R.establishmentId, establishmentId),
-        between(R.day, today, addDays(today, UPCOMING_DAYS - 1)),
+        gte(R.day, addDays(today, -TO_RECORD_DAYS)),
         isNull(R.cancelledAt),
-        sql`${R.status} not in ('annulee', 'no_show')`,
+        ne(R.status, "annulee"),
       ),
     )
-    .orderBy(asc(R.day), asc(R.time))
-    .limit(500);
+    .orderBy(asc(R.day), asc(R.time));
   const days = new Map<string, { day: string; covers: number; rows: typeof rows }>();
-  for (const r of rows) {
+  const future = rows.filter((r) => r.day >= today && (r.status !== "no_show" || r.day === today));
+  for (const r of future) {
     const d = days.get(r.day) ?? { day: r.day, covers: 0, rows: [] };
-    d.covers += r.covers;
+    if (isCounted(r.status)) d.covers += r.covers;
     d.rows.push(r);
     days.set(r.day, d);
   }
   return {
-    days: [...days.values()],
-    fromGoogle: rows.filter((r) => r.source === "google").length,
-    pending: rows.filter((r) => r.status === "en_attente").length,
+    days: [...days.values()].filter((d) => d.day <= lastDay),
+    later: [...days.values()].filter((d) => d.day > lastDay),
+    toRecord: rows.filter((r) => r.day < today && r.status === "confirmee"),
+    fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
+    pending: future.filter((r) => r.status === "en_attente").length,
   };
 }
 

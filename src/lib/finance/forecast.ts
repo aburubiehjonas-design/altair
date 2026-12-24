@@ -121,6 +121,8 @@ export interface ForecastDayEstablishment {
   referenceDates: string[];
   reservedCovers: number;
   reservedRevenueHt: string | null;
+  /** Prévision avant le plancher des réservations : seule base à corriger par le calendrier et les événements. */
+  habitual: { central: string; low: string; high: string } | null;
   drivenByReservations: boolean;
   closed: boolean;
   /** Fermé parce que ce jour de semaine n'a jamais de vente (et non par une fermeture saisie). */
@@ -188,6 +190,7 @@ function forecastOne(
       referenceDates: refs,
       reservedCovers: reserved?.covers ?? 0,
       reservedRevenueHt: null,
+      habitual: null,
       drivenByReservations: false,
       closed: true,
       closedByHabit,
@@ -203,6 +206,7 @@ function forecastOne(
       referenceDates: refs,
       reservedCovers,
       reservedRevenueHt: null,
+      habitual: null,
       drivenByReservations: false,
       closed: false,
       closedByHabit: false,
@@ -222,6 +226,8 @@ function forecastOne(
     const cv = withCovers.reduce((a, x) => a + (x.covers ?? 0), 0);
     reservedRevenue = ht.times(reservedCovers).div(cv);
   }
+  const r2 = (x: D) => Money.of(x).round().toFixed();
+  const habitual = { central: r2(central), low: r2(low), high: r2(high) };
   let driven = false;
   if (reservedRevenue !== null) {
     if (reservedRevenue.gt(central)) {
@@ -231,7 +237,6 @@ function forecastOne(
     low = D.max(low, reservedRevenue);
     high = D.max(high, central);
   }
-  const r2 = (x: D) => Money.of(x).round().toFixed();
   return {
     establishmentId: estId,
     central: r2(central),
@@ -241,6 +246,7 @@ function forecastOne(
     referenceDates: refs,
     reservedCovers,
     reservedRevenueHt: reservedRevenue === null ? null : r2(reservedRevenue),
+    habitual,
     drivenByReservations: driven,
     closed: false,
     closedByHabit: false,

@@ -207,14 +207,18 @@ export default async function PlatformPage({
         }))}
       />
 
-      <nav aria-label="Trier les clients" className="mb-3 flex flex-wrap items-center gap-x-1 text-sm" data-clients-tri>
-        <span className="mr-1 text-muted">Trier :</span>
+      <nav
+        aria-label="Trier les clients"
+        className="mb-3 flex items-center gap-x-1 overflow-x-auto text-sm [scrollbar-width:none] sm:flex-wrap"
+        data-clients-tri
+      >
+        <span className="mr-1 shrink-0 text-muted">Trier :</span>
         {CLIENT_SORTS.map((x) => (
           <Link
             key={x.key}
             href={href({ tri: x.key })}
             aria-current={x.key === sort ? "true" : undefined}
-            className="inline-flex min-h-8 items-center rounded-full px-2.5 text-muted hover:text-fg aria-[current=true]:bg-accent-soft aria-[current=true]:font-semibold aria-[current=true]:text-accent pointer-coarse:min-h-11"
+            className="inline-flex min-h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-muted hover:text-fg aria-[current=true]:bg-accent-soft aria-[current=true]:font-semibold aria-[current=true]:text-accent pointer-coarse:min-h-11"
           >
             {x.label}
           </Link>
@@ -230,7 +234,7 @@ export default async function PlatformPage({
           ) : null}
         </EmptyState>
       ) : (
-        <Card className="p-0 sm:p-0">
+        <Card className="p-0!">
           {/* Téléphone (AD-09) : une carte par client, nom sur toute la largeur, boutons dessous. */}
           <ul className="divide-y divide-border lg:hidden" data-clients-cards>
             {orgs.map((o) => (
@@ -252,7 +256,7 @@ export default async function PlatformPage({
                   {o.groups.length > 0 && (
                     <>
                       <dt className="text-muted">Groupe</dt>
-                      <dd className="truncate">{o.groups.join(", ")}</dd>
+                      <dd className="min-w-0 [overflow-wrap:anywhere]">{o.groups.join(", ")}</dd>
                     </>
                   )}
                   <dt className="text-muted">Connexion</dt>
@@ -261,16 +265,16 @@ export default async function PlatformPage({
                 <div className="mt-2.5 flex gap-2">
                   <Link
                     href={`/plateforme/${o.id}`}
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-1 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-accent"
+                    className="inline-flex h-11 flex-auto items-center justify-center gap-1 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-accent"
                   >
                     Fiche
-                    <ChevronRight className="h-4 w-4" aria-hidden />
+                    <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
                   </Link>
                   {canAssist(o) && (
                     <AssistButton
                       organizationId={o.id}
                       clientName={o.name}
-                      className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-accent"
+                      className="inline-flex h-11 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-btn border border-border bg-surface px-2 text-sm font-semibold hover:border-accent"
                     />
                   )}
                 </div>

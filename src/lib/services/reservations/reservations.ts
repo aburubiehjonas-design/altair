@@ -267,6 +267,127 @@ export async function addException(ctx: AccessContext, input: z.input<typeof exc
   });
 }
 
+/** Durée la plus longue d'une fermeture saisie en une fois (congés). */
+export const MAX_CLOSED_DAYS = 62;
+
+/**
+ * Ferme la réservation en ligne un jour ou une période, toute la journée ou un seul service. Un jour déjà fermé n'est pas
+ * ajouté deux fois. Les réservations déjà prises restent : leur nombre est rendu, pour que l'équipe prévienne ces clients.
+ */
+export async function closeDays(
+  ctx: AccessContext,
+  input: { establishmentId: string; from: string; to?: string | null; serviceId?: string | null; note?: string | null },
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reservations.settings");
+  await requireEstablishment(ctx, input.establishmentId, dbx);
+  const from = isoDate.parse(input.from),
+    to = isoDate.parse(input.to || input.from);
+  if (from < today) throw new ReservationError("Choisissez une date à venir.");
+  if (to < from) throw new ReservationError("La fin de la période est avant son début.");
+  if (to > addDays(from, MAX_CLOSED_DAYS - 1))
+    throw new ReservationError(`Une période de ${MAX_CLOSED_DAYS} jours au plus.`);
+  const serviceId = input.serviceId || null;
+  const x = schema.reservationExceptions,
+    r = schema.reservations;
+  return dbx.transaction(async (tx) => {
+    const already = new Set(
+      (
+        await tx
+          .select({ day: x.day, serviceId: x.serviceId })
+          .from(x)
+          .where(
+            and(
+              eq(x.organizationId, ctx.organizationId),
+              eq(x.establishmentId, input.establishmentId),
+              eq(x.closed, true),
+              gte(x.day, from),
+              lte(x.day, to),
+            ),
+          )
+      )
+        .filter((e) => e.serviceId === null || e.serviceId === serviceId)
+        .map((e) => e.day),
+    );
+    let closed = 0;
+    for (let day = from; day <= to; day = addDays(day, 1)) {
+      if (already.has(day)) continue;
+      await addException(
+        ctx,
+        { establishmentId: input.establishmentId, day, serviceId, closed: true, note: input.note },
+        tx as unknown as DB,
+      );
+      closed++;
+    }
+    const [b] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.establishmentId, input.establishmentId),
+          gte(r.day, from),
+          lte(r.day, to),
+          inArray(r.status, ["en_attente", "confirmee"]),
+          serviceId ? eq(r.serviceId, serviceId) : undefined,
+        ),
+      );
+    return { closed, booked: b?.n ?? 0 };
+  });
+}
+
+/** Fermetures et capacités changées à venir, avec le nom du service (null : toute la journée). */
+export async function upcomingExceptions(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const x = schema.reservationExceptions,
+    s = schema.reservationServices;
+  return dbx
+    .select({
+      id: x.id,
+      day: x.day,
+      closed: x.closed,
+      capacity: x.serviceCapacity,
+      note: x.note,
+      service: s.name,
+    })
+    .from(x)
+    .leftJoin(s, eq(s.id, x.serviceId))
+    .where(and(eq(x.organizationId, ctx.organizationId), eq(x.establishmentId, establishmentId), gte(x.day, today)))
+    .orderBy(asc(x.day), asc(s.sortOrder), asc(x.createdAt));
+}
+
+/** Rouvre un jour fermé (ou retire une capacité changée). */
+export async function removeException(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  if (!isUuid(id)) throw new ReservationError("Fermeture introuvable.", { code: "introuvable" });
+  const x = schema.reservationExceptions;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(x)
+      .where(and(eq(x.id, id), eq(x.organizationId, ctx.organizationId)));
+    if (!row) throw new ReservationError("Fermeture introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, row.establishmentId, tx as unknown as DB);
+    await tx.delete(x).where(eq(x.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "reservation_exception.delete",
+      entityType: "reservation_exception",
+      entityId: id,
+      before: row,
+    });
+    return row;
+  });
+}
+
 /* ───────── Lecture : jour, semaine, disponibilités ───────── */
 
 type ServiceRow = typeof schema.reservationServices.$inferSelect;
@@ -1063,7 +1184,8 @@ export async function setReservationStatus(
       const rt = schema.reservationTables;
       const patch: Partial<typeof schema.reservations.$inferInsert> = { status, updatedAt: now };
       if (status === "arrivee") {
-        patch.arrivedAt = r.arrivedAt ?? now;
+        // Arrivée notée après coup (le lendemain) : l'heure réservée, pas celle de la saisie.
+        patch.arrivedAt = r.arrivedAt ?? (now > r.endsAt ? r.startsAt : now);
         patch.finishedAt = null;
       }
       if (status === "terminee") patch.finishedAt = now;
@@ -1100,8 +1222,41 @@ export async function setReservationStatus(
             })),
           );
       }
-      const [row] = await tx.update(schema.reservations).set(patch).where(eq(schema.reservations.id, id)).returning();
+      // Étape relue au moment d'écrire : deux personnes (ou le client) qui répondent en même temps n'envoient pas deux e-mails.
+      const [row] = await tx
+        .update(schema.reservations)
+        .set(patch)
+        .where(and(eq(schema.reservations.id, id), eq(schema.reservations.status, r.status)))
+        .returning();
+      if (!row) throw new ReservationError("Cette réservation vient d'être modifiée : rechargez la page.");
       let emailed = false;
+      // Demande acceptée : le client a reçu « pas encore confirmée, nous revenons vers vous ». La réponse part ici (C04-038).
+      if (status === "confirmee" && r.status === "en_attente" && opts.notify && r.email && !r.confirmationSentAt) {
+        const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
+        if (m)
+          emailed = await enqueueMail(
+            tx,
+            ctx.organizationId,
+            {
+              kind: "reservation_confirmation",
+              to: r.email,
+              ...reservationConfirmedMail({
+                name: r.name,
+                restaurant: m.restaurant,
+                address: m.address,
+                day: r.day,
+                time: r.time,
+                covers: r.covers,
+                request: r.request,
+                sender: m.cfg.senderName,
+                manageLink: manageLink(r.manageToken),
+              }),
+            },
+            m.cfg,
+          );
+        if (emailed)
+          await tx.update(schema.reservations).set({ confirmationSentAt: now }).where(eq(schema.reservations.id, id));
+      }
       if (status === "annulee" && opts.notify && r.email) {
         const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
         if (m)

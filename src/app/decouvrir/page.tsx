@@ -11,6 +11,7 @@ import { AdaptiveShot, Captured, DeviceTrio, FinalCta, SectionHead, delay } from
 import { ControlCenter, EcosystemOrbit, FaqList } from "@/components/site/scenes";
 import { COMING_SOON, HOME_FAQ, IALTAIR, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
+import { frShown } from "@/lib/site/typo";
 
 export const metadata: Metadata = sitePageMeta({
   title: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning",
@@ -256,7 +257,11 @@ export default async function SiteHome() {
       <section className="st-wrap py-16 sm:py-20">
         <SectionHead
           eyebrow="La démonstration"
-          title="N'écoutez pas. Essayez."
+          title={
+            <>
+              <span className="whitespace-nowrap">N&apos;écoutez pas.</span> Essayez.
+            </>
+          }
           lead="Relevez une température, posez un shift, passez une commande. Sans compte, avec des données fictives."
         />
         <div className="mt-8 text-center">
@@ -282,7 +287,7 @@ export default async function SiteHome() {
                   <SiteIcon name={s.icon} className="h-5 w-5" />
                 </span>
                 <h3 className="mt-4 font-display text-lg font-bold tracking-[-0.02em]">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{s.text}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{frShown(s.text)}</p>
               </li>
             ))}
           </ul>
