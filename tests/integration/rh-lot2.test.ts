@@ -209,6 +209,29 @@ describe("Oubli de pointage signalé (R-18)", () => {
     expect(phone).toMatchObject({ href: "/mon-planning/pointer" });
     expect(phone!.body).toContain("Pointez avec votre téléphone");
   });
+
+  it("responsable lui-même en retard : son rappel, pas une seconde alerte à son nom (audit notifications, tour 25)", async () => {
+    const mine = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.userId, A.ctx.userId), eq(schema.notifications.kind, "oubli_pointage")))
+      ).length;
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, ana));
+    const before = await mine();
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ana,
+      date: DAY,
+      startTime: "19:00",
+      endTime: "22:00",
+      breakMinutes: 0,
+    });
+    expect((await runMissedClockAlerts(at(DAY, "19:20"))).sent).toBe(1);
+    expect(await mine()).toBe(before + 1);
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, ana));
+  });
 });
 
 describe("Embauche en 8 champs, le salarié complète sa fiche (R-13)", () => {

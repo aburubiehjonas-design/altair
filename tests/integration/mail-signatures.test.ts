@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
+import { seal } from "@/lib/auth/secret-box";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -285,6 +286,14 @@ describe("Signature électronique", () => {
     expect(await signatureView({ token }, META)).toMatchObject({ status: "annule" });
     reqId = second;
     await resendSignature(A.ctx, reqId);
+    // Renvoyé : dit aussi dans la cloche et sur le téléphone, une seule alerte « non lue » à la fin.
+    const bell = await db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_a_signer")),
+      );
+    expect(bell.filter((n) => !n.readAt).map((n) => n.body)).toEqual([expect.stringMatching(/^Rappel : /)]);
     const links = (await outbox("signature_demande")).map((m) => tokenFrom(m.text));
     token = links.at(-1)!;
     expect(await signatureView({ token: links.at(-2)! }, META)).toBeNull();
@@ -305,8 +314,25 @@ describe("Signature électronique", () => {
     await expect(
       signDocument({ token }, { code: "123456", typedName: "Léa Fictive", consent: true }, META),
     ).rejects.toThrow(/Code expiré/);
+    // Le restaurant a sa boîte : la demande en part, le code part de celle d'ALTAIR (C13-080).
+    const T = await makeTenant("Exploitant");
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: T.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "envoi@altair.example", senderName: "ALTAIR", appUrl: URL_ },
+    });
+    await db
+      .insert(schema.platformSettings)
+      .values({ id: 1, mailOrganizationId: T.org.id })
+      .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
     const sent = await sendSignatureCode({ token }, META);
     expect(sent.email).toContain("@test.local");
+    expect((await outbox("signature_demande")).at(-1)!.via).toBeNull();
+    expect((await outbox("signature_code")).at(-1)!.via).toBe("plateforme");
+    await db.update(schema.platformSettings).set({ mailOrganizationId: null });
     await expect(sendSignatureCode({ token }, META)).rejects.toThrow(/patientez/);
     const code = await lastCode();
     const wrong = code === "000000" ? "111111" : "000000";

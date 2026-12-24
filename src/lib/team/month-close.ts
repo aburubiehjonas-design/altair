@@ -190,7 +190,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
         .join(
           ", ",
         )}${incomplete.length > 6 ? ` et ${pluriel(incomplete.length - 6, "autre")}` : ""} : départ non pointé, heures non comptées`,
-      href: `/pointeuse/emargement${e}`,
+      href: `/pointeuse/emargement${e}&d=${incomplete.flatMap((x) => x.days).sort()[0]}`,
       action: "Émargement",
     });
   if (i.withoutContract.length)

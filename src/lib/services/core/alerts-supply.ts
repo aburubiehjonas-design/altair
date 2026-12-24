@@ -1,5 +1,5 @@
 import { pluriel } from "@/lib/format/pluriel";
-import { D, Money, fmtThreshold, formatEUR } from "@/lib/finance";
+import { D, Money, fmtThreshold, formatEUR, formatUnitPrice, totalRiseImpact, type Figure } from "@/lib/finance";
 import { listCreditRequests } from "@/lib/services/finance/credit-requests";
 import { lateOrders, receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
 import { stockLevels } from "@/lib/services/purchasing/products";
@@ -16,7 +16,7 @@ export async function priceRiseAlerts(a: AlertScope, out: AlertItem[]): Promise<
   const { ctx, establishmentIds, today, dbx, estList } = a;
   const names = new Map((await estList()).map((r) => [r.e.id, r.e.name]));
   const { rows } = await priceRises(ctx, establishmentIds, today, dbx);
-  const grouped = new Map<string, { row: (typeof rows)[number]; ests: string[] }>();
+  const grouped = new Map<string, { row: (typeof rows)[number]; ests: string[]; impacts: Figure[] }>();
   for (const r of rows) {
     if (!r.alert || !r.measure.reference || !r.measure.current) continue;
     const m = r.measure;
@@ -30,23 +30,25 @@ export async function priceRiseAlerts(a: AlertScope, out: AlertItem[]): Promise<
       r.thresholdPct,
       r.windowDays,
     ].join("|");
-    const g = grouped.get(key) ?? { row: r, ests: [] };
+    const g = grouped.get(key) ?? { row: r, ests: [], impacts: [] };
     g.ests.push(names.get(r.establishmentId) ?? "Établissement");
+    g.impacts.push(r.impact);
     grouped.set(key, g);
   }
-  const num = (v: string) => v.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
   const day = (d: string) => (d ? d.split("-").reverse().join("/") : "date inconnue");
-  for (const { row: r, ests } of grouped.values()) {
+  for (const { row: r, ests, impacts } of grouped.values()) {
     const m = r.measure;
+    // Même hausse dans plusieurs restaurants : la somme de leurs impacts, pas celui du premier de la liste (C03-150).
+    const total = totalRiseImpact(impacts, today, r.impact.isDemo);
     const impact =
-      r.impact.value !== null
-        ? `À volume constant : +${formatEUR(Money.of(r.impact.value))} HT par an (estimation)`
+      total.value !== null
+        ? `À volume constant : +${formatEUR(Money.of(total.value))} HT par an (estimation)`
         : "impact : Donnée manquante";
     out.push({
       kind: "prix",
       severity: "danger",
       title: `${r.item.name} : ${pct(m.pct!)}`,
-      detail: `${ests.join(", ")} · ${num(m.reference!.price)} → ${num(m.current!.price)} € HT / ${r.item.unit}, du ${day(m.reference!.date)} au ${day(m.current!.date)} (${m.current!.source === "catalogue" ? "mercuriale ou prix catalogue" : m.current!.source}, fenêtre ${r.windowDays} jours, seuil ${fmtThreshold(r.thresholdPct)} %) · ${impact}`,
+      detail: `${ests.join(", ")} · ${formatUnitPrice(m.reference!.price)} → ${formatUnitPrice(m.current!.price)} HT / ${r.item.unit}, du ${day(m.reference!.date)} au ${day(m.current!.date)} (${m.current!.source === "catalogue" ? "mercuriale ou prix catalogue" : m.current!.source}, fenêtre ${r.windowDays} jours, seuil ${fmtThreshold(r.thresholdPct)} %) · ${impact}`,
       href: `/achats/prix/hausses#hausse-${r.item.id}`,
       date: m.current!.date,
     });

@@ -457,6 +457,7 @@ async function renameGroupUnscoped(
       )
       .limit(1);
     if (dup) throw new PlatformActionError("Un groupe porte déjà ce nom.");
+    if (g.name === n) return;
     await tx.update(schema.establishmentGroups).set({ name: n }).where(eq(schema.establishmentGroups.id, g.id));
     await writeAudit(tx, {
       organizationId: null,

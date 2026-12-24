@@ -133,7 +133,8 @@ async function remindersOf(
       href,
       action: "Relire",
     });
-  return out;
+  // L'accueil n'en nomme que 3 et la cloche 4 : un défaut ou un retard ne reste pas caché derrière d'anciens rapports (C06-104).
+  return out.sort((a, b) => Number(b.late) - Number(a.late));
 }
 
 /** Rappels d'un établissement pour la personne connectée, sous forme de tâches de l'accueil (au plus 3 lignes puis un total). */

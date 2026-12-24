@@ -17,6 +17,8 @@ import { and, eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
+import { todayParis } from "@/lib/services/team/employee-space";
+import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -111,7 +113,7 @@ describe("Heures réelles et budget", () => {
       await createShift(A.ctx, {
         establishmentId: est,
         employeeId: emp,
-        date: "2027-01-04",
+        date: addDays(todayParis(), 30),
         startTime: "11:00",
         endTime: "15:00",
       })
