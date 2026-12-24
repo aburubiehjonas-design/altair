@@ -2,7 +2,7 @@
  * Transfert d'un salarié vers un autre établissement du même groupe (v0.343, demande du porteur du 11/12/2026).
  *
  * - Même compte client : le salarié change simplement d'établissement à partir de la date choisie (contrats et historique
- *   inchangés ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).
+ *   inchangés ; son accès d'équipe, ses saisies, acomptes et primes suivent ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).
  * - Autre compte client du même groupe (autre employeur) : la fiche est recopiée dans le compte d'arrivée avec un nouveau
  *   contrat aux mêmes conditions à partir de la date choisie (DPAE à faire par le nouvel employeur, aucun envoi) ; le contrat
  *   d'origine se termine la veille, motif « Mutation dans le groupe ». Le compte de l'application salarié n'est pas recopié.
@@ -15,7 +15,15 @@ import { and, desc, eq, gte, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  assertPermission,
+  effectivePermissions,
+  hasPermission,
+  type AccessContext,
+  type Role,
+} from "@/lib/auth/permissions";
+import { isEmployeeRole } from "@/lib/team/access-parts";
+import { moveDeductions } from "@/lib/services/team/payroll-deductions";
 import { addDays } from "@/lib/finance";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -39,7 +47,13 @@ export type TransferTarget = {
   sameAccount: boolean;
 };
 export type TransferResult =
-  | { mode: "meme_compte"; employeeId: string; futureShifts: number }
+  | {
+      mode: "meme_compte";
+      employeeId: string;
+      futureShifts: number;
+      /** Accès du salarié à ALTAIR : `suivi` = il passe au nouvel établissement, `a_verifier` = laissé tel quel, `aucun` = rien à changer. */
+      access: "suivi" | "a_verifier" | "aucun";
+    }
   | { mode: "autre_compte"; employeeId: string; organizationId: string; sensitiveCopied: boolean };
 
 /** Établissements des groupes qui contiennent `establishmentId` (lui excepté). */
@@ -109,6 +123,36 @@ async function transferTargetsUnscoped(
   );
 }
 
+/**
+ * L'accès d'un salarié est limité à son établissement : sans ce suivi, « Mon espace » lui était refusé après la mutation
+ * (C02-033). Seuls les accès d'équipe (employé, cuisine, RH) suivent, et seulement si la personne qui transfère a
+ * elle-même ces droits. L'accès d'un responsable ne change jamais tout seul : il est signalé.
+ */
+async function moveAccess(
+  tx: Pick<DB, "select" | "insert" | "delete">,
+  ctx: AccessContext,
+  userId: string | null,
+  from: string,
+  to: string,
+): Promise<"suivi" | "a_verifier" | "aucun"> {
+  if (!userId) return "aucun";
+  const M = schema.memberships,
+    L = schema.membershipEstablishments;
+  const [m] = await tx
+    .select()
+    .from(M)
+    .where(and(eq(M.userId, userId), eq(M.organizationId, ctx.organizationId)));
+  if (!m || m.allEstablishments) return "aucun";
+  const links = (await tx.select({ id: L.establishmentId }).from(L).where(eq(L.membershipId, m.id))).map((l) => l.id);
+  if (links.includes(to) && !links.includes(from)) return "aucun";
+  const rights = effectivePermissions(m.role as Role, m.permissionsAdded, m.permissionsRemoved);
+  if (!isEmployeeRole(m.role) || [...rights].some((p) => !hasPermission(ctx, p)))
+    return links.includes(to) ? "aucun" : "a_verifier";
+  await tx.delete(L).where(and(eq(L.membershipId, m.id), eq(L.establishmentId, from)));
+  await tx.insert(L).values({ membershipId: m.id, establishmentId: to }).onConflictDoNothing();
+  return "suivi";
+}
+
 async function transferEmployeeUnscoped(
   ctx: AccessContext,
   employeeId: string,
@@ -147,7 +191,28 @@ async function transferEmployeeUnscoped(
           gte(schema.shifts.date, date),
         ),
       )) as [{ n: number }];
-    await dbx.transaction(async (tx) => {
+    const access = await dbx.transaction(async (tx) => {
+      const followed = await moveAccess(tx, ctx, e.userId, e.establishmentId, target.id);
+      const deductions = await moveDeductions(tx, {
+        organizationId: ctx.organizationId,
+        employeeId: e.id,
+        from: e.establishmentId,
+        to: target.id,
+        month: date.slice(0, 7),
+      });
+      const B = schema.payrollBonuses;
+      const bonuses = await tx
+        .update(B)
+        .set({ establishmentId: target.id })
+        .where(
+          and(
+            eq(B.organizationId, ctx.organizationId),
+            eq(B.employeeId, e.id),
+            eq(B.establishmentId, e.establishmentId),
+            gte(B.date, date),
+          ),
+        )
+        .returning({ id: B.id });
       await tx
         .update(schema.employees)
         .set({ establishmentId: target.id, updatedAt: new Date() })
@@ -160,10 +225,11 @@ async function transferEmployeeUnscoped(
         entityId: e.id,
         establishmentId: target.id,
         before: { establishmentId: e.establishmentId },
-        after: { establishmentId: target.id, date },
+        after: { establishmentId: target.id, date, access: followed, deductions, bonuses: bonuses.length },
       });
+      return followed;
     });
-    return { mode: "meme_compte", employeeId: e.id, futureShifts: n };
+    return { mode: "meme_compte", employeeId: e.id, futureShifts: n, access };
   }
 
   // Autre compte client : nouvel employeur. Contrat en cours à la veille du transfert, recopié à partir de la date.

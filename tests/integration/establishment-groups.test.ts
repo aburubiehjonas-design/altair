@@ -15,7 +15,11 @@ import {
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
-import { inviteLinkStatus } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess, inviteLinkStatus } from "@/lib/services/team/employee-space";
+import { createDeduction, monthDeductions } from "@/lib/services/team/payroll-deductions";
+import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
+import { myMonthHours } from "@/lib/services/team/my-counters";
+import { monthVariables } from "@/lib/services/finance/month-close";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.20", demande: "Propriétaire, e-mail du 18/12" };
@@ -203,6 +207,93 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
       .where(eq(schema.auditLog.entityType, "employee"));
     expect(log.filter((l) => l.action === "employee.transfer_in").map((l) => l.org)).toEqual([Y.org.id]);
     expect(log.filter((l) => l.action === "employee.transfer_out").map((l) => l.org)).toEqual([X.org.id]);
+  });
+
+  it("mutation dans le même compte : l'accès, la saisie, les acomptes et les primes suivent le salarié (C02-033, C02-034)", async () => {
+    const gctx = (await loadAccessContext(gerant, X.org.id))!;
+    const hire = (firstName: string) =>
+      createEmployee(X.ctx, {
+        establishmentId: x1,
+        team: "Salle",
+        firstName,
+        birthName: "Suivi",
+        email: `${firstName.toLowerCase()}@exemple.test`,
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const emp = await hire("Nora");
+    await grantEmployeeAccess(X.ctx, emp.id);
+    const saisie = {
+      establishmentId: x1,
+      employeeId: emp.id,
+      kind: "saisie",
+      amount: "80",
+      creditor: "Greffe",
+    } as const;
+    await createDeduction(X.ctx, { ...saisie, monthFrom: "2026-09" });
+    await createDeduction(X.ctx, { ...saisie, kind: "acompte", creditor: null, amount: "100", monthFrom: "2026-10" });
+    await createDeduction(X.ctx, { ...saisie, kind: "acompte", creditor: null, amount: "50", monthFrom: "2026-11" });
+    for (const date of ["2026-10-20", "2026-11-20"])
+      await createPayrollBonus(X.ctx, {
+        establishmentId: x1,
+        employeeId: emp.id,
+        date,
+        label: "Prime test",
+        amountGross: "30",
+      });
+    const r = await transferEmployee(gctx, emp.id, { targetEstablishmentId: x2, date: "2026-11-01" });
+    expect(r).toMatchObject({ mode: "meme_compte", access: "suivi" });
+
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, emp.id));
+    const me = (await loadAccessContext(e!.userId!, X.org.id))!;
+    expect(me.establishmentIds).toEqual([x2]);
+    // « Mon espace » s'ouvre (il était refusé après la mutation).
+    expect(await myMonthHours(me, "2026-11")).toMatchObject({ month: "2026-11" });
+
+    const D = schema.payrollDeductions;
+    const rows = await db.select().from(D).where(eq(D.employeeId, emp.id));
+    expect(
+      rows.map((d) => [d.kind, d.establishmentId === x2 ? "Lyon" : "Paris", d.monthFrom, d.monthTo]).sort(),
+    ).toEqual([
+      ["acompte", "Lyon", "2026-11", "2026-11"],
+      ["acompte", "Paris", "2026-10", "2026-10"],
+      ["saisie", "Lyon", "2026-11", null],
+      ["saisie", "Paris", "2026-09", "2026-10"],
+    ]);
+    expect((await monthDeductions(X.ctx, [x1], "2026-10")).get(emp.id)).toEqual({ acompte: 10000n, saisie: 8000n });
+    expect((await monthDeductions(X.ctx, [x1], "2026-11")).get(emp.id)).toBeUndefined();
+    expect((await monthDeductions(X.ctx, [x2], "2026-11")).get(emp.id)).toEqual({ acompte: 5000n, saisie: 8000n });
+    const B = schema.payrollBonuses;
+    const primes = await db.select().from(B).where(eq(B.employeeId, emp.id));
+    expect(primes.map((b) => [b.date, b.establishmentId]).sort()).toEqual([
+      ["2026-10-20", x1],
+      ["2026-11-20", x2],
+    ]);
+
+    // L'accès d'un responsable n'est jamais déplacé tout seul : il est signalé.
+    const chef = await hire("Hugo");
+    await grantEmployeeAccess(X.ctx, chef.id);
+    const [c] = await db.select().from(schema.employees).where(eq(schema.employees.id, chef.id));
+    await db.update(schema.memberships).set({ role: "chef" }).where(eq(schema.memberships.userId, c!.userId!));
+    expect(await transferEmployee(gctx, chef.id, { targetEstablishmentId: x2, date: "2026-11-01" })).toMatchObject({
+      access: "a_verifier",
+    });
+    expect((await loadAccessContext(c!.userId!, X.org.id))?.establishmentIds).toEqual([x1]);
+
+    // Contrat terminé : la saisie « jusqu'à nouvel ordre » ne revient plus tous les mois dans les variables de paie.
+    await db
+      .update(schema.employeeContracts)
+      .set({ endDate: "2026-11-15" })
+      .where(eq(schema.employeeContracts.employeeId, emp.id));
+    const names = async (month: string) =>
+      (await monthVariables(X.ctx, x2, month)).filter((v) => v.employeeId === emp.id).map((v) => v.values.saisie);
+    expect((await names("2026-11")).filter(Boolean)).toHaveLength(1);
+    expect((await names("2026-12")).filter(Boolean)).toHaveLength(0);
   });
 
   it("supprimer le groupe retire les accès qui en venaient, sans toucher aux comptes clients", async () => {
