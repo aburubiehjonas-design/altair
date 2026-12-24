@@ -13,6 +13,7 @@ import {
   hasPermission,
   PermissionDeniedError,
   type AccessContext,
+  type Permission,
 } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
@@ -2104,30 +2105,47 @@ async function maConversation(ctx: AccessContext, id: string, dbx: DB) {
   throw new NotFoundError("Conversation introuvable.");
 }
 
+/**
+ * Droits qui changent le contenu d'une réponse au-delà de ceux de son sujet : motif d'une absence (donnée de santé), solde de
+ * banque d'un compte rendu, sujets réunis dans « ce que je dois faire ». Enregistrés avec la réponse (C13-092).
+ */
+const DROITS_LUS: readonly Permission[] = [
+  ...new Set<Permission>([...INTENTIONS.flatMap((i) => i.droits), "team.sensitive", "documents.view"]),
+];
+const droitsDe = (ctx: AccessContext) => DROITS_LUS.filter((p) => hasPermission(ctx, p));
+/** Réponses d'avant la v0.1383, sans leurs droits : ces sujets pouvaient montrer plus que le droit de leur page. */
+const SUJETS_MELES = new Set<IntentionId>(["a_faire", "absences"]);
+
 /** Droits retirés ou établissement fermé depuis la réponse : le bloc enregistré n'est plus montré. */
-function relireAvecDroits(ctx: AccessContext, view: ModuleView, r: Reponse, sites: readonly string[]): Reponse {
-  const hors = sites.some((id) => !canAccessEstablishment(ctx, id));
+function relireAvecDroits(ctx: AccessContext, view: ModuleView, r: Reponse, outils: unknown): Reponse {
+  const hors = sitesDe(outils).some((id) => !canAccessEstablishment(ctx, id));
+  const droits = listeDe(outils, "droits");
+  const perdu = droits?.some((p) => !hasPermission(ctx, p as Permission)) ?? false;
+  const masque = (id: IntentionId) =>
+    sujetPermis(ctx, view, id) !== "oui" ||
+    ((hors || perdu) && (INTENTION[id].droits.length > 0 || id === "a_faire")) ||
+    (!droits && SUJETS_MELES.has(id) && droitsDe(ctx).length < DROITS_LUS.length);
   return {
     ...r,
     blocs: r.blocs.map((b) =>
-      b.sujet in INTENTION &&
-      (sujetPermis(ctx, view, b.sujet as IntentionId) !== "oui" ||
-        (hors && INTENTION[b.sujet as IntentionId].droits.length > 0))
+      b.sujet in INTENTION && masque(b.sujet as IntentionId)
         ? bloc({
             sujet: "refus",
             titre: b.titre,
-            texte: "Vous n'avez plus accès à ces données : la réponse est masquée.",
+            texte: "Vos accès ont changé depuis cette réponse : elle est masquée. Posez de nouveau la question.",
           })
         : b,
     ),
   };
 }
-const sitesDe = (outils: unknown): string[] => {
+/** Liste enregistrée avec la réponse (« sites », « droits ») ; `null` si elle n'y est pas. */
+const listeDe = (outils: unknown, nom: string): string[] | null => {
   const o = Array.isArray(outils)
-    ? (outils as { name?: string; input?: unknown }[]).find((x) => x?.name === "sites")
+    ? (outils as { name?: string; input?: unknown }[]).find((x) => x?.name === nom)
     : null;
-  return Array.isArray(o?.input) ? (o.input as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  return Array.isArray(o?.input) ? (o.input as unknown[]).filter((x): x is string => typeof x === "string") : null;
 };
+const sitesDe = (outils: unknown) => listeDe(outils, "sites") ?? [];
 
 export interface MessageLu {
   id: string;
@@ -2196,6 +2214,7 @@ export async function demander(
         tools: [
           { name: "ialtair", input: reponse },
           { name: "sites", input: reponse.contexte?.etablissement ? [reponse.contexte.etablissement] : sites },
+          { name: "droits", input: droitsDe(ctx) },
           ...(inAssistance() ? [{ name: ASSISTANCE, input: true }] : []),
         ],
         model: MODELE,
@@ -2258,7 +2277,7 @@ export async function lireConversation(
         id: m.id,
         auteur: m.role === "user" ? "personne" : "ialtair",
         texte: m.role === "user" ? m.content : "",
-        reponse: r ? relireAvecDroits(ctx, view, r, sitesDe(m.tools)) : null,
+        reponse: r ? relireAvecDroits(ctx, view, r, m.tools) : null,
         le: m.createdAt,
       };
     }),

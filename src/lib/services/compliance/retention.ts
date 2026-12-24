@@ -38,6 +38,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
+import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -114,6 +115,18 @@ async function eraseFormerAccounts(tx: Tx, org: string, list: SQL, now: Date): P
   );
 }
 
+/** Conversations avec IA.LTAIR qui citent ces personnes : lues avant que leur nom ne soit remplacé. */
+async function forgetInChats(tx: Tx, table: "employees" | "customers", org: string, list: SQL): Promise<void> {
+  const { rows } = await tx.execute<{ name: string }>(
+    sql`SELECT concat_ws(' ', first_name, last_name) AS name FROM ${sql.identifier(table)} WHERE organization_id = ${org} AND id IN (${list})`,
+  );
+  await oublierDansConversations(
+    tx,
+    org,
+    rows.map((r) => r.name),
+  );
+}
+
 /** Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées). */
 async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<void> {
   const list = sql.join(
@@ -123,6 +136,7 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
   const n = now.toISOString();
   switch (key) {
     case "salarie_identite":
+      await forgetInChats(tx, "employees", org, list);
       await tx.execute(sql`UPDATE employees SET first_name = 'Ancien', last_name = 'salarié n° ' || registry_number, birth_name = 'salarié n° ' || registry_number,
         gender = NULL, birth_date = NULL, birth_place = NULL, nationality = NULL, birth_country = NULL, birth_department = NULL, family_situation = NULL,
         work_permit_type = NULL, work_permit_number = NULL, work_permit_expiry = NULL, work_permits = '[]'::jsonb, email = NULL, phone = NULL,
@@ -179,6 +193,7 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
       );
       return;
     case "clients":
+      await forgetInChats(tx, "customers", org, list);
       await tx.execute(sql`UPDATE customers SET first_name = NULL, last_name = ${ANON}, phone = NULL, email = NULL, notes = NULL, allergies = NULL,
         preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false, consent_email_tracking = false,
         consent_at = ${n}, consent_source = 'effacement', anonymized_at = ${n}, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
