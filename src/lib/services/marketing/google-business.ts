@@ -274,6 +274,9 @@ export async function setEstablishmentLocation(
   });
 }
 
+export const LISTING_CHANGED = "La fiche Google a changé pendant la lecture : relancez la lecture.";
+class ListingChangedError extends GoogleError {}
+
 /**
  * Synchronise les avis d'un établissement depuis Google : idempotent par identifiant Google (deux passes = mêmes lignes),
  * avis saisi à la main avec la même empreinte rattaché sans doublon, réponse Google recopiée, règles v0.90 sur les nouveaux
@@ -389,6 +392,13 @@ export async function syncGoogleReviews(
     const mapped = items.map(mapReview);
     result.errors = mapped.filter((m) => !m).length;
     await dbx.transaction(async (tx) => {
+      // La lecture chez Google dure plusieurs secondes : fiche changée, déliée ou compte déconnecté entre-temps, rien
+      // n'est écrit (les avis de l'ancienne fiche ne reviennent pas, le nouveau choix reste).
+      const [cur] = await tx.select().from(C).where(eq(C.id, conn.id)).for("update");
+      if (!cur || locationOf(cur) !== location) throw new ListingChangedError(LISTING_CHANGED);
+      // Fiche modifiée depuis ALTAIR pendant la lecture : les infos lues avant sont à relire.
+      if (((cur.publicConfig ?? {}) as GoogleEstConfig).insightsRefresh && !prevCfg.insightsRefresh)
+        insightsRefresh = true;
       const inserted: { id: string; rating: number; reviewedOn: string; source: string }[] = [];
       const fresh: NewGoogleReview[] = [];
       for (const g of mapped) {
@@ -439,7 +449,9 @@ export async function syncGoogleReviews(
             })
             .where(eq(V.id, same.id));
           if (copyReply) await cancelPending(tx, same.id, now);
-          else if (same.rating !== g.rating && !same.replyText) {
+          else if ((same.rating !== g.rating || same.text !== g.text) && !same.replyText) {
+            // Avis réécrit, même note : seule la réponse prévue par ALTAIR est refaite (un avis devenu sensible est retenu) ;
+            // celle qu'une personne a relue reste.
             // Note modifiée chez Google : la réponse prévue (rédigée pour l'ancienne note) est retirée, puis refaite pour la nouvelle
             // note (modèle, mots interdits, délai du niveau) si ce niveau est activé.
             const gone = await tx
@@ -449,6 +461,7 @@ export async function syncGoogleReviews(
                   eq(schema.reviewPublications.reviewId, same.id),
                   eq(schema.reviewPublications.organizationId, ctx.organizationId),
                   inArray(schema.reviewPublications.status, ["scheduled", "failed", "blocked"]),
+                  same.rating === g.rating ? isNull(schema.reviewPublications.requestedBy) : undefined,
                 ),
               )
               .returning({ status: schema.reviewPublications.status, rating: schema.reviewPublications.rating });
@@ -456,7 +469,8 @@ export async function syncGoogleReviews(
               await writeAudit(tx, {
                 organizationId: ctx.organizationId,
                 userId: ctx.userId,
-                action: "review.autopublish_rating_changed",
+                action:
+                  same.rating === g.rating ? "review.autopublish_text_changed" : "review.autopublish_rating_changed",
                 entityType: "review",
                 entityId: same.id,
                 before: { rating: gone[0]!.rating, status: gone[0]!.status },
@@ -589,6 +603,7 @@ export async function syncGoogleReviews(
     return { ...result, error: null };
   } catch (e) {
     const error = safeError(e);
+    if (e instanceof ListingChangedError) return { ...result, error };
     if (!(e instanceof GoogleError)) console.error("[google] synchronisation", establishmentId, e);
     // L'erreur reste sur CETTE fiche : un refus de Google sur une fiche (ou un quota passager) ne coupe jamais les autres
     // établissements ni la connexion du compte. Seul un accès retiré par Google (`invalid_grant`) met le compte en erreur.
@@ -597,6 +612,8 @@ export async function syncGoogleReviews(
     const lasting = e instanceof GoogleError && ((e.code === "no_access" && e.detail === "rights") || e.status === 404);
     const alert = lasting && !prev.accessAlertAt;
     await dbx.transaction(async (tx) => {
+      const [mine] = await tx.select().from(C).where(eq(C.id, conn.id)).for("update");
+      if (!mine || locationOf(mine) !== location) return; // l'erreur concernait l'ancienne fiche
       await tx
         .update(C)
         .set({
@@ -699,7 +716,18 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         const lastError = by
           ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
           : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";
-        await dbx.update(C).set({ status: "error", lastError }).where(eq(C.id, c.id));
+        const [stopped] = await dbx
+          .update(C)
+          .set({ status: "error", lastError })
+          .where(and(eq(C.id, c.id), eq(C.secretEnc, c.secretEnc!), eq(C.status, "connected")))
+          .returning({ id: C.id });
+        if (!stopped) continue; // compte relié à nouveau entre-temps
+        await notify(dbx, c.organizationId, await connectManagers(dbx, c.organizationId), {
+          kind: "avis_alerte",
+          title: "Google : avis plus lus",
+          body: lastError,
+          href: "/administration/connexions",
+        });
         await writeAudit(dbx, {
           organizationId: c.organizationId,
           userId: null,
