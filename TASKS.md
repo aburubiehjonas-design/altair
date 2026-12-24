@@ -7,6 +7,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 24 (v0.1369) : formulaires du registre et du DUERP préparés à leur ouverture (C06-114, C06-115).
 - [x] Audit 360°, chantier 04 Marketing, tour 23 (v0.1380) : 9 défauts des clients, des commentaires, du rapport et des idées (C04-162 à C04-170).
 - [x] Audit 360°, chantier 04 Marketing, tour 22 (v0.1421) : 6 défauts de la fidélité, de la newsletter et des campagnes de groupe (C04-156 à C04-161).
+- [x] Audit 360°, chantier 08, tours 25 et 26 (v0.1385) : recherche avec une période, mots courants ajoutés, liens du jour triés selon la phrase, Administratif dans « Mes modules » (C08-096 à C08-099).
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
 - [x] Audit 360°, chantier 06 Sécurité, tour 23 (v0.1342) : actions du document unique et moyens de secours jamais contrôlés rappelés (C06-112, C06-113).
 - [x] Audit 360°, chantier 06 Sécurité, tour 22 (v0.1329) : correction d'une ligne du registre, versions d'un accident (C06-109 à C06-111).

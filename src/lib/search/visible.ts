@@ -19,5 +19,9 @@ export function openSearchGroups(
     .filter((g) => g.items.length > 0);
   // Une date tapée : la journée en tête, sans les simples ressemblances (« hier » donnait d'abord « Mes fichiers »).
   const day = shown.find((g) => g.key === "jour");
-  return day ? [day, ...shown.filter((g) => g !== day && !g.weak)] : shown;
+  if (!day) return shown;
+  const sure = shown.filter((g) => g !== day && !g.weak);
+  // « Avis d'hier » : la journée n'a rien sur les avis, leur page passe devant.
+  const page = day.weak ? sure.filter((g) => g.key === "pages") : [];
+  return [...page, day, ...sure.filter((g) => !page.includes(g))];
 }
