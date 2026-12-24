@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -8,6 +9,7 @@ import {
   MarketingFileError,
   addMarketingFile,
   archiveMarketingFile,
+  restoreMarketingFile,
   updateMarketingFile,
 } from "@/lib/services/marketing/marketing-files";
 import type { FormState } from "@/components/ui/action-form";
@@ -87,6 +89,12 @@ export async function finishFileUploadAction(input: {
 export async function updateFileAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "marketing_file", entityId: str(f, "id"), action: "marketing_file.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     await updateMarketingFile(s.ctx, str(f, "id"), {
       title: str(f, "title"),
@@ -109,5 +117,17 @@ export async function archiveFileAction(_p: FormState, f: FormData): Promise<For
     return { status: "error", message: message(e) };
   }
   revalidatePath("/mes-fichiers");
-  return { status: "success", message: "Fichier retiré." };
+  return { status: "success", message: "Fichier retiré. Vous pouvez le remettre en bas de la page." };
+}
+
+export async function restoreFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  try {
+    await restoreMarketingFile(s.ctx, str(f, "id"));
+  } catch (e) {
+    return { status: "error", message: message(e) };
+  }
+  revalidatePath("/mes-fichiers");
+  return { status: "success", message: "Fichier remis." };
 }

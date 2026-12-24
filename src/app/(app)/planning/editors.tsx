@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { UtensilsCrossed } from "lucide-react";
 import { useActionState, useState } from "react";
 import {
@@ -21,7 +22,7 @@ import {
   type ActionState,
 } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
-import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, templateHours } from "@/lib/team/planning";
+import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, shiftVu, templateHours } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
@@ -77,6 +78,13 @@ export function ShiftEditor({
     init,
   );
   const aSubmit = useKeptSubmit(s, a);
+  // Le shift tel qu'il était à l'ouverture, comme la saisie ; puis tel que le serveur vient de l'annoncer.
+  const [vu, setVu] = useState(() => (shift ? shiftVu({ ...shift, meals: undefined }) : ""));
+  const [reponse, setReponse] = useState(s);
+  if (reponse !== s) {
+    setReponse(s);
+    if (s.vu) setVu(s.vu);
+  }
   const [ds, da, dp] = useActionState(sansCoupure(annulable(deleteShiftAction, "Shift supprimé")), init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
@@ -99,6 +107,7 @@ export function ShiftEditor({
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
+        {vu && <input type="hidden" name="vu" value={vu} />}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <Label htmlFor="sh-emp">Salarié</Label>
@@ -762,6 +771,7 @@ export function TemplateForm({
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <Hidden c={c} />
       {template && <input type="hidden" name="id" value={template.id} />}
+      {template && <OpenedSince />}
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor={`${pre}-name`} required>

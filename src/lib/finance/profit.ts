@@ -15,7 +15,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
-import { Money } from "./money";
+import { Money, formatEUR } from "./money";
 import { allocate } from "./allocation";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay } from "./period";
@@ -265,6 +265,27 @@ export interface ProfitLine {
 export interface ProfitRow extends ProfitBucket {
   line: ProfitLine;
   compare: { period: Period; line: ProfitLine } | null;
+}
+
+/**
+ * Tranches sans vente (jour de fermeture, ventes pas encore reçues) : leur bénéfice est une donnée manquante, mais leurs
+ * charges comptent dans le total. Sans le dire, la somme des lignes dépasse le total (C19-148). Null si rien à expliquer.
+ */
+export function chargesWithoutSales(
+  rows: readonly Pick<ProfitRow, "line">[],
+  total: Pick<ProfitLine, "profitBeforeTax">,
+  granularity: ProfitGranularity,
+): string | null {
+  if (granularity === "hour" || total.profitBeforeTax.value === null) return null;
+  const amounts = rows
+    .filter((r) => r.line.profitBeforeTax.value === null)
+    .map((r) =>
+      Money.sum([r.line.costOfGoods, r.line.payroll, r.line.otherCharges].map((f) => Money.of(f.value ?? "0"))),
+    )
+    .filter((m) => !m.isZero());
+  if (!amounts.length) return null;
+  const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
+  return `${pluriel(amounts.length, unit)} sans vente : ${formatEUR(Money.sum(amounts).round())} de charges, comptées dans le total seulement.`;
 }
 
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
@@ -594,9 +615,11 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
     !untimed.isZero() && !timed.isZero() && dayRevenue && !dayRevenue.isZero()
       ? timed.amount.div(dayRevenue.amount)
       : new D(1);
+  // Aucune vente horodatée : toutes les ventes sont sans heure (« 0 % du CA » s'affichait, C19-149).
+  const untimedShare = timed.isZero() ? new D(1) : new D(1).minus(share);
   if (!untimed.isZero())
     warnings.push(
-      `${untimed.round().toFixed().replace(".", ",")} € HT de ventes sans heure (${new D(1).minus(share).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)} % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges.`,
+      `${untimed.round().toFixed().replace(".", ",")} € HT de ventes sans heure (${untimedShare.times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)} % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges.`,
     );
   if (timed.isZero())
     warnings.push(

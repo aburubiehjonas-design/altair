@@ -18,6 +18,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, normalizePhone, parisInstant, toMinutes } from "@/lib/reservations/rules";
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
 import { manageLink } from "@/lib/reservations/self-cancel";
 import { eventKindLabel } from "@/lib/quotes/rules";
@@ -82,18 +83,34 @@ export async function getOnlineSettings(ctx: AccessContext, establishmentId: str
 export async function saveOnlineSettings(
   ctx: AccessContext,
   input: z.input<typeof onlineSettingsSchema>,
-  opts: { newLink?: boolean } = {},
+  /** `inchanges` : champs que la personne n'a pas touchés, laissés tels qu'enregistrés entre-temps (page fermée par un collègue). */
+  opts: { newLink?: boolean; inchanges?: ReadonlySet<string> } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reservations.settings");
-  const d = onlineSettingsSchema.parse(input);
+  let d = onlineSettingsSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   const t = schema.reservationSettings;
   return dbx.transaction(async (tx) => {
     const [cur] = await tx
       .select()
       .from(t)
-      .where(and(eq(t.establishmentId, d.establishmentId), eq(t.organizationId, ctx.organizationId)));
+      .where(and(eq(t.establishmentId, d.establishmentId), eq(t.organizationId, ctx.organizationId)))
+      .for("update");
+    if (cur && opts.inchanges?.size)
+      d = fusionner(
+        d,
+        {
+          enabled: cur.onlineEnabled,
+          maxCovers: cur.onlineMaxCovers,
+          autoConfirm: cur.onlineAutoConfirm,
+          leadMinutes: cur.onlineLeadMinutes,
+          days: cur.onlineDays,
+          message: cur.onlineMessage,
+          groups: cur.onlineGroups,
+        },
+        opts.inchanges,
+      );
     // Audit Marketing MK-17 (v0.583) : une page ouverte sans capacité accepterait toutes les réservations du bouton Google.
     // Pour ouvrir la page, chaque service actif doit avoir une capacité (par créneau ou par service).
     if (d.enabled && !cur?.onlineEnabled) {

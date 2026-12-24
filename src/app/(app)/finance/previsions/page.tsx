@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { deMois } from "@/lib/home/dates";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
@@ -589,7 +590,9 @@ export default async function PrevisionsPage({
                     </td>
                     <td className="text-right font-medium">
                       {l.simulated.value === null ? (
-                        <span className="text-xs text-muted">Donnée manquante</span>
+                        <span data-manque={pourquoiManque(l.simulated)} className="text-xs text-muted">
+                          Donnée manquante
+                        </span>
                       ) : (
                         <span
                           className="num"

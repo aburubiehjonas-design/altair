@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -10,6 +11,7 @@ import {
   recordVisit,
   removePestDocument,
   renewSignLink,
+  activePestContractId,
   saveContract,
   setTrapPlan,
   type PestDocKind,
@@ -32,6 +34,24 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
+    const id = str(f, "id");
+    const autre = id
+      ? await changedByOther(
+          s.ctx,
+          { entityType: "pest_control_contract", entityId: id, action: "pest_contract.update" },
+          f,
+        )
+      : await changedByOther(
+          s.ctx,
+          {
+            entityType: "pest_control_contract",
+            entityId: await activePestContractId(s.ctx, str(f, "establishmentId")),
+            action: "pest_contract.create",
+            label: "le contrat",
+          },
+          f,
+        );
+    if (autre) return { status: "error", message: autre };
     const docs = await docsOf(f);
     if (docs.length) checkPestFiles(docs);
     const file = f.get("trapPlan");

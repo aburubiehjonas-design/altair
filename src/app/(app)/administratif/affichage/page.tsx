@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Printer } from "lucide-react";
@@ -270,6 +271,7 @@ export default async function RhAffichagesPage({
                             className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
                             buttonClass={small}
                           >
+                            <OpenedSince />
                             {p.model.officialModelWarning && (
                               <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
                             )}

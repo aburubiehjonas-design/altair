@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -50,6 +51,7 @@ export default async function ChecklistTemplatePage({
             hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }}
             submit={t ? "Enregistrer" : "Créer la liste de contrôle"}
           >
+            {t && <OpenedSince />}
             <div>
               <Label htmlFor="cl-name" required>
                 Nom

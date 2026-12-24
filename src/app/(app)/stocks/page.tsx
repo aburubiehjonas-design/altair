@@ -24,7 +24,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../scope-data";
 
@@ -48,21 +48,18 @@ function theoCell(r: StockRow) {
   const t = r.theoretical;
   if (!t) return <span className="text-xs font-normal text-muted">Donnée manquante</span>;
   // Donnée manquante d'abord : sans inventaire validé ou sans vente importée, rien n'est mesuré (ni couvert, ni non couvert).
-  if (t.consumed === null || t.quantity === null)
+  if (t.consumed === null || t.quantity === null) {
+    const reason = r.uncounted
+      ? "Case laissée vide au dernier inventaire : stock inconnu."
+      : t.since
+        ? "Aucune vente importée depuis le dernier inventaire."
+        : "Aucun inventaire validé.";
     return (
-      <span
-        className="text-xs font-normal text-muted"
-        title={
-          r.uncounted
-            ? "Case laissée vide au dernier inventaire : stock inconnu."
-            : t.since
-              ? "Aucune vente importée depuis le dernier inventaire."
-              : "Aucun inventaire validé."
-        }
-      >
+      <span data-manque={reason} className="text-xs font-normal text-muted" title={reason}>
         Donnée manquante
       </span>
     );
+  }
   if (!t.covered)
     return (
       <span className="text-xs text-muted" title={t.warnings.join(" ")}>
@@ -345,15 +342,22 @@ export default async function StockPage({
                         unitCount(r.quantity, r.item.unit)
                       )}
                     </td>
-                    <td data-label="Théorique" className="num text-right" data-theoretical={r.item.name}>
+                    <td
+                      data-label="Théorique"
+                      className={`num text-right ${vide(r.quantity === null)}`}
+                      data-theoretical={r.item.name}
+                    >
                       {theoCell(r)}
                     </td>
-                    <td data-label="Minimum / cible" className="num whitespace-nowrap text-right text-muted">
+                    <td
+                      data-label="Minimum / cible"
+                      className={`num whitespace-nowrap text-right text-muted ${vide(!r.minStock && !r.targetStock)}`}
+                    >
                       {r.minStock || r.targetStock
                         ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
                         : "—"}
                     </td>
-                    <td data-label="À commander" className="num text-right">
+                    <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
                       {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
                     </td>
                     <td data-label="Dernier prix HT" className="num text-right">
@@ -370,10 +374,12 @@ export default async function StockPage({
                           {r.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted">Donnée manquante</span>
+                        <span data-manque="Aucun prix d'achat connu pour ce produit." className="text-xs text-muted">
+                          Donnée manquante
+                        </span>
                       )}
                     </td>
-                    <td data-label="Valeur HT" className="num text-right">
+                    <td data-label="Valeur HT" className={`num text-right ${vide(r.quantity === null && !r.value)}`}>
                       {r.value ? (
                         <span
                           title={
@@ -385,7 +391,12 @@ export default async function StockPage({
                           {formatEUR(r.value)}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted">Donnée manquante</span>
+                        <span
+                          data-manque="Il manque le prix ou le comptage d'un produit pour calculer sa valeur."
+                          className="text-xs text-muted"
+                        >
+                          Donnée manquante
+                        </span>
                       )}
                     </td>
                     <td data-label="État" className="-order-1">

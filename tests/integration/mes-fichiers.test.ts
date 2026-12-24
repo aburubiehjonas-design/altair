@@ -6,12 +6,15 @@ import {
   MarketingFileError,
   addMarketingFile,
   archiveMarketingFile,
+  listArchivedMarketingFiles,
   listMarketingFiles,
   readMarketingFile,
+  restoreMarketingFile,
   updateMarketingFile,
 } from "@/lib/services/marketing/marketing-files";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { matchesSearch } from "@/lib/fichiers/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Mes fichiers (v0.523) : données fictives uniquement.
@@ -131,5 +134,25 @@ describe("Mes fichiers", () => {
     await expect(listMarketingFiles(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
     await expect(readMarketingFile(B.ctx, id)).rejects.toThrow(MarketingFileError);
     await expect(readMarketingFile(A.ctx, "pas-un-id")).rejects.toThrow(MarketingFileError);
+  });
+
+  it("fichier retiré par erreur : listé, remis une seule fois, droits et cloisonnement (tour 21)", async () => {
+    const id = await addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "remis.pdf", bytes: PDF });
+    await archiveMarketingFile(A.ctx, id);
+    expect((await listArchivedMarketingFiles(A.ctx, est))[0]).toMatchObject({ id, title: "remis" });
+    await expect(restoreMarketingFile(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
+    await expect(listArchivedMarketingFiles(as("viewer"), est)).rejects.toThrow(PermissionDeniedError);
+    await expect(restoreMarketingFile(B.ctx, id)).rejects.toThrow(MarketingFileError);
+    await expect(restoreMarketingFile(A.ctx, "pas-un-id")).rejects.toThrow(MarketingFileError);
+    await restoreMarketingFile(A.ctx, id);
+    await restoreMarketingFile(A.ctx, id);
+    expect((await listMarketingFiles(A.ctx, est)).some((r) => r.id === id)).toBe(true);
+    expect((await listArchivedMarketingFiles(A.ctx, est)).some((r) => r.id === id)).toBe(false);
+  });
+
+  it("recherche : tous les mots, dans n'importe quel ordre, sans accents", () => {
+    expect(matchesSearch("Menu de Noël 2026", "noel menu")).toBe(true);
+    expect(matchesSearch("Menu de Noël 2026", "menu été")).toBe(false);
+    expect(matchesSearch("Menu de Noël 2026", "  ")).toBe(true);
   });
 });

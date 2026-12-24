@@ -311,7 +311,9 @@ export default async function ProductPage({
                 </span>
               </>
             ) : (
-              <span className="text-muted">Donnée manquante</span>
+              <span data-manque="Aucun prix d'achat connu pour ce produit." className="text-muted">
+                Donnée manquante
+              </span>
             )}
           </p>
           {r && r.status !== "ok" && r.status !== "inconnu" && (

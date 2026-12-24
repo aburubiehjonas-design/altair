@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
   cancelKitchenLabel,
@@ -25,6 +26,8 @@ export type LabelPrintState = FormState & {
   format?: LabelFormat;
   lot?: string;
   dlc?: string;
+  /** Lot fournisseur rappelé : avertissement en rouge. */
+  recalled?: string | null;
 };
 
 function toError(e: unknown): FormState {
@@ -70,6 +73,8 @@ export async function printLabelAction(_p: LabelPrintState, f: FormData): Promis
         copies: str(f, "copies"),
         remember: f.get("remember") === "on",
         preparedBy: str(f, "preparedBy"),
+        allergens: f.getAll("allergens").map(String),
+        noAllergen: f.get("noAllergen") === "on",
       });
       revalidatePath("/haccp", "layout");
       const token = createPrintToken({ org: s.ctx.organizationId, ids: [r.id] });
@@ -83,6 +88,7 @@ export async function printLabelAction(_p: LabelPrintState, f: FormData): Promis
         format: r.format,
         lot: r.lotNumber,
         dlc: r.dlc,
+        recalled: await recalledLotNotice(s.ctx, str(f, "supplierLot")),
       };
     } catch (e) {
       return toError(e);

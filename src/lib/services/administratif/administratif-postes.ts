@@ -5,7 +5,7 @@
  */
 import { nomFichier } from "@/lib/format/sans-accent";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { PDFDocument } from "pdf-lib";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -26,7 +26,7 @@ import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
-import { SignatureError, sendForSignature } from "@/lib/services/team/signatures";
+import { SignatureError, cancelSheetSignatures, sendForSignature } from "@/lib/services/team/signatures";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 
@@ -355,7 +355,7 @@ export async function importJobSheet(
   if (file.bytes.length > MAX_SHEET_BYTES) throw new JobSheetError("Fichier trop lourd : 4,5 Mo au maximum.");
   try {
     // Relu dès maintenant : un PDF protégé ou abîmé bloquerait au moment de signer.
-    await PDFDocument.load(file.bytes);
+    await openPdf(file.bytes);
   } catch {
     throw new JobSheetError(
       "Ce PDF est abîmé ou protégé, il ne peut pas être signé. Ouvrez-le, faites « Imprimer » puis « Enregistrer en PDF », et importez cette copie.",
@@ -399,7 +399,7 @@ export async function importJobSheet(
   });
 }
 
-/** Retire une fiche (archivée) : les exemplaires déjà signés restent dans le dossier des salariés. */
+/** Retire une fiche (archivée) : les exemplaires signés restent au dossier des salariés, les demandes en attente sont annulées. */
 export async function archiveJobSheet(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   const s = await mustSheet(ctx, id, dbx);
@@ -408,13 +408,14 @@ export async function archiveJobSheet(ctx: AccessContext, id: string, dbx: DB = 
       .update(J)
       .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(and(eq(J.id, s.id), eq(J.organizationId, ctx.organizationId)));
+    const cancelled = await cancelSheetSignatures(ctx, s.id, tx);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "job_sheet.archive",
       entityType: "job_sheet",
       entityId: s.id,
-      after: { title: s.title },
+      after: { title: s.title, cancelled },
     });
   });
 }

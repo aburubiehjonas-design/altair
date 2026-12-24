@@ -433,6 +433,41 @@ export const dedupText = (r: ImportedRow): string =>
     r.value.includes("−") ? "-" : "",
   ].join("|");
 
+/**
+ * Lignes d'un fichier que l'autre format (Excel ou PDF) n'a pas déjà données. Le texte change un peu d'un format à
+ * l'autre : l'instant et le registre suffisent tant que l'autre format a au moins autant de lignes à cette minute (ou ce
+ * jour, sans heure). S'il en a moins, l'élément départage : cinq nettoyages sans heure ne disparaissent plus parce que
+ * l'autre fichier en avait un ce jour-là (C01-182).
+ */
+export function sansJumeaux(
+  rows: readonly ImportedRow[],
+  others: readonly { kind: string; day: string; time: string; item: string }[],
+): Set<ImportedRow> {
+  const group = <T extends { kind: string; day: string; time: string | null }>(list: readonly T[]) => {
+    const m = new Map<string, T[]>();
+    for (const r of list) {
+      const k = `${r.kind}|${r.day}|${r.time ?? ""}`;
+      const g = m.get(k);
+      if (g) g.push(r);
+      else m.set(k, [r]);
+    }
+    return m;
+  };
+  const there = group(others),
+    out = new Set<ImportedRow>();
+  for (const [k, here] of group(rows)) {
+    const left = (there.get(k) ?? []).map((o) => normalizeLabel(o.item));
+    if (left.length >= here.length) continue;
+    for (const r of here) {
+      const name = normalizeLabel(r.item);
+      const i = left.findIndex((o) => o === name || (!!o && !!name && (o.startsWith(name) || name.startsWith(o))));
+      if (i >= 0) left.splice(i, 1);
+      else out.add(r);
+    }
+  }
+  return out;
+}
+
 export function periodOf(days: readonly string[]): { from: string; to: string } | null {
   if (!days.length) return null;
   let from = days[0]!,

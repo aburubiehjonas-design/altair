@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRetrouve } from "@/lib/web/retrouve";
 import Link from "next/link";
-import { ExternalLink, Pencil, Phone, Plus, Search } from "lucide-react";
+import { ExternalLink, Mail, Pencil, Phone, Plus, Search } from "lucide-react";
 import { NATIONAL_EMERGENCY, TRADE_GROUPS, telHref, tradeOf } from "@/lib/administratif/directory";
 import type { ContactLead, DirectoryContact, LinkedContact } from "@/lib/services/administratif/administratif-annuaire";
 import { pluriel } from "@/lib/format/pluriel";
@@ -194,6 +194,11 @@ export function DirectoryList({
               </li>
             ))}
           </ul>
+          {leads.length > 8 && (
+            <p className="mt-2 text-xs text-muted">
+              {leads.length === 9 ? "La dernière suivra." : `Les ${leads.length - 8} suivantes viendront ensuite.`}
+            </p>
+          )}
         </Card>
       )}
 
@@ -272,7 +277,7 @@ export function DirectoryList({
             {found.slice(0, limit).map((r) => (
               <li
                 key={r.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_10.5rem_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_13rem_minmax(0,1fr)_auto]"
                 data-contact={r.name}
               >
                 <div className="min-w-0">
@@ -282,13 +287,30 @@ export function DirectoryList({
                 <p className="text-sm max-sm:hidden">{r.what}</p>
                 <div className="text-sm max-sm:order-3 max-sm:col-span-2">
                   {r.phone ? (
-                    <CallButton name={r.name} phone={r.phone} />
+                    <span className="flex items-center gap-1">
+                      <CallButton name={r.name} phone={r.phone} />
+                      {r.email && (
+                        <a
+                          href={`mailto:${r.email}`}
+                          title={r.email}
+                          aria-label={`Écrire à ${r.name} : ${r.email}`}
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-btn text-accent hover:bg-surface-2"
+                        >
+                          <Mail className="h-4 w-4" aria-hidden />
+                        </a>
+                      )}
+                    </span>
                   ) : r.email ? (
                     <a href={`mailto:${r.email}`} className="block truncate py-2 text-accent hover:underline">
                       {r.email}
                     </a>
                   ) : (
-                    <span className="text-xs text-muted">Donnée manquante</span>
+                    <span
+                      data-manque="Aucun téléphone ni e-mail n'est noté sur cette fiche."
+                      className="text-xs text-muted"
+                    >
+                      Donnée manquante
+                    </span>
                   )}
                 </div>
                 <p className="min-w-0 break-words text-xs text-muted max-sm:hidden">{r.note}</p>

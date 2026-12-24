@@ -14,6 +14,7 @@
  *  - colonne absente → NULL (« non fourni ») ; cellule vide → NULL, sauf remise et offert (0,00 = aucune remise).
  */
 import Papa from "papaparse";
+import { MAX_IMPORT_COLUMNS, parseCsvRecords } from "@/lib/imports/csv-records";
 import { D, Money, fromTTC, normalizeLabelKey, parseVatRate, FinancialInputError } from "@/lib/finance";
 import {
   HEADER_ALIASES,
@@ -341,7 +342,9 @@ export function canonicalHeaders(content: string): string[] {
   const text = content.replace(/^﻿/, "");
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   const parsed = Papa.parse<string[]>(firstLine, { delimitersToGuess: [";", ",", "\t"] });
-  return (parsed.data[0] ?? []).map((h) => V2_HEADERS[normalizeHeader(h)] ?? normalizeHeader(h));
+  return (parsed.data[0] ?? [])
+    .slice(0, MAX_IMPORT_COLUMNS)
+    .map((h) => V2_HEADERS[normalizeHeader(h)] ?? normalizeHeader(h));
 }
 
 const LIMITS: Partial<Record<V2Column, number>> = {
@@ -399,12 +402,11 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     errors.push({ line: 0, message: "Fichier trop volumineux (5 Mo maximum)." });
     return empty();
   }
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
     transformHeader: (h) => V2_HEADERS[normalizeHeader(h)] ?? `__unknown__${normalizeHeader(h)}`,
   });
+  if (!parsed) return empty();
   const delimiter = parsed.meta.delimiter || ";";
   for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
 

@@ -6,7 +6,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream } from "pdf-lib";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { runEngine } from "./exec";
 import { rasterRgba } from "./page-raster";
@@ -96,8 +96,7 @@ async function lighter(doc: PDFDocument, img: PDFRawStream, ppi: number, dpi: nu
 /** Copie de `src` aux images ramenées à `dpi` ; faux si le document ne se laisse pas lire. Rien d'autre ne change. */
 export async function shrinkImages(dir: string, src: string, out: string, dpi: number): Promise<boolean> {
   const bytes = await readFile(src);
-  if (!pdfLibCanLoad(bytes)) return false;
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
+  const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return false;
   const list = await runEngine("pdfimages", ["-list", src], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
   for (const [id, ppi] of shownPpi(list.stdout.toString("utf8"))) {

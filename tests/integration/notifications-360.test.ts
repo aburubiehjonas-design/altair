@@ -257,6 +257,30 @@ describe("nom du restaurant dans l'alerte", () => {
   });
 });
 
+describe("envoi retardé par une panne (tour 26)", () => {
+  it("déjà lue entre-temps : le téléphone ne sonne plus, sauf pour la sécurité du compte", async () => {
+    await savePushSubscription(staff, web("retard"));
+    await alert("Écart lu", "ecart_en_retard");
+    await alert("Écart à voir", "ecart_en_retard");
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "securite",
+      kind: "connexion_nouvel_appareil",
+      title: "Nouvel appareil",
+    });
+    for (const t of ["Écart lu", "Nouvel appareil"]) {
+      const [n] = await db.select().from(N).where(eq(N.title, t));
+      await markNotificationsRead(staff, [n!.id]);
+    }
+    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    expect(sentPushLog.map((x) => x.payload.title).sort()).toEqual(["Nouvel appareil", "Écart à voir"].sort());
+    const [d] = await db
+      .select()
+      .from(D)
+      .where(and(eq(D.title, "Écart lu"), eq(D.channel, "push")));
+    expect(d).toMatchObject({ status: "desactive", payload: null });
+  });
+});
+
 describe("envoi sur beaucoup d'appareils", () => {
   it("60 appareils : chacun reçoit une fois, même avec deux passes en même temps", async () => {
     for (let i = 0; i < 60; i++) await savePushSubscription(staff, web(`lot${i}`));

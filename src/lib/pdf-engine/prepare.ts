@@ -9,7 +9,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { openPdf } from "./open-pdf";
 import { PdfEngineError, runEngine } from "./exec";
 import { croppedPages, pageView } from "./geometry";
 import { inspectPdf, passwordArgs, putInput, type PdfInspection, type PdfPermissions } from "./inspect";
@@ -131,10 +131,9 @@ async function visibleCopy(dir: string, i: number, path: string, pages: number):
   const cropped = croppedPages(r.stdout.toString("utf8"));
   if (!cropped.length) return path;
   const bytes = await readFile(path);
-  if (!pdfLibCanLoad(bytes)) return path;
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    doc = await openPdf(bytes, { updateMetadata: false });
   } catch {
     return path;
   }

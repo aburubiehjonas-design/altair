@@ -47,3 +47,11 @@ export function guessKind(name: string, fallback: FileKind): FileKind {
 
 /** Recherche sans accents ni majuscules dans le titre et le nom du fichier. */
 export const searchKey = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/** Tous les mots cherchés, dans n'importe quel ordre : « menu noel » ne trouvait pas « Menu de Noël ». */
+export function matchesSearch(text: string, query: string): boolean {
+  const key = searchKey(text);
+  return searchKey(query)
+    .split(/\s+/)
+    .every((w) => key.includes(w));
+}

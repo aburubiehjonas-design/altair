@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import QRCode from "qrcode";
@@ -5,14 +6,14 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getSettings } from "@/lib/services/marketing/reputation";
 import { getReviewCard } from "@/lib/services/marketing/review-card";
+import { reviewQrChoice } from "@/lib/services/marketing/review-platforms";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { settingsAction } from "../actions";
-import { cardLogoAction } from "./actions";
+import { cardLogoAction, qrModeAction } from "./actions";
 import { CardEditor } from "./card-editor";
 
 export const metadata: Metadata = { title: "Lien et QR code d'avis" };
@@ -33,6 +34,7 @@ export default async function ReviewLinkPage({
   // QR « équilibré » (v0.396) : le même lien que la carte d'avis imprimée.
   const qrUrl = rc.reviewUrl;
   const balanced = !!qrUrl && qrUrl !== cfg.reviewUrl && qrUrl.includes("/avis/");
+  const choice = await reviewQrChoice(s.ctx, est.id);
   const qr = qrUrl ? await QRCode.toString(qrUrl, { type: "svg", margin: 1 }) : null;
   // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
@@ -83,7 +85,7 @@ export default async function ReviewLinkPage({
                   id="rs-sig"
                   name="signature"
                   defaultValue={cfg.signature ?? ""}
-                  placeholder={`L'équipe de ${est.name}`}
+                  placeholder={`L'équipe ${deLieu(est.name)}`}
                 />
               </div>
             </ActionForm>
@@ -102,11 +104,21 @@ export default async function ReviewLinkPage({
               <p className="break-all text-center text-xs text-muted">{qrUrl}</p>
               {balanced && (
                 <p className="text-center text-xs text-muted" data-qr-balanced>
-                  Envoie vers la plateforme qui a le moins d&apos;avis.{" "}
-                  <Link href={`/reputation/partout?e=${est.id}`} className="text-accent underline">
-                    Mes notes partout
-                  </Link>
+                  Envoie vers la plateforme qui a le moins d&apos;avis
+                  {choice ? ` : ${choice.platforms.join(", ")}` : ""}.
                 </p>
+              )}
+              {manage && choice && (
+                <div className="flex justify-center" data-qr-mode>
+                  <ActionForm
+                    action={qrModeAction}
+                    hidden={{ establishmentId: est.id, mode: balanced ? "google" : "equilibre" }}
+                    submit={balanced ? "Toujours envoyer vers Google" : "Envoyer là où il manque des avis"}
+                    buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2 lg:h-10"
+                  >
+                    {null}
+                  </ActionForm>
+                </div>
               )}
               <p className="text-center text-sm">Votre avis compte ! Scannez pour nous laisser un mot.</p>
             </div>
