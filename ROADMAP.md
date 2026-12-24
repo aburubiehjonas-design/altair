@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1299)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
+**24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
 
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 
