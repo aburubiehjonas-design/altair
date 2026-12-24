@@ -17,6 +17,7 @@ import {
   type Period,
   type RevenueForecast,
 } from "@/lib/finance";
+import { deMois } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
 import { pluriel } from "@/lib/format/pluriel";
 import type { HomeTileKey } from "@/lib/home/prefs";
@@ -333,8 +334,8 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       href: month.href,
       text:
         month.change.direction === "flat"
-          ? `Ventes de ${i.monthName} au même niveau que l'an dernier.`
-          : `Ventes de ${i.monthName} en ${month.change.direction === "up" ? "hausse" : "baisse"} sur l'an dernier (${month.change.text}).`,
+          ? `Ventes ${deMois(i.monthName)} au même niveau que l'an dernier.`
+          : `Ventes ${deMois(i.monthName)} en ${month.change.direction === "up" ? "hausse" : "baisse"} sur l'an dernier (${month.change.text}).`,
     });
   // Un résultat incomplet (salaires ou factures manquants) n'est jamais annoncé comme une bonne nouvelle.
   if (result?.figure.value != null && !result.note && !Money.of(result.figure.value).isNegative())

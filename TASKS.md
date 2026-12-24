@@ -3,6 +3,8 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360° HACCP, C01-058 (v0.942) : fausse alerte « relevés incomplets » corrigée, écarts ouverts à tort clos avec l'explication.
+- [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
+- [x] Audit 360°, chantier 09, site vitrine, tour 1 (v0.950) : module Administratif présenté, 17 écrans recapturés, typographie, démonstration au téléphone, sommaire des pages légales, œil sur le mot de passe à l'inscription.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
@@ -19,6 +21,7 @@
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360° Achats, lots 1 à 4 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Marketing, audit 360° tour 4 (v0.946) : demandes de groupe des clients lues et classées dans Groupes, chiffres de fidélité justes, comptes non reliés signalés.
 - [x] Marketing, audit 360° tour 3 (v0.931) : fiche client certaine à l'inscription fidélité, photos à valider nommées, groupes annulés lisibles.
 - [x] Audit 360° HACCP, lot 1 (v0.927) : service après minuit, contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
 - [ ] Audit 360° HACCP, lot 2 : réponse « Non » d'une liste de contrôle suivie comme un écart (migration).
@@ -1404,3 +1407,11 @@
 - [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
 - [ ] Photo de profil (migration, lot à part)
 - [x] « Appareils connectés » ouvert à tous les comptes
+
+## Finance, audit 360° chantier 19, lot B (v0.932, 23/12/2026)
+- [x] Avoirs fournisseurs déduits de la trésorerie prévue ; relevés importés avec salaires, loyer et achats
+- [x] Catégories Pennylane par mots entiers ; heures supplémentaires sur deux établissements de la même société
+- [ ] Vrai compte Pennylane et Cashpad : essais réels à faire
+
+## Finance, audit 360° chantier 19, lot C (v0.944, 24/12/2026)
+- [x] Achats manquants : même période de comparaison dans Budget et Mon argent ; Ventes et Serveurs à 320 px

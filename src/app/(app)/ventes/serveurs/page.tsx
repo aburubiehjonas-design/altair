@@ -184,7 +184,7 @@ export default async function ServersPage({
                                 name="employeeId"
                                 aria-label={`Salarié pour ${r.serverLabel}`}
                                 defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"}
-                                className="h-8 w-auto min-w-36 max-w-52 text-xs"
+                                className="h-8 w-auto max-w-full text-xs"
                               >
                                 <option value="auto">
                                   Automatique{r.source === "auto" && r.employeeName ? ` (${r.employeeName})` : ""}

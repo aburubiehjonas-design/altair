@@ -202,6 +202,24 @@ export default async function ReservationsGooglePage({
                       />
                       Confirmer tout de suite
                     </label>
+                    {hasPermission(s.ctx, "quotes.manage") && (
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          name="groups"
+                          value="1"
+                          defaultChecked={online.groups}
+                          className="h-5 w-5 shrink-0"
+                        />
+                        <span>
+                          Accepter les demandes de groupe (reçues dans{" "}
+                          <Link href="/groupes" className="text-accent underline">
+                            Groupes
+                          </Link>
+                          )
+                        </span>
+                      </label>
+                    )}
                     <div className="max-w-40">
                       <Label htmlFor="rg-max">Personnes max.</Label>
                       <Input

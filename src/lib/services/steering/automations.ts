@@ -40,6 +40,7 @@ import { IMMEDIATE_WINDOW_DAYS, reviewAlertsEnabled, sourceLabel as reviewSource
 import { prepareDrafts } from "@/lib/services/steering/automation-drafts";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { dueFollowUps } from "@/lib/services/marketing/commercial";
+import { leadHref } from "@/lib/commercial/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -380,7 +381,7 @@ async function situationsFor(
       severity: d.nextActionOn! < today ? "danger" : "warning",
       title: `Relance : ${d.title}`,
       detail: `${d.contactName}${d.nextAction ? ` · ${d.nextAction}` : ""}`,
-      href: `/commercial/${d.id}`,
+      href: leadHref(d.establishmentId, d.id),
     }));
   }
   return (await listAlerts(person, ests, today, dbx)).map((a) => ({

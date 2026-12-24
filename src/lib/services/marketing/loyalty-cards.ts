@@ -671,20 +671,23 @@ export async function cardKpis(
     le = schema.loyaltyEvents,
     r = schema.reservations;
   const month = `${today.slice(0, 7)}-01`;
+  // Table nommée en toutes lettres : dans une sélection sans jointure, Drizzle écrit la colonne seule, et la
+  // sous-requête comparait alors « customer_id » à lui-même (chaque carte comptait les passages de tous, C04-034).
+  const card = sql.raw('"loyalty_cards"');
   const [k] = await dbx
     .select({
       cards: sql<number>`count(*)::int`,
       newThisMonth: sql<number>`count(*) filter (where ${lc.createdAt} >= (${month}::date::timestamp at time zone 'Europe/Paris'))::int`,
       inWallet: sql<number>`count(*) filter (where ${lc.appleWalletAt} is not null or ${lc.googleWalletAt} is not null)::int`,
       active90: sql<number>`count(*) filter (where exists (
-        select 1 from ${le} where ${le.customerId} = ${lc.customerId} and ${le.establishmentId} = ${lc.establishmentId}
+        select 1 from ${le} where ${le.customerId} = ${card}.customer_id and ${le.establishmentId} = ${card}.establishment_id
           and ${le.kind} = 'ajustement' and ${le.createdAt} >= ((${today}::date - 89)::timestamp at time zone 'Europe/Paris'))
-        or exists (select 1 from ${r} where ${r.customerId} = ${lc.customerId} and ${r.establishmentId} = ${lc.establishmentId}
+        or exists (select 1 from ${r} where ${r.customerId} = ${card}.customer_id and ${r.establishmentId} = ${card}.establishment_id
           and ${r.status} in ('arrivee','terminee') and ${r.day} >= ${today}::date - 89 and ${r.day} <= ${today}::date))::int`,
       returning: sql<number>`count(*) filter (where (
-        select count(*) from ${le} where ${le.customerId} = ${lc.customerId} and ${le.establishmentId} = ${lc.establishmentId}
+        select count(*) from ${le} where ${le.customerId} = ${card}.customer_id and ${le.establishmentId} = ${card}.establishment_id
           and ${le.kind} = 'ajustement' and ${le.visits} > 0) + (
-        select count(*) from ${r} where ${r.customerId} = ${lc.customerId} and ${r.establishmentId} = ${lc.establishmentId}
+        select count(*) from ${r} where ${r.customerId} = ${card}.customer_id and ${r.establishmentId} = ${card}.establishment_id
           and ${r.status} in ('arrivee','terminee') and ${r.day} >= ${program.startsOn}::date and ${r.day} <= ${today}::date) >= 2)::int`,
     })
     .from(lc)

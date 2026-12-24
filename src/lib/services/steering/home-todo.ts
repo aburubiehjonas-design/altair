@@ -32,6 +32,7 @@ import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { payables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
@@ -264,6 +265,13 @@ export async function homeTodo(
       }),
     );
   }
+
+  // Sécurité (audit 360°, chantier 06) : module Administratif, commun à tous les comptes.
+  if (can("compliance.view") && (can("documents.manage") || can("compliance.manage")))
+    for (const e of ests)
+      jobs.push(
+        safe("administratif", "securite", () => safetyTodos(ctx, e, { rh: packs.includes("rh"), multi, today })),
+      );
 
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(

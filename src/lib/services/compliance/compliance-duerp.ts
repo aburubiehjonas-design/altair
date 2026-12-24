@@ -5,11 +5,11 @@
  * - assertPermission (compliance.view pour lire, compliance.manage pour écrire), filtrage organization_id, requireEstablishment,
  *   writeAudit pour toute écriture.
  * - Modèle « à valider par un professionnel » : ALTAIR propose des unités et des dangers génériques, jamais de cotation ni de
- *   mesure présumée, jamais de périodicité légale.
+ *   mesure présumée ; le rythme de mise à jour affiché est celui de service-public (DUERP_UPDATE_RULE).
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -20,13 +20,17 @@ import {
   GRAVITY,
   PRIORITY_LABEL,
   PROBABILITY,
+  actionLate,
   actionStatusLabel,
+  duerpState,
   hazardLabel,
   isHazard,
   riskPriority,
 } from "@/lib/compliance/duerp";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -75,10 +79,7 @@ export const riskSchema = z
       .union([z.string(), z.null()])
       .optional()
       .transform((v) => (v ?? "").trim() || null)
-      .refine(
-        (v) => v === null || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))),
-        "Échéance invalide",
-      ),
+      .refine((v) => v === null || isCalendarDay(v), "Échéance invalide"),
     actionStatus: z
       .union([z.enum(ACTION_STATUSES.map((s) => s.code) as [string, ...string[]]), z.literal(""), z.null()])
       .optional()
@@ -94,7 +95,7 @@ export type RiskInput = z.input<typeof riskSchema>;
 
 /* ───────────── Lecture ───────────── */
 
-export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, today = todayParis()) {
   assertPermission(ctx, "compliance.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const units = await dbx
@@ -118,7 +119,13 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
     .from(V)
     .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id)))
     .orderBy(desc(V.versionNo));
-  const withPriority = (r: (typeof risks)[number]) => ({ ...r, ...riskPriority(r.gravity, r.probability) });
+  const last = versions[0] ?? null;
+  const changed = last ? await changedSince(ctx.organizationId, est.id, last.publishedAt, dbx) : false;
+  const withPriority = (r: (typeof risks)[number]) => ({
+    ...r,
+    ...riskPriority(r.gravity, r.probability),
+    late: actionLate(r, today),
+  });
   const all = risks.map(withPriority);
   return {
     establishment: { id: est.id, name: est.name },
@@ -127,14 +134,55 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
       risks: all.filter((r) => r.unitId === u.id).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)),
     })),
     versions,
+    state: duerpState(last ? todayParis(last.publishedAt) : null, changed, today),
     counts: {
       risks: all.length,
       toEvaluate: all.filter((r) => r.priority === "a_evaluer").length,
       high: all.filter((r) => r.priority === "elevee").length,
       openActions: all.filter((r) => r.actionStatus && r.actionStatus !== "faite").length,
+      lateActions: all.filter((r) => r.late).length,
       fromTemplate: all.filter((r) => r.fromTemplate).length,
     },
   };
+}
+
+/** Une unité ou un risque ajouté, modifié ou retiré après la dernière version publiée ? */
+async function changedSince(organizationId: string, establishmentId: string, at: Date, dbx: DB): Promise<boolean> {
+  const after = (t: typeof U | typeof R) =>
+    dbx
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.organizationId, organizationId), eq(t.establishmentId, establishmentId), gt(t.updatedAt, at)))
+      .limit(1);
+  const [units, risks] = await Promise.all([after(U), after(R)]);
+  return units.length + risks.length > 0;
+}
+
+/** Ce qu'il faut rappeler sur le DUERP (accueil, cloche) : actions dépassées et version de plus d'un an. L'appelant a vérifié les droits. */
+export async function duerpReminders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const [[last], open] = await Promise.all([
+    dbx
+      .select({ at: V.publishedAt })
+      .from(V)
+      .where(and(eq(V.organizationId, organizationId), eq(V.establishmentId, establishmentId)))
+      .orderBy(desc(V.versionNo))
+      .limit(1),
+    dbx
+      .select({ action: R.plannedAction, due: R.actionDue })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, organizationId),
+          eq(R.establishmentId, establishmentId),
+          isNull(R.archivedAt),
+          ne(R.actionStatus, "faite"),
+          lt(R.actionDue, today),
+        ),
+      )
+      .orderBy(asc(R.actionDue)),
+  ]);
+  const publishedOn = last ? todayParis(last.at) : null;
+  return { publishedOn, old: duerpState(publishedOn, false, today) === "a_relire", late: open };
 }
 
 /* ───────────── Écriture ───────────── */

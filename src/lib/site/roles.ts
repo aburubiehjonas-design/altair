@@ -3,6 +3,7 @@
  * composant client, il emporte ces seuls textes au lieu des 40 Ko du catalogue, et ils ne sont plus recopiés dans le HTML.
  */
 import type { ModuleSlug } from "./catalog";
+import { frDeep } from "./typo";
 
 export type RoleGroup = "Direction" | "Salle et cuisine" | "Gestion" | "Groupe";
 export interface SiteRole {
@@ -14,7 +15,7 @@ export interface SiteRole {
   day: { module: ModuleSlug; text: string }[];
 }
 
-export const ROLES: SiteRole[] = [
+export const ROLES: SiteRole[] = frDeep<SiteRole[]>([
   {
     id: "patron",
     label: "Patron de restaurant",
@@ -39,6 +40,7 @@ export const ROLES: SiteRole[] = [
       { module: "haccp", text: "Les tâches d'hygiène en retard apparaissent en rouge." },
       { module: "rh-planning", text: "Les absences, les congés et les contrats à surveiller sont listés pour vous." },
       { module: "achats", text: "Les livraisons attendues et les demandes d'avoir sont au même endroit." },
+      { module: "administratif", text: "Un contrôleur arrive ? Son dossier est prêt, à montrer par QR code." },
     ],
   },
   {
@@ -104,7 +106,7 @@ export const ROLES: SiteRole[] = [
     day: [
       { module: "rh-planning", text: "L'application Mon planning montre vos shifts, et seulement les vôtres." },
       { module: "rh-planning", text: "Vous signez votre planning depuis votre téléphone." },
-      { module: "rh-planning", text: "Vous pointez sur la tablette : une photo, une signature." },
+      { module: "rh-planning", text: "Vous pointez sur la tablette : une signature suffit." },
     ],
   },
   {
@@ -198,4 +200,4 @@ export const ROLES: SiteRole[] = [
       { module: "rh-planning", text: "Planning et pointeuse pour votre équipe." },
     ],
   },
-];
+]);

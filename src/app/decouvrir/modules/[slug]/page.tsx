@@ -18,7 +18,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = moduleBySlug((await params).slug);
-  if (!m) return {};
+  if (!m) return { title: "Page introuvable", robots: { index: false, follow: false } };
   return sitePageMeta({
     title: m.seoTitle,
     description: m.seoDescription,
@@ -102,7 +102,7 @@ export default async function ModulePage({ params }: Props) {
         <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           <div>
             <p className="st-eyebrow" data-reveal>
-              Avant ALTAIR
+              Ce qui change
             </p>
             <h2 className="st-h2 mt-4 !text-[clamp(1.9rem,4vw,3.2rem)]" data-reveal style={delay(80)}>
               {m.title}
@@ -139,10 +139,12 @@ export default async function ModulePage({ params }: Props) {
         <div className="st-wrap">
           <SectionHead
             eyebrow="Fonctionnalités"
-            title={`Tout ce que fait ${m.name}.`}
+            title={`Tout ce que fait le module ${m.name}.`}
             lead="Chaque fonction ci-dessous est en service aujourd'hui."
           />
-          <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul
+            className={`mt-14 grid gap-4 sm:grid-cols-2 ${m.features.length % 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+          >
             {m.features.map((f, i) => (
               <li key={f.title} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 3) * 90)}>
                 <span className="num font-display text-sm font-bold" style={{ color: m.color }}>
@@ -207,7 +209,9 @@ export default async function ModulePage({ params }: Props) {
         <div aria-hidden className="st-stars" />
         <div className="st-wrap">
           <SectionHead eyebrow="Au quotidien" title="Concrètement, dans votre restaurant." />
-          <ol className="mt-14 grid gap-4 md:grid-cols-3">
+          <ol
+            className={`mt-14 grid gap-4 ${m.useCases.length === 2 ? "mx-auto max-w-4xl md:grid-cols-2" : "md:grid-cols-3"}`}
+          >
             {m.useCases.map((u, i) => (
               <li key={u.who} className="st-glass st-spot rounded-sheet p-7" data-reveal style={delay(i * 120)}>
                 <p className="font-display text-5xl font-extrabold text-white/20" aria-hidden>
@@ -245,7 +249,7 @@ export default async function ModulePage({ params }: Props) {
       <section className="border-t border-border bg-bg py-20">
         <div className="st-wrap">
           <p className="text-center font-display text-2xl font-bold tracking-[-0.02em]">Continuer la visite</p>
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((o) => (
               <li key={o.slug}>
                 <Link

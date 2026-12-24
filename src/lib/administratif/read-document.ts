@@ -22,6 +22,8 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["voirie", [/droits? de voirie/, /redevance.{0,40}domaine public/]],
   ["terr", [/autorisation.{0,40}terrasse/, /occupation (temporaire )?du domaine public/, /\bterrasse\b/]],
   ["enseigne", [/\benseigne\b/]],
+  ["avis", [/commission.{0,30}securite/, /proces.?verbal de visite/]],
+  ["alarme", [/alarme incendie/, /\bdesenfumage\b/, /eclairage de securite/, /\bbaes\b/]],
   ["secu", [/registre de securite/]],
   ["ext", [/extincteurs?/]],
   ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/]],
