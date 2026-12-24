@@ -40,6 +40,9 @@ describe("incidents du site", () => {
     const l = await listIncidents(A.userId, 1, at(3));
     expect(l).toMatchObject({ total: 1, open: 0, last30: 1 });
     expect(l.items[0]).toMatchObject({ status: "attention", startedAt: at(0), endedAt: at(2) });
+    // Commencé avant la période mais fini dedans : il compte dans les 30 jours (C14-099).
+    expect((await listIncidents(A.userId, 1, at(30 * 24 + 1))).last30).toBe(1);
+    expect((await listIncidents(A.userId, 1, at(30 * 24 + 3))).last30).toBe(0);
     const b = await bells();
     expect(b.map((n) => n.userId)).toEqual([A.userId]);
     expect(b[0]!.organizationId).toBe(A.org.id);

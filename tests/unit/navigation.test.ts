@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROLES, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { visibleModules } from "@/lib/modules/registry";
+import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { otherToolsHref } from "@/lib/team/my-space";
 import {
   MODULE_ENTRY,
@@ -177,6 +178,11 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   it("rôle « RH et planning » : arrive sur Équipe, avec ou sans fiche salarié (audit UX A1)", () => {
     for (const hasEmployee of [true, false]) expect(landingFor(ctxOf("rh"), { hasEmployee })).toBe("/equipe");
     expect(otherToolsHref(ctxOf("rh"))).toBe("/equipe");
+    // Appli PLANNING des stores : le lien n'apparaît que s'il ouvre une page de l'appli.
+    const planning = STORE_APPS.find((a) => a.code === "planning")!;
+    expect(otherToolsHref(ctxOf("rh"), planning)).toBe("/equipe");
+    expect(otherToolsHref(ctxOf("staff"))).not.toBeNull();
+    expect(otherToolsHref(ctxOf("staff"), planning)).toBeNull();
     expect(landingFor(ctxOf("staff"), { hasEmployee: false })).toBe("/moi");
   });
 

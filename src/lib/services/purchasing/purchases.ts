@@ -1118,6 +1118,39 @@ export async function purchaseLinesOf(
     );
 }
 
+/** Achats HT de chaque date de facture (factures − avoirs, hors annulées). */
+export async function purchasesByDay(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const P = schema.purchaseInvoices,
+    L = schema.purchaseInvoiceLines;
+  return dbx
+    .select({
+      jour: P.invoiceDate,
+      ht: sql<string>`sum(CASE WHEN ${P.kind} = 'credit_note' THEN -${L.lineHt} ELSE ${L.lineHt} END)::text`,
+      factures: sql<number>`count(DISTINCT ${P.id})::int`,
+    })
+    .from(L)
+    .innerJoin(P, eq(P.id, L.invoiceId))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(P.establishmentId, establishmentIds),
+        gte(P.invoiceDate, period.from),
+        lte(P.invoiceDate, period.to),
+        isNull(P.cancelledAt),
+      ),
+    )
+    .groupBy(P.invoiceDate)
+    .orderBy(asc(P.invoiceDate));
+}
+
 /** Achats HT de la période par catégorie et par fournisseur (factures − avoirs, hors annulées). */
 export async function purchasesSummary(
   ctx: AccessContext,

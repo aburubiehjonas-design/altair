@@ -10,6 +10,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { requirePage } from "@/lib/auth/session";
@@ -220,6 +221,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const kpi = "rounded-2xl border border-border bg-surface p-4";
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow={`Marketing · ${LABEL[network]}`}
         title={LABEL[network]}

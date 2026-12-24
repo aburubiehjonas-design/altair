@@ -551,7 +551,10 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,4}heures? de travail|(?:cout|taux) horaire(?: moyen)?(?: (?:de |d |du |des )(?:l |mon |ma |mes |nos |la )?\\w+)?",
       ],
-      [14, "depenses? (?:\\w+ )?en (?:salaires?|personnel)"],
+      [
+        15,
+        "depenses? (?:\\w+ )?(?:en|pour) (?:le |les |l |mon |mes |nos |notre )?(?:salaires?|personnel|equipe|salaries?|employes?)",
+      ],
       [13, "trop en salaires?"],
       [13, "(?:depenses?|trop) en (?:salaires?|personnel)"],
       [13, "(?:coute|cout) (?:d )?une heure de travail"],
@@ -655,6 +658,11 @@ export const INTENTIONS: readonly Intention[] = [
         "(?:gros|grosse|grosses|principaux|principales) (?:postes?|charges?|depenses?)(?: de (?:depenses?|charges?|cout))?(?! (?:chez|fournisseur))",
       ],
       [15, "(?:charges?|depenses?|postes?|frais) (?:\\w+ ){0,2}(?:a|ont) (?:le )?plus (?:augmente|monte|grimpe)"],
+      // « Combien j'ai dépensé en novembre ? », sans dire en quoi : toutes les charges, pas les seules factures d'achat.
+      [
+        15,
+        "combien (?:est ce que )?(?:j ai |on a |nous avons |ai je |a t on |avons nous |je |on )(?:au total |en tout )?depens(?:e|es|ons)(?!.* (?:(?:chez|pour|de|d|des|aux) |du (?!\\d|1er|mois)|au (?!total|\\d)|en (?!tout|20|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))(?: \\w+)*$",
+      ],
       [15, "(?:est ce que )?(?:je |on )(?:depense|depenses|depensons) trop(?= |$)(?! (?:en|chez|de|pour))"],
       [
         15,
@@ -825,6 +833,7 @@ export const INTENTIONS: readonly Intention[] = [
         "perdu (?:\\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:marchandises?|nourriture|produits?) (?:\\w+ ){0,3}perdue?s?",
       ],
       [15, "(?:point|etat|bilan|inventaire) (?:\\w+ ){0,1}(?:sur |de |des |du )?(?:les |mes |nos |le |mon )?stocks?"],
+      [15, "(?:combien|quantite|kilos?) (?:de |d )(?:\\w+ ){1,3}jete\\w*"],
       [15, "(?:dois|doit|faut|faudrait)(?: je| t on| il| on)? (?:\\w+ )?jeter"],
       [15, "(?:perime|perimes|perimer|periment|perimera|perimeront)(?: bientot| demain| aujourd hui| cette semaine)?"],
       [15, "(?:quoi|que|qu est ce que|qu est ce qu|ce que|ce qu) (?:\\w+ ){0,5}(?:re)?commander"],
@@ -895,6 +904,7 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "^(?:les |mes )?factures (?:(?:du |de |d |en |au )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|semaine|hier|trimestre)|chez )",
       ],
+      [15, "factures? (?:\\w+ ){0,3}entre \\d+(?:,\\d+)? ?(?:€|euros?|k)? et \\d+"],
       [15, "(?:montant|prix|valeur) moyenn?e? (?:d une |des |de mes |par )factures?|factures? moyennes?"],
       [
         15,
@@ -1073,6 +1083,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: "jour",
     motifs: [
       [15, "^(?:les |mes |combien (?:de |d )|nombre (?:de |d ))?(?:embauches|departs|arrivees)(?= |$)"],
+      [
+        15,
+        "(?:(?:combien|nombre|liste) (?:de |d |des )|les |mes |^)(?:salaries?|employes?|personnes?|contrats?) (?:\\w+ )?(?:a |de )?(?:plus|moins) de \\d+(?:,\\d+)? ?(?:h|heures?)(?: par semaine)?$",
+      ],
       [15, "combien (?:j ai|on a|ai je) de temps (?:partiels?|pleins?)"],
       [
         15,
@@ -1238,6 +1252,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     motifs: [
       [15, "(?:est|ete|sont) (?:\\w+ )?repare\\w*"],
+      [
+        15,
+        "(?:plombier|electricien|frigoriste|technicien|reparateur|depanneur|chauffagiste)(?= |$)(?=.* (?:vient|passe|arrive|venir|passer|quand))",
+      ],
       [
         15,
         "(?:appareils?|machines?|materiels?|equipements?) (?:\\w+ ){0,4}(?:revisee?s?|entretenue?s?|reviser|entretenir)",
@@ -1747,6 +1765,9 @@ export function reconnaitre(texte: string): IntentionId[] {
     !/(?<= |^)(?:prix|tarifs?|chers?|fournisseurs?|hausses?)(?= |$)/.test(texte)
   )
     inutiles.add("hausses");
+  // « Combien de TVA je dois payer ce trimestre » : la TVA, pas les factures des fournisseurs.
+  if (gardes.some((g) => g.id === "tva") && !/(?<= |^)(?:factures?|fournisseurs?|impayes?|dettes?)(?= |$)/.test(texte))
+    inutiles.add("a_payer");
   // « Mon loyer représente combien du CA » : la part est dans la réponse sur les charges.
   if (
     gardes.some((g) => g.id === "charges") &&

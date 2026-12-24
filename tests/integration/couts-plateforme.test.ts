@@ -73,7 +73,9 @@ describe("coûts d'ALTAIR", () => {
       endedOn: null,
     });
     await expect(stopPlatformCost(A.userId, id, "")).rejects.toThrow(/dernier jour payé/);
-    await stopPlatformCost(A.userId, id, "2026-11-30");
+    expect(await stopPlatformCost(A.userId, id, "2026-11-30")).toEqual({ changed: true });
+    // Même date envoyée deux fois : rien de plus au journal (C14-100).
+    expect(await stopPlatformCost(A.userId, id, "2026-11-30")).toEqual({ changed: false });
     await expect(stopPlatformCost(A.userId, id, "2026-01-01")).rejects.toThrow(/avant le début/);
     await deletePlatformCost(A.userId, id);
     await expect(deletePlatformCost(A.userId, id)).rejects.toBeInstanceOf(PlatformActionError);
