@@ -8,7 +8,7 @@
  * - Refusée pour la société de test interne (is_test) et pour un compte dont un administrateur ALTAIR est membre.
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
-import { and, eq, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -17,16 +17,22 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { eraseOrganization } from "@/lib/services/platform/platform-admin";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { DomainError } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 
 /** Délai entre la demande et l'effacement (annulable). */
 export const CLOSURE_DAYS = 30;
 
+/** Rappel avant l'effacement : l'archive demandée à la fermeture a alors plus de trois semaines. */
+export const REMINDER_DAYS = 7;
+
 export class AccountClosureError extends DomainError {}
 
 /** Date d'effacement prévue pour une demande faite à `requestedAt`. */
 export const closureDate = (requestedAt: Date) => new Date(requestedAt.getTime() + CLOSURE_DAYS * 86_400_000);
+const closureDay = (requestedAt: Date) =>
+  closureDate(requestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 async function guard(ctx: AccessContext, dbx: DB) {
   // Seul le vrai propriétaire ferme son compte (jamais le super-administrateur, même dans une organisation de test).
@@ -79,6 +85,12 @@ export async function requestAccountClosure(
       entityId: org.id,
       after: { eraseOn: closureDate(now).toISOString() },
     });
+    await noticeOwners(tx, org.id, {
+      kind: "fermeture_demandee",
+      title: `Fermeture du compte prévue le ${closureDay(now)}`,
+      body: `Toutes les données de « ${org.name} » seront effacées ce jour-là. Si ce n'est pas voulu, annulez dans Mon compte › Fermer mon compte et changez votre mot de passe.`,
+      href: "/administration/fermer",
+    });
   });
   return { eraseOn: closureDate(now) };
 }
@@ -109,6 +121,12 @@ export async function cancelAccountClosure(ctx: AccessContext, dbx: DB = default
       entityType: "organization",
       entityId: org.id,
       before: { requestedAt: requestedAt.toISOString() },
+    });
+    await noticeOwners(tx, org.id, {
+      kind: "fermeture_annulee",
+      title: "Fermeture du compte annulée",
+      body: `« ${org.name} » reste ouvert, rien n'est effacé.`,
+      href: "/administration/fermer",
     });
   });
   return { cancelled: true };
@@ -163,10 +181,64 @@ export async function runAccountClosures(
 }
 
 /**
+ * Planificateur : rappelle l'effacement une semaine avant, une seule fois par demande (le journal garde l'envoi). Rien pour un
+ * compte suspendu : l'équipe ALTAIR a programmé son effacement, et plus personne ne s'y connecte.
+ */
+export async function remindAccountClosures(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  return withoutTenant(async () => {
+    const O = schema.organizations,
+      L = schema.auditLog;
+    const day = 86_400_000;
+    const due = and(
+      lte(O.closureRequestedAt, new Date(now.getTime() - (CLOSURE_DAYS - REMINDER_DAYS) * day)),
+      // Le jour même, l'effacement passe : plus rien à annuler.
+      gte(O.closureRequestedAt, new Date(now.getTime() - CLOSURE_DAYS * day)),
+      isNull(O.deletedAt),
+      isNull(O.suspendedAt),
+      eq(O.isTest, false),
+      sql`not exists (select 1 from ${L} where ${L.organizationId} = ${O.id} and ${L.action} = 'organization.closure_reminder' and ${L.after}->>'requestedAt' = to_char(${O.closureRequestedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))`,
+    );
+    let sent = 0;
+    for (const { id } of await dbx.select({ id: O.id }).from(O).where(due))
+      try {
+        await dbx.transaction(async (tx) => {
+          const [org] = await tx
+            .select()
+            .from(O)
+            .where(and(eq(O.id, id), due))
+            .for("no key update");
+          if (!org?.closureRequestedAt) return;
+          await writeAudit(tx, {
+            organizationId: org.id,
+            userId: null,
+            action: "organization.closure_reminder",
+            entityType: "organization",
+            entityId: org.id,
+            after: { requestedAt: org.closureRequestedAt.toISOString() },
+          });
+          await noticeOwners(tx, org.id, {
+            kind: "fermeture_rappel",
+            title: `Votre compte sera effacé le ${closureDay(org.closureRequestedAt)}`,
+            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer mon compte.`,
+            href: "/administration/fermer",
+          });
+          sent++;
+        });
+      } catch (e) {
+        // Un rappel manqué est retenté à la passe suivante, sans retarder les effacements promis.
+        console.error("[fermeture de compte] rappel", id, e);
+      }
+    return sent;
+  });
+}
+
+/**
  * Étape du planificateur. Un effacement promis qui échoue fait échouer l'étape : l'équipe ALTAIR est prévenue dans la cloche.
  * Avant, il était retenté à chaque passe sans que personne ne le sache (C14-059).
  */
 export async function closeDueAccounts(info: (line: string) => void, now = new Date(), dbx: DB = defaultDb) {
+  const reminded = await remindAccountClosures(now, dbx);
+  if (reminded) info(`rappels de fermeture : ${reminded}`);
   const r = await runAccountClosures(now, dbx);
   if (r.closed) info(`comptes fermés : ${r.closed}`);
   if (r.failed) throw new Error(`${pluriel(r.failed, "compte")} à effacer, effacement impossible`);

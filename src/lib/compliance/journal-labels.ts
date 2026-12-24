@@ -448,6 +448,7 @@ const EXACT: Record<string, string> = {
   "organization.export": "Toutes les données téléchargées",
   "organization.closure_request": "Fermeture du compte demandée",
   "organization.closure_cancel": "Fermeture du compte annulée",
+  "organization.closure_reminder": "Rappel de fermeture envoyé",
   "organization.closed": "Compte fermé",
   "organization.module_packs": "Modules du compte modifiés",
   "organization.onboarding_dismiss": "Guide de démarrage masqué",
