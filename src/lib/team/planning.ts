@@ -946,3 +946,42 @@ export function parseTypedHours(raw: string): { startTime: string; endTime: stri
   if (!startTime || !endTime || startTime === endTime) return null;
   return { startTime, endTime };
 }
+
+/** Ce que la fenêtre d'un shift affichait : joint à l'enregistrement, pour ne pas effacer le geste d'un collègue (C12-061). */
+export type ShiftVu = Partial<{
+  employeeId: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number;
+  tag: string | null;
+  note: string | null;
+  color: string | null;
+  meals: number;
+}>;
+const CHAMPS_VUS = [
+  "employeeId",
+  "date",
+  "startTime",
+  "endTime",
+  "breakMinutes",
+  "tag",
+  "note",
+  "color",
+  "meals",
+] as const;
+export const shiftVu = (s: ShiftVu): string =>
+  JSON.stringify(Object.fromEntries(CHAMPS_VUS.filter((k) => s[k] !== undefined).map((k) => [k, s[k] || ""])));
+/** Le shift enregistré est-il encore celui que la personne avait sous les yeux ? Illisible ou absent : pas de contrôle. */
+export function shiftEncoreVu(vu: string | null | undefined, actuel: Required<ShiftVu>): boolean {
+  if (!vu) return true;
+  let lu: unknown;
+  try {
+    lu = JSON.parse(vu);
+  } catch {
+    return true;
+  }
+  if (!lu || typeof lu !== "object") return true;
+  const champs = lu as Record<string, unknown>;
+  return CHAMPS_VUS.every((k) => champs[k] === undefined || champs[k] === (actuel[k] || ""));
+}

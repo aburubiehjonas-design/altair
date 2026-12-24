@@ -49,6 +49,9 @@ import {
   type ComplianceAlert,
   publishedForTeam,
   shortNoticeDays,
+  shiftEncoreVu,
+  shiftVu,
+  type ShiftVu,
 } from "@/lib/team/planning";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
@@ -323,7 +326,29 @@ export function validationReason(raw: string | null | undefined) {
   return r;
 }
 
-export async function updateShift(ctx: AccessContext, id: string, input: ShiftInput, dbx: DB = defaultDb) {
+/**
+ * Shift changé pendant que la fenêtre était ouverte : rien n'est écrit. `vu` = le shift tel qu'il est maintenant ; la fenêtre
+ * le renvoie au deuxième enregistrement, qui passe alors en connaissance de cause (C12-061).
+ */
+export class ShiftChangedError extends PlanningError {
+  readonly vu: string;
+  constructor(s: Required<ShiftVu> & { date: string; startTime: string; endTime: string }) {
+    super(
+      `Ce shift vient d'être modifié (maintenant le ${s.date.slice(8, 10)}/${s.date.slice(5, 7)}, de ${s.startTime} à ${s.endTime}). Rien n'est enregistré : vérifiez, puis recommencez pour garder votre version.`,
+      { code: "conflit" },
+    );
+    this.vu = shiftVu(s);
+  }
+}
+
+/** `vu` (`shiftVu`) : ce que la fenêtre affichait. Un déplacement à la souris ne l'envoie pas, il ne change qu'une chose. */
+export async function updateShift(
+  ctx: AccessContext,
+  id: string,
+  input: ShiftInput,
+  dbx: DB = defaultDb,
+  vu?: string | null,
+) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
   // Couleur et note non transmises (fenêtre rapide du planning) : on garde celles du shift (repas ajouté ≠ couleur perdue).
@@ -336,6 +361,14 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
     },
     dbx,
   );
+  if (!shiftEncoreVu(vu, before)) {
+    // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+    const memes = (Object.keys(data) as (keyof typeof data)[]).every(
+      (k) => (data[k] || null) === ((before as Record<string, unknown>)[k] || null),
+    );
+    if (memes) return before;
+    throw new ShiftChangedError(before);
+  }
   const validated = !!before.validatedAt;
   // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle). Mêmes jour,
   // salarié et horaires (note, couleur, repas ou tag changés seuls) : les heures réelles déjà validées restent (C02-084).
@@ -368,8 +401,16 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
     const [row] = await tx
       .update(schema.shifts)
       .set({ ...data, ...actual, ...unvalidate, updatedAt: new Date() })
-      .where(eq(schema.shifts.id, id))
+      // Validé ou changé depuis la lecture : les heures réelles calculées plus haut ne seraient plus les bonnes.
+      .where(
+        and(
+          eq(schema.shifts.id, id),
+          // Jamais modifié depuis sa création : la date est vide.
+          sql`date_trunc('milliseconds', ${schema.shifts.updatedAt}) is not distinct from ${before.updatedAt}::timestamptz`,
+        ),
+      )
       .returning();
+    if (!row) throw new ShiftChangedError(await loadShift(ctx, id, tx as unknown as DB));
     await markChanged(tx, ctx, before.establishmentId, before.date);
     await markChanged(tx, ctx, data.establishmentId, data.date);
     await writeAudit(tx, {
@@ -1669,12 +1710,19 @@ export const validationSchema = z.object({
 export type ValidationInput = z.input<typeof validationSchema>;
 
 /** Valide un shift passé avec ses heures réelles (par défaut celles prévues). Ne modifie pas le planning publié. */
-export async function validateShift(ctx: AccessContext, id: string, input: ValidationInput, dbx: DB = defaultDb) {
+export async function validateShift(
+  ctx: AccessContext,
+  id: string,
+  input: ValidationInput,
+  dbx: DB = defaultDb,
+  vu?: string | null,
+) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
   if (!before.employeeId)
     throw new PlanningError("Un shift à pourvoir ne se valide pas : affectez d'abord un salarié.");
   if (before.date > todayParis()) throw new PlanningError("Un shift ne se valide qu'une fois le jour arrivé.");
+  if (!shiftEncoreVu(vu, before)) throw new ShiftChangedError(before);
   const v = validationSchema.parse(input);
   const reason = before.validatedAt ? validationReason(v.reason) : null;
   const actual = { startTime: v.actualStart ?? before.startTime, endTime: v.actualEnd ?? before.endTime };

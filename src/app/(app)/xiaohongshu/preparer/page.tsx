@@ -1,3 +1,4 @@
+import { versionXhs } from "@/lib/marketing/version-vue";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -50,6 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           editing
             ? {
                 id: editing.id,
+                vue: versionXhs(editing),
                 kind: editing.kind,
                 label: editing.label,
                 title: editing.title,

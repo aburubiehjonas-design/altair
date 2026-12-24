@@ -148,7 +148,7 @@ export default async function SheetPage({
                 hidden={{ id, establishmentId: sheet.establishmentId }}
                 submit="Retirer cette fiche"
                 pending="…"
-                confirm={`Retirer la fiche « ${sheet.title} » ? Les exemplaires signés restent dans le dossier des salariés.`}
+                confirm={`Retirer la fiche « ${sheet.title} » ? Les exemplaires signés restent dans le dossier des salariés, les demandes de signature en attente sont annulées.`}
                 buttonClass="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-muted hover:text-danger"
               />
             </div>

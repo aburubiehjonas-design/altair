@@ -31,7 +31,14 @@ import { Check, Copy, MoveRight, Plus, Redo2, Trash2, Undo2, UtensilsCrossed, X 
 import { cn } from "@/components/ui/cn";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { pageZoom } from "@/lib/web/page-zoom";
-import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS, parseTypedHours } from "@/lib/team/planning";
+import {
+  ABSENCE_KINDS,
+  ABSENCE_PARTS,
+  FREQUENT_ABSENCE_KINDS,
+  SHIFT_TAGS,
+  parseTypedHours,
+  shiftVu,
+} from "@/lib/team/planning";
 import type { ShiftState } from "@/lib/services/team/planning";
 import { createGridStore, type GridLive, type GridStore as Store } from "@/lib/team/grid-store";
 import { type PackedShiftState, unpackShiftStates } from "@/lib/team/shift-state-pack";
@@ -1585,8 +1592,21 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
     tag: shift.tag ?? "",
   });
   const [meals, setMeals] = useState(shift.meals ?? 0);
+  // Figé à l'ouverture, comme la saisie : la grille peut se mettre à jour derrière la fenêtre sans que la personne le voie.
+  const [vu, setVu] = useState(() =>
+    shiftVu({
+      employeeId: shift.employeeId,
+      date: shift.date,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      breakMinutes: shift.breakMinutes,
+      tag: shift.tag,
+      meals: shift.meals ?? 0,
+    }),
+  );
   const done = (r: DndResult) => {
     if (r.ok) onClose();
+    else if (r.vu) setVu(r.vu);
   };
   // v0.422 : valider sans passer par « Plus d'options » (shift affecté, jour arrivé, pas encore validé).
   const canValidate = !shift.validated && !!shift.employeeId && shift.date <= todayParis();
@@ -1610,6 +1630,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
               date: shift.date,
               ...v,
               meals: String(meals),
+              vu,
             }),
             done,
           );
@@ -1673,6 +1694,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
                     date: shift.date,
                     ...v,
                     meals: String(meals),
+                    vu,
                     changed,
                   }),
                   done,

@@ -9,6 +9,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { relatedTo } from "@/lib/admin/corrections";
 import { latestByTopic, proposedNextDue, topicOf } from "@/lib/admin/registers";
 import {
   ACCIDENT_NOTE,
@@ -222,6 +223,58 @@ export async function registerOverdue(
   });
 }
 
+/**
+ * Moyens de secours installés depuis plus longtemps que la périodicité de leur contrôle, sans aucun contrôle au registre : la
+ * page disait « Jamais noté » mais rien ne le rappelait (C06-113). Sans date d'installation, rien n'est supposé.
+ */
+export async function devicesNeverChecked(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const devices = await dbx
+    .select({ kind: D.kind, installedOn: D.installedOn })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, organizationId),
+        eq(D.establishmentId, establishmentId),
+        isNull(D.archivedAt),
+        isNotNull(D.installedOn),
+      ),
+    )
+    .orderBy(asc(D.installedOn));
+  const found = topicsOfDevices(devices.map((d) => d.kind)).flatMap((topic) => {
+    const first = devices.find((d) => topicsOfDevices([d.kind]).includes(topic))!;
+    const due = proposedNextDue("controle", topic, first.installedOn!);
+    return due && due < today
+      ? [
+          {
+            topic,
+            device: first.kind,
+            installedOn: first.installedOn!,
+            checklistCode: topicOf("controle", topic)?.checklistCode,
+          },
+        ]
+      : [];
+  });
+  if (!found.length) return [];
+  const noted = await dbx
+    .selectDistinct({ topic: R.topic })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.kind, "controle"),
+        inArray(
+          R.topic,
+          found.map((x) => x.topic),
+        ),
+        isNull(R.cancelledAt),
+      ),
+    );
+  return found
+    .filter((x) => !noted.some((n) => n.topic === x.topic))
+    .map((x) => ({ ...x, label: labelOf("controle", x.topic) }));
+}
+
 /* ───────────── Moyens de secours ───────────── */
 
 const deviceSchema = z.object({
@@ -416,6 +469,8 @@ async function readAccident(
   today: string,
   now: Date,
   dbx: DB,
+  /** Salarié déjà sur la ligne corrigée : il a pu changer d'établissement depuis l'accident (C06-110). */
+  known: string | null = null,
 ) {
   const d = accidentSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
@@ -432,7 +487,11 @@ async function readAccident(
       .select({ first: E.firstName, last: E.lastName })
       .from(E)
       .where(
-        and(eq(E.id, d.employeeId), eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, d.establishmentId)),
+        and(
+          eq(E.id, d.employeeId),
+          eq(E.organizationId, ctx.organizationId),
+          d.employeeId === known ? undefined : eq(E.establishmentId, d.establishmentId),
+        ),
       );
     if (!e) throw new NotFoundError("Salarié introuvable dans cet établissement.");
     personName = `${e.first} ${e.last}`;
@@ -441,6 +500,9 @@ async function readAccident(
   return { ...d, personName };
 }
 
+const lockAccidents = (establishmentId: string, tx: Tx) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accidents:${establishmentId}`}, 0))`);
+
 /** Un numéro par restaurant, sans trou ni doublon même si deux personnes enregistrent en même temps. */
 async function insertAccident(
   ctx: AccessContext,
@@ -448,7 +510,7 @@ async function insertAccident(
   tx: Tx,
   corrects?: number,
 ) {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accidents:${d.establishmentId}`}, 0))`);
+  await lockAccidents(d.establishmentId, tx);
   const [last] = await tx
     .select({ n: sql<number>`coalesce(max(${A.recordNo}), 0)::int` })
     .from(A)
@@ -515,7 +577,14 @@ export async function correctAccident(
   if (!old) throw new NotFoundError("Accident introuvable.");
   await requireEstablishment(ctx, old.establishmentId, dbx);
   if (old.cancelledAt) throw new SafetyError("Cette ligne est annulée : elle ne se corrige plus.");
-  const d = await readAccident(ctx, { ...input, establishmentId: old.establishmentId }, today, now, dbx);
+  const d = await readAccident(
+    ctx,
+    { ...input, establishmentId: old.establishmentId },
+    today,
+    now,
+    dbx,
+    old.employeeId,
+  );
   if (ACCIDENT_FIELDS.every((k) => (d[k] ?? null) === (old[k] ?? null)) && d.employeeId === old.employeeId)
     throw new SafetyError("Rien n'a changé : modifiez au moins un champ.");
   return dbx.transaction(async (tx) => {
@@ -561,26 +630,55 @@ export async function cancelAccident(ctx: AccessContext, id: string, reason: str
   });
 }
 
+/**
+ * Numéro encore actif parmi les versions d'un même accident, corrigé une ou plusieurs fois. Le motif de l'ancienne ligne dit
+ * la suite ; le journal garde le lien quand cette ligne a été remise puis annulée autrement.
+ */
+async function activeVersion(ctx: AccessContext, establishmentId: string, recordNo: number, tx: Tx) {
+  const L = schema.auditLog;
+  const rows = await tx
+    .select({ id: A.id, no: A.recordNo, cancelledAt: A.cancelledAt, reason: A.cancelReason })
+    .from(A)
+    .where(and(eq(A.organizationId, ctx.organizationId), eq(A.establishmentId, establishmentId)));
+  const logged = await tx
+    .select({ no: sql<number>`(${L.after}->>'recordNo')::int`, corrects: sql<number>`(${L.after}->>'corrects')::int` })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, ctx.organizationId),
+        eq(L.action, "accident.correct"),
+        inArray(
+          L.entityId,
+          rows.map((x) => x.id),
+        ),
+      ),
+    );
+  const links = [
+    ...rows.flatMap((x) => {
+      const next = x.reason?.match(CORRECTED)?.[1];
+      return next ? [[x.no, Number(next)] as const] : [];
+    }),
+    ...logged.map((x) => [x.no, x.corrects] as const),
+  ];
+  const family = relatedTo(recordNo, links);
+  return rows.find((x) => x.no !== recordNo && family.has(x.no) && !x.cancelledAt)?.no ?? null;
+}
+
 /** Remet un accident annulé par erreur, avec son numéro et son récit d'origine (C06-075). */
 export async function restoreAccident(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
   const [row] = await dbx
-    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo, cancelReason: A.cancelReason })
+    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo })
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!row) throw new NotFoundError("Accident introuvable.");
   await requireEstablishment(ctx, row.establishmentId, dbx);
-  // Ligne remplacée par une correction : la remettre compterait deux fois le même accident.
-  const next = row.cancelReason?.match(CORRECTED)?.[1];
-  if (next) {
-    const [active] = await dbx
-      .select({ id: A.id })
-      .from(A)
-      .where(and(eq(A.establishmentId, row.establishmentId), eq(A.recordNo, Number(next)), isNull(A.cancelledAt)));
-    if (active) throw new SafetyError(`Cet accident est déjà au registre, corrigé sous le n° ${next}.`);
-  }
   await dbx.transaction(async (tx) => {
+    await lockAccidents(row.establishmentId, tx);
+    // Une autre version du même accident est au registre : la remettre le compterait deux fois (C06-109).
+    const active = await activeVersion(ctx, row.establishmentId, row.recordNo, tx);
+    if (active) throw new SafetyError(`Cet accident est déjà au registre, corrigé sous le n° ${active}.`);
     const [done] = await tx
       .update(A)
       .set({ cancelledAt: null, cancelledBy: null, cancelReason: null })
