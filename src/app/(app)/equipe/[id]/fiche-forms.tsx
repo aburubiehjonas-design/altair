@@ -103,7 +103,7 @@ export function AvailabilityForm({
                 name={`note${d.weekday}`}
                 defaultValue={d.note ?? ""}
                 maxLength={200}
-                placeholder="Remarque (facultatif)"
+                placeholder="Remarque"
                 className="h-9 min-w-0 flex-1"
               />
             </div>

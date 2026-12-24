@@ -27,10 +27,17 @@ export function Button({
   return <button className={cn(buttonClass(variant, size), className)} {...props} />;
 }
 
+/** Marge choisie par la page (« p-0 », « p-3 ») : elle remplace celle de la carte, que l'ordre des classes CSS faisait gagner. */
+const OWN_PADDING = /(?:^|\s)!?p-[\d.]+!?(?=\s|$)/;
+
 export function Card({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cn("min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5", className)}
+      className={cn(
+        "min-w-0 rounded-[var(--radius-card)] border border-border bg-surface",
+        !OWN_PADDING.test(className ?? "") && "p-4 sm:p-5",
+        className,
+      )}
       {...props}
     />
   );

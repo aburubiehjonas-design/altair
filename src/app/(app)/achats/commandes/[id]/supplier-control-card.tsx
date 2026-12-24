@@ -1,3 +1,5 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { GAP_LABELS, formatEUR, formatQuantity, formatUnitPrice, type DocumentMatch } from "@/lib/finance";
 import { Badge, Button, CardTitle, tableClass } from "@/components/ui/primitives";
@@ -14,7 +16,7 @@ const signed = (n: { isZero(): boolean; isNegative(): boolean }, s: string) =>
 function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel: string; expectedLabel: string }) {
   return (
     <div className="overflow-x-auto">
-      <table className={tableClass}>
+      <table className={`${tableClass} ${PHONE_CARDS}`}>
         <thead>
           <tr>
             <th>Produit</th>
@@ -39,64 +41,76 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
                   <span className="block text-xs text-muted">lu : {l.doc.label}</span>
                 )}
               </td>
-              <td className="num text-right">
-                {l.expected ? `${formatQuantity(l.expected.quantity)} ${l.expected.unit}` : "—"}
+              <td data-label={expectedLabel} className="num text-right">
+                {l.expected ? unitCount(l.expected.quantity, l.expected.unit) : "—"}
               </td>
               <td
+                data-label={docLabel}
                 className={`num text-right ${l.gaps.includes("quantite") || l.gaps.includes("manquant") ? "font-semibold text-warning" : ""}`}
               >
-                {!l.doc ? (
-                  "absent"
-                ) : l.docQuantity === null ? (
-                  <span className="text-xs text-muted">Donnée manquante</span>
-                ) : (
-                  <>
-                    {formatQuantity(l.docQuantity)} {l.expected?.unit ?? l.doc.unit ?? ""}
-                    {l.doc.quantity &&
-                    (l.doc.unit || !l.docQuantity.eq(l.doc.quantity)) &&
-                    l.doc.unit !== l.expected?.unit ? (
-                      <span className="block text-xs font-normal text-muted" data-read-as>
-                        lu : {formatQuantity(l.doc.quantity)} {l.doc.unit ?? ""}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-              </td>
-              <td className="num text-right">{l.expected ? formatUnitPrice(l.expected.unitPriceHt) : "—"}</td>
-              <td className={`num text-right ${l.gaps.includes("prix") ? "font-semibold text-warning" : ""}`}>
-                {l.docUnitPrice === null ? (
-                  l.doc ? (
+                <div className="min-w-0 max-md:text-right">
+                  {!l.doc ? (
+                    "absent"
+                  ) : l.docQuantity === null ? (
                     <span className="text-xs text-muted">Donnée manquante</span>
                   ) : (
-                    "—"
-                  )
-                ) : (
-                  <>
-                    {formatUnitPrice(l.docUnitPrice)}
-                    {l.priceWithinTolerance && (
-                      <span className="block text-xs text-muted" data-price-within-tolerance>
-                        dans la tolérance
-                      </span>
-                    )}
-                  </>
-                )}
+                    <>
+                      {formatQuantity(l.docQuantity)} {l.expected?.unit ?? l.doc.unit ?? ""}
+                      {l.doc.quantity &&
+                      (l.doc.unit || !l.docQuantity.eq(l.doc.quantity)) &&
+                      l.doc.unit !== l.expected?.unit ? (
+                        <span className="block text-xs font-normal text-muted" data-read-as>
+                          lu : {formatQuantity(l.doc.quantity)} {l.doc.unit ?? ""}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </div>
               </td>
-              <td className="num text-right">
+              <td data-label="Prix attendu" className="num text-right">
+                {l.expected ? formatUnitPrice(l.expected.unitPriceHt) : "—"}
+              </td>
+              <td
+                data-label={`Prix ${docLabel.toLowerCase()}`}
+                className={`num text-right ${l.gaps.includes("prix") ? "font-semibold text-warning" : ""}`}
+              >
+                <div className="min-w-0 max-md:text-right">
+                  {l.docUnitPrice === null ? (
+                    l.doc ? (
+                      <span className="text-xs text-muted">Donnée manquante</span>
+                    ) : (
+                      "—"
+                    )
+                  ) : (
+                    <>
+                      {formatUnitPrice(l.docUnitPrice)}
+                      {l.priceWithinTolerance && (
+                        <span className="block text-xs text-muted" data-price-within-tolerance>
+                          dans la tolérance
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </td>
+              <td data-label="Incidence HT" className="num text-right">
                 {l.impactHt === null ? "—" : signed(l.impactHt, formatEUR(l.impactHt))}
               </td>
-              <td>
-                {l.gaps.length ? (
-                  <span className="flex flex-wrap gap-1">
-                    {l.gaps.map((g) => (
-                      <Badge key={g} tone={g === "a_verifier" ? "neutral" : "warning"}>
-                        {GAP_LABELS[g]}
-                      </Badge>
-                    ))}
-                  </span>
-                ) : (
-                  <Badge tone="success">OK</Badge>
-                )}
-                {l.note && <span className="block text-xs text-muted">{l.note}</span>}
+              <td data-label="État">
+                <div className="min-w-0 max-md:text-right">
+                  {l.gaps.length ? (
+                    <span className="flex flex-wrap gap-1">
+                      {l.gaps.map((g) => (
+                        <Badge key={g} tone={g === "a_verifier" ? "neutral" : "warning"}>
+                          {GAP_LABELS[g]}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    <Badge tone="success">OK</Badge>
+                  )}
+                  {l.note && <span className="block text-xs text-muted">{l.note}</span>}
+                </div>
               </td>
             </tr>
           ))}

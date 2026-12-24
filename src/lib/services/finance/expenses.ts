@@ -28,6 +28,7 @@ import {
   type Recurrence,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -114,28 +115,29 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
     from: data.periodStart,
     to: data.recurrence === "none" ? periodEnd : (data.recurrenceUntil ?? "9999-12-31"),
   });
+  const saisie = {
+    organizationId: ctx.organizationId,
+    establishmentId: data.establishmentId,
+    category: data.category,
+    label: data.label,
+    supplier: data.supplier,
+    periodStart: data.periodStart,
+    periodEnd,
+    amountHt: b.ht.toFixed(),
+    vatRate: b.rate.toFixed(4),
+    vatAmount: b.vat.toFixed(),
+    amountTtc: b.ttc.toFixed(),
+    dataStatus: data.dataStatus,
+    source: "manual" as const,
+    recurrence: data.recurrence,
+    recurrenceUntil: data.recurrence === "none" ? null : data.recurrenceUntil,
+    createdBy: ctx.userId,
+  };
   const [row] = await dbx.transaction(async (tx) => {
-    const r = await tx
-      .insert(schema.expenseEntries)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: data.establishmentId,
-        category: data.category,
-        label: data.label,
-        supplier: data.supplier,
-        periodStart: data.periodStart,
-        periodEnd,
-        amountHt: b.ht.toFixed(),
-        vatRate: b.rate.toFixed(4),
-        vatAmount: b.vat.toFixed(),
-        amountTtc: b.ttc.toFixed(),
-        dataStatus: data.dataStatus,
-        source: "manual",
-        recurrence: data.recurrence,
-        recurrenceUntil: data.recurrence === "none" ? null : data.recurrenceUntil,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    // Une charge envoyée deux fois compterait double dans le bénéfice.
+    const deja = await dejaSaisi(tx, schema.expenseEntries, `charge:${data.establishmentId}`, saisie);
+    if (deja) return [deja];
+    const r = await tx.insert(schema.expenseEntries).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

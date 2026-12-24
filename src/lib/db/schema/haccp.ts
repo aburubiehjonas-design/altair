@@ -115,6 +115,10 @@ export const temperatureReadings = pgTable(
     index("temperature_readings_est_idx").on(t.organizationId, t.establishmentId, t.readAt),
     index("temperature_readings_eq_idx").on(t.equipmentId, t.readAt),
     index("temperature_readings_sensor_idx").on(t.sensorId, t.readAt),
+    // Peu de lignes : dit si un relevé suit un relevé hors plage (`countsAsRound`) sans relire l'historique de l'équipement.
+    index("temperature_readings_hors_plage_idx")
+      .on(t.equipmentId, t.readAt)
+      .where(sql`NOT ${t.conform} AND ${t.sensorId} IS NULL AND ${t.cancelledAt} IS NULL`),
     uniqueIndex("temperature_readings_client_ref_uq")
       .on(t.organizationId, t.clientRef)
       .where(sql`${t.clientRef} IS NOT NULL`),
@@ -211,7 +215,7 @@ export const haccpCorrectiveActions = pgTable(
       .where(sql`${t.closedAt} IS NULL`),
     check(
       "haccp_corrective_actions_source_ck",
-      sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement')`,
+      sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement', 'liste_controle')`,
     ),
     check(
       "haccp_corrective_actions_proposal_ck",

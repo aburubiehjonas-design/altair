@@ -28,6 +28,7 @@ import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/main
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -141,24 +142,25 @@ export async function addQuote(
   const receivedOn = d.receivedOn ?? (read?.date && read.date <= today ? read.date : today);
   if (receivedOn > today) throw new MaintenanceError("Le devis ne peut pas être daté dans le futur.");
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: issue.establishmentId,
+      issueId: issue.id,
+      repairer,
+      quoteRef: d.quoteRef ?? read?.number ?? null,
+      receivedOn,
+      amountHt,
+      amountTtc,
+      note: d.note,
+      documentMime: file?.mime ?? null,
+      documentName: file?.name ?? null,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, saisie);
+    if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
     const [row] = await tx
       .insert(Q)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: issue.establishmentId,
-        issueId: issue.id,
-        repairer,
-        quoteRef: d.quoteRef ?? read?.number ?? null,
-        receivedOn,
-        amountHt,
-        amountTtc,
-        note: d.note,
-        document: file?.bytes ?? null,
-        documentMime: file?.mime ?? null,
-        documentName: file?.name ?? null,
-        extracted: extractedJson(read),
-        createdBy: ctx.userId,
-      })
+      .values({ ...saisie, document: file?.bytes ?? null, extracted: extractedJson(read) })
       .returning({ id: Q.id });
     if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, issue.id));
     await writeAudit(tx, {

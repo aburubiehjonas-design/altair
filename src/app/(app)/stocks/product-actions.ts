@@ -7,7 +7,8 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FinancialInputError } from "@/lib/finance";
+import { D, FinancialInputError, Money, formatEUR } from "@/lib/finance";
+import { unitCount } from "@/lib/format/quantite";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import {
   ProductError,
@@ -157,8 +158,12 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
         status: "success",
         message:
           (l.value
-            ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.`
-            : "Perte enregistrée (sans prix connu : non valorisée).") + lots,
+            ? `Perte enregistrée : ${formatEUR(Money.of(l.value))} HT.`
+            : "Perte enregistrée (sans prix connu : non valorisée).") +
+          lots +
+          (l.beyondStock
+            ? ` Vérifiez la quantité : ${unitCount(l.beyondStock.quantity, l.beyondStock.unit)} pour ${unitCount(D.max(l.beyondStock.known, 0), l.beyondStock.unit)} en stock. En cas d'erreur, annulez la perte dans la liste.`
+            : ""),
       };
     } catch (e) {
       return toError(e, "pertes");

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import {
@@ -56,6 +57,16 @@ export function KeepInput({ owner }: { owner: string }) {
       garder();
     };
   }, [owner]);
+
+  // Formulaire remis à zéro après un enregistrement : les listes et cases suivies par React gardent le choix affiché.
+  useEffect(() => {
+    const remis = (e: Event) => {
+      const form = e.target;
+      if (form instanceof HTMLFormElement) queueMicrotask(() => remettreChoixSuivis(form.elements));
+    };
+    document.addEventListener("reset", remis, true);
+    return () => document.removeEventListener("reset", remis, true);
+  }, []);
 
   // Envoi réussi qui ouvre une autre page du logiciel : plus rien à garder.
   useEffect(

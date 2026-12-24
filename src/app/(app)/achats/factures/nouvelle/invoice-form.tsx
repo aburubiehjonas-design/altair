@@ -113,6 +113,15 @@ export function InvoiceForm({
 
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  // Fournisseur choisi : les lignes encore vides prennent sa catégorie et sa TVA (un caviste ne s'ouvre pas à 5,5 %).
+  const pickSupplier = (id: string) => {
+    setSupplierId(id);
+    const category = suppliers.find((x) => x.id === id)?.defaultCategory;
+    if (category)
+      setLines((ls) =>
+        ls.map((l) => (l.label || l.unitPriceHt ? l : { ...l, category, vatRate: defaultVat(category) })),
+      );
+  };
   const pickItem = (key: number, label: string) => {
     const it = items.find((i) => i.name.toLowerCase() === label.trim().toLowerCase());
     update(key, it ? { label, unit: it.unit, category: it.category, vatRate: defaultVat(it.category) } : { label });
@@ -172,7 +181,14 @@ export function InvoiceForm({
           <Label htmlFor="i-sup" required>
             Fournisseur
           </Label>
-          <Select id="i-sup" disabled={!!prefill} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <Select
+            id="i-sup"
+            required
+            disabled={!!prefill}
+            value={supplierId}
+            onChange={(e) => pickSupplier(e.target.value)}
+          >
+            <option value="">Choisir un fournisseur…</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}

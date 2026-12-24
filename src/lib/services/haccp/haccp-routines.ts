@@ -87,6 +87,8 @@ async function cancelRow(
       after: row,
     });
     if (table === schema.oilChecks) await closeForCancelledSourceTx(tx, ctx, { source: "huile", sourceIds: [id], why });
+    if (table === schema.checklistRuns)
+      await closeForCancelledSourceTx(tx, ctx, { source: "liste_controle", sourceIds: [id], why });
   });
 }
 
@@ -996,7 +998,10 @@ export const checklistRunSchema = z.object({
 });
 
 /**
- * Liste de contrôle remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés.
+ * Liste de contrôle remplie : un « Non » exige de dire ce qui a été fait. Réponses et libellés figés.
+ * C01-013 : un ou plusieurs « Non » ouvrent UN écart suivi pour la liste, clos par un responsable (comme une huile ou une
+ * réception non conforme). « ok » ou « vu » sont refusés, sauf pour une liste déjà gardée sur l'appareil sans réseau : la
+ * refuser à l'envoi ferait perdre le contrôle.
  * v0.127 : un point marqué « photo de preuve » exige une photo quand il est répondu « Oui » ou « Non » ; une photo est acceptée sur tout point.
  */
 export async function submitChecklist(
@@ -1025,6 +1030,11 @@ export async function submitChecklist(
     throw new HaccpError("La liste de contrôle a changé pendant la saisie : rechargez la page.");
   const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
   if (missing >= 0) throw new HaccpError(`« ${t.items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
+  const vague = input.offline
+    ? -1
+    : data.answers.findIndex((a) => a.answer === "non" && correctiveTextProblem(a.comment));
+  if (vague >= 0)
+    throw new HaccpError(`« ${t.items[vague]} » : ${correctiveTextProblem(data.answers[vague]!.comment)}`);
   const proofs: { index: number; data: Buffer; mime: string }[] = [];
   for (const [k, bytes] of Object.entries(photos)) {
     const index = Number(k);
@@ -1081,6 +1091,20 @@ export async function submitChecklist(
       entityId: row!.id,
       after: { ...row, photos: proofs.map((p) => p.index) },
     });
+    const refused = answers.filter((a) => a.answer === "non");
+    if (refused.length)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: t.establishmentId,
+        source: "liste_controle",
+        sourceId: row!.id,
+        title:
+          refused.length === 1
+            ? `${t.name} : « ${refused[0]!.label} » non conforme`
+            : `${t.name} : ${refused.length} points non conformes`,
+        action: refused.map((a) => (refused.length > 1 ? `${a.label} : ${a.comment}` : a.comment)).join(" ; "),
+        href: `/haccp/checklists/resultats/${row!.id}`,
+        detectedAt: row!.doneAt,
+      });
     return row!;
   });
 }

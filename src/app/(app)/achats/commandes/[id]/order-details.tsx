@@ -1,10 +1,11 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CONTROL_ORIGIN_LABEL, fmtThreshold } from "@/lib/finance";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Button, Card, CardTitle, buttonClass, tableClass } from "@/components/ui/primitives";
 import { CancelOrderForm, ReorderForm } from "../order-forms";
@@ -47,7 +48,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
               Produits
             </CardTitle>
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Produit</th>
@@ -69,25 +70,36 @@ export function OrderDetails({ v }: { v: OrderView }) {
                         {l.name}
                         {l.line.receptionNote && <p className="text-xs text-warning">{l.line.receptionNote}</p>}
                       </td>
-                      <td className="num text-right">
-                        {unitCount(l.line.quantity, l.unit)}
-                        {l.line.packs && (
-                          <p className="text-xs text-muted">{unitCount(l.line.packs, l.line.packLabel)}</p>
-                        )}
+                      <td data-label="Commandé" className="num text-right">
+                        <div className="min-w-0 max-md:text-right">
+                          {unitCount(l.line.quantity, l.unit)}
+                          {l.line.packs && (
+                            <p className="text-xs text-muted">{unitCount(l.line.packs, l.line.packLabel)}</p>
+                          )}
+                        </div>
                       </td>
                       {/* Tour 18 (v0.887) : « 4,20 € / kg » sur une ligne (coupé en 3 sur iPad à côté d'un nom long). */}
-                      <td className="num text-right whitespace-nowrap">
-                        {formatUnitPrice(l.line.unitPriceHt)}
-                        {/* Audit Achats 21/12 (4 tours) : unité du prix, sinon « 4,14 € » se lit comme le prix du colis commandé. */}
-                        {l.unit && <span className="text-xs text-muted"> / {l.unit}</span>}
+                      <td data-label="Prix HT" className="num text-right whitespace-nowrap">
+                        <div className="min-w-0 max-md:text-right">
+                          {formatUnitPrice(l.line.unitPriceHt)}
+                          {/* Audit Achats 21/12 (4 tours) : unité du prix, sinon « 4,14 € » se lit comme le prix du colis commandé. */}
+                          {l.unit && <span className="text-xs text-muted"> / {l.unit}</span>}
+                        </div>
                       </td>
-                      <td className="num text-right whitespace-nowrap">{formatEUR(Money.of(l.line.lineHt))}</td>
+                      <td data-label="Montant HT" className="num text-right whitespace-nowrap">
+                        {formatEUR(Money.of(l.line.lineHt))}
+                      </td>
                       {status === "received" && (
                         <>
-                          <td className={`num text-right whitespace-nowrap ${l.gap ? "text-warning" : ""}`}>
+                          <td
+                            data-label="Reçu"
+                            className={`num text-right whitespace-nowrap ${l.gap ? "text-warning" : ""}`}
+                          >
                             {unitCount(l.line.receivedQuantity ?? "0", l.unit)}
                           </td>
-                          <td className="num text-right">{formatEUR(Money.of(l.line.receivedLineHt ?? "0"))}</td>
+                          <td data-label="Livré HT" className="num text-right">
+                            {formatEUR(Money.of(l.line.receivedLineHt ?? "0"))}
+                          </td>
                         </>
                       )}
                     </tr>
@@ -154,7 +166,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
                   Contrôle de réception
                 </CardTitle>
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table className={`${tableClass} ${PHONE_CARDS}`}>
                     <thead>
                       <tr>
                         <th>Produit</th>
@@ -170,32 +182,40 @@ export function OrderDetails({ v }: { v: OrderView }) {
                       {control.lines.map((l) => (
                         <tr key={l.lineId}>
                           <td>{l.label}</td>
-                          <td className="num text-right">
-                            {formatQuantity(l.ordered)} {l.unit}
+                          <td data-label="Commandé" className="num text-right">
+                            {unitCount(l.ordered, l.unit)}
                           </td>
-                          <td className="num text-right">
-                            {formatQuantity(l.received)} {l.unit}
+                          <td data-label="Reçu" className="num text-right">
+                            {unitCount(l.received, l.unit)}
                           </td>
-                          <td className={`num text-right ${l.control.receivedOutside ? "text-warning" : ""}`}>
+                          <td
+                            data-label="Écart reçu"
+                            className={`num text-right ${l.control.receivedOutside ? "text-warning" : ""}`}
+                          >
                             {gapPct(l.control.receivedGapPct)}
                           </td>
-                          <td className="num text-right">
-                            {l.invoiced === null ? (
-                              <span className="text-xs text-muted" title={l.invoicedReason ?? undefined}>
-                                Donnée manquante
-                              </span>
-                            ) : (
-                              `${formatQuantity(l.invoiced)} ${l.unit}`
-                            )}
+                          <td data-label="Facturé" className="num text-right">
+                            <div className="min-w-0 max-md:text-right">
+                              {l.invoiced === null ? (
+                                <span className="text-xs text-muted" title={l.invoicedReason ?? undefined}>
+                                  Donnée manquante
+                                </span>
+                              ) : (
+                                unitCount(l.invoiced, l.unit)
+                              )}
+                            </div>
                           </td>
-                          <td className={`num text-right ${l.control.invoicedOutside ? "text-warning" : ""}`}>
+                          <td
+                            data-label="Écart facturé"
+                            className={`num text-right ${l.control.invoicedOutside ? "text-warning" : ""}`}
+                          >
                             {l.invoiced === null
                               ? "—"
                               : l.control.invoicedNotDelivered
                                 ? "facturé non livré"
                                 : gapPct(l.control.invoicedGapPct)}
                           </td>
-                          <td>
+                          <td data-label="État">
                             <Badge
                               tone={
                                 l.control.status === "ok"

@@ -96,7 +96,7 @@ export default async function AuditJournalPage({
       <PageHeader
         eyebrow="Réglages"
         title="Journal et données"
-        description="Qui a fait quoi, quand, où et pourquoi. Journal en ajout seul et chaîné : aucune ligne ne peut être modifiée ni supprimée. Les données personnelles y sont masquées."
+        description="Qui a fait quoi, quand et pourquoi. Aucune ligne ne peut être modifiée ni supprimée."
       />
       {mayDelete && (
         <Card className="mb-4" data-my-data>

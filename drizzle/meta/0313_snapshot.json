@@ -1,5 +1,5 @@
 {
-  "id": "940f4bc7-fcd1-44c8-9a16-5a496f5392d0",
+  "id": "137889d6-d520-4717-a758-ac84366b15ab",
   "prevId": "43047dcd-2ef0-49aa-865e-89313c76b799",
   "version": "7",
   "dialect": "postgresql",
@@ -31471,300 +31471,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.accident_records": {
-      "name": "accident_records",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "record_no": {
-          "name": "record_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "person_name": {
-          "name": "person_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_on": {
-          "name": "occurred_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_time": {
-          "name": "occurred_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "place": {
-          "name": "place",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "circumstances": {
-          "name": "circumstances",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "injury": {
-          "name": "injury",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "care": {
-          "name": "care",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "caregiver": {
-          "name": "caregiver",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "witness": {
-          "name": "witness",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_by": {
-          "name": "cancelled_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "accident_records_no_uq": {
-          "name": "accident_records_no_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "record_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "accident_records_est_idx": {
-          "name": "accident_records_est_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "occurred_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "accident_records_employee_idx": {
-          "name": "accident_records_employee_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "accident_records_created_by_fkx": {
-          "name": "accident_records_created_by_fkx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "accident_records_cancelled_by_fkx": {
-          "name": "accident_records_cancelled_by_fkx",
-          "columns": [
-            {
-              "expression": "cancelled_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "accident_records_organization_id_organizations_id_fk": {
-          "name": "accident_records_organization_id_organizations_id_fk",
-          "tableFrom": "accident_records",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "accident_records_establishment_id_establishments_id_fk": {
-          "name": "accident_records_establishment_id_establishments_id_fk",
-          "tableFrom": "accident_records",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "accident_records_employee_id_employees_id_fk": {
-          "name": "accident_records_employee_id_employees_id_fk",
-          "tableFrom": "accident_records",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "accident_records_created_by_users_id_fk": {
-          "name": "accident_records_created_by_users_id_fk",
-          "tableFrom": "accident_records",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "accident_records_cancelled_by_users_id_fk": {
-          "name": "accident_records_cancelled_by_users_id_fk",
-          "tableFrom": "accident_records",
-          "tableTo": "users",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "accident_records_cancel_ck": {
-          "name": "accident_records_cancel_ck",
-          "value": "\"accident_records\".\"cancelled_at\" IS NULL OR (\"accident_records\".\"cancelled_by\" IS NOT NULL AND \"accident_records\".\"cancel_reason\" IS NOT NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.alimconfiance_inspections": {
       "name": "alimconfiance_inspections",
       "schema": "",
@@ -34942,7 +34648,7 @@
       "checkConstraints": {
         "haccp_corrective_actions_source_ck": {
           "name": "haccp_corrective_actions_source_ck",
-          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement')"
+          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement', 'liste_controle')"
         },
         "haccp_corrective_actions_proposal_ck": {
           "name": "haccp_corrective_actions_proposal_ck",
@@ -42186,179 +41892,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.safety_devices": {
-      "name": "safety_devices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "location": {
-          "name": "location",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "installed_on": {
-          "name": "installed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "safety_devices_est_idx": {
-          "name": "safety_devices_est_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "safety_devices_establishment_fkx": {
-          "name": "safety_devices_establishment_fkx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "safety_devices_created_by_fkx": {
-          "name": "safety_devices_created_by_fkx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "safety_devices_organization_id_organizations_id_fk": {
-          "name": "safety_devices_organization_id_organizations_id_fk",
-          "tableFrom": "safety_devices",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "safety_devices_establishment_id_establishments_id_fk": {
-          "name": "safety_devices_establishment_id_establishments_id_fk",
-          "tableFrom": "safety_devices",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "safety_devices_created_by_users_id_fk": {
-          "name": "safety_devices_created_by_users_id_fk",
-          "tableFrom": "safety_devices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.task_completions": {
       "name": "task_completions",
       "schema": "",
@@ -42977,6 +42510,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "temperature_readings_hors_plage_idx": {
+          "name": "temperature_readings_hors_plage_idx",
+          "columns": [
+            {
+              "expression": "equipment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "read_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "NOT \"temperature_readings\".\"conform\" AND \"temperature_readings\".\"sensor_id\" IS NULL AND \"temperature_readings\".\"cancelled_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

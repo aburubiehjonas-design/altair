@@ -5,7 +5,8 @@
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { orderPack } from "@/lib/purchasing/pack-count";
+import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
+import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
 import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
 import { todayParis } from "@/lib/web/scope";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
@@ -356,7 +357,13 @@ export async function rebalanceGroupFeesUnchecked(
 
 /** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
 /** Refuse l'envoi d'une commande dont les produits HT n'atteignent pas le franco (minimum de commande) du fournisseur. */
-export async function assertFranco(dbx: DB, supplierId: string, linesHt: string, orderId: string) {
+export async function assertFranco(
+  dbx: DB,
+  supplierId: string,
+  linesHt: string,
+  orderId: string | readonly string[],
+  what = "commande",
+) {
   const [sup] = await dbx
     .select({
       name: schema.suppliers.name,
@@ -373,19 +380,19 @@ export async function assertFranco(dbx: DB, supplierId: string, linesHt: string,
       min = Money.of(franco.min);
     if (ht.compare(min) >= 0) return;
     throw new OrderError(
-      `Franco non atteint chez ${sup!.name} : minimum ${formatEUR(min)} HT, commande ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`,
+      `Franco non atteint chez ${sup!.name} : minimum ${formatEUR(min)} HT, ${what} ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`,
     );
   }
   // Franco en bouteilles ou en litres (v0.429) : compté sur les produits du bon, dans l'unité du fournisseur.
   const st = francoStatus(franco, await francoLinesOf(dbx, orderId));
   if (st.ok) return;
   throw new OrderError(
-    `Franco non atteint chez ${sup!.name} : minimum ${francoAmount(franco.unit, franco.min)}, commande ${francoAmount(franco.unit, st.reached)} (encore ${francoAmount(franco.unit, st.missing)}). La commande reste en brouillon.`,
+    `Franco non atteint chez ${sup!.name} : minimum ${francoAmount(franco.unit, franco.min)}, ${what} ${francoAmount(franco.unit, st.reached)} (encore ${francoAmount(franco.unit, st.missing)}). La commande reste en brouillon.`,
   );
 }
 
-/** Lignes d'un bon pour le calcul du franco (quantité en unités de stock, unité et contenance du produit). */
-async function francoLinesOf(dbx: DB, orderId: string): Promise<FrancoLine[]> {
+/** Lignes d'un bon (ou de tous les bons d'une commande groupée) pour le calcul du franco (quantité en unités de stock, unité et contenance du produit). */
+export async function francoLinesOf(dbx: DB, orderId: string | readonly string[]): Promise<FrancoLine[]> {
   const rows = await dbx
     .select({
       qty: schema.purchaseOrderLines.quantity,
@@ -396,7 +403,7 @@ async function francoLinesOf(dbx: DB, orderId: string): Promise<FrancoLine[]> {
     })
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
-    .where(eq(schema.purchaseOrderLines.orderId, orderId));
+    .where(inArray(schema.purchaseOrderLines.orderId, typeof orderId === "string" ? [orderId] : [...orderId]));
   return rows.map((r) => ({
     item: { unit: r.unit, netQuantity: r.netQuantity, netUnit: r.netUnit },
     stockQty: r.qty,
@@ -430,6 +437,7 @@ export async function sendOrder(
   if (!n) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
   // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
   // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
+  // Le groupe est contrôlé en une fois par sendOrderGroup, avant le premier bon.
   if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
   // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
@@ -1136,6 +1144,36 @@ export async function draftsToFinish(
   return rows.filter((r) => r.lines > 0);
 }
 
+/**
+ * Référence à écrire sur un bon pour CE fournisseur : celle de sa mercuriale, sinon celle de la fiche produit si la fiche
+ * désigne ce fournisseur (ou aucun). Jamais la référence d'un autre fournisseur : il préparerait un autre article.
+ */
+export async function orderLineRefs(
+  ctx: AccessContext,
+  supplierId: string,
+  lines: readonly {
+    line: { itemId: string };
+    unit: string;
+    supplierRef: string | null;
+    defaultSupplierId: string | null;
+  }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, string | null>> {
+  const offers = await offerPricesFor(
+    ctx,
+    supplierId,
+    lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })),
+    dbx,
+  );
+  return new Map(
+    lines.map((l) => [
+      l.line.itemId,
+      offers.get(l.line.itemId)?.supplierRef ||
+        (!l.defaultSupplierId || l.defaultSupplierId === supplierId ? l.supplierRef : null),
+    ]),
+  );
+}
+
 export async function getOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const o = await loadOrder(ctx, id, dbx);
@@ -1145,7 +1183,7 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, o.establishmentId));
-  const lines = await dbx
+  const rawLines = await dbx
     .select({
       line: schema.purchaseOrderLines,
       name: schema.purchaseItems.name,
@@ -1153,12 +1191,18 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
       category: schema.purchaseItems.category,
       family: schema.purchaseItems.family,
       supplierRef: schema.purchaseItems.supplierRef,
+      defaultSupplierId: schema.purchaseItems.defaultSupplierId,
       vatRate: schema.purchaseItems.vatRate,
     })
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(eq(schema.purchaseOrderLines.orderId, id))
     .orderBy(asc(schema.purchaseOrderLines.position));
+  const refs = await orderLineRefs(ctx, o.supplierId, rawLines, dbx);
+  const lines = rawLines.map(({ defaultSupplierId: _habitual, ...l }) => ({
+    ...l,
+    supplierRef: refs.get(l.line.itemId) ?? null,
+  }));
   const [invoice] = await dbx
     .select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber })
     .from(schema.purchaseInvoices)
@@ -1376,11 +1420,7 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
     );
     const lines = kept.map(({ line: l, item }) => {
       const packSize = packs.get(item.id) ?? null;
-      const amount = packSize
-        ? l.packs && l.packSize && new D(l.packSize).eq(packSize)
-          ? new D(l.packs)
-          : new D(l.quantity).div(packSize).ceil()
-        : new D(l.quantity);
+      const amount = amountInCurrentPack(l, packSize);
       const price = prices.get(item.id) ?? l.unitPriceHt;
       return { itemId: item.id, amount: amount.toFixed(4), unitPriceHt: new D(price).toFixed(6) };
     });
@@ -1467,14 +1507,11 @@ export async function lateOrders(ctx: AccessContext, establishmentIds: string[],
 export function orderEmailText(
   o: NonNullable<Awaited<ReturnType<typeof getOrder>>>,
   orgName: string,
-  refs?: ReadonlyMap<string, string | null>,
 ): { subject: string; body: string } {
-  const fmt = (v: string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
-  const ref = (l: (typeof o.lines)[number]) => refs?.get(l.line.itemId) ?? l.supplierRef;
   const lines = o.lines.map(
-    (l) =>
-      `- ${l.name}${ref(l) ? ` (réf. ${ref(l)})` : ""} : ${l.line.packs ? `${fmt(l.line.packs)} ${l.line.packLabel ?? "colis"} de ${fmt(l.line.packSize!)} ${l.unit}` : `${fmt(l.line.quantity)} ${l.unit}`}`,
+    (l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${lineQuantityText(l.line, l.unit)}`,
   );
+  const comment = supplierComment(o.order.comment);
   const date = o.order.expectedDate.split("-").reverse().join("/");
   return {
     subject: `Commande ${o.order.number ?? ""} — ${orgName} — livraison le ${date}`.replace(/\s+/g, " "),
@@ -1485,7 +1522,8 @@ export function orderEmailText(
       ``,
       ...lines,
       ``,
-      o.order.comment ? `Commentaire : ${o.order.comment}` : "",
+      o.customerRef ? `Notre numéro client : ${o.customerRef}` : "",
+      comment ? `Commentaire : ${comment}` : "",
       `Montant estimé : ${Money.of(o.order.totalHt).toFixed().replace(".", ",")} € HT.`,
       ``,
       `Cordialement,`,
@@ -1525,18 +1563,10 @@ export async function emailOrderToSupplier(
       emailed: false,
       reason: (await mailLimitReached(ctx.organizationId, dbx)) ? "limite_envoi" : "sans_boite",
     };
-  // Référence du fournisseur destinataire (mercuriale), à défaut celle de la fiche produit.
-  const offers = await offerPricesFor(
-    ctx,
-    data.order.supplierId,
-    data.lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })),
-    dbx,
-  );
-  const refs = new Map([...offers].map(([k, v]) => [k, v.supplierRef]));
-  const mail = orderEmailText(data, orgName, refs);
+  const mail = orderEmailText(data, orgName);
   const signed = `${mail.body}\n${cfg.senderName || data.establishmentName}\n\nLe bon de commande est joint en PDF.`;
   // Bon de commande PDF joint (v0.216) ; s'il ne peut être produit, l'e-mail part quand même avec le détail dans le texte.
-  const pdf = await orderPdfBytes(ctx, data, orgName, refs, dbx).catch((e) => {
+  const pdf = await orderPdfBytes(ctx, data, orgName, dbx).catch((e) => {
     console.error("[commande] PDF", e);
     return null;
   });
@@ -1604,13 +1634,7 @@ export async function emailOrderToSupplier(
 type LoadedOrder = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 /** Contenu du bon PDF d'une commande validée : l'établissement est l'adresse de livraison, montants du bon tels qu'enregistrés. */
-async function orderPdfBytes(
-  ctx: AccessContext,
-  data: LoadedOrder,
-  orgName: string,
-  refs: ReadonlyMap<string, string | null>,
-  dbx: DB,
-): Promise<Uint8Array> {
+async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: string, dbx: DB): Promise<Uint8Array> {
   const [est] = await dbx
     .select({
       name: schema.establishments.name,
@@ -1663,11 +1687,10 @@ async function orderPdfBytes(
     customerRef:
       orderCustomerRef(o, await customerRefFor(dbx, ctx.organizationId, o.establishmentId, s.id)) ?? "À communiquer",
     lines: data.lines.map((l) => {
-      const ref = refs.get(l.line.itemId) ?? l.supplierRef;
       const packs = l.line.packs && l.line.packSize && new D(l.line.packs).gt(0);
       return {
         name: l.name,
-        ref,
+        ref: l.supplierRef,
         quantity: packs ? l.line.packs! : l.line.quantity,
         packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${pdfQty(l.line.packSize!)} ${l.unit}` : null,
         billedQuantity: l.line.quantity,
@@ -1679,7 +1702,7 @@ async function orderPdfBytes(
     linesHt: o.linesHt,
     deliveryFeeHt: fee.gt(0) ? fee.toFixed(2) : null,
     totalHt: o.totalHt,
-    comment: o.comment,
+    comment: supplierComment(o.comment),
     issuer: orgName,
     vat: (() => {
       const v = orderVat(
@@ -1702,13 +1725,7 @@ export async function orderPdf(
   assertPermission(ctx, "purchases.view");
   const data = await getOrder(ctx, id, dbx);
   if (!data) return null;
-  const offers = await offerPricesFor(
-    ctx,
-    data.order.supplierId,
-    data.lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })),
-    dbx,
-  );
-  const bytes = await orderPdfBytes(ctx, data, orgName, new Map([...offers].map(([k, v]) => [k, v.supplierRef])), dbx);
+  const bytes = await orderPdfBytes(ctx, data, orgName, dbx);
   // Nom demandé par le porteur (14/12/2026) : numéro du bon + fournisseur + date de commande (jour de Paris).
   return {
     fileName: orderPdfFileName({

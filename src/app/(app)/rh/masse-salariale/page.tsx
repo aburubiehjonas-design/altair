@@ -137,6 +137,7 @@ export default async function RhPayrollPage({
             </label>
             <Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" />
           </div>
+          <h2 className="sr-only">Chiffres de la période</h2>
           <div>
             <label htmlFor="rms-au" className="mb-1 block text-xs text-muted">
               Au

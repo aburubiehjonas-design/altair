@@ -2,6 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -63,6 +64,43 @@ export class HrDocumentError extends DomainError {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
+/** Mentions employeur d'un établissement et de sa société, déjà lus. */
+export function employerOf(
+  establishment: typeof schema.establishments.$inferSelect,
+  company: Pick<typeof schema.companies.$inferSelect, "legalName" | "legalForm" | "siren" | "hrSettings">,
+): Employer {
+  const h = company.hrSettings ?? {};
+  const address =
+    [establishment.addressLine, [establishment.postalCode, establishment.city].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .join(", ") || null;
+  return {
+    companyName: company.legalName,
+    legalForm: company.legalForm,
+    siren: company.siren,
+    siret: establishment.siret,
+    apeCode: establishment.apeCode,
+    establishmentName: establishment.name,
+    address,
+    city: establishment.city,
+    representativeName: h.representativeName ?? null,
+    representativeTitle: h.representativeTitle ?? null,
+    representativeCivility: h.representativeCivility ?? null,
+    rcsCity: h.rcsCity ?? null,
+    urssafNumber: h.urssafNumber ?? null,
+    mobilityArea: h.mobilityArea ?? null,
+    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
+    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(establishment.postalCode ?? null)),
+    pensionFund: h.pensionFund ?? null,
+    healthInsurer: h.healthInsurer ?? null,
+    welfareFund: h.welfareFund ?? null,
+    occupationalHealth: h.occupationalHealth ?? null,
+    urssafCode: h.urssafCode ?? null,
+    occupationalHealthCode: h.occupationalHealthCode ?? null,
+    videoSurveillance: h.videoSurveillance ?? null,
+  };
+}
+
 export async function getEmployer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   return loadEmployer(ctx, establishmentId, dbx);
@@ -78,35 +116,7 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
     );
   if (!r) throw new HrDocumentError("Établissement introuvable.", { code: "introuvable" });
-  const h = r.c.hrSettings ?? {};
-  const address =
-    [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  const employer: Employer = {
-    companyName: r.c.legalName,
-    legalForm: r.c.legalForm,
-    siren: r.c.siren,
-    siret: r.e.siret,
-    apeCode: r.e.apeCode,
-    establishmentName: r.e.name,
-    address,
-    city: r.e.city,
-    representativeName: h.representativeName ?? null,
-    representativeTitle: h.representativeTitle ?? null,
-    representativeCivility: h.representativeCivility ?? null,
-    rcsCity: h.rcsCity ?? null,
-    urssafNumber: h.urssafNumber ?? null,
-    mobilityArea: h.mobilityArea ?? null,
-    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
-    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)),
-    pensionFund: h.pensionFund ?? null,
-    healthInsurer: h.healthInsurer ?? null,
-    welfareFund: h.welfareFund ?? null,
-    occupationalHealth: h.occupationalHealth ?? null,
-    urssafCode: h.urssafCode ?? null,
-    occupationalHealthCode: h.occupationalHealthCode ?? null,
-    videoSurveillance: h.videoSurveillance ?? null,
-  };
-  return { employer, establishment: r.e, company: r.c };
+  return { employer: employerOf(r.e, r.c), establishment: r.e, company: r.c };
 }
 
 const opt = (max: number) =>
@@ -168,31 +178,52 @@ export async function updateEmployer(
   establishmentId: string,
   input: z.input<typeof employerSchema>,
   dbx: DB = defaultDb,
-  opts: { keepEstablishment?: boolean } = {},
+  opts: {
+    keepEstablishment?: boolean;
+    /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+    untouched?: ReadonlySet<string>;
+  } = {},
 ) {
   assertPermission(ctx, "team.manage");
-  const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
-  // v0.286 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
-  const v = employerSchema.parse(
-    opts.keepEstablishment
-      ? {
-          ...input,
-          siret: establishment.siret ?? "",
-          apeCode: establishment.apeCode ?? "",
-          addressLine: establishment.addressLine ?? "",
-          postalCode: establishment.postalCode ?? "",
-          city: establishment.city ?? "",
-        }
-      : input,
-  );
-  const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
-  // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
-  const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
-  for (const [k, x] of Object.entries(hr)) {
-    if (x === null) delete hrSettings[k];
-    else hrSettings[k] = x;
-  }
+  const { company: owner } = await getEmployer(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
+    // Société verrouillée avant la lecture : deux fiches enregistrées en même temps s'ajoutent au lieu de s'écraser.
+    await tx
+      .select({ id: schema.companies.id })
+      .from(schema.companies)
+      .where(and(eq(schema.companies.id, owner.id), eq(schema.companies.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const { establishment, company, employer } = await loadEmployer(ctx, establishmentId, tx);
+    const merged = fusionner(
+      input,
+      {
+        ...employer,
+        addressLine: establishment.addressLine,
+        postalCode: establishment.postalCode,
+        city: establishment.city,
+      },
+      opts.untouched ?? new Set(),
+    );
+    // v0.286 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
+    const v = employerSchema.parse(
+      opts.keepEstablishment
+        ? {
+            ...merged,
+            siret: establishment.siret ?? "",
+            apeCode: establishment.apeCode ?? "",
+            addressLine: establishment.addressLine ?? "",
+            postalCode: establishment.postalCode ?? "",
+            city: establishment.city ?? "",
+          }
+        : merged,
+    );
+    const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
+    // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
+    const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
+    for (const [k, x] of Object.entries(hr)) {
+      if (x === null) delete hrSettings[k];
+      else hrSettings[k] = x;
+    }
     await tx
       .update(schema.companies)
       .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })

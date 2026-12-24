@@ -67,7 +67,7 @@ export default async function CloseAccountPage() {
       <PageHeader
         eyebrow="Administration"
         title="Fermer mon compte"
-        description={`Votre compte reste ouvert ${CLOSURE_DAYS} jours, puis tout est effacé. Vous pouvez annuler d'ici là.`}
+        description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-archive-card>

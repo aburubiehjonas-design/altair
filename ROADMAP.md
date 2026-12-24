@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
+**24/12/2026 (v0.951)** : HACCP, audit 360°, lot 2 : un « Non » dans une liste de contrôle ouvre un écart suivi (migration 0313).
 **24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
 **23/12/2026 (v0.935)** : notifications : un même téléphone reçoit les alertes de toutes les sociétés de la personne.
 **24/12/2026 (v0.946)** : Marketing, audit 360° (chantier 04), tour 4 : demandes de groupe des clients dans Groupes, chiffres de fidélité justes.
@@ -36,7 +38,7 @@
 **23/12/2026 (v0.905)** : Administration ALTAIR (audit 360°) : Comptes, Journal, modules par client, conversion, résiliations, ressources du serveur ; inscriptions et boîte d'envoi de nouveau modifiables.
 **23/12/2026 (v0.906)** : Accueil (audit 360°, chantier 08) : chiffres clés comparés à l'an dernier, « En bref », journée, tâches Finance et Administratif, affichage personnel.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
-**23/12/2026 (v0.953)** : Registre de sécurité, accidents bénins et suivi des pannes dans Administratif.
+**23/12/2026 (v0.961)** : Registre de sécurité, accidents bénins et suivi des pannes dans Administratif.
 **23/12/2026 (v0.943)** : Sécurité (audit 360°) : contrôles de plus d'un an signalés, rappels à l'accueil et dans la cloche, document unique avec son état.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
