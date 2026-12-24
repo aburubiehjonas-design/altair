@@ -88,6 +88,13 @@ export function companyReturnPath(organizationId: string | null, to: string, not
   return paths.find((x) => x.length <= 200) ?? null;
 }
 
+/** Page demandée sans session, avec ses paramètres (« ?d= », « ?e= ») quand elle en a. */
+export function pageReturnPath(path: string, search: string | null): string {
+  const q = new URLSearchParams(search ?? "");
+  q.delete("_rsc"); // ajouté par Next pour ses propres requêtes
+  return (q.size && companyReturnPath(null, `${path}?${q}`)) || path;
+}
+
 /** Page et alerte encodées par `companyReturnPath`. */
 export function returnTarget(encoded: string): { to: string; notice: string | null } {
   const u = new URL(openTarget(Buffer.from(encoded, "base64url").toString("utf8")), "https://altair.invalid");
