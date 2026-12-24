@@ -59,7 +59,7 @@ export default async function PayrollPage({
       <PageHeader
         eyebrow="RH & Planning"
         title="Préparation de la paie"
-        description="Les éléments variables du mois à transmettre au cabinet de paie : heures travaillées, heures complémentaires et supplémentaires par tranche HCR, repas pris sur place, absences. Une aide à la saisie : le bulletin reste établi par le cabinet."
+        description="Tout ce que la comptable doit savoir pour la paie du mois : heures travaillées, heures complémentaires et supplémentaires, repas pris sur place, absences. Le bulletin reste fait par votre cabinet."
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (

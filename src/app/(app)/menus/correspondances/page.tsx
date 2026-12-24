@@ -154,7 +154,7 @@ export default async function MappingsPage({
       <PageHeader
         eyebrow="Fiches techniques"
         title="Ventes ↔ fiches"
-        description="Associez chaque produit vendu (libellé de caisse) à sa fiche technique. Ventes × fiches donnent la consommation théorique du stock et la matrice de menu engineering. La correspondance s'applique aussi aux ventes passées ; aucune vente n'est modifiée."
+        description="Dites à ALTAIR quelle fiche technique correspond à chaque produit vendu en caisse. Il peut alors calculer ce qui sort du stock et comparer vos plats. Les ventes passées en profitent aussi ; aucune vente n'est modifiée."
       />
       {!canEdit && (
         <Alert tone="info" title="Votre rôle permet la consultation des correspondances, pas leur modification." />
@@ -366,7 +366,7 @@ export default async function MappingsPage({
       )}
 
       <Card className="mt-6">
-        <CardTitle hint="Une fiche par produit vendu ; la clé ignore accents, majuscules et espaces (comme les familles de reporting). Avec un code article, une vente portant ce code suit la correspondance même si son libellé change en caisse.">
+        <CardTitle hint="Une fiche par produit vendu. Majuscules, accents et espaces ne comptent pas. Si le produit a un code article, le lien reste bon même quand son nom change en caisse.">
           Correspondances ({mappings.length})
         </CardTitle>
         {!mappings.length ? (

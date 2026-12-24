@@ -15,7 +15,7 @@ import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { COST_CATEGORY_CODES, activeInMonth, costPerRestaurant, monthTotal, monthlyCost } from "@/lib/platform/costs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { NOT_ACTIVITY, addMonths } from "@/lib/services/platform/data-room";
+import { addMonths, usageReel } from "@/lib/services/platform/data-room";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { todayParis } from "@/lib/web/scope";
 
@@ -53,10 +53,6 @@ export async function platformCosts(
   await assertPlatformAdmin(adminUserId, dbx);
   return withoutTenant(async () => {
     const real = sql`o.is_demo = false AND o.is_test = false AND o.deleted_at IS NULL AND o.name <> ${PURGED_SIGNUP_NAME}`;
-    const excluded = sql.join(
-      NOT_ACTIVITY.map((x) => sql`${x}`),
-      sql`, `,
-    );
     const [rows, open, usage] = await Promise.all([
       dbx.select().from(C).orderBy(desc(C.startedOn), C.label),
       dbx.execute(sql`SELECT count(*)::int AS n FROM organizations o WHERE ${real} AND o.suspended_at IS NULL`),
@@ -64,8 +60,7 @@ export async function platformCosts(
         SELECT o.id, o.name, coalesce(a.n, 0)::int AS actions, coalesce(m.n, 0)::int AS emails
         FROM organizations o
         LEFT JOIN (SELECT organization_id, count(*) AS n FROM audit_log
-          WHERE created_at > now() - interval '30 days' AND source NOT IN ('systeme', 'assistance')
-            AND split_part(action, '.', 1) NOT IN (${excluded}) GROUP BY 1) a ON a.organization_id = o.id
+          WHERE created_at > now() - interval '30 days' AND ${usageReel("audit_log")} GROUP BY 1) a ON a.organization_id = o.id
         LEFT JOIN (SELECT organization_id, count(*) AS n FROM email_outbox
           WHERE status = 'envoye' AND created_at > now() - interval '30 days' GROUP BY 1) m ON m.organization_id = o.id
         WHERE ${real} AND coalesce(a.n, 0) + coalesce(m.n, 0) > 0

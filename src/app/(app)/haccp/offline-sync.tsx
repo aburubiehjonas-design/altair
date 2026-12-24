@@ -128,6 +128,12 @@ async function prepareOfflinePages() {
   });
 }
 
+/** Tournée reçue en partie (C01-088) : seuls les relevés non pris restent sur l'appareil, avec leur motif. */
+export function remaining(b: OfflineBatch, refused?: { clientRef: string; reason: string }[]): OfflineBatch[] {
+  const entries = b.entries.filter((e) => refused?.some((r) => r.clientRef === e.clientRef));
+  return entries.length ? [{ ...b, entries, error: `${refused![0]!.reason}.` }] : [];
+}
+
 let readingsBusy = false;
 /**
  * Envoie les tournées de température gardées sur l'appareil, depuis n'importe quelle page HACCP (avant, seulement depuis la
@@ -159,10 +165,12 @@ export async function flushReadings(): Promise<{ sent: number; refused: string |
       if (r.other || r.retry) continue;
       writeQueue(
         store(),
-        readQueue(store()).flatMap((x) => (x.id !== b.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
+        readQueue(store()).flatMap((x) =>
+          x.id !== b.id ? [x] : r.ok ? remaining(x, r.refused) : [{ ...x, error: r.message }],
+        ),
       );
-      if (r.ok) out.sent += b.entries.length;
-      else out.refused = r.message;
+      if (r.ok) out.sent += b.entries.length - (r.refused?.length ?? 0);
+      if (!r.ok || r.refused?.length) out.refused = r.ok ? `${r.refused![0]!.reason}.` : r.message;
     }
   } finally {
     readingsBusy = false;
@@ -268,6 +276,14 @@ export function HaccpOfflineSync() {
     );
     setQueue(readActions(store()));
   };
+  /** Le motif a pu disparaître (fiche remise en service, responsable connecté) : nouvel essai de la saisie affichée. */
+  const again = () => {
+    writeActions(
+      store(),
+      readActions(store()).map((a) => (a.id === failed[0]?.id ? { ...a, error: null } : a)),
+    );
+    void flush();
+  };
   return (
     <div
       data-haccp-offline
@@ -299,11 +315,20 @@ export function HaccpOfflineSync() {
         )}
         {badTemps > 0 && (
           <Link
-            href="/haccp/releves"
+            href={`/haccp/releves?e=${temps.find((b) => b.error)?.establishmentId ?? ""}`}
             className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs"
           >
             Voir les relevés
           </Link>
+        )}
+        {failed.length > 0 && (
+          <button
+            type="button"
+            onClick={again}
+            className="min-h-11 rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs"
+          >
+            Réessayer
+          </button>
         )}
         {failed.length > 0 && (
           <button

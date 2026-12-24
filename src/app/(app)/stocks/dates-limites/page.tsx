@@ -64,7 +64,7 @@ export default async function ExpiryPage({
     <PageHeader
       eyebrow="ALTAIR Stocks"
       title="Dates limites"
-      description="Lots reçus avec une DLC (date limite de consommation) ou une DDM (date de durabilité minimale, ex-DLUO), saisies à la réception d'une commande ou ici. Le reste en stock est estimé (premier entré, premier sorti) : vérifiez toujours l'étiquette. Un produit à DLC dépassée ne doit pas être servi."
+      description="Les produits reçus avec une date limite : DLC (à ne jamais dépasser) ou DDM (à consommer de préférence avant, l'ancienne DLUO). Ce qu'il en reste est estimé : vérifiez toujours l'étiquette. Un produit à DLC dépassée ne doit pas être servi."
     />
   );
   if (!est)

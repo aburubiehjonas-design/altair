@@ -41,7 +41,7 @@ export default async function OrderGroupsPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Commandes groupées"
-        description="Une seule commande chez un fournisseur pour plusieurs établissements : un bon par établissement, prérempli avec ses quantités recommandées, les frais de livraison répartis au prorata, et un seul e-mail au fournisseur avec la liste et l'adresse de chacun."
+        description="Une seule commande chez un fournisseur pour plusieurs restaurants. Chacun a son bon avec ses quantités, et les frais de livraison sont partagés selon les montants. Le fournisseur reçoit un seul e-mail avec la liste et l'adresse de chacun."
         actions={
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
             ← Commandes

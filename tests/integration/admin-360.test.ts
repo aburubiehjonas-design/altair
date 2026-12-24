@@ -138,6 +138,14 @@ describe("modules et usage d'un client", () => {
     await act("planning.publish");
     await act("auth.login");
     await act("stock.recompute", "systeme");
+    // Réponse d'ALTAIR à une demande : écrite chez le client, ce n'est pas son activité (C14-044).
+    await writeAudit(db, {
+      organizationId: C.org.id,
+      userId: A.userId,
+      action: "feedback.answer",
+      entityType: "feedback",
+      source: "web",
+    });
     const u = await clientUsage(A.userId, R.org.id);
     expect(u).toMatchObject({ people30: 1, actions30: 3, requests: { total: 0, waiting: 0 } });
     expect(u.modules).toEqual([
@@ -160,15 +168,17 @@ describe("journal de l'administration", () => {
     });
     const all = await adminJournal(A.userId);
     expect(all.lines.every((l) => l.label !== "Base de données consultée")).toBe(true);
-    expect(all.lines[0]).toMatchObject({
+    expect(all.lines[0]!.label).toBe("Réponse d'ALTAIR à une demande");
+    expect(all.lines[1]).toMatchObject({
       label: "Modules changés par ALTAIR",
       client: { id: R.org.id, name: "Crêperie Émile", deleted: false },
     });
-    expect(all.lines[0]!.detail).toContain("→ HACCP, RH & Planning");
+    expect(all.lines[1]!.detail).toContain("→ HACCP, RH & Planning");
     expect((await adminJournal(A.userId, { kind: "consultations" })).total).toBe(1);
     expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(3);
     expect((await adminJournal(A.userId, { kind: "clients", q: "emile" })).total).toBe(1);
     expect((await adminJournal(A.userId, { q: "cafe" })).lines.map((l) => l.label)).toEqual([
+      "Réponse d'ALTAIR à une demande",
       "Connexion débloquée par ALTAIR",
     ]);
   });
@@ -180,6 +190,21 @@ describe("journal de l'administration", () => {
     const j = await adminJournal(A.userId, { kind: "groupes" });
     expect(j.lines.map((l) => l.detail)).toEqual(expect.arrayContaining(["Groupe fictif", "Ancien"]));
     expect(j.lines.every((l) => l.client === null)).toBe(true);
+  });
+
+  it("réponse à une demande et adresse des mercuriales d'un groupe y figurent, pas celle d'un restaurant (C14-045)", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Groupe mercuriale");
+    const adresse = (entityType: string, entityId: string, organizationId: string | null) =>
+      writeAudit(db, { organizationId, userId: A.userId, action: "price_list_inbox.create", entityType, entityId });
+    await adresse("establishment_group", g.id, null);
+    await adresse("establishment", R.org.id, R.org.id);
+    const j = await adminJournal(A.userId, { kind: "groupes", q: "" });
+    expect(j.lines.filter((l) => l.label.startsWith("Adresse des mercuriales")).map((l) => l.detail)).toEqual([
+      "Groupe Groupe mercuriale",
+    ]);
+    const clients = await adminJournal(A.userId, { kind: "clients" });
+    expect(clients.lines.find((l) => l.label === "Réponse d'ALTAIR à une demande")?.client?.id).toBe(C.org.id);
+    expect((await adminJournal(A.userId)).lines.map((l) => l.label)).toContain("Réponse d'ALTAIR à une demande");
   });
 
   it("liste les administrateurs ALTAIR", async () => {
@@ -199,6 +224,18 @@ describe("journal de l'administration", () => {
 });
 
 describe("chiffres et supervision", () => {
+  it("une action d'avant la note d'origine compte si une personne l'a faite, pas un automatisme", async () => {
+    const N = await makeTenant("Ancien client");
+    const avant = (await dataRoom(A.userId)).active.orgs30;
+    await db.insert(schema.auditLog).values({ organizationId: N.org.id, action: "stock.recompute", entityType: "x" });
+    expect((await dataRoom(A.userId)).active.orgs30).toBe(avant);
+    await db
+      .insert(schema.auditLog)
+      .values({ organizationId: N.org.id, userId: N.userId, action: "shift.create", entityType: "x" });
+    expect((await dataRoom(A.userId)).active.orgs30).toBe(avant + 1);
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, N.org.id));
+  });
+
   it("une inscription effacée n'est plus un client, mais reste dans le parcours", async () => {
     const P = await makeTenant(PURGED_SIGNUP_NAME);
     await db
