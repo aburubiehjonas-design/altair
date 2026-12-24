@@ -22,7 +22,7 @@ describe("Phrases d'en-tête des Réglages (audit 360° C07-021)", () => {
     const coupe = css.indexOf(
       "[data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2",
     );
-    const entier = css.indexOf("@media (max-width: 19.9rem) { [data-page-desc]");
+    const entier = css.indexOf(":where([data-grand-texte]) { [data-page-desc]");
     expect(coupe).toBeGreaterThan(0);
     expect(entier).toBeGreaterThan(coupe);
   });

@@ -130,6 +130,21 @@ describe("Accueil › chiffres clés", () => {
     expect(tile("fin-mois")).toMatchObject({ note: "pas d'objectif fixé", figure: { value: null, status: "missing" } });
   });
 
+  it("restaurant ouvert en cours de mois l'an dernier : aucune hausse annoncée, la raison est écrite", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Récent SAS" });
+    const recent = (await createEstablishment(B.ctx, { companyId: co.id, name: "Récent" })).id;
+    await sales(B, recent, "2025-12-20", "2026-01-31", "1000.00");
+    await sales(B, recent, "2026-11-01", "2026-12-22", "1000.00");
+    const one = await tiles([recent], B.ctx);
+    // Vingt-deux jours face à trois : « +633 % » serait faux. Hier se compare, le jour existait déjà.
+    expect(one.tile("ca-mois")).toMatchObject({ change: null, note: "moins d'un an de ventes", alert: false });
+    for (const k of ["resultat", "salaires", "achats", "prime"]) expect(one.tile(k).change).toBeNull();
+    expect(one.tile("ca-jour").change?.direction).toBe("flat");
+    const both = await tiles([recent, voisin], B.ctx);
+    expect(both.tile("ca-mois").note).toBe("moins d'un an de ventes pour 2 restaurants sur 2");
+    expect(both.tile("ca-jour").change).toBeNull();
+  });
+
   it("restaurant dont les ventes n'arrivent plus : la date du dernier jour reçu est écrite", async () => {
     const { tile } = await tiles([bistrot]);
     expect(tile("ca-jour").label).toBe("Ventes du dimanche 20");

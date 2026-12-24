@@ -39,7 +39,7 @@ export default async function NotorieteAdsPage() {
         le fichier et l&apos;importez dans Google Ads Editor. Aucun nom de logiciel concurrent n&apos;est utilisé.
       </Alert>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Card data-ads-budget>
           <CardTitle hint="Google peut dépenser jusqu'au double du budget certains jours, mais jamais plus de 30,4 fois le budget quotidien sur un mois.">
             Choisir un budget et télécharger

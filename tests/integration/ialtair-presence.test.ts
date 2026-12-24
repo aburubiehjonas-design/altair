@@ -1,15 +1,16 @@
 /** IA.LTAIR : heures d'une personne, retards, repos, réservations, hausse d'un produit (contre-audit du 24/12/2026). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
-import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
+import { ROLE_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct, recordLoss } from "@/lib/services/purchasing/products";
+import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
-import { createShift } from "@/lib/services/team/planning";
-import { createEmployee } from "@/lib/services/team/team";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createEmployee, listEmployees } from "@/lib/services/team/team";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -329,6 +330,121 @@ describe("achats, pertes, allergènes", () => {
     expect(b.texte).toMatch(/^Tarte fine : Gluten.*Liste incomplète/);
     expect(b.certitude).toBe("partielle");
     expect((await un("quels allergènes dans le couscous")).certitude).toBe("absente");
+  });
+});
+
+describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
+  it("« combien je paie de loyer » est une charge, et non un salaire", async () => {
+    const b = await un("combien je paie de loyer");
+    expect(b.sujet).toBe("charges");
+    expect(b.titre).not.toBe("Salaire d'une personne");
+    expect((await un("combien gagne Alex")).titre).toBe("Salaire d'une personne");
+  });
+  it("les horaires de la personne nommée, et d'elle seule", async () => {
+    const demain = await un("à quelle heure finit Maël demain");
+    expect(demain.texte).toBe("Maël Fictif travaille le 24/12/2026 de 10:00 à 15:00.");
+    const passe = await un("Maël travaille quand la semaine dernière");
+    expect(passe.tableau?.lignes).toHaveLength(2);
+    expect((await un("Alex travaille quand cette semaine")).texte).toMatch(/^Aucun horaire prévu pour Alex Fictif/);
+  });
+  it("les congés à venir d'une personne, avec leurs dates, et le motif selon les droits", async () => {
+    const [alex] = (await listEmployees(A.ctx, [est])).filter((x) => x.employee.firstName === "Alex");
+    await setAbsence(A.ctx, {
+      employeeId: alex!.employee.id,
+      date: "2027-02-08",
+      until: "2027-02-12",
+      kind: "conge_paye",
+    });
+    const b = await un("quand est-ce que Alex est en congé");
+    expect(b.texte).toMatch(/^Alex Fictif : .*cong.* du 08\/02\/2027 au 12\/02\/2027\.$/i);
+    const limite: AccessContext = { ...A.ctx, role: "custom", permissions: new Set(["team.view"]) } as never;
+    const vu = (await poser("quand est-ce que Alex est en congé", null, limite)).blocs[0]!;
+    expect(vu.texte).toBe("Alex Fictif : absence du 08/02/2027 au 12/02/2027.");
+    expect((await un("quand est-ce que Maël est en congé")).texte).toMatch(/^Aucune absence notée pour Maël/);
+  });
+  it("les dates limites du stock, et non les contrôles d'hygiène", async () => {
+    expect((await un("quelles dlc arrivent")).texte).toMatch(/^Aucune date limite n'est suivie/);
+    await addExpiryLot(A.ctx, {
+      establishmentId: est,
+      itemId: beurre,
+      kind: "dlc",
+      expiresOn: "2026-12-22",
+      receivedOn: "2026-12-10",
+      quantity: "2",
+    } as never);
+    const b = await un("quels produits vont périmer");
+    expect(b.texte).toBe("1 produit à surveiller, dont 1 déjà périmé.");
+    expect(b.tableau?.lignes[0]?.slice(0, 2)).toEqual(["Beurre doux", "22/12/2026"]);
+    expect((await un("quel document va périmer")).sujet).toBe("documents");
+  });
+  it("le nombre de CDD et d'apprentis vient des contrats", async () => {
+    expect((await un("combien de cdd j'ai")).texte).toMatch(/^1 /);
+    expect((await un("combien d'apprentis j'ai")).texte).toBe("Personne dans votre équipe n'a ce type de contrat.");
+  });
+  it("les documents à signer, et non les fins de contrat", async () => {
+    expect((await un("y a-t-il des contrats non signés")).titre).toBe("Documents à signer");
+  });
+  it("les avis de la période demandée", async () => {
+    expect((await un("combien d'avis cette semaine")).texte).toMatch(
+      /^Aucun avis reçu \(cette semaine\)\. Depuis le début : /,
+    );
+    expect((await un("combien d'avis du 10 au 12 décembre")).texte).toMatch(/^3 avis reçus/);
+  });
+  it("les heures supplémentaires comptées par semaine, et la règle quand on demande la règle", async () => {
+    const [mael] = (await listEmployees(A.ctx, [est])).filter((x) => x.employee.firstName === "Maël");
+    for (const j of [16, 17, 18, 19, 20])
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: mael!.employee.id,
+        date: `2026-11-${j}`,
+        startTime: "09:00",
+        endTime: "17:00",
+        breakMinutes: 0,
+      });
+    // 5 jours de 8 h : 40 h, soit 5 h au-delà d'un contrat de 35 h.
+    const b = await un("combien d'heures sup en novembre");
+    expect(b.texte).toBe("Maël Fictif : 5 h supplémentaires.");
+    expect(b.certitude).toBe("partielle");
+    expect(b.aSavoir!.join(" ")).toMatch(/5 journées comptées d'après le planning/);
+    expect((await un("les heures sup d'Alex en novembre")).texte).toMatch(/^Aucune heure .* pour Alex Fictif/);
+    expect((await un("combien d'heures sup")).sujet).toBe("definition");
+  });
+  it("les factures elles-mêmes : la dernière, la plus grosse, au-delà d'un montant", async () => {
+    expect((await un("ma dernière facture")).texte).toMatch(/^La plus récente : Primeur Fictif, le 04\/12\/2026/);
+    expect((await un("dernière facture de la boucherie")).texte).toMatch(
+      /^Je ne trouve pas de fournisseur « boucherie »/,
+    );
+    expect((await un("dernière facture du primeur")).texte).toMatch(/^La plus récente : Primeur Fictif/);
+    expect((await un("factures de plus de 5000 euros en décembre")).texte).toMatch(
+      /^Aucune facture d'achat de plus de/,
+    );
+    expect((await un("combien de factures en décembre")).texte).toMatch(/^1 facture, pour /);
+    expect((await un("quelles factures dois-je payer")).sujet).toBe("a_payer");
+  });
+  it("le coût d'une recette, et le prix qui tient la marge visée", async () => {
+    await saveRecipe(A.ctx, null, {
+      name: "Pancake maison",
+      course: "dessert",
+      portions: "2",
+      sellingPriceTtc: "5",
+      lines: [{ itemId: beurre, quantity: "1", unit: "kg" }],
+    } as never);
+    // 1 kg de beurre à 9 € (prix catalogue le plus récent) pour 2 portions : 4,50 € ; 4,50 ÷ 0,30 × 1,10 = 16,50 €.
+    const b = await un("à combien vendre mes pancakes");
+    expect(b.texte.replace(/[\u00a0\u202f]/g, " ")).toBe(
+      "Pancake maison : 4,50 € de marchandises par portion. Pour garder 70 % de marge, il se vend au moins 16,50 € TTC.",
+    );
+    expect(b.points!.join(" ")).toMatch(/en dessous/);
+    expect((await un("combien coûte ma recette de licorne")).texte).toMatch(
+      /^Je ne trouve pas de fiche technique « licorne »/,
+    );
+  });
+  it("le réveillon est un soir précis", async () => {
+    expect((await un("CA du réveillon de noël l'an dernier")).portee).toMatch(/24 décembre 2025/);
+    expect((await un("prévision du CA pour le réveillon")).portee).toMatch(/31 décembre 2026/);
+  });
+  it("assez de monde : le planning, et non le stock", async () => {
+    expect((await un("est-ce que j'ai assez de monde ce week-end")).sujet).toBe("planning_propose");
   });
 });
 

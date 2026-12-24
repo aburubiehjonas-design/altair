@@ -11,7 +11,7 @@ import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
 import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversCompany, requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { isOutdatedApe } from "@/lib/structure/naf";
 import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
@@ -55,6 +55,7 @@ export default async function EstablishmentPage({
   // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
   // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
   const canTeam = hasPermission(s.ctx, "team.manage");
+  const locked = !(await coversCompany(s.ctx, e.companyId));
   const [signatory, employer, dpaeLogin, dpaeMandate] = canTeam
     ? await Promise.all([
         employerSignatureInfo(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
@@ -193,7 +194,7 @@ export default async function EstablishmentPage({
           >
             Mentions employeur
           </CardTitle>
-          <EmployerForm key={e.id} establishmentId={e.id} compact values={employer} />
+          <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
         </Card>
       )}
       {tab === "employeur" && employer && dpaeLogin && dpaeMandate && (
@@ -216,7 +217,7 @@ export default async function EstablishmentPage({
       {tab === "signature" && signatory && (
         <Card className="max-w-3xl" id="signataire">
           <CardTitle hint="Sert à contresigner tous les documents RH de l'établissement">Signataire</CardTitle>
-          <EmployerSignatory establishmentId={e.id} info={signatory} />
+          <EmployerSignatory establishmentId={e.id} info={signatory} locked={locked} />
         </Card>
       )}
       {/* RG-10 : suppression à part, tout en bas de la fiche (avant : bouton rouge dans la liste, à côté de « Modifier »). */}

@@ -3,6 +3,8 @@
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
+**24/12/2026 (v0.1017)** : AltairPDF : fichiers d'Excel en français convertis avec leurs accents, images rangées dans un bloc du PDF modifiables.
+**24/12/2026 (v0.1021)** : cybersécurité, tour 4 : la fiche de la société, la signature de l'employeur et l'impôt ne se changent plus depuis un seul de ses restaurants.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.1065)** : cybersécurité, tour 5 : le lien d'un contrat signé se ferme 14 jours après la signature, et le planning ne transporte plus les données personnelles vers les rôles qui n'y ont pas droit.
 

@@ -187,6 +187,13 @@ export function lateSales(
 }
 
 /**
+ * Restaurants dont les ventes commencent après la première semaine de la période comparée (ouverture, ou caisse reliée plus
+ * tard) : l'an dernier est incomplet, « +300 % » serait faux. Une semaine de marge couvre les jours de fermeture.
+ */
+export const withoutLastYear = (firstSales: ReadonlyMap<string, string>, previous: Period): string[] =>
+  [...firstSales].filter(([, first]) => first > addDaysIso(previous.from, 6)).map(([id]) => id);
+
+/**
  * CA HT prévu à la fin du mois = ventes reçues depuis le 1er + prévision des jours restants, restaurant par restaurant. Un
  * jour habituel de fermeture compte zéro ; un autre jour sans prévision possible rend le total « manquant ».
  */

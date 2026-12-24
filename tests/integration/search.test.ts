@@ -1,3 +1,4 @@
+import { searchSuggestion } from "@/lib/services/core/search-suggest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -13,7 +14,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, est2: string;
+let est: string, est2: string, estB: string;
 const TODAY = "2026-11-29";
 const keys = async (ctx: Parameters<typeof globalSearch>[0], q: string) =>
   (await globalSearch(ctx, q, TODAY)).groups.map((g) => g.key).sort();
@@ -52,7 +53,7 @@ beforeAll(async () => {
   await createCustomer(B.ctx, { lastName: "Marinier", firstName: "Secret" });
   // Audit 100/100 C-12 : un congélateur de chaque organisation.
   const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
-  const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
   await db.insert(schema.equipment).values([
     {
       organizationId: A.org.id,
@@ -132,6 +133,53 @@ describe("recherche globale", () => {
     expect((await globalSearch({ ...A.ctx, role: "purchasing" }, "marinier", TODAY, db, "equipe")).groups).toEqual([]);
     expect(searchFamily("produits")).toBe("produits");
     expect([searchFamily("salaires"), searchFamily(["produits"]), searchFamily(undefined)]).toEqual([null, null, null]);
+  });
+
+  it("fournisseur par téléphone, ville ou SIRET ; facture par montant exact ; jamais ceux d'un autre compte", async () => {
+    const siret = "12345678900012";
+    const [sup] = await db
+      .insert(schema.suppliers)
+      .values({
+        organizationId: B.org.id,
+        name: "Cave fictive",
+        phone: "01 99 00 12 34",
+        city: "Nîmes",
+        siret,
+        createdBy: B.ctx.userId,
+      })
+      .returning();
+    const items = async (ctx: typeof B.ctx, q: string, key = "fournisseurs") =>
+      ((await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === key)?.items ?? []).map((x) => x.id);
+    for (const q of ["0199001234", "+33 1 99 00 12", "nimes", "123 456 789 00012", "caves nimes"]) {
+      expect(await items(B.ctx, q), q).toEqual([sup!.id]);
+      expect(await items(A.ctx, q), q).toEqual([]);
+    }
+    const [inv] = await db
+      .insert(schema.purchaseInvoices)
+      .values({
+        organizationId: B.org.id,
+        establishmentId: estB,
+        supplierId: sup!.id,
+        invoiceNumber: "F-77",
+        invoiceDate: "2026-12-01",
+        totalHt: "1000.00",
+        totalVat: "200.00",
+        totalTtc: "1200.00",
+        createdBy: B.ctx.userId,
+      })
+      .returning();
+    for (const q of ["1 200,00", "1000.00 €"]) expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+    expect(await items(B.ctx, "1200,01", "factures")).toEqual([]);
+    expect(await items(A.ctx, "1200,00", "factures")).toEqual([]);
+  });
+
+  it("faute de frappe : proposition selon les droits, jamais avec un nom d'un autre compte", async () => {
+    expect(await searchSuggestion(A.ctx, "guérnade", TODAY)).toBe("guérande");
+    expect(await searchSuggestion(A.ctx, "sel guérnade", TODAY)).toBe("sel guérande");
+    expect(await searchSuggestion(B.ctx, "guérnade", TODAY)).toBeNull();
+    expect(await searchSuggestion({ ...A.ctx, role: "staff" }, "guérnade", TODAY)).toBeNull();
+    expect(await searchSuggestion(A.ctx, "zzqxwv", TODAY)).toBeNull();
+    expect(await searchSuggestion(A.ctx, "BC-2026-9999", TODAY)).toBeNull();
   });
 
   it("documents : pas de résultat sans le droit d'ouvrir la page Documents", async () => {

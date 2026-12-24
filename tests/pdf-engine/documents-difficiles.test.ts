@@ -125,3 +125,18 @@ describe("image TIFF", () => {
     await expect(run("images-vers-pdf", "x.tif", (await fax()).subarray(0, 40))).rejects.toThrow(/TIFF illisible/);
   }, 60_000);
 });
+
+describe("fichiers enregistrés par Excel en français", () => {
+  const convert = async (name: string, bytes: Uint8Array) =>
+    textOf(await out(await run("office-vers-pdf", name, bytes)));
+  it("un CSV avec accents devient un PDF juste, au nom du document", async () => {
+    const t = await convert("carte d'été.csv", Buffer.from("Désignation;Prix\r\nCrème brûlée;4,50 \x80\r\n", "latin1"));
+    expect(t).toMatch(/Crème brûlée\s+4,50 €/);
+    expect(t).toMatch(/carte d.été/);
+    expect(t).not.toMatch(/source-/);
+  }, 60_000);
+  it("un long tableau de prix n'est pas rejeté", async () => {
+    const rows = Array.from({ length: 300 }, (_, i) => `Produit ${i};${i};${i},50`).join("\n");
+    expect(await convert("prix.csv", Buffer.from(rows))).toMatch(/299,50/);
+  }, 60_000);
+});

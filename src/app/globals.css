@@ -381,8 +381,6 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 .lift { transition: border-color 140ms ease, background-color 140ms ease; }
 @media (hover: hover) { .lift:hover { border-color: var(--border-strong); } }
 
-/* Halo et quadrillage décoratifs retirés (refonte du 20/12/2026, « pas de dégradés gratuits ») : classes gardées vides. */
-.halo { background-image: none; }
 
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
@@ -439,14 +437,13 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 /* iOS agrandit la page quand un champ a une police < 16 px : on l'évite sur téléphone. */
 @media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; } }
 .touch-manipulation { touch-action: manipulation; }
-/* Texte agrandi par la personne (tour 20, v0.866) : en rem, la largeur ne passe sous 19,9 rem qu'avec une police du navigateur
-   agrandie (un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
-@media (max-width: 19.9rem) {
+/* Texte agrandi par la personne (tour 20, v0.866) : moins de 19,9 rem de large, police du navigateur ou réglage de l'iPhone
+   (attribut posé par src/lib/web/grand-texte.ts ; un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
+:where([data-grand-texte]) {
   /* Bandeau sur plusieurs lignes : il défile avec la page au lieu de couvrir l'écran. */
   header.sticky { position: relative; height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
   /* Filtres et totaux collés aux bords : ils défilent aussi, il ne restait plus de place pour la liste. */
   main .sticky:not(th, td) { position: relative; inset: auto; }
-  :is(details > .absolute, [role="menu"]) { min-width: 0; max-width: calc(100vw - 1rem); }
   body, main { overflow-wrap: anywhere; }
   input, select, textarea { max-width: 100%; min-width: 0; }
   [role="tablist"] { flex-wrap: wrap; max-width: 100%; }
@@ -473,6 +470,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   :is(button, a, label).h-10 { height: auto; min-height: 2.5rem; }
   :is(button, a, label).h-11 { height: auto; min-height: 2.75rem; }
   :is(button, a, label).h-12 { height: auto; min-height: 3rem; }
+  /* Menu ouvert : à la fin, sinon les règles du dessus le réduisaient à la largeur de son bouton (une lettre par ligne). */
+  :is(details > .absolute, [role="menu"], [role="tooltip"]) { min-width: min(14rem, 100vw - 1rem); max-width: calc(100vw - 1rem); }
 }
 /* Tableau dans une zone de défilement focalisable (role="region" tabIndex 0) : c'est la zone qui défile au clavier,
    pas le tableau, qui sinon devient une seconde zone défilante sans focus (axe « scrollable-region-focusable »). */
@@ -524,7 +523,7 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
    plus ; le titre et le contenu montent d'un écran. La phrase entière reste lue par les lecteurs d'écran. */
 @media (max-width: 639px) { [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
 /* Audit 360° C07-021 : avec de gros caractères, ces explications s'affichent en entier au lieu d'être coupées. */
-@media (max-width: 19.9rem) { [data-page-desc], [data-setting-hint] { display: block; -webkit-line-clamp: none; overflow: visible; } }
+:where([data-grand-texte]) { [data-page-desc], [data-setting-hint] { display: block; -webkit-line-clamp: none; overflow: visible; } }
 /* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur
    (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
    agrandies. Souris inchangée. Une petite pastille garde sa taille et étend sa zone de toucher (data-touch-halo). Une grille volontairement dense s'exclut avec data-dense (ses cellules ouvrent un panneau). */

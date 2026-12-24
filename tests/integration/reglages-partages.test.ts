@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { SharedSettingError, coversAllEstablishments } from "@/lib/services/core/scope";
-import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { SharedSettingError, coversAllEstablishments, coversCompany } from "@/lib/services/core/scope";
+import { createCompany, createEstablishment, updateCompany } from "@/lib/services/account/structure";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import {
   getPaymentNoticeSettings,
@@ -30,6 +30,18 @@ import { NO_FAMILY } from "@/lib/purchasing/family-settings";
 import { addRule, removeRule } from "@/lib/services/finance/bank";
 import { deleteImportProfile } from "@/lib/services/finance/sales-import-profiles";
 import { holdRecord, releaseHold, retentionOverview, upcomingRecords } from "@/lib/services/compliance/retention";
+import {
+  deleteEmployerSignature,
+  deleteEmployerStamp,
+  getEmployer,
+  saveEmployerInitials,
+  updateEmployer,
+} from "@/lib/services/team/hr-documents";
+import { resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/services/finance/profit";
+import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
+import { TRIGGERS } from "@/lib/automations/rules";
+import { createRule, setPaused } from "@/lib/services/steering/automations";
+import { resetTemplate, saveTemplate } from "@/lib/services/core/notification-center";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -38,7 +50,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
  */
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let limited: AccessContext, covering: AccessContext;
-let supplier: string, employee: string;
+let supplier: string, employee: string, company: string, first: string;
 const NOW = new Date("2030-06-15T03:00:00Z");
 const supplierRow = async () => (await db.select().from(schema.suppliers).where(eq(schema.suppliers.id, supplier)))[0]!;
 
@@ -46,8 +58,10 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Partage");
   const companyId = (await createCompany(A.ctx, { legalName: "Partage SAS" })).id;
+  company = companyId;
   const one = (await createEstablishment(A.ctx, { companyId, name: "Brasserie Essai" })).id;
   const two = (await createEstablishment(A.ctx, { companyId, name: "Café Essai" })).id;
+  first = one;
   limited = { ...A.ctx, role: "director", establishmentIds: [one] };
   covering = { ...A.ctx, role: "director", establishmentIds: [one, two] };
   supplier = (await createSupplier(A.ctx, { name: "Fournisseur Essai" })).id;
@@ -228,5 +242,76 @@ describe("réglages partagés par tous les établissements", () => {
 
     expect(JSON.stringify(await retentionOverview(covering, NOW))).toContain("confidentiel");
     await releaseHold(covering, hold.id);
+  });
+
+  it("fiche de la société : ni identité, ni impôt, ni calendrier changés depuis un seul de ses établissements", async () => {
+    // Les droits du propriétaire, sur un seul établissement : c'est bien la portée qui refuse, pas le rôle.
+    const owner = { ...limited, role: "owner" as const };
+    const ownerAll = { ...covering, role: "owner" as const };
+    expect(await coversCompany(ownerAll, company)).toBe(true);
+    expect(await coversCompany(owner, company)).toBe(false);
+    const row = async () => (await db.select().from(schema.companies).where(eq(schema.companies.id, company)))[0]!;
+    const before = await row();
+    const tax = {
+      companyId: company,
+      reducedRateEligible: true,
+      reducedRatePct: "15",
+      reducedThreshold: "42500",
+      normalRatePct: "25",
+      sourceNote: "",
+    };
+    const calendar = { companyId: company, fiscalYearEndMonth: "12", corporateTax: "oui", dsnDay: "" } as const;
+    await expect(updateCompany(owner, company, { legalName: "Autre nom" })).rejects.toThrow(SharedSettingError);
+    await expect(saveCorporateTaxSettings(owner, tax)).rejects.toThrow(SharedSettingError);
+    await expect(resetCorporateTaxSettings(owner, company)).rejects.toThrow(SharedSettingError);
+    await expect(saveCalendarSettings(owner, calendar)).rejects.toThrow(SharedSettingError);
+    expect(await row()).toEqual(before);
+
+    await updateCompany(ownerAll, company, { legalName: "Partage Deux SAS" });
+    await saveCorporateTaxSettings(ownerAll, tax);
+    await saveCalendarSettings(ownerAll, calendar);
+    expect(await row()).toMatchObject({ legalName: "Partage Deux SAS", calendarSettings: { corporateTax: true } });
+    await resetCorporateTaxSettings(ownerAll, company);
+  });
+
+  it("employeur : une personne limitée corrige l'adresse de son établissement, jamais le signataire ni la signature", async () => {
+    const full = {
+      representativeName: "Alex Fictif",
+      siret: "",
+      apeCode: "",
+      addressLine: "1 rue de l'Essai",
+      postalCode: "75001",
+      city: "Paris",
+    };
+    await updateEmployer(covering, first, full);
+    const { employer } = await getEmployer(limited, first);
+    const seen = { ...employer, addressLine: "2 rue de l'Essai", postalCode: "75002", city: "Paris" };
+    const input = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, v ?? ""])) as typeof full;
+    await updateEmployer(limited, first, input);
+    const after = await getEmployer(limited, first);
+    expect(after.establishment).toMatchObject({ addressLine: "2 rue de l'Essai", postalCode: "75002" });
+    await expect(updateEmployer(limited, first, { ...input, representativeName: "Un Autre" })).rejects.toThrow(
+      SharedSettingError,
+    );
+    await expect(saveEmployerInitials(limited, first, "U.A.")).rejects.toThrow(SharedSettingError);
+    await saveEmployerInitials(covering, first, "A.F.");
+    await expect(deleteEmployerSignature(limited, first)).rejects.toThrow(SharedSettingError);
+    await expect(deleteEmployerStamp(limited, first)).rejects.toThrow(SharedSettingError);
+    const [marks] = await db.select().from(schema.employerSignatures);
+    expect(marks).toMatchObject({ signerName: "Alex Fictif", initials: "A.F." });
+  });
+
+  it("automatisations et modèles de messages : l'arrêt général et les textes communs sont réservés", async () => {
+    // Les droits du propriétaire, sur un seul établissement : c'est bien la portée qui refuse, pas le rôle.
+    const owner = { ...limited, role: "owner" as const };
+    const ownerAll = { ...covering, role: "owner" as const };
+    const template = { category: "planning", channel: "email", subject: "x", body: "y" } as const;
+    await expect(setPaused(owner, true, "Essai fictif")).rejects.toThrow(SharedSettingError);
+    await expect(saveTemplate(owner, template)).rejects.toThrow(SharedSettingError);
+    await expect(resetTemplate(owner, "planning", "email")).rejects.toThrow(SharedSettingError);
+    const rule = { name: "Essai", trigger: TRIGGERS[0]!.code, recipientIds: [A.ctx.userId] };
+    await expect(createRule(owner, rule)).rejects.toThrow(SharedSettingError);
+    await setPaused(ownerAll, true, "Essai fictif");
+    await setPaused(ownerAll, false, null);
   });
 });
