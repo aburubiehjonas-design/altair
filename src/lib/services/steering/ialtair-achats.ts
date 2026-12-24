@@ -235,6 +235,38 @@ export async function prixCarte(d: Demande): Promise<Bloc> {
     .filter((x) => x.prix.compare(x.juste) < 0)
     .sort((a, b) => b.juste.sub(b.prix).compare(a.juste.sub(a.prix)));
   const reste = fiches.length - lus.length;
+  // « Quel est mon plat le plus cher ? » : le prix payé par le client.
+  const sens = /(?<= |^)(plus|moins) chers?(?= |$)/.exec(d.texte)?.[1];
+  if (sens) {
+    const vendus = fiches
+      .flatMap(({ recipe: r }) => (r.sellingPriceTtc ? [{ nom: r.name, prix: Money.of(r.sellingPriceTtc) }] : []))
+      .sort((a, b) => (sens === "plus" ? b.prix.compare(a.prix) : a.prix.compare(b.prix)));
+    return blocChiffres("plats", d, null, {
+      titre: "Prix de la carte",
+      portee: null,
+      texte: vendus.length
+        ? `Le ${sens} cher de la carte : ${vendus[0]!.nom}, ${formatEUR(vendus[0]!.prix)} TTC.`
+        : "Aucune fiche technique ne porte de prix de vente.",
+      chiffres: [],
+      certitude: !vendus.length ? "absente" : vendus.length < fiches.length ? "partielle" : "sure",
+      sources: ["Fiches techniques"],
+      ...(vendus.length > 1
+        ? {
+            tableau: {
+              colonnes: ["Plat", "Prix TTC"],
+              nombres: [1],
+              lignes: vendus.slice(0, LIGNES_MAX).map((x) => [x.nom, formatEUR(x.prix)]),
+              ...(vendus.length > LIGNES_MAX ? { reste: `${vendus.length - LIGNES_MAX} autres plats.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir:
+        vendus.length < fiches.length
+          ? [`${pluriel(fiches.length - vendus.length, "fiche")} sans prix de vente : non comptées.`]
+          : [],
+      liens: [lienPeriode(d, "/menus", "Voir la carte", null)],
+    });
+  }
   return blocChiffres("plats", d, null, {
     titre: "Prix de la carte",
     portee: null,

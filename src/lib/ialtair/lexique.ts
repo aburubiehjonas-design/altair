@@ -54,7 +54,7 @@ const FORTS: Partial<Record<IntentionId, string>> = {
 
 /** Le sujet n'est pas dans ALTAIR : ne rien proposer vaut mieux qu'un chiffre sans rapport. */
 const HORS_SUJET =
-  /(?<= |^)(?:perdre du poids|taxi|blague|match|heure est il|(?:reserve|reserver)(?: moi)? (?:un|une) (?:train|avion|hotel|taxi|billet)|foot|coupe du monde|(?:qui|equipe) (?:a )?gagnee?|film|musique|chanson|poeme|meteo|president|capitale|(?:fera|faire|fait)(?: t il)? (?:beau|froid|chaud|moche)|pleuvoir|(?:il )?pleut|horoscope|amour|traduis|traduire)(?= |$)/;
+  /(?<= |^)(?:perdre du poids|taxi|blague|match|heure est il|(?:reserve|reserver)(?: moi)? (?:un|une) (?:train|avion|hotel|taxi|billet)|foot|coupe du monde|(?:qui|equipe) (?:a )?gagnee?|film|musique|chanson|poeme|president|capitale|horoscope|amour|traduis|traduire)(?= |$)/;
 
 interface Entree {
   id: IntentionId;
