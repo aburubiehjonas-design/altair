@@ -296,7 +296,9 @@ export default async function AuditJournalPage({
       </Card>
       <Card>
         {res.total === 0 ? (
-          <EmptyState title="Aucun événement ne correspond aux filtres." />
+          <EmptyState title="Aucun événement ne correspond aux filtres.">
+            Élargissez les dates ou retirez un filtre dans « Filtrer ou exporter ».
+          </EmptyState>
         ) : (
           <>
             <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>

@@ -164,9 +164,19 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "agrandir le texte",
       "agrandir les lettres",
       "taille du texte",
+      "écrire plus gros",
+      "écriture plus grosse",
       "je vois mal",
     ],
     text: "Sur téléphone, agrandissez le texte dans les réglages du téléphone : ALTAIR suit. Sur ordinateur, appuyez sur Ctrl et + (Cmd et + sur Mac).",
+  },
+  {
+    words: ["bon cadeau", "carte cadeau", "chèque cadeau"],
+    text: "ALTAIR ne vend pas de bons cadeaux. Notez-les dans votre caisse.",
+  },
+  {
+    words: ["note de frais"],
+    text: "ALTAIR n'a pas de notes de frais. Envoyez les tickets à votre comptable ou dans Pennylane.",
   },
   {
     words: ["entretien annuel", "entretien professionnel", "entretien individuel"],

@@ -58,7 +58,9 @@ export default async function LotSearchPage({
         </button>
       </form>
       {r.query.length < 2 ? (
-        <EmptyState title="Saisissez au moins 2 caractères" />
+        <EmptyState title="Saisissez au moins 2 caractères">
+          Tapez le début du numéro de lot écrit sur l&apos;étiquette, ou le nom du produit.
+        </EmptyState>
       ) : !total ? (
         <EmptyState title={`Rien trouvé pour « ${r.query} »`}>
           Le n° de lot se note au contrôle à réception, sur la photo d&apos;étiquette ou à la réception d&apos;une
