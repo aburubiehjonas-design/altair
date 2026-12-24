@@ -56,6 +56,8 @@ export interface ExportTable {
   widths: number[];
   /** Mention du bas de page du PDF ; « prix HT · exporté via ALTAIR » par défaut. */
   footer?: string;
+  /** Avertissement écrit en entier sous le tableau du PDF, sur plusieurs lignes au besoin. */
+  note?: string | null;
 }
 
 const MISSING = "Donnée manquante";
@@ -337,6 +339,20 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     );
     y -= 15;
   });
+  if (t.note) {
+    const lines: string[] = [];
+    for (const word of clean(t.note).split(" ")) {
+      const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
+      if (lines.length && reg.widthOfTextAtSize(longer, 9) <= W - 8) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    y -= 8;
+    for (const l of lines) {
+      if (y < 42) newPage(false);
+      page.drawText(l, { x: MX + 4, y, size: 9, font: reg, color: INK });
+      y -= 13;
+    }
+  }
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: MX, y: 30 }, end: { x: A4L.w - MX, y: 30 }, thickness: 0.5, color: RULE });
     const n = `${i + 1} / ${pages.length}`;

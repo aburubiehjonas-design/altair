@@ -282,7 +282,7 @@ export async function markOpenToday(
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = serviceDay(now);
   return dbx.transaction(async (tx) => {
-    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId)).for("update");
     // HACCP-02 : chaque jour rouvert est gardé (l'ancienne date unique était écrasée, l'historique changeait après coup).
     const openDays = addOpenDay(before?.openDays, today);
     const [row] = await tx
