@@ -62,6 +62,13 @@ export function DeleteCompanyForm({
       >
         {p ? "Suppression…" : "Supprimer définitivement la société"}
       </button>
+      {archived && !ok && (
+        <p className="text-xs text-muted">
+          {typed.trim()
+            ? "Le nom tapé est différent : recopiez-le exactement."
+            : "Tapez le nom pour activer le bouton."}
+        </p>
+      )}
       {!archived && (
         <p className="text-xs text-muted" data-archive-needed>
           Téléchargez d&apos;abord l&apos;archive (étape 1).
