@@ -74,7 +74,8 @@ export async function recordSyncRun(
   await dbx
     .update(schema.integrationConnections)
     .set({ consecutiveFailures, nextSyncAt })
-    .where(eq(schema.integrationConnections.id, c.id));
+    // Coupée pendant la lecture : rien n'est reprogrammé (C12-036).
+    .where(and(eq(schema.integrationConnections.id, c.id), ne(schema.integrationConnections.status, "disabled")));
   await dbx.insert(schema.integrationSyncRuns).values({
     organizationId: c.organizationId,
     establishmentId: c.establishmentId,

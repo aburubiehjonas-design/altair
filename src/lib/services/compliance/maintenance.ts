@@ -4,7 +4,7 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -341,6 +341,8 @@ export async function reportIssue(
       description: d.description,
       severity: d.severity,
       photoMime: mime,
+      // L'image compte aussi (C12-034) : deux photos différentes sont deux signalements.
+      photo: mime ? Buffer.from(photo!) : null,
       reportedBy: ctx.userId,
     };
     // Panne envoyée deux fois : une seule fiche, l'équipe n'est prévenue qu'une fois.
@@ -348,7 +350,7 @@ export async function reportIssue(
     if (deja) return { id: deja.id };
     const [row] = await tx
       .insert(schema.maintenanceIssues)
-      .values({ ...saisie, photo: mime ? Buffer.from(photo!) : null })
+      .values(saisie)
       .returning({ id: schema.maintenanceIssues.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -681,19 +683,21 @@ export async function recordIntervention(
       cancelledAt: null,
     };
     const deja = await dejaSaisi(tx, schema.maintenanceInterventions, `intervention:${e.id}`, saisie);
-    if (deja) return deja;
-    const [row] = await tx.insert(schema.maintenanceInterventions).values(saisie).returning();
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "maintenance_intervention.create",
-      entityType: "maintenance_intervention",
-      entityId: row!.id,
-      after: row,
-    });
+    const [row] = deja ? [deja] : await tx.insert(schema.maintenanceInterventions).values(saisie).returning();
+    if (!deja)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "maintenance_intervention.create",
+        entityType: "maintenance_intervention",
+        entityId: row!.id,
+        after: row,
+      });
+    // Renvoyée en cochant « panne réparée » ou un contrôle (C12-034) : la visite existe, ce qui manque est ajouté.
     if (issue && d.resolveIssue) await markRepaired(tx, ctx, issue, d.description, row!.id);
     else if (issue) await takeCharge(tx, ctx, issue.id, row!.id);
-    if (d.registerTopic)
+    const observations = `${e.name} : ${d.description}`.slice(0, 2000);
+    if (d.registerTopic && !(deja && (await auRegistre(tx, ctx, row!, d.registerTopic, observations))))
       await addRegisterEntry(
         ctx,
         {
@@ -703,7 +707,7 @@ export async function recordIntervention(
           organism: d.provider,
           performedOn: d.performedOn,
           nextDueOn,
-          observations: `${e.name} : ${d.description}`.slice(0, 2000),
+          observations,
         },
         today,
         tx,
@@ -715,6 +719,37 @@ export async function recordIntervention(
 
 /** Lien entre une ligne du registre de sécurité et l'intervention qui l'a écrite. */
 export const interventionRef = (id: string) => `intervention:${id}`;
+
+/** Contrôle déjà noté pour cette visite : sa propre ligne, ou celle du rapport qu'elle a complétée. */
+async function auRegistre(
+  tx: Tx,
+  ctx: AccessContext,
+  visite: { id: string; establishmentId: string; performedOn: string },
+  topic: string,
+  observations: string,
+) {
+  const r = schema.registerEntries;
+  const [ligne] = await tx
+    .select({ id: r.id })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        isNull(r.cancelledAt),
+        or(
+          eq(r.sourceRef, interventionRef(visite.id)),
+          and(
+            eq(r.establishmentId, visite.establishmentId),
+            eq(r.topic, topic),
+            eq(r.performedOn, visite.performedOn),
+            sql`position(${observations} in coalesce(${r.observations}, '')) > 0`,
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  return !!ligne;
+}
 
 /** Le réparateur est passé sans finir (pièce à commander) : la panne n'est plus « à prendre en charge » (C06-056). */
 async function takeCharge(tx: Tx, ctx: AccessContext, issueId: string, interventionId: string) {

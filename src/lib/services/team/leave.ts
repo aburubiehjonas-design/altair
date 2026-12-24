@@ -440,7 +440,8 @@ export async function addLeaveAdjustment(
       reason: v.reason,
       createdBy: ctx.userId,
     };
-    if (await dejaSaisi(tx, schema.leaveAdjustments, `compteur:${e.id}`, saisie)) return;
+    const suite = { employeeId: e.id, counter: v.counter };
+    if (await dejaSaisi(tx, schema.leaveAdjustments, `compteur:${e.id}`, saisie, suite)) return;
     const [row] = await tx.insert(schema.leaveAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

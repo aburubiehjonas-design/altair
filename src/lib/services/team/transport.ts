@@ -701,6 +701,9 @@ export const AUTO_REQUEST_FROM_DAY = 5;
  * 7 jours est rappelée une seule fois (`sendTransportSecondReminders`).
  */
 let lastRunDay: string | null = null;
+/** Après un échec : pas de nouvelle passe avant cette heure (C12-035). */
+let retryAt = 0;
+const RETRY_AFTER_MS = 3_600_000;
 export async function runTransportReminders(
   now: Date,
   parisHourNow: number,
@@ -711,6 +714,7 @@ export async function runTransportReminders(
   const today = todayParis(now);
   // Une passe par jour suffit (le planificateur tourne toutes les minutes) ; un redémarrage relance sans doublon (clé unique).
   if (lastRunDay === today && !opts.force) return { sent: 0, establishments: 0 };
+  if (now.getTime() < retryAt && !opts.force) return { sent: 0, establishments: 0 };
   lastRunDay = today;
   const month = today.slice(0, 7);
   const reasons =
@@ -756,8 +760,11 @@ export async function runTransportReminders(
       suite.rater(`établissement ${p.establishmentId}`, e);
     }
   }
-  // En échec : reprise à la passe suivante plutôt que demain (les demandes déjà parties ne repartent pas, clé unique).
-  if (suite.rates()) lastRunDay = null;
+  // En échec : reprise une heure plus tard plutôt que demain, ni à chaque minute (les demandes déjà parties ne repartent pas, clé unique).
+  if (suite.rates()) {
+    lastRunDay = null;
+    retryAt = now.getTime() + RETRY_AFTER_MS;
+  }
   suite.conclure();
   return { sent, establishments };
 }

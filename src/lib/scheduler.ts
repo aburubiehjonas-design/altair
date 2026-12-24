@@ -533,10 +533,11 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const sg = await generateAutoPosts(now);
         const si = await renderPendingImages();
         if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
-        const sp = await runSocialPublisher(now, publicAppUrl());
         const ss = await refreshSocialStats(now);
         const sv = await purgeSocialVideos(now);
         if (sv) info(`réseaux sociaux : ${sv} vidéo(s) effacée(s) après publication`);
+        // En dernier : son échec, signalé à la supervision, n'empêche pas ce qui précède.
+        const sp = await runSocialPublisher(now, publicAppUrl());
         if (sg || sp.published || sp.failed || ss)
           info(
             `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,

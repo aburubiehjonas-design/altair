@@ -390,6 +390,10 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
   });
 }
 
+/** Fiche fusionnée ou effacée entre l'ouverture et l'enregistrement (C12-039) : avant, la réponse était un succès, sans rien écrire. */
+const FICHE_PARTIE =
+  "Cette fiche vient d'être fusionnée ou effacée : rien n'a été enregistré. Recherchez le client et recommencez.";
+
 export async function updateCustomer(ctx: AccessContext, id: string, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   const { allergyConsent, ...d } = customerSchema.parse(input);
@@ -409,6 +413,7 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
       .set({ ...d, phone, updatedAt: new Date() })
       .where(eq(schema.customers.id, id))
       .returning();
+    if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) =>
       k === "tags"
         ? d.tags !== undefined && d.tags.join("|") !== before.tags.join("|")
@@ -469,6 +474,7 @@ export async function setConsent(
       })
       .where(eq(schema.customers.id, id))
       .returning();
+    if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
