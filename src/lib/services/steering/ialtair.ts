@@ -1004,6 +1004,25 @@ export async function repondre(
     suites: [...suites],
     contexte,
   });
+  /** Un refus coupe la conversation : la suite ne reprend pas le sujet encore d'avant (CA15-10). */
+  const refuser = (b: Bloc, suites: readonly string[], sujets: IntentionId[] = []): Reponse =>
+    fin([b], suites, {
+      sujets,
+      periode: null,
+      precision: null,
+      question: null,
+      etablissement: avant?.etablissement ?? null,
+      refus: { titre: b.titre, texte: b.texte },
+    });
+  const ditBrut = normaliser(brut);
+  const repete = avant?.refus ? relance(ditBrut, ["ca"]) : null;
+  const corrige = /^(?:(?:et|non|pardon|plutot|je voulais dire) )+(.+)$/.exec(ditBrut)?.[1];
+  if (
+    avant?.refus &&
+    ((repete && ["pourquoi", "juger", "formule"].includes(repete.genre) && ditBrut !== "ca va") ||
+      (!avant.sujets.length && corrige && seulementPeriode(corrige)))
+  )
+    return refuser(bloc({ sujet: "incompris", ...avant.refus }), [], avant.sujets);
   /** Sujets proches d'abord : une question mal lue se rattrape en un clic. */
   const proches = () =>
     l.autres
@@ -1051,15 +1070,13 @@ export async function repondre(
       [],
     );
   if (motDePasseDemande(l.texte))
-    return fin(
-      [
-        bloc({
-          sujet: "refus",
-          titre: "Mots de passe et codes",
-          texte:
-            "Je ne connais et ne donne aucun mot de passe ni aucun code. Chacun change le sien depuis la page de connexion, avec « Mot de passe oublié ».",
-        }),
-      ],
+    return refuser(
+      bloc({
+        sujet: "refus",
+        titre: "Mots de passe et codes",
+        texte:
+          "Je ne connais et ne donne aucun mot de passe ni aucun code. Chacun change le sien depuis la page de connexion, avec « Mot de passe oublié ».",
+      }),
       [],
     );
   // « Combien d'heures travaille Lou par semaine ? » : ses heures, et non la durée maximale.
@@ -1190,69 +1207,62 @@ export async function repondre(
   const limite = LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
   if (limite) {
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
-    return fin([bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien })], []);
+    return refuser(bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien }), []);
   }
   if (donneePersonnelle(l.texte))
-    return fin(
-      [
-        bloc({
-          sujet: "page",
-          titre: "Coordonnées",
-          texte:
-            "Je n'écris pas les coordonnées ici. Celles d'une personne de l'équipe sont dans sa fiche, celles d'un fournisseur dans la sienne.",
-          liens: [
-            ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
-              ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
-              : []),
-            ...(hasPermission(ctx, "purchases.view") && !pathHidden("/fournisseurs", vue.view)
-              ? [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }]
-              : []),
-          ],
-        }),
-      ],
+    return refuser(
+      bloc({
+        sujet: "page",
+        titre: "Coordonnées",
+        texte:
+          "Je n'écris pas les coordonnées ici. Celles d'une personne de l'équipe sont dans sa fiche, celles d'un fournisseur dans la sienne.",
+        liens: [
+          ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
+            ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
+            : []),
+          ...(hasPermission(ctx, "purchases.view") && !pathHidden("/fournisseurs", vue.view)
+            ? [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }]
+            : []),
+        ],
+      }),
       [],
     );
   if (salaireDUnePersonne(l.texte))
-    return fin(
-      [
-        bloc({
-          sujet: "page",
-          titre: "Salaire d'une personne",
-          texte:
-            "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
-          liens: [
-            ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
-              ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
-              : []),
-          ],
-        }),
-      ],
+    return refuser(
+      bloc({
+        sujet: "page",
+        titre: "Salaire d'une personne",
+        texte:
+          "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
+        liens: [
+          ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
+            ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
+            : []),
+        ],
+      }),
       sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
     );
   if (ventesParServeur(l.texte))
-    return fin(
-      [
-        bloc({
-          sujet: "incompris",
-          titre: "Ventes par serveur",
-          texte: "ALTAIR ne sait pas qui a fait chaque vente : je ne peux pas donner de chiffre par serveur.",
-        }),
-      ],
+    return refuser(
+      bloc({
+        sujet: "incompris",
+        titre: "Ventes par serveur",
+        texte: "ALTAIR ne sait pas qui a fait chaque vente : je ne peux pas donner de chiffre par serveur.",
+      }),
       sujetPermis(ctx, vue.view, "ca") === "oui" ? [INTENTION.ca.exemples[0]!] : [],
     );
   if (/(?<= |^)pourboires?(?= |$)/.test(l.texte))
-    return fin(
-      [
-        bloc({
-          sujet: "incompris",
-          titre: "Pourboires",
-          texte: "ALTAIR ne suit pas les pourboires : je n'ai aucun chiffre à vous donner.",
-        }),
-      ],
+    return refuser(
+      bloc({
+        sujet: "incompris",
+        titre: "Pourboires",
+        texte: "ALTAIR ne suit pas les pourboires : je n'ai aucun chiffre à vous donner.",
+      }),
       sujetPermis(ctx, vue.view, "paiements") === "oui" ? [INTENTION.paiements.exemples[0]!] : [],
     );
   const impossible = periodeImpossible(l.texte, today);
-  if (impossible) return fin([bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible })], []);
+  if (impossible)
+    return refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), [], l.intentions);
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
   const comparee = separerComparaison(l.texte);

@@ -154,3 +154,27 @@ describe("limites", () => {
     expect((await un("j'ai un contrôle bientôt ?")).titre).toBe("Contrôle officiel");
   });
 });
+
+describe("après un refus", () => {
+  const suite = async (...questions: string[]) => {
+    let r = await repondre(A.ctx, questions[0]!, vue, null, NOW);
+    for (const q of questions.slice(1)) r = await repondre(A.ctx, q, vue, r.contexte, NOW);
+    return r.blocs[0]!;
+  };
+  it("« pourquoi ? » parle du refus, et non du sujet encore d'avant", async () => {
+    const b = await suite("mes ventes par heure en décembre", "combien gagne Camille Fictif ?", "pourquoi ?");
+    expect(b.titre).toBe("Salaire d'une personne");
+    expect((await suite("masse salariale", "CA du 31 février", "pourquoi ?")).titre).toBe("Date à vérifier");
+  });
+  it("une période corrigée reprend le sujet de la date impossible, jamais un chiffre après un refus", async () => {
+    const b = await suite("masse salariale", "CA du 31 février", "non je voulais dire la semaine dernière");
+    expect(b.sujet).toBe("ca");
+    expect(b.portee).toContain("14 au 20 décembre");
+    const c = await suite(
+      "mes ventes par heure",
+      "combien gagne Camille Fictif ?",
+      "non je voulais dire la semaine dernière",
+    );
+    expect(c.sujet).toBe("incompris");
+  });
+});
