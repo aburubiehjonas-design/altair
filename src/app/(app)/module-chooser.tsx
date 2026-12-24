@@ -43,7 +43,8 @@ export function ModuleChooser({ firstName, summary }: { firstName: string; summa
             </>
           ) : null}{" "}
           sont enregistrés
-          {summary.filled.length ? <>, avec {summary.filled.join(", ")}</> : null}. Tout se modifie dans Administration.
+          {summary.filled.length ? <>, avec {summary.filled.join(", ")}</> : null}. Tout se modifie dans Réglages › Mes
+          restaurants.
         </Alert>
       </div>
       <ActionForm

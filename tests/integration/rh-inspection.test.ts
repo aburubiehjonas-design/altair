@@ -267,10 +267,19 @@ describe("dossier contrôle URSSAF", () => {
   });
 
   it("lien expiré ou jeton inconnu : indisponible", async () => {
+    // Mois du jour du partage : les 1er et 2 du mois, le mois en cours n'existait pas encore 48 h plus tôt (CA02-15).
     const past = new Date(Date.now() - 48 * 3_600_000);
+    const month = past.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 7);
     const r = await createRhShare(
       A.ctx,
-      { establishmentId: est, inspector: "inspection_travail", from: CUR, to: CUR, hours: 1, authorName: "Dirigeant" },
+      {
+        establishmentId: est,
+        inspector: "inspection_travail",
+        from: month,
+        to: month,
+        hours: 1,
+        authorName: "Dirigeant",
+      },
       past,
     );
     await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);

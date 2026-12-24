@@ -141,7 +141,7 @@ export async function saveOnlineSettings(
       onlineAutoConfirm: d.autoConfirm,
       onlineLeadMinutes: d.leadMinutes,
       onlineDays: d.days,
-      onlineMessage: d.message,
+      onlineMessage: d.message || null,
       onlineGroups: d.groups,
       updatedAt: new Date(),
     };
