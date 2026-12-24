@@ -18,6 +18,7 @@ import {
 } from "@/lib/integrations/health";
 import { PENNYLANE_KINDS, type Fetcher } from "@/lib/pennylane/client";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
@@ -561,7 +562,8 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
           lastError: "Erreur technique pendant la synchronisation automatique.",
           nextSyncAt: nextSyncAfter(now, true, c.syncIntervalHours, failures),
         })
-        .where(eq(IC.id, c.id));
+        // Déconnectée ou reliée autrement pendant la lecture : la personne a le dernier mot (C12-017).
+        .where(connexionInchangee(c));
     }
   }
   return { ok, failed };

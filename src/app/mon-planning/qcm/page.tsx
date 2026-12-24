@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { fmtMark, quizDayLabel } from "@/lib/administratif/sales-steps";
 import { myQuiz } from "@/lib/services/administratif/administratif-qcm";
 import { EmptyState, buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { QuizForm } from "./quiz-form";
 
 export const metadata = { title: "QCM" };
@@ -51,7 +52,8 @@ export default async function MyQuizPage() {
             <p className="text-sm text-muted">Votre note</p>
             <p className="num text-4xl font-bold tracking-[-0.03em]">{fmtMark(q.mark)} / 20</p>
             <p className="mt-1 text-sm text-muted">
-              {q.correct} bonnes réponses sur {q.size}. Vous et la direction êtes les seuls à la voir.
+              {pluriel(q.correct, "bonne réponse", "bonnes réponses")} sur {q.size}. Vous et la direction êtes les seuls
+              à la voir.
             </p>
           </section>
           <h2 className="mb-2 mt-5 font-semibold">La correction</h2>

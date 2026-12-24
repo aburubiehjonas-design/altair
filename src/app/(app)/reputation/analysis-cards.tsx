@@ -45,7 +45,7 @@ export function ComparisonCard({ cmp }: { cmp: Awaited<ReturnType<typeof reputat
   return (
     <Card className="mt-6" data-comparison>
       <CardTitle
-        hint={`Du ${frDay(cmp.period.from)} au ${frDay(cmp.period.to)}. Délai : compté depuis l'enregistrement de la réponse dans ALTAIR.`}
+        hint={`Du ${frDay(cmp.period.from)} au ${frDay(cmp.period.to)}. Délai : du jour de l'avis au jour de la réponse.`}
       >
         Comparatif entre établissements
       </CardTitle>

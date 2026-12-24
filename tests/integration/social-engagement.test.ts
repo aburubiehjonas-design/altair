@@ -148,8 +148,13 @@ describe("commentaires (v0.699)", () => {
 describe("recopier une publication (v0.699)", () => {
   it("copie à valider dans chaque établissement, texte adapté, jamais deux fois", async () => {
     expect((await copyTargets(A.ctx, est)).map((t) => t.name).sort()).toEqual(["L'Étoile", "La Lune"]);
-    const r = await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW);
+    // Deux appuis en même temps : un seul crée les copies, l'autre les trouve déjà faites (C04-087).
+    const both = await Promise.all(
+      [1, 2].map(() => copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW)),
+    );
+    const r = both.find((x) => x.created)!;
     expect(r).toMatchObject({ created: 2, skipped: 0 });
+    expect(both.find((x) => x !== r)).toMatchObject({ created: 0, skipped: 2 });
     // Date passée : demain à la même heure, au plus tôt dans une heure.
     expect(r.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z");
     const copies = await db

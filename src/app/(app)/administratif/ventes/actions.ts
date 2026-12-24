@@ -14,6 +14,7 @@ import {
   saveStep,
   sendQuizNotes,
 } from "@/lib/services/administratif/administratif-ventes";
+import { leftText } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
@@ -119,10 +120,12 @@ export async function sendNotesAction(_p: FormState, f: FormData): Promise<FormS
   f = asForm(f);
   return run("team.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
-      const { sent, noMail } = await sendQuizNotes(ctx, str(f, "establishmentId"));
+      const { sent, noMail, ...rest } = await sendQuizNotes(ctx, str(f, "establishmentId"));
       if (sent) deliverAfterResponse(ctx.organizationId);
       const missing = noMail.length ? ` E-mail manquant sur la fiche : ${noMail.join(", ")}.` : "";
-      return (sent ? `Note envoyée à ${pluriel(sent, "salarié")}.` : "Aucune note à envoyer.") + missing;
+      return (
+        (sent ? `Note envoyée à ${pluriel(sent, "salarié")}.` : "Aucune note à envoyer.") + leftText(rest) + missing
+      );
     }),
   );
 }

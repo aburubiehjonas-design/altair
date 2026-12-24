@@ -53,6 +53,7 @@ function checkImage(bytes: Uint8Array) {
 
 /**
  * Ajoute une photo (ou rend celle déjà présente avec la même empreinte, complétée de ses nouveaux mots-clés).
+ * Une photo rangée dans un autre restaurant devient commune : sinon celui qui la rajoute ne la voyait jamais dans ses photos.
  * Ne vérifie pas de droit : l'appelant l'a fait (Studio, fiche technique, envoi direct). Filtre organization_id conservé.
  */
 export async function addMediaUnchecked(
@@ -72,7 +73,7 @@ export async function addMediaUnchecked(
   const title = input.title.trim().slice(0, 120) || "Photo";
   const tags = normalizeTags(input.tags ?? []);
   const [found] = await tx
-    .select({ id: M.id, tags: M.tags, recipeId: M.recipeId, archivedAt: M.archivedAt })
+    .select({ id: M.id, tags: M.tags, recipeId: M.recipeId, establishmentId: M.establishmentId })
     .from(M)
     .where(and(eq(M.organizationId, ctx.organizationId), eq(M.sha256, sha256)));
   if (found) {
@@ -81,6 +82,9 @@ export async function addMediaUnchecked(
       .set({
         tags: normalizeTags([...found.tags, ...tags]),
         archivedAt: null,
+        ...(found.establishmentId && found.establishmentId !== (input.establishmentId ?? null)
+          ? { establishmentId: null }
+          : {}),
         ...(input.recipeId && !found.recipeId ? { recipeId: input.recipeId } : {}),
       })
       .where(eq(M.id, found.id));
