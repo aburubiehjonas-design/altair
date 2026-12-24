@@ -4,6 +4,7 @@ import {
   coolingFromForm,
   cleaningFromForm,
   failedActions,
+  oilProblem,
   pendingActions,
   readActions,
   writeActions,
@@ -92,5 +93,19 @@ describe("HACCP-09 : mesure de refroidissement gardée sans réseau", () => {
     expect(readActions(store)).toHaveLength(1);
     f.delete("temperature");
     expect(coolingFromForm(f, "e1", "Blanquette", () => "u2", now)).toBeNull();
+  });
+  it("C01-088 : contrôle d'huile vérifié avant d'être gardé", () => {
+    const p = (o: Record<string, string>) => {
+      const f = new FormData();
+      for (const [k, v] of Object.entries({ kind: "controle", ...o })) f.set(k, v);
+      return oilProblem(f, "175", "25");
+    };
+    expect(p({})).toMatch(/saisissez/);
+    expect(p({ kind: "changement" })).toBeNull();
+    expect(p({ temperature: "35O" })).toMatch(/impossible/i);
+    expect(p({ polarPct: "250" })).toMatch(/entre 0 et 100/);
+    expect(p({ temperature: "170 °C", polarPct: "20 %" })).toBeNull();
+    expect(p({ polarPct: "28", correctiveAction: "ok" })).toMatch(/quelques mots/);
+    expect(p({ polarPct: "28", correctiveAction: "huile changée ce soir" })).toBeNull();
   });
 });

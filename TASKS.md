@@ -3,6 +3,8 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Notifications, tour 9 (v0.1089) : un rappel dont le problème est réglé n'est plus « non lu ».
+- [x] Audit 360°, chantier 17, Aide, lot 9 (v0.1095) : 48 textes simplifiés, introduction des pages en entier dans le volet d'aide, fautes de frappe.
+- [x] Audit 360°, chantier 17, Aide, lot 8 (v0.1095) : guides vérifiés avec 9 rôles, lexique à 52 mots.
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tour 8 (v0.1072) : saisies commencées gardées sur l'appareil, inventaire à plusieurs, frais en %, dates de livraison.
@@ -47,6 +49,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, contre-audit en ligne (v0.980) : 387 vues sur altair.paris sans défaut ; petits défauts du téléphone corrigés.
 - [x] Audit 360°, chantier 09, site vitrine, tour 5 (v0.1023) : Firefox et moteur de Safari vérifiés, page « Créer un compte » mieux rangée.
 - [x] Audit 360°, chantier 09, site vitrine, tour 7 (v0.1067) : six écrans en service ajoutés au site, « Maintenance » retiré des « Bientôt », page introuvable utile ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
+- [x] Audit 360°, chantier 09, site vitrine, tour 10 (v0.1093) : impression lisible (noir sur blanc, sans menu, réponses dépliées) et textes entiers quand on les agrandit à 200 %.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés. Reste : vrais tableaux dans « PDF vers Word ».
@@ -108,6 +111,7 @@
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
+- [x] Audit 360°, chantier 14, tour 9 (v0.1092) : journal de l'administration complet, chiffres d'usage justes.
 - [x] Audit 360°, chantier 14, tour 8 (v0.1070) : un geste de l'administration renvoyé après une coupure n'est fait qu'une fois.
 - [x] Audit 360°, chantier 14, tours 6 et 7 (v0.1030) : gestes simultanés sur les groupes et la notoriété, heures de Paris, administration légère avec 2 000 clients.
 - [x] Audit 360°, chantier 14, tour 5 (v0.1003) : photothèque de l'administration (photos lourdes citées, recherche, téléphone), liste des clients plus courte.

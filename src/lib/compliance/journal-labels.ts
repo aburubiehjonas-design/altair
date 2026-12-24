@@ -435,6 +435,7 @@ const EXACT: Record<string, string> = {
   "platform.product_photo_folder_rename": "Dossier de photothèque renommé",
   "platform.product_photo_folder_delete": "Dossier de photothèque supprimé",
   "platform.db_cube_export": "Export du cube de données",
+  "feedback.answer": "Réponse d'ALTAIR à une demande",
   "purchase_order.send": "Commande fournisseur envoyée",
   "purchase_order.receive": "Commande reçue",
   "purchase_order.cancel": "Commande annulée",

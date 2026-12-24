@@ -4,7 +4,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
 import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
-import { oilFromForm } from "@/lib/haccp/offline-actions";
+import { oilFromForm, oilProblem } from "@/lib/haccp/offline-actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -41,6 +41,8 @@ export function OilForm({
           ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
       };
+      const refusal = oilProblem(fd, tempMax, polarMax);
+      if (refusal) return { status: "error", message: refusal };
       if (isOffline()) return keep();
       try {
         const r = await avecDelai(recordOilAction(prev, fd), HACCP_WAIT_MS);
@@ -52,7 +54,7 @@ export function OilForm({
     }),
     idle,
   );
-  const actionSubmit = useKeptSubmit(s, action);
+  const actionSubmit = useKeptSubmit(s, action, { offline: true });
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
   const [kind, setKind] = useState("controle");
   const [temp, setTemp] = useState("");
