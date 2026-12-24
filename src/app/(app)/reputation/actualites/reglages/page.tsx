@@ -151,8 +151,8 @@ export default async function GooglePostSettingsPage({
             </fieldset>
             <div className="mt-3 grid gap-3 lg:grid-cols-2">
               <div>
-                <Label htmlFor="postTime">Heure de publication (Paris)</Label>
-                <Input id="postTime" name="postTime" type="time" defaultValue={st.postTime} />
+                <Label htmlFor="postTime">Heure de publication (Paris, de 8 h à 22 h)</Label>
+                <Input id="postTime" name="postTime" type="time" min="08:00" max="21:59" defaultValue={st.postTime} />
               </div>
               <div>
                 <Label htmlFor="leadHours">Préparer combien d&apos;heures avant</Label>

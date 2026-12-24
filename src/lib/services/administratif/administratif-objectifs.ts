@@ -17,6 +17,7 @@ import {
   coversFor,
   daysBetween,
   growth,
+  historyEnd,
   hoursFor,
   isoWeekday,
   monthInsights,
@@ -178,7 +179,7 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
   const B = schema.monthlyBudgets,
     P = schema.payrollParameters;
   const [sales, through, notes, budgets, targets] = await Promise.all([
-    dailySales(ctx, est.id, addDays(from, -HISTORY_DAYS), to, dbx),
+    dailySales(ctx, est.id, addDays(historyEnd(from, today), -HISTORY_DAYS), to, dbx),
     lastSoldDay(ctx, est.id, today, dbx),
     calendarNotes(ctx, est, from, to, dbx),
     dbx
@@ -203,7 +204,8 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
   const byDay = new Map(sales.map((s) => [s.date, s]));
   const data = months.map((month): MonthData => {
     const p = monthPeriod(month);
-    const history = sales.filter((s) => s.date >= addDays(p.from, -HISTORY_DAYS) && s.date < p.from && s.date < today);
+    const end = historyEnd(p.from, today);
+    const history = sales.filter((s) => s.date >= addDays(end, -HISTORY_DAYS) && s.date < end);
     const own = sales.filter((s) => s.date >= p.from && s.date <= p.to && s.date < today);
     const b = budgets.find((x) => x.month === p.from);
     const measured = [history, own].find((r) => total(r, "ttc").gt(0));
@@ -328,10 +330,11 @@ export async function objectiveMonth(
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const p = monthPeriod(month);
   const before = shiftMonth(month, -1);
+  const end = historyEnd(p.from, today);
   const [{ data, through, sales }, limits, hourly] = await Promise.all([
     loadMonths(ctx, est, [before, month], today, dbx),
     payrollLimits(ctx, est, today > p.to ? p.to : today, dbx),
-    hourlySales(ctx, est, addDays(p.from, -HISTORY_DAYS), addDays(p.from, -1), dbx),
+    hourlySales(ctx, est, addDays(end, -HISTORY_DAYS), addDays(end, -1), dbx),
   ]);
   const m = data[1]!;
   const weeks = weeksOfMonth(month);
@@ -682,7 +685,8 @@ export async function saveObjective(
   if (v.revenueHt?.trim() && !revenueHt) throw new ObjectiveError("Montant HT invalide.");
   if (!revenueHt) {
     const from = `${v.month}-01`;
-    const rows = await dailySales(ctx, est.id, addDays(from, -HISTORY_DAYS), monthPeriod(v.month).to, dbx);
+    const start = addDays(historyEnd(from, today), -HISTORY_DAYS);
+    const rows = await dailySales(ctx, est.id, start, monthPeriod(v.month).to, dbx);
     const known = rows.filter((r) => r.date < today);
     const ttc = total(known, "ttc");
     if (!ttc.gt(0))

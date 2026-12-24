@@ -302,6 +302,11 @@ export async function matchTransactionInPennylane(
       raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
     })
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+  // Même effet que depuis la banque : l'opération n'est plus « à justifier » (C19-043).
+  await dbx
+    .update(R)
+    .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -495,6 +500,27 @@ export function creationKey(kind: string, establishmentId: string, body: unknown
   return h.digest("hex").slice(0, 32);
 }
 
+/**
+ * Envoi identique déjà abouti (« fait ») ou interrompu en route (« coupe »). Même code 409 que Pennylane quand son PDF
+ * n'est pas prêt, mais l'écran ne doit pas dire « réessayez dans une minute » (C19-041).
+ */
+export class PennylaneAlreadySentError extends PennylaneError {
+  constructor(
+    message: string,
+    readonly state: "fait" | "coupe",
+  ) {
+    super(message, 409);
+  }
+}
+
+/**
+ * Où en est un envoi. `asked` faux : la création n'a pas encore été demandée à Pennylane (dépôt du fichier en cours), une
+ * coupure à ce moment ne peut avoir fait naître aucune facture (C19-042).
+ */
+interface CreationStep {
+  asked: boolean;
+}
+
 const FILE_UPLOADED = "pennylane.file.uploaded";
 const FILE_USED = "pennylane.file.used";
 
@@ -535,7 +561,7 @@ async function guardedCreate<T>(
   kind: string,
   key: string,
   dbx: DB,
-  remote: () => Promise<T>,
+  remote: (step: CreationStep) => Promise<T>,
   now: Date = new Date(),
 ): Promise<T> {
   // Audit Finance FI-08 (v0.600) : deux clics simultanés ne lisent plus tous deux « aucune tentative » : le contrôle et
@@ -558,11 +584,14 @@ async function guardedCreate<T>(
     const started = rows.filter((r) => r.action === ATTEMPT).length;
     const ended = rows.filter((r) => r.action !== ATTEMPT).length;
     if (rows.some((r) => r.action === ATTEMPT_DONE))
-      throw new PennylaneError("Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.", 409);
+      throw new PennylaneAlreadySentError(
+        "Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.",
+        "fait",
+      );
     if (started > ended)
-      throw new PennylaneError(
+      throw new PennylaneAlreadySentError(
         "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (synchronisation en attente). Vérifiez dans Pennylane ou attendez la prochaine synchronisation avant de recommencer.",
-        409,
+        "coupe",
       );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -575,11 +604,13 @@ async function guardedCreate<T>(
       after: { key, kind },
     });
   });
+  const step: CreationStep = { asked: true };
   try {
-    return await remote();
+    return await remote(step);
   } catch (e) {
-    // Refus net de Pennylane (rien n'a été créé) : la tentative est close, on peut corriger et renvoyer.
-    if (e instanceof PennylaneError && e.status !== null && e.status >= 400 && e.status < 500 && e.status !== 408)
+    const status = e instanceof PennylaneError ? e.status : null;
+    // Refus net de Pennylane, ou création jamais demandée : rien n'existe, la tentative est close, on peut renvoyer.
+    if (!step.asked || (status !== null && status >= 400 && status < 500 && status !== 408))
       await writeAudit(dbx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -588,10 +619,38 @@ async function guardedCreate<T>(
         entityId: null,
         establishmentId,
         before: null,
-        after: { key, kind, status: e.status },
+        after: { key, kind, status },
       });
     throw e;
   }
+}
+
+/**
+ * Fournisseur ou client créé par ALTAIR dans les 24 h avec exactement les mêmes informations (C19-040) : son numéro
+ * Pennylane est repris. Sans cela, une facture refusée puis corrigée créait la même fiche une seconde fois.
+ */
+async function createdParty(
+  ctx: AccessContext,
+  action: "pennylane.supplier.create" | "pennylane.customer.create",
+  key: string,
+  dbx: DB,
+): Promise<string | null> {
+  const A = schema.auditLog;
+  const [row] = await dbx
+    .select({ after: A.after })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.action, action),
+        sql`${A.after}->>'key' = ${key}`,
+        gte(A.createdAt, new Date(Date.now() - ATTEMPT_WINDOW_MS)),
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  const id = (row?.after as { pennylaneId?: unknown } | null)?.pennylaneId;
+  return typeof id === "string" && /^\d+$/.test(id) ? id : null;
 }
 
 /* ───────── Lot 2 Pennylane dans ALTAIR : fournisseurs, suite (lu le 17/12/2026 sur pennylane.readme.io) ───────── */
@@ -686,6 +745,14 @@ export async function validateAccountingInPennylane(
   });
 }
 
+/** Pièce sans ce paiement ; sans aucun paiement restant, la facture n'est plus marquée rapprochée. */
+function withoutMatch(transactionExternalId: string) {
+  const raw = schema.pennylaneRecords.raw;
+  return sql`(select case when jsonb_array_length(m) = 0 then jsonb_set(x, '{reconciled}', 'false'::jsonb) else x end
+    from (select jsonb_set(${raw}, '{altair_matched_transactions}', m) as x, m
+      from (select coalesce(${raw}->'altair_matched_transactions', '[]'::jsonb) - ${transactionExternalId}::text as m) a) b)`;
+}
+
 /** Défaire un rapprochement bancaire (DELETE …/matched_transactions/{id}). */
 export async function unmatchTransactionInPennylane(
   ctx: AccessContext,
@@ -710,9 +777,7 @@ export async function unmatchTransactionInPennylane(
     .update(R)
     .set({
       // FI-15 (v0.600) : sans paiement rapproché restant, la facture n'est plus marquée rapprochée.
-      raw: sql`(select case when jsonb_array_length(m) = 0 then jsonb_set(x, '{reconciled}', 'false'::jsonb) else x end
-        from (select jsonb_set(${R.raw}, '{altair_matched_transactions}', m) as x, m
-          from (select coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${transactionExternalId}::text as m) a) b)`,
+      raw: withoutMatch(transactionExternalId),
     })
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
   await writeAudit(dbx, {
@@ -763,6 +828,9 @@ export async function createSupplierInPennylane(
   if (s.email?.trim()) body.emails = [s.email.trim()];
   if (s.address) body.postal_address = { ...s.address, postal_code: s.address.postalCode, country_alpha2: "FR" };
   if (body.postal_address) delete (body.postal_address as Record<string, unknown>).postalCode;
+  const key = creationKey("supplier", establishmentId, body);
+  const known = await createdParty(ctx, "pennylane.supplier.create", key, dbx);
+  if (known) return known;
   const j = await write(connId, token, "POST", "/suppliers", body, dbx, fetcher);
   const id = String(j?.id ?? "");
   if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le fournisseur.");
@@ -775,7 +843,7 @@ export async function createSupplierInPennylane(
     entityId: establishmentId,
     establishmentId,
     before: null,
-    after: { supplier: name, pennylaneId: id },
+    after: { supplier: name, pennylaneId: id, key },
   });
   return id;
 }
@@ -793,19 +861,8 @@ export interface NewInvoice {
   second?: { amountTtc: string; vatRate: string } | null;
 }
 
-/**
- * Déposer une facture fournisseur dans Pennylane depuis ALTAIR (photo ou PDF) : fichier envoyé (POST /file_attachments),
- * puis facture importée sur une ligne par taux choisi, deux au plus (POST /supplier_invoices/import). Elle apparaît tout de suite
- * dans Finance › Factures, et la synchronisation suivante relit sa version Pennylane.
- */
-export async function importInvoiceToPennylane(
-  ctx: AccessContext,
-  establishmentId: string,
-  inv: NewInvoice,
-  dbx: DB = defaultDb,
-  fetcher?: Fetcher,
-): Promise<string> {
-  if (!/^\d+$/.test(inv.supplierId)) throw new PennylaneError("Fournisseur inconnu.", 422);
+/** Saisie d'une facture à déposer : tout est contrôlé avant le premier envoi, création du fournisseur comprise (C19-040). */
+export function checkNewInvoice(inv: Omit<NewInvoice, "file" | "supplierId" | "supplierName" | "number">) {
   if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline)) throw new PennylaneError("Date invalide.", 422);
   const code = pennylaneVatCode(inv.vatRate);
   if (!code) throw new PennylaneError("Taux de TVA inconnu.", 422);
@@ -827,6 +884,23 @@ export async function importInvoiceToPennylane(
     parts.push({ ttc: ttc1, rate: new D(inv.vatRate).toFixed(4), code });
     parts.push({ ttc: ttc2, rate: new D(inv.second.vatRate).toFixed(4), code: code2 });
   } else parts.push({ ttc, rate: new D(inv.vatRate).toFixed(4), code });
+  return { ttc, parts };
+}
+
+/**
+ * Déposer une facture fournisseur dans Pennylane depuis ALTAIR (photo ou PDF) : fichier envoyé (POST /file_attachments),
+ * puis facture importée sur une ligne par taux choisi, deux au plus (POST /supplier_invoices/import). Elle apparaît tout de suite
+ * dans Finance › Factures, et la synchronisation suivante relit sa version Pennylane.
+ */
+export async function importInvoiceToPennylane(
+  ctx: AccessContext,
+  establishmentId: string,
+  inv: NewInvoice,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<string> {
+  if (!/^\d+$/.test(inv.supplierId)) throw new PennylaneError("Fournisseur inconnu.", 422);
+  const { ttc, parts } = checkNewInvoice(inv);
   const lines = parts.map((p) => {
     const lineHt = p.ttc.div(new D(1).plus(p.rate)).round();
     return { ttc: p.ttc, ht: lineHt, tax: p.ttc.sub(lineHt), code: p.code };
@@ -847,7 +921,8 @@ export async function importInvoiceToPennylane(
     ],
     inv.file.bytes,
   );
-  const { j, id } = await guardedCreate(ctx, establishmentId, "supplier_invoice", key, dbx, async () => {
+  const { j, id } = await guardedCreate(ctx, establishmentId, "supplier_invoice", key, dbx, async (step) => {
+    step.asked = false;
     // FI-18 (v0.600) : un fichier déjà déposé chez Pennylane (import refusé puis corrigé) est réutilisé, pas redéposé.
     const fileHash = createHash("sha256").update(establishmentId).update("\0").update(inv.file.bytes).digest("hex");
     const fileId =
@@ -888,6 +963,7 @@ export async function importInvoiceToPennylane(
     if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
     // FI-08 : la clé de création suit la facture dans Pennylane (repérable si un envoi coupé l'a quand même créée).
     body.external_reference = `altair-${key}`;
+    step.asked = true;
     const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
     const id = String(j?.id ?? "");
     if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
@@ -1085,7 +1161,7 @@ export async function unmatchInvoiceFromTransaction(
   await dbx
     .update(R)
     .set({
-      raw: sql`jsonb_set(${R.raw}, '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${t.externalId}::text)`,
+      raw: withoutMatch(t.externalId),
     })
     .where(
       and(
@@ -1151,6 +1227,9 @@ export async function createCustomerInPennylane(
   }
   if (c.email?.trim()) body.emails = [c.email.trim()];
   const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
+  const key = creationKey("customer", establishmentId, body);
+  const known = await createdParty(ctx, "pennylane.customer.create", key, dbx);
+  if (known) return known;
   const j = await write(connId, token, "POST", "/customers", body, dbx, fetcher);
   const id = String(j?.id ?? "");
   if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le client.");
@@ -1163,7 +1242,7 @@ export async function createCustomerInPennylane(
     entityId: establishmentId,
     establishmentId,
     before: null,
-    after: { customer: body.name ?? `${body.first_name} ${body.last_name}`, pennylaneId: id },
+    after: { customer: body.name ?? `${body.first_name} ${body.last_name}`, pennylaneId: id, key },
   });
   return id;
 }
@@ -1200,15 +1279,8 @@ export function saleTotals(lines: SaleLine[]) {
 const QTY = /^\d{1,6}([.,]\d{1,3})?$/;
 const PRICE = /^\d{1,7}([.,]\d{1,2})?$/;
 
-/** Facturer un client depuis ALTAIR (POST /customer_invoices) : brouillon ou facture finalisée, lignes libres. */
-export async function createCustomerInvoiceInPennylane(
-  ctx: AccessContext,
-  establishmentId: string,
-  inv: NewCustomerInvoice,
-  dbx: DB = defaultDb,
-  fetcher?: Fetcher,
-): Promise<string> {
-  if (!/^\d+$/.test(inv.customerId)) throw new PennylaneError("Client inconnu.", 422);
+/** Saisie d'une facture client : dates et lignes contrôlées avant le premier envoi, création du client comprise (C19-040). */
+export function checkCustomerInvoice(inv: Pick<NewCustomerInvoice, "date" | "deadline" | "lines">): SaleLine[] {
   if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline) || inv.deadline < inv.date)
     throw new PennylaneError("Date invalide.", 422);
   const lines = inv.lines
@@ -1225,6 +1297,19 @@ export async function createCustomerInvoiceInPennylane(
       throw new PennylaneError("Ligne incomplète.", 422);
     if (Money.of(l.quantity).isZero()) throw new PennylaneError("Ligne incomplète.", 422);
   }
+  return lines;
+}
+
+/** Facturer un client depuis ALTAIR (POST /customer_invoices) : brouillon ou facture finalisée, lignes libres. */
+export async function createCustomerInvoiceInPennylane(
+  ctx: AccessContext,
+  establishmentId: string,
+  inv: NewCustomerInvoice,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<string> {
+  if (!/^\d+$/.test(inv.customerId)) throw new PennylaneError("Client inconnu.", 422);
+  const lines = checkCustomerInvoice(inv);
   const t = saleTotals(lines);
   const body: Record<string, unknown> = {
     date: inv.date,

@@ -653,28 +653,35 @@ async function findOrCreateItem(
   unit: PurchaseUnit,
   category: string,
 ) {
-  const [found] = await tx
-    .select({ id: schema.purchaseItems.id })
-    .from(schema.purchaseItems)
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        sql`lower(${schema.purchaseItems.name}) = ${name.toLowerCase()}`,
-        eq(schema.purchaseItems.unit, unit),
-      ),
-    );
+  const same = and(
+    eq(schema.purchaseItems.organizationId, ctx.organizationId),
+    sql`lower(${schema.purchaseItems.name}) = lower(${name})`,
+    eq(schema.purchaseItems.unit, unit),
+  );
+  const [found] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(same);
   if (found) return found.id;
   const [created] = await tx
     .insert(schema.purchaseItems)
     .values({ organizationId: ctx.organizationId, name, unit, category })
+    // Même produit créé au même instant par une autre facture : on reprend le sien au lieu d'échouer.
+    .onConflictDoNothing()
     .returning({ id: schema.purchaseItems.id });
-  return created!.id;
+  if (created) return created.id;
+  const [twin] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(same);
+  if (!twin) throw new PurchaseError(`Le produit « ${name} » n'a pas pu être créé : réessayez.`);
+  return twin.id;
 }
 
 export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const data = invoiceSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  // Une facture peut être postdatée de quelques jours ; au-delà, c'est une faute de frappe, et son prix resterait « le dernier ».
+  const latest = new Date(Date.now() + 31 * 86_400_000).toISOString().slice(0, 10);
+  if (data.invoiceDate > latest || data.invoiceDate < "2000-01-01")
+    throw new PurchaseError(
+      `Vérifiez la date de la facture : ${data.invoiceDate.split("-").reverse().join("/")} est trop loin d'aujourd'hui.`,
+    );
   await assertStockPeriodOpen(
     dbx,
     ctx.organizationId,
