@@ -7,11 +7,11 @@ import { ActionForm } from "@/components/ui/action-form";
 describe("formulaire en lecture seule", () => {
   const rendu = (submit: string | null) =>
     renderToStaticMarkup(
-      createElement(ActionForm, {
-        action: async (s) => s,
-        submit,
-        children: createElement("input", { name: "ca", disabled: submit === null }),
-      }),
+      createElement(
+        ActionForm,
+        { action: async (e) => e, submit },
+        createElement("input", { name: "ca", disabled: submit === null }),
+      ),
     );
 
   it("montre les champs sans bouton d'envoi", () => {
