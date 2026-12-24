@@ -1,3 +1,5 @@
+import { vueGardee } from "./vue-gardee";
+
 /**
  * Page où revenir après un changement de restaurant : la rubrique en cours (/planning, /haccp/temperatures…), sans
  * identifiant (une fiche d'un autre restaurant n'existe pas) ni paramètres ; la console /plateforme ramène à l'accueil.
@@ -11,4 +13,13 @@ export function switchBack(raw: FormDataEntryValue | null): string {
   }
   if (parts[0] === "plateforme") return "/";
   return `/${parts.slice(0, 2).join("/")}`;
+}
+
+/** Même page (`vue` : adresse affichée au moment du choix) : la période, l'onglet et le filtre suivent (`vueGardee`). */
+export function backWithView(back: string, vue: FormDataEntryValue | null): string {
+  if (typeof vue !== "string") return back;
+  const [path, q = ""] = vue.split("?");
+  if (path !== back) return back;
+  const garde = new URLSearchParams(vueGardee(back, new URLSearchParams(q)));
+  return garde.size ? `${back}?${garde}` : back;
 }

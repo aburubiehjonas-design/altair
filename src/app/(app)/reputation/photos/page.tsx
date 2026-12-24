@@ -21,6 +21,7 @@ import {
   sendToListingAction,
 } from "./actions";
 import { GooglePhotoUpload } from "./upload";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
@@ -64,14 +65,14 @@ export default async function GooglePhotosPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/reputation/photos?e=${e.id}`}
               aria-current={e.id === est.id ? "page" : undefined}
               className={tab(e.id === est.id)}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}

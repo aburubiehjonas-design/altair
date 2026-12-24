@@ -16,6 +16,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
 import { Stars } from "@/components/ui/stars";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Réponses aux avis" };
 const parisWhen = (d: Date) => {
@@ -85,14 +86,14 @@ export default async function ReplyRulesPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/reputation/reponses?c=${e.id}`}
               aria-current={est.id === e.id ? "page" : undefined}
               className={tab(est.id === e.id)}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
