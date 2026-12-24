@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -596,6 +596,101 @@ describe("personne qui a quitté le restaurant (tour 17)", () => {
     expect((await send(left, staff.userId)).inApp).toBe(0);
     expect((await send(left, A.userId)).inApp).toBe(1);
     await db.update(M).set({ allEstablishments: true }).where(eq(M.id, m!.id));
+  });
+});
+
+describe("pendant un congé (tour 20)", () => {
+  const send = (kind = "haccp_en_retard", category = "hygiene") =>
+    dispatchNotification(db, A.org.id, [staff.userId, A.ctx.userId], {
+      category,
+      kind,
+      title: "À faire",
+      href: "/haccp",
+    });
+  const pushed = async () =>
+    (
+      await db
+        .select()
+        .from(D)
+        .where(and(eq(D.channel, "push"), ne(D.status, "desactive")))
+    )
+      .map((d) => d.userId)
+      .sort();
+  const both = () => [staff.userId, A.ctx.userId].sort();
+  const absence = (part: "journee" | "matin", kind: "conge_paye" | "repos_hebdo" = "conge_paye") =>
+    db.insert(schema.planningAbsences).values({
+      organizationId: A.org.id,
+      employeeId: emp,
+      date: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date()),
+      kind,
+      part,
+      createdBy: A.ctx.userId,
+    });
+  let emp: string;
+  beforeAll(async () => {
+    const [place] = await db
+      .select()
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, A.org.id));
+    const [e] = await db
+      .insert(schema.employees)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: place!.id,
+        team: "Salle",
+        registryNumber: 9001,
+        firstName: "Sam",
+        birthName: "Serveur",
+        lastName: "Serveur",
+        userId: staff.userId,
+      })
+      .returning();
+    emp = e!.id;
+  });
+  beforeEach(async () => {
+    await db.delete(schema.planningAbsences);
+    await savePushSubscription(staff, web("conge-sam"));
+    await savePushSubscription(A.ctx, web("conge-chef"));
+  });
+
+  it("congé : la cloche seule, un collègue présent est prévenu", async () => {
+    await absence("journee");
+    await send();
+    expect(await pushed()).toEqual([A.ctx.userId]);
+    expect(await db.select().from(N).where(eq(N.userId, staff.userId))).toHaveLength(1);
+  });
+  it("urgence, sujet personnel, demi-journée ou repos de la semaine : comme d'habitude", async () => {
+    await absence("journee");
+    await send("temperature_hors_plage");
+    expect(await pushed()).toEqual(both());
+    await db.delete(D);
+    await send("planning", "planning");
+    expect(await pushed()).toEqual(both());
+    for (const [part, kind] of [
+      ["matin", "conge_paye"],
+      ["journee", "repos_hebdo"],
+    ] as const) {
+      await db.delete(D);
+      await db.delete(N);
+      await db.delete(schema.planningAbsences);
+      await absence(part, kind);
+      await send();
+      expect(await pushed()).toEqual(both());
+    }
+  });
+  it("personne d'autre n'est joignable : la personne en congé est prévenue", async () => {
+    await absence("journee");
+    await db.delete(S).where(eq(S.userId, A.ctx.userId));
+    await send();
+    expect(await pushed()).toEqual([staff.userId]);
+  });
+  it("réglage coupé : tout arrive ; il n'existe que pour une personne qui a une fiche salarié", async () => {
+    await absence("journee");
+    await setPreference(staff, { category: "conges", channel: "push", enabled: false });
+    await send();
+    expect(await pushed()).toEqual(both());
+    expect((await getPreferences(staff)).quietLeave).toBe(false);
+    expect((await getPreferences(A.ctx)).quietLeave).toBeNull();
   });
 });
 
