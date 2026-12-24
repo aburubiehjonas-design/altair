@@ -8,6 +8,8 @@
  *   libellé     Libellé, Libelle, Libellé opération, Description, Intitulé (plusieurs colonnes de libellé sont jointes)
  *   montant     Montant, Montant (EUR)  — ou deux colonnes Débit / Crédit
  *   solde       Solde (facultatif, contrôle)
+ *   sens        Sens (Débit/Crédit, D/C, +/-) : signe d'un montant écrit sans signe
+ *   devise      Devise : une ligne dans une autre monnaie que l'euro est refusée, jamais comptée comme des euros
  * Lignes d'en-tête de banque (numéro de compte, période…) avant le tableau ignorées.
  */
 import { euroCents } from "@/lib/format/nombre-saisi";
@@ -23,6 +25,8 @@ export type StatementRow = {
   amount: string;
   balanceAfter: string | null;
   rowHash: string;
+  /** Empreinte de secours quand la banque donne deux fois le même identifiant à des opérations différentes (OFX). */
+  altHash?: string;
 };
 export type StatementIssue = { line: number; message: string };
 export type ParsedStatement = {
@@ -51,6 +55,7 @@ const norm = (h: string) =>
 export function parseAmount(raw: string): string {
   let s = euroCents(raw)
     .trim()
+    .replace(/[−–]/g, "-")
     .replace(/[\s  €]/g, "")
     .replace(/EUR$/i, "");
   let neg = false;
@@ -89,20 +94,33 @@ export function parseBankDate(raw: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Empreinte d'une ligne : deux lignes identiques dans le même fichier sont distinguées par leur rang, un réimport ne crée pas de doublon. */
+/**
+ * Empreinte d'une ligne : deux lignes identiques dans le même fichier sont distinguées par leur rang, un réimport ne crée
+ * pas de doublon. OFX : l'identifiant de la banque fait foi ; s'il est donné à deux opérations différentes, la seconde
+ * garde sa propre empreinte (C19-061 : elle passait pour un doublon et disparaissait).
+ */
 function withHashes(rows: Omit<StatementRow, "rowHash">[], idOf?: (i: number) => string | null): StatementRow[] {
   const seen = new Map<string, number>();
+  const byId = new Map<string, string>();
   return rows.map((r, i) => {
-    const fit = idOf?.(i);
-    if (fit) return { ...r, rowHash: sha256(`fitid|${fit}`) };
     const key = `${r.bookingDate}|${r.amount}|${r.label.toLowerCase().replace(/\s+/g, " ")}`;
+    const fit = idOf?.(i);
+    if (fit) {
+      const altHash = sha256(`fitid|${fit}|${key}`);
+      const first = byId.get(fit);
+      if (first === undefined) byId.set(fit, key);
+      return { ...r, rowHash: first === undefined || first === key ? sha256(`fitid|${fit}`) : altHash, altHash };
+    }
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);
     return { ...r, rowHash: sha256(`${key}|${n}`) };
   });
 }
 
-const ROLE: Record<string, "date" | "valeur" | "libelle" | "montant" | "debit" | "credit" | "solde"> = {
+const ROLE: Record<
+  string,
+  "date" | "valeur" | "libelle" | "montant" | "debit" | "credit" | "solde" | "sens" | "devise"
+> = {
   date: "date",
   "date operation": "date",
   "date de l operation": "date",
@@ -110,14 +128,17 @@ const ROLE: Record<string, "date" | "valeur" | "libelle" | "montant" | "debit" |
   "date de comptabilisation": "date",
   "date d operation": "date",
   "booking date": "date",
+  dateop: "date",
   "date valeur": "valeur",
   "date de valeur": "valeur",
   "value date": "valeur",
+  dateval: "valeur",
   libelle: "libelle",
   "libelle operation": "libelle",
   "libelle de l operation": "libelle",
   "libelle simplifie": "libelle",
   "libelle complementaire": "libelle",
+  "detail de l ecriture": "libelle",
   description: "libelle",
   intitule: "libelle",
   detail: "libelle",
@@ -128,6 +149,8 @@ const ROLE: Record<string, "date" | "valeur" | "libelle" | "montant" | "debit" |
   "montant eur": "montant",
   "montant en euros": "montant",
   "montant euros": "montant",
+  "montant operation": "montant",
+  "montant de l operation": "montant",
   amount: "montant",
   debit: "debit",
   "debit eur": "debit",
@@ -138,17 +161,39 @@ const ROLE: Record<string, "date" | "valeur" | "libelle" | "montant" | "debit" |
   solde: "solde",
   "solde eur": "solde",
   balance: "solde",
+  sens: "sens",
+  "sens operation": "sens",
+  "sens de l operation": "sens",
+  devise: "devise",
+  monnaie: "devise",
+  currency: "devise",
 };
+
+const EURO = /^(eur|euros?|€)$/i;
+const notEuro = (currency: string) =>
+  new FinancialInputError(`opération en ${currency} : ALTAIR ne lit que les comptes en euros`);
+
+/** Montant sans signe et colonne « Sens » : un débit devient une sortie (C19-061 : il comptait comme une entrée). */
+function withDirection(amount: string, direction: string): string {
+  if (!direction) return amount;
+  const d = norm(direction);
+  const m = Money.of(amount);
+  if (d === "d" || d.startsWith("debit") || direction.trim() === "-")
+    return (m.isNegative() ? m : m.negate()).toStorage();
+  if (d === "c" || d.startsWith("credit") || direction.trim() === "+") return amount;
+  throw new FinancialInputError(`sens « ${direction} » inconnu (débit ou crédit attendu)`);
+}
 
 export function parseCsvStatement(content: string): ParsedStatement {
   const errors: StatementIssue[] = [];
   const text = content.replace(/^﻿/, "");
-  const res = Papa.parse<string[]>(text, { delimiter: "", skipEmptyLines: "greedy" });
-  const table = res.data;
+  // Séparateur deviné sans les lignes vides, puis lecture avec elles : les numéros de ligne affichés sont ceux du fichier.
+  const { delimiter } = Papa.parse<string[]>(text, { delimiter: "", skipEmptyLines: "greedy" }).meta;
+  const table = Papa.parse<string[]>(text, { delimiter }).data;
   // Ligne d'en-tête : la première qui contient une date et un montant (ou débit/crédit).
   let head = -1;
   let roles: (string | undefined)[] = [];
-  for (let i = 0; i < Math.min(table.length, 40); i++) {
+  for (let i = 0; i < Math.min(table.length, 60); i++) {
     const r = table[i]!.map((c) => ROLE[norm(c)]);
     if (
       r.includes("date") &&
@@ -184,10 +229,13 @@ export function parseCsvStatement(content: string): ParsedStatement {
     const cell = (j: number) => (j >= 0 ? (cells[j] ?? "").trim() : "");
     if (!cell(idx("date"))) continue; // lignes de total ou de pied de relevé
     try {
+      const currency = cell(idx("devise"));
+      if (currency && !EURO.test(currency)) throw notEuro(currency);
       const bookingDate = parseBankDate(cell(idx("date")));
       const valueDate = cell(idx("valeur")) ? parseBankDate(cell(idx("valeur"))) : null;
       let amount: string;
-      if (idx("montant") >= 0 && cell(idx("montant"))) amount = parseAmount(cell(idx("montant")));
+      if (idx("montant") >= 0 && cell(idx("montant")))
+        amount = withDirection(parseAmount(cell(idx("montant"))), cell(idx("sens")));
       else {
         const deb = cell(idx("debit")),
           cre = cell(idx("credit"));
@@ -221,9 +269,45 @@ export function parseCsvStatement(content: string): ParsedStatement {
   };
 }
 
+/** Caractères spéciaux d'un libellé OFX (« L&apos;Oréal », « Caf&#233; »). */
+const decodeEntities = (s: string) =>
+  s
+    .replace(/&#(\d{2,5});/g, (_, n: string) => String.fromCharCode(Number(n)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+
+/** Fichier de plusieurs comptes, ou d'un compte dans une autre monnaie : refusé en entier, avec le conseil à suivre. */
+function ofxRefusal(content: string): string | null {
+  const accounts = new Set<string>();
+  for (const part of content.split(/<(?:CC)?STMTRS>/i).slice(1)) {
+    if (!/<STMTTRN>/i.test(part)) continue;
+    const currency = /<CURDEF>([^<\r\n]*)/i.exec(part)?.[1]?.trim();
+    if (currency && !EURO.test(currency)) return `Compte en ${currency} : ALTAIR ne lit que les comptes en euros.`;
+    // Numéro du compte lui-même, avant la liste (un virement cite aussi le compte du destinataire).
+    const id = /<ACCTID>([^<\r\n]*)/i.exec(part.split(/<BANKTRANLIST>/i)[0]!)?.[1]?.trim();
+    if (id) accounts.add(id);
+  }
+  return accounts.size > 1
+    ? `Ce fichier mélange ${accounts.size} comptes (${[...accounts].map((a) => `…${a.slice(-4)}`).join(", ")}) : dans votre banque en ligne, exportez un seul compte à la fois.`
+    : null;
+}
+
 /** OFX 1.x (SGML) ou 2.x (XML) : blocs STMTTRN (DTPOSTED, TRNAMT, NAME, MEMO, FITID). */
 export function parseOfxStatement(content: string): ParsedStatement {
   const errors: StatementIssue[] = [];
+  const refusal = ofxRefusal(content);
+  if (refusal)
+    return {
+      format: "ofx",
+      rows: [],
+      errors: [{ line: 1, message: refusal }],
+      fileSha256: sha256(content),
+      periodFrom: null,
+      periodTo: null,
+    };
   const blocks = content
     .split(/<STMTTRN>/i)
     .slice(1)
@@ -235,13 +319,13 @@ export function parseOfxStatement(content: string): ParsedStatement {
     try {
       const amount = parseAmount(tag(b, "TRNAMT"));
       if (Money.of(amount).isZero()) return;
-      const label =
-        [tag(b, "NAME"), tag(b, "MEMO")]
-          .filter(Boolean)
-          .filter((v, k, a) => a.indexOf(v) === k)
-          .join(" · ")
-          .replace(/&amp;/g, "&")
-          .slice(0, 300) || "(sans libellé)";
+      const id = tag(b, "FITID") || null;
+      const raw = [tag(b, "NAME"), tag(b, "MEMO")]
+        .filter(Boolean)
+        .filter((v, k, a) => a.indexOf(v) === k)
+        .join(" · ");
+      // Sans identifiant, le libellé fait partie de l'empreinte : il reste lu comme avant, pour ne rien compter deux fois.
+      const label = (id ? decodeEntities(raw) : raw.replace(/&amp;/g, "&")).slice(0, 300) || "(sans libellé)";
       out.push({
         line: i + 1,
         bookingDate: parseBankDate(tag(b, "DTPOSTED")),
@@ -250,7 +334,7 @@ export function parseOfxStatement(content: string): ParsedStatement {
         amount,
         balanceAfter: null,
       });
-      ids.push(tag(b, "FITID") || null);
+      ids.push(id);
     } catch (e) {
       errors.push({ line: i + 1, message: `opération ${i + 1} : ${(e as Error).message}` });
     }

@@ -14,8 +14,12 @@ interface Size {
 
 /** Côté le plus long d'une image relue : assez pour un texte de 8 points sur une page A4, deux fois plus rapide. */
 const MAX_SIDE = 2400;
-/** Tout ce qui est plus foncé que ce gris devient noir : une écriture pâle ressort sur le papier. */
-const PALE = 225;
+/** Écart avec le papier à partir duquel un point est de l'encre : une écriture pâle ressort. */
+const PALE = 30;
+/** Un papier granuleux demande un écart plus grand, sinon chaque grain passe pour de l'encre et la lecture n'en finit pas. */
+const GRAIN = 5;
+/** Écart habituel entre deux points voisins à partir duquel le papier est dit granuleux (0 ou 1 sur un scan net). */
+const GRAINY = 3;
 /** Inclinaisons essayées, en degrés ; Tesseract accepte de lui-même une dizaine de degrés autour de chacune. */
 export const TILTS = [90, 270, 20, -20] as const;
 
@@ -47,6 +51,29 @@ export function untilt(b: Box, size: Size, deg: number): Box {
   };
 }
 
+/**
+ * Gris du papier (dépassé par un point sur dix), et gris sous lequel un point est de l'encre. `grainy` : papier assez
+ * granuleux pour gêner la lecture. `levels` : gris des points, ligne par ligne, `width` par ligne. Règle pure.
+ */
+export function paperLevel(levels: Uint8Array, width: number): { paper: number; ink: number; grainy: boolean } {
+  const gray = new Uint32Array(256);
+  const steps = new Uint32Array(256);
+  for (let i = 0; i < levels.length; i++) {
+    gray[levels[i]!]!++;
+    if (i % width >= 4) steps[Math.abs(levels[i]! - levels[i - 4]!)]!++;
+  }
+  const rank = (h: Uint32Array, share: number) => {
+    let left = h.reduce((a, b) => a + b, 0) * share;
+    return Math.max(
+      0,
+      h.findIndex((n) => (left -= n) <= 0),
+    );
+  };
+  const paper = rank(gray, 0.9);
+  const step = rank(steps, 0.5);
+  return { paper, ink: paper - Math.max(PALE, GRAIN * step), grainy: step >= GRAINY };
+}
+
 export interface Variant {
   path: string;
   /** Cadre lu dans la variante (pixels) → fractions de l'image de départ. */
@@ -72,16 +99,26 @@ export async function* variants(path: string, known: Box[]): AsyncGenerator<Vari
   l.fillStyle = "#fff";
   l.fillRect(0, 0, size.w, size.h);
   l.drawImage(img, 0, 0, size.w, size.h);
+  const base = path.replace(/\.[a-z]+$/i, "");
+  const level = ({ data }: { data: Uint8ClampedArray }) => {
+    const v = new Uint8Array(size.w * size.h);
+    for (let i = 0; i < v.length; i++) v[i] = Math.min(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!);
+    return v;
+  };
+  const { paper, ink, grainy } = paperLevel(level(l.getImageData(0, 0, size.w, size.h)), size.w);
+  l.fillStyle = `rgb(${paper},${paper},${paper})`;
   for (const b of known)
     l.fillRect(b.x0 * size.w - 1, b.y0 * size.h - 1, (b.x1 - b.x0) * size.w + 2, (b.y1 - b.y0) * size.h + 2);
-  const base = path.replace(/\.[a-z]+$/i, "");
   const strong = l.getImageData(0, 0, size.w, size.h);
+  const clean = l.getImageData(0, 0, size.w, size.h);
   let dark = 0;
-  for (let i = 0; i < strong.data.length; i += 4) {
-    const v = Math.min(strong.data[i]!, strong.data[i + 1]!, strong.data[i + 2]!) < PALE ? 0 : 255;
-    strong.data[i] = strong.data[i + 1] = strong.data[i + 2] = v;
-    if (!v) dark++;
+  for (const [i, v] of level(strong).entries()) {
+    const at = i * 4;
+    strong.data.fill(v < ink ? 0 : 255, at, at + 3);
+    if (v < ink) dark++;
+    else clean.data.fill(255, at, at + 3);
   }
+  if (grainy) l.putImageData(clean, 0, 0);
   if (dark < NOTHING_LEFT * size.w * size.h) return;
   const write = async (name: string, c: typeof left, deg: number): Promise<Variant> => {
     const out = `${base}-${name}.png`;

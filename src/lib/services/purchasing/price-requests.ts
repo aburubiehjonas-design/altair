@@ -620,6 +620,7 @@ export async function answerPriceRequest(token: string, input: z.input<typeof an
         .map((m) => m.id);
       await notify(tx, r.organizationId, to, {
         kind: "demande_prix_reponse",
+        establishmentId: r.establishmentId,
         title: `${sup?.name ?? "Un fournisseur"} a répondu à la demande de prix ${r.number}`,
         body: `${pluriel(priced, "prix proposé")}. Le comparatif est à jour.`,
         href: `/achats/demandes-de-prix/${r.id}`,

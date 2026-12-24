@@ -10,6 +10,7 @@ import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
 import { jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
+import { renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
 import { isImageFormat, type RealFormat } from "./sniff";
@@ -317,15 +318,12 @@ export async function renderDpi(dir: string, path: string, page: number, want: n
 
 /** Page d'un PDF en image à 300 ppp (moins si elle est immense), telle qu'affichée. */
 export async function pageImage(dir: string, p: PreparedPdf, page: number): Promise<string> {
-  const prefix = join(dir, `ocr-${page}`);
-  const dpi = String(await renderDpi(dir, p.viewPath, page, 300));
-  const r = await runEngine(
-    "pdftoppm",
-    ["-q", "-r", dpi, "-gray", "-png", "-f", String(page), "-l", String(page), "-singlefile", p.viewPath, prefix],
-    { cwd: dir },
-  );
-  if (r.code !== 0) throw new PdfEngineError(`La page ${page} n'a pas pu être lue.`);
-  return `${prefix}.png`;
+  const dpi = await renderDpi(dir, p.viewPath, page, 300);
+  const image = await renderPage(dir, p.viewPath, page, dpi, true);
+  if (!image) throw new PdfEngineError(`La page ${page} n'a pas pu être lue.`);
+  const path = join(dir, `ocr-${page}.png`);
+  await writeWorkPng(path, image, dpi);
+  return path;
 }
 
 /** Même image, remise droite si la page est scannée de travers. */

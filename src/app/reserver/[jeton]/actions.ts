@@ -27,9 +27,9 @@ export async function timesAction(token: string, day: string, covers: number) {
 
 /** Prochaine date où il reste une table, quand le jour choisi est complet ou fermé. */
 export async function nextDayAction(token: string, day: string, covers: number): Promise<string | null> {
-covers = asNumber(covers);
-day = asText(day);
-token = asText(token);
+  covers = asNumber(covers);
+  day = asText(day);
+  token = asText(token);
   try {
     return await publicNextDay(token, day, covers);
   } catch (e) {

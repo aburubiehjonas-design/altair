@@ -70,6 +70,21 @@ describe("bénéfice par plat vendu (FIN-PROFIT-005)", () => {
     expect(r.rows[0]!.key).toBe("entrecote");
     expect(r.materialGap).toEqual({ theoretical: "207.00", actual: "300.00", diff: "93.00" });
     expect(r.revenueCoveragePct).toBe("60.0");
+    expect(r.uncosted).toBeNull();
+  });
+
+  it("plat sans coût connu : son CA est dans le total mais pas dans la marge, et c'est dit (C19-072)", () => {
+    const dish = (key: string, ht: string, cost: string | null) => ({
+      key,
+      label: key,
+      group: "Plats",
+      quantity: new D(10),
+      revenueHt: Money.of(ht),
+      unitCost: cost === null ? null : Money.of(cost),
+    });
+    const r = dishProfits([dish("entrecote", "500", "10"), dish("tartare", "120.40", null)], day);
+    expect(r.totals).toMatchObject({ revenueHt: "620.40", materialCost: "100.00", margin: "400.00" });
+    expect(r.uncosted).toEqual({ count: 1, revenueHt: "120.40" });
   });
 
   it("coût de fiche incomplet ou charges inconnues : Donnée manquante, jamais 0", () => {

@@ -106,7 +106,14 @@ export function SignerFlow({ id }: { id?: string }) {
               `Document signé${info.signedAt ? ` le ${new Date(info.signedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}` : ""}.`
             }
           />
-          {docButton("Télécharger mon exemplaire signé", true)}
+          {info.copyClosed ? (
+            <p className="text-sm text-muted">
+              Ce lien ne donne plus le document. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans
+              Mon espace.
+            </p>
+          ) : (
+            docButton("Télécharger mon exemplaire signé", true)
+          )}
         </>
       ) : refused.status === "success" || info.status === "refuse" ? (
         <Alert tone="info" title={refused.message ?? "Vous avez refusé de signer ce document."} />

@@ -117,6 +117,15 @@ export const seesCivilStatus = (ctx: AccessContext) =>
   hasPermission(ctx, "team.manage") || hasPermission(ctx, "team.sensitive");
 const hideCivilStatus = <T extends Record<(typeof CIVIL_FIELDS)[number], string | null>>(canSee: boolean, e: T): T =>
   canSee ? e : { ...e, ...Object.fromEntries(CIVIL_FIELDS.map((k) => [k, null])) };
+/**
+ * Fiche d'une personne pour un écran qui n'est pas la sienne (planning, registre) : état civil, titres et visites selon les
+ * droits, et jamais le numéro de sécurité sociale ni l'IBAN, même chiffrés (C13-026).
+ */
+export const employeeForOthers = <T extends typeof schema.employees.$inferSelect>(ctx: AccessContext, e: T): T => ({
+  ...hideCivilStatus(seesCivilStatus(ctx), hideHrSensitive(seesHrSensitive(ctx), e)),
+  socialSecurityEnc: null,
+  ibanEnc: null,
+});
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(
     Object.entries(fields).filter(
@@ -1564,8 +1573,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     }
     return merged;
   };
-  const sees = seesHrSensitive(ctx),
-    civil = seesCivilStatus(ctx);
+  const pay = canReadPayroll(ctx);
   // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
   // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
@@ -1579,8 +1587,8 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
         if (exit !== null && exit < entry) return [];
         return [
           {
-            e: hideCivilStatus(civil, hideHrSensitive(sees, root.e)),
-            c: root.c,
+            e: employeeForOthers(ctx, root.e),
+            c: pay ? root.c : { ...root.c, hourlyRateGross: null, monthlyGross: null },
             establishmentId: seg.est,
             establishmentName: names.get(seg.est) ?? "",
             /** Entrée dans CET établissement (embauche, ou date de mutation). */
