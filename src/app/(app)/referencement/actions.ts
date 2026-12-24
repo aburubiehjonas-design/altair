@@ -15,7 +15,9 @@ import {
   MAX_ADDRESS_LINES,
   SENSITIVE_PARTS,
   readHoursForm,
+  sameAttribute,
   type AttributeDef,
+  type AttributeValue,
   type AttributeValues,
   type CategoryRef,
   type FicheChanges,
@@ -88,7 +90,7 @@ function sectionChanges(section: GoogleSection, f: FormData): FicheChanges {
     case "openInfo":
       return { openInfo: { status: str(f, "open_status") as OpenStatus, openingDate: str(f, "open_date") } };
     case "specialHours": {
-      const n = Math.min(60, Number(str(f, "sh_count")) || 0);
+      const n = Math.min(MAX_SPECIAL_ROWS, Number(str(f, "sh_count")) || 0);
       return {
         specialHours: Array.from({ length: n }, (_, i) => ({
           date: str(f, `sh_${i}_date`),
@@ -104,6 +106,8 @@ function sectionChanges(section: GoogleSection, f: FormData): FicheChanges {
       return { [section]: str(f, section) };
   }
 }
+/** Très au-dessus d'une vraie fiche : une ligne au-delà serait effacée chez Google à l'enregistrement. */
+const MAX_SPECIAL_ROWS = 1000;
 type GoogleSection = keyof typeof GOOGLE_SECTIONS;
 
 /**
@@ -121,10 +125,13 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
       status: "error",
       message: `Cochez « J'ai compris » : changer ${GOOGLE_SECTIONS[section]} peut déclencher une nouvelle vérification de votre fiche par Google.`,
     };
+  let kept = false;
   try {
     const changes = sectionChanges(section, f);
-    if (section === "description" || section === "phone" || section === "website")
+    if (section === "description" || section === "phone" || section === "website") {
       await saveSeoProfileField(s.ctx, est, section, str(f, section));
+      kept = true;
+    }
     const r = await saveGoogleFiche(s.ctx, est, changes);
     revalidatePath("/referencement");
     revalidatePath("/reputation/fiche");
@@ -141,7 +148,13 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
           : `Rien n'avait changé pour ${GOOGLE_SECTIONS[section]} : rien n'est envoyé à Google.`) + fbNote,
     };
   } catch (e) {
-    return fail(e);
+    const m = fail(e);
+    if (!kept) return m;
+    revalidatePath("/referencement");
+    return {
+      status: "error",
+      message: `Enregistré dans ALTAIR, mais pas sur Google : ${e instanceof GoogleError ? e.message : "erreur technique."}`,
+    };
   }
 }
 
@@ -182,16 +195,33 @@ export async function saveGoogleAttributesAction(_p: FormState, f: FormData): Pr
   }
 }
 
+/** Valeur affichée à l'ouverture de la page (champ caché du formulaire). */
+function shownAttribute(json: string): AttributeValue {
+  try {
+    const v: unknown = JSON.parse(json);
+    return typeof v === "boolean" || typeof v === "string" ? v : Array.isArray(v) ? v.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Champs « attr:<nom> » du formulaire → valeurs ; seuls les attributs présents dans le formulaire (marqueur « attrp:<nom> »). */
 function readAttributesForm(defs: AttributeDef[], f: FormData): AttributeValues {
   const out: AttributeValues = {};
   for (const d of defs) {
     if (!f.has(`attrp:${d.name}`)) continue;
     const k = `attr:${d.name}`;
-    if (d.type === "BOOL") out[d.name] = str(f, k) === "true" ? true : str(f, k) === "false" ? false : null;
-    else if (d.type === "ENUM") out[d.name] = str(f, k) || null;
-    else if (d.type === "URL") out[d.name] = str(f, k).trim() ? [str(f, k).trim()] : null;
-    else out[d.name] = all(f, k);
+    let v: AttributeValue;
+    if (d.type === "BOOL") v = str(f, k) === "true" ? true : str(f, k) === "false" ? false : null;
+    else if (d.type === "ENUM") v = str(f, k) || null;
+    else if (d.type === "URL")
+      v = all(f, k)
+        .map((u) => u.trim())
+        .filter(Boolean);
+    else v = all(f, k);
+    // Laissé tel qu'affiché : rien ne part, même si l'attribut a changé sur Google depuis l'ouverture de la page.
+    if (f.has(`attro:${d.name}`) && sameAttribute(v, shownAttribute(str(f, `attro:${d.name}`)))) continue;
+    out[d.name] = v;
   }
   return out;
 }

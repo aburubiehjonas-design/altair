@@ -78,7 +78,7 @@ export const expenseSchema = z
       .transform((v) => v?.trim() || null),
   })
   .superRefine((v, c) => {
-    const ok = (d: string | null) => d === null || /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const ok = (d: string | null) => d === null || isCalendarDay(d);
     if (v.recurrence === "none") {
       if (!v.periodEnd || !ok(v.periodEnd))
         c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["periodEnd"] });

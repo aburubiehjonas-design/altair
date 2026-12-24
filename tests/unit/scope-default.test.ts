@@ -32,4 +32,9 @@ describe("Période par défaut des écrans de comparaison (UX-002)", () => {
       error: null,
     });
   });
+  it("une année hors limites (9999) applique la période par défaut au lieu d'une page en erreur", () => {
+    const r = parseScope({ to: "9999-12-31" }, ["e"], { today: "2026-12-02" });
+    expect(r.period).toEqual({ from: "2026-12-01", to: "2026-12-02" });
+    expect(r.error).toContain("Période invalide");
+  });
 });

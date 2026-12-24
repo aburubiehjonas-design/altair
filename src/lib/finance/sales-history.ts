@@ -26,6 +26,7 @@ function fig(
   formula: string,
   files: string[],
   dp = 2,
+  warnings: string[] = [],
 ): Figure {
   return {
     key,
@@ -41,7 +42,7 @@ function fig(
     computedAt: new Date().toISOString(),
     validation: "not_validated",
     evidence: [],
-    warnings: [],
+    warnings,
     isDemo: false,
   };
 }
@@ -67,6 +68,18 @@ export interface MonthSummary {
 /** Montant de CA d'une ligne selon la base de l'export (HT si présent, sinon TTC). */
 const revenueOf = (r: HistoryRow) => r.amountHt ?? r.amountTtc;
 
+/** Lignes qui portent le CA du mois : onglet « Chiffre d'affaire par date », sinon les catégories. */
+const revenueRows = (rs: Row[]) => {
+  const totals = rs.filter((r) => r.kind === "total" && revenueOf(r) !== null).slice(0, 1);
+  return totals.length ? totals : rs.filter((r) => r.kind === "category");
+};
+const inBasis = (r: Row, basis: "HT" | "TTC") => (basis === "HT" ? r.amountHt : r.amountTtc);
+/** CA du mois dans une base donnée ; null si une seule ligne ne l'a pas (jamais de HT additionné à du TTC). */
+const revenueIn = (rs: Row[], basis: "HT" | "TTC") => {
+  const lines = revenueRows(rs).filter((r) => revenueOf(r) !== null);
+  return lines.every((r) => inBasis(r, basis) !== null) ? sum(lines.map((r) => inBasis(r, basis))) : null;
+};
+
 /** Un résumé par mois connu, du plus récent au plus ancien. */
 export function monthSummaries(rows: Row[]): MonthSummary[] {
   const months = [...new Set(rows.map((r) => r.month))].sort().reverse();
@@ -77,13 +90,16 @@ export function monthSummaries(rows: Row[]): MonthSummary[] {
     const rs = byMonth.get(m) ?? [];
     const files = [...new Set(rs.map((r) => r.fileName))];
     const t = totalOf(m);
-    const basis: "HT" | "TTC" = t ? (t.amountHt !== null ? "HT" : "TTC") : "HT";
-    // CA du mois : onglet « Chiffre d'affaire par date », sinon somme des catégories (même base).
-    const revenue = dec(t ? revenueOf(t) : null) ?? sum(rs.filter((r) => r.kind === "category").map(revenueOf));
-    const prevRow = totalOf(previousYear(m));
-    const prev =
-      dec(prevRow ? revenueOf(prevRow) : null) ??
-      sum((byMonth.get(previousYear(m)) ?? []).filter((r) => r.kind === "category").map(revenueOf));
+    const basis: "HT" | "TTC" = revenueRows(rs).some((r) => r.amountHt === null && r.amountTtc !== null) ? "TTC" : "HT";
+    const revenue = revenueIn(rs, basis);
+    const prevRows = byMonth.get(previousYear(m)) ?? [];
+    const prev = revenueIn(prevRows, basis);
+    // Un export HT et un export TTC ne se comparent pas : l'écart de TVA passait pour une évolution des ventes.
+    const other = basis === "HT" ? "TTC" : "HT";
+    const mixed =
+      prev === null && revenueIn(prevRows, other) !== null
+        ? [`Le même mois de l'année précédente a été importé en ${other} : importez-le en ${basis} pour comparer.`]
+        : [];
     const tickets = t?.tickets ?? null,
       covers = t?.covers ?? null;
     const vat = sum(rs.filter((r) => r.kind === "vat").map((r) => r.vat));
@@ -100,9 +116,11 @@ export function monthSummaries(rows: Row[]): MonthSummary[] {
         "EUR",
         previousYear(m),
         "Même mois l'année précédente",
-        files,
+        [...new Set(prevRows.map((r) => r.fileName))],
+        2,
+        mixed,
       ),
-      growth: fig("hist_growth", "Évolution", growth, "percent", m, "(CA − CA N−1) ÷ CA N−1 × 100", files, 1),
+      growth: fig("hist_growth", "Évolution", growth, "percent", m, "(CA − CA N−1) ÷ CA N−1 × 100", files, 1, mixed),
       tickets: fig(
         "hist_tickets",
         "Tickets",

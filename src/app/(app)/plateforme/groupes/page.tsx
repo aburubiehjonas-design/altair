@@ -65,7 +65,7 @@ export default async function GroupsPage() {
             const clients = [...new Set(g.establishments.map((e) => e.organizationName))];
             return (
               <li key={g.id}>
-                <Card className="h-full p-0 sm:p-0">
+                <Card className="h-full p-0!">
                   <Link
                     href={`/plateforme/groupes/${g.id}`}
                     className="flex h-full flex-col gap-3 rounded-[var(--radius-card)] p-4 hover:bg-surface-2/60"
