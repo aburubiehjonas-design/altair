@@ -39,7 +39,7 @@ const fail = (e: unknown): string => {
   )
     return e.message;
   console.error("[import inventaire]", e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 };
 
 export async function previewInventoryImportAction(_p: ImportState, f: FormData): Promise<ImportState> {

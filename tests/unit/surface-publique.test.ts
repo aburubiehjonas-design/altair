@@ -62,6 +62,7 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "decouvrir/ecosysteme/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/faq/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/groupes/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
+  "decouvrir/ia-ltair/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/metiers/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/modules/[slug]/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",

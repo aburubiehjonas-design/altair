@@ -10,13 +10,13 @@
 import { chacun } from "@/lib/ops/chacun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { sealFileData } from "@/lib/team/file-crypt";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
 import {
@@ -77,15 +77,15 @@ export const passInput = z.object({
     .string()
     .trim()
     .transform((v) => typedNumber(v, ""))
-    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix invalide.")),
+    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix illisible (ex. 14,50).")),
   coverStart: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide.")
-    .refine(isCalendarDay, "Date de début invalide."),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de début incomplète : choisissez le jour, le mois et l'année."),
   coverEnd: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide.")
-    .refine(isCalendarDay, "Date de fin invalide."),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de fin incomplète : choisissez le jour, le mois et l'année."),
   employerRatePct: z
     .string()
     .trim()
@@ -833,6 +833,8 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
       coverEnd: p.coverEnd,
       review: p.review as PassReview,
       refusalReason: p.refusalReason,
+      /** Son propre envoi, pas encore vérifié : il peut le retirer. */
+      canWithdraw: p.review === "a_verifier" && p.source === "salarie",
     })),
   };
 }
@@ -902,14 +904,79 @@ export async function submitMyPass(
       await dispatchNotification(tx, ctx.organizationId, managers, {
         category: "documents_rh",
         kind: "transport_depose",
-        title: `Justificatif de transport déposé par ${e.firstName} ${e.lastName}`.trim(),
+        ...passNotice(e, d),
         body: `${passKindLabel(d.kind)} à vérifier${f.duplicateOf ? " (même fichier déjà déposé)" : ""}.`,
-        href: `/rh/transports?e=${e.establishmentId}&mois=${d.coverStart.slice(0, 7)}`,
         email: false,
       });
     return { id: row!.id, duplicateFile: Boolean(f.duplicateOf), holderOk };
   });
 }
+
+/**
+ * Le salarié retire son propre envoi tant qu'il n'est pas vérifié (prix, dates ou photo erronés). Même règle que
+ * `deletePass` : le fichier reste au dossier. La demande de justificatif à laquelle il répondait redevient ouverte.
+ */
+export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB = defaultDb) {
+  if (!UUID.test(passId)) throw new TransportError("Justificatif introuvable.");
+  const e = await me(ctx, dbx);
+  await dbx.transaction(async (tx) => {
+    const [p] = await tx
+      .delete(P)
+      .where(
+        and(
+          eq(P.id, passId),
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.employeeId, e.id),
+          eq(P.review, "a_verifier"),
+          eq(P.source, "salarie"),
+        ),
+      )
+      .returning();
+    if (!p) throw new TransportError("Seul un justificatif en vérification peut être retiré.");
+    const others = await tx
+      .select({ review: P.review })
+      .from(P)
+      .where(
+        and(
+          eq(P.employeeId, e.id),
+          ne(P.review, "refuse"),
+          lte(P.coverStart, p.coverEnd),
+          gte(P.coverEnd, p.coverStart),
+        ),
+      );
+    if (!others.length)
+      await tx
+        .update(R)
+        .set({ answer: null, answeredAt: null })
+        .where(
+          and(
+            eq(R.employeeId, e.id),
+            eq(R.answer, "depose"),
+            gte(R.month, p.coverStart.slice(0, 7)),
+            lte(R.month, p.coverEnd.slice(0, 7)),
+          ),
+        );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "transport.self_withdraw",
+      entityType: "employee",
+      entityId: e.id,
+      before: { passId: p.id, kind: p.kind, amount: p.amount, coverStart: p.coverStart, coverEnd: p.coverEnd },
+    });
+    if (!others.some((o) => o.review === "a_verifier"))
+      await settleNotifications(tx, ctx.organizationId, { kinds: ["transport_depose"], ...passNotice(e, p) });
+  });
+}
+
+/** Alerte d'un justificatif déposé : même titre et même lien à l'envoi et quand il est retiré. */
+const passNotice = (
+  e: { firstName: string; lastName: string; establishmentId: string },
+  p: { coverStart: string },
+) => ({
+  title: `Justificatif de transport déposé par ${e.firstName} ${e.lastName}`.trim(),
+  href: `/rh/transports?e=${e.establishmentId}&mois=${p.coverStart.slice(0, 7)}`,
+});
 
 /** « Je n'ai plus d'abonnement » : plus de demande pour ce mois et les suivants, jusqu'au prochain dépôt. */
 export async function declareNoPass(ctx: AccessContext, month: string, dbx: DB = defaultDb) {

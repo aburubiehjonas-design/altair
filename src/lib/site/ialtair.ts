@@ -1,0 +1,70 @@
+import { frDeep } from "./typo";
+
+/**
+ * Page « IA.LTAIR » du site (v0.1105). Chaque question a été posée dans l'application sur les données de démonstration et
+ * a reçu sa réponse ; un test vérifie qu'elle est toujours comprise.
+ */
+export const IALTAIR_THEMES: { title: string; questions: string[] }[] = frDeep([
+  {
+    title: "Vos ventes",
+    questions: ["Combien ai-je vendu hier ?", "Panier moyen le week-end", "Ma meilleure journée"],
+  },
+  {
+    title: "Votre argent",
+    questions: [
+      "Quel est mon bénéfice du mois dernier ?",
+      "Mon loyer représente combien du CA ?",
+      "Comment améliorer ma rentabilité ?",
+    ],
+  },
+  {
+    title: "Votre équipe",
+    questions: ["Qui travaille demain ?", "Est-on assez samedi ?", "Combien d'heures sup ce mois-ci ?"],
+  },
+  {
+    title: "Vos achats",
+    questions: [
+      "Quel fournisseur a augmenté ses prix ?",
+      "Combien j'ai dépensé chez mes fournisseurs ce mois-ci ?",
+      "Quelle est la valeur de mon stock ?",
+    ],
+  },
+  {
+    title: "Votre hygiène",
+    questions: [
+      "Température de la chambre froide ?",
+      "Quand a été nettoyée la hotte ?",
+      "Que reste-t-il à faire en HACCP aujourd'hui ?",
+    ],
+  },
+  {
+    title: "Ce qui vous échappe",
+    questions: [
+      "Quels documents expirent bientôt ?",
+      "Y a-t-il des anomalies dans mes chiffres ?",
+      "Quelle est ma note Google ?",
+    ],
+  },
+]);
+
+/** Les trois mentions qu'affiche vraiment une réponse chiffrée (src/app/(app)/ialtair/reponse.tsx). */
+export const IALTAIR_CERTITUDES: { label: string; text: string }[] = frDeep([
+  { label: "Données complètes", text: "Tout ce qu'il faut est là. Vous pouvez vous appuyer sur la réponse." },
+  { label: "Données partielles", text: "ALTAIR répond, et écrit sous la réponse ce qui manque pour être sûr." },
+  { label: "Donnée manquante", text: "ALTAIR ne devine pas. Il vous dit quoi saisir ou quel compte relier." },
+]);
+
+export const IALTAIR_LIMITES: { title: string; text: string }[] = frDeep([
+  {
+    title: "Rien ne sort d'ALTAIR",
+    text: "Des règles et des calculs, écrits par nous. Vos chiffres ne partent vers aucun service d'intelligence artificielle.",
+  },
+  {
+    title: "Rien ne change tout seul",
+    text: "IA.LTAIR lit et calcule. Il ne modifie, n'envoie et ne paie jamais rien : il vous ouvre la bonne page.",
+  },
+  {
+    title: "Chacun voit ce qu'il a le droit de voir",
+    text: "Un cuisinier qui n'a pas accès aux finances n'obtient pas le bénéfice en posant la question.",
+  },
+]);

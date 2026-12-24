@@ -187,7 +187,7 @@ export default async function HaccpPersonnelPage({
           <Card>
             <CardTitle>Équipe</CardTitle>
             {!board.rows.length ? (
-              <EmptyState title="Aucun salarié" />
+              <EmptyState title="Aucun salarié">Ajoutez d&apos;abord vos salariés dans Équipe.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table data-cartes className={tableClass}>

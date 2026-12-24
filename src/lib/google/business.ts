@@ -97,7 +97,7 @@ export function classifyError(status: number, body: string): GoogleError {
       return new GoogleError("Trop de requêtes vers Google : nouvel essai plus tard.", 403, true);
     if (/quota|RATE_LIMIT|RESOURCE_EXHAUSTED|SERVICE_DISABLED/i.test(`${reason} ${message}`))
       return new GoogleError(
-        "Accès API non accordé par Google (quota 0 ou API non activée) : demande d'accès Business Profile à faire ou en attente.",
+        "Google n'a pas encore donné à ALTAIR l'accès aux fiches. Vous n'avez rien à faire : réessayez plus tard.",
         403,
         false,
         "no_access",
@@ -141,7 +141,7 @@ export async function call(
     });
     text = await res.text();
   } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
+    throw new GoogleError("Google ne répond pas : réessayez dans quelques minutes.", null, true);
   }
   if (res.status === 401) markTokenRefused(token);
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);

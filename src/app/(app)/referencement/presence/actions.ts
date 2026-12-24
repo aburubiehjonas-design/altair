@@ -31,6 +31,6 @@ export async function copyPresenceAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     if (e instanceof SeoError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[présence]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été copié." };
+    return { status: "error", message: "Erreur technique : rien n'a été copié. Réessayez dans un instant." };
   }
 }

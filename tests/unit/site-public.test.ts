@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
+import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
+import { lireQuestion } from "@/lib/ialtair/intentions";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
@@ -549,6 +551,18 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(home).toContain("ne partent vers aucun service d&apos;intelligence artificielle");
     expect(IALTAIR.questions).toHaveLength(4);
     for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair-${f}.webp`)).toBe(true);
+  });
+  it("page IA.LTAIR : chaque question montrée est comprise par l'application, les mentions sont celles de l'écran (tour 11)", () => {
+    const questions = [...IALTAIR_THEMES.flatMap((t) => t.questions), ...IALTAIR.questions];
+    expect(questions.length).toBeGreaterThanOrEqual(20);
+    for (const q of questions) {
+      const lu = lireQuestion(q.replace(/\u00a0|\u202f/g, " "));
+      expect(lu.intentions.length, q).toBeGreaterThan(0);
+      expect(lu.ordre, q).toBeNull();
+    }
+    const ecran = readFileSync("src/app/(app)/ialtair/reponse.tsx", "utf8");
+    for (const c of IALTAIR_CERTITUDES) expect(ecran).toContain(`>${c.label}<`);
+    for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair_documents-${f}.webp`)).toBe(true);
   });
   it("téléphone : pied de page et liste des applications tiennent en peu de place, les mots ne se coupent pas", () => {
     expect(frShown("la base elle-même refuse")).not.toMatch(/elle-même/);

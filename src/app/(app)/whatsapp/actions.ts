@@ -18,7 +18,7 @@ export async function contactAction(_p: FormState, f: FormData): Promise<FormSta
     if (e instanceof WhatsappError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[whatsapp]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+    return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }
   revalidatePath("/whatsapp");
   return {

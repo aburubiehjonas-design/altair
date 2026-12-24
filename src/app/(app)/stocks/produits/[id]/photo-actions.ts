@@ -24,7 +24,10 @@ export async function setItemPhotoAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     if (e instanceof MediaError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[produit-photo]", e);
-    return { status: "error", message: "Erreur technique : la photo n'a pas été enregistrée." };
+    return {
+      status: "error",
+      message: "Erreur technique : la photo n'a pas été enregistrée. Réessayez dans un instant.",
+    };
   }
   revalidatePath(`/stocks/produits/${id}`);
   revalidatePath("/achats/catalogue");

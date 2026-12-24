@@ -253,7 +253,9 @@ export function SiteHeader({
               </div>
             )}
             {open === "solutions" && (
-              <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.conseils, PAGES.pourquoi]} />
+              <MenuCards
+                items={[...GUIDE_LINKS, PAGES.ialtair, PAGES.metiers, PAGES.groupes, PAGES.conseils, PAGES.pourquoi]}
+              />
             )}
           </div>
         </div>
@@ -269,6 +271,7 @@ export function SiteHeader({
               title="Écosystème"
               links={[
                 ...MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name })),
+                PAGES.ialtair,
                 PAGES.ecosysteme,
               ]}
             />

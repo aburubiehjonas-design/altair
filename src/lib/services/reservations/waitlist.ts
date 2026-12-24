@@ -19,15 +19,15 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide (HH:MM)");
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure incomplète : écrivez-la comme 14:30.");
 
 export const waitlistSchema = z
   .object({
     establishmentId: z.string().uuid("Établissement obligatoire"),
     day: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-      .refine(isCalendarDay, "Date invalide"),
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
     timeFrom: hhmm,
     timeTo: hhmm,
     covers: z.coerce.number().int().min(1, "Au moins 1 couvert").max(500, "500 couverts au plus"),
@@ -47,7 +47,10 @@ export const waitlistSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+      .refine(
+        (v) => v === null || z.string().email().safeParse(v).success,
+        "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+      ),
     note: z
       .string()
       .trim()
@@ -70,7 +73,7 @@ export async function addToWaitlist(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   if (d.day < today) throw new ReservationError("Ce jour est passé.");
   const phone = normalizePhone(d.phone);
-  if (d.phone && !phone) throw new ReservationError("Numéro de téléphone invalide.");
+  if (d.phone && !phone) throw new ReservationError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.reservationWaitlist)

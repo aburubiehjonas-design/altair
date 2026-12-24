@@ -23,7 +23,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ReviewError || e instanceof ReputationPolicyError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[réputation]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const refresh = () => revalidatePath("/reputation", "layout");
 

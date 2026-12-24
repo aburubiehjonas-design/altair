@@ -5,7 +5,7 @@ import {
   PublicBookingError,
   publicBook,
   publicGroupRequest,
-  publicNextDay,
+  publicNextDayFor,
   publicTimes,
 } from "@/lib/services/reservations/online-booking";
 import { LeadError } from "@/lib/services/marketing/commercial";
@@ -26,15 +26,20 @@ export async function timesAction(token: string, day: string, covers: number) {
 }
 
 /** Prochaine date où il reste une table, quand le jour choisi est complet ou fermé. */
-export async function nextDayAction(token: string, day: string, covers: number): Promise<string | null> {
+export async function nextDayAction(
+  token: string,
+  day: string,
+  covers: number,
+): Promise<{ day: string | null; refus?: string }> {
   covers = asNumber(covers);
   day = asText(day);
   token = asText(token);
   try {
-    return await publicNextDay(token, day, covers);
+    return { day: await publicNextDayFor(token, day, covers, await requestMeta()) };
   } catch (e) {
+    if (e instanceof PublicBookingError) return { day: null, refus: e.message };
     console.error("[réservation en ligne]", e);
-    return null;
+    return { day: null };
   }
 }
 

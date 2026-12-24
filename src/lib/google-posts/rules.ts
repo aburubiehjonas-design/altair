@@ -157,8 +157,9 @@ export function postProblems(p: PostDraft): string[] {
     if (!isDay(p.eventStartDate) || !isDay(p.eventEndDate))
       out.push(`Dates de début et de fin de ${what} obligatoires.`);
     else {
-      if (p.eventStartTime && !isHHMM(p.eventStartTime)) out.push("Heure de début invalide (HH:MM).");
-      if (p.eventEndTime && !isHHMM(p.eventEndTime)) out.push("Heure de fin invalide (HH:MM).");
+      if (p.eventStartTime && !isHHMM(p.eventStartTime))
+        out.push("Heure de début incomplète : écrivez-la comme 14:30.");
+      if (p.eventEndTime && !isHHMM(p.eventEndTime)) out.push("Heure de fin incomplète : écrivez-la comme 14:30.");
       const start = `${p.eventStartDate}T${p.eventStartTime || "00:00"}`,
         end = `${p.eventEndDate}T${p.eventEndTime || "23:59"}`;
       if (end <= start) out.push("La fin doit être après le début.");

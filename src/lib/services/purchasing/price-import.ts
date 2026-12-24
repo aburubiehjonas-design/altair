@@ -253,20 +253,20 @@ const applySchema = z.object({
   fileName: z.string().trim().max(200),
   effectiveDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application invalide")
-    .refine(isCalendarDay, "Date d'application invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date d'application incomplète : choisissez le jour, le mois et l'année."),
   /** Base des prix du fichier : par unité de stock (défaut) ou par colis (l'offre garde le prix du colis et son contenu). */
   basis: z.enum(["unit", "pack"]).default("unit"),
   lines: z
     .array(
       z.object({
         itemId: z.string().uuid(),
-        priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"),
+        priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50)."),
         ref: z.string().trim().max(80).nullable().optional(),
         /** Prix du colis lu dans le fichier (base colis). */
         offerPriceHt: z
           .string()
-          .regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide")
+          .regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50).")
           .nullable()
           .optional(),
         /** Conditionnement de ce fournisseur (contenu en unité de stock et nom), s'il diffère de la fiche produit (v0.225). */
@@ -573,7 +573,7 @@ const createSchema = z
       name: z.string().trim().min(2).max(120),
       unit: z.enum(PURCHASE_UNITS),
       ref: z.string().trim().max(60).nullable().optional(),
-      priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"),
+      priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50)."),
       /** Conditionnement facturé (import d'un catalogue, v0.216) : contenu en unité de stock et nom (« Bocal »). */
       packSize: z
         .string()
