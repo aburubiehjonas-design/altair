@@ -27,6 +27,8 @@ import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { unzipSync, strFromU8 } from "fflate";
 import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { PACKS, viewOf } from "@/lib/modules/packs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
@@ -363,6 +365,24 @@ describe("recherche dans le contenu", () => {
       await expect(documentsContaining(B.ctx, site, ["ramonage"])).rejects.toThrow();
       expect((await globalSearch(A.ctx, "ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
         two.id,
+      );
+      // IA.LTAIR trouve le même document, dit où, et ne montre rien à qui n'a pas accès aux documents.
+      const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: true };
+      const demande = async (q: string, ctx: AccessContext = A.ctx) =>
+        (await repondre(ctx, `${q} à Contenu Rappels`, vue, null, NOW)).blocs[0]!;
+      const b = await demande("quel document parle de ramonage");
+      expect(b.tableau!.lignes).toEqual([["Papier deux", "Contenu", "—"]]);
+      expect(b.liens![0]!.href).toBe(`/administratif/documents?e=${site}&q=ramonage`);
+      expect((await demande("cherche papier deux dans mes documents")).tableau!.lignes[0]).toEqual([
+        "Papier deux",
+        "Nom",
+        "—",
+      ]);
+      expect((await demande("quel contrat mentionne une piscine")).texte).toBe(
+        "Aucun document lu ne porte « piscine ».",
+      );
+      expect(JSON.stringify(await demande("quel document parle de ramonage", as("staff")))).not.toContain(
+        "Papier deux",
       );
       // Déjà lu : rien à refaire. Devenu « restreint », ou fichier remplacé pas encore relu : ne répond plus.
       expect(await indexDocumentContents()).toBe(0);

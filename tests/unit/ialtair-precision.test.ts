@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   correspond,
+  documentDemande,
   lieuDemande,
   momentDemande,
   nonPrisEnCompte,
@@ -93,5 +94,19 @@ describe("périodes impossibles", () => {
       "hier",
     ])
       expect(periodeImpossible(n(q), TODAY), q).toBeNull();
+  });
+});
+
+describe("IA.LTAIR : mots cherchés dans les documents", () => {
+  it.each([
+    ["quel document parle de ramonage", ["ramonage"]],
+    ["quels contrats mentionnent la chambre froide", ["chambre", "froide"]],
+    ["cherche préavis dans mes contrats", ["preavis"]],
+    ["dans quel contrat parle-t-on de la franchise", ["franchise"]],
+    ["où est écrit le numéro de police", ["numero", "police"]],
+    ["quels documents sont à renouveler", null],
+    ["quel contrat expire bientôt", null],
+  ])("%s", (q, mots) => {
+    expect(documentDemande(normaliser(q))).toEqual(mots);
   });
 });

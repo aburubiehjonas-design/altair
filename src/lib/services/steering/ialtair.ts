@@ -19,6 +19,7 @@ import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ial
 import { lirePeriode, nbJours, periodeImpossible, type PeriodeLue } from "@/lib/ialtair/periode";
 import { peutDemander } from "@/lib/ialtair/droits";
 import {
+  documentDemande,
   heuresDUnePersonne,
   lieuDemande,
   nonPrisEnCompte,
@@ -38,7 +39,7 @@ import { CONVERSATION_DAYS } from "@/lib/privacy/retention";
 import { todayParis } from "@/lib/web/scope";
 import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
-import { ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
+import { documentsQuiParlent, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import { anomalies, compteRendu, rentabilite, type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
 
@@ -275,6 +276,8 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
     if (lieu) return [await ventesDe(d, lieu, "endroit")];
     if (service) return [await ventesDuService(d, service)];
   }
+  const mots = id === "documents" ? documentDemande(d.texte) : null;
+  if (mots) return [await documentsQuiParlent(d, mots)];
   const r = await REPONSEURS[id]!(d);
   const blocs = Array.isArray(r) ? r : [r];
   const ignores = nonPrisEnCompte(d.texte, id);
@@ -348,6 +351,9 @@ export async function repondre(
 
   const pages = (q: string) =>
     (vue.chercherPages?.(q) ?? []).filter((x) => !pathHidden(x.href.split("?")[0]!, vue.view)).slice(0, 5);
+  // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
+  const ecrit = normaliser(site.texte || brut);
+  const dansDocuments = documentDemande(ecrit) !== null;
   if (l.ordre) {
     const objet = l.texte.slice(l.texte.indexOf(" ") + 1);
     const sujets = l.intentions.filter((i) => INTENTION[i].page && sujetPermis(ctx, vue.view, i) === "oui");
@@ -368,7 +374,7 @@ export async function repondre(
       [],
     );
   }
-  if (l.ouComment) {
+  if (l.ouComment && !dansDocuments) {
     const trouves = uniques([
       ...pages(motsUtiles(l.texte)),
       ...l.intentions
@@ -416,7 +422,11 @@ export async function repondre(
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
   const { principal, contre } = separerComparaison(l.texte);
   const aPeriode = lirePeriode(principal, today) !== null;
-  let sujets: IntentionId[] = !l.intentions.length && quantiteVendue(l.texte) ? ["ca"] : l.intentions;
+  let sujets: IntentionId[] = dansDocuments
+    ? ["documents"]
+    : !l.intentions.length && quantiteVendue(l.texte)
+      ? ["ca"]
+      : l.intentions;
   const reprend = !!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0);
   if (!sujets.length && reprend) sujets = avant!.sujets;
   const textePeriode = aPeriode ? principal : reprend ? (avant!.periode ?? null) : null;
@@ -490,7 +500,7 @@ export async function repondre(
           total: tousSites.length,
           today,
           now,
-          texte: l.texte,
+          texte: dansDocuments ? ecrit : l.texte,
           periode,
           contre: periode ? reference(periode, contre, today) : null,
           packs: vue.view.packs,

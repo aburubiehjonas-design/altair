@@ -5,6 +5,7 @@
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import {
   LIGNES_MAX,
+  SITES_MAX,
   blocChiffres,
   lienPeriode,
   periodeDe,
@@ -16,6 +17,9 @@ import { correspond } from "@/lib/ialtair/precision";
 import type { PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
+import { hasPermission } from "@/lib/auth/permissions";
+import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
+import { listDocuments } from "@/lib/services/finance/business-docs";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { getSalesMetrics } from "@/lib/services/steering/reporting";
 
@@ -165,5 +169,68 @@ export async function ventesDuService(d: Demande, service: keyof typeof SERVICES
     certitude: couvre !== null && toDecimal(couvre).gte(90) ? "sure" : "partielle",
     aSavoir: m.byService.coverage.warnings.slice(0, 2),
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Quel document parle de ramonage ? » : les documents dont le nom ou le contenu porte tous les mots. Le contenu n'est jamais recopié. */
+export async function documentsQuiParlent(d: Demande, mots: readonly string[]): Promise<Bloc> {
+  const cherche = mots.join(" ");
+  const base = {
+    titre: `Documents : ${cherche}`,
+    chiffres: [],
+    sources: ["Administratif › Documents, nom et contenu"],
+  };
+  if (!hasPermission(d.ctx, "documents.view"))
+    return blocChiffres("documents", d, null, {
+      ...base,
+      texte: "Votre compte n'a pas accès aux documents. Demandez l'accès au propriétaire du compte ALTAIR.",
+      certitude: "absente",
+    });
+  const lus = d.sites.slice(0, SITES_MAX);
+  const trouves = (
+    await Promise.all(
+      lus.map(async (s) => {
+        const [{ rows }, dedans] = await Promise.all([
+          listDocuments(d.ctx, { selection: s.id }, d.today),
+          documentsContaining(d.ctx, s.id, mots),
+        ]);
+        return rows
+          .map((r) => {
+            const nom = normaliser([r.title, r.party, r.reference].filter(Boolean).join(" "));
+            return { s, r, ou: mots.every((m) => nom.includes(m)) ? "Nom" : dedans.has(r.id) ? "Contenu" : null };
+          })
+          .filter((x) => x.ou);
+      }),
+    )
+  ).flat();
+  const jour = (x: string) => x.split("-").reverse().join("/");
+  const seul = lus.length === 1 ? lus[0]!.id : null;
+  const q = new URLSearchParams({ ...(seul ? { e: seul } : {}), q: cherche });
+  return blocChiffres("documents", d, null, {
+    ...base,
+    texte: trouves.length
+      ? `« ${cherche} » se trouve dans ${pluriel(trouves.length, "document")}.`
+      : `Aucun document lu ne porte « ${cherche} ».`,
+    certitude: trouves.length ? "sure" : "partielle",
+    ...(trouves.length
+      ? {
+          tableau: {
+            colonnes: ["Document", "Trouvé dans", "Échéance"],
+            lignes: trouves
+              .slice(0, LIGNES_MAX)
+              .map(({ s, r, ou }) => [
+                lus.length > 1 ? `${s.name} : ${r.title}` : r.title,
+                ou!,
+                r.expiresOn ? jour(r.expiresOn) : "—",
+              ]),
+            ...(trouves.length > LIGNES_MAX ? { reste: `${trouves.length - LIGNES_MAX} autres documents.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Je cherche les mots, je ne résume pas le document. Un fichier déposé à l'instant est lu quelques minutes plus tard ; un document « restreint » n'est jamais lu.",
+      ...(d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : []),
+    ],
+    liens: [{ href: `/administratif/documents?${q}`, label: "Ouvrir dans Documents" }],
   });
 }

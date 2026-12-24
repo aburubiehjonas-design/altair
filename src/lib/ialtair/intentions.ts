@@ -1039,12 +1039,16 @@ function trancher(texte: string, reconnus: IntentionId[], r: Ressemblance, suite
   return { precis: [], seul: vague ?? (r.lus > r.inconnus ? parLesMots(texte) : null), vague: !!vague };
 }
 
+/** « Quelle part du CA » : le CA est la base du pourcentage, pas le sujet demandé. */
+const BASE_DE_CALCUL =
+  /(?<= |^)(part|pourcentage|proportion) (?:du|de mon|sur le) (?:ca|chiffre(?: d affaires?)?)(?= |$)/g;
+
 export function lireQuestion(brut: string): Lecture {
   const texte = corriger(normaliser(brut), VOCABULAIRE, JUSTES);
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
   const dehors = horsSujet(texte);
   const proche = dehors ? null : ressemblance(texte);
-  const reconnus = dehors ? [] : reconnaitre(texte);
+  const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);
   const ordre = verbe && DOCUMENT.test(verbe) && reconnus.length ? null : verbe;

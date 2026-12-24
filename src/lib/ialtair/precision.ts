@@ -206,3 +206,30 @@ export const heuresDUnePersonne = (texte: string): boolean =>
     const nom = re.exec(texte)?.[1];
     return !!nom && !PAS_UN_PRODUIT.has(nom) && !SANS_PORTEE.has(nom) && !VOCABULAIRE.has(nom);
   });
+
+const DOCS = "(?:documents?|contrats?|papiers?|fichiers?|pdf|courriers?|attestations?)";
+const PARLE = "(?:(?:parle|mentionne|cite|evoque|traite|concerne|indique)(?:nt)?|contient|contiennent)";
+const LIAISON = "(?:(?:d un|d une|de la|de l|du|des|de|d|la|le|les|l|un|une|mon|ma|mes|mot|sur) )*";
+const CONTENU = [
+  ici(
+    `dans (?:quels?|lesquels) ${DOCS} (?:est ce qu |qu )?(?:on |il |je )?(?:${PARLE}|est|figure|trouve)(?: t on| t il| on)? (?:ecrit |question )?${LIAISON}(.+)`,
+  ),
+  ici(`${DOCS} (?:\\w+ ){0,2}${PARLE} ${LIAISON}(.+)`),
+  ici(
+    `(?:cherche|chercher|recherche|trouve|trouver|retrouve|retrouver)(?: moi)? ${LIAISON}(.+?) dans (?:tous )?(?:mes|les|nos|le|mon) ${DOCS}`,
+  ),
+  ici(`ou (?:est ce |c est |est il |est elle |est )?(?:qu il est )?ecrit(?:e)? ${LIAISON}(.+)`),
+];
+const PETITS = new Set("le la les l un une des du de d a au aux et en mon ma mes nos notre mot".split(" "));
+
+/** « Quel document parle de ramonage ? » : les mots à chercher dans les documents (4 au plus), ou null. */
+export function documentDemande(texte: string): string[] | null {
+  for (const re of CONTENU) {
+    const mots = re
+      .exec(texte)?.[1]
+      ?.split(" ")
+      .filter((m) => m.length > 1 && !PETITS.has(m));
+    if (mots?.some((m) => m.length >= 3)) return mots.slice(0, 4);
+  }
+  return null;
+}
