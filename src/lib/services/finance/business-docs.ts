@@ -637,7 +637,7 @@ export async function getDocument(ctx: AccessContext, id: string, today: string,
         .orderBy(desc(F.createdAt))
         .limit(20)
     : [];
-  const { data: _data, ...meta } = d;
+  const { data: _data, contentText: _text, contentVersion: _read, ...meta } = d;
   return {
     ...meta,
     due: dueState(d.expiresOn, d.reminderDays, today),

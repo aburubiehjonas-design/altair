@@ -123,6 +123,7 @@ const PERSONAL = new RegExp(
     "image",
     "selfie",
     "(^|_)notes?$",
+    "^content_text$",
     "comment",
     "message",
     "request$",

@@ -13,6 +13,8 @@ const EXEMPT: Record<string, string> = {
   "account-erasure.ts":
     "appelé par retention.ts et platform-admin.ts, qui inscrivent eux-mêmes l'effacement au journal",
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",
+  "administratif-contenu.ts":
+    "texte tiré d'un fichier déjà déposé (dépôt journalisé), relu par le planificateur pour la recherche : aucune action d'une personne",
   "weather.ts": "météo publique mise en cache, aucune personne",
   "public-data.ts":
     "données publiques en cache (Ciqual, Alim'confiance, calendrier scolaire, événements) et rapprochement automatique ; le choix d'un aliment par une personne passe par recipe-nutrition (journalisé)",
