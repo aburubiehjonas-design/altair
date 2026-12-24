@@ -19,6 +19,7 @@ import {
   setSignupOpen,
   suspendOrganization,
 } from "@/lib/services/platform/platform";
+import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { setClientModules } from "@/lib/services/platform/platform-accounts";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -108,17 +109,21 @@ export async function setPlatformMailAction(_p: FormState, f: FormData): Promise
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
   const id = String(f.get("organizationId") ?? "").trim();
+  let changed: boolean;
   try {
-    await setPlatformMailOrganization(a.userId, id || null, a.meta);
+    ({ changed } = await setPlatformMailOrganization(a.userId, id || null, a.meta));
   } catch (e) {
     return fail(e);
   }
+  if (!changed) return { status: "success", message: "Rien n'a changé : ce choix était déjà enregistré." };
   revalidatePath("/plateforme/site");
   return {
     status: "success",
     message: id
       ? "Boîte d'envoi de la plateforme enregistrée."
-      : "Boîte d'envoi retirée : l'inscription en ligne est indisponible tant qu'aucune boîte n'est choisie.",
+      : (await platformMailOrganizationId())
+        ? "Choix retiré : la boîte prévue par la configuration du serveur prend le relais."
+        : "Boîte d'envoi retirée : l'inscription en ligne est indisponible tant qu'aucune boîte n'est choisie.",
   };
 }
 

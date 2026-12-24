@@ -68,8 +68,9 @@ export default async function PlatformDataRoomPage() {
         </ul>
         <p className="mt-2 text-xs text-muted">
           Actif = au moins une action enregistrée (relevé, commande, planning…), hors inscription, connexions,
-          automatismes et assistance ALTAIR. Comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)}{" "}
-          · fermetures demandées : {nf.format(d.accounts.closing)}.
+          automatismes et assistance ALTAIR. Comptes suspendus parmi les ouverts : {nf.format(d.accounts.suspended)} ·
+          comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)} · fermetures demandées :{" "}
+          {nf.format(d.accounts.closing)}.
         </p>
       </section>
 
@@ -99,7 +100,10 @@ export default async function PlatformDataRoomPage() {
             <tbody>
               {d.weekly.map((w) => (
                 <tr key={w.week} data-chiffres-semaine={w.week}>
-                  <td className="text-sm">{semaineFr(w.week)}</td>
+                  <td className="text-sm">
+                    {semaineFr(w.week)}
+                    {w === d.weekly.at(-1) && <span className="block text-xs text-muted">en cours</span>}
+                  </td>
                   <td className="num text-right">{nf.format(w.orgs)}</td>
                   <td aria-hidden>
                     <span
@@ -204,7 +208,10 @@ export default async function PlatformDataRoomPage() {
               <tbody>
                 {d.churn.slice(-6).map((c) => (
                   <tr key={c.month} data-depart={c.month}>
-                    <td className="text-sm">{moisFr(c.month)}</td>
+                    <td className="text-sm">
+                      {moisFr(c.month)}
+                      {c === d.churn.at(-1) && <span className="block text-xs text-muted">en cours</span>}
+                    </td>
                     <td className="num text-right">{nf.format(c.openAtStart)}</td>
                     <td className="num text-right">{nf.format(c.left)}</td>
                     <td className={c.rate === null ? "text-right text-xs text-muted" : "num text-right"}>
