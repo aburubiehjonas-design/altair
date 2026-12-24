@@ -804,8 +804,29 @@ export const tva: Reponseur = async (d) => {
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
       ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${aPayerTva}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
-    chiffres: absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }],
+      : `${aPayerTva}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+    chiffres: [
+      ...(due?.total
+        ? [
+            {
+              figure: chiffre({
+                key: "ialtair.tva_a_payer",
+                label: due.total.net.isNegative() ? "TVA en votre faveur, estimation" : "TVA à payer, estimation",
+                value: (due.total.net.isNegative() ? due.total.net.negate() : due.total.net).toFixed(),
+                unit: "EUR",
+                formula:
+                  "TVA collectée (ventes de caisse + factures clients) − TVA déductible (factures fournisseurs) de la période, prolongée si elle est en cours",
+                sources: ["Ventes de caisse", "Factures fournisseurs", "Pennylane, s'il est relié"],
+                period: due.total.period,
+                status: "estimated",
+                reliability: "low",
+                isDemo: d.isDemo,
+              }),
+            },
+          ]
+        : []),
+      ...(absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }]),
+    ],
     certitude: due?.connus.length ? "partielle" : absent(m.vatCollected) ? "absente" : "sure",
     ...(m.vatByRate.length
       ? {

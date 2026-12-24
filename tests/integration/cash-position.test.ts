@@ -372,6 +372,7 @@ describe("trésorerie automatique depuis Pennylane", () => {
         "Environ 300,00 € de TVA à payer le 19/12/2026 (novembre 2026), estimation. 100,00 € de TVA encaissée",
       );
       expect(blocs[0]!.certitude).toBe("partielle");
+      expect(blocs[0]!.chiffres![0]!.figure).toMatchObject({ value: "300.00", status: "estimated" });
     }
     // Échéance d'octobre déjà passée, ou question sur la TVA encaissée : les ventes seules.
     for (const q of ["combien de tva je dois en octobre ?", "tva collectée en novembre"])
