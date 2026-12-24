@@ -813,6 +813,7 @@ export function ReceptionForm({
     return okNum(v.q) && new D(norm(v.q)).lt(l.quantity);
   });
   const [backorder, setBackorder] = useState(false);
+  const [backorderDate, setBackorderDate] = useState("");
   const [visual, setVisual] = useState("");
   const [temps, setTemps] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<Record<string, Extra>>({});
@@ -1300,7 +1301,16 @@ export function ReceptionForm({
           {backorder && (
             <div className="mt-2 pl-8">
               <Label htmlFor="r-bo-date">Livraison du reliquat prévue le</Label>
-              <Input id="r-bo-date" type="date" name="backorderDate" min={today} className="h-11 w-44! lg:h-9" />
+              <Input
+                id="r-bo-date"
+                type="date"
+                name="backorderDate"
+                min={today}
+                value={backorderDate}
+                onChange={(e) => setBackorderDate(e.target.value)}
+                className="h-11 w-44! lg:h-9"
+              />
+              <HolidayDelivery date={backorderDate} />
               <p className="mt-1 text-xs text-muted">Sans date : le prochain jour de livraison du fournisseur.</p>
             </div>
           )}
