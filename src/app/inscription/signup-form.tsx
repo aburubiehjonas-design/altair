@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
@@ -284,17 +285,25 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </div>
         {field("email", "E-mail", 200, { required: true, type: "email", autoComplete: "email" })}
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("password", "Mot de passe (12 caractères min.)", 256, {
-            required: true,
-            type: "password",
-            autoComplete: "new-password",
-            minLength: "12",
-          })}
-          {field("confirm", "Confirmation", 256, {
-            required: true,
-            type: "password",
-            autoComplete: "new-password",
-          })}
+          <div>
+            <Label htmlFor="password" required>
+              Mot de passe (12 caractères min.)
+            </Label>
+            <PasswordInput
+              id="password"
+              name="password"
+              maxLength={256}
+              minLength={12}
+              required
+              autoComplete="new-password"
+            />
+          </div>
+          <div>
+            <Label htmlFor="confirm" required>
+              Confirmation
+            </Label>
+            <PasswordInput id="confirm" name="confirm" maxLength={256} required autoComplete="new-password" />
+          </div>
         </div>
       </fieldset>
 
