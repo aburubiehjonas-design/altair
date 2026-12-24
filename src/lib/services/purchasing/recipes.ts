@@ -26,6 +26,7 @@ import {
   type RecipeVersionInput,
 } from "@/lib/finance";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { productionList } from "@/lib/recipes/production";
 import { assertRecipeCategory } from "@/lib/services/purchasing/recipe-categories";
@@ -116,7 +117,7 @@ export const recipeSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'effet au format AAAA-MM-JJ"),
+      .refine((v) => v === null || isCalendarDay(v), "Date d'effet au format AAAA-MM-JJ"),
     lines: z
       .array(
         z

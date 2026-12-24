@@ -11,6 +11,7 @@ import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/ord
 import { todayParis } from "@/lib/web/scope";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { parisDate } from "@/lib/team/clock";
+import { addDays } from "@/lib/reservations/rules";
 import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -768,9 +769,12 @@ export const receptionSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date du reliquat invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date du reliquat invalide"),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
+
+/** Un bon peut être saisi après coup, des mois après sa livraison ; à près d'un an d'écart, c'est l'année qui est fausse. */
+const MAX_DAYS_BEFORE_ORDER = 300;
 
 /** Réception : quantités et prix réellement livrés (0 = manquant). La commande est ensuite figée et entre dans le stock. */
 export async function receiveOrder(ctx: AccessContext, id: string, input: ReceptionInput, dbx: DB = defaultDb) {
@@ -778,6 +782,12 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   const order = await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
   const data = receptionSchema.parse(input);
   if (data.receivedDate > today()) throw new OrderError("La date de réception ne peut pas être dans le futur.");
+  // Une année ou un mois tapé de travers rangerait les quantités et les prix reçus dans une période déjà passée.
+  const ordered = parisDate(order.orderedAt ?? order.createdAt);
+  if (data.receivedDate < addDays(ordered, -MAX_DAYS_BEFORE_ORDER))
+    throw new OrderError(
+      `La commande date du ${ordered.split("-").reverse().join("/")} : vérifiez la date de réception (${data.receivedDate.split("-").reverse().join("/")}).`,
+    );
   // Audit ChatGPT OPS-12 (v0.563) : une réception antidatée dans un mois clos ne recalcule plus la consommation figée.
   await assertStockPeriodOpen(
     dbx,

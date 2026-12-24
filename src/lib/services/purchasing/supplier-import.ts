@@ -269,7 +269,9 @@ async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandi
   if (!cur.orderEmail && s.orderEmails.length) patch.orderEmail = s.orderEmails.join(", ");
   if (!cur.email && s.email) patch.email = s.email;
   if (!cur.customerRef && s.customerRef) patch.customerRef = s.customerRef.slice(0, 60);
-  if (!cur.minOrderHt && s.minOrderHt && new D(s.minOrderHt).gt(0)) patch.minOrderHt = s.minOrderHt;
+  // Franco déjà réglé en bouteilles ou en litres : le minimum en euros du fichier ne s'y ajoute pas.
+  if (!cur.minOrderHt && !cur.minOrderQuantity && s.minOrderHt && new D(s.minOrderHt).gt(0))
+    patch.minOrderHt = s.minOrderHt;
   if (!cur.contactName && s.contactName) patch.contactName = s.contactName.slice(0, 120);
   if (!cur.phone && s.phone) patch.phone = s.phone;
   if (!cur.family && s.family) patch.family = s.family.slice(0, 60);
@@ -280,8 +282,12 @@ async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandi
     if (p.deliveryDays.length && p.deliveryDays.join() !== [...cur.deliveryDays].sort((a, b) => a - b).join())
       patch.deliveryDays = p.deliveryDays;
     if ((p.orderNote ?? null) !== (cur.orderNote ?? null)) patch.orderNote = p.orderNote;
-    if (p.minOrderHt && !(cur.minOrderHt && new D(cur.minOrderHt).eq(p.minOrderHt))) patch.minOrderHt = p.minOrderHt;
-    else if (!p.minOrderHt && cur.minOrderHt && !/^franco/i.test(p.orderNote ?? "")) patch.minOrderHt = null;
+    if (p.minOrderHt && !(cur.minOrderHt && new D(cur.minOrderHt).eq(p.minOrderHt))) {
+      patch.minOrderHt = p.minOrderHt;
+      // Le planning remplace le franco : l'ancien, en bouteilles ou en litres, l'emporterait sinon sur celui-ci.
+      patch.minOrderQuantity = null;
+      patch.minOrderUnit = null;
+    } else if (!p.minOrderHt && cur.minOrderHt && !/^franco/i.test(p.orderNote ?? "")) patch.minOrderHt = null;
   }
   if (!Object.keys(patch).length) return false;
   await dbx.transaction(async (tx) => {
