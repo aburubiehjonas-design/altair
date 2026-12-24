@@ -127,6 +127,11 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1360)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+**24/12/2026 (v0.1387)** : AltairPDF, audit 360°, tour 25 : photos dans l'ombre lues et caviardées, scans comparés, pages blanches retirées.
+
+**24/12/2026 (v0.1440)** : AltairPDF, audit 360°, tour 24 : factures en tableau scannées et tickets de restaurant mieux vérifiés.
+
+**24/12/2026 (v0.1380)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
 
 **24/12/2026 (v0.1323)** : AltairPDF : « Caviarder » reconnaît les lettres d'autres langues (ß, ł, ø) et signale un nom écrit dans l'autre sens.
 
