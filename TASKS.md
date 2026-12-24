@@ -162,7 +162,7 @@
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
-- [x] Audit 360°, chantier 20, tour 25 (v0.1441) : « Caviarder » et OCR sur photo ombrée, « Comparer » sur scans, pages blanches d'un recto verso (CA20-29 à CA20-32).
+- [x] Audit 360°, chantier 20, tour 25 (v0.1387) : « Caviarder » et OCR sur photo ombrée, « Comparer » sur scans, pages blanches d'un recto verso (CA20-29 à CA20-32).
 - [x] Audit 360°, chantier 20, tour 24 (v0.1440) : « Vérifier une facture » sur scans quadrillés ou penchés, TVA des tickets sur montants TTC, virgule perdue proposée, tableaux Excel tirés de scans sans traits (CA20-25 à CA20-28).
 - [x] AltairPDF, factures en tableau et comparaison (v0.1380) : lecture rangée par rangée, lignes décalées ignorées.
 - [x] AltairPDF, noms étrangers (v0.1323) : ß, ł, ø reconnus par « Caviarder », nom écrit dans l'autre sens signalé.
