@@ -27,9 +27,8 @@ export function FileWeightGuard() {
       // Après les gestes de la page : un écran qui réduit lui-même ses photos garde sa propre taille.
       window.setTimeout(() => {
         // Chargé au premier choix d'un fichier : aucune page n'en porte le poids.
-        void (
-          x.dataset.photoReduite ? Promise.resolve() : import("@/lib/web/shrink-photo").then((m) => m.preparePhotos(x))
-        )
+        void import("@/lib/web/shrink-photo")
+          .then((m) => (x.dataset.photoReduite ? m.reductionEnCours(x) : m.preparePhotos(x)))
           .catch(() => {})
           .finally(() => {
             const n = (enCours.get(form) ?? 1) - 1;

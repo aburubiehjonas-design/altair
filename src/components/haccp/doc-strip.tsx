@@ -4,16 +4,19 @@ import { Img } from "@/components/ui/img";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormState } from "@/components/ui/action-form";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { preparerPhotos } from "@/lib/web/shrink-photo";
+import { pluriel } from "@/lib/format/pluriel";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 type Doc = { id: string; mime: string; name: string | null };
 const idle: FormState = { status: "idle", message: null };
 
-/** Fichiers prêts à l'envoi : photos réduites dans le navigateur, PDF tels quels. */
-async function prepare(f: File): Promise<{ blob: Blob; name: string }> {
+/** Fichier prêt à l'envoi : photo réduite dans le navigateur, PDF tel quel ; un message si la photo est illisible. */
+async function prepare(f: File): Promise<{ blob: Blob; name: string } | string> {
   if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return { blob: f, name: f.name };
-  return { blob: await shrinkPhoto(f), name: f.name.replace(/\.\w+$/, "") + ".jpg" };
+  let pret: Blob | null = null;
+  const probleme = await preparerPhotos([f], { prete: (blob) => void (pret = blob) });
+  return pret ? { blob: pret, name: f.name.replace(/\.\w+$/, "") + ".jpg" } : (probleme ?? "Photo illisible.");
 }
 
 /**
@@ -53,15 +56,32 @@ export function DocStrip({
     setBusy(true);
     setError(null);
     const envoyer = sansCoupure(addAction);
-    for (const f of list) {
-      const { blob, name } = await prepare(f);
+    const illisibles: string[] = [];
+    for (const [i, f] of list.entries()) {
+      const pret = await prepare(f);
+      // Une photo illisible n'empêche plus l'envoi des autres fichiers.
+      if (typeof pret === "string") {
+        illisibles.push(pret);
+        setError(illisibles.join(" "));
+        continue;
+      }
+      const { blob, name } = pret;
       const fd = new FormData();
       fd.set("kind", kind);
       fd.set("targetId", targetId);
       fd.append("doc", blob, name);
       const res = await envoyer(idle, fd);
       if (res.status === "error") {
-        setError(res.message?.startsWith(`« ${name} »`) ? res.message : `${f.name} : ${res.message}`);
+        const reste = list.length - i - 1;
+        setError(
+          [
+            ...illisibles,
+            res.message?.startsWith(`« ${name} »`) ? res.message : `${f.name} : ${res.message}`,
+            reste ? `${pluriel(reste, "autre fichier")} pas encore envoyé${reste > 1 ? "s" : ""}.` : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
         break;
       }
     }

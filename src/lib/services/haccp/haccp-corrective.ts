@@ -8,13 +8,13 @@
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -326,7 +326,8 @@ export async function closeCorrectiveAction(
       before: row,
       after,
     });
-    if (!manager) {
+    if (manager) await settleProposal(tx, row);
+    else {
       const who = await membersWith(tx, ctx.organizationId, "haccp.manage", row.establishmentId, ctx.userId);
       await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
@@ -338,6 +339,30 @@ export async function closeCorrectiveAction(
     }
     return { closed: manager };
   });
+}
+
+/** Proposition traitée : son alerte n'est plus « non lue », sauf si un autre écart de même titre attend encore ici. */
+async function settleProposal(tx: Parameters<typeof settleNotifications>[0], row: typeof CA.$inferSelect) {
+  const [waiting] = await tx
+    .select({ id: CA.id })
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, row.organizationId),
+        eq(CA.establishmentId, row.establishmentId),
+        eq(CA.title, row.title),
+        ne(CA.id, row.id),
+        isNotNull(CA.proposedAt),
+        isNull(CA.closedAt),
+      ),
+    )
+    .limit(1);
+  if (!waiting)
+    await settleNotifications(tx, row.organizationId, {
+      kinds: ["ecart_a_valider"],
+      title: `Écart à valider : ${row.title}`,
+      href: `/haccp/actions-correctives?e=${row.establishmentId}`,
+    });
 }
 
 /**
@@ -390,6 +415,7 @@ export async function decideCorrectiveAction(
       before: row,
       after,
     });
+    await settleProposal(tx, row);
     if (decision === "refuser" && row.proposedBy !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [row.proposedBy!], {
         category: "hygiene",

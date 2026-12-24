@@ -232,6 +232,29 @@ describe("vérification mensuelle des thermomètres", () => {
     expect(list[0]!.status).toBe("a_verifier");
   });
 
+  it("C01-085, 086 : responsable prévenu d'un thermomètre non fiable ; vérification annulée, le thermomètre revient", async () => {
+    const H = schema.haccpThermometers;
+    const t = await addThermometer(A.ctx, { establishmentId: est, name: "Sonde bar", kind: "sonde" });
+    const when = new Date("2026-11-20T10:00:00Z");
+    // Un autre compte que le responsable : la personne qui saisit n'est pas prévenue de sa propre saisie.
+    const team = { ...cook, userId: B.userId };
+    const r = await recordThermometerCheck(team, { thermometerId: t.id, measured: "3", action: "remplace" }, when);
+    const notes = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.organizationId, A.ctx.organizationId));
+    expect(notes.filter((n) => /Sonde bar » non fiable/.test(n.title)).map((n) => n.userId)).toEqual([A.userId]);
+    expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).not.toBeNull();
+    await cancelThermometerCheck(A.ctx, r.id, "Lu sur le mauvais thermomètre");
+    expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).toBeNull();
+    expect((await db.select().from(H).where(eq(H.id, r.replacementId!)))[0]!.archivedAt).not.toBeNull();
+    // Retiré exprès ensuite : une annulation plus tardive ne le remet pas en service.
+    const r2 = await recordThermometerCheck(cook, { thermometerId: t.id, measured: "3", action: "recale" }, when);
+    await db.update(H).set({ archivedAt: new Date() }).where(eq(H.id, t.id));
+    await cancelThermometerCheck(A.ctx, r2.id, "Saisi en double");
+    expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).not.toBeNull();
+  });
+
   it("registre : annulation avec motif seulement, jamais réécrit ni supprimé ; présent au dossier PDF", async () => {
     const [c] = await listThermometerChecks(A.ctx, [est], { from: "2026-12-13", to: "2026-12-13" });
     await expect(cancelThermometerCheck(cook, c!.id, "erreur")).rejects.toThrow(PermissionDeniedError);
