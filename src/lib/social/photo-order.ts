@@ -5,7 +5,9 @@ export const PHOTO_LIBRARY_MAX = 2000;
 /** Photos par page : 200 photos d'un coup faisaient défiler plus de 25 000 pixels sur un téléphone. */
 export const PHOTOS_PER_PAGE = 24;
 /** Photos proposées au choix d'une publication. */
-const PICKER_MAX = 200;
+export const PICKER_MAX = 200;
+/** Places gardées aux photos déjà publiées : au-delà de 200 jamais publiées, aucune ne pouvait plus être reprise. */
+const PICKER_USED = 48;
 
 const newest = (a: { createdAt: Date }, b: { createdAt: Date }) => b.createdAt.getTime() - a.createdAt.getTime();
 
@@ -18,7 +20,9 @@ export function nextThenNewest<T extends { rank: number | null; createdAt: Date 
 /** Choix d'une photo à publier : jamais publiées d'abord (les plus récentes en tête), puis les plus anciennement publiées. */
 export function newestUnusedFirst<T extends { lastUse: Date | null; createdAt: Date }>(photos: readonly T[]): T[] {
   const used = photos.filter((p) => p.lastUse).sort((a, b) => a.lastUse!.getTime() - b.lastUse!.getTime());
-  return [...photos.filter((p) => !p.lastUse).sort(newest), ...used].slice(0, PICKER_MAX);
+  const fresh = photos.filter((p) => !p.lastUse).sort(newest);
+  const kept = Math.min(used.length, PICKER_USED);
+  return [...fresh.slice(0, PICKER_MAX - kept), ...used].slice(0, PICKER_MAX);
 }
 
 /** Page demandée dans l'adresse (`?p=2`), ramenée entre 1 et la dernière. */
