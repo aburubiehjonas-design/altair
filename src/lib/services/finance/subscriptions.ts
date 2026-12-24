@@ -92,6 +92,7 @@ export async function subscriptionsOverview(
         declared.push({
           id: r.id,
           label: r.supplier ? `${r.supplier} · ${r.label}` : r.label,
+          supplier: r.supplier,
           category: r.category,
           recurrence: r.recurrence,
           amountHt: r.amountHt,
@@ -132,6 +133,7 @@ export async function subscriptionsOverview(
         declared.push({
           id: r.id,
           label: r.supplier ? `${r.supplier} · ${r.label}` : r.label,
+          supplier: r.supplier,
           category: r.category,
           recurrence: r.recurrence,
           amountHt: r.amountHt,
