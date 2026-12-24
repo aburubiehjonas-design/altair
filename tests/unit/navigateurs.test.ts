@@ -155,8 +155,29 @@ describe("tablette en paysage (1024 px)", () => {
 });
 
 describe("texte du téléphone à 200 %", () => {
+  it("rien ne reste collé par-dessus la liste, une seule colonne même pour les cartes larges", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    const bloc = css.slice(css.indexOf("@media (max-width: 19.9rem)"));
+    expect(bloc).toContain("main .sticky:not(th, td) { position: relative; inset: auto; }");
+    expect(bloc).toMatch(
+      /\.grid-cols-2, \.grid-cols-3, \.grid-cols-4\) > \[class\*="col-span-"\] \{ grid-column: auto; \}/,
+    );
+  });
   it("la cloche grandit comme son compteur (rem), sinon il la recouvre", () => {
     const { code } = tsx.find(({ f }) => f.endsWith("notifications/bell.tsx"))!;
     expect(code).toMatch(/<Bell className="h-\[1\.125rem\] w-\[1\.125rem\]"/);
+  });
+});
+
+describe("volets ouverts au téléphone", () => {
+  const de = (fin: string) => tsx.find(({ f }) => f.endsWith(fin))!.code;
+  it("la bulle « ? » et le menu Mon compte sont ramenés dans l'écran à l'ouverture", () => {
+    expect(de("ui/hint.tsx")).toMatch(/ref=\{placerVolet\}\s+role="tooltip"/);
+    expect(de("shell/account-menu.tsx")).toMatch(/ref=\{placerVolet\}\s+role="menu"/);
+  });
+  it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
+    const code = de("planning/stats-dock.tsx");
+    expect(code).toMatch(/sticky bottom-\[var\(--tabbar-h,0px\)\][^"]*max-h-\[60dvh\]/);
+    expect(code).toContain('ref={body} className="min-h-0 overflow-auto"');
   });
 });

@@ -72,12 +72,17 @@ export const MOTS_DU_LEXIQUE: readonly string[] = ENTREES.filter((e) => !e.debut
 
 export const horsSujet = (texte: string): boolean => HORS_SUJET.test(texte);
 
+/** Sujets qui partagent un mot : « menage » → haccp. */
+export const sujetsDuMot = (mot: string): IntentionId[] => [
+  ...new Set(ENTREES.filter((e) => (e.debut ? mot.startsWith(e.mot) : mot === e.mot)).map((e) => e.id)),
+];
+
 function classement(texte: string): (readonly [IntentionId, number])[] {
   const points = new Map<IntentionId, number>();
   for (const w of new Set(texte.split(" "))) {
-    const ids = new Set(ENTREES.filter((e) => (e.debut ? w.startsWith(e.mot) : w === e.mot)).map((e) => e.id));
+    const ids = sujetsDuMot(w);
     // En douzièmes, pour rester en nombres entiers.
-    for (const id of ids) points.set(id, (points.get(id) ?? 0) + Math.floor(12 / ids.size));
+    for (const id of ids) points.set(id, (points.get(id) ?? 0) + Math.floor(12 / ids.length));
   }
   return [...points].sort((a, b) => b[1] - a[1]);
 }

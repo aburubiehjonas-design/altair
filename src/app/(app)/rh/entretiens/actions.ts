@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
+import { DomainError } from "@/lib/errors";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
@@ -81,9 +82,9 @@ export async function startInterviewAction(f: FormData) {
   try {
     id = await startReviewNow(s.ctx, str(f, "employeeId"), kindOf(f));
   } catch (e) {
-    if (!(e instanceof TalentError)) console.error("[rh entretiens] début", e);
+    if (!(e instanceof DomainError)) console.error("[rh entretiens] début", e);
     redirect(
-      `/rh/entretiens?${est ? `e=${est}&` : ""}erreur=${encodeURIComponent(e instanceof TalentError ? e.message : "Erreur technique : réessayez.")}`,
+      `/rh/entretiens?${est ? `e=${est}&` : ""}erreur=${encodeURIComponent(e instanceof DomainError ? e.message : "Erreur technique : réessayez.")}`,
     );
   }
   revalidatePath("/rh/entretiens");
