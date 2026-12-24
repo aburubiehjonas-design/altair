@@ -3,6 +3,8 @@
  * produits à sortir, sous-recettes déroulées quand leur rendement est connu dans la même unité. Calcul pur, en décimal.
  */
 import { D } from "@/lib/finance/decimal";
+import { PORTION_UNIT } from "@/lib/finance/recipe-graph";
+import { compatibleUnits, convertQuantity } from "@/lib/finance/stock";
 
 export type ProdRecipe = {
   id: string;
@@ -30,8 +32,20 @@ export type ProductionResult = {
   unknownYield: string[];
 };
 
-const key = (id: string, unit: string) => `${id}|${unit}`;
-const round = (d: InstanceType<typeof D>) => d.toDecimalPlaces(3).toString();
+/** Même produit dosé en grammes dans un plat et en kilos dans un autre : une seule ligne, dans la première unité rencontrée. */
+const key = (id: string, unit: string) => `${id}|${[...compatibleUnits(unit)].sort().join()}`;
+type Total = { qty: D; unit: string };
+const sum = (cur: Total | undefined, q: D, unit: string): Total =>
+  cur ? { unit: cur.unit, qty: cur.qty.plus(convertQuantity(q, unit, cur.unit)) } : { unit, qty: q };
+/** Part de la préparation utilisée (1 = une fois la fiche) ; null : rendement inconnu ou d'une autre famille d'unités. */
+function partOf(sub: ProdRecipe, q: D, unit: string): D | null {
+  if (unit === PORTION_UNIT) return new D(sub.portions).gt(0) ? q.div(sub.portions) : null;
+  if (!sub.yieldQuantity || !sub.yieldUnit || !new D(sub.yieldQuantity).gt(0)) return null;
+  return compatibleUnits(sub.yieldUnit).includes(unit)
+    ? convertQuantity(q, unit, sub.yieldUnit).div(sub.yieldQuantity)
+    : null;
+}
+const round = (d: D) => d.toDecimalPlaces(3).toString();
 
 export function productionList(
   recipes: ProdRecipe[],
@@ -43,11 +57,11 @@ export function productionList(
   const itemName = new Map(items.map((i) => [i.id, i.name]));
   const linesBy = new Map<string, ProdLine[]>();
   for (const l of lines) linesBy.set(l.recipeId, [...(linesBy.get(l.recipeId) ?? []), l]);
-  const preps = new Map<string, { recipeId: string; qty: InstanceType<typeof D>; unit: string }>();
-  const prods = new Map<string, { itemId: string; qty: InstanceType<typeof D>; unit: string }>();
+  const preps = new Map<string, { recipeId: string; qty: D; unit: string }>();
+  const prods = new Map<string, { itemId: string; qty: D; unit: string }>();
   const unknown = new Set<string>();
 
-  const walk = (recipeId: string, factor: InstanceType<typeof D>, seen: Set<string>) => {
+  const walk = (recipeId: string, factor: D, seen: Set<string>) => {
     if (seen.has(recipeId)) return;
     const next = new Set(seen).add(recipeId);
     for (const l of linesBy.get(recipeId) ?? []) {
@@ -57,16 +71,14 @@ export function productionList(
         q = q.div(new D(1).minus(new D(l.wastePct).div(100)));
       if (l.itemId) {
         const k = key(l.itemId, l.unit);
-        const cur = prods.get(k);
-        prods.set(k, { itemId: l.itemId, unit: l.unit, qty: cur ? cur.qty.plus(q) : q });
+        prods.set(k, { itemId: l.itemId, ...sum(prods.get(k), q, l.unit) });
       } else if (l.subRecipeId) {
         const sub = recipeById.get(l.subRecipeId);
         if (!sub) continue;
         const k = key(sub.id, l.unit);
-        const cur = preps.get(k);
-        preps.set(k, { recipeId: sub.id, unit: l.unit, qty: cur ? cur.qty.plus(q) : q });
-        if (sub.yieldQuantity && sub.yieldUnit === l.unit && new D(sub.yieldQuantity).gt(0))
-          walk(sub.id, q.div(new D(sub.yieldQuantity)), next);
+        preps.set(k, { recipeId: sub.id, ...sum(preps.get(k), q, l.unit) });
+        const part = partOf(sub, q, l.unit);
+        if (part) walk(sub.id, part, next);
         else unknown.add(sub.name);
       }
     }
