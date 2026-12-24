@@ -394,6 +394,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/administratif", "/maintenance/pannes/*", "/maintenance/panne"],
   },
   {
+    slug: "prevoir-lentretien-dun-equipement",
+    area: "administratif",
+    title: "Prévoir l'entretien d'un équipement",
+    steps: [
+      "Dans « Entretien des équipements », touchez l'équipement.",
+      "Touchez « Modifier la fiche », puis indiquez tous les combien de mois l'entretien revient et le dépanneur.",
+      "Après chaque passage, touchez « Noter un entretien ou une réparation » : la date suivante se calcule seule.",
+    ],
+    tip: "Une intervention notée par erreur s'annule avec un motif, elle ne disparaît pas.",
+    href: "/administratif/pannes",
+    open: "Pannes et entretien",
+    needs: ["maintenance.view", "maintenance.manage"],
+    words: ["entretien", "périodicité", "dépanneur", "équipement", "garantie", "hotte", "révision"],
+    pages: ["/administratif/pannes/*"],
+  },
+  {
     slug: "imprimer-laffichage-obligatoire",
     area: "administratif",
     title: "Imprimer l'affichage obligatoire",

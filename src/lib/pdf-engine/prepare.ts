@@ -14,7 +14,6 @@ import { PdfEngineError, runEngine } from "./exec";
 import { croppedPages, pageView } from "./geometry";
 import { inspectPdf, passwordArgs, putInput, type PdfInspection, type PdfPermissions } from "./inspect";
 import { PDF_MAX_FILE_BYTES, PDF_MAX_PAGES, frBytes } from "./limits";
-import { splitPages } from "./parse";
 import { sniffFormat, type RealFormat } from "./sniff";
 
 export interface InputFile {
@@ -62,7 +61,12 @@ export async function prepareFile(dir: string, i: number, f: InputFile): Promise
 export async function preparePdf(dir: string, i: number, f: InputFile): Promise<PreparedPdf> {
   const file = await prepareFile(dir, i, f);
   if (file.format !== "pdf") throw new PdfEngineError(`${f.name} n'est pas un PDF (contenu ${file.format}).`);
-  const info = await inspectPdf(dir, file.path, { password: f.password, size: file.size });
+  let textPages: string[] = [];
+  const info = await inspectPdf(dir, file.path, {
+    password: f.password,
+    size: file.size,
+    onText: (pages) => (textPages = pages),
+  });
   if (info.locked)
     throw new PdfEngineError(
       f.password
@@ -91,17 +95,13 @@ export async function preparePdf(dir: string, i: number, f: InputFile): Promise<
       }
     }
   }
-  const t = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", path, "-"], {
-    cwd: dir,
-    maxOutputBytes: 128 * 1024 * 1024,
-  });
   return {
     name: f.name,
     path,
     viewPath: await visibleCopy(dir, i, path, info.pages),
     originalPath: file.path,
     info,
-    textPages: splitPages(t.stdout.toString("utf8"), info.pages),
+    textPages,
     ownerMatched,
   };
 }

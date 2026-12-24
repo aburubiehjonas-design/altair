@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   MaintenanceError,
+  cancelIntervention,
   recordIntervention,
   reportIssue,
   setIssueStatus,
@@ -99,6 +100,14 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
     return r.nextDueOn
       ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
       : "Intervention enregistrée.";
+  });
+}
+
+export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.manage", async (ctx) => {
+    await cancelIntervention(ctx, str(f, "id"), str(f, "reason"));
+    return "Intervention annulée. Elle reste visible avec le motif.";
   });
 }
 

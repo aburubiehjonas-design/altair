@@ -5,7 +5,7 @@
  * Montants en Decimal ; rien n'est jamais renvoyé vers Pennylane (comptabilité officielle).
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -28,7 +28,7 @@ import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/main
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -228,6 +228,7 @@ export async function decideQuote(
   if (decision === "refuse" && !note)
     throw new MaintenanceError("Indiquez pourquoi le devis est refusé (le réparateur pourra en refaire un).");
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `devis:${q.issueId}`);
     if (decision === "valide") {
       const [already] = await tx
         .select({ id: Q.id })
@@ -295,6 +296,17 @@ const recordAmounts = (r: { amount: string | null; raw: unknown; lines: { lineHt
   amountHt: pennylaneHt(r.raw, r.lines),
 });
 
+/** Une panne n'a qu'une facture active : relu sous verrou au moment d'écrire. */
+const ALREADY_INVOICED = "Cette panne a déjà sa facture : détachez-la d'abord pour en mettre une autre.";
+const RECORD_TAKEN = "Cette facture Pennylane est déjà rattachée à une autre panne.";
+async function hasInvoice(dbx: DB | Tx, issueId: string) {
+  const [active] = await dbx
+    .select({ id: I.id })
+    .from(I)
+    .where(and(eq(I.issueId, issueId), isNull(I.cancelledAt)))
+    .limit(1);
+  return !!active;
+}
 /** Pièces Pennylane déjà rattachées une fois (même détachées) : jamais reprises automatiquement. */
 async function usedRecordIds(dbx: DB | Tx, organizationId: string, activeOnly: boolean) {
   const rows = await dbx
@@ -387,6 +399,8 @@ export async function autoLinkInvoices(
     if (!best) continue;
     const c = all.find((x) => x.id === best.candidate.id)!;
     const ok = await dbx.transaction(async (tx) => {
+      await unSeulGeste(tx, `facture-panne:${o.issueId}`);
+      if (await hasInvoice(tx, o.issueId)) return false;
       const [row] = await tx
         .insert(I)
         .values({
@@ -491,12 +505,7 @@ export async function attachInvoice(
     equipmentId = issue.equipmentId;
     issueId = issue.id;
     label = issue.equipmentName;
-    const [active] = await dbx
-      .select({ id: I.id })
-      .from(I)
-      .where(and(eq(I.issueId, issue.id), isNull(I.cancelledAt)));
-    if (active)
-      throw new MaintenanceError("Cette panne a déjà sa facture : détachez-la d'abord pour en mettre une autre.");
+    if (await hasInvoice(dbx, issue.id)) throw new MaintenanceError(ALREADY_INVOICED);
     const [valid] = await dbx
       .select({ id: Q.id })
       .from(Q)
@@ -545,8 +554,7 @@ export async function attachInvoice(
       );
     if (!r)
       throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.", { code: "introuvable" });
-    if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id))
-      throw new MaintenanceError("Cette facture Pennylane est déjà rattachée à une autre panne.");
+    if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id)) throw new MaintenanceError(RECORD_TAKEN);
     const a = recordAmounts(r);
     if (!a.amountHt && !a.amountTtc) throw new MaintenanceError("Cette facture Pennylane n'a pas de montant.");
     values = {
@@ -594,9 +602,29 @@ export async function attachInvoice(
     };
   }
   return dbx.transaction(async (tx) => {
+    // Double appui, ou deux personnes à la fois : une seule facture par panne, vérifié une fois son tour venu.
+    const { document, extracted, ...typed } = values;
+    const saisie = {
+      ...typed,
+      organizationId: ctx.organizationId,
+      establishmentId,
+      equipmentId,
+      issueId,
+      quoteId,
+      kind,
+    };
+    const sujet = issueId ? `facture-panne:${issueId}` : `facture-equipement:${equipmentId}`;
+    const deja = await dejaSaisi(tx, I, sujet, { ...saisie, cancelledAt: null });
+    if (deja) return { id: deja.id, amountHt: deja.amountHt, amountTtc: deja.amountTtc, source: deja.source };
+    if (issueId && (await hasInvoice(tx, issueId))) throw new MaintenanceError(ALREADY_INVOICED);
+    if (values.pennylaneRecordId) {
+      await unSeulGeste(tx, `facture-pennylane:${values.pennylaneRecordId}`);
+      if ((await usedRecordIds(tx, ctx.organizationId, true)).includes(values.pennylaneRecordId))
+        throw new MaintenanceError(RECORD_TAKEN);
+    }
     const [row] = await tx
       .insert(I)
-      .values({ ...values, organizationId: ctx.organizationId, establishmentId, equipmentId, issueId, quoteId, kind })
+      .values({ ...saisie, document, extracted })
       .returning({ id: I.id, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -788,7 +816,7 @@ export async function equipmentInvoices(ctx: AccessContext, equipmentId: string,
     .limit(500);
 }
 
-/** Devis à valider (page Maintenance et Alertes de la direction). */
+/** Devis à valider, hors pannes déjà réparées, où il n'y a plus rien à décider (page Maintenance et Alertes de la direction). */
 export async function pendingQuotes(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
@@ -808,7 +836,14 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
     .from(Q)
     .innerJoin(P, eq(P.id, Q.issueId))
     .innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
-    .where(and(eq(Q.organizationId, ctx.organizationId), inArray(Q.establishmentId, scope), eq(Q.status, "a_valider")))
+    .where(
+      and(
+        eq(Q.organizationId, ctx.organizationId),
+        inArray(Q.establishmentId, scope),
+        eq(Q.status, "a_valider"),
+        ne(P.status, "resolu"),
+      ),
+    )
     .orderBy(Q.receivedOn)
     .limit(200);
 }

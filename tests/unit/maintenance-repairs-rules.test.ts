@@ -1,3 +1,4 @@
+import { skippedStages } from "@/lib/maintenance/rules";
 import { describe, expect, it } from "vitest";
 import { parseFacturX, parseFrenchAmount, parseInvoiceText } from "@/lib/maintenance/invoice-text";
 import {
@@ -191,5 +192,13 @@ describe("tableau des coûts", () => {
     expect(shareOfRevenue("650.10", "100000.00")).toBe("0.7");
     expect(shareOfRevenue("650.10", null)).toBeNull();
     expect(shareOfRevenue("650.10", "0")).toBeNull();
+  });
+});
+
+describe("étapes passées sans avoir eu lieu", () => {
+  it("un devis jamais reçu ou jamais validé ne se montre pas comme fait", () => {
+    expect([...skippedStages({ quotes: [] })]).toEqual(["devis", "valide"]);
+    expect([...skippedStages({ quotes: [{ status: "a_valider" }] })]).toEqual(["valide"]);
+    expect(skippedStages({ quotes: [{ status: "refuse" }, { status: "valide" }] }).size).toBe(0);
   });
 });

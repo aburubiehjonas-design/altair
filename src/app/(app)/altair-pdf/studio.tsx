@@ -544,14 +544,23 @@ const ESSENTIALS: { label: string; hint: string; icon: string; tool?: string; fa
 ];
 
 const OFFICE_ACCEPT = ".docx,.docm,.doc,.odt,.rtf,.txt,.md,.html,.htm,.xlsx,.xlsm,.xls,.ods,.csv,.pptx,.pptm,.ppt,.odp";
+// Pas de HEIC dans la liste : sans lui, l'iPhone donne tout seul un JPEG. Déposé à la souris, il passe par readablePhoto.
 const acceptOf = (t: ToolDef) =>
   t.accepts === "office"
     ? OFFICE_ACCEPT
     : t.accepts === "pdf"
       ? "application/pdf,.pdf"
       : t.accepts === "image"
-        ? "image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp"
-        : "application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp";
+        ? "image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,image/tiff,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp,.tif,.tiff"
+        : "application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,image/tiff,.tif,.tiff";
+
+/** Photo HEIC d'un iPhone, convertie en JPEG par l'appareil lui-même (Safari sait la lire) ; sinon laissée telle quelle. */
+async function readablePhoto(f: File): Promise<File> {
+  if (!/^image\/hei[cf]$/i.test(f.type) && !/\.hei[cf]$/i.test(f.name)) return f;
+  const { photoFile, shrinkPhoto } = await import("@/lib/web/shrink-photo");
+  const jpeg = await shrinkPhoto(f, { maxSide: 4096, quality: 0.92 });
+  return jpeg === f ? f : photoFile(jpeg, f.name.replace(/\.[^.]*$/, ".jpg"), f.lastModified);
+}
 
 function defaults(tool: ToolDef): Record<string, string> {
   const o: Record<string, string> = {};
@@ -613,8 +622,9 @@ function ToolPanel({
   }, [result]);
   const busy = step !== null;
 
-  const addFiles = (list: FileList | File[]) => {
-    const arr = [...list];
+  const addFiles = async (list: FileList | File[]) => {
+    const arr: File[] = [];
+    for (const f of [...list]) arr.push(tool.accepts === "pdf" ? f : await readablePhoto(f));
     const room = tool.maxFiles - files.length;
     const tooBig = arr.filter((f) => f.size > maxFileBytes);
     setError(
@@ -637,7 +647,7 @@ function ToolPanel({
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
-    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
   };
 
   /** Envoie chaque fichier en morceaux (une seule fois : il est gardé pour relancer). Progression réelle. */
@@ -751,7 +761,8 @@ function ToolPanel({
     },
     [firstUpload, opts.password, images],
   );
-  const addImage = async (file: File) => {
+  const addImage = async (picked: File) => {
+    const file = await readablePhoto(picked);
     const max = tool.extraImages ?? 0;
     if (images.length >= max) return `${pluriel(max, "image")} au plus par document.`;
     if (file.size > maxFileBytes) return `${file.name} : ${frBytes(maxFileBytes)} au plus.`;
@@ -885,7 +896,7 @@ function ToolPanel({
         accept={acceptOf(tool)}
         multiple={tool.maxFiles > 1}
         onChange={(e) => {
-          if (e.target.files) addFiles(e.target.files);
+          if (e.target.files) void addFiles([...e.target.files]);
           e.target.value = "";
         }}
         data-pdf-input
@@ -1669,7 +1680,7 @@ function AnalyseView({ data }: { data: { info: PdfInspection; signatures: { sign
       )}
       <Row
         k="Pages avec texte"
-        v={`${i.textPages.length} sur ${i.pages}${i.textPages.length < i.pages ? " (le reste est scanné : OCR utile)" : ""}`}
+        v={`${i.textPages.length} sur ${i.pages}${i.textPages.length < i.pages ? " (les autres sont scannées ou vides : OCR utile)" : ""}`}
       />
       <Row k="Images" v={i.imagesCount} />
       <Row

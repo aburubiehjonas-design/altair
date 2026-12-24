@@ -7,6 +7,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { D } from "@/lib/finance";
 import {
   readCatalogueFiles,
@@ -154,6 +155,8 @@ export async function importCatalogue(
 ): Promise<CatalogueImportResult> {
   assertPermission(ctx, "purchases.manage");
   if (file.articles.length) assertPermission(ctx, "stock.manage");
+  // Remplacer retire les anciens prix de tous les établissements : refusé avant la première écriture (C13-018).
+  if (opts.replace) await requireAllEstablishments(ctx, dbx);
   const keep = opts.only ? new Set(opts.only) : null;
   const known = await existingByName(ctx, dbx);
   const ids = new Map<string, string>();

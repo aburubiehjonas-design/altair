@@ -187,7 +187,7 @@ export function IssueStatusForm({ id, status }: { id: string; status: string }) 
         <form action={action} onSubmit={actionSubmit}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="status" value="ouvert" />
-          <button type="submit" disabled={pending} className="text-xs text-muted hover:text-danger">
+          <button type="submit" disabled={pending} className="min-h-11 text-xs text-muted hover:text-danger lg:min-h-8">
             Réouvrir la panne
           </button>
         </form>
@@ -203,12 +203,14 @@ export function InterventionForm({
   issueId,
   today,
   defaultKind = "preventive",
+  defaultProvider,
 }: {
   equipment: { id: string; name: string }[];
   kinds: readonly Opt[];
   issueId?: string;
   today: string;
   defaultKind?: string;
+  defaultProvider?: string | null;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(recordInterventionAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
@@ -271,7 +273,7 @@ export function InterventionForm({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="in-p">Prestataire</Label>
-          <Input id="in-p" name="provider" maxLength={120} />
+          <Input id="in-p" name="provider" maxLength={120} defaultValue={defaultProvider ?? ""} />
         </div>
         <div>
           <Label htmlFor="in-c">Coût HT (€)</Label>
@@ -290,7 +292,7 @@ export function InterventionForm({
         Sans date de prochain entretien, ALTAIR la calcule avec la périodicité de la fiche (sauf pour une réparation).
       </p>
       {issueId && (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">
           <input type="checkbox" name="resolveIssue" defaultChecked />
           La panne est réparée
         </label>
@@ -523,7 +525,11 @@ export function DetachInvoiceForm({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 text-xs text-muted hover:text-danger lg:min-h-8"
+      >
         Ce n&apos;est pas la bonne facture
       </button>
     );

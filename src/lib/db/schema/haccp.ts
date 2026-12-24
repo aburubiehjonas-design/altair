@@ -2184,7 +2184,7 @@ export const accidentRecords = pgTable(
     createdAt: createdAt(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelledBy: uuid("cancelled_by").references(() => users.id),
-    cancelReason: text("cancel_reason"),
+    cancelReason: sealedText("cancel_reason"),
   },
   (t) => [
     uniqueIndex("accident_records_no_uq").on(t.establishmentId, t.recordNo),

@@ -4,6 +4,7 @@ import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { DomainError } from "@/lib/errors";
+import { parseJson, readLimitedText } from "@/lib/http/limited-body";
 import { asText } from "@/lib/web/action-args";
 import {
   kioskOfflineRequest,
@@ -24,12 +25,13 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
  */
 export async function POST(req: Request) {
   if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) return json({ error: "format" }, 415);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "taille" }, 413);
   const s = await routeSession();
   if (!s?.ctx || !s.org) return json({ error: "session" }, 401);
   if (!hasPermission(s.ctx, "clock.kiosk") || (!s.tablet && pathHidden("/pointeuse/borne", viewOf(s.org))))
     return json({ error: "droit" }, 403);
-  const raw: unknown = await req.json().catch(() => null);
+  const text = await readLimitedText(req, MAX_BODY);
+  if (text === null) return json({ error: "taille" }, 413);
+  const raw = parseJson(text);
   if (!raw || typeof raw !== "object") return json({ error: "format" }, 400);
   const body = raw as Record<string, unknown>;
   const input = {

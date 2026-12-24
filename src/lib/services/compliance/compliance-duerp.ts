@@ -32,7 +32,7 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { DOUBLE_GESTE_SECONDES, dejaSaisi } from "@/lib/services/core/double-geste";
+import { DOUBLE_GESTE_SECONDES, dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const U = schema.duerpUnits,
@@ -213,6 +213,7 @@ export async function loadDuerpTemplate(ctx: AccessContext, establishmentId: str
   assertPermission(ctx, "compliance.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `duerp-modele:${est.id}`);
     const [{ n }] = (await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(U)
