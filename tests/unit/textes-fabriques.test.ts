@@ -15,6 +15,7 @@ import { parseFranco, readEquivalence, readPackaging } from "@/lib/imports/suppl
 import { parseFacturX, parseInvoiceText } from "@/lib/maintenance/invoice-text";
 import { masquerTexte } from "@/lib/monitoring/masquer";
 import { relance } from "@/lib/ialtair/relance";
+import { checkFinancialText } from "@/lib/pdf-engine/finance-check";
 import { drawings } from "@/lib/pdf-engine/hidden";
 import { toUtf8 } from "@/lib/pdf-engine/office";
 import { amountsIn, normalizedWords } from "@/lib/pdf-engine/parse";
@@ -204,6 +205,16 @@ describe("tour 15 (C13-061) : textes et contenus lus dans un fichier", () => {
     expect(detectPeriod("Période du 01/11/2026 au 30/11/2026")).toBe("2026-11");
     expect(readPassText("Navigo mois 90,80 € du 01/12/2026 au 31/12/2026").amount).toBe("90.80");
   });
+});
+
+describe("facture vérifiée par AltairPDF (C13-067)", () => {
+  const lignes = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join("\n");
+  it.each([
+    ["une ligne de milliers de nombres", () => `article ${lignes(8_000, (i) => `${i},37`).replaceAll("\n", " ")}`],
+    ["un tableau de TVA sans fin", () => `Taux  Base  TVA\n${lignes(20_000, (i) => `20 % ${i},17 ${i},13`)}`],
+    ["des titres de totaux sans montant", () => lignes(40_000, () => "Total HT  Total TTC\n\n")],
+    ["des remises après des articles", () => lignes(8_000, (i) => `Tomates 2 3,00 6,0${i % 10}\nremise 5 %`)],
+  ])("%s", (_nom, texte) => vite(() => checkFinancialText(texte())));
 });
 
 describe("lecture des balises", () => {
