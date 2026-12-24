@@ -30,12 +30,20 @@ export function decalage(gauche: number, droite: number, ecran: number, marge = 
 
 /** Ramène un volet flottant dans l'écran : ouvert près d'un bord, son contenu était coupé au téléphone. */
 export function garderDansEcran(volet: HTMLElement): void {
-  volet.style.translate = "";
+  // « Réduire les animations » donne une transition à tout : la mesure lirait l'ancienne position.
+  volet.style.transition = "none";
+  volet.style.marginLeft = volet.style.marginRight = "";
   const r = volet.getBoundingClientRect();
-  // Position à l'échelle de l'écran, `translate` avant le zoom de densité de l'ordinateur.
+  // Position à l'échelle de l'écran, marge avant le zoom de densité de l'ordinateur.
   const z = pageZoom(volet);
   const dx = decalage(r.left, r.right, document.documentElement.clientWidth * pageZoom());
-  if (dx) volet.style.translate = `${dx / z}px 0`;
+  if (!dx) return;
+  // Une marge et non `translate` : la page gardait la largeur du volet d'avant et glissait de côté au doigt.
+  volet.style.marginLeft = `${dx / z}px`;
+  if (Math.abs(volet.getBoundingClientRect().left - r.left - dx) < 1) return;
+  // Volet accroché à droite : c'est sa marge droite qui le déplace.
+  volet.style.marginLeft = "";
+  volet.style.marginRight = `${-dx / z}px`;
 }
 
 /** `ref` d'un volet affiché seulement quand il est ouvert (bulle « ? », menu Mon compte) : ramené dans l'écran. */

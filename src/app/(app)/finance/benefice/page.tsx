@@ -705,7 +705,7 @@ export default async function ProfitPage({
                       <span className="text-muted"> · {x.current.settings.sourceNote}</span>
                     ) : null}
                   </p>
-                  {data!.canEditTax && (
+                  {x.canEdit && (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-xs text-accent">
                         Modifier les paramètres de l&apos;impôt

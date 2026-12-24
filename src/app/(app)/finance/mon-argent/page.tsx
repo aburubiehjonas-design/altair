@@ -545,14 +545,14 @@ export default async function MyMoneyPage({
                     <li key={r.key} data-bucket-phone={r.key}>
                       <details className="group py-2.5">
                         <summary
-                          className={`flex cursor-pointer list-none items-start justify-between gap-3 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}
+                          className={`flex cursor-pointer list-none flex-wrap items-start justify-between gap-2 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}
                         >
-                          <span className="min-w-0">{r.label}</span>
+                          <span className="min-w-16 flex-1">{r.label}</span>
                           <span className="num shrink-0 text-right">
                             <Amount f={r.line.revenueHt} />
                             <Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} />
                           </span>
-                          <span className="num w-[7.5rem] shrink-0 text-right">
+                          <span className="num ml-auto w-[7.5rem] shrink-0 text-right">
                             <Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong />
                           </span>
                         </summary>

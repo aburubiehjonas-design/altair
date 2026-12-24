@@ -19,7 +19,11 @@ const PL: Record<string, string> = {
   adresse: "Adresse du nouveau client incomplète (rue, code postal, ville).",
   droit: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
   refusee: "Pennylane refuse cette facture : vérifiez les lignes et les dates.",
-  erreur: "Pennylane n'a pas répondu. Rien n'a été créé, réessayez.",
+  pas_pret: "Pennylane est occupé : réessayez dans quelques minutes.",
+  deja_fait: "Cette facture vient déjà d'être créée dans Pennylane : rien n'a été renvoyé.",
+  interrompu:
+    "Un envoi identique a été interrompu : la facture est peut-être déjà dans Pennylane. Vérifiez-y avant de recommencer.",
+  erreur: "Pennylane n'a pas répondu. Réessayez : ALTAIR vous dira si la facture est peut-être déjà partie.",
 };
 const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 const VAT = [
@@ -73,7 +77,9 @@ export default async function NewSalePage({
                 </option>
               ))}
             </select>
-            <button className="h-10 rounded-lg border border-border px-3 text-sm font-semibold">Changer</button>
+            <button className="h-10 shrink-0 rounded-lg border border-border px-3 text-sm font-semibold">
+              Changer
+            </button>
           </form>
         )}
         {!est || customers === null ? (

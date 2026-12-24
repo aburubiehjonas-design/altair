@@ -230,6 +230,8 @@ export async function decideQuote(
   await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `devis:${q.issueId}`);
     if (decision === "valide") {
+      // Deux devis de la même panne validés au même moment : le second voit le premier (C12-018).
+      await unSeulGeste(tx, `devis:${q.issueId}`);
       const [already] = await tx
         .select({ id: Q.id })
         .from(Q)

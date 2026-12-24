@@ -34,6 +34,8 @@ import {
   parseFrDecimal,
   parseGender,
   parseSetupFile,
+  restorePhoneZero,
+  restorePostalZero,
   personKey,
 } from "@/lib/imports/setup-files";
 
@@ -262,7 +264,7 @@ const firstIssue = (e: unknown) => {
 
 /**
  * Salariés depuis un fichier (export du logiciel de paie, tableur). Aperçu (dryRun) puis création, tout ou rien.
- * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier. NIR et IBAN ne sont jamais lus
+ * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier, sauf dates de naissance différentes. NIR et IBAN ne sont jamais lus
  * depuis un fichier. Audit RH R-22 (v0.438) : quand la ligne donne le poste, le type de contrat et la date d'entrée, le contrat
  * est créé avec (heures, taux, fin, motif) et l'équipe suit le poste ; sans ces colonnes, le contrat se complète sur la fiche.
  */
@@ -275,19 +277,27 @@ export async function importEmployeesFile(
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const parsed = parseSetupFile(input.fileName, input.bytes, EMPLOYEE_FIELDS);
   const existing = await dbx
-    .select({ f: schema.employees.firstName, l: schema.employees.birthName, u: schema.employees.lastName })
+    .select({
+      f: schema.employees.firstName,
+      l: schema.employees.birthName,
+      u: schema.employees.lastName,
+      b: schema.employees.birthDate,
+    })
     .from(schema.employees)
     .where(eq(schema.employees.organizationId, ctx.organizationId));
-  const seen = new Set(existing.flatMap((e) => [personKey(e.f, e.l), personKey(e.f, e.u)]));
+  // Deux homonymes nés à des dates différentes sont deux personnes (C02-031) ; sans date d'un côté, on garde l'avertissement.
+  const seen = new Map<string, (string | null)[]>();
+  const remember = (key: string, birth: string | null) => seen.set(key, [...(seen.get(key) ?? []), birth]);
+  for (const e of existing) for (const k of new Set([personKey(e.f, e.l), personKey(e.f, e.u)])) remember(k, e.b);
   const team = (input.defaultTeam ?? "").trim() || "Salle";
   const plan: { line: ImportLine; input: (EmployeeInput & { contract?: ContractInput }) | null }[] = parsed.rows.map(
     (r) => {
       const v = r.values;
       const label = `${v.firstName ?? ""} ${v.birthName ?? ""}`.trim() || `Ligne ${r.line}`;
       const key = personKey(v.firstName ?? "", v.birthName ?? "");
-      if (seen.has(key))
-        return { line: { line: r.line, label, status: "duplicate", message: "Déjà présent : ignoré." }, input: null };
       const birthDate = parseFrDate(v.birthDate ?? "");
+      if (seen.get(key)?.some((b) => !b || !birthDate || b === birthDate))
+        return { line: { line: r.line, label, status: "duplicate", message: "Déjà présent : ignoré." }, input: null };
       if (birthDate === undefined)
         return {
           line: {
@@ -310,10 +320,10 @@ export async function importEmployeesFile(
         birthName: v.birthName ?? "",
         lastName: v.lastName || null,
         email: v.email || null,
-        phone: v.phone || null,
+        phone: restorePhoneZero(v.phone ?? "") || null,
         birthDate,
         addressLine: v.addressLine || null,
-        postalCode: v.postalCode || null,
+        postalCode: restorePostalZero(v.postalCode ?? "") || null,
         city: v.city || null,
         gender: parseGender(v.gender ?? ""),
       } as EmployeeInput & { contract?: ContractInput };
@@ -323,7 +333,7 @@ export async function importEmployeesFile(
           line: { line: r.line, label, status: "error", message: check.error.issues[0]?.message ?? "Ligne invalide" },
           input: null,
         };
-      seen.add(key);
+      remember(key, birthDate);
       return {
         line: {
           line: r.line,
@@ -449,9 +459,9 @@ export async function importSuppliersFile(
       vatNumber: opt(v.vatNumber),
       contactName: opt(v.contactName),
       email: opt(v.email),
-      phone: opt(v.phone),
+      phone: opt(restorePhoneZero(v.phone ?? "")),
       addressLine: opt(v.addressLine),
-      postalCode: opt(v.postalCode),
+      postalCode: opt(restorePostalZero(v.postalCode ?? "")),
       city: opt(v.city),
       paymentTermsDays: opt((v.paymentTermsDays ?? "").replace(/\D/g, "")),
     } as SupplierInput;

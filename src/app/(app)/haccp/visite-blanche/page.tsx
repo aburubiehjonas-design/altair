@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cesure } from "@/lib/format/cesure";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -92,7 +93,7 @@ export default async function VisiteBlanchePage({
                       i === levelIdx ? "font-semibold text-fg" : "text-muted",
                     )}
                   >
-                    {l.label}
+                    {cesure(l.label)}
                     {i === levelIdx && <span className="sr-only"> (votre niveau)</span>}
                   </p>
                 </li>

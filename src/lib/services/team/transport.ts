@@ -780,7 +780,7 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
       .select()
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)))
-      .orderBy(desc(P.coverStart)),
+      .orderBy(desc(P.coverStart), asc(P.createdAt)),
     dbx
       .select()
       .from(R)
@@ -958,7 +958,9 @@ export async function transportForPayroll(
     dbx
       .select()
       .from(P)
-      .where(and(eq(P.organizationId, organizationId), inArray(P.employeeId, ids))),
+      .where(and(eq(P.organizationId, organizationId), inArray(P.employeeId, ids)))
+      // Même ordre que le tableau : sans lui, le titre gardé d'un doublon pouvait changer d'une lecture à l'autre.
+      .orderBy(asc(P.coverStart), asc(P.createdAt)),
     dbx
       .select()
       .from(R)

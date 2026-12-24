@@ -3,6 +3,9 @@
  * viande »), un produit (« il me reste du beurre ? »). Ce qui ne se retrouve pas est dit, sans donner le total à la place.
  */
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import { suggestedPrice } from "@/lib/finance/recipe-graph";
+import { addDaysIso } from "@/lib/reports/period";
+import type { PeriodeLue } from "@/lib/ialtair/periode";
 import { pluriel } from "@/lib/format/pluriel";
 import {
   achatDemande,
@@ -12,11 +15,13 @@ import {
   ligneCorrespond,
   stockDemande,
 } from "@/lib/ialtair/filtres";
-import { correspond, motsPropres } from "@/lib/ialtair/precision";
+import { correspond, motsPropres, seuilMontant } from "@/lib/ialtair/precision";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { listExpiryLots } from "@/lib/services/haccp/stock-expiry";
 import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
 import { ALLERGENS } from "@/lib/recipes/allergens";
-import { listSuppliers, purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
+import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
+import { listInvoices, listSuppliers, purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
 import { LOSS_REASONS, listLosses, stockLevels } from "@/lib/services/purchasing/products";
 import {
   LIGNES_MAX,
@@ -31,6 +36,7 @@ import {
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 
+const frDate = (d: string) => d.split("-").reverse().join("/");
 const SOURCES = ["Achats › factures fournisseurs"];
 
 export interface Filtre {
@@ -97,6 +103,192 @@ export async function pertes(d: Demande): Promise<Bloc> {
       ...(unvalued ? [`${pluriel(unvalued, "perte")} sans prix connu : non comptée dans le total.`] : []),
     ],
     liens: [lienSite(d, "/stocks/pertes", "Voir les pertes")],
+  });
+}
+
+/** « Ma dernière facture chez Metro », « factures de plus de 500 euros » : les factures elles-mêmes. */
+export async function factures(d: Demande): Promise<Bloc> {
+  const filtre = await filtreAchats(d);
+  if (filtre?.inconnu) return fournisseurInconnu("achats", d, filtre.inconnu);
+  const demandes = new Set(filtre?.fournisseurs);
+  // « La facture de la boucherie » : le mot peut être un métier, il est cherché dans les noms de fournisseurs.
+  const nomme = demandes.size
+    ? null
+    : motsPropres(/(?<= |^)factures? (?:de la|de l|du|des|de) ([a-z]\w{2,})/.exec(d.ecrit)?.[1] ?? "")[0];
+  if (nomme) {
+    for (const s of await listSuppliers(d.ctx, { includeArchived: true }))
+      if (correspond(s.name, nomme)) demandes.add(s.name);
+    if (!demandes.size) return fournisseurInconnu("achats", d, nomme);
+  }
+  const recente = /(?<= |^)(?:dernieres?|recentes?)(?= |$)/.test(d.texte);
+  // « Ma dernière facture » : sans période écrite, elle peut dater de plusieurs mois.
+  const an = { from: addDaysIso(d.today, -365), to: d.today };
+  const p: PeriodeLue =
+    d.periode || !recente
+      ? periodeDe(d, "achats")
+      : { nature: "plage", period: an, entiere: an, enCours: false, dit: "les douze derniers mois", parDefaut: false };
+  const borne = seuilMontant(d.texte);
+  const lues = (await listInvoices(d.ctx, d.ids, p.period)).filter(
+    (x) =>
+      (!demandes.size || demandes.has(x.supplierName)) &&
+      (!borne ||
+        (borne.plus
+          ? Money.of(x.inv.totalTtc).compare(Money.of(borne.montant)) > 0
+          : Money.of(x.inv.totalTtc).compare(Money.of(borne.montant)) < 0)),
+  );
+  const petite = /(?<= |^)petites?(?= |$)/.test(d.texte);
+  const grosse = /(?<= |^)(?:grosses?|cheres?|elevees?)(?= |$)/.test(d.texte);
+  if (grosse || petite)
+    lues.sort((a, b) => Money.of(b.inv.totalTtc).compare(Money.of(a.inv.totalTtc)) * (petite ? -1 : 1));
+  const une = lues[0];
+  const decrire = (x: (typeof lues)[number]) =>
+    `${x.supplierName}, le ${frDate(x.inv.invoiceDate)}, ${formatEUR(Money.of(x.inv.totalHt))} HT (${formatEUR(Money.of(x.inv.totalTtc))} TTC)`;
+  const chez = demandes.size ? ` chez ${nomsDe({ fournisseurs: [...demandes], inconnu: null, mot: null })}` : "";
+  const montant = borne ? ` de ${borne.plus ? "plus" : "moins"} de ${formatEUR(Money.of(borne.montant))} TTC` : "";
+  return blocChiffres("achats", d, p, {
+    titre: "Factures d'achat",
+    texte: !une
+      ? `Aucune facture d'achat${montant}${chez} sur cette période.`
+      : recente || grosse || petite
+        ? `${recente ? "La plus récente" : petite ? "La plus petite" : "La plus grosse"} : ${decrire(une)}.`
+        : `${pluriel(lues.length, "facture")}${montant}${chez}, pour ${formatEUR(Money.sum(lues.map((x) => Money.of(x.inv.totalHt))))} HT.`,
+    chiffres: [],
+    certitude: une ? "sure" : "absente",
+    sources: ["Achats › factures"],
+    ...(lues.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Fournisseur", "Date", "HT", "TTC"],
+            nombres: [2, 3],
+            lignes: lues
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                x.supplierName,
+                frDate(x.inv.invoiceDate),
+                formatEUR(Money.of(x.inv.totalHt)),
+                formatEUR(Money.of(x.inv.totalTtc)),
+              ]),
+            ...(lues.length > LIGNES_MAX ? { reste: `${lues.length - LIGNES_MAX} autres factures.` } : {}),
+          },
+        }
+      : {}),
+    liens: [
+      ...(une && (recente || grosse || petite)
+        ? [{ href: `/achats/factures/${une.inv.id}`, label: "Ouvrir cette facture" }]
+        : []),
+      lienPeriode(d, "/achats/factures", "Voir les factures", p),
+    ],
+  });
+}
+
+/** « Quels produits vont périmer ? » : les lots suivis dans Stocks › Dates limites. */
+export async function datesLimites(d: Demande): Promise<Bloc> {
+  const sites = d.sites.slice(0, SITES_MAX);
+  const lus = await Promise.all(sites.map(async (s) => ({ s, r: await listExpiryLots(d.ctx, s.id, d.today) })));
+  const suivis = lus.reduce((n, x) => n + x.r.rows.length, 0);
+  const xs = lus
+    .flatMap(({ s, r }) => r.rows.filter((x) => x.state === "perime" || x.state === "bientot").map((x) => ({ s, x })))
+    .sort((a, b) => a.x.lot.expiresOn.localeCompare(b.x.lot.expiresOn));
+  const perimes = xs.filter(({ x }) => x.state === "perime").length;
+  return blocChiffres("stock", d, null, {
+    titre: "Dates limites",
+    texte: !suivis
+      ? "Aucune date limite n'est suivie dans le stock : je ne peux pas savoir ce qui va périmer."
+      : xs.length
+        ? `${pluriel(xs.length, "produit")} à surveiller${perimes ? `, dont ${pluriel(perimes, "déjà périmé", "déjà périmés")}` : ""}.`
+        : "Aucun produit suivi n'arrive à sa date limite.",
+    chiffres: [],
+    certitude: suivis ? "partielle" : "absente",
+    sources: ["Stocks › dates limites"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Date limite", "Reste estimé"],
+            nombres: [2],
+            lignes: xs
+              .slice(0, LIGNES_MAX)
+              .map(({ s, x }) => [
+                sites.length > 1 ? `${s.name} : ${x.item.name}` : x.item.name,
+                x.lot.expiresOn.split("-").reverse().join("/"),
+                x.remaining ? quantiteFr(x.remaining, x.item.unit) : "Inconnu",
+              ]),
+            ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres produits.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: suivis ? ["Seuls les produits dont la date a été notée sont suivis."] : [],
+    liens: [lienSite(d, "/stocks/dates-limites", "Voir les dates limites")],
+  });
+}
+
+/** « Combien coûte ma recette de burger ? », « à combien le vendre » : le coût de la fiche, et le prix qui tient sa marge visée. */
+export async function coutRecette(d: Demande): Promise<Bloc> {
+  const fiches = (await listRecipes(d.ctx)).filter((x) => x.recipe.course !== "preparation");
+  const mots = motsPropres(d.texte).filter(
+    (w) =>
+      !/^(?:recettes?|fiches?|techniques?|revient|vendre|vends?|dois|faut|faire|chers?|cheres?|coute(?:nt)?|produire|preparer)$/.test(
+        w,
+      ),
+  );
+  const lus = mots.length ? fiches.filter((x) => mots.every((m) => correspond(x.recipe.name, m))) : fiches;
+  if (/(?<= |^)(?:plus|moins) cher/.test(d.texte)) {
+    const sens = /moins cher/.test(d.texte) ? 1 : -1;
+    const c = (x: (typeof fiches)[number]) => x.cost.costPerPortion;
+    lus.sort((a, b) => (c(a) && c(b) ? c(a)!.compare(c(b)!) * sens : c(a) ? -1 : c(b) ? 1 : 0));
+  }
+  const visee = (x: (typeof fiches)[number]) => x.recipe.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
+  const conseil = (x: (typeof fiches)[number]) =>
+    x.cost.costPerPortion
+      ? (suggestedPrice(x.cost.costPerPortion, visee(x), x.recipe.vatRate)?.ttcRounded ?? null)
+      : null;
+  const une = lus.length === 1 ? lus[0]! : null;
+  const prix = une && conseil(une);
+  return blocChiffres("plats", d, null, {
+    titre: une ? `Coût : ${une.recipe.name}` : "Coût des plats",
+    portee: null,
+    texte: !lus.length
+      ? mots.length
+        ? `Je ne trouve pas de fiche technique « ${mots.join(" ")} ».`
+        : "Vous n'avez pas encore de fiche technique."
+      : une
+        ? une.cost.costPerPortion
+          ? `${une.recipe.name} : ${formatEUR(une.cost.costPerPortion.round())} de marchandises par portion.${prix ? ` Pour garder ${nombreFr(visee(une))} % de marge, il se vend au moins ${formatEUR(prix)} TTC.` : ""}`
+          : `Le coût de « ${une.recipe.name} » n'est pas connu : il manque le prix d'un ingrédient.`
+        : /(?<= |^)(?:plus|moins) cher/.test(d.texte) && lus[0]!.cost.costPerPortion
+          ? `Le plat le ${/moins cher/.test(d.texte) ? "moins" : "plus"} cher à faire : ${lus[0]!.recipe.name}, ${formatEUR(lus[0]!.cost.costPerPortion.round())} de marchandises par portion.`
+          : `${pluriel(lus.length, "fiche")}.`,
+    chiffres: [],
+    certitude: lus.some((x) => x.cost.costPerPortion) ? "sure" : "absente",
+    sources: ["Fiches techniques", "Derniers prix d'achat"],
+    ...(lus.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Plat", "Coût par portion", "Prix actuel TTC", "Prix pour la marge visée"],
+            nombres: [1, 2, 3],
+            lignes: lus
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                x.recipe.name,
+                x.cost.costPerPortion ? formatEUR(x.cost.costPerPortion.round()) : "Inconnu",
+                x.recipe.sellingPriceTtc ? formatEUR(Money.of(x.recipe.sellingPriceTtc)) : "—",
+                conseil(x) ? formatEUR(conseil(x)!) : "—",
+              ]),
+            ...(lus.length > LIGNES_MAX ? { reste: `${lus.length - LIGNES_MAX} autres fiches.` } : {}),
+          },
+        }
+      : {}),
+    points:
+      une?.recipe.sellingPriceTtc && prix
+        ? [
+            `Votre prix actuel : ${formatEUR(Money.of(une.recipe.sellingPriceTtc))} TTC${Money.of(une.recipe.sellingPriceTtc).compare(prix) < 0 ? ", en dessous." : "."}`,
+          ]
+        : [],
+    aSavoir: ["Marchandises seulement : ni les salaires, ni le loyer."],
+    liens: [
+      une
+        ? { href: `/menus/${une.recipe.id}`, label: "Ouvrir la fiche" }
+        : { href: "/menus", label: "Voir les fiches" },
+    ],
   });
 }
 

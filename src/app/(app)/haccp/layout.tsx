@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import "./haccp.css";
 import { HaccpOfflineSync } from "./offline-sync";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
+import { ToucheSuivant } from "@/components/haccp/touche-suivant";
 import { ManifestSync } from "@/components/shell/manifest-sync";
 import { SubNav } from "@/components/shell/sub-nav";
 import { currentSession } from "@/lib/auth/session";
@@ -20,6 +21,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
         <ManifestSync prefix="/haccp" />
         <div data-haccp>
           <HaccpOfflineSync />
+          <ToucheSuivant />
           {children}
         </div>
       </>
@@ -40,6 +42,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
       {/* H-03 : les phrases d'en-tête des pages HACCP tiennent sur une ligne à l'ordinateur, et disparaissent sur téléphone et tablette. */}
       <div data-haccp>
         <HaccpOfflineSync />
+        <ToucheSuivant />
         {children}
       </div>
     </>

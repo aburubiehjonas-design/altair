@@ -1,5 +1,6 @@
 import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
+import { cesure } from "@/lib/format/cesure";
 import { FileText } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -103,7 +104,7 @@ function MonthsChart({ r }: { r: MonthReview }) {
       <ol className="mt-1.5 flex gap-2 sm:gap-4" aria-hidden>
         {r.history.map((h) => (
           <li key={h.month} className="min-w-0 flex-1 text-center text-xs text-muted">
-            {monthName(h.month)}
+            {cesure(monthName(h.month))}
             {h.until ? <span className="block">au {Number(h.until.slice(8))}</span> : null}
             {h.sales === null && h.goal !== null ? <span className="block">objectif</span> : null}
           </li>

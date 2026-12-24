@@ -24,7 +24,10 @@ const PL: Record<string, string> = {
   droit: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
   pas_pret: "Pennylane prépare encore le fichier : réessayez dans une minute.",
   refusee: "Pennylane refuse cette facture : vérifiez les dates et le montant.",
-  erreur: "Pennylane n'a pas répondu. Rien n'a été envoyé, réessayez.",
+  deja_fait: "Cette facture vient déjà d'être déposée dans Pennylane : rien n'a été renvoyé.",
+  interrompu:
+    "Un envoi identique a été interrompu : la facture est peut-être déjà dans Pennylane. Vérifiez-y avant de recommencer.",
+  erreur: "Pennylane n'a pas répondu. Réessayez : ALTAIR vous dira si la facture est peut-être déjà partie.",
 };
 const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 const VAT = [
@@ -92,7 +95,9 @@ export default async function DepositPage({
                 </option>
               ))}
             </select>
-            <button className="h-10 rounded-lg border border-border px-3 text-sm font-semibold">Changer</button>
+            <button className="h-10 shrink-0 rounded-lg border border-border px-3 text-sm font-semibold">
+              Changer
+            </button>
           </form>
         )}
         {!est || suppliers === null ? (

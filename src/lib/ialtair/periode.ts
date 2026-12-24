@@ -232,10 +232,19 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     }
   }
 
-  const fete = has("noel") ? "25 decembre" : has("saint sylvestre|reveillon du nouvel an") ? "31 decembre" : null;
+  const fete = has("reveillon de noel")
+    ? "24 decembre"
+    : has("noel")
+      ? "25 decembre"
+      : has("saint sylvestre|reveillons?")
+        ? "31 decembre"
+        : null;
   if (fete) {
     const [d, mois] = fete.split(" ");
-    const x = lireDate([undefined, undefined, undefined, d, mois, undefined], today, futur);
+    // « Noël 2025 », « le réveillon l'an dernier ».
+    const an = has("(?:noel|reveillon|sylvestre|an) (20\\d\\d)")?.[1];
+    const passe = has("(?:l )?(?:annee|an) (?:derniere|dernier|passee|passe)") ? String(annee(today) - 1) : undefined;
+    const x = lireDate([undefined, undefined, undefined, d, mois, an ?? passe], today, futur);
     if (x) return jour(x, fr(x));
   }
 

@@ -19,6 +19,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react";
@@ -32,6 +33,7 @@ import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS, parseTypedHours } from "@/lib/team/planning";
 import type { ShiftState } from "@/lib/services/team/planning";
+import { createGridStore, type GridLive, type GridStore as Store } from "@/lib/team/grid-store";
 import { type PackedShiftState, unpackShiftStates } from "@/lib/team/shift-state-pack";
 import {
   dropTemplateDnd,
@@ -73,6 +75,7 @@ type Template = {
 };
 type Person = { id: string; name: string; team: string };
 type Day = { date: string; label: string };
+type GridStore = Store<CellInfo>;
 type GridCtx = {
   leaveRule: LeaveRule;
   establishmentId: string;
@@ -84,20 +87,29 @@ type GridCtx = {
   days: Day[];
   publishLabel: string | null;
   openCreate: (cell: CellInfo | null) => void;
-  selecting: boolean;
   setSelecting: (v: boolean) => void;
-  selected: Set<string>;
   toggle: (id: string) => void;
-  clear: () => void;
   /** Lot 2 (audit RH 20/12) : Annuler / Rétablir, copier-coller, horaires tapés dans la case. */
-  history: History;
-  copied: string | null;
+  history: HistoryActions;
   setCopied: (id: string | null) => void;
-  typing: string | null;
   setTyping: (key: string | null) => void;
+  live: GridStore;
 };
 const Ctx = createContext<GridCtx | null>(null);
 const useGrid = () => useContext(Ctx)!;
+
+/**
+ * Ce qui change au fil des gestes, à part des données communes (audit 360°, C02-023) : dans le contexte, ouvrir « + » ou
+ * cocher un shift redessinait toutes les cases et tous les shifts de la semaine (0,8 s sur un téléphone lent, 42 salariés).
+ * Chaque case ne lit que sa part (`useLive`) et n'est redessinée que si cette part change.
+ */
+const useLive = <T,>(pick: (l: GridLive<CellInfo>) => T): T => {
+  const { live } = useGrid();
+  const get = () => pick(live.get());
+  return useSyncExternalStore(live.subscribe, get, get);
+};
+/** État des boutons « Annuler » et « Rétablir », lu par eux seuls. */
+const HistoryCtx = createContext({ canUndo: false, canRedo: false, pending: false });
 
 /** Fournit à toutes les cases les données communes (horaires types, établissement) sans les répéter dans chaque case. */
 export function PlanningGrid({
@@ -127,72 +139,84 @@ export function PlanningGrid({
   undoState?: PackedShiftState[];
   children: ReactNode;
 }) {
-  const [creating, setCreating] = useState<CellInfo | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const [typing, setTyping] = useState<string | null>(null);
+  const [live] = useState(() => createGridStore<CellInfo>());
   const undoFull = useMemo(() => unpackShiftStates(establishmentId, undoState), [establishmentId, undoState]);
-  const history = useHistory(establishmentId, days[0]?.date ?? "", undoFull, canManage);
-  const [selecting, setSel] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
-    setSelected((o) => {
-      const n = new Set(o);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  const clear = () => setSelected(new Set());
-  const setSelecting = (v: boolean) => {
-    setSel(v);
-    if (!v) clear();
-  };
-  const value: GridCtx = {
+  const { canUndo, canRedo, pending, ...actions } = useHistory(
     establishmentId,
+    days[0]?.date ?? "",
+    undoFull,
     canManage,
-    templates,
-    favoriteAbsences,
-    leaveRule,
-    moreHref: (q) => `${baseHref}&${q}`,
-    employees,
-    days,
-    publishLabel,
-    openCreate: setCreating,
-    selecting,
-    setSelecting,
-    selected,
-    toggle,
-    clear,
-    history,
-    copied,
-    setCopied,
-    typing,
-    setTyping,
-  };
+  );
+  // Mêmes fonctions d'un rendu à l'autre : un changement d'historique ne redessine pas la grille.
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  const value = useMemo<GridCtx>(
+    () => ({
+      establishmentId,
+      canManage,
+      templates,
+      favoriteAbsences,
+      leaveRule,
+      moreHref: (q) => `${baseHref}&${q}`,
+      employees,
+      days,
+      publishLabel,
+      openCreate: (creating) => live.set({ creating }),
+      setSelecting: (selecting) => live.set(selecting ? { selecting } : { selecting, selected: new Set() }),
+      toggle: (id) => live.toggle(id),
+      history: {
+        arm: () => latest.current.arm(),
+        settle: (a, r) => latest.current.settle(a, r),
+        expect: (m) => latest.current.expect(m),
+        undo: () => latest.current.undo(),
+        redo: () => latest.current.redo(),
+      },
+      setCopied: (copied) => live.set({ copied }),
+      setTyping: (typing) => live.set({ typing }),
+      live,
+    }),
+    [establishmentId, canManage, templates, favoriteAbsences, leaveRule, baseHref, employees, days, publishLabel, live],
+  );
+  const undoButtons = useMemo(() => ({ canUndo, canRedo, pending }), [canUndo, canRedo, pending]);
   return (
     <Ctx.Provider value={value}>
-      {children}
-      {canManage && <GridKeys />}
-      {creating && (
-        <CreateDrawer
-          key={`${creating.employeeId}|${creating.team}|${creating.date}`}
-          cell={creating}
-          onClose={() => setCreating(null)}
-          onType={() => {
-            setCreating(null);
-            setTyping(cellKey(creating));
-          }}
-        />
-      )}
+      <HistoryCtx.Provider value={undoButtons}>
+        {children}
+        {canManage && <GridKeys />}
+        <CreateHost />
+      </HistoryCtx.Provider>
     </Ctx.Provider>
+  );
+}
+
+/** Volet « Créer un shift », ouvert par la case touchée. */
+function CreateHost() {
+  const g = useGrid();
+  const creating = useLive((l) => l.creating);
+  if (!creating) return null;
+  return (
+    <CreateDrawer
+      key={`${creating.employeeId}|${creating.team}|${creating.date}`}
+      cell={creating}
+      onClose={() => g.openCreate(null)}
+      onType={() => {
+        g.openCreate(null);
+        g.setTyping(cellKey(creating));
+      }}
+    />
   );
 }
 
 /** Bouton « Sélectionner » puis barre « Supprimer N shifts » : suppression de plusieurs shifts cochés sur la grille. */
 export function SelectionBar() {
   const g = useGrid();
+  const selecting = useLive((l) => l.selecting);
+  const selected = useLive((l) => l.selected);
   const { pending, run } = useRun();
   if (!g.canManage) return null;
-  if (!g.selecting)
+  if (!selecting)
     return (
       <button
         type="button"
@@ -203,7 +227,7 @@ export function SelectionBar() {
         Sélectionner
       </button>
     );
-  const n = g.selected.size;
+  const n = selected.size;
   return (
     <div
       className="flex items-center gap-2 rounded-btn border border-accent/40 bg-accent-soft px-2 py-1 text-meta"
@@ -221,7 +245,7 @@ export function SelectionBar() {
             `Supprimer ${n} shift${n > 1 ? "s" : ""} ? Les shifts déjà validés sont supprimés aussi (trace au journal).`,
           ).then((ok) => {
             if (ok)
-              run(quickDeleteShifts([...g.selected]), (r) => {
+              run(quickDeleteShifts([...selected]), (r) => {
                 if (r.ok) g.setSelecting(false);
               });
           });
@@ -525,7 +549,10 @@ export function GridCell({
     t.types.includes(SHIFT_MIME) ||
     t.types.includes(TEMPLATE_MIME) ||
     (cell.employeeId !== null && (t.types.includes(ABSENCE_MIME) || t.types.includes(FAVORITE_ABSENCE_MIME)));
-  const canEdit = g.canManage && !disabled && !g.selecting;
+  const selecting = useLive((l) => l.selecting);
+  const typing = useLive((l) => l.typing === key);
+  const canPaste = useLive((l) => l.copied !== null);
+  const canEdit = g.canManage && !disabled && !selecting;
   return (
     <td
       onMouseEnter={() => canEdit && (hover.cell = cell)}
@@ -604,7 +631,7 @@ export function GridCell({
       }}
     >
       {(over === "move" || over === "copy") && <DropHalves active={over} />}
-      {canEdit && g.typing === key && <TypeHours cell={cell} onDone={() => g.setTyping(null)} />}
+      {canEdit && typing && <TypeHours cell={cell} onDone={() => g.setTyping(null)} />}
       <div data-cell-bg className={cn("flex flex-col gap-1", compact ? "min-h-[22px]" : "min-h-[52px]")}>
         {children}
         {canEdit && (
@@ -619,7 +646,7 @@ export function GridCell({
             className="pl-add"
           />
         )}
-        {canEdit && g.copied && (
+        {canEdit && canPaste && (
           <button
             type="button"
             data-paste
@@ -1358,10 +1385,12 @@ export function ShiftCard({
 }) {
   const g = useGrid();
   const [open, setOpen] = useState<HTMLElement | null>(null);
-  const draggable = g.canManage && !g.selecting;
+  const selecting = useLive((l) => l.selecting);
+  const checked = useLive((l) => l.selected.has(shift.id));
+  const copied = useLive((l) => l.copied === shift.id);
+  const draggable = g.canManage && !selecting;
   const edge = useEdgeResize(shift);
-  const checked = g.selected.has(shift.id);
-  if (g.selecting && g.canManage)
+  if (selecting && g.canManage)
     return (
       <label
         data-shift-id={shift.id}
@@ -1385,7 +1414,7 @@ export function ShiftCard({
         tabIndex={g.canManage ? 0 : undefined}
         draggable={draggable && !edge.active}
         data-shift-id={shift.id}
-        data-copied={g.copied === shift.id || undefined}
+        data-copied={copied || undefined}
         title={shift.title}
         onMouseEnter={() => (hover.shift = shift.id)}
         onMouseLeave={() => hover.shift === shift.id && (hover.shift = null)}
@@ -1415,7 +1444,7 @@ export function ShiftCard({
           "relative",
           draggable && "pl-drag",
           g.canManage && "pl-hover",
-          g.copied === shift.id && "outline-2 outline-offset-2 outline-dashed outline-accent",
+          copied && "outline-2 outline-offset-2 outline-dashed outline-accent",
           edge.preview && "ring-2 ring-accent",
           edge.pending && "opacity-60",
         )}
@@ -2136,6 +2165,7 @@ type Armed = {
   entry: UndoEntry | null;
   until: number;
 };
+type HistoryActions = Omit<History, "canUndo" | "canRedo" | "pending">;
 type History = {
   arm: () => Armed | null;
   settle: (a: Armed, r: DndResult) => void;
@@ -2296,8 +2326,9 @@ function useHistory(establishmentId: string, week: string, state: ShiftState[], 
 }
 
 function pasteShift(g: GridCtx, run: ReturnType<typeof useRun>["run"], cell: CellInfo) {
-  if (!g.copied) return;
-  run(moveShiftDnd({ id: g.copied, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy: true }));
+  const { copied } = g.live.get();
+  if (!copied) return;
+  run(moveShiftDnd({ id: copied, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy: true }));
 }
 
 /** Raccourcis de la grille (sans encadré d'aide, choix de Jonas) : Ctrl+Z, Ctrl+Y, Ctrl+C / Ctrl+V au survol, Échap. */
@@ -2326,10 +2357,10 @@ function GridKeys() {
         e.preventDefault();
         g.setCopied(hover.shift);
         toast({ ok: true, message: "Shift copié : Ctrl+V sur une case, ou « Coller »." });
-      } else if (mod && k === "v" && g.copied && hover.cell) {
+      } else if (mod && k === "v" && g.live.get().copied && hover.cell) {
         e.preventDefault();
         pasteShift(g, run, hover.cell);
-      } else if (k === "escape" && g.copied) g.setCopied(null);
+      } else if (k === "escape" && g.live.get().copied) g.setCopied(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -2340,6 +2371,7 @@ function GridKeys() {
 /** Boutons « Annuler » et « Rétablir » de la barre du planning (Ctrl+Z et Ctrl+Y font la même chose). */
 export function UndoButtons() {
   const g = useGrid();
+  const { canUndo, canRedo, pending } = useContext(HistoryCtx);
   if (!g.canManage) return null;
   // Téléphone : chaque bouton n'apparaît que s'il sert, la barre tient alors sur une rangée de moins.
   const cls =
@@ -2349,20 +2381,20 @@ export function UndoButtons() {
       <button
         type="button"
         data-undo
-        disabled={!g.history.canUndo || g.history.pending}
+        disabled={!canUndo || pending}
         onClick={g.history.undo}
         title="Annuler le dernier changement (Ctrl+Z)"
-        className={cn(cls, !g.history.canUndo && "max-sm:hidden")}
+        className={cn(cls, !canUndo && "max-sm:hidden")}
       >
         <Undo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Annuler</span>
       </button>
       <button
         type="button"
         data-redo
-        disabled={!g.history.canRedo || g.history.pending}
+        disabled={!canRedo || pending}
         onClick={g.history.redo}
         title="Rétablir le changement annulé (Ctrl+Y)"
-        className={cn(cls, !g.history.canRedo && "max-sm:hidden")}
+        className={cn(cls, !canRedo && "max-sm:hidden")}
       >
         <Redo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Rétablir</span>
       </button>

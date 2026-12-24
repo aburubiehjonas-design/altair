@@ -414,6 +414,7 @@ export default async function SalesDetailPage({
 
           <Card className="mt-6" data-section="products">
             <CardTitle
+              wrap
               hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
               action={
                 <span className="flex max-w-44 shrink-0 flex-wrap justify-end gap-0.5 rounded-btn bg-surface-2 p-0.5 text-xs sm:max-w-none sm:flex-nowrap">

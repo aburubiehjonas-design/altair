@@ -6,6 +6,9 @@ export const PHOTO_LOT_TAG = "photo en lot";
 /** Images envoyées par appel (sous la limite de 5 Mo d'une action serveur). */
 export const PHOTO_LOT_BATCH_BYTES = 3_500_000;
 export const PHOTO_LOT_MAX_FILES = 2000;
+/** Poids maximal d'une photo de la photothèque ALTAIR (contrôlé par le navigateur, puis par le serveur). */
+export const LIBRARY_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const LIBRARY_PHOTO_TOO_HEAVY = "Image trop lourde : 2 Mo au maximum.";
 const IMAGE_EXT = /\.(webp|jpe?g|png)$/i;
 
 const STOP = new Set([
@@ -74,6 +77,36 @@ export function fileProductName(path: string): string {
 /** Image à prendre dans l'archive : une image, hors dossiers cachés et copies de macOS. */
 export function isLotImage(path: string): boolean {
   return IMAGE_EXT.test(path) && !path.split(/[\\/]/).some((p) => p.startsWith(".") || p === "__MACOSX");
+}
+
+/** Poids maximal d'une photo (même limite que la médiathèque). */
+export const PHOTO_LOT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const OTHER_IMAGE_EXT = /\.(heic|heif|avif|gif|bmp|tiff?|svg)$/i;
+export type SetAside = { file: string; reason: string };
+
+/**
+ * Tri des fichiers d'un lot avant l'aperçu : les images à garder, et celles écartées avec leur raison, à montrer à la personne.
+ * Les dossiers, les copies de macOS et les autres documents du ZIP ne sont pas des photos : ils ne sont pas signalés.
+ */
+export function sortLotFiles(files: readonly { path: string; size: number }[]): { keep: string[]; aside: SetAside[] } {
+  const keep: string[] = [],
+    aside: SetAside[] = [];
+  for (const { path, size } of files) {
+    const base = path.split(/[\\/]/).pop() ?? "";
+    if (!isLotImage(path)) {
+      if (OTHER_IMAGE_EXT.test(base) && isLotImage(path.replace(OTHER_IMAGE_EXT, ".jpg")))
+        aside.push({ file: path, reason: "format non pris en charge, enregistrez-la en JPEG, PNG ou WebP" });
+    } else if (size > PHOTO_LOT_MAX_IMAGE_BYTES)
+      aside.push({
+        file: path,
+        reason: `trop lourde, ${(size / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo pour 5 Mo au plus`,
+      });
+    else if (path.length > 300) aside.push({ file: path, reason: "nom de dossier et de fichier trop long" });
+    else if (keep.length >= PHOTO_LOT_MAX_FILES)
+      aside.push({ file: path, reason: `au-delà de ${PHOTO_LOT_MAX_FILES} images, déposez-la dans un second lot` });
+    else keep.push(path);
+  }
+  return { keep, aside };
 }
 
 /** `photoSha` : empreinte SHA-256 de la photo actuelle du produit (pour ne jamais reposer la même image, v0.358). */
@@ -156,4 +189,33 @@ export function matchPhotoLot(
     );
   }
   return files.map((f, fi) => out.get(fi) ?? { file: f, status: "aucun_produit" as const });
+}
+
+/** Range les images par envois qui tiennent sous `PHOTO_LOT_BATCH_BYTES`, dans l'ordre reçu. */
+export function photoBatches<T extends { bytes: Uint8Array }>(images: readonly T[]): T[][] {
+  const batches: T[][] = [];
+  let size = 0;
+  for (const image of images) {
+    const last = batches.at(-1);
+    if (!last || size + image.bytes.length > PHOTO_LOT_BATCH_BYTES) {
+      batches.push([image]);
+      size = 0;
+    } else last.push(image);
+    size += image.bytes.length;
+  }
+  return batches;
+}
+
+const plain = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Recherche dans la photothèque : chaque mot tapé se trouve dans le nom ou un autre nom, sans accents ni casse. */
+export function photoMatchesSearch(photo: { name: string; aliases: readonly string[] }, search: string): boolean {
+  const text = plain([photo.name, ...photo.aliases].join(" "));
+  return plain(search)
+    .split(/\s+/)
+    .every((w) => text.includes(w));
 }
