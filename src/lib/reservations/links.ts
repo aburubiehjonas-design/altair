@@ -10,10 +10,10 @@ export function reservationsOpen(view: ModuleView = viewFor([...PACK_CODES], SID
 
 /**
  * Lien d'une notification de réservation (MKT-04, v0.541) : le planning des réservations s'il est ouvert, sinon
- * Réservations Google, où se confirment les réservations en ligne. Jamais une page masquée.
+ * Réservations Google, où se confirment les réservations en ligne, au bon jour. Jamais une page masquée.
  */
 export function reservationNoticeHref(establishmentId: string, day: string): string {
   return reservationsOpen()
     ? `/reservations?e=${establishmentId}&d=${day}`
-    : `/reservations-google?e=${establishmentId}`;
+    : `/reservations-google?e=${establishmentId}&j=${day}#jour-${day}`;
 }

@@ -94,5 +94,8 @@ export async function assignReviewAction(_p: FormState, f: FormData): Promise<Fo
     return fail(e);
   }
   refresh();
-  return { status: "success", message: to === "retirer" ? "Transmission retirée." : "Avis transmis." };
+  return {
+    status: "success",
+    message: to === "retirer" ? "Transmission retirée." : to === "moi" ? "Cet avis est pour vous." : "Avis transmis.",
+  };
 }

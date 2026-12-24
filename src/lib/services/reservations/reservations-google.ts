@@ -2,7 +2,7 @@
  * Marketing › Réservations Google (v0.447) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
-import { and, asc, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isCounted } from "@/lib/reservations/rules";
@@ -12,6 +12,9 @@ export const UPCOMING_DAYS = 14;
 
 /** Jours passés où une réservation confirmée attend encore « Arrivée » ou « Non venue ». */
 export const TO_RECORD_DAYS = 7;
+
+/** Annulations récentes montrées (dates à venir). */
+export const CANCELLED_SHOWN = 30;
 
 /**
  * Réservations à venir, regroupées par jour avec le total des couverts : `days` pour les 14 prochains jours, `later` au-delà
@@ -53,6 +56,28 @@ export async function upcomingReservations(
       ),
     )
     .orderBy(asc(R.day), asc(R.time));
+  // Annulées à venir : par erreur (à remettre) ou par le client. Les plus récentes d'abord.
+  const cancelled = await dbx
+    .select({
+      id: R.id,
+      day: R.day,
+      time: R.time,
+      covers: R.covers,
+      name: R.name,
+      phone: R.phone,
+      reason: R.cancelReason,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, establishmentId),
+        gte(R.day, today),
+        eq(R.status, "annulee"),
+      ),
+    )
+    .orderBy(desc(R.cancelledAt))
+    .limit(CANCELLED_SHOWN);
   const days = new Map<string, { day: string; covers: number; rows: typeof rows }>();
   const future = rows.filter((r) => r.day >= today && (r.status !== "no_show" || r.day === today));
   for (const r of future) {
@@ -64,6 +89,7 @@ export async function upcomingReservations(
   return {
     days: [...days.values()].filter((d) => d.day <= lastDay),
     later: [...days.values()].filter((d) => d.day > lastDay),
+    cancelled,
     toRecord: rows.filter((r) => r.day < today && r.status === "confirmee"),
     fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
     pending: future.filter((r) => r.status === "en_attente").length,

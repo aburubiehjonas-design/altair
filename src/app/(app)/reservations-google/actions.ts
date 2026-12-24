@@ -120,7 +120,8 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
   }
   if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath(PATH);
-  return { status: "success", message: r.emailed ? "Fait · e-mail envoyé au client." : "Fait." };
+  const warn = r.overbooked.length ? ` Attention : ${r.overbooked.join(", ")}.` : "";
+  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${warn}` };
 }
 
 /** Ajouter ou modifier un service (jours, horaires, capacité) : formulaire de la page Réservations Google. */

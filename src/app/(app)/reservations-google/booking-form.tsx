@@ -1,21 +1,8 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { ActionForm, type FormState } from "@/components/ui/action-form";
+import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
-import { showToast } from "@/components/ui/toast";
 import { addBookingAction, editBookingAction, reservationStatusAction } from "./actions";
-
-type Action = (s: FormState, f: FormData) => Promise<FormState>;
-/** La ligne quitte souvent l'écran après l'action (refusée, déplacée) : le message s'affiche aussi en bas de l'écran. */
-const withToast =
-  (action: Action): Action =>
-  async (s, f) => {
-    const r = await action(s, f);
-    if (r.status === "success" && r.message) showToast(r.message);
-    return r;
-  };
-const statusAction = withToast(reservationStatusAction);
-const editAction = withToast(editBookingAction);
 
 export function StatusButton({
   id,
@@ -32,7 +19,7 @@ export function StatusButton({
 }) {
   return (
     <ActionForm
-      action={statusAction}
+      action={reservationStatusAction}
       hidden={{ id, status }}
       submit={label}
       pending="…"
@@ -167,7 +154,7 @@ export function EditBooking({ v, today, buttonClass }: { v: BookingValues; today
       </button>
       {open && (
         <div className="w-full border-t border-border pb-2 pt-3" data-edit-booking>
-          <ActionForm action={editAction} hidden={{ id: v.id }} submit="Enregistrer">
+          <ActionForm action={editBookingAction} hidden={{ id: v.id }} submit="Enregistrer">
             <Fields k={`rg-${v.id}`} today={today} v={v} />
             <Check name="sendEmail" on>
               Prévenir le client par e-mail si la date, l&apos;heure ou le nombre change

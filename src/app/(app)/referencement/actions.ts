@@ -356,6 +356,8 @@ export async function markListingAction(_p: FormState, f: FormData): Promise<For
     message:
       str(f, "status") === "en_ligne"
         ? "Annuaire vérifié avec les informations actuelles."
-        : "Annuaire noté comme absent.",
+        : str(f, "status") === "non_concerne"
+          ? "Annuaire noté « Non concerné »."
+          : "Annuaire remis dans ce qui reste à faire.",
   };
 }

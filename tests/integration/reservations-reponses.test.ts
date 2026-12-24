@@ -256,6 +256,26 @@ describe("jours fermés à la réservation", () => {
       expect(await byName("Illisible")).toHaveLength(0);
     });
 
+    it("une annulation par erreur se remet : client prévenu, avertissement si la place est reprise", async () => {
+      const day = addDays(D, 4);
+      const r = await book(day, "Erreur", "confirmee");
+      const n = (await mails("erreur@example.com")).length;
+      await act(r.id, "annulee");
+      const list = (await upcomingReservations(A.ctx, est, TODAY)).cancelled;
+      expect(list.find((x) => x.id === r.id)).toMatchObject({ reason: "Refusée ou annulée par le restaurant" });
+      expect(await act(r.id, "confirmee")).toMatchObject({ message: "Fait · e-mail envoyé au client." });
+      expect(await row(r.id)).toMatchObject({ status: "confirmee", cancelledAt: null, cancelReason: null });
+      expect(await mails("erreur@example.com")).toHaveLength(n + 2);
+      await act(r.id, "annulee");
+      const [svc] = await db
+        .select()
+        .from(schema.reservationServices)
+        .where(and(eq(schema.reservationServices.establishmentId, est), eq(schema.reservationServices.name, "Soir")));
+      await add({ day, name: "Prise", phone: "", covers: String(svc!.serviceCapacity!) });
+      expect((await act(r.id, "confirmee")).message).toMatch(/Attention : il reste 0 place/);
+      expect((await upcomingReservations(A.ctx, est, TODAY)).cancelled.some((x) => x.id === r.id)).toBe(false);
+    });
+
     it("modifier prévient le client une fois, garde l'origine et la demande en attente", async () => {
       const r = await book(addDays(D, 2), "Bouge", "en_attente");
       const edit = (o: Record<string, string>) =>
