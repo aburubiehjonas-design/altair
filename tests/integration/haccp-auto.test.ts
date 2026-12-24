@@ -436,6 +436,15 @@ describe("DLC des entamés et préparations maison", () => {
       ["Crème entamée", "aujourdhui"],
       ["Lait ouvert", "demain"],
     ]);
+    // C01-109 : ouverte il y a deux mois, valable deux mois : elle n'était jamais signalée.
+    await label("Moutarde ouverte", "ouverture", day(0));
+    await db.execute(sql`ALTER TABLE trace_labels DISABLE TRIGGER USER`);
+    await db
+      .update(schema.traceLabels)
+      .set({ takenAt: new Date(now.getTime() - 60 * 86_400_000) })
+      .where(eq(schema.traceLabels.productLabel, "Moutarde ouverte"));
+    await db.execute(sql`ALTER TABLE trace_labels ENABLE TRIGGER USER`);
+    expect((await openedProductsWatch(cuisine, est, now)).map((o) => o.productLabel)).toContain("Moutarde ouverte");
     const alerts = await listAlerts(cuisine, [est], day(0));
     expect(alerts.find((a) => a.title.includes("entamé"))).toMatchObject({ severity: "danger" });
     await expect(openedProductsWatch(B.ctx, est, now)).rejects.toThrow();

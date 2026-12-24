@@ -188,7 +188,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
   const body =
     children ??
     (SANS_ETABLISSEMENT.test(title)
-      ? "Votre compte n'a accès à aucun restaurant. Demandez à la direction de vous l'ouvrir dans Administration › Membres."
+      ? "Votre compte n'a accès à aucun restaurant. Demandez à la direction de vous l'ouvrir dans Réglages › Équipe et accès."
       : null);
   return (
     <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong px-6 py-8 text-center">

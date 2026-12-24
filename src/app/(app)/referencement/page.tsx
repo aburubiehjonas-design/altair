@@ -272,7 +272,9 @@ export default async function SeoPage({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted">Aucun service actif : créez vos services dans Réservations › Horaires.</p>
+                    <p className="text-muted">
+                      Aucun service actif : créez vos services dans Marketing › Réservations.
+                    </p>
                   )}
                   <p className="mt-1 text-muted">
                     Réservation en ligne : {i.bookingUrl ? "active, lien ajouté automatiquement" : "non active"}

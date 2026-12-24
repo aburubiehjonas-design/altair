@@ -14,6 +14,7 @@ import {
   updateEstablishment,
   sameSiretName,
 } from "@/lib/services/account/structure";
+import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -78,6 +79,27 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
         champsInchanges(f),
       ),
     "Fiche de la société enregistrée.",
+  );
+}
+
+/** Exercice, impôt sur les sociétés et date de DSN : lus par le bénéfice, le pré-bilan et les dates à payer (C07-053). */
+export async function saveCompanyFiscalAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  return run(
+    () =>
+      saveCalendarSettings(
+        s.ctx,
+        {
+          companyId: String(f.get("companyId") ?? ""),
+          fiscalYearEndMonth: String(f.get("fiscalYearEndMonth") ?? ""),
+          corporateTax: String(f.get("corporateTax") ?? "") as "oui",
+          dsnDay: String(f.get("dsnDay") ?? "") as "5",
+        },
+        undefined,
+        champsInchanges(f),
+      ),
+    "Exercice et impôt enregistrés.",
   );
 }
 

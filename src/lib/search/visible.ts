@@ -14,5 +14,10 @@ export function openSearchGroups(
 ): SearchGroup[] {
   const open = (href: string) =>
     (!view || !pathHidden(href.split("?")[0]!, view)) && (central || !isCentralPurchasingPath(href.split("?")[0]!));
-  return groups.map((g) => ({ ...g, items: g.items.filter((it) => open(it.href)) })).filter((g) => g.items.length > 0);
+  const shown = groups
+    .map((g) => ({ ...g, items: g.items.filter((it) => open(it.href)) }))
+    .filter((g) => g.items.length > 0);
+  // Une date tapée : la journée en tête, sans les simples ressemblances (« hier » donnait d'abord « Mes fichiers »).
+  const day = shown.find((g) => g.key === "jour");
+  return day ? [day, ...shown.filter((g) => g !== day && !g.weak)] : shown;
 }

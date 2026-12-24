@@ -9,24 +9,29 @@ import type { StyledZone } from "./word-layout";
 /** En dessous, Tesseract a lu une tache, un logo ou un bout de photo. */
 const SURE = 25;
 
+/** Trait d'un texte ordinaire : un dixième de sa taille ; en gras, un sixième. */
+const BOLD = 0.115;
+
 /** Hauteur d'encre d'une ligne, en part de la taille du texte : jambages et majuscules n'y sont pas toujours. */
 const above = (s: string) => (/[\p{Lu}\d bdfhkltéèêàâîïôûù€%()]/u.test(s.replace(/\s/g, "")) ? 0.72 : 0.53);
 const below = (s: string) => (/[gjpqyçQ;,()]/.test(s) ? 0.21 : 0);
 
+/** Mot retenu : ni tache, ni trait pris pour une lettre. */
+export const isWord = (w: OcrWord) => w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text);
+
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /**
- * `scale` : points du PDF par point de l'image lue. `dark` dit si le fond est foncé sous une zone, en points : le texte y
- * est alors blanc.
+ * `scale` : points du PDF par point de l'image lue. `look` donne la couleur d'une zone en points et l'épaisseur de ses
+ * traits, en points aussi.
  */
 export function scanLayout(
   words: OcrWord[],
   scale: number,
-  dark: (b: { x0: number; y0: number; x1: number; y1: number }) => boolean,
+  look: (b: { x0: number; y0: number; x1: number; y1: number }) => { color: string; stem: number } | null,
 ): { blocks: PlacedWord[][][]; zones: StyledZone[] } {
   const lines = new Map<number, OcrWord[]>();
-  for (const w of words)
-    if (w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text)) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  for (const w of words) if (isWord(w)) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
   const read = [...lines.values()].map((line) => {
     const text = line.map((w) => w.text).join("");
     // Médianes : un trait de tableau pris dans un mot ne grossit pas toute la ligne.
@@ -54,9 +59,32 @@ export function scanLayout(
       if (next && /^\d{1,3}$/.test(w.text) && /^\d{3}(\D|$)/.test(next.text) && next.x0 - w.x1 < pt * 0.65)
         w.x1 = Math.max(w.x1, next.x0 - pt * 0.2);
     });
-    const zone = { x0: row[0]!.x0, x1: Math.max(...row.map((w) => w.x1)), y0: row[0]!.y0, y1: row[0]!.y1 };
-    const color = dark(zone) ? "ffffff" : "000000";
-    zones.push({ ...zone, style: { font: "Arial", bold: false, italic: false, size: pt, color } });
+    // Une ligne de facture peut mêler un titre en gras et un montant ordinaire : le style se juge morceau par morceau.
+    const looks = line.map((w, i) => {
+      const { x, y, w: wide, h } = w.box;
+      const seen = look({ x0: x * scale, y0: y * scale, x1: (x + wide) * scale, y1: (y + h) * scale });
+      return { word: row[i]!, seen, letters: w.text.length };
+    });
+    const parts: (typeof looks)[] = [];
+    for (const l of looks) {
+      const last = parts.at(-1)?.at(-1);
+      if (last && l.word.x0 - last.word.x1 < pt * 1.2) parts.at(-1)!.push(l);
+      else parts.push([l]);
+    }
+    for (const part of parts) {
+      const known = part.flatMap((l) => (l.seen ? Array<typeof l.seen>(l.letters).fill(l.seen) : []));
+      const colors = new Map<string, number>();
+      for (const k of known) colors.set(k.color, (colors.get(k.color) ?? 0) + 1);
+      const color = [...colors].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "000000";
+      const bold = median(known.map((k) => k.stem)) > pt * BOLD;
+      zones.push({
+        x0: part[0]!.word.x0,
+        x1: Math.max(...part.map((l) => l.word.x1)),
+        y0: part[0]!.word.y0,
+        y1: part[0]!.word.y1,
+        style: { font: "Arial", bold, italic: false, size: pt, color },
+      });
+    }
     return row;
   });
   // Un bloc par suite de lignes rapprochées qui se recouvrent en largeur.
