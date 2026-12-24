@@ -17,18 +17,13 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
       ].map((m) => ({ type: m[1]!, action: m[2]! })),
     );
 
-  it("couvre les dix-neuf fiches (deux façons de changer une fiche de poste)", () => expect(asked).toHaveLength(20));
+  it("couvre les quatorze fiches (deux façons de changer une fiche de poste)", () => expect(asked).toHaveLength(15));
   it.each(asked)("$action est écrit avec le type $type", ({ type, action }) => {
     // Forme courte du DUERP : `audit(tx, ctx, "action", "type", …)`, qui appelle `writeAudit` avec ces deux valeurs.
     const short = new RegExp(`\\baudit\\(\\s*tx,\\s*ctx,\\s*"${action.replace(".", "\\.")}",\\s*"${type}"`);
-    // Étapes de vente et QCM : `change(ctx, établissement, "action", …)`, qui appelle `writeAudit` avec le type du fichier.
-    const viaChange = new RegExp(
-      `\\bchange\\(\\s*ctx,\\s*establishmentId,\\s*(enable \\? )?"${action.replace(".", "\\.")}"`,
-    );
     const written = services.some(
       (s) =>
         short.test(s) ||
-        (viaChange.test(s) && s.includes(`entityType: "${type}"`)) ||
         [...s.matchAll(/writeAudit\([\s\S]*?\}\);/g)].some(
           ([call]) => call.includes(`"${action}"`) && call.includes(`entityType: "${type}"`),
         ),

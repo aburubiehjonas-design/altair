@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { AccountError, confirmOwnPassword } from "@/lib/services/account/account";
 import { DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ArchiveRequiredError } from "@/lib/services/account/export-archive-gate";
@@ -14,12 +15,14 @@ export async function deleteEstablishmentAction(_p: DeleteState, f: FormData): P
   f = asForm(f);
   const s = await requirePage(); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
   try {
+    await confirmOwnPassword(s.user.id, String(f.get("password") ?? "").slice(0, 256));
     await deleteEstablishment(s.ctx, {
       establishmentId: String(f.get("establishmentId") ?? ""),
       confirmName: String(f.get("confirmName") ?? ""),
     });
   } catch (e) {
     if (e instanceof EstablishmentDeletionError) return { status: "error", message: e.message };
+    if (e instanceof AccountError) return { status: "error", message: e.message };
     if (e instanceof ArchiveRequiredError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError) return { status: "error", message: DELETE_RIGHT_MESSAGE };
     console.error("[établissement] suppression", e);

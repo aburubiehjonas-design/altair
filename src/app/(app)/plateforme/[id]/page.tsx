@@ -148,7 +148,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
             {c.eraseOn && (
-              <Badge tone="danger" className="whitespace-normal!">
+              <Badge tone="danger" className="whitespace-normal">
                 {c.closureByClient ? "Fermeture demandée par le client, effacé le" : "Effacé le"} {dateFr(c.eraseOn)}
               </Badge>
             )}
@@ -161,7 +161,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             <span className="ml-1">Créé le {dateFr(c.createdAt)}</span>
           </p>
         </div>
-        {!c.suspendedAt && !protectedOrg && owner && !owner.disabled && (
+        {!c.suspendedAt && !protectedOrg && (
           <AssistButton
             organizationId={c.id}
             clientName={c.name}
@@ -465,19 +465,13 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               Gestes sensibles
             </CardTitle>
             <div className="grid gap-2">
-              {c.suspendedAt && c.eraseOn && !c.closureByClient ? (
-                <p className="text-sm text-muted">Pour le réactiver, annulez d&apos;abord la suppression.</p>
-              ) : c.suspendedAt ? (
+              {c.suspendedAt ? (
                 <ActionForm
                   action={reactivateOrganizationAction}
                   hidden={{ organizationId: c.id }}
                   submit="Réactiver"
                   pending="…"
-                  confirm={
-                    c.eraseOn
-                      ? `Réactiver « ${c.name} » ? Il a demandé la fermeture de son compte : il sera quand même effacé le ${dateFr(c.eraseOn)}, sauf si vous annulez aussi cette fermeture.`
-                      : `Réactiver « ${c.name} » ?`
-                  }
+                  confirm={`Réactiver « ${c.name} » ?`}
                   buttonClass={sideButton}
                 />
               ) : (

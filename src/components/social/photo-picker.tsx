@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Img } from "@/components/ui/img";
-import { saisieEnAttente } from "@/lib/web/saisie-gardee";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 
 type Photo = { id: string; title: string; url: string; used: boolean };
@@ -17,14 +16,11 @@ export function PhotoPicker({
   photos,
   multiple,
   establishmentId,
-  total,
   initial = [],
 }: {
   photos: Photo[];
   multiple: boolean;
   establishmentId: string;
-  /** Photos de la photothèque, dont une partie seulement est proposée ici. */
-  total: number;
   /** Photos déjà choisies à l'ouverture (publication partie d'une idée). */
   initial?: string[];
 }) {
@@ -34,15 +30,6 @@ export function PhotoPicker({
   const max = multiple ? CAROUSEL_MAX : 1;
   const known = new Set(photos.map((p) => p.id));
   const list = [...photos.filter((p) => added.includes(p.id)), ...photos.filter((p) => !added.includes(p.id))];
-
-  // Texte et photos retrouvés (KeepInput) : une photo choisie après « Voir plus » doit être à l'écran pour être recochée.
-  useEffect(() => {
-    const rangs = (saisieEnAttente()?.appuis ?? []).map((id) => photos.findIndex((p) => p.id === id));
-    const loin = Math.max(-1, ...rangs) + 1;
-    if (loin <= PAGE) return;
-    const t = setTimeout(() => setShown((n) => Math.max(n, loin)), 0);
-    return () => clearTimeout(t);
-  }, [photos]);
 
   const toggle = (id: string) =>
     setPicked((cur) =>
@@ -102,16 +89,11 @@ export function PhotoPicker({
       {list.length > shown && (
         <button
           type="button"
-          onClick={() => setShown((n) => n * 2)}
+          onClick={() => setShown((n) => n + PAGE)}
           className="inline-flex h-11 w-full items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2 lg:h-9 lg:w-auto"
         >
           Voir plus de photos ({list.length - shown})
         </button>
-      )}
-      {list.length <= shown && total > list.length && (
-        <p className="text-xs text-muted" data-pick-limit>
-          {list.length} photos proposées sur {total} : les plus récentes jamais publiées, puis celles à reprendre.
-        </p>
       )}
     </div>
   );

@@ -65,8 +65,6 @@ export interface Contexte {
   precision?: string | null;
   /** Question d'avant, en mots simplifiés : « pourquoi ? » ou « qui ? » la reposent telle quelle. */
   question?: string | null;
-  /** La réponse d'avant était un refus : « pourquoi ? » le répète au lieu de parler du sujet encore d'avant. */
-  refus?: { titre: string; texte: string } | null;
   /** Établissements choisis (identifiants) ; null = tous. */
   etablissement: string | null;
 }

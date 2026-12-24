@@ -205,15 +205,8 @@ export const ca: Reponseur = async (d) => {
     .filter((x) => x !== null)
     .map((t) => `CA HT ${t}.`);
   // Comparaison demandée (« on fait plus que l'an dernier ? ») : elle est la réponse, donc dans la phrase principale.
-  // « Meilleur que celui d'avant » : la période d'avant est déjà celle de la comparaison.
-  const avantDemande =
-    /(?<= |^)(?:que|qu) (?:celui|celle|le|la|ceux|l)? ?(?:mois |semaine |jour |annee )?(?:d avant|precedente?)(?= |$)/.test(
-      d.texte,
-    );
   const verdict =
-    (d.contre || avantDemande) && !absent(v.ca)
-      ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant))
-      : null;
+    d.contre && !absent(v.ca) ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)) : null;
   if (verdict) points.shift();
   // Comparaison à l'an dernier : déjà calculée, elle passe devant.
   else if (
@@ -304,13 +297,9 @@ async function ticketHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: 
   const n = v.parJour.size;
   return blocChiffres("couverts", d, p, {
     titre: `Couverts et ticket moyen ${dit}`,
-    texte: absent(v.couverts)
-      ? "Je ne peux pas compter les couverts : des ventes ou des couverts manquent sur ces jours."
-      : n && /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte) && !/ticket|panier|depens/.test(d.texte)
-        ? `${Math.round(Number(v.couverts.value) / n)} couverts en moyenne ${dit}.`
-        : absent(v.ticket)
-          ? "Je ne peux pas calculer ce ticket moyen : des ventes ou des couverts manquent sur ces jours."
-          : `${valeur(v.ticket)} TTC par couvert en moyenne ${dit}, contre ${valeur(tout.ticket)} tous jours confondus.`,
+    texte: absent(v.ticket)
+      ? "Je ne peux pas calculer ce ticket moyen : des ventes ou des couverts manquent sur ces jours."
+      : `${valeur(v.ticket)} TTC par couvert en moyenne ${dit}, contre ${valeur(tout.ticket)} tous jours confondus.`,
     points: n && !absent(v.couverts) ? [`${valeur(v.couverts)} couverts servis en ${pluriel(n, "jour")}.`] : [],
     chiffres: absent(v.ticket) ? [] : [{ figure: v.ticket, avant: tout.ticket, avantDit: "Tous les jours" }],
     certitude: absent(v.ticket) ? "absente" : "sure",
@@ -679,18 +668,12 @@ export const meilleuresVentes: Reponseur = async (d) => {
 };
 
 export const tva: Reponseur = async (d) => {
-  const voulue = periodeDe(d, "tva");
-  // « La TVA que je vais payer en janvier » : celle des ventes du mois d'avant, quand la déclaration est mensuelle.
-  const deja =
-    aVenir(d, voulue) && voulue.nature === "mois"
-      ? lirePeriode(normaliser(nomMois(addDaysIso(voulue.entiere.from, -1))), d.today)
-      : null;
-  const p = deja && !aVenir(d, deja) ? deja : voulue;
+  const p = periodeDe(d, "tva");
   const m = await metriques(d, p.period);
   return blocChiffres("tva", d, p, {
     texte: absent(m.vatCollected)
       ? "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+      : `${valeur(m.vatCollected)} de TVA encaissée sur vos ventes.`,
     chiffres: absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }],
     certitude: absent(m.vatCollected) ? "absente" : "sure",
     ...(m.vatByRate.length
@@ -917,73 +900,18 @@ async function impot(d: Demande, p: PeriodeLue) {
   });
 }
 
-/** « Quel mois j'ai perdu de l'argent ? » : le résultat estimé de chaque mois, du premier au dernier avec des ventes. */
-async function resultatParMois(d: Demande): Promise<Bloc> {
-  const p = d.periode && moisDe(d.periode).length > 1 ? d.periode : lirePeriode("12 derniers mois", d.today)!;
-  const lus = await Promise.all(
-    moisDe(p)
-      .slice(-12)
-      .map(async (m) => ({ m, r: await getOperatingResult(d.ctx, d.ids, m) })),
-  );
-  const connus = lus.filter(({ r }) => !absent(r.operatingResult) && !absent(r.revenueHt));
-  const pertes = connus.filter(({ r }) => r.operatingResult.value!.startsWith("-"));
-  const rang = [...connus].sort((a, b) =>
-    Money.of(b.r.operatingResult.value!).compare(Money.of(a.r.operatingResult.value!)),
-  );
-  const dit = (x: (typeof connus)[number]) => `${nomMois(x.m.from)} (${valeur(x.r.operatingResult)})`;
-  const flous = connus.filter(({ r }) => douteux(r)).length;
-  return blocChiffres("resultat", d, p, {
-    titre: "Résultat estimé, mois par mois",
-    texte: !connus.length
-      ? "Je ne peux pas estimer le résultat : aucune vente sur cette période."
-      : pertes.length
-        ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
-        : `Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`,
-    points: connus.length > 1 ? [`Meilleur mois : ${dit(rang[0]!)}.`] : [],
-    chiffres: [],
-    certitude: !connus.length ? "absente" : flous || connus.length < lus.length ? "partielle" : "sure",
-    sources: connus[0]?.r.operatingResult.sources,
-    ...(connus.length
-      ? {
-          tableau: {
-            colonnes: ["Mois", "CA HT", "Résultat estimé"],
-            nombres: [1, 2],
-            lignes: connus.map((x) => [nomMois(x.m.from), valeur(x.r.revenueHt), valeur(x.r.operatingResult)]),
-          },
-        }
-      : {}),
-    aSavoir: [
-      ...(flous
-        ? [
-            `${flous > 1 ? `${flous} mois ont` : "Un mois a"} des charges incomplètes : leur résultat peut être trop beau.`,
-          ]
-        : []),
-      "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
-    ],
-    liens: [{ href: "/finance/resultat", label: "Voir le résultat" }],
-  });
-}
-
 export const resultat: Reponseur = async (d) => {
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
-  if (/(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte))
-    return resultatParMois(d);
   const p = periodeDe(d, "resultat");
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
   const perte = connu && r.operatingResult.value!.startsWith("-");
   const e = comparable(r, avant) ? evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit)) : null;
-  // « Combien je gagne par client ? » : le même résultat, réparti sur les couverts servis.
-  const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
-  const parCouvert =
-    connu && servis?.gt(0) && /(?<= |^)par (?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
-      ? `${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(Money.of(r.operatingResult.value!.replace("-", "")).div(servis).round())} HT par couvert, pour ${valeur(r.covers)} couverts. `
-      : "";
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte
-        ? `${parCouvert}Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
+        ? `Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [

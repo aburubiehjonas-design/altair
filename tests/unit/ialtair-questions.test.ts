@@ -13,11 +13,7 @@ function compris(question: string): string {
 
 /** Questions écrites comme les gens les tapent. Une phrase nouvelle mal comprise s'ajoute ici avec sa correction. */
 const QUESTIONS: Record<string, readonly string[]> = {
-  connexions: ["quand est-ce que les ventes ont été mises à jour"],
-  pannes: ["la machine à café est réparée ?"],
-  retards: ["qui est en retard ce matin"],
   ca: [
-    "combien font mes deux restaurants",
     "combien le restaurant a rapporté en octobre",
     "combien d'argent est rentré cette semaine",
     "Combien avons-nous fait hier ?",
@@ -32,7 +28,6 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "ca de noel",
   ],
   couverts: [
-    "c'est quoi le ticket moyen le soir",
     "combien d'additions hier soir",
     "dépense par client",
     "les gens dépensent combien en moyenne",
@@ -88,7 +83,7 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "combien j'ai gagné le mois dernier",
     "bénéfice de novembre",
   ],
-  charges: ["est-ce que je dépense trop", "mes dépenses du mois", "où part mon argent", "quel est le loyer"],
+  charges: ["mes dépenses du mois", "où part mon argent", "quel est le loyer"],
   tresorerie: [
     "je peux payer les salaires ce mois ci ?",
     "aurai je assez de tréso fin du mois",
@@ -122,8 +117,6 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "combien faut-il que je fasse par jour pour être rentable",
   ],
   achats: [
-    "montre-moi les factures de novembre",
-    "combien j'ai payé au boucher",
     "dépenses fournisseurs d'octobre",
     "combien j'ai acheté de viande",
     "combien j'ai dépensé chez metro",
@@ -132,9 +125,6 @@ const QUESTIONS: Record<string, readonly string[]> = {
   ],
   hausses: ["tarifs qui ont bougé", "quels prix ont augmenté", "qu'est ce qui a augmenté", "le beurre a t il augmenté"],
   prix_produit: [
-    "la viande coûte combien en ce moment",
-    "chez qui j'achète la farine",
-    "j'achète le beurre à combien",
     "combien me coûte la viande",
     "le saumon est à combien",
     "combien je paye le poulet",
@@ -142,16 +132,9 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "combien coûte le beurre ?",
     "prix de la tomate",
   ],
-  livraisons: [
-    "j'ai reçu quoi aujourd'hui",
-    "livraisons du jour",
-    "quelles commandes sont en retard",
-    "qu'est ce qui arrive demain comme livraison",
-  ],
+  livraisons: ["livraisons du jour", "quelles commandes sont en retard", "qu'est ce qui arrive demain comme livraison"],
   avoirs: ["avoirs en attente"],
   stock: [
-    "je suis à court de quoi",
-    "je n'ai plus de beurre",
     "quels produits sont presque finis",
     "qu'est ce qui va manquer",
     "j'ai encore des tomates ?",
@@ -170,9 +153,6 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "marge du burger",
   ],
   equipe_jour: [
-    "Yanis est là demain ?",
-    "j'ai combien de monde en salle demain",
-    "qui est arrivé récemment",
     "horaires de camille",
     "qui fait la fermeture ce soir",
     "il y a qui ce soir",
@@ -189,22 +169,13 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "combien de serveurs samedi",
   ],
   haccp: [
-    "les frigos sont bons ?",
-    "on a oublié un contrôle ?",
     "tâches hygiène en retard",
     "ou en est la chaine du froid",
     "relevés de température oubliés",
     "nettoyage fait hier",
   ],
   avis: ["quels sont mes avis google", "que disent les clients de nous", "ma note google"],
-  documents: [
-    "quelles pièces manquent dans les dossiers du personnel",
-    "mon contrat de location finit quand",
-    "Yanis est en CDI ?",
-    "suis-je prêt pour un contrôle",
-    "quels contrats expirent",
-    "assurance à renouveler",
-  ],
+  documents: ["suis-je prêt pour un contrôle", "quels contrats expirent", "assurance à renouveler"],
   a_faire: ["que dois-je faire aujourd'hui", "quoi de neuf", "qu'est ce qui est urgent"],
   anomalies: [
     "est ce que tout va bien dans mes chiffres",

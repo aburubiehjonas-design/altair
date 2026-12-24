@@ -66,13 +66,7 @@ export default async function QcmPage({
                 ? `Pour le ${quizDayLabel(b.day)}`
                 : "Aperçu, rien n'est envoyé tant que le QCM n'est pas activé"
             }
-            action={
-              g.enabled && !b.questions.length ? (
-                <Badge tone="warning">En pause</Badge>
-              ) : (
-                <Badge tone={g.enabled ? "success" : "neutral"}>{g.enabled ? "Activé" : "Pas activé"}</Badge>
-              )
-            }
+            action={<Badge tone={g.enabled ? "success" : "neutral"}>{g.enabled ? "Activé" : "Pas activé"}</Badge>}
           >
             {b.questions.length ? `${b.questions.length} questions, 4 réponses chacune` : "Pas assez de questions"}
           </CardTitle>
@@ -96,7 +90,7 @@ export default async function QcmPage({
               key={`${g.enabled}-${g.updatedAt?.getTime() ?? 0}`}
               establishmentId={est.id}
               enabled={g.enabled}
-              initial={{ size: g.size, days: g.days, positions: b.chosen }}
+              initial={{ size: g.size, days: g.days, positions: g.positions }}
               positions={b.positions}
               manage={manage}
             />

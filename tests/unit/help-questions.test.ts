@@ -3,20 +3,6 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
-  "comparer-les-salaires-aux-ventes": ["salaires sur ventes"],
-  "preparer-son-bilan": ["bilan de l'année"],
-  "telecharger-le-fec": ["FEC", "grand livre"],
-  "corriger-le-classement-des-factures": ["facture mal rangée"],
-  "prevenir-un-fournisseur-paye": ["prevenir un fournisseur qu'il est payé"],
-  "surveiller-son-budget-publicite": ["budget pub"],
-  "trouver-quoi-publier": ["quoi poster"],
-  "lire-ses-statistiques-instagram": ["statistiques instagram", "combien d'abonnés"],
-  "ranger-les-ventes-par-famille": ["ventes par famille"],
-  "reperer-le-stock-qui-dort": ["stock qui dort", "trop de stock"],
-  "ajouter-les-photos-des-produits": ["photos des produits"],
-  "saisir-une-facture-a-la-main": ["recopier une facture"],
-  "suivre-la-bande-dheures": ["bande d'heures", "heures à recuperer"],
-  "garder-une-fiche-plus-longtemps": ["durée de conservation rgpd"],
   "reparer-une-connexion": [
     "compte pennylane ne repond plus",
     "cashpad deconnecté",

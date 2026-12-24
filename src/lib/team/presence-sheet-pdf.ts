@@ -11,7 +11,7 @@ import { cleaner, fit } from "./planning-month-pdf";
 import { absenceLabel, fmtHours } from "./planning";
 import { embedPngSafe } from "@/lib/images/safe-image";
 
-type Proof = "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "aucun";
+type Proof = "emarge" | "pointe" | "valide" | "absent" | "manquant" | "a_venir" | "absence" | "aucun";
 export interface PresencePdfDay {
   date: string;
   planned: { start: string; end: string; breakMinutes: number }[];
@@ -56,7 +56,6 @@ const TONE: Record<Proof, string> = {
   pointe: "#0C3974",
   valide: "#0C3974",
   absent: "#A3242A",
-  a_valider: "#8A5A12",
   manquant: "#A3242A",
   a_venir: "#73737A",
   absence: "#7A2E6E",
@@ -67,7 +66,6 @@ const PROOF_TEXT: Record<Proof, string> = {
   pointe: "Pointé",
   valide: "Validé par le responsable",
   absent: "Pas venu",
-  a_valider: "Pointage à valider",
   manquant: "Aucun pointage",
   a_venir: "À venir",
   absence: "Absence",

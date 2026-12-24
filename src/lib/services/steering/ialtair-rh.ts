@@ -5,7 +5,7 @@ import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { demandeNouveaux } from "@/lib/ialtair/precision";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Bloc } from "@/lib/ialtair/reponse";
-import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
+import { CONTRACT_KINDS } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -155,51 +155,6 @@ export const finsDeContrat: Reponseur = async (d) => {
     ],
   });
 };
-
-/** « Quel est le contrat de Yanis ? » : type, durée et dates, jamais le salaire ; `null` si personne n'est nommé. */
-export async function contratDe(d: Demande): Promise<Bloc | null> {
-  const tous = await fiches(d);
-  const cites = nommees(
-    tous.map((x) => x.employee),
-    d.ecrit,
-  );
-  const xs = tous.filter((x) => cites.includes(x.employee));
-  if (!xs.length) return null;
-  const un = xs.length === 1 ? xs[0]! : null;
-  const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) =>
-    c.weeklyHours ? `${nombreFr(c.weeklyHours)} h par semaine` : "—";
-  const c = un?.contract;
-  return blocChiffres("documents", d, null, {
-    titre: un ? `Contrat : ${nomDe(un.employee)}` : "Contrats",
-    texte: !un
-      ? "Voici les contrats de ces personnes."
-      : c
-        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${c.weeklyHours ? `, ${duree(c)}` : ""}. ${c.endDate ? `Du ${frDate(c.startDate)} au ${frDate(c.endDate)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}`
-        : `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`,
-    chiffres: [],
-    certitude: un && !c ? "absente" : "sure",
-    sources: ["Équipe › contrats"],
-    ...(un
-      ? {}
-      : {
-          tableau: {
-            colonnes: ["Personne", "Contrat", "Durée", "Depuis le"],
-            lignes: xs
-              .slice(0, LIGNES)
-              .map((x) => [
-                nomDe(x.employee),
-                x.contract ? contractKindLabel(x.contract.kind) : "Aucun contrat",
-                x.contract ? duree(x.contract) : "—",
-                x.contract ? frDate(x.contract.startDate) : "—",
-              ]),
-          },
-        }),
-    aSavoir: ["Le salaire ne s'affiche pas ici."],
-    liens: [
-      un ? { href: `/equipe/${un.employee.id}`, label: "Ouvrir sa fiche" } : lienSite(d, "/equipe", "Voir l'équipe"),
-    ],
-  });
-}
 
 /** « Combien de personnes ont démissionné ? » : les contrats terminés sur la période, par motif et sans nom. */
 export const departs: Reponseur = async (d) => {

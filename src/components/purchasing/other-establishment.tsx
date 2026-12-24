@@ -12,7 +12,7 @@ export function OtherEstablishment({ what, back, backLabel }: { what: string; ba
     <div data-other-establishment>
       <PageHeader title="Accès réservé" />
       <EmptyState
-        title={`${/^(commande|demande)/.test(what) ? "Cette" : /^[aeiouh]/.test(what) ? "Cet" : "Ce"} ${what} appartient à un autre établissement.`}
+        title={`Ce ${what} appartient à un autre établissement.`}
         action={
           <Link href={back} className={buttonClass("secondary")}>
             {backLabel}

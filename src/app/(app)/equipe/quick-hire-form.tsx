@@ -226,7 +226,6 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
           <span className="block text-xs text-muted">
             Il y voit son planning et complète lui-même sa date de naissance, son adresse, sa sécurité sociale et son
             IBAN. Vous êtes prévenu pour vérifier.
-            {!email.trim() && " Notez d'abord son e-mail."}
           </span>
         </span>
       </label>

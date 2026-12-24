@@ -25,12 +25,7 @@ const F = schema.feedbackItems,
 const notFoundError = () => new PlatformActionError("Demande introuvable.", { code: "introuvable" });
 
 /** À traiter : aucun échange, ou dernier message écrit par le restaurant. */
-const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id desc limit 1), 'commentaire') = 'commentaire'`;
-/**
- * Depuis quand le restaurant attend : son premier message resté sans suite, sinon l'envoi de la demande. Trier sur la date de
- * la demande faisait passer un « merci » d'hier sur une vieille demande avant un restaurant qui attend depuis dix jours (C14-067).
- */
-const waitingSince = sql<string>`coalesce((select min(c.created_at) from ${C} c where c.feedback_id = ${F.id} and c.kind = 'commentaire' and c.created_at > (select max(a.created_at) from ${C} a where a.feedback_id = ${F.id} and a.kind <> 'commentaire')), ${F.createdAt})`;
+const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id limit 1), 'commentaire') = 'commentaire'`;
 const FILTER: Record<AdminFilter, SQL> = {
   "a-traiter": toHandle,
   "en-cours": sql`${F.status} in ('etude', 'prevue', 'en_cours')`,
@@ -100,7 +95,6 @@ async function listRequestsUnscoped(
       establishment: E.name,
       author: U.displayName,
       toHandle: sql<boolean>`${toHandle}`,
-      waitingSince,
       replied: sql<boolean>`${F.firstResponseAt} is not null`,
       hasScreenshot: sql<boolean>`${F.screenshot} is not null`,
     })
@@ -109,11 +103,11 @@ async function listRequestsUnscoped(
     .leftJoin(E, eq(E.id, F.establishmentId))
     .leftJoin(U, eq(U.id, F.authorId))
     .where(and(base, FILTER[input.filter]))
-    // À traiter : celui qui attend depuis le plus longtemps d'abord, personne n'est oublié. Sinon la plus récente.
-    .orderBy(input.filter === "a-traiter" ? asc(waitingSince) : desc(F.createdAt), F.id)
+    // À traiter : la plus ancienne d'abord, personne n'est oublié. Sinon la plus récente.
+    .orderBy(input.filter === "a-traiter" ? asc(F.createdAt) : desc(F.createdAt), F.id)
     .limit(REQUESTS_PER_PAGE)
     .offset((page - 1) * REQUESTS_PER_PAGE);
-  return { items: items.map((i) => ({ ...i, waitingSince: new Date(i.waitingSince) })), counts, page, pages };
+  return { items, counts, page, pages };
 }
 
 async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = defaultDb) {

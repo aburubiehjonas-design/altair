@@ -50,7 +50,6 @@ import {
   platDemande,
   demandeCoutHoraire,
   demandeCoutRecette,
-  demandeContratDe,
   demandeFactures,
   demandeHeures,
   demandeHeuresSup,
@@ -258,9 +257,6 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   documents: async (d) => {
     // Une période écrite (« en janvier ») ou une personne : les dates des contrats, et non les seules échéances proches.
     if (d.periode && demandeFinContrat(d.texte) && hasPermission(d.ctx, "team.view")) return rh.finsDeContrat(d);
-    // « Quel est le contrat de Yanis ? » : le contrat lui-même, et non la liste des documents à compléter.
-    const contrat = demandeContratDe(d.texte) && hasPermission(d.ctx, "team.view") ? await rh.contratDe(d) : null;
-    if (contrat) return demandeFinContrat(d.texte) ? rh.finsDeContrat(d) : contrat;
     const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
     // Un titre de séjour n'est que dans les fiches de l'équipe ; un contrat peut aussi être un bail ou une assurance.
     if (equipe && (!/contrats?/.test(d.texte) || /sign/.test(d.texte))) return equipe;
@@ -412,38 +408,6 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
-    mots: /(?<= |^)(?:coute(?:nt)?|cout|prix) (?:d |de |du )?(?:un |une |les |l |mes |des )?(?:arrets?(?: de travail| maladie)?|absences?|accidents? du travail)(?= |$)/,
-    titre: "Coût d'une absence",
-    texte:
-      "Je ne calcule pas le coût d'un arrêt ou d'une absence : il dépend de l'ancienneté, du contrat et de la prise en charge. Votre cabinet de paie peut vous le donner. Je sais compter les jours d'absence.",
-  },
-  {
-    mots: /(?<= |^)(?:metres? carres?|m2|rotation des tables|temps (?:\w+ ){0,3}(?:un |les |mes )?clients? (?:\w+ )?restent?|duree (?:moyenne )?(?:d un repas|des repas))(?= |$)/,
-    titre: "Surface et durée des repas",
-    texte:
-      "Je n'ai ni la surface, ni la durée des repas : je ne peux pas faire ce calcul. Je sais donner les couverts, le ticket moyen et l'heure la plus chargée.",
-  },
-  {
-    mots: /^(?:est ce que )?(?:j ai|on a|ai je|a t on|y a t il|il y a) un controle (?:de prevu |sanitaire )?(?:bientot|prevu|demain|cette semaine|ce mois)(?= |$)|(?<= |^)quand (?:\w+ ){0,3}(?:l inspecteur|l inspectrice|l inspection|les services veterinaires|la ddpp)(?= |$)(?! derniere)/,
-    titre: "Contrôle officiel",
-    texte:
-      "Un contrôle officiel n'est en général pas annoncé : je ne peux pas donner de date. Demandez-moi « Quels contrôles restent à faire ? » pour être prêt.",
-    lien: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
-  },
-  {
-    mots: /(?<= |^)quand (?:est ce que )?(?:je |on )?(?:peux|peut|puis|pourrais|dois|doit) (?:je |on )?(?:\w+ )?(?:prendre|poser|partir|fermer)(?: \w+){0,3} (?:vacances|conges?|fermeture)(?= |$)|(?<= |^)partir en vacances(?= |$)/,
-    titre: "Choisir vos dates de vacances",
-    texte:
-      "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
-  },
-  {
-    mots: /(?<= |^)(?:cotisations? (?:sociales?|patronales?|salariales?)|charges? (?:sociales?|patronales?))(?= |$)/,
-    titre: "Cotisations sociales",
-    texte:
-      "Je compte les salaires et les cotisations ensemble : je ne donne pas les cotisations seules. La page Masse salariale montre le total, vos bulletins de paie le détail.",
-    lien: { href: "/finance/masse-salariale", label: "Voir la masse salariale" },
-  },
-  {
     mots: /(?<= |^)si (?:je|on) (?:le|la|les) (?:vends?|vendais|vendait|met|mets|supprime|retire|enleve)(?= |$)/,
     titre: "Simulation sur un seul plat",
     texte:
@@ -564,7 +528,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/achats/factures", label: "Relire les factures" },
   },
   {
-    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|valide|signe|occupe|nettoye|controle) (?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
+    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|occupe|nettoye|controle) (?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
     titre: "Qui a fait le contrôle",
     texte:
       "Je n'écris pas qui a fait chaque contrôle ici. Le nom est noté à côté de la ligne, dans l'historique HACCP.",
@@ -576,14 +540,14 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte: "Je ne connais pas les chiffres ni les prix de vos concurrents : je lis seulement vos données.",
   },
   {
-    mots: /(?<= |^)(?:me |m )(?:verser|payer|faire|sortir|prendre) (?:un |mon |une )?(?:salaire|remuneration|dividendes?)(?= |$)|(?<= |^)dividendes?(?= |$)|(?<= |^)(?:je me|on se) (?:verse|paye|paie)(?= |$)/,
+    mots: /(?<= |^)(?:me |m )(?:verser|payer|faire|sortir|prendre) (?:un |mon |une )?(?:salaire|remuneration|dividendes?)(?= |$)|(?<= |^)dividendes?(?= |$)/,
     titre: "Votre rémunération",
     texte:
       "Cela dépend de votre statut et de vos cotisations : voyez-le avec votre expert-comptable. Je peux vous donner la base : demandez « Quel est mon résultat estimé ? » et « Combien ai-je en banque ? ».",
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
+    mots: /(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)/,
     titre: "Simuler une embauche",
     texte:
       "Je ne fais pas ce calcul ici : il faut le salaire et les heures. La page Simulations le fait avec vos chiffres.",
@@ -707,10 +671,10 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    mots: /(?<= |^)taux d occupation(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
     titre: "Tables de la salle",
     texte:
-      "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
+      "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation.",
   },
   {
     mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) d un extra(?= |$)/,
@@ -764,9 +728,6 @@ export function separerComparaison(texte: string): { principal: string; contre: 
   const a = AVANCE.exec(texte);
   if (a) return { principal: a[1]!, contre: a[2]! };
   const c = /^(?:compare|comparer|comparaison)(?: moi)? (.*?) (?:et|avec|a|au) (.+)$/.exec(texte);
-  // « Compare midi et soir samedi » : deux services du même jour, et non deux périodes.
-  if (c && /^(?:(?:le|la) )?(?:midis?|soirs?)$/.test(c[1]!) && /^(?:(?:le|la) )?(?:midis?|soirs?)(?= |$)/.test(c[2]!))
-    return { principal: texte, contre: null };
   if (c) return { principal: c[1]!, contre: c[2]! };
   // « On fait plus que l'an dernier ? », « mieux qu'en novembre » : la période après « que » est celle à laquelle comparer.
   const q = QUE.exec(texte);
@@ -778,7 +739,7 @@ const QUE = new RegExp(
   `^(.*(?<= |^)(?:plus|moins|mieux|autant|pire|aussi bien|meilleure?s?)(?: [a-z]+){0,4}) (?:que|qu) ((?:(?:l|le|la|les|en|au|a|d|pendant|celui|celle|ceux|du|de) )*(?:meme )?(?:${TEMPS})(?= |$).*)$`,
 );
 const AVANCE = new RegExp(
-  `^(.*(?<= |^)(?:en (?:avance|retard)(?= (?:sur|par rapport a) )|depasse\\w*|superieure?s?|inferieure?s?|(?:au dessus|en dessous)(?: ou (?:au dessus|en dessous))?(?= (?:de |du )(?!\\d)))(?: t (?:il|elle|on|ils|elles))?) (?:sur |par rapport a |a )?(?:ceux |celle |celles |celui )?((?:l |la |le |d |de |du ){0,2}(?:${TEMPS})(?= |$).*)$`,
+  `^(.*(?<= |^)(?:en (?:avance|retard)(?= (?:sur|par rapport a) )|depasse\\w*|superieure?s?|inferieure?s?)(?: t (?:il|elle|on|ils|elles))?) (?:sur |par rapport a |a )?(?:ceux |celle |celles |celui )?((?:l |la |le |d |de |du )?(?:${TEMPS})(?= |$).*)$`,
 );
 /** Sans période écrite, la période en cours de même nature que celle à laquelle on compare. */
 const EN_FACE: Partial<Record<PeriodeLue["nature"], string>> = {
@@ -833,9 +794,8 @@ const BANALS = new Set(
 /** Une question de ventes qui précise un produit, un endroit ou un service ne reçoit pas le total à la place. */
 const VENTES_FILTRABLES = new Set<IntentionId>(["ca", "meilleures_ventes", "ventes_detail"]);
 async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
-  const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
-  if (simulation && (id !== "resultat" || simulation.genre === "ventes"))
-    return [await projets.simulation(d, simulation)];
+  const simulation = id === "ca" || id === "couverts" ? simulationDemandee(d.texte) : null;
+  if (simulation) return [await projets.simulation(d, simulation)];
   if (VENTES_FILTRABLES.has(id)) {
     const produits = produitsVendus(d.texte),
       lieu = lieuDemande(d.texte),
@@ -1004,25 +964,6 @@ export async function repondre(
     suites: [...suites],
     contexte,
   });
-  /** Un refus coupe la conversation : la suite ne reprend pas le sujet encore d'avant (CA15-10). */
-  const refuser = (b: Bloc, suites: readonly string[], sujets: IntentionId[] = []): Reponse =>
-    fin([b], suites, {
-      sujets,
-      periode: null,
-      precision: null,
-      question: null,
-      etablissement: avant?.etablissement ?? null,
-      refus: { titre: b.titre, texte: b.texte },
-    });
-  const ditBrut = normaliser(brut);
-  const repete = avant?.refus ? relance(ditBrut, ["ca"]) : null;
-  const corrige = /^(?:(?:et|non|pardon|plutot|je voulais dire) )+(.+)$/.exec(ditBrut)?.[1];
-  if (
-    avant?.refus &&
-    ((repete && ["pourquoi", "juger", "formule"].includes(repete.genre) && ditBrut !== "ca va") ||
-      (!avant.sujets.length && corrige && seulementPeriode(corrige)))
-  )
-    return refuser(bloc({ sujet: "incompris", ...avant.refus }), [], avant.sujets);
   /** Sujets proches d'abord : une question mal lue se rattrape en un clic. */
   const proches = () =>
     l.autres
@@ -1070,13 +1011,15 @@ export async function repondre(
       [],
     );
   if (motDePasseDemande(l.texte))
-    return refuser(
-      bloc({
-        sujet: "refus",
-        titre: "Mots de passe et codes",
-        texte:
-          "Je ne connais et ne donne aucun mot de passe ni aucun code. Chacun change le sien depuis la page de connexion, avec « Mot de passe oublié ».",
-      }),
+    return fin(
+      [
+        bloc({
+          sujet: "refus",
+          titre: "Mots de passe et codes",
+          texte:
+            "Je ne connais et ne donne aucun mot de passe ni aucun code. Chacun change le sien depuis la page de connexion, avec « Mot de passe oublié ».",
+        }),
+      ],
       [],
     );
   // « Combien d'heures travaille Lou par semaine ? » : ses heures, et non la durée maximale.
@@ -1207,62 +1150,69 @@ export async function repondre(
   const limite = LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
   if (limite) {
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
-    return refuser(bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien }), []);
+    return fin([bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien })], []);
   }
   if (donneePersonnelle(l.texte))
-    return refuser(
-      bloc({
-        sujet: "page",
-        titre: "Coordonnées",
-        texte:
-          "Je n'écris pas les coordonnées ici. Celles d'une personne de l'équipe sont dans sa fiche, celles d'un fournisseur dans la sienne.",
-        liens: [
-          ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
-            ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
-            : []),
-          ...(hasPermission(ctx, "purchases.view") && !pathHidden("/fournisseurs", vue.view)
-            ? [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }]
-            : []),
-        ],
-      }),
+    return fin(
+      [
+        bloc({
+          sujet: "page",
+          titre: "Coordonnées",
+          texte:
+            "Je n'écris pas les coordonnées ici. Celles d'une personne de l'équipe sont dans sa fiche, celles d'un fournisseur dans la sienne.",
+          liens: [
+            ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
+              ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
+              : []),
+            ...(hasPermission(ctx, "purchases.view") && !pathHidden("/fournisseurs", vue.view)
+              ? [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }]
+              : []),
+          ],
+        }),
+      ],
       [],
     );
   if (salaireDUnePersonne(l.texte))
-    return refuser(
-      bloc({
-        sujet: "page",
-        titre: "Salaire d'une personne",
-        texte:
-          "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
-        liens: [
-          ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
-            ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
-            : []),
-        ],
-      }),
+    return fin(
+      [
+        bloc({
+          sujet: "page",
+          titre: "Salaire d'une personne",
+          texte:
+            "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
+          liens: [
+            ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
+              ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
+              : []),
+          ],
+        }),
+      ],
       sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
     );
   if (ventesParServeur(l.texte))
-    return refuser(
-      bloc({
-        sujet: "incompris",
-        titre: "Ventes par serveur",
-        texte: "ALTAIR ne sait pas qui a fait chaque vente : je ne peux pas donner de chiffre par serveur.",
-      }),
+    return fin(
+      [
+        bloc({
+          sujet: "incompris",
+          titre: "Ventes par serveur",
+          texte: "ALTAIR ne sait pas qui a fait chaque vente : je ne peux pas donner de chiffre par serveur.",
+        }),
+      ],
       sujetPermis(ctx, vue.view, "ca") === "oui" ? [INTENTION.ca.exemples[0]!] : [],
     );
   if (/(?<= |^)pourboires?(?= |$)/.test(l.texte))
-    return refuser(
-      bloc({
-        sujet: "incompris",
-        titre: "Pourboires",
-        texte: "ALTAIR ne suit pas les pourboires : je n'ai aucun chiffre à vous donner.",
-      }),
+    return fin(
+      [
+        bloc({
+          sujet: "incompris",
+          titre: "Pourboires",
+          texte: "ALTAIR ne suit pas les pourboires : je n'ai aucun chiffre à vous donner.",
+        }),
+      ],
       sujetPermis(ctx, vue.view, "paiements") === "oui" ? [INTENTION.paiements.exemples[0]!] : [],
     );
   const impossible = periodeImpossible(l.texte, today);
-  if (impossible)
-    return refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), [], l.intentions);
+  if (impossible) return fin([bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible })], []);
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
   const comparee = separerComparaison(l.texte);

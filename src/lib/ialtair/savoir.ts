@@ -170,8 +170,6 @@ export function definir(texte: string): Definition | null {
   if (!DEMANDE.test(texte)) return null;
   // « C'est quoi mon ticket moyen ? » demande le chiffre, « c'est quoi le ticket moyen ? » l'explication.
   if (/(?<= |^)c est quoi (?:mon|ma|mes|notre|nos)(?= )/.test(texte)) return null;
-  // « C'est quoi le ticket moyen le soir ? » : un moment précis demande le chiffre.
-  if (/ (?:le |au |du )?(?:midi|soir)$/.test(texte)) return null;
   return DEFINITIONS.find((d) => d.mots.test(texte)) ?? null;
 }
 

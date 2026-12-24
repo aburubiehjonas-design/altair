@@ -504,11 +504,6 @@ export function LossForm({
         <Label htmlFor="l-comment">Commentaire</Label>
         <Input id="l-comment" name="comment" placeholder="Facultatif" />
       </div>
-      {!items.length && (
-        <p className="text-xs text-muted">
-          Créez d&apos;abord un produit dans Stock : il pourra ensuite être choisi ici.
-        </p>
-      )}
       <Button type="submit" size="sm" disabled={p || !items.length}>
         {p ? "Enregistrement…" : "Déclarer la perte"}
       </Button>

@@ -3,6 +3,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { deleteEstablishmentAction, type DeleteState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: DeleteState = { status: "idle", message: null };
@@ -41,6 +42,12 @@ export function DeleteEstablishmentForm({ id, name, archived }: { id: string; na
           onChange={(e) => setTyped(e.target.value)}
         />
       </div>
+      <div>
+        <Label htmlFor="del-password" required>
+          Votre mot de passe
+        </Label>
+        <PasswordInput id="del-password" name="password" autoComplete="current-password" required />
+      </div>
       <button
         type="submit"
         disabled={!ok || p}
@@ -48,13 +55,6 @@ export function DeleteEstablishmentForm({ id, name, archived }: { id: string; na
       >
         {p ? "Suppression…" : "Supprimer définitivement l'établissement"}
       </button>
-      {archived && !ok && (
-        <p className="text-xs text-muted">
-          {typed.trim()
-            ? "Le nom tapé est différent : recopiez-le exactement."
-            : "Tapez le nom pour activer le bouton."}
-        </p>
-      )}
       {!archived && (
         <p className="text-xs text-muted" data-archive-needed>
           Téléchargez d&apos;abord l&apos;archive (étape 1).

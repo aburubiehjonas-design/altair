@@ -113,7 +113,7 @@ export default async function PlatformPage({
       href: "/plateforme/site",
     },
   ];
-  const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin && o.hasActiveOwner;
+  const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin;
   const modules = (o: Org) => o.modulePacks.filter(isPackCode).map((p) => PACK_LABEL[p]);
   const badges = (o: Org) => (
     <>

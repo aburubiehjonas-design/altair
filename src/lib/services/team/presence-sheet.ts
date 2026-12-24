@@ -12,7 +12,7 @@ import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, asc, eq, gte, inArray, isNotNull, lte, ne, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -40,11 +40,10 @@ export const isPresenceView = (v: unknown): v is PresenceView => v === "mois" ||
 /**
  * Preuve du jour : « emarge » (pointé avec photo et signature sur la borne), « pointe » (pointé, sans photo ni signature
  * gardée : téléphone, saisie du responsable, ou plus de 31 jours), « valide » (heures validées sans pointage),
- * « absent » (noté « pas venu »), « a_valider » (pointé hors ligne, le responsable n'a pas encore accepté), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
+ * « absent » (noté « pas venu »), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
  * « absence » (absence posée), « aucun » (rien ce jour-là).
  */
-export type PresenceProof =
-  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "aucun";
+export type PresenceProof = "emarge" | "pointe" | "valide" | "absent" | "manquant" | "a_venir" | "absence" | "aucun";
 
 export interface PresencePunch {
   id: string;
@@ -61,8 +60,6 @@ export interface PresenceDay {
   arrival: PresencePunch | null;
   departure: PresencePunch | null;
   punches: PresencePunch[];
-  /** Pointages faits hors ligne qui attendent l'accord du responsable : montrés, jamais comptés en heures. */
-  pending: { kind: ClockKind; time: string }[];
   /** Minutes prévues au planning (pauses déduites). */ plannedMin: number;
   /** Minutes réalisées : validées à l'émargement, sinon pointées ; null sans donnée. */ workedMin: number | null;
   breakMin: number | null;
@@ -120,7 +117,6 @@ export function dayProof(input: {
   planned: number;
   absences: number;
   punches: PresencePunch[];
-  pending: number;
   validated: boolean;
   noShow: boolean;
   date: string;
@@ -131,8 +127,6 @@ export function dayProof(input: {
   if (input.punches.length) return "pointe";
   if (input.noShow) return "absent";
   if (input.validated) return "valide";
-  // Le salarié a pointé, sans réseau : écrire « aucun pointage » sur une feuille de contrôle serait faux (AP-101).
-  if (input.pending) return "a_valider";
   if (input.planned) return input.date < input.today ? "manquant" : "a_venir";
   if (input.absences) return "absence";
   return "aucun";
@@ -143,7 +137,6 @@ export const PROOF_LABELS: Record<PresenceProof, string> = {
   pointe: "Pointé",
   valide: "Heures validées sans pointage",
   absent: "Pas venu",
-  a_valider: "Pointage à valider",
   manquant: "Prévu, aucun pointage",
   a_venir: "À venir",
   absence: "Absence posée",
@@ -208,7 +201,7 @@ export async function presenceSheet(
     CE = schema.clockEvents,
     E = schema.employees;
 
-  const [shifts, allEvents, allAbsences] = await Promise.all([
+  const [shifts, events, allAbsences] = await Promise.all([
     dbx
       .select()
       .from(S)
@@ -231,19 +224,17 @@ export async function presenceSheet(
           eq(CE.establishmentId, establishmentId),
           gte(CE.day, start),
           lte(CE.day, end),
-          ne(CE.status, "annule"),
+          eq(CE.status, "ok"),
         ),
       )
       .orderBy(asc(CE.at)),
     absencesHere(org, establishmentId, start, end, dbx),
   ]);
   const absences = withVisibleKinds(ctx, allAbsences);
-  const events = allEvents.filter((e) => e.status === "ok"),
-    waiting = allEvents.filter((e) => e.status === "a_valider");
   const ids = [
     ...new Set([
       ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])),
-      ...allEvents.map((e) => e.employeeId),
+      ...events.map((e) => e.employeeId),
       ...absences.map((a) => a.employeeId),
     ]),
   ];
@@ -278,8 +269,7 @@ export async function presenceSheet(
   const cell = (employeeId: string | null, date: string) => `${employeeId}|${date}`;
   const shiftsBy = groupBy(shifts, (s) => cell(s.employeeId, s.date)),
     absencesBy = groupBy(absences, (a) => cell(a.employeeId, a.date)),
-    eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day)),
-    waitingBy = groupBy(waiting, (e) => cell(e.employeeId, e.day));
+    eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day));
   const rows: PresenceRow[] = [];
   for (const p of people) {
     const days: PresenceDay[] = dates.map((date) => {
@@ -293,10 +283,6 @@ export async function presenceSheet(
         source: e.source,
         photo: hasPhoto.has(e.id),
         signature: hasSign.has(e.id),
-      }));
-      const pending = (waitingBy.get(cell(p.id, date)) ?? []).map((e) => ({
-        kind: e.kind as ClockKind,
-        time: parisHHMM(e.at),
       }));
       const { sessions } = buildSessions(ev.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
       const closed = sessions.filter((x) => x.end);
@@ -327,7 +313,6 @@ export async function presenceSheet(
         arrival: punches.find((x) => x.kind === "in") ?? null,
         departure: lastOut,
         punches,
-        pending,
         plannedMin,
         workedMin,
         breakMin,
@@ -336,7 +321,6 @@ export async function presenceSheet(
           planned: sh.length,
           absences: ab.length,
           punches,
-          pending: pending.length,
           validated,
           noShow: sh.length > 0 && sh.every((s) => s.noShow),
           date,
@@ -429,7 +413,7 @@ export async function presenceMonths(
           eq(CE.establishmentId, establishmentId),
           gte(CE.day, start),
           lte(CE.day, end),
-          ne(CE.status, "annule"),
+          eq(CE.status, "ok"),
         ),
       ),
     absencesHere(org, establishmentId, start, end, dbx),
@@ -448,7 +432,7 @@ export async function presenceMonths(
       const id = day[0]!.employeeId!,
         date = day[0]!.date;
       if (day.some((s) => !s.noShow && workedMinutes(s) > 0)) planned.add(id);
-      // Même règle que `dayProof` : ni pointé (même hors ligne), ni noté « pas venu », ni validé, et le jour est passé.
+      // Même règle que `dayProof` : ni pointé, ni noté « pas venu », ni validé, et le jour est passé.
       if (date >= today || punchedOn.has(key) || day.every((s) => s.noShow) || day.every((s) => s.validated)) continue;
       missing.set(id, (missing.get(id) ?? 0) + 1);
     }

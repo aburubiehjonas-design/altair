@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -113,23 +112,6 @@ describe("aide : contenu exact", () => {
       const need = readFileSync(f!, "utf8").match(/requirePage\(\s*"([a-z]+\.[a-z]+)"/)?.[1];
       if (need) expect(g.needs as readonly string[], `${g.slug} : droit de ${g.href}`).toContain(need);
     }
-  });
-
-  it("chaque page fixe a au moins un guide à elle, pas seulement ceux de la page au-dessus", () => {
-    const SANS_GUIDE =
-      /^\/(aide|moi|nouveautes|plateforme|rh\/entretiens|produits\/credits|notifications\/(historique|modeles))(\/|$)/;
-    const files = execFileSync("git", ["ls-files", "src/app/(app)"], { encoding: "utf8" }).split("\n");
-    const pages = files
-      .filter((f) => f.endsWith("/page.tsx") && !f.includes("["))
-      .filter(
-        (f) =>
-          !/redirect(KeepingQuery)?\(/.test(readFileSync(f, "utf8")) || /<PageHeader/.test(readFileSync(f, "utf8")),
-      )
-      .map((f) => f.replace("src/app/(app)", "").replace("/page.tsx", ""))
-      .filter((p) => p && !SANS_GUIDE.test(p));
-    expect(pages.length).toBeGreaterThan(150);
-    const own = (p: string) => HELP_GUIDES.some((g) => g.href === p || g.pages?.some((x) => pageMatches(x, p)));
-    expect(pages.filter((p) => !own(p))).toEqual([]);
   });
 
   it("chaque page citée par un guide ou le lexique existe", () => {

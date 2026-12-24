@@ -124,8 +124,6 @@ export type PlatformOrganization = {
   emailVerified: boolean | null;
   /** Un super-administrateur en est membre : la suspendre fermerait la console, c'est refusé. */
   hasPlatformAdmin: boolean;
-  /** Un propriétaire actif existe : sans lui, « Se connecter » n'a aucun compte à ouvrir. */
-  hasActiveOwner: boolean;
   /** Adresse du premier propriétaire (contact du client). */
   ownerEmail: string | null;
   /** Modules du client (packs). */
@@ -186,7 +184,6 @@ async function listPlatformOrganizationsUnscoped(
       active: sql<number>`count(*) filter (where ${u.disabledAt} is null)::int`,
       lastLogin: sql<string | null>`max(${u.lastLoginAt})`,
       owners: sql<number>`count(*) filter (where ${m.role} = 'owner')::int`,
-      activeOwners: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.disabledAt} is null and not ${u.platformAdmin})::int`,
       ownersPending: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.emailVerificationPending})::int`,
       admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
       ownerEmail: sql<
@@ -217,7 +214,6 @@ async function listPlatformOrganizationsUnscoped(
       lastLoginAt: mm?.lastLogin ? new Date(mm.lastLogin) : null,
       emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,
       hasPlatformAdmin: (mm?.admins ?? 0) > 0,
-      hasActiveOwner: (mm?.activeOwners ?? 0) > 0,
       ownerEmail: mm?.ownerEmail ?? null,
     };
   });

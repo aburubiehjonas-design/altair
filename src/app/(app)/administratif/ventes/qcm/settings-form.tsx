@@ -3,7 +3,6 @@ import { useActionState, useState } from "react";
 import { QUIZ_DAYS, QUIZ_SIZES, quizDaysLabel } from "@/lib/administratif/sales-steps";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { saveQuizAction } from "../actions";
@@ -38,7 +37,6 @@ export function SettingsForm({
   return (
     <form onSubmit={submit} className="space-y-5" data-quiz-settings>
       <input type="hidden" name="establishmentId" value={establishmentId} />
-      <OpenedSince />
       <fieldset disabled={!manage}>
         <legend className="mb-2 font-semibold">Combien de questions</legend>
         <div className="flex flex-wrap gap-2">

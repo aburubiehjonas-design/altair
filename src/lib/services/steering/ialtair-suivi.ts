@@ -17,9 +17,7 @@ export const pannes: Reponseur = async (d) => {
   const avecSite = (site: string, nom: string) => (sites.length > 1 ? `${site} : ${nom}` : nom);
   const liens = [lienSite(d, "/administratif/pannes", "Pannes et entretien")];
   const aSavoir = d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
-  if (
-    /(?<= |^)(?:entretiens?|revisions?|maintenances?|revisee?s?|entretenue?s?|reviser|entretenir)(?= |$)/.test(d.texte)
-  ) {
+  if (/(?<= |^)(?:entretien|revision|maintenance)s?(?= |$)/.test(d.texte)) {
     const lus = await Promise.all(sites.map(async (s) => ({ s, r: await equipmentRegister(d.ctx, s.id, d.now) })));
     const connus = lus.reduce((n, x) => n + x.r.filter((e) => e.nextDue).length, 0);
     const xs = lus

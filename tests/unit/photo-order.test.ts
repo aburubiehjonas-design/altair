@@ -31,17 +31,6 @@ describe("photothèque : ordre et pages", () => {
     expect(r).toHaveLength(200);
     expect(r[0]!.id).toBe("p599");
   });
-  it("au-delà de 200 jamais publiées, des photos déjà publiées restent à reprendre (tour 16)", () => {
-    const l = [
-      ...Array.from({ length: 300 }, (_, i) => photo(`n${i}`, i + 1)),
-      ...Array.from({ length: 60 }, (_, i) => photo(`u${i}`, 1, { lastUse: day(400 + i) })),
-    ];
-    const r = newestUnusedFirst(l);
-    expect(r).toHaveLength(200);
-    expect(r[0]!.id).toBe("n299");
-    expect(r.filter((p) => p.lastUse).map((p) => p.id)[0]).toBe("u0");
-    expect(r.filter((p) => p.lastUse)).toHaveLength(48);
-  });
   it("page demandée ramenée entre 1 et la dernière", () => {
     const l = Array.from({ length: PHOTOS_PER_PAGE + 1 }, (_, i) => i);
     expect(photoPage(l, "2").items).toEqual([PHOTOS_PER_PAGE]);

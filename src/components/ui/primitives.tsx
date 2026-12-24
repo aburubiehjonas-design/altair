@@ -119,19 +119,7 @@ const field =
   "h-10 pointer-coarse:h-12 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
-/**
- * Codes recopiés d'une étiquette ou d'un papier (n° de lot, référence, n° de bon) : le téléphone les « corrigeait » comme
- * des mots et changeait leurs majuscules. Reconnus à leur nom ; `CODE_INPUT` pour un champ sans nom.
- */
-export const CODE_INPUT = { autoCapitalize: "characters", autoCorrect: "off", spellCheck: false } as const;
-const CODE_NAMES = /^(supplierRef|lotNumber|deliveryNoteNumber|invoiceNumber|vatNumber)$/;
-const EMAIL_LIST = { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
-
-export function Input({ className, ...given }: ComponentProps<"input">) {
-  const props = {
-    ...(CODE_NAMES.test(given.name ?? "") ? CODE_INPUT : given.name === "orderEmail" ? EMAIL_LIST : {}),
-    ...given,
-  };
+export function Input({ className, ...props }: ComponentProps<"input">) {
   // Firefox et Safari sur ordinateur n'ont pas de champ « mois » : deux listes prennent sa place.
   if (props.type === "month")
     return (

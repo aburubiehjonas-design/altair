@@ -173,7 +173,6 @@ describe("Feuille de présence", () => {
       planned: 1,
       absences: 0,
       punches: [],
-      pending: 0,
       validated: false,
       noShow: false,
       date: "2026-11-03",
@@ -194,8 +193,6 @@ describe("Feuille de présence", () => {
       }),
     ).toBe("pointe");
     expect(dayProof({ ...base, planned: 0, absences: 1 })).toBe("absence");
-    expect(dayProof({ ...base, pending: 1 })).toBe("a_valider");
-    expect(dayProof({ ...base, pending: 1, validated: true })).toBe("valide");
   });
 
   it("mois : prévu, réalisé, preuves, absences et signature du planning", async () => {
@@ -278,20 +275,10 @@ describe("Feuille de présence", () => {
     const obtenu = await presenceMonths(A.ctx, est, mois, NOW);
     expect(obtenu).toEqual(attendu);
     expect(obtenu.get(bob)).toMatchObject([
-      { month: "2026-10", daysMissing: 2, planned: true },
+      { month: "2026-10", daysMissing: 3, planned: true },
       { month: "2026-11", daysMissing: 1, planned: true },
     ]);
     expect(obtenu.get(ana)?.[0]).toEqual({ month: "2026-10", signature: "aucun", daysMissing: 0, planned: false });
-    // Pointé sans réseau, pas encore accepté : dit, sans heures ni « aucun pointage » (AP-101).
-    const day = (await presenceSheet(A.ctx, est, "jour", "2026-10-09", NOW)).rows.find((r) => r.employee.id === bob)!;
-    expect(day).toMatchObject({ daysMissing: 0, daysPresent: 0, workedMin: 0 });
-    expect(day.days[0]).toMatchObject({
-      proof: "a_valider",
-      pending: [{ kind: "in", time: "09:00" }],
-      punches: [],
-      workedMin: null,
-    });
-    expect((await presenceSheetPdf(A.ctx, est, "jour", "2026-10-09", NOW)).employees).toBe(1);
     await expect(presenceMonths(as("staff"), est, mois, NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(presenceMonths(B.ctx, est, mois, NOW)).rejects.toThrow();
   });

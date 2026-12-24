@@ -1766,7 +1766,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     ];
     visual.push(...part.map((x) => ({ page: x.b, ratio: changedShare(ia.get(x.a), ib.get(x.b)) })));
   }
-  const money = changed.filter((d) => /\d+[.,]\d{2}/.test(d.text));
+  const money = changed.filter((d) => /\d[.,]\d{2}/.test(d.text));
   const report = [
     `Comparaison : ${a.name} → ${b.name}`,
     `Pages : ${a.info.pages} → ${b.info.pages}`,

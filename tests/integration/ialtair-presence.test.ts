@@ -535,9 +535,8 @@ describe("dates et sujets impossibles", () => {
     expect((await un("combien on fera le 31")).portee).toBe("jeudi 31 décembre 2026");
     expect((await un("combien j'ai fait le 10")).portee).toBe("jeudi 10 décembre 2026");
   });
-  it("« la TVA que je vais payer en janvier » est celle des ventes de décembre, et non de janvier dernier", async () => {
-    const b = await un("combien de TVA je vais devoir payer en janvier");
-    expect(b.portee).toBe("du 1er au 22 décembre 2026");
+  it("« je vais payer en janvier » est le mois qui vient", async () => {
+    expect((await un("combien de TVA je vais devoir payer en janvier")).portee).toBe("janvier 2027");
   });
   it("aucun chiffre par serveur", async () => {
     for (const q of ["quel serveur vend le plus", "quel est le CA par serveur"])

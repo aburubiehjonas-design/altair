@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import { useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label } from "@/components/ui/primitives";
 import { EditDialog } from "../ventes/edit-dialog";
 import { linkButton } from "../link-button";
@@ -25,7 +24,6 @@ export function GoalButton({
   average: string | null;
 }) {
   const [open, setOpen] = useState(false);
-  const loadedAt = useLoadedAt(initial);
   return (
     <>
       <button
@@ -43,7 +41,6 @@ export function GoalButton({
           hidden={{ establishmentId, month }}
           save={saveGoalAction}
           submit="Enregistrer l'objectif"
-          loadedAt={loadedAt}
           onClose={() => setOpen(false)}
           {...(initial
             ? {
