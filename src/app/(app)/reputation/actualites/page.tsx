@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { versionActualite } from "@/lib/marketing/version-vue";
 import Link from "next/link";
 import { Plus, Settings } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -75,7 +76,7 @@ function PostCard({
         <div className="mt-2 flex flex-wrap gap-2">
           <ActionForm
             action={approveGooglePostAction}
-            hidden={{ id: p.id }}
+            hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
             buttonClass={small}
@@ -133,7 +134,7 @@ export default async function GooglePostsPage({
       <PageHeader
         eyebrow="Marketing · Google"
         title="Actualités Google"
-        description="ALTAIR prépare des actualités pour votre fiche Google, aux jours choisis, avec vos vraies données : menu du jour, événements, fermetures, plats les plus vendus, beaux avis. Vous relisez et validez, ou vous laissez partir automatiquement."
+        description="Préparées avec vos vraies données. Vous validez, ou elles partent seules."
         actions={
           manage ? (
             <div className="flex flex-wrap gap-2">

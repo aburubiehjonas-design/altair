@@ -125,3 +125,20 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une boucle qui a déjà son `catch` y appelle `suite.rater(quoi, e)`, puis `suite.conclure()` à la fin.
 - Une étape du planificateur qui ne tourne qu'une fois par jour porte `quotidienne: true` et rend `true` quand elle a tourné : son échec
   sonne tout de suite (C12-028). Sans cela la cloche attend un second échec qui ne viendra pas.
+- Une passe de nuit sur tous les restaurants cherche d'abord, en une requête par restaurant, s'il y a quelque chose à faire
+  (C12-030, `busyRules` dans `compliance/retention.ts`). Le détail ne se lit que pour ceux qui en ont besoin.
+
+## 14. Lectures dans une transaction (C12-031)
+
+- Une transaction n'a qu'une connexion : `Promise.all` y met les requêtes en file, ce que pg 9 refusera. Une fonction qui reçoit
+  `dbx` écrit `allFor(dbx, [() => …, () => …])` ou `mapLimit(dbx, liste, 5, fn)` (`src/lib/db/concurrency.ts`) : ensemble sur le
+  pool, l'une après l'autre dans une transaction.
+- `tests/setup-sql.ts` fait échouer tout test où deux requêtes se croisent sur la même connexion.
+
+## 15. Un restaurant qui a des années d'historique (C12-033)
+
+- Une page ne lit que les colonnes et la période qu'elle utilise : jamais `.select()` entier sur `pennylane_records`, dont la pièce
+  brute pèse plusieurs Ko.
+- Rapprocher deux longues listes passe par un index en mémoire (`indexInvoices`), jamais par un `filter` de l'une pour chaque ligne
+  de l'autre.
+- `loadtest/gros-restaurant.sql` crée un restaurant fictif de trois ans pour mesurer.

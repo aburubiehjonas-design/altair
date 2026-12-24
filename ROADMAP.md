@@ -1,13 +1,24 @@
 # Feuille de route
 
+**24/12/2026 (v0.1122)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
+
+**24/12/2026 (v0.1120)** : Google : le bouton « Réserver » dit où il mène et prévient si la page de réservation est fermée ; contrôle des publications plus rapide après un changement de fiche.
+
 **24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
+**24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
+**24/12/2026 (v0.1112)** : HACCP, audit 360°, tour 10 : heure réelle des photos d’étiquettes, saisie de la tablette gardée quand le prénom expire, écarts anciens au dossier de contrôle.
+**24/12/2026 (v0.1115)** : Sécurité (audit 360°, chantier 06, tour 8) : un contrôle et son rapport ne font qu'une ligne au registre, une réparation notée depuis la liste clôt la panne, la hotte se note une seule fois.
+
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 8 : guides justes pour chaque rôle, 16 mots de plus au lexique.
+**24/12/2026 (v0.1104)** : Sécurité (audit 360°, chantier 13, tour 8) : limites de demandes en ligne tenues sous une rafale, tables communes protégées en écriture.
+**24/12/2026 (v0.1105)** : appli Planning (Mon espace) : planning de l'équipe ouvert sur aujourd'hui, première connexion plus simple.
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
+**24/12/2026 (v0.1120)** : Marketing, audit 360° (chantier 04), tours 10 et 11 : le contenu envoyé ou validé est toujours celui qui a été relu, accords respectés à la fusion de fiches, effacement complet d'un client.
 **24/12/2026 (v0.1100)** : Marketing, audit 360° (chantier 04), tour 9 : carte de fidélité, désabonnement et page de réservation vus par le client.
 **24/12/2026 (v0.1076)** : Marketing, audit 360° (chantier 04), tours 7 et 8 : boutons essayés un par un, réservation annulée à remettre, réservation en ligne sans doublon et prochaine date libre.
 **24/12/2026 (v0.1078)** : AltairPDF : « PDF en Excel » suit les traits des tableaux, « Caviarder » reconnaît un numéro, une date ou un montant écrit autrement.
@@ -21,6 +32,7 @@
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
+**24/12/2026 (v0.1116)** : Achats (audit 360°, tour 9) : pages plus courtes et plus claires au téléphone, fichier lu dès qu'il est choisi.
 **24/12/2026 (v0.1072)** : Achats (audit 360°, tour 8) : comptages, factures et bons commencés gardés sur l'appareil, sans écraser un collègue.
 **24/12/2026 (v0.1056)** : HACCP, audit 360°, tours 6 et 7 : alertes intoxication, rappels, laboratoire et sondes qui n'oublient plus rien.
 **24/12/2026 (v0.1057)** : Sécurité (audit 360°, chantier 13, tour 7) : une adresse, un prix ou un fichier fabriqués pour occuper le serveur sont refusés aussitôt.
@@ -42,7 +54,6 @@
 **24/12/2026 (v0.1031)** : Achats (audit 360°, tour 6) : budget de la semaine respecté même avec deux envois simultanés, commandes récurrentes reprises quand leur créateur est parti.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
-**24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.1032)** : appli Planning (Mon espace) : planning d'un salarié prêté à un autre restaurant, sans jour annoncé libre à tort.
 **24/12/2026 (v0.1034)** : Pannes et entretien (audit 360°, chantier 06, tour 5) : l'accueil et la cloche rappellent les pannes bloquantes, les devis à valider et les entretiens en retard.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
@@ -51,7 +62,6 @@
 **24/12/2026 (v0.1049)** : notifications : chaque alerte dit de quel restaurant il s'agit, et deux alertes différentes ne se cachent plus.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
-**24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.1040)** : cybersécurité, tour 5 : le lien d'un contrat signé se ferme 14 jours après la signature, et le planning ne transporte plus les données personnelles vers les rôles qui n'y ont pas droit.
 

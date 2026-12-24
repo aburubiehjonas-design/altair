@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { versionPublication } from "@/lib/marketing/version-vue";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
@@ -277,7 +278,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                   <div className="flex gap-1">
                     <ActionForm
                       action={approvePostAction}
-                      hidden={{ id: p.id }}
+                      hidden={{ id: p.id, vue: versionPublication(p) }}
                       submit="Valider"
                       pending="…"
                       buttonClass={small}
@@ -581,7 +582,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       <PageHeader
         eyebrow={`Marketing · ${LABEL[network]}`}
         title="Mes photos"
-        description="Une seule base pour Google, Instagram et Facebook. Jamais deux fois la même avant d'avoir tout publié."
+        description="Une base pour tous vos réseaux. Jamais deux fois la même avant les autres."
         actions={filter}
       />
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -1178,7 +1179,7 @@ export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
       <PageHeader
         eyebrow="Marketing · Facebook"
         title="Avis Facebook"
-        description="Recommandations laissées sur votre page, lues en direct. Facebook ne permet pas d'y répondre depuis une autre application : le bouton ouvre votre page."
+        description="Facebook n'accepte les réponses que chez lui : le bouton ouvre votre page."
         actions={filter}
       />
       <NotLinked network="facebook" state={meta.state} />

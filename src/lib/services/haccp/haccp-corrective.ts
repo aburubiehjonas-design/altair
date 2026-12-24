@@ -5,14 +5,14 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
@@ -434,6 +434,7 @@ export async function listCorrectiveActions(
     status?: "ouvertes" | "closes" | "toutes";
     limit?: number;
     offset?: number;
+    /** Dossier de contrôle : écarts détectés sur la période, et ceux d'avant encore à traiter quand elle commence. */
     period?: { from: string; to: string };
   } = {},
   dbx: DB = defaultDb,
@@ -459,7 +460,15 @@ export async function listCorrectiveActions(
         eq(CA.organizationId, ctx.organizationId),
         inArray(CA.establishmentId, establishmentIds),
         opts.status === "closes" ? isNotNull(CA.closedAt) : opts.status === "toutes" ? undefined : isNull(CA.closedAt),
-        opts.period ? parisDayBetween(CA.detectedAt, opts.period.from, opts.period.to) : undefined,
+        opts.period
+          ? or(
+              serviceDayBetween(CA.detectedAt, opts.period.from, opts.period.to),
+              and(
+                lt(CA.detectedAt, serviceDayStart(opts.period.from)),
+                or(isNull(CA.closedAt), gte(CA.closedAt, serviceDayStart(opts.period.from))),
+              ),
+            )
+          : undefined,
       ),
     )
     .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt), desc(CA.id))
@@ -491,6 +500,37 @@ export async function openCorrectiveCount(ctx: AccessContext, establishmentId: s
       and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId), isNull(CA.closedAt)),
     );
   return { open: Number(r!.n), oldest: r!.oldest ? new Date(r!.oldest) : null };
+}
+
+export type OpenGap = {
+  establishmentId: string;
+  source: string;
+  title: string;
+  detectedAt: Date;
+  /** Un salarié a dit ce qu'il a fait : un responsable doit valider. */
+  proposed: boolean;
+};
+
+/** Écarts et rappels de produits encore ouverts de plusieurs restaurants, en une lecture (accueil « À faire »). */
+export async function openGaps(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<OpenGap[]> {
+  assertPermission(ctx, "haccp.view");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return [];
+  return dbx
+    .select({
+      establishmentId: CA.establishmentId,
+      source: CA.source,
+      title: CA.title,
+      detectedAt: CA.detectedAt,
+      proposed: sql<boolean>`${CA.proposedAt} is not null`,
+    })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), inArray(CA.establishmentId, allowed), isNull(CA.closedAt)))
+    .orderBy(desc(CA.detectedAt), desc(CA.id));
 }
 
 /* ──────────────── Détection automatique (planificateur) ──────────────── */
@@ -832,20 +872,23 @@ export async function runCorrectiveReminders(
         const managers = await membersWith(tx, org, "haccp.manage", est);
         const direction = fresh.some((x) => x.step.direction) ? await membersWith(tx, org, "members.manage", est) : [];
         const who = [...new Set([...managers, ...direction])];
-        const oldest = fresh.reduce((a, b) => (a.step.hours >= b.step.hours ? a : b));
-        const age = oldest.step.hours >= 24 ? `depuis plus de ${oldest.step.hours} h` : "depuis plus de 2 h";
+        // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
+        const all = [...fresh, ...due.filter((x) => !fresh.includes(x))];
+        const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
+        const href = `/haccp/actions-correctives?e=${est}`;
+        await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
         await dispatchNotification(tx, org, who, {
           category: "hygiene",
           kind: "ecart_en_retard",
           title:
-            fresh.length === 1
-              ? `Écart ouvert ${age} à ${name} : ${fresh[0]!.r.title}`.slice(0, 200)
-              : `${fresh.length} écarts HACCP ouverts ${age} à ${name}`,
-          body: fresh
+            all.length === 1
+              ? `Écart ouvert ${age} à ${name} : ${all[0]!.r.title}`.slice(0, 200)
+              : `${all.length} écarts HACCP ouverts à ${name}, le plus ancien ${age}`,
+          body: all
             .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
             .join(" · ")
             .slice(0, 900),
-          href: `/haccp/actions-correctives?e=${est}`,
+          href,
         });
         sent += fresh.length;
       });

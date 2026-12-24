@@ -10,6 +10,7 @@ import { equipmentInvoices, seesRepairCosts } from "@/lib/services/compliance/ma
 import { INTERVENTION_KINDS, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
+import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { todayParis } from "@/lib/web/scope";
@@ -115,7 +116,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   const menu = hasPermission(s.ctx, "compliance.view");
   const [scope, issues, invoices] = await Promise.all([
     loadScope(s.ctx, { e: e.establishmentId }, { allowAll: false }),
-    listIssues(s.ctx, e.establishmentId).then((l) => l.filter((i) => i.equipmentId === e.id)),
+    listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }),
     costs ? equipmentInvoices(s.ctx, e.id) : [],
   ]);
   const q = `?e=${e.establishmentId}`;
@@ -215,8 +216,12 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
               <details className="mt-2">
                 <summary className={opener}>Noter un entretien ou une réparation</summary>
                 <InterventionForm
-                  equipment={[{ id: e.id, name: e.name }]}
+                  equipment={[{ id: e.id, name: e.name, kind: e.kind }]}
                   kinds={INTERVENTION_KINDS}
+                  known={issues
+                    .filter((i) => i.status !== "resolu")
+                    .map((i) => ({ id: i.id, equipmentId: e.id, title: i.title }))}
+                  registerTopics={hasPermission(s.ctx, "compliance.manage") ? REGISTER_CHOICES : []}
                   today={today}
                   defaultProvider={e.servicePartner}
                 />

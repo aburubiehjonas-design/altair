@@ -1,27 +1,18 @@
-import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { COURSES, getRecipe } from "@/lib/services/purchasing/recipes";
 import { D, PORTION_UNIT, convertQuantity, formatQuantity, grossQuantity } from "@/lib/finance";
+import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
+import { KeepAwake } from "@/components/pwa/keep-awake";
+import { SheetCheck, SheetReset } from "./sheet-check";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Badge, Button, Input, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 import { frDecimal } from "../../recipe-data";
 
 export const metadata: Metadata = { title: "Fiche de fabrication" };
-
-/** Quantités lisibles en cuisine : 0,25 kg → 250 g ; 1 500 g → 1,5 kg ; 0,05 L → 5 cl. */
-function kitchenQty(q: D, unit: string): string {
-  if (unit === "g" && q.gte(1000)) return kitchenQty(q.div(1000), "kg");
-  if (unit === "cl" && q.gte(100)) return kitchenQty(q.div(100), "L");
-  if (unit === "kg" && q.lt(1)) return `${formatQuantity(q.times(1000).toDecimalPlaces(0, D.ROUND_HALF_UP))} g`;
-  if (unit === "L" && q.lt(1)) return `${formatQuantity(q.times(100).toDecimalPlaces(1, D.ROUND_HALF_UP))} cl`;
-  if (unit === PORTION_UNIT)
-    return `${formatQuantity(q.toDecimalPlaces(2, D.ROUND_HALF_UP))} portion${q.gt(1) ? "s" : ""}`;
-  return unitCount(q.toDecimalPlaces(3, D.ROUND_HALF_UP), unit);
-}
 
 export default async function ProductionSheetPage({
   params,
@@ -40,6 +31,7 @@ export default async function ProductionSheetPage({
   const raw = typeof sp.portions === "string" ? sp.portions.replace(",", ".") : "";
   const wanted = /^\d{1,5}(\.\d{1,2})?$/.test(raw) && new D(raw).gt(0) ? new D(raw) : base;
   const factor = wanted.div(base);
+  const sheet = `${r.id}|${wanted.toString()}`;
   const course = COURSES.find((c) => c.code === r.course)?.label ?? r.course;
 
   // Portions de la préparation à produire pour une ligne (lien vers sa propre fiche de fabrication).
@@ -67,6 +59,7 @@ export default async function ProductionSheetPage({
 
   return (
     <div className="mx-auto max-w-3xl">
+      <KeepAwake />
       <div className="print:hidden">
         <PageHeader
           eyebrow="Fiche de fabrication"
@@ -126,14 +119,11 @@ export default async function ProductionSheetPage({
           ) : (
             <ul className="divide-y divide-border/60 print:divide-black/20">
               {rows.map(({ l, q, net, link }) => (
-                <li key={l.line.id} className="flex items-baseline justify-between gap-4 py-2 text-body">
-                  <span className="flex items-baseline gap-2">
-                    <span
-                      className="inline-block h-4 w-4 shrink-0 rounded border border-border-strong print:border-black"
-                      aria-hidden
-                    />
+                <li key={l.line.id} className="flex items-center justify-between gap-4 py-2 text-body">
+                  <span className="flex items-center gap-2">
+                    <SheetCheck sheet={sheet} mark={l.line.id} />
                     <span>
-                      {l.name}
+                      <label htmlFor={`fab-${l.line.id}`}>{l.name}</label>
                       {l.kind === "recipe" && (
                         <>
                           {" "}
@@ -164,16 +154,19 @@ export default async function ProductionSheetPage({
           )}
         </section>
 
+        <SheetReset sheet={sheet} />
+
         {r.steps.length > 0 && (
           <section className="mb-6">
             <h2 className="mb-2 text-lead font-semibold">Étapes</h2>
             <ol className="space-y-2">
               {r.steps.map((st, i) => (
                 <li key={i} className="flex gap-3 text-body">
-                  <span className="num w-6 shrink-0 text-right font-semibold text-accent print:text-black">
-                    {i + 1}.
-                  </span>
-                  <span className="whitespace-pre-line">{st}</span>
+                  <SheetCheck sheet={sheet} mark={`etape-${i + 1}`} />
+                  <label htmlFor={`fab-etape-${i + 1}`} className="whitespace-pre-line">
+                    <span className="num mr-2 font-semibold text-accent print:text-black">{i + 1}.</span>
+                    {st}
+                  </label>
                 </li>
               ))}
             </ol>

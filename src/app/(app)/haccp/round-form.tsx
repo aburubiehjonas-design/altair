@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { flushSync } from "react-dom";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
-import { HACCP_WAIT_MS, flushReadings, personOnScreen } from "./offline-sync";
+import { HACCP_WAIT_MS, flushReadings, personOnScreen, protegerStockage } from "./offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { CORRECTIVE_ACTIONS, correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import {
@@ -354,6 +354,7 @@ function useOfflineQueue(establishmentId: string) {
       return false;
     }
     notifyStored();
+    protegerStockage();
     setNotice({
       tone: "warning",
       text: `Envoi impossible pour le moment : ${pluriel(b.entries.length, "relevé gardé")} sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.`,

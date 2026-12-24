@@ -30,6 +30,7 @@ import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
+import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
@@ -62,6 +63,7 @@ import {
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
+import { BehindGate } from "../tablette/behind-gate";
 import { REFUSAL_COOKIE, REFUS_PRENOM } from "@/lib/actions/refusal";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -158,7 +160,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* AP2-11 (v0.776) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}
           {s.tablet.device.mode === "haccp" &&
             storeAppFromUserAgent((await headers()).get("user-agent"))?.code === "haccp" && <AppPushBridge tablette />}
-          {needPerson ? <HaccpWhoGate people={people} back={back} late={late} /> : children}
+          {needPerson && (
+            <>
+              <div className="mx-auto max-w-2xl">
+                <EnvoiEnAttente />
+              </div>
+              <HaccpWhoGate people={people} back={back} late={late} />
+            </>
+          )}
+          <BehindGate closed={needPerson}>{children}</BehindGate>
         </main>
         {s.tablet.device.mode === "achats" ? (
           <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true, tablet: true }} />

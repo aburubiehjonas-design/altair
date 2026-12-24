@@ -6,12 +6,13 @@
  * Page sans session : la réservation est retrouvée par son jeton (64 caractères aléatoires) et rien d'autre n'est exposé.
  */
 import { reservationNoticeHref } from "@/lib/reservations/links";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { MANAGE_TOKEN_RE, SELF_CANCEL_DEFAULT_MINUTES, selfCancelState } from "@/lib/reservations/self-cancel";
 import { reservationCancelledMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { sousLimite } from "@/lib/services/core/auth";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { membersWith } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
@@ -69,20 +70,20 @@ export async function publicReservationView(token: string, now = new Date(), dbx
 
 /** Annulation par le client. Renvoie l'organisation (pour vider la file d'e-mails après la réponse). */
 export async function publicCancelReservation(token: string, meta: Meta, now = new Date(), dbx: DB = defaultDb) {
-  if (meta.ip) {
-    const [c] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(schema.authThrottle)
-      .where(
-        and(
-          eq(schema.authThrottle.ip, meta.ip),
-          eq(schema.authThrottle.kind, "booking_cancel"),
-          gt(schema.authThrottle.createdAt, new Date(now.getTime() - 3_600_000)),
-        ),
-      );
-    if ((c?.n ?? 0) >= CANCEL_IP_LIMIT)
-      throw new SelfServiceError("Trop de demandes depuis cette connexion. Contactez le restaurant.");
-  }
+  return sousLimite(
+    {
+      ip: meta.ip,
+      kind: "booking_cancel",
+      minutes: 60,
+      max: CANCEL_IP_LIMIT,
+      refus: () => new SelfServiceError("Trop de demandes depuis cette connexion. Contactez le restaurant."),
+    },
+    dbx,
+    () => annuler(token, now, dbx),
+  );
+}
+
+async function annuler(token: string, now: Date, dbx: DB) {
   const row = await load(token, dbx);
   if (!row)
     throw new SelfServiceError("Réservation introuvable : le lien est peut-être incomplet.", { code: "introuvable" });
@@ -165,6 +166,5 @@ export async function publicCancelReservation(token: string, meta: Meta, now = n
     }
     return { organizationId: r.organizationId, waitlistOffered: !!offered };
   });
-  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking_cancel" });
   return out;
 }

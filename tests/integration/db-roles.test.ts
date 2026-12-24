@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import { pool } from "@/lib/db/pool";
-import { ensureAppRole } from "../../scripts/db-roles";
+import { COMMUNES_EN_LECTURE, ensureAppRole } from "../../scripts/db-roles";
 import { resetTestDatabase } from "./helpers";
 
 // SEC-006 : compte de connexion de l'application. Le contrôle des migrations de /api/health (garde-fou du déploiement)
@@ -63,5 +63,21 @@ describe("compte de base de l'application", () => {
       totp_secret_enc: false,
       email: true,
     });
+  });
+
+  it("les tables communes à tous se lisent sous le rôle d'isolation, sans jamais s'y modifier", async () => {
+    const { rows } = await app.query<{ t: string; lire: boolean; ecrire: boolean }>(
+      `SELECT t, has_table_privilege('altair_tenant', t, 'SELECT') AS lire,
+              has_table_privilege('altair_tenant', t, 'INSERT, UPDATE, DELETE') AS ecrire
+         FROM unnest($1::text[]) AS t`,
+      [COMMUNES_EN_LECTURE],
+    );
+    expect(rows).toHaveLength(COMMUNES_EN_LECTURE.length);
+    expect(rows.filter((r) => !r.lire || r.ecrire)).toEqual([]);
+    await app.query("SET ROLE altair_tenant");
+    expect(await fails("DELETE FROM platform_catalog_items")).toMatch(/permission denied/);
+    await app.query("RESET ROLE");
+    // Le compte de l'application, hors isolation, écrit toujours : planificateur et espace Admin.
+    expect(await fails("DELETE FROM platform_catalog_items WHERE false")).toBeNull();
   });
 });

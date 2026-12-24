@@ -25,6 +25,8 @@ import {
   orgConnection,
   safeError,
 } from "@/lib/services/marketing/google-connection";
+import { resolveTarget, type BookingTarget } from "@/lib/reservations/channels";
+import { choiceOf } from "@/lib/services/reservations/booking-channels";
 import { isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -52,7 +54,7 @@ async function context(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const token = rs?.token ?? null;
   const pageOpen = token ? await isPublicBookingOpen(token, dbx) : false;
   const [bc] = await dbx
-    .select({ name: schema.bookingChannels.googleLinkName, at: schema.bookingChannels.googleLinkAt })
+    .select()
     .from(schema.bookingChannels)
     .where(
       and(
@@ -63,7 +65,15 @@ async function context(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const demo = await isDemo(ctx.organizationId, dbx);
   const org = demo ? null : await orgConnection(ctx.organizationId, dbx);
   const conn = isConnected(org) ? await establishmentConnection(ctx.organizationId, establishmentId, dbx) : null;
-  return { token, pageOpen, knownName: bc?.name ?? null, placedAt: bc?.at ?? null, location: locationOf(conn), demo };
+  return {
+    token,
+    pageOpen,
+    knownName: bc?.googleLinkName ?? null,
+    placedAt: bc?.googleLinkAt ?? null,
+    leadsTo: resolveTarget(choiceOf(bc, pageOpen), "google")?.target ?? null,
+    location: locationOf(conn),
+    demo,
+  };
 }
 
 export type GoogleButtonState =
@@ -73,6 +83,8 @@ export type GoogleButtonState =
       pageOpen: boolean;
       ours: string | null;
       placed: boolean;
+      /** Où le bouton mène vraiment aujourd'hui (canal choisi, page ouverte ou non) ; null = nulle part, page fermée. */
+      leadsTo: BookingTarget | null;
       placedAt: Date | null;
       links: BookingLink[];
       error: string | null;
@@ -101,6 +113,7 @@ export async function getGoogleButton(
       pageOpen: c.pageOpen,
       ours,
       placed,
+      leadsTo: c.leadsTo,
       placedAt: placed ? c.placedAt : null,
       links,
       error: null,
@@ -111,6 +124,7 @@ export async function getGoogleButton(
       pageOpen: c.pageOpen,
       ours,
       placed: false,
+      leadsTo: c.leadsTo,
       placedAt: null,
       links: [],
       error: safeError(e),

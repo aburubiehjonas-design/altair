@@ -5,7 +5,7 @@
  * retirées ensuite par `openSearchGroups`, comme tous les résultats.
  */
 import type { Permission } from "@/lib/auth/permissions";
-import { matchWords, searchKey } from "@/lib/search/pages";
+import { bestMatches, matchRank, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { moduleSettingsFor } from "./module-settings";
 
@@ -278,38 +278,32 @@ export function settingsFor(
   return [...general, ...modules];
 }
 
-/** Réglages qui correspondent à la recherche, les plus proches d'abord : début de mot, puis dans un mot, puis faute de frappe. */
+/** Réglages qui correspondent à la recherche, les plus proches d'abord (mêmes règles que les pages). */
 export function searchSettings(entries: readonly SettingEntry[], rawQuery: string, limit = 6): SearchGroup | null {
   const q = searchKey(rawQuery);
   if (q.length < 2) return null;
-  const ranked = entries
-    .map((e) => {
-      const words = [e.label, ...e.words];
-      const match = matchWords(words, q);
-      if (!match) return null;
-      const starts = words.map(searchKey).some((w) => w === q || ` ${w}`.includes(` ${q}`));
-      return { e, rank: match === "near" ? 2 : starts ? 0 : 1 };
-    })
-    .filter((x) => x !== null)
-    .sort((a, b) => a.rank - b.rank);
-  if (!ranked.length) return null;
-  return {
-    key: "reglages",
-    label: "Réglages",
-    items: ranked
-      .slice(0, limit)
-      .map(({ e }) => ({ id: `reglage:${e.href}`, title: e.label, detail: e.where, href: e.href })),
-  };
+  const found = entries.flatMap((e) => {
+    const rank = matchRank(e.label, e.words, q);
+    return rank === null
+      ? []
+      : [{ item: { id: `reglage:${e.href}`, title: e.label, detail: e.where, href: e.href }, rank }];
+  });
+  return found.length ? { key: "reglages", label: "Réglages", ...bestMatches(found, limit) } : null;
 }
 
-/** Réglages juste après les pages du menu ; une page déjà proposée comme réglage n'est pas répétée. */
+/**
+ * Réglages juste après les pages du menu ; une page déjà proposée comme réglage n'est pas répétée. Si l'un des deux n'a
+ * qu'une ressemblance et l'autre un vrai résultat, la ressemblance disparaît (« acompte » proposait « Mon compte »).
+ */
 export function withSettings(
   pages: SearchGroup | null,
   settings: SearchGroup | null,
   found: readonly SearchGroup[],
 ): SearchGroup[] {
-  if (!settings) return pages ? [pages, ...found] : [...found];
-  const shown = new Set(settings.items.map((i) => i.href));
-  const left = pages?.items.filter((i) => !shown.has(i.href)) ?? [];
-  return [...(pages && left.length ? [{ ...pages, items: left }] : []), settings, ...found];
+  const sure = [pages, settings].some((g) => g && !g.weak);
+  const [p, s] = [pages, settings].map((g) => (g && sure && g.weak ? null : g));
+  if (!s) return p ? [p, ...found] : [...found];
+  const shown = new Set(s.items.map((i) => i.href));
+  const left = p?.items.filter((i) => !shown.has(i.href)) ?? [];
+  return [...(p && left.length ? [{ ...p, items: left }] : []), s, ...found];
 }

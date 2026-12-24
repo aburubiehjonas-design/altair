@@ -4,7 +4,7 @@
  * ce module les range, estime leur durée et garde celles qui tiennent dans le temps libre choisi.
  *
  * Règle de priorité, dans l'ordre :
- *  1. niveau : « Urgent » (la loi ou de l'argent en jeu) > « Cette semaine » (une échéance arrive) > « Quand vous avez le temps » ;
+ *  1. niveau : « Urgent » (la santé, la loi ou de l'argent en jeu) > « Cette semaine » (une échéance arrive) > « Quand vous avez le temps » ;
  *  2. date : la plus proche d'abord (une tâche sans date passe après celles qui en ont une) ;
  *  3. montant : le plus gros d'abord.
  * Rien n'est coché à la main : une tâche disparaît d'elle-même quand la donnée qui la crée est réglée.
@@ -12,6 +12,7 @@
 import { toDecimal } from "@/lib/finance";
 import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
+import { strengthOfTitle } from "@/lib/haccp/recalls";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
 export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
@@ -26,7 +27,7 @@ export const TODO_MODULE_LABEL: Record<TodoModule, string> = {
 };
 
 export const LEVELS: readonly { code: TodoLevel; label: string; hint: string | null }[] = [
-  { code: "urgent", label: "Urgent", hint: "la loi ou de l'argent en jeu" },
+  { code: "urgent", label: "Urgent", hint: "la santé, la loi ou de l'argent en jeu" },
   { code: "semaine", label: "Cette semaine", hint: "une échéance arrive" },
   { code: "temps", label: "Quand vous avez le temps", hint: null },
 ];
@@ -48,6 +49,8 @@ export interface TodoTask {
   action: string;
   /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
   place?: string;
+  /** Danger pour un client : passe avant toute autre tâche urgente, quel que soit le moment de la journée. */
+  first?: boolean;
   /** Titre qui porte un nombre (« 5 nettoyages ») : la même tâche ailleurs s'y ajoute, au lieu de garder le premier nombre. */
   tally?: { key: string; n: number; one: string; many: string; end: string };
 }
@@ -154,6 +157,7 @@ export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoT
   return [...tasks].sort(
     (a, b) =>
       LEVEL_RANK[a.level] - LEVEL_RANK[b.level] ||
+      Number(!!b.first) - Number(!!a.first) ||
       rank(a.module) - rank(b.module) ||
       (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99") ||
       toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0")) ||
@@ -321,6 +325,131 @@ export function fromHaccpNow(
     }
   }
   return out;
+}
+
+/* ── HACCP : rappels de produits et écarts ouverts ─────────────────────────── */
+
+export interface GapRow {
+  source: string;
+  title: string;
+  proposed: boolean;
+}
+
+/** Écarts où des aliments peuvent être en danger : urgent. Les autres (relevé oublié, sonde muette…) : cette semaine. */
+const FOOD_AT_RISK = new Set([
+  "releve_hors_plage",
+  "sonde_hors_plage",
+  "temperature_produit",
+  "refroidissement",
+  "date_limite",
+  "reception",
+  "laboratoire",
+  "rappel_fournisseur",
+  "tiac",
+]);
+
+/**
+ * Rappels de produits et écarts encore ouverts d'un restaurant, même un jour de fermeture : l'accueil disait « Rien à faire »
+ * avec un produit rappelé en réserve. Une ligne par sorte. Pour qui ne peut pas clore (`manage` faux), un écart déjà expliqué
+ * et en attente de validation n'est plus à faire.
+ */
+export function fromOpenGaps(
+  rows: readonly GapRow[],
+  o: { establishmentId: string; place: string | null; manage: boolean },
+): TodoTask[] {
+  const open = o.manage ? rows : rows.filter((r) => !r.proposed);
+  const recalls = open.filter((r) => r.source === "rappel_produit");
+  const sure = recalls.filter((r) => strengthOfTitle(r.title) !== "a_verifier");
+  const verify = recalls.filter((r) => strengthOfTitle(r.title) === "a_verifier");
+  const gaps = open.filter((r) => r.source !== "rappel_produit");
+  const toValidate = gaps.filter((r) => r.proposed).length;
+  const names = (list: readonly GapRow[]) =>
+    list
+      .slice(0, 2)
+      // « Rappel produit (concerné) : Fromage » : le titre de la tâche dit déjà que c'est un rappel.
+      .map((r) => r.title.replace(/^Rappel produit[^:]*:\s*/, ""))
+      .join(", ") + (list.length > 2 ? "…" : "");
+  const task = (
+    kind: string,
+    list: readonly GapRow[],
+    title: { one: string; many: string; end: string },
+    rest: Pick<TodoTask, "level" | "href" | "action"> & { first?: boolean; more?: string | null },
+  ): TodoTask[] => {
+    if (!list.length) return [];
+    const { more, ...fields } = rest;
+    const tally = { key: `haccp-${kind}`, n: list.length, ...title };
+    return [
+      {
+        ...fields,
+        key: `haccp-${kind}-${o.establishmentId}`,
+        module: "haccp",
+        title: tallyTitle(tally),
+        tally,
+        detail: [names(list), more, o.place].filter(Boolean).join(" · "),
+        date: null,
+        amount: null,
+        minutes: Math.min(5 * list.length, 30),
+        ...(o.place ? { place: o.place } : {}),
+      },
+    ];
+  };
+  const recallHref = `/haccp/rappels?e=${o.establishmentId}`;
+  return [
+    ...task(
+      "rappel",
+      sure,
+      { one: "Produit rappelé", many: "Produits rappelés", end: " : ne pas servir" },
+      { level: "urgent", first: true, href: recallHref, action: "Traiter" },
+    ),
+    ...task(
+      "rappel-a-verifier",
+      verify,
+      { one: "Rappel de produit", many: "Rappels de produits", end: " à vérifier" },
+      { level: "urgent", href: recallHref, action: "Vérifier" },
+    ),
+    ...task(
+      "ecarts",
+      gaps,
+      { one: "Écart d'hygiène", many: "Écarts d'hygiène", end: " à traiter" },
+      {
+        level: gaps.some((g) => FOOD_AT_RISK.has(g.source)) ? "urgent" : "semaine",
+        href: `/haccp/actions-correctives?e=${o.establishmentId}`,
+        action: "Traiter",
+        more: toValidate ? `dont ${toValidate} à valider` : null,
+      },
+    ),
+  ];
+}
+
+/* ── RH : demandes des salariés ────────────────────────────────────────────── */
+
+/** Demandes d'absence à accepter ou refuser. Le motif n'est jamais écrit sur l'accueil : il peut toucher à la santé. */
+export function fromAbsenceRequests(
+  rows: readonly { firstName: string; lastName: string; startDate: string; endDate: string }[],
+): TodoTask[] {
+  if (!rows.length) return [];
+  const fr = (iso: string) => iso.split("-").reverse().join("/");
+  const name = (r: (typeof rows)[number]) => `${r.firstName} ${r.lastName}`.trim();
+  const one = rows.length === 1 ? rows[0]! : null;
+  const names = [...new Set(rows.map(name))];
+  return [
+    {
+      key: "rh-demandes-absence",
+      module: "rh",
+      level: "semaine",
+      title: one ? `Demande d'absence : ${name(one)}` : `${rows.length} demandes d'absence à décider`,
+      detail: one
+        ? one.startDate === one.endDate
+          ? `le ${fr(one.startDate)}`
+          : `du ${fr(one.startDate)} au ${fr(one.endDate)}`
+        : names.slice(0, 3).join(", ") + (names.length > 3 ? "…" : ""),
+      date: rows.map((r) => r.startDate).sort()[0]!,
+      amount: null,
+      minutes: 2 * rows.length,
+      href: "/equipe/demandes",
+      action: "Répondre",
+    },
+  ];
 }
 
 /* ── Achats : commandes à transmettre et livraisons à recevoir ────────────── */

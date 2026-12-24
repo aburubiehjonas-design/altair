@@ -11,7 +11,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
 import { listHaccpArchives } from "@/lib/services/haccp/haccp-archive";
-import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import { closeCorrectiveAction, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { cancelLabVisit, recordLabVisit, saveLabContract, setLabResult } from "@/lib/services/haccp/lab-sampling";
@@ -104,6 +104,33 @@ describe("dossier et archives", () => {
     expect(by["Plats témoins"]).toMatchObject({ n: 1 });
     expect(by["Décongélations"]).toMatchObject({ n: 0 });
     expect(by["Analyses du laboratoire"]).toMatchObject({ n: 2, nc: 1, cancelled: 1 });
+  });
+
+  it("C01-094 : le dossier garde un écart plus ancien resté à traiter, et la nuit du dernier jour (C01-095)", async () => {
+    const id = (await createEstablishment(A.ctx, { companyId, name: "Écarts anciens" })).id;
+    const gap = (title: string, detectedAt: string, closedAt?: string) =>
+      db.insert(CA).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: id,
+        source: "manuel",
+        title,
+        detectedAt: new Date(detectedAt),
+        dedupKey: title,
+        ...(closedAt ? { closedAt: new Date(closedAt), closedBy: A.ctx.userId, actionTaken: "Réparé, contrôlé" } : {}),
+      });
+    await gap("Ancien ouvert", "2026-09-10T10:00:00Z");
+    await gap("Ancien clos avant", "2026-09-10T10:00:00Z", "2026-09-12T10:00:00Z");
+    await gap("Ancien clos pendant", "2026-09-10T10:00:00Z", "2026-10-02T10:00:00Z");
+    await gap("Nuit du dernier jour", "2026-10-31T23:30:00Z"); // 0 h 30 à Paris : service du 31
+    await gap("Après", "2026-11-01T10:00:00Z");
+    const period = { from: "2026-10-01", to: "2026-10-31" };
+    const l = await listCorrectiveActions(A.ctx, [id], { status: "toutes", period });
+    expect(l.map((x) => x.action.title).sort()).toEqual([
+      "Ancien clos pendant",
+      "Ancien ouvert",
+      "Nuit du dernier jour",
+    ]);
+    expect((await haccpPeriodSummary(A.ctx.organizationId, id, period)).corrective).toEqual({ total: 1, open: 1 });
   });
 
   it.each(["plats témoins", "nuisibles", "laboratoire"])(

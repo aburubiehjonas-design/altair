@@ -28,7 +28,7 @@ export default async function NewGooglePostPage({
       <PageHeader
         eyebrow="Actualités Google"
         title="Écrire une actualité"
-        description="Une actualité écrite ici est validée d'office : elle partira à la date choisie, entre 8 h et 22 h, dès que l'accès Google est actif."
+        description="Elle part sans autre validation, entre 8 h et 22 h, si l'accès Google est actif."
       />
       {!st.readiness.ready && (
         <div className="mb-4">

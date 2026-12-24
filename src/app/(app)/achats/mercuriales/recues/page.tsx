@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -159,7 +160,7 @@ export default async function ReceivedPriceListsPage() {
                         pending="Application…"
                       >
                         <div className="overflow-x-auto">
-                          <table className="w-full text-sm">
+                          <PhoneTable className="w-full text-sm">
                             <thead className="text-left text-xs text-muted">
                               <tr>
                                 <th className="w-8 py-1" />
@@ -206,7 +207,7 @@ export default async function ReceivedPriceListsPage() {
                                 </tr>
                               ))}
                             </tbody>
-                          </table>
+                          </PhoneTable>
                         </div>
                       </ActionForm>
                     )}

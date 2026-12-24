@@ -96,6 +96,7 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
       invoiceRef: str(f, "invoiceRef"),
       nextDueOn: str(f, "nextDueOn"),
       resolveIssue: f.get("resolveIssue") === "on",
+      registerTopic: str(f, "registerTopic"),
     });
     return r.nextDueOn
       ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`

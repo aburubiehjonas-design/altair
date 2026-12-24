@@ -12,15 +12,7 @@
  * - Business Information v1 : GET /v1/locations/{id}?readMask=…
  * Les mêmes accès que les avis (demande d'accès Business Profile) sont nécessaires ; sans eux, Google répond quota 0.
  */
-import {
-  GBP_INFO,
-  GoogleError,
-  classifyError,
-  defaultFetcher,
-  httpsUri,
-  isLocationName,
-  type GoogleFetcher,
-} from "./business";
+import { GBP_INFO, GoogleError, call, defaultFetcher, httpsUri, isLocationName, type GoogleFetcher } from "./business";
 import { fromGoogleHours, type WeekHours } from "./fiche-edit";
 import { logged } from "@/lib/fallback";
 
@@ -100,22 +92,8 @@ const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[])
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-/** Même transport et mêmes messages d'erreur que les avis (classifyError). */
-async function get(token: string, url: string, f: GoogleFetcher) {
-  let res;
-  try {
-    res = await f(url, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
-  } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
-  }
-  const text = await res.text();
-  if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
-  try {
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
-  } catch {
-    throw new GoogleError("Réponse illisible de Google.");
-  }
-}
+/** Même transport et mêmes messages d'erreur que les avis. */
+const get = (token: string, url: string, f: GoogleFetcher) => call(token, "GET", url, f);
 
 /** « accounts/1/locations/2 » → « locations/2 » (les API Performance et Information n'ont pas le compte dans le chemin). */
 export const locationId = (locationName: string) => {
