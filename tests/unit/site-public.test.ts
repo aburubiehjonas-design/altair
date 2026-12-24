@@ -5,6 +5,7 @@ import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, mo
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
+import { GUIDES } from "@/lib/site/guides";
 import { PACKS } from "@/lib/modules/packs";
 import { fr, frDeep, frShown } from "@/lib/site/typo";
 import { legalOutline } from "@/components/legal/legal-page";
@@ -504,5 +505,26 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(readFileSync("src/components/site/stores.tsx", "utf8")).toContain("row-span-2");
     for (const f of ["securite/page.tsx", "modules/[slug]/page.tsx"])
       expect(readFileSync(`src/app/decouvrir/${f}`, "utf8"), f).toContain("frShown(");
+  });
+
+  it("création de compte : deux cases par ligne au téléphone, aide du mot de passe à part, retour au site", () => {
+    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    // La règle du mot de passe dans l'intitulé passait à la ligne et décalait les deux cases (tour 5 du chantier 09).
+    expect(f).not.toContain("Mot de passe (12");
+    expect(f).toContain('aria-describedby="password-aide"');
+    expect(f).toContain("Retour au site ALTAIR");
+    expect(readFileSync("src/components/site/demo.tsx", "utf8")).toContain("grid grid-cols-3 gap-2");
+  });
+
+  it("solutions : chaque page montre une vraie capture, avec sa jumelle téléphone ; métiers sans doublon au téléphone", () => {
+    for (const g of GUIDES) {
+      expect(existsSync(`public${g.shot.src}`), g.slug).toBe(true);
+      expect(phoneVariant(g.shot.src), g.slug).toBeTruthy();
+      expect(g.shot.alt.length, g.slug).toBeGreaterThan(20);
+    }
+    // Sans script, la liste complète des métiers reste la seule lisible : elle n'est retirée que si le script tourne.
+    expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
+      /\(width < 40rem\) and \(scripting: enabled\) \{\s*\.st-metiers-liste/,
+    );
   });
 });

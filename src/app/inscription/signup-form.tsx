@@ -213,39 +213,35 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
       <fieldset className="space-y-3" data-signup-company>
         {legend(2, "La société")}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {field("companyName", "Raison sociale", 120, {
-            required: true,
-            autoComplete: "organization",
-            placeholder: "Ex. SAS Les Tilleuls",
-          })}
-          <details className="rounded-lg border border-border px-3 py-2 sm:col-span-2" data-signup-more>
-            <summary className="cursor-pointer text-sm font-medium text-muted">
-              Plus d’informations (facultatif)
-            </summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
-              {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
-              {field("registeredAddress", "Siège social", 200)}
-              {field("representativeName", "Dirigeant", 120)}
-              {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
-              {field(
-                "contactEmail",
-                "E-mail de la société",
-                200,
-                { type: "email", autoComplete: "off" },
-                "Reprend votre e-mail de connexion : modifiable.",
-              )}
-              {field(
-                "contactPhone",
-                "Téléphone de la société",
-                25,
-                { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
-                "L'annuaire public ne donne pas le téléphone.",
-              )}
-            </div>
-          </details>
-        </div>
+        {field("companyName", "Raison sociale", 120, {
+          required: true,
+          autoComplete: "organization",
+          placeholder: "Ex. SAS Les Tilleuls",
+        })}
+        <details className="rounded-lg border border-border px-3 py-2" data-signup-more>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Plus d’informations (facultatif)</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
+            {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
+            {field("registeredAddress", "Siège social", 200)}
+            {field("representativeName", "Dirigeant", 120)}
+            {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
+            {field(
+              "contactEmail",
+              "E-mail de la société",
+              200,
+              { type: "email", autoComplete: "off" },
+              "Reprend votre e-mail de connexion : modifiable.",
+            )}
+            {field(
+              "contactPhone",
+              "Téléphone de la société",
+              25,
+              { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
+              "L'annuaire public ne donne pas le téléphone.",
+            )}
+          </div>
+        </details>
         <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
       </fieldset>
 
@@ -255,8 +251,10 @@ export function SignupForm({ stamp }: { stamp: string }) {
           required: true,
           placeholder: "Ex. Les Tilleuls",
         })}
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-          {field("addressLine", "Adresse", 200, { autoComplete: "address-line1" })}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+          <div className="col-span-2 sm:col-span-1">
+            {field("addressLine", "Adresse", 200, { autoComplete: "address-line1" })}
+          </div>
           {field("postalCode", "Code postal", 5, { inputMode: "numeric", autoComplete: "postal-code" })}
           {field("city", "Ville", 80, { required: true, autoComplete: "address-level2" })}
         </div>
@@ -279,7 +277,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
       <fieldset className="space-y-3" data-signup-you>
         {legend(4, "Votre accès")}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           {field("firstName", "Prénom", 60, { required: true, autoComplete: "given-name" })}
           {field("lastName", "Nom", 60, { required: true, autoComplete: "family-name" })}
         </div>
@@ -287,7 +285,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="password" required>
-              Mot de passe (12 caractères min.)
+              Mot de passe
             </Label>
             <PasswordInput
               id="password"
@@ -296,7 +294,11 @@ export function SignupForm({ stamp }: { stamp: string }) {
               minLength={12}
               required
               autoComplete="new-password"
+              aria-describedby="password-aide"
             />
+            <p id="password-aide" className="mt-1 text-xs text-muted">
+              12 caractères au minimum.
+            </p>
           </div>
           <div>
             <Label htmlFor="confirm" required>
@@ -343,6 +345,14 @@ export function SignupForm({ stamp }: { stamp: string }) {
           className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
         >
           Se connecter
+        </Link>
+      </p>
+      <p className="text-center text-sm">
+        <Link
+          href="/decouvrir"
+          className="text-muted hover:text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
+          ← Retour au site ALTAIR
         </Link>
       </p>
     </form>

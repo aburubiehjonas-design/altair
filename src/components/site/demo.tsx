@@ -141,10 +141,11 @@ function HaccpDemo() {
   const total = EQUIP.length + CLEAN.length;
   const pct = Math.round((done * 100) / total);
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-      <div className="lg:col-span-2 flex items-center gap-5 rounded-card border border-border bg-surface p-5 shadow-xs">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1fr]">
+      <div className="lg:col-span-2 flex flex-wrap items-center gap-5 rounded-card border border-border bg-surface p-5 shadow-xs">
         <Ring pct={pct} />
-        <div>
+        {/* Texte agrandi : le compte passe sous l'anneau au lieu d'être coupé. */}
+        <div className="min-w-0" style={{ flex: "1 1 10rem" }}>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">HACCP du jour · Brasserie Démo</p>
           <p className="mt-1 font-display text-xl font-bold tracking-[-0.02em]">
             {done === total
@@ -203,7 +204,7 @@ function HaccpDemo() {
                     </button>
                   </div>
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <p className={`text-xs font-semibold ${ok ? "text-success" : "text-danger"}`}>
                     {ok ? "Dans la plage" : "Hors plage : une action corrective sera demandée"}
                   </p>
@@ -553,13 +554,16 @@ function ClockDemo() {
   const present = Object.values(state).filter((c) => c.in && !c.out).length;
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
           ["Présents", present],
           ["Attendus aujourd'hui", CREW.length],
           ["Pointages du jour", Object.values(state).reduce((s, c) => s + (c.in ? 1 : 0) + (c.out ? 1 : 0), 0)],
         ].map(([l, v]) => (
-          <div key={l as string} className="rounded-card border border-border bg-surface p-5 shadow-xs">
+          <div
+            key={l as string}
+            className="flex flex-col justify-between rounded-card border border-border bg-surface p-3 shadow-xs sm:p-5"
+          >
             <p className="text-xs text-muted">{l}</p>
             <p className="num mt-1 font-display text-3xl font-extrabold">{v}</p>
           </div>
