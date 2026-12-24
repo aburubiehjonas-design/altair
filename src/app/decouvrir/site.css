@@ -211,3 +211,23 @@ a.st-store:hover { transform: translateY(-2px); }
   [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
   .site [role="tab"][aria-selected="true"] { outline: 2px solid; }
 }
+
+/* Icône puis texte : le texte passe sous l'icône quand la personne agrandit les caractères, au lieu d'être coupé. */
+.st-ligne { flex-wrap: wrap; }
+.st-ligne > :last-child { flex: 1 1 9rem; min-width: 0; overflow-wrap: break-word; }
+
+/* Impression (une fiche « Conseils » s'affiche en cuisine) : texte noir sur blanc, sans menu, bouton ni pied de page. */
+@media print {
+  .st-head, .site footer, .st-ecran, .st-btn, .st-aurora, .st-stars, .st-gridlines { display: none !important; }
+  .site .st-night { background: none !important; }
+  .site .st-night, .site .st-night *, .site .text-white, .site .text-white * { color: #000 !important; }
+  .site::before { content: "ALTAIR · altair.paris"; font-size: 9pt; }
+  .site section { padding-block: 14px !important; }
+  .site [data-reveal] { opacity: 1 !important; transform: none !important; }
+  .site .st-display { font-size: 26pt !important; line-height: 1.1; }
+  .site .st-h2 { font-size: 18pt; }
+  .site :is(h1, h2, h3) { break-after: avoid; }
+  .site :is(li, tr, figure, .st-card) { break-inside: avoid; }
+  .site .st-card { box-shadow: none; }
+  .site details::details-content { content-visibility: visible; block-size: auto; }
+}
