@@ -438,7 +438,7 @@ export default async function ProfitPage({
                 {PROFIT_GRANULARITIES.find((g) => g.code === granularity)!.label} par{" "}
                 {granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois"}
                 {data.comparePeriod && (
-                  <span className="font-normal text-muted"> · comparé : {cmpLabel.label.toLowerCase()}</span>
+                  <span className="font-normal text-muted"> · comparé&nbsp;: {cmpLabel.label.toLowerCase()}</span>
                 )}
               </CardTitle>
               <PhoneFold label="Voir le tableau détaillé">
