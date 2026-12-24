@@ -10,6 +10,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createUser } from "@/lib/services/core/auth";
 import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
 import {
+  closeForCancelledSourceTx,
   closeCorrectiveAction,
   decideCorrectiveAction,
   reportCorrectiveAction,
@@ -197,6 +198,34 @@ describe("HX-03 : livraison non conforme", () => {
 });
 
 describe("HX-04 : laboratoire", () => {
+  it("C01-075 et C01-076 : non conforme dès la saisie ouvre un écart ; un écart clos ne cache pas un nouveau non conforme", async () => {
+    const before = await notes(director.userId, "ecart_ouvert");
+    const v = await recordLabVisit(
+      staff,
+      { establishmentId: est, visitOn: "2026-12-02", samples: "Mousse au chocolat", result: "non_conforme" },
+      new Date("2026-12-07T10:00:00Z"),
+    );
+    const gaps = () =>
+      db
+        .select()
+        .from(CA)
+        .where(and(eq(CA.source, "laboratoire"), eq(CA.sourceId, v.id)));
+    expect(await gaps()).toHaveLength(1);
+    expect((await gaps())[0]!.detail).toContain("Mousse au chocolat");
+    expect(await notes(director.userId, "ecart_ouvert")).toBe(before + 1);
+
+    // Encore ouvert : le même écart suffit.
+    await setLabResult(chef, v.id, { result: "conforme", correctionReason: "Rapport rectifié par le laboratoire" });
+    await setLabResult(chef, v.id, { result: "non_conforme", correctionReason: "Erreur, le rapport reste mauvais" });
+    expect(await gaps()).toHaveLength(1);
+
+    // Clos entre-temps : un nouveau s'ouvre, l'ancien n'est pas retouché.
+    await closeForCancelledSourceTx(db, chef, { source: "laboratoire", sourceIds: [v.id], why: "essai" });
+    await setLabResult(chef, v.id, { result: "conforme", correctionReason: "Rapport rectifié par le laboratoire" });
+    await setLabResult(chef, v.id, { result: "non_conforme", correctionReason: "Contre-analyse encore mauvaise" });
+    expect((await gaps()).map((g) => !g.closedAt).sort()).toEqual([false, true]);
+  });
+
   it("non conforme ouvre un écart ; résultat rendu figé sans motif et sans responsable", async () => {
     const v = await recordLabVisit(
       staff,

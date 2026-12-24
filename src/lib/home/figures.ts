@@ -273,6 +273,8 @@ export interface BriefInput {
   urgent: { count: number; first: string | null };
   /** Équipe et livraisons du jour. */
   openShifts: number;
+  /** Personnes prévues aujourd'hui mais absentes. */
+  away: number;
   lateDeliveries: number;
   tiles: readonly HomeTile[];
   monthName: string;
@@ -319,6 +321,13 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       tone: "warning",
       href: pay.href,
       text: `Masse salariale à ${tileValue(pay.figure)} des ventes, au-dessus de votre seuil.`,
+    });
+  if (i.away)
+    out.push({
+      key: "absents",
+      tone: "warning",
+      href: "/planning",
+      text: `${pluriel(i.away, "personne")} au planning d'aujourd'hui ${i.away > 1 ? "sont absentes" : "est absente"}.`,
     });
   if (i.openShifts)
     out.push({

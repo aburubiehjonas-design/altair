@@ -8,7 +8,7 @@
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -50,7 +50,7 @@ export async function openCorrectiveActionTx(tx: Tx | DB, o: OpenInput): Promise
       sourceId: o.sourceId ?? null,
       dedupKey: o.dedupKey,
       title: o.title.slice(0, 200),
-      detail: o.detail?.slice(0, 1000) ?? null,
+      detail: o.detail?.slice(0, 2000) ?? null,
       detectedAt: o.detectedAt ?? new Date(),
       createdBy: o.createdBy ?? null,
     })
@@ -234,20 +234,24 @@ async function assertBackInRange(dbx: DB, row: typeof CA.$inferSelect, immediate
     .innerJoin(schema.equipment, eq(schema.equipment.id, R.equipmentId))
     .where(and(eq(R.id, row.sourceId), eq(R.organizationId, row.organizationId)));
   if (!src) return;
+  // Sonde (C01-080) : un seul écart couvre tout l'épisode, c'est donc la dernière mesure qui compte. Une mesure bonne entre
+  // deux mauvaises laissait clore l'écart d'un froid encore en panne. Relevé à la main : chaque mauvais relevé a son écart.
+  const probe = row.source === "sonde_hors_plage";
   const [ok] = await dbx
-    .select({ id: R.id })
+    .select({ conform: R.conform })
     .from(R)
     .where(
       and(
         eq(R.organizationId, row.organizationId),
         eq(R.equipmentId, src.eq),
         gt(R.readAt, src.at),
-        eq(R.conform, true),
+        probe ? undefined : eq(R.conform, true),
         isNull(R.cancelledAt),
       ),
     )
+    .orderBy(desc(R.readAt))
     .limit(1);
-  if (!ok)
+  if (!ok?.conform)
     throw new HaccpError(
       `${src.name} : pas encore de relevé revenu dans la plage. Faites un nouveau relevé, ou choisissez « Produits jetés » ou « Produits mis dans un autre froid ».`,
     );
@@ -295,9 +299,23 @@ export async function closeCorrectiveAction(
     const [after] = await tx
       .update(CA)
       .set(set)
-      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      .where(
+        and(
+          eq(CA.id, id),
+          isNull(CA.closedAt),
+          // Appli HACCP, tour 15 : la proposition d'un collègue attend sa réponse, une autre tablette ne l'efface pas.
+          manager ? undefined : or(isNull(CA.proposedAt), eq(CA.proposedBy, ctx.userId)),
+        ),
+      )
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective est déjà close.");
+    if (!after) {
+      const [cur] = await tx.select({ closedAt: CA.closedAt }).from(CA).where(eq(CA.id, id));
+      throw new HaccpError(
+        cur?.closedAt
+          ? "Cette action corrective est déjà close."
+          : "Un collègue a déjà proposé une action pour cet écart : elle attend la réponse du responsable.",
+      );
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -383,9 +401,10 @@ export async function decideCorrectiveAction(
     const [after] = await tx
       .update(CA)
       .set(set)
-      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      // Seulement la proposition lue : une autre, arrivée entre-temps, n'est ni validée ni refusée à sa place.
+      .where(and(eq(CA.id, id), isNull(CA.closedAt), eq(CA.proposedAt, row.proposedAt!)))
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective vient d'être close : rechargez la page.");
+    if (!after) throw new HaccpError("Cette action corrective vient de changer : rechargez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

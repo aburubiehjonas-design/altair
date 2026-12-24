@@ -61,6 +61,9 @@ describe("cartes de fidélité (v0.571)", () => {
     await expect(
       publicSignup(code, { firstName: "R", lastName: "Bot", email: "bot@example.com", website: "x" }, { ip: null }),
     ).rejects.toThrow(/refusée/);
+    await expect(
+      publicSignup(code, { firstName: "piege-site.com", lastName: "T", email: "l.t@example.com" }, { ip: null }),
+    ).rejects.toThrow(/adresse de site/);
     const card = (
       await publicSignup(
         code,

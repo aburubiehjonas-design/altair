@@ -180,7 +180,12 @@ export function normalizedWords(text: string): string[] {
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}€$£%.,-]+/u)
-    .map((w) => w.replace(/^[.,-]+|[.,-]+$/g, ""))
+    .map((w) => {
+      // Fin de mot retirée signe par signe : une expression relisait toute une ligne de points depuis chacun d'eux (C13-031).
+      let fin = w.length;
+      while (fin > 0 && ".,-".includes(w[fin - 1]!)) fin--;
+      return w.slice(0, fin).replace(/^[.,-]+/, "");
+    })
     .filter((w) => w.length > 0);
 }
 

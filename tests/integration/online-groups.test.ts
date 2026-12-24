@@ -64,6 +64,9 @@ describe("demandes de groupe en ligne", () => {
   });
 
   it("crée la demande dans Commercial, relance du jour, cloche et journal", async () => {
+    await expect(
+      publicGroupRequest(token, { ...request(), contactName: "Voir www.piege.test" }, META, NOW),
+    ).rejects.toThrow(/adresse de site/);
     const r = await publicGroupRequest(token, request(), META, NOW);
     const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, r.leadId));
     expect(lead).toMatchObject({

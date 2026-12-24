@@ -291,6 +291,7 @@ export async function horairesDe(d: Demande): Promise<Bloc | null> {
         inArray(S.establishmentId, ids),
         between(S.date, from, to),
         eq(S.noShow, false),
+        expectedShift(),
       ),
     )
     .orderBy(S.date, S.startTime);

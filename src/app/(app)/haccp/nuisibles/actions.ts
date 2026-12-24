@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import {
   addPestDocuments,
+  checkPestFiles,
   cancelVisit,
   recordVisit,
   removePestDocument,
@@ -31,6 +32,14 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
+    const docs = await docsOf(f);
+    if (docs.length) checkPestFiles(docs);
+    const file = f.get("trapPlan");
+    // Type lu dans le fichier : un téléphone peut l'envoyer sans type, et le refus arrivait après l'enregistrement du contrat.
+    const plan =
+      file instanceof File && file.size > 0
+        ? checkPestFiles([{ bytes: new Uint8Array(await file.arrayBuffer()) }])[0]!
+        : null;
     const c = await saveContract(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
       providerName: str(f, "providerName"),
@@ -42,10 +51,7 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
       visitsPerYear: str(f, "visitsPerYear"),
       notes: str(f, "notes"),
     });
-    const file = f.get("trapPlan");
-    if (file instanceof File && file.size > 0)
-      await setTrapPlan(s.ctx, c.id, { bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type });
-    const docs = await docsOf(f);
+    if (plan) await setTrapPlan(s.ctx, c.id, plan);
     if (docs.length) await addPestDocuments(s.ctx, "contrat", c.id, docs);
   } catch (e) {
     return toHygieneError(e);
@@ -61,6 +67,8 @@ export async function recordVisitAction(_p: FormState, f: FormData): Promise<For
     const withSignLink = f.get("signLink") === "1";
     let token: string | null;
     try {
+      const docs = await docsOf(f);
+      if (docs.length) checkPestFiles(docs);
       let visitId: string;
       ({
         token,
@@ -81,7 +89,6 @@ export async function recordVisitAction(_p: FormState, f: FormData): Promise<For
         },
         { withSignLink },
       ));
-      const docs = await docsOf(f);
       if (docs.length) await addPestDocuments(s.ctx, "bon_passage", visitId, docs);
     } catch (e) {
       return toHygieneError(e);
