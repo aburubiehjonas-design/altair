@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
 import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
@@ -1373,18 +1374,46 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
 const understood = ({ lines, totals }: FinanceReport) =>
   lines.length + [totals.ht, totals.tva, totals.ttc].filter(Boolean).length;
 
+/** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
+function tiltOf(words: OcrWord[]): number {
+  const lines = new Map<number, OcrWord[]>();
+  for (const w of words) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  const slopes = [...lines.values()].flatMap((l) => {
+    const [a, b] = [l[0]!.box, l.at(-1)!.box];
+    const far = b.x - a.x;
+    // Bas des mots : « g » et « A » n'ont pas le même milieu. Trop court, un mot de travers fausserait tout.
+    return far > 12 * a.h ? [(b.y + b.h - a.y - a.h) / far] : [];
+  });
+  slopes.sort((a, b) => a - b);
+  const mid = slopes[slopes.length >> 1] ?? 0;
+  return Math.abs(mid) < 0.1 ? mid : 0;
+}
+
 /**
- * Le même document lu rangée par rangée : le texte ordinaire donne les cases d'un tableau quadrillé l'une sous l'autre, et
- * plus aucune ligne de facture ne s'y reconnaît. Les pages scannées gardent leur lecture OCR.
+ * Le même document lu rangée par rangée : le texte ordinaire et l'OCR donnent souvent les cases d'un tableau quadrillé l'une
+ * sous l'autre, et plus aucune ligne de facture ne s'y reconnaît.
  */
 async function textByRows(dir: string, r: ReadResult): Promise<string> {
-  if (!r.pdf || !r.nativePages.length) return "";
+  const read = (page: number) => {
+    // Un trait de tableau se lit souvent « | ».
+    const words = r.words.filter((w) => w.page === page && !/^[|[\]_—]+$/.test(w.text));
+    const tilt = tiltOf(words);
+    return toRows(
+      words.map(({ text, box: b }) => {
+        const y0 = b.y - tilt * (b.x + b.w / 2);
+        return { text, x0: b.x, y0, x1: b.x + b.w, y1: y0 + b.h };
+      }),
+    )
+      .map((row) => row.cells.map((c) => c.text).join("   "))
+      .join("\n");
+  };
+  if (!r.pdf || !r.nativePages.length) return r.ocrPages.map(read).join("\n");
   const t = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", r.pdf.path, "-"], {
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
   const rows = t.stdout.toString("utf8").split("\f");
-  return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? page : (rows[i] ?? page))).join("\n");
+  return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? read(i + 1) : (rows[i] ?? page))).join("\n");
 }
 
 async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {

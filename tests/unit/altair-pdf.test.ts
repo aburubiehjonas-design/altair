@@ -708,3 +708,10 @@ describe("contrôle d'une image produite et fichier de mots de passe", () => {
     });
   });
 });
+
+it("OCR : un trait de tableau n'est pas du texte, un « | » écrit à la hauteur des mots le reste", () => {
+  const row = (n: number, h: number, t: string) =>
+    ["5", "1", "1", "1", "1", n, n * 50, "10", "40", h, "95", t].join("\t");
+  const tsv = ["entête", row(1, 21, "Qté"), row(2, 35, "|"), row(3, 21, "PU"), row(4, 24, "|"), row(5, 21, "HT")];
+  expect(parseTesseractTsv(tsv.join("\n"), 1).text).toBe("Qté PU | HT");
+});

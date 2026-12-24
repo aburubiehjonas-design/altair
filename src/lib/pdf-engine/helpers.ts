@@ -178,11 +178,16 @@ export function parseTesseractTsv(tsv: string, page: number): { text: string; wo
   const lines = new Map<string, string[]>();
   const words: OcrWord[] = [];
   const order: string[] = [];
-  for (const r of rows) {
+  const read = rows.flatMap((r) => {
     const c = r.split("\t");
-    if (c.length < 12 || c[0] !== "5") continue;
     const text = c.slice(11).join("\t").trim();
-    if (!text) continue;
+    return c.length >= 12 && c[0] === "5" && text ? [{ c, text }] : [];
+  });
+  // Un trait de tableau se lit « | » ou « [ », nettement plus haut que les mots : ce n'est pas du texte.
+  const heights = read.map(({ c }) => Number(c[9])).sort((x, y) => x - y);
+  const tall = 1.3 * (heights[heights.length >> 1] ?? 0);
+  for (const { c, text } of read) {
+    if (/^[|[\]]+$/.test(text) && Number(c[9]) > tall) continue;
     const key = `${c[2]}-${c[3]}-${c[4]}`;
     if (!lines.has(key)) {
       lines.set(key, []);
