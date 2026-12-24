@@ -1,4 +1,6 @@
 "use client";
+import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
+import { pluriel } from "@/lib/format/pluriel";
 import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -815,8 +817,11 @@ export function ReceptionForm({
     }
     setOpenId(null);
   };
-  const cold = haccp ? lines.filter((l) => l.temp && !l.temp.doubt) : [];
-  const unsure = haccp ? lines.filter((l) => l.temp?.doubt) : [];
+  /** Températures encore à relever : ni les produits déjà mesurés, ni ceux qui ne sont pas arrivés. */
+  const toMeasure = haccp ? stillToMeasure(lines, vals, temps) : [];
+  const measured = haccp ? lines.filter((l) => temps[l.id]?.trim()).length : 0;
+  const cold = toMeasure.filter((l) => !l.temp!.doubt);
+  const unsure = toMeasure.filter((l) => l.temp!.doubt);
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
   const signedTemp = (l: (typeof lines)[number], v: string) => {
     const t = v.replace(",", ".").trim();
@@ -917,6 +922,7 @@ export function ReceptionForm({
                         {priceGap && ` à ${v.p.trim() || "…"} €`}
                       </>
                     )}
+                    {temps[l.id]?.trim() && <> · {signedTemp(l, temps[l.id]!)!.replace(".", ",")} °C</>}
                     {x.note && <> · « {x.note} »</>}
                   </span>
                 </span>
@@ -1027,6 +1033,25 @@ export function ReceptionForm({
                     </div>
                   </div>
                 </div>
+                {q && !q.isZero() ? (
+                  <button
+                    type="button"
+                    onClick={() => setV({ q: "0" })}
+                    className="mt-1 min-h-11 text-sm font-semibold text-danger touch-manipulation"
+                    data-reception-none
+                  >
+                    Pas livré du tout
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setV({ q: fmtQ(l.quantity) })}
+                    className="mt-1 min-h-11 text-sm font-semibold text-accent touch-manipulation"
+                    data-reception-all
+                  >
+                    Tout est arrivé
+                  </button>
+                )}
                 {diffQ && !diffQ.isZero() && (
                   <p
                     className={`mt-1.5 flex items-center gap-1 text-xs font-semibold ${diffQ.lt(0) ? "text-danger" : "text-info"}`}
@@ -1162,6 +1187,12 @@ export function ReceptionForm({
             </div>
           );
         })()}
+      {measured > 0 && cold.length + unsure.length === 0 && (
+        <p className="text-sm font-medium text-success" role="status" data-reception-measured>
+          <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />{" "}
+          {pluriel(measured, "température relevée", "températures relevées")}
+        </p>
+      )}
       {cold.length + unsure.length > 0 && (
         <div
           className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm"

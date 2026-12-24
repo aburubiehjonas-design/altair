@@ -5,13 +5,16 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { getOrder, orderEmailText, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { cancelOrder, getOrder, orderEmailText, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import {
   addGroupEstablishment,
+  confirmOrderGroup,
   createOrderGroup,
   getOrderGroup,
   groupEmailText,
+  listOrderGroups,
   sendOrderGroup,
+  setOrderGroupDate,
 } from "@/lib/services/purchasing/order-groups";
 import { prepareFromTemplate, runOrderTemplates, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -176,6 +179,70 @@ describe("Commande groupée", () => {
     expect(added[0]!.lines.map((l) => [l.name, l.line.quantity])).toEqual([["Savon", "4.0000"]]);
     expect(added[0]!.order.comment).toMatch(/Prix inconnu, à saisir.*Savon/);
     expect(g.totals.feeHt.toFixed()).toBe("10.00");
+  });
+});
+
+describe("Commande groupée, tour 12", () => {
+  const NEXT = "2027-01-15";
+  let gid: string;
+  const ordersOf = async () => (await getOrderGroup(A.ctx, gid)).orders;
+
+  it("la date change sur le groupe et sur tous ses bons, plus après l'envoi", async () => {
+    gid = (
+      await createOrderGroup(A.ctx, {
+        supplierId: second,
+        expectedDate: DAY,
+        comment: "Merci de sonner",
+        establishmentIds: [e1, e2],
+        prefill: false,
+      })
+    ).id;
+    await setOrderGroupDate(A.ctx, gid, NEXT);
+    expect((await getOrderGroup(A.ctx, gid)).group.expectedDate).toBe(NEXT);
+    expect((await ordersOf()).map((o) => o.order.expectedDate)).toEqual([NEXT, NEXT]);
+    await expect(setOrderGroupDate(A.ctx, gid, "2027-02-31")).rejects.toThrow();
+  });
+
+  it("produit à 0 € signalé avant la validation", async () => {
+    const [a, b] = await ordersOf();
+    const line = (unitPriceHt: string) => [{ itemId: vin, amount: "20", unitPriceHt }];
+    await saveOrderDraft(A.ctx, a!.order.id, { expectedDate: NEXT, comment: a!.order.comment, lines: line("0") });
+    await saveOrderDraft(A.ctx, b!.order.id, {
+      expectedDate: NEXT,
+      comment: "Merci de sonner. Livrer par la cour",
+      lines: line("6"),
+    });
+    expect((await getOrderGroup(A.ctx, gid)).unpriced).toEqual(["Vin blanc"]);
+    await saveOrderDraft(A.ctx, a!.order.id, { expectedDate: NEXT, comment: a!.order.comment, lines: line("6") });
+    expect((await getOrderGroup(A.ctx, gid)).unpriced).toEqual([]);
+  });
+
+  it("e-mail : le commentaire d'un bon est transmis avec cet établissement, celui du groupe une seule fois", async () => {
+    await expect(confirmOrderGroup(A.ctx, gid)).rejects.toThrow(/Validez d'abord/);
+    await sendOrderGroup(A.ctx, gid, DAY);
+    await expect(setOrderGroupDate(A.ctx, gid, DAY)).rejects.toThrow(/déjà envoyée/);
+    const { body } = groupEmailText(await getOrderGroup(A.ctx, gid), "Groupe SAS");
+    expect(body).toContain("Livrer par la cour");
+    expect(body.match(/Merci de sonner/g)).toHaveLength(1);
+    expect(body.indexOf("Livrer par la cour")).toBeGreaterThan(body.indexOf("Deux"));
+  });
+
+  it("confirmée en une fois ; un bon annulé sort du total, tous annulés = commande annulée", async () => {
+    const row = async () => (await listOrderGroups(A.ctx, [e1, e2, e3])).find((r) => r.g.id === gid)!;
+    expect(await confirmOrderGroup(A.ctx, gid)).toBe(2);
+    expect((await ordersOf()).map((o) => o.order.status)).toEqual(["confirmed", "confirmed"]);
+    await expect(confirmOrderGroup(A.ctx, gid)).rejects.toThrow(/Aucun bon/);
+    const [a, b] = await ordersOf();
+    await cancelOrder(A.ctx, a!.order.id, "Fermeture exceptionnelle");
+    const fiche = await getOrderGroup(A.ctx, gid);
+    expect([(await row()).orders, Number((await row()).totalHt), (await row()).status]).toEqual([
+      1,
+      Number(fiche.totals.totalHt.toFixed()),
+      "sent",
+    ]);
+    await cancelOrder(A.ctx, b!.order.id, "Fermeture exceptionnelle");
+    expect((await row()).status).toBe("cancelled");
+    expect((await getOrderGroup(A.ctx, gid)).status).toBe("cancelled");
   });
 });
 
