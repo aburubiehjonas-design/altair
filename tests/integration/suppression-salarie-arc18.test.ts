@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
+import { eq, getTableName } from "drizzle-orm";
+import { PgTable } from "drizzle-orm/pg-core";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee, deleteEmployee, employeeDeletionBlockers } from "@/lib/services/team/team";
@@ -134,6 +136,8 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
     const partAvecLaFiche = [
       "clock_pins",
       "employee_availabilities",
+      // Signature dessinée d'avance : les documents signés avec elle bloquent déjà.
+      "employee_signatures",
       "employee_skills",
       "employee_transport_requests",
       "onboarding_items",
@@ -144,14 +148,16 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
       "sales_quiz_answers",
       "sales_server_links",
     ];
+    // La ligne reste, sans lien : la tablette, le candidat ou le nom écrit dessus suffisent.
+    const resteSansLui = ["candidates", "employees", "tablet_devices"];
     const bloque = [
+      "accident_records",
       "absence_requests",
       "clock_events",
       "employee_contracts",
       "employee_files",
       "employee_health_coverages",
       "employee_reviews",
-      "employee_signatures",
       "employee_trainings",
       "employee_transport_allowances",
       "employee_transport_passes",
@@ -161,14 +167,27 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
       "payroll_bonuses",
       "payroll_deductions",
       "planning_signatures",
+      "privacy_requests",
+      "register_entries",
       "shifts",
       "signature_requests",
       "staff_meals",
     ];
     const { rows } = await pool.query<{ t: string }>(
       `SELECT DISTINCT conrelid::regclass::text AS t FROM pg_constraint
-       WHERE contype = 'f' AND confrelid = 'employees'::regclass AND confdeltype IN ('c', 'a', 'r')`,
+       WHERE contype = 'f' AND confrelid = 'employees'::regclass AND confdeltype IN ('c', 'a', 'r', 'n')`,
     );
-    expect(rows.map((r) => r.t).sort()).toEqual([...partAvecLaFiche, ...bloque].sort());
+    expect(rows.map((r) => r.t).sort()).toEqual([...partAvecLaFiche, ...resteSansLui, ...bloque].sort());
+    // Une table rangée dans « bloque » est vraiment comptée par le service (C12-037).
+    const source = await readFile("src/lib/services/team/team.ts", "utf8");
+    const controle = source.slice(
+      source.indexOf("function employeeDeletionBlockers"),
+      source.indexOf("function deleteEmployee"),
+    );
+    const comptees = [...controle.matchAll(/schema\.(\w+)/g)].map((m) => {
+      const table = (schema as Record<string, unknown>)[m[1]!];
+      return table instanceof PgTable ? getTableName(table) : "";
+    });
+    for (const t of bloque) expect(comptees, t).toContain(t);
   });
 });

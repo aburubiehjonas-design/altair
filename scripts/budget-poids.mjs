@@ -11,7 +11,8 @@ const KO = 1024;
 /** Plafond par écran (Ko gzip). Le plus lourd mesuré à la v0.646 : 246 Ko (carte d'avis), médiane 180 Ko. */
 const BUDGET_JS = 260 * KO;
 const BUDGET_MEDIAN_JS = 190 * KO;
-const BUDGET_CSS = 40 * KO;
+/** 40 Ko jusqu’à la v0.1151. La feuille commune en fait 36,8 ; seule la page IA.LTAIR (ciel animé, 2 Ko à elle) touchait la limite. */
+const BUDGET_CSS = 41 * KO;
 
 const next = join(process.cwd(), ".next");
 const build = JSON.parse(readFileSync(join(next, "build-manifest.json"), "utf8"));

@@ -431,58 +431,67 @@ export async function runSignatureReminders(
   const suite = chacun("relances de signature");
   let sent = 0;
   for (const r of pending) {
-    await suite.essayer(`document ${r.id}`, async () => {
-      const due = nextReminderAt(r);
-      if (!due || due > now) return;
-      if (r.lastReminderAt && now.getTime() - r.lastReminderAt.getTime() < 2 * 86_400_000) return;
-      const cfg = await teamMailConfig(r.organizationId, dbx);
-      if (!cfg) return;
-      const [e] = await dbx
-        .select({ firstName: schema.employees.firstName, email: schema.employees.email })
-        .from(schema.employees)
-        .where(eq(schema.employees.id, r.employeeId));
-      const to = currentEmail(e?.email);
-      if (!to) return;
-      const [o] = await dbx
-        .select({ name: schema.organizations.name })
-        .from(schema.organizations)
-        .where(eq(schema.organizations.id, r.organizationId));
-      const token = randomBytes(32).toString("base64url");
-      await dbx.transaction(async (tx) => {
-        // Garde sur le statut et le compteur : une signature, une annulation ou une autre passe entre-temps l'emporte.
-        const [done] = await tx
-          .update(sr)
-          .set({
-            tokenHash: hashToken(token),
-            // Un code déjà parti à l'ancienne adresse ne sert plus.
-            ...(to !== r.signerEmail ? { signerEmail: to, codeHash: null } : {}),
-            remindersSent: r.remindersSent + 1,
-            lastReminderAt: now,
-            events: appendEvent(event("relance")),
-          })
-          .where(and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.remindersSent, r.remindersSent)))
-          .returning({ id: sr.id });
-        if (!done) return;
-        const m = signatureReminderMail({
-          firstName: e?.firstName ?? "",
-          title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
-          organization: o?.name ?? "",
-          link: `${cfg.appUrl}/signer#jeton=${token}`,
-          expiresAt: r.expiresAt,
-          sender: cfg.senderName,
+    await suite.essayer(
+      `document ${r.id}`,
+      async () => {
+        const due = nextReminderAt(r);
+        if (!due || due > now) return;
+        if (r.lastReminderAt && now.getTime() - r.lastReminderAt.getTime() < 2 * 86_400_000) return;
+        const cfg = await teamMailConfig(r.organizationId, dbx);
+        if (!cfg) return;
+        const [e] = await dbx
+          .select({ firstName: schema.employees.firstName, email: schema.employees.email })
+          .from(schema.employees)
+          .where(eq(schema.employees.id, r.employeeId));
+        const to = currentEmail(e?.email);
+        if (!to) return;
+        const [o] = await dbx
+          .select({ name: schema.organizations.name })
+          .from(schema.organizations)
+          .where(eq(schema.organizations.id, r.organizationId));
+        const token = randomBytes(32).toString("base64url");
+        await dbx.transaction(async (tx) => {
+          // Garde sur le statut et le compteur : une signature, une annulation ou une autre passe entre-temps l'emporte.
+          const [done] = await tx
+            .update(sr)
+            .set({
+              tokenHash: hashToken(token),
+              // Un code déjà parti à l'ancienne adresse ne sert plus.
+              ...(to !== r.signerEmail ? { signerEmail: to, codeHash: null } : {}),
+              remindersSent: r.remindersSent + 1,
+              lastReminderAt: now,
+              events: appendEvent(event("relance")),
+            })
+            .where(and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.remindersSent, r.remindersSent)))
+            .returning({ id: sr.id });
+          if (!done) return;
+          const m = signatureReminderMail({
+            firstName: e?.firstName ?? "",
+            title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
+            organization: o?.name ?? "",
+            link: `${cfg.appUrl}/signer#jeton=${token}`,
+            expiresAt: r.expiresAt,
+            sender: cfg.senderName,
+          });
+          await enqueueMail(
+            tx,
+            r.organizationId,
+            { kind: "signature_relance", to, ...m, signatureRequestId: r.id },
+            cfg,
+          );
+          await writeAudit(tx, {
+            organizationId: r.organizationId,
+            userId: null,
+            action: "signature.remind",
+            entityType: "employee",
+            entityId: r.employeeId,
+            after: { id: r.id, reminder: r.remindersSent + 1 },
+          });
+          sent++;
         });
-        await enqueueMail(tx, r.organizationId, { kind: "signature_relance", to, ...m, signatureRequestId: r.id }, cfg);
-        await writeAudit(tx, {
-          organizationId: r.organizationId,
-          userId: null,
-          action: "signature.remind",
-          entityType: "employee",
-          entityId: r.employeeId,
-          after: { id: r.id, reminder: r.remindersSent + 1 },
-        });
-        sent++;
-      });
-    });
+      },
+      r.organizationId,
+    );
   }
   suite.conclure();
   return { sent };

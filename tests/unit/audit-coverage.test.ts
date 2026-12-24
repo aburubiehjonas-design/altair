@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "connexions-coupees.ts":
+    "repère technique « panne signalée » posé avec la notification, aucune donnée du restaurant modifiée",
   "account-erasure.ts":
     "appelé par retention.ts et platform-admin.ts, qui inscrivent eux-mêmes l'effacement au journal",
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",

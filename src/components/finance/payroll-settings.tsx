@@ -105,7 +105,7 @@ export function PayrollSettings({
                             action={deletePayrollBonusAction}
                             hidden={{ id: b.id }}
                             submit="Supprimer"
-                            confirm="Supprimer cette prime ?"
+                            confirm="Supprimer cette prime ? Elle ne compte plus dans la masse salariale. Pour la remettre, il faudra la saisir à nouveau."
                             className="flex items-center gap-2 space-y-0"
                             buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs"
                           >

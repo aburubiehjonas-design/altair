@@ -33,7 +33,7 @@ import {
 } from "@/lib/services/reservations/reservations";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { DomainError } from "@/lib/errors";
 
 export class PartnerBookingError extends DomainError {}
@@ -269,7 +269,7 @@ export async function syncPartner(
   const adapter = partnerAdapter(partner);
   const reason = partnerUnavailableReason(partner);
   if (!adapter || reason) {
-    await dbx.update(IC).set({ status: "error", lastError: reason }).where(eq(IC.id, c.id));
+    await dbx.update(IC).set({ status: "error", lastError: reason }).where(connexionInchangee(c));
     throw new PartnerBookingError(reason ?? "Connecteur indisponible.");
   }
   let bookings: PartnerBookingInput[];
@@ -277,7 +277,7 @@ export async function syncPartner(
     bookings = await adapter.fetchBookings({ today: todayParis(now) });
   } catch (e) {
     const msg = `Lecture ${partnerLabel(partner)} impossible : ${(e as Error).message}`.slice(0, 300);
-    await dbx.update(IC).set({ lastError: msg }).where(eq(IC.id, c.id));
+    await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await dbx.insert(IMP).values({
       organizationId: ctx.organizationId,
       establishmentId,
@@ -297,10 +297,13 @@ export async function syncPartner(
     });
     throw new PartnerBookingError(msg);
   }
+  // Plateforme déconnectée pendant la lecture (C12-036) : rien n'est ajouté à l'agenda.
+  const [encore] = await dbx.select({ id: IC.id }).from(IC).where(connexionInchangee(c));
+  if (!encore) throw new PartnerBookingError(`${partnerLabel(partner)} a été déconnecté pendant la lecture.`);
   // Une plateforme ne parle que de ses propres réservations.
   const own = bookings.filter((b) => b.partner === partner);
   const [s] = await ingestPartnerBookings(ctx, establishmentId, own, partnersMock() ? "demo" : "api", now, dbx);
-  await dbx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+  await dbx.update(IC).set({ lastSyncAt: now, lastError: null }).where(connexionInchangee(c));
   const res = s ?? { partner, created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: 0, notes: [] };
   await recordSyncRun(dbx, c, {
     trigger,
@@ -368,7 +371,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
     const partner = BOOKING_PARTNERS.find((p) => p.provider === c.provider)!.code;
     const by = (c.publicConfig as { connectedBy?: string }).connectedBy;
     if (!c.establishmentId || !by) continue;
-    // Après un échec : on attend le prochain essai prévu ; suspendu après 6 échecs (reprise par une lecture manuelle).
+    // Après un échec : on attend le prochain essai prévu (une fois par jour après 6 échecs).
     if (retryPending(c, now)) continue;
     const [m] = await dbx
       .select({

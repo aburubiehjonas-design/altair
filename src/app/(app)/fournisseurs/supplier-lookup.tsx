@@ -181,7 +181,7 @@ export function SupplierLookup() {
     setQ("");
   };
   return (
-    <div className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3 sm:col-span-2" data-supplier-lookup>
+    <div className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3 col-span-2" data-supplier-lookup>
       <label htmlFor="s-lookup" className="mb-1.5 flex items-center gap-2 text-meta font-semibold">
         <Search className="h-4 w-4 text-accent" aria-hidden />
         Trouver la fiche du fournisseur
@@ -318,7 +318,7 @@ export function SiretLookup() {
   }, []);
   if (!pending && !error && !applied) return null;
   return (
-    <div className="-mt-2 sm:col-span-2" data-siret-lookup>
+    <div className="-mt-2 col-span-2" data-siret-lookup>
       {pending ? (
         <p className="text-xs text-muted">Recherche du SIRET dans l&apos;annuaire…</p>
       ) : error ? (

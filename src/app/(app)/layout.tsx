@@ -440,7 +440,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364).
             Petit téléphone et texte de l'iPhone au maximum (160 %) : le logo laisse sa place, sinon le compte sortait de
             l'écran et élargissait toute la page (l'accueil reste dans la barre du bas). */}
-        <header className="@container brand-stripe print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
+        <header className="@container brand-stripe print:hidden sticky couche:max-lg:relative top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
           <Link
             href="/"
             className={`-m-1.5 shrink-0 p-1.5 @max-[12rem]:hidden lg:hidden ${storeApp ? "hidden sm:block" : ""}`}

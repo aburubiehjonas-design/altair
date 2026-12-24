@@ -310,3 +310,23 @@ describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écr
     expect(cesure("À améliorer")).toBe("À améliorer");
   });
 });
+
+describe("texte d'un seul tenant dans une ligne qui se replie", () => {
+  it("rétrécit et passe à la ligne au lieu d'élargir la page, sauf blocs flex-1 et étiquettes insécables", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/main { overflow-wrap: break-word; }/);
+    expect(css).toMatch(/main \.flex-wrap > :is\(span, p\):not\(\.flex-1, \.whitespace-nowrap\) { min-width: 0; }/);
+  });
+});
+
+describe("planning du jour dans une fenêtre étroite (iPad partagé en deux)", () => {
+  it("une heure sur deux et une colonne de noms plus courte, sur toutes les lignes", () => {
+    const vue = readFileSync("src/app/(app)/planning/day-view.tsx", "utf8");
+    expect(vue).toContain('h % 4 === 0 && "max-sm:hidden"');
+    for (const f of ["day-view", "staff-strip"]) {
+      const code = readFileSync(`src/app/(app)/planning/${f}.tsx`, "utf8");
+      const larges = code.match(/grid-cols-\[9rem_1fr\]/g)!.length;
+      expect(code.match(/max-sm:grid-cols-\[5\.5rem_1fr\]/g)).toHaveLength(larges);
+    }
+  });
+});

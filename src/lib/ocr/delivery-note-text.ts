@@ -97,7 +97,7 @@ const UNIT_WORDS = new Set([
 const NUM_UNIT =
   /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?:\s?([a-zA-Zéèêûô]{1,10})\b|(\s?%))?(?![\d])/g;
 const SKIP =
-  /\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|port|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
+  /\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|port(?! salut)|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
 const HEADER = /\b(designation|libelle|article)\b.*\b(qte|quantite|qty)\b/;
 
 function toDec(raw: string): D | null {
@@ -146,6 +146,37 @@ export function parseProductLine(raw: string): TextNoteLine | null {
   if (ref && ((/\d/.test(ref[1]!) && (/^\d{8,14}$/.test(ref[1]!) || /[A-Z]/i.test(ref[1]!))) || capsRef)) {
     reference = ref[1]!;
     rest = rest.slice(ref[0].length);
+  }
+  // Code article tout en chiffres (« 12345 Tomate grappe 5 kg 3,20 16,00 ») : gardé seulement si la ligne porte ensuite un prix
+  // ou une quantité avec son unité ; sinon c'est une adresse (« 75011 Paris 12 avenue »). La ligne était ignorée (audit 24/12).
+  const digits = reference ? null : rest.match(/^(\d{4,7})\s+(?=[A-Za-zÀ-ÿ]{2})/);
+  if (digits) {
+    const after = rest.slice(digits[0].length);
+    const useful = [...after.matchAll(NUM_UNIT)].some(
+      (m) => !m[3] && (hasCents(m[1]!) || (m[2] && UNIT_WORDS.has(normalizeLabel(m[2])))),
+    );
+    if (useful) {
+      reference = digits[1]!;
+      rest = after;
+    }
+  }
+  // Quantité en tête (« 10 Salade batavia 1,20 12,00 ») : lue seulement si quantité × prix = montant.
+  const lead = rest.match(
+    /^(\d{1,3}(?:[.,]\d{1,3})?)\s+(?:([A-Za-zÀ-ÿ]{1,10})\s+)?(.*[A-Za-zÀ-ÿ].*?)\s+(\S+)\s*€?\s+(\S+)\s*€?$/,
+  );
+  if (lead && /[a-zà-ÿ]{3}/i.test(lead[3]!) && hasCents(lead[4]!) && hasCents(lead[5]!)) {
+    const [q0, p0, m0] = [toDec(lead[1]!), toDec(lead[4]!), toDec(lead[5]!)];
+    if (q0?.gt(0) && p0?.gt(0) && m0 && near(q0.times(p0), m0)) {
+      const u = lead[2] && UNIT_WORDS.has(normalizeLabel(lead[2])) ? lead[2] : null;
+      return {
+        label: `${u ? "" : lead[2] ? `${lead[2]} ` : ""}${lead[3]!}`.trim().slice(0, 300),
+        reference,
+        quantity: q0.toString(),
+        unit: u,
+        unitPriceHt: p0.toString(),
+        lineHt: m0.toString(),
+      };
+    }
   }
   // Nombres de la ligne (« 82% », « 35 % » font partie du nom), chacun avec l'unité écrite juste après (« 5 kg », « 90L », « 3 fûts »).
   const nums: { raw: string; v: D; start: number; unit: string | null; glued: boolean; measure: boolean }[] = [];

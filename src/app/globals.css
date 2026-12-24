@@ -1,4 +1,6 @@
 @import "tailwindcss" source("..");
+/* Téléphone tenu en largeur : l'en-tête, la barre du bas et le panier prenaient la moitié de la hauteur. */
+@custom-variant couche (@media (max-height: 480px) and (orientation: landscape));
 
 /*
  * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
@@ -251,6 +253,9 @@
 @layer base {
   main { overflow-wrap: break-word; }
   main h1 { overflow-wrap: anywhere; }
+  /* Un motif ou une note d'un seul tenant (adresse web, référence) passe à la ligne au lieu d'élargir la page : une
+     ligne qui se replie laisse ses textes rétrécir. Pas les blocs flex-1 (leur minimum les fait passer à la ligne), ni les étiquettes insécables. */
+  main .flex-wrap > :is(span, p):not(.flex-1, .whitespace-nowrap) { min-width: 0; }
   /* À toutes les tailles : une liste au libellé très long ne pousse plus la page (« Profil métier », iPad en paysage). */
   main :is(form, .flex, .grid) > :is(:has(> select), form) { max-width: 100%; }
   @media (max-width: 639px) {
@@ -395,6 +400,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 /* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
 @media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 1023px) and (max-height: 480px) and (orientation: landscape) { :root:has([data-module-tabbar]) { --tabbar-h: calc(3.25rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 1024px) {
   :root { --tabbar-h: 0px; }
   :root[data-nav="rail"] { --nav-w: 72px; }

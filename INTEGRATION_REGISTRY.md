@@ -99,7 +99,7 @@ Un lien ALTAIR par emplacement (Instagram, Google, site) redirige vers la page A
 
 ## Centre des connexions (v0.101, 30/11/2026)
 
-Chaque service a une fiche `/connect/[service]`. Santé calculée à l'affichage (non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes, en erreur avec nouvel essai, reprise suspendue) : jamais « en bonne santé » sans lecture réelle réussie. Historique `integration_sync_runs` (compteurs et erreurs seulement). Synchronisation automatique désactivée par défaut, seulement pour Pennylane, reprise 15 min × 2ⁿ puis suspension après 6 échecs (ADR-112). Déconnexion : accès, pièces lues et historique effacés, rien n'est supprimé chez l'éditeur.
+Chaque service a une fiche `/connect/[service]`. Santé calculée à l'affichage (non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes, en erreur avec nouvel essai, en erreur avec un essai par jour) : jamais « en bonne santé » sans lecture réelle réussie. Historique `integration_sync_runs` (compteurs et erreurs seulement). Synchronisation automatique désactivée par défaut, seulement pour Pennylane, reprise 15 min × 2ⁿ puis un essai par jour après 6 échecs (ADR-112, revu le 24/12/2026, C07-051). Déconnexion : accès, pièces lues et historique effacés, rien n'est supprimé chez l'éditeur.
 
 ## Réservations des plateformes (v0.128, 30/11/2026)
 

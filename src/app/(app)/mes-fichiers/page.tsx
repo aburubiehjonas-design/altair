@@ -196,7 +196,7 @@ export default async function MesFichiersPage({
                         hidden={{ id: f.id }}
                         submit="Retirer"
                         pending="…"
-                        confirm={`Retirer « ${f.title} » de Mes fichiers ?`}
+                        confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous ne pourrez pas le remettre vous-même : téléchargez-le avant si vous en avez encore besoin.`}
                         buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
                       />
                     </div>

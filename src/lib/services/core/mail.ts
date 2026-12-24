@@ -28,6 +28,8 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class MailError extends DomainError {}
 
 export const MAIL_PROVIDER = "gmail";
+/** Repère dans `public_config` : la panne de cette connexion a déjà été dite (voir connexions-coupees.ts). */
+export const PANNE_SIGNALEE = "panneSignalee";
 const MAX_ATTEMPTS = 5;
 /** Réservation d'un e-mail pendant son envoi : passé ce délai (serveur arrêté en plein envoi), il redevient envoyable. */
 const CLAIM_MIN = 60;
@@ -472,7 +474,12 @@ export async function testMail(
     if (c.status !== "connected" || !isPassing(e))
       await dbx
         .update(schema.integrationConnections)
-        .set({ status: "error", lastError: error })
+        .set({
+          status: "error",
+          lastError: error,
+          // La personne qui teste voit l'erreur : pas de notification en plus.
+          publicConfig: sql`${schema.integrationConnections.publicConfig} || ${JSON.stringify({ [PANNE_SIGNALEE]: true })}::jsonb`,
+        })
         .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
@@ -857,7 +864,8 @@ export async function deliverOutbox(
             await dbx
               .update(schema.integrationConnections)
               .set({ status: "error", lastError: explain(e) })
-              .where(eq(schema.integrationConnections.id, own.c.id));
+              // Mot de passe changé pendant l'envoi : le nouveau n'est pas mis en erreur pour l'ancien.
+              .where(connexionInchangee(own.c));
           break;
         }
       }

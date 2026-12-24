@@ -233,7 +233,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
             hidden={{ id: g.id }}
             submit="Annuler"
             buttonClass={small}
-            confirm="Annuler la commande groupée et supprimer ses brouillons ?"
+            confirm="Annuler la commande groupée ? Ses brouillons sont supprimés. Rien n'a encore été envoyé aux fournisseurs."
           />
         </div>
       )}

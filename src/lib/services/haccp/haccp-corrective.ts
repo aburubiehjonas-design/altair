@@ -633,22 +633,26 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
     .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
   for (const { s, eqName } of sensors) {
-    await suite.essayer(`sonde ${s.id}`, async () => {
-      if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
-      if (
-        await open({
-          organizationId: s.organizationId,
-          establishmentId: s.establishmentId,
-          source: "sonde_muette",
-          sourceId: s.id,
-          dedupKey: `sonde_muette:${s.id}:${today}`,
-          title: `Sonde « ${s.name} » (${eqName}) muette`,
-          detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
-          detectedAt: now,
-        })
-      )
-        rep.silent++;
-    });
+    await suite.essayer(
+      `sonde ${s.id}`,
+      async () => {
+        if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
+        if (
+          await open({
+            organizationId: s.organizationId,
+            establishmentId: s.establishmentId,
+            source: "sonde_muette",
+            sourceId: s.id,
+            dedupKey: `sonde_muette:${s.id}:${today}`,
+            title: `Sonde « ${s.name} » (${eqName}) muette`,
+            detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
+            detectedAt: now,
+          })
+        )
+          rep.silent++;
+      },
+      s.establishmentId,
+    );
   }
 
   // 2. Relevés de température de la veille : un écart par établissement et par jour.
@@ -774,22 +778,26 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       ),
     );
   for (const l of lots) {
-    await suite.essayer(`lot ${l.id}`, async () => {
-      if (
-        await open({
-          organizationId: l.org,
-          establishmentId: l.est,
-          source: "date_limite",
-          sourceId: l.id,
-          dedupKey: `date_limite:${l.id}`,
-          title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
-          detail:
-            "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
-          detectedAt: now,
-        })
-      )
-        rep.expired++;
-    });
+    await suite.essayer(
+      `lot ${l.id}`,
+      async () => {
+        if (
+          await open({
+            organizationId: l.org,
+            establishmentId: l.est,
+            source: "date_limite",
+            sourceId: l.id,
+            dedupKey: `date_limite:${l.id}`,
+            title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
+            detail:
+              "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
+            detectedAt: now,
+          })
+        )
+          rep.expired++;
+      },
+      l.est,
+    );
   }
   suite.conclure();
   return rep;

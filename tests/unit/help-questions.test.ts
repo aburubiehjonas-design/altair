@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { guidesFor, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "brancher-une-sonde": ["nouveau jeton sonde"],
+  "changer-la-signature-du-gerant": ["changer de gérant", "tampon de la société"],
+  "savoir-qui-a-fait-un-changement": ["qui a modifié le planning", "qui a supprimé", "corbeille"],
+  "suivre-une-fiche-de-fabrication": ["fiche de fabrication", "peser les ingredients"],
   "comprendre-un-message-derreur": ["erreur technique", "rien ne s'enregistre", "introuvable"],
   "reunir-deux-fiches-client": ["client en double", "fusionner deux clients"],
   "noter-une-saisie-sur-salaire": ["saisie sur salaire", "arreter une saisie sur salaire"],
@@ -123,11 +127,23 @@ const QUESTIONS: Record<string, string[]> = {
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": ["pdf en excel", "mot de passe sur un pdf", "word en pdf", "fusionner deux pdf"],
   "faire-signer-un-contrat": ["signer un document"],
-  "ranger-les-papiers-du-restaurant": ["licence iv", "reglement interieur", "ou est mon kbis", "ranger le bail"],
+  "ranger-les-papiers-du-restaurant": [
+    "photographier un papier de plusieurs pages",
+    "autorisation de terrasse",
+    "licence iv",
+    "reglement interieur",
+    "ou est mon kbis",
+    "ranger le bail",
+  ],
   "preparer-un-controle": ["commission de securite", "pompiers"],
-  "tenir-le-registre-de-securite": ["brulure cuisine", "exercice incendie"],
+  "tenir-le-registre-de-securite": [
+    "trousse de secours perimee",
+    "defibrillateur",
+    "brulure cuisine",
+    "exercice incendie",
+  ],
   "faire-le-duerp": ["duerp"],
-  "ajouter-une-mutuelle": ["mutuelle", "mutuelle refusée"],
+  "ajouter-une-mutuelle": ["changer de mutuelle", "mutuelle", "mutuelle refusée"],
   "suivre-la-formation-hygiene": ["formation", "formation haccp obligatoire"],
   "telecharger-ses-donnees": [
     "abonnement altair",
@@ -245,5 +261,21 @@ describe("aide : questions tapées en plein service", () => {
   });
   it("pas de SMS dans ALTAIR : dit franchement", () => {
     expect(searchHelp("sms aux clients", manager).missing).toMatch(/SMS/);
+  });
+  it.each([
+    ["annuler ma demande d'acompte", "annuler-mon-acompte"],
+    ["je me suis trompé de montant acompte", "annuler-mon-acompte"],
+    ["mauvaise photo transport", "envoyer-mon-justificatif-de-transport"],
+    ["pointer depuis mon telephone", "pointer-avec-mon-telephone"],
+    ["oublié de pointer", "prevenir-dun-retard"],
+    ["deces dans la famille", "demander-une-absence"],
+    ["je peux pas travailler samedi", "donner-mes-disponibilites"],
+    ["combien je gagne", "trouver-ma-fiche-de-paie"],
+  ])("salarié : « %s »", (q, slug) => {
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
+  });
+  it("texte trop petit, harcèlement : une vraie réponse", () => {
+    expect(searchHelp("texte trop petit", manager).missing).toMatch(/réglages du téléphone/);
+    expect(searchHelp("harcelement", SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toMatch(/inspection du travail/);
   });
 });

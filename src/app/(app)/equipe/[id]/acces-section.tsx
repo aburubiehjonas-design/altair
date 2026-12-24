@@ -166,7 +166,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                     submit="Transférer"
                     pending="Transfert…"
                     className="grid gap-2 sm:grid-cols-[1fr_170px_auto] sm:items-end sm:space-y-0"
-                    confirm={`Transférer ${e.firstName} ${e.lastName} vers l'établissement choisi ?`}
+                    confirm={`Transférer ${e.firstName} ${e.lastName} vers l'établissement choisi ? Vérifiez l'établissement et la date avant de confirmer.`}
                   >
                     <div>
                       <Label htmlFor="tr-target" required>
