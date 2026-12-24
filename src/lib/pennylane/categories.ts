@@ -8,6 +8,7 @@
  *   fournisseurs ne donnent qu'une URL (`categories.url`), d'où une lecture par facture.
  * Aucun appel réel n'a encore été fait (jeton du restaurant pilote à venir) : lecture tolérante, pièce brute conservée.
  */
+import { memoize } from "@/lib/cache/memo";
 import { D, Money, allocate, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/finance";
 
 export interface PennylaneCategoryLink {
@@ -278,11 +279,15 @@ export interface PennylaneSkipped {
   staleDecision?: boolean;
 }
 
-const normRef = (v: string | null | undefined) =>
-  (v ?? "")
+const refKey = memoize((v: string): string =>
+  v
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .replace(/^0+/, "");
+    .replace(/^0+/, ""),
+);
+const normRef = (v: string | null | undefined) => (v ? refKey(v) : "");
+/** Jour « AAAA-MM-JJ » en millisecondes UTC (les mêmes jours reviennent pour des milliers de factures). */
+const dayMs = memoize((day: string): number => Date.parse(`${day}T00:00:00Z`));
 const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
 const normName = (v: string | null | undefined) =>
   (v ?? "")
@@ -436,7 +441,7 @@ class DocIndex {
         else this.byRef.set(k, [d]);
       }
       const xs = this.byEst.get(d.establishmentId);
-      const e = { t: Date.parse(`${d.date}T00:00:00Z`), d };
+      const e = { t: dayMs(d.date), d };
       if (xs) xs.push(e);
       else this.byEst.set(d.establishmentId, [e]);
     }
@@ -449,7 +454,7 @@ class DocIndex {
   around(inv: InvRef, days: number): AltairPurchaseDoc[] {
     const xs = this.byEst.get(inv.establishmentId);
     if (!xs) return [];
-    const t = Date.parse(`${inv.date}T00:00:00Z`),
+    const t = dayMs(inv.date),
       lo = t - days * 86_400_000,
       hi = t + days * 86_400_000;
     let a = 0,
@@ -500,6 +505,8 @@ export function pennylaneChargeLines(input: {
   const lines: PennylaneChargeLine[] = [],
     purchases: PennylanePurchase[] = [],
     skipped: PennylaneSkipped[] = [];
+  // Sans pièce Pennylane, rien à rapprocher : les factures d'achat ne sont pas rangées pour rien.
+  if (!input.invoices.length) return { lines, purchases, skipped };
   const signed = new Map(
     input.invoices.map((inv) => {
       const ht = supplierInvoiceHt(inv.raw);
@@ -658,7 +665,7 @@ export function pennylaneChargeLines(input: {
     // somme ; seule la décision « même pièce » (qui enregistre toutes les livraisons couvertes) la retire du calcul.
     // Une décision « pièce distincte » sur la pièce l'emporte toujours.
     if (!excluded) {
-      const t = Date.parse(`${inv.date}T00:00:00Z`);
+      const t = dayMs(inv.date);
       const window = nearPool
         .around(inv, 35)
         .filter(
@@ -666,7 +673,7 @@ export function pennylaneChargeLines(input: {
             !nearUsed.has(d.invoiceId) &&
             !statementUsed.has(d.invoiceId) &&
             d.totalHt !== null &&
-            Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 &&
+            dayMs(d.date) <= t + 3 * 86_400_000 &&
             sameSupplier(d.supplier, inv.thirdParty),
         )
         .sort((a, b) => a.date.localeCompare(b.date) || a.invoiceId.localeCompare(b.invoiceId));
