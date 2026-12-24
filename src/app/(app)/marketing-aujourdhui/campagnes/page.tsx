@@ -204,6 +204,9 @@ export default async function GroupCampaignsPage({
               </ul>
             </Card>
           ))}
+          {campaigns.length >= 20 && (
+            <p className="text-xs text-muted">Les 20 campagnes les plus récentes sont affichées.</p>
+          )}
         </div>
       )}
     </>

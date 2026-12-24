@@ -4,7 +4,7 @@
  * Aucun envoi pour l'organisation de démonstration ; aucun envoi sans boîte Gmail configurée.
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -18,6 +18,7 @@ import {
   campaignText,
   inSegment,
   isSegment,
+  mergeContacts,
   personalize,
 } from "@/lib/marketing/rules";
 import { Money, type Figure } from "@/lib/finance";
@@ -125,18 +126,17 @@ async function audience(
         isNull(c.anonymizedAt),
         ctx.establishmentIds === null ? sql`(${here} or not ${anywhere})` : here,
       ),
-    );
-  const seen = new Set<string>();
+    )
+    // Même adresse sur deux fiches : la plus ancienne qui porte un prénom sert au message, jamais l'ordre de la base.
+    .orderBy(sql`(coalesce(${c.firstName}, '') = '')`, c.createdAt, c.id);
   // Fidélité : seulement si l'établissement a un programme actif ; un client sans visite part de zéro.
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx);
   const loyaltyOf = (id: string) =>
     loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null;
-  return rows
-    .map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), loyalty: loyaltyOf(x.id) }))
-    .filter((x) => {
-      const key = channel === "email" ? x.email : x.phone!;
-      return inSegment(segment, x, today) && !seen.has(key) && seen.add(key);
-    });
+  return mergeContacts(
+    rows.map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), loyalty: loyaltyOf(x.id) })),
+    (x) => (channel === "email" ? x.email : x.phone!),
+  ).filter((x) => inSegment(segment, x, today));
 }
 
 /** Nombre de destinataires par segment (pour choisir avant d'écrire). */
@@ -291,7 +291,7 @@ export interface Results {
   honoredCovers: number;
 }
 
-/** Résultats : désabonnements et réservations des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
+/** Résultats : désabonnements et réservations (hors annulées) des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
 async function results(ids: string[], dbx: DB) {
   if (!ids.length) return new Map<string, Results>();
   const cr = schema.campaignRecipients,
@@ -326,6 +326,7 @@ async function results(ids: string[], dbx: DB) {
           eq(r.establishmentId, mc.establishmentId),
           sql`${r.createdAt} >= ${mc.sentAt}`,
           sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`,
+          ne(r.status, "annulee"),
         ),
       )
       .where(inArray(cr.campaignId, ids))
@@ -342,6 +343,7 @@ async function results(ids: string[], dbx: DB) {
           eq(r.establishmentId, mc.establishmentId),
           sql`${r.createdAt} >= ${cr.clickedAt}`,
           sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`,
+          ne(r.status, "annulee"),
         ),
       )
       .where(and(inArray(cr.campaignId, ids), sql`${cr.clickedAt} is not null`))
