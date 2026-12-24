@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.990)** : AltairPDF : pages courtes, affiches et images TIFF acceptées, « Diviser » et « PDF vers image » trois fois plus rapides.
 **24/12/2026 (v0.968)** : cybersécurité, tour 2 : une personne limitée à un restaurant ne change ni ne supprime plus ce qui sert à tous les restaurants du compte.
 **24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
 **24/12/2026 (v0.962)** : AltairPDF, contre-audit de l'éditeur : champs sur plusieurs lignes lisibles, image retirée effacée même quand les pages la partagent, lecture juste au téléphone.

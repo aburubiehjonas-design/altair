@@ -133,7 +133,10 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   checks.push({ label: "Format réel", status: "ok", detail: "PDF" });
 
   const pw = expect.openPassword ? [await qpdfArgFile(dir, [`--password=${expect.openPassword}`])] : [];
-  const req = await runEngine("qpdf", ["--requires-password", file], { cwd: dir });
+  const req =
+    expect.mustBeEncrypted || expect.mustBeDecrypted
+      ? await runEngine("qpdf", ["--requires-password", file], { cwd: dir })
+      : null;
   if (expect.mustBeEncrypted) {
     const enc = await runEngine("qpdf", ["--show-encryption", ...pw, file], { cwd: dir });
     const encrypted = !/not encrypted/i.test(enc.stdout.toString("utf8"));
@@ -145,15 +148,15 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
     if (expect.openPassword)
       checks.push({
         label: "Mot de passe demandé à l'ouverture",
-        status: req.code === 0 ? "ok" : "echec",
-        detail: req.code === 0 ? undefined : "Le fichier s'ouvre sans mot de passe.",
+        status: req?.code === 0 ? "ok" : "echec",
+        detail: req?.code === 0 ? undefined : "Le fichier s'ouvre sans mot de passe.",
       });
   }
   if (expect.mustBeDecrypted) {
     checks.push({
       label: "Ouverture sans mot de passe",
-      status: req.code === 2 ? "ok" : "echec",
-      detail: req.code === 2 ? undefined : "Le fichier est encore chiffré.",
+      status: req?.code === 2 ? "ok" : "echec",
+      detail: req?.code === 2 ? undefined : "Le fichier est encore chiffré.",
     });
   }
 

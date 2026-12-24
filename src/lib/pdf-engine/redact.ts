@@ -38,6 +38,7 @@ import {
   ocrImageFile,
   pageImage,
   pdfOut,
+  renderDpi,
   rewriteClean,
   stem,
   stripMetadata,
@@ -298,7 +299,11 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
     targets.push({ page: i + 1, boxes: [] });
     flattened.push(i + 1);
   }
-  const noText = (n: number) => !p.info.textPages.includes(n);
+  // Plus prudent qu'ailleurs : une page presque sans texte est relue dès qu'un mot pourrait y être dessiné au trait.
+  const noText = (n: number) => {
+    const chars = p.info.textChars[n - 1] ?? 0;
+    return !p.info.textPages.includes(n) || (chars < 20 && !all.looks[n - 1]?.onlyText);
+  };
   // Caractères « privés » : la police ne dit pas quelles lettres elle dessine.
   const garbled = (i: number) => (all.pages[i]?.match(/[\uE000-\uF8FF\uFFFD]/g)?.length ?? 0) > 3;
   const toRead = Array.from({ length: p.info.pages }, (_, i) => i + 1)
@@ -443,14 +448,11 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     for (const [k, t] of targets.entries()) {
       reportStep(`Masquage de la page ${k + 1} sur ${targets.length}`);
       const prefix = join(dir, `cav-${t.page}`);
-      await runEngine(
-        "pdftoppm",
-        [
-          ...["-q", "-r", String(DPI), "-png", "-f", String(t.page), "-l", String(t.page)],
-          ...["-singlefile", p.viewPath, prefix],
-        ],
-        { cwd: dir },
-      );
+      const n = String(t.page);
+      const dpi = String(await renderDpi(dir, p.viewPath, t.page, DPI));
+      await runEngine("pdftoppm", ["-q", "-r", dpi, "-png", "-f", n, "-l", n, "-singlefile", p.viewPath, prefix], {
+        cwd: dir,
+      });
       const img = await loadImageSafe(await readFile(`${prefix}.png`)).catch(() => {
         throw new PdfEngineError(`La page ${t.page} est trop grande pour être traitée.`);
       });
