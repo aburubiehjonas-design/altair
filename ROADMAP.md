@@ -11,7 +11,11 @@
 **24/12/2026 (v0.1112)** : HACCP, audit 360°, tour 10 : heure réelle des photos d’étiquettes, saisie de la tablette gardée quand le prénom expire, écarts anciens au dossier de contrôle.
 **24/12/2026 (v0.1115)** : Sécurité (audit 360°, chantier 06, tour 8) : un contrôle et son rapport ne font qu'une ligne au registre, une réparation notée depuis la liste clôt la panne, la hotte se note une seule fois.
 
+**24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
+**24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
+**24/12/2026 (v0.1130)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
+
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 8 : guides justes pour chaque rôle, 16 mots de plus au lexique.

@@ -1,8 +1,5 @@
 "use client";
-import { CHECKLIST_DRAFT_PREFIX } from "@/lib/haccp/checklist-draft";
-import { ROUND_DRAFT_PREFIX } from "@/lib/haccp/round-draft";
-import { RECEPTION_DRAFT_PREFIX } from "@/lib/haccp/reception-draft";
-import { clearBurstPhotos } from "@/lib/haccp/burst-photos";
+import { effacerCopies } from "@/lib/pwa/effacer-copies";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 
@@ -114,17 +111,7 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
 /** Page de connexion ou appareil déconnecté : efface la copie de Mon planning gardée sur l'appareil (déconnexion, session expirée). */
 export function ClearOfflineCopy() {
   useEffect(() => {
-    if ("caches" in window)
-      for (const k of ["altair-mon-planning-v1", "altair-mon-planning-v2"]) caches.delete(k).catch(() => {});
-    // Réception HACCP commencée sur cet appareil : ne se montre pas à la personne suivante. Les relevés en attente d'envoi restent.
-    try {
-      for (const k of Object.keys(localStorage))
-        if ([RECEPTION_DRAFT_PREFIX, ROUND_DRAFT_PREFIX, CHECKLIST_DRAFT_PREFIX].some((p) => k.startsWith(p)))
-          localStorage.removeItem(k);
-    } catch {
-      /* stockage indisponible */
-    }
-    clearBurstPhotos();
+    effacerCopies();
   }, []);
   return null;
 }

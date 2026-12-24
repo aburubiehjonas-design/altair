@@ -32,7 +32,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   /** Coordonnées affichées dès la première heure choisie, puis gardées : changer de date ne les efface plus. */
   const [opened, setOpened] = useState(false);
   const [searching, search] = useTransition();
-  const [noNext, setNoNext] = useState(false);
+  const [noNext, setNoNext] = useState<string | null>(null);
   const [state, action, pending] = useActionState<BookState, FormData>(sansCoupure(bookAction), {
     status: "idle",
     message: null,
@@ -41,7 +41,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   // Autre jour ou autre nombre de couverts : l'heure choisie n'est plus valable.
   if (useChanged(`${day}|${covers}`)) {
     setTime("");
-    setNoNext(false);
+    setNoNext(null);
   }
   useEffect(() => {
     if (state.status === "done") return;
@@ -144,7 +144,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
               appelez le restaurant.
             </p>
             {noNext ? (
-              <p role="status">Rien de libre dans le mois qui suit : appelez le restaurant.</p>
+              <p role="status">{noNext}</p>
             ) : (
               <button
                 type="button"
@@ -153,8 +153,8 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
                   search(async () => {
                     try {
                       const next = await nextDayAction(token, day, covers);
-                      if (next) setDay(next);
-                      else setNoNext(true);
+                      if (next.day) setDay(next.day);
+                      else setNoNext(next.refus ?? "Rien de libre dans le mois qui suit : appelez le restaurant.");
                     } catch (e) {
                       if (!estCoupureReseau(e)) throw e;
                       setOffline(true);

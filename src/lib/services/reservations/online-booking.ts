@@ -291,6 +291,25 @@ export async function publicNextDay(
   return null;
 }
 
+/** Une recherche lit jusqu'à un mois d'agenda : bornée par connexion (audit 360°, chantier 13, tour 9). */
+export const NEXT_DAY_IP_LIMIT = 20;
+const NEXT_DAY_IP_WINDOW_MINUTES = 10;
+
+/** `publicNextDay` pour la page publique, sous la limite par connexion. */
+export async function publicNextDayFor(token: string, day: string, covers: number, meta: Meta, dbx: DB = defaultDb) {
+  return sousLimite(
+    {
+      ip: meta.ip,
+      kind: "booking_next_day",
+      minutes: NEXT_DAY_IP_WINDOW_MINUTES,
+      max: NEXT_DAY_IP_LIMIT,
+      refus: () => new PublicBookingError("Trop de recherches : choisissez une date, ou appelez le restaurant."),
+    },
+    dbx,
+    () => publicNextDay(token, day, covers, new Date(), dbx),
+  );
+}
+
 export const publicBookingSchema = z.object({
   day: z
     .string()
