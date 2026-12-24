@@ -126,7 +126,14 @@ async function keptByAnother(establishmentId: string): Promise<boolean> {
     throw e;
   }
 }
-type OfflineReply = { ok: boolean; retry: boolean; other?: boolean; message: string };
+type OfflineReply = {
+  ok: boolean;
+  retry: boolean;
+  other?: boolean;
+  message: string;
+  /** Relevés de la tournée que le serveur n'a pas pu prendre : ils restent sur l'appareil, avec leur motif. */
+  refused?: { clientRef: string; reason: string }[];
+};
 const FOR_ANOTHER: OfflineReply = { ok: false, retry: false, other: true, message: "Saisie d'un autre compte." };
 
 /** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
@@ -155,6 +162,7 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
       message: r.count
         ? `${pluriel(r.count, "relevé saisi")} hors ligne ${Number(r.count) > 1 ? "envoyés" : "envoyé"}.`
         : "Relevés hors ligne déjà reçus.",
+      refused: "refused" in r ? r.refused : undefined,
     };
   } catch (e) {
     const f = toError(e);
