@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 17, Aide, lot 22 (v0.1299) : « Donnée manquante » expliquée, avec le geste.
 - [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1297) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 20 (v0.1296) : 11 guides, nouveautés 0.1190 à 0.1242 relues.
 - [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1291) : cases des fiches de détail expliquées.

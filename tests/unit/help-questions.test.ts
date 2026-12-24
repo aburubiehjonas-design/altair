@@ -3,6 +3,7 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "completer-une-donnee-manquante": ["donnée manquante", "pourquoi il manque un chiffre"],
   "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
   "commander-pour-plusieurs-restaurants": ["le fournisseur a confirmé"],
   "convertir-les-heures-sup-en-repos": ["heures sup converties en repos", "repos compensateur"],
