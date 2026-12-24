@@ -6,6 +6,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { DEFAULT_RECIPE_CATEGORIES, RECIPE_CATEGORY_ICONS } from "@/lib/recipes/categories";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
@@ -139,6 +140,7 @@ export async function saveRecipeCategory(
 /** Supprime une catégorie : ses fiches redeviennent rangées automatiquement (catégorie choisie remise à vide). */
 export async function deleteRecipeCategory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
+  await requireAllEstablishments(ctx, dbx);
   const row = await owned(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
     const freed = await tx

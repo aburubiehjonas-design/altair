@@ -61,6 +61,8 @@ export interface Contexte {
   sujets: IntentionId[];
   /** Morceau de question qui donnait la période, relu à la date du jour. */
   periode: string | null;
+  /** Question d'avant, si elle visait un produit, un fournisseur, un service… : « et la semaine dernière ? » le garde. */
+  precision?: string | null;
   /** Établissements choisis (identifiants) ; null = tous. */
   etablissement: string | null;
 }
@@ -87,8 +89,9 @@ export const heures = (minutes: number) =>
 const article = (dit: string) => {
   const d = minuscule(dit);
   if (/^(?:l'|la |les )/.test(d)) return `à ${d}`.replace(/^à les /, "aux ");
+  if (/^(?:même (?!semaine|période)|mois|trimestre|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(d))
+    return `au ${d}`;
   if (/^(?:semaine|même|période)/.test(d)) return `à la ${d}`;
-  if (/^(?:mois|trimestre|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(d)) return `au ${d}`;
   if (/^le /.test(d)) return `au ${d.slice(3)}`;
   return `à ${d}`;
 };

@@ -345,16 +345,22 @@ export async function pdfVersOffice(
 ): Promise<Run> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  if (!p.info.textPages.length)
+  if (!p.info.textPages.length && !p.info.textChars.some((n) => n >= 20))
     throw new PdfEngineError("Ce PDF est scanné (aucun texte) : passez-le d'abord dans « Rendre un scan cherchable ».");
   const sourceText = p.textPages.join("\n");
   let file = "";
   let checks: QcCheck[] = [];
   if (mode === "auto") {
     const out = join(dir, "office");
+    // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.
+    let clean = p.path;
+    if ((await readFile(p.path)).subarray(0, 5).toString("latin1") !== "%PDF-") {
+      clean = join(dir, "entete.pdf");
+      await runEngine("qpdf", [p.path, clean], { cwd: dir });
+    }
     await soffice(
       dir,
-      [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, p.path],
+      [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, clean],
       out,
     );
     file = await onlyFile(out, target);

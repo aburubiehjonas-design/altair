@@ -83,16 +83,19 @@ export function NotificationBell({ initial, href = "/notifications" }: { initial
         aria-label={n ? `Notifications : ${pluriel(n, "non lue", "non lues")}` : "Notifications"}
         data-bell={n}
       >
-        {/* En rem : la cloche grandit avec son compteur, qui la recouvrait en grands textes. */}
-        <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden />
-        {n > 0 && (
-          <span
-            aria-hidden
-            className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white"
-          >
-            {n > 99 ? "99+" : n}
-          </span>
-        )}
+        {/* En rem : la cloche et son compteur grandissent ensemble. Compteur calé sur l'icône, en haut à droite : posé sur
+            le bouton, « 99+ » la recouvrait presque en entier. */}
+        <span className="relative">
+          <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden />
+          {n > 0 && (
+            <span
+              aria-hidden
+              className="absolute -top-2 left-1/2 grid h-4 min-w-4 place-items-center rounded-full bg-aube px-0.5 text-xs font-bold leading-none text-white"
+            >
+              {n > 99 ? "99+" : n}
+            </span>
+          )}
+        </span>
       </Link>
       <span className="sr-only" role="status">
         {news}

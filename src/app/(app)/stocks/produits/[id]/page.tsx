@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import {
   LOSS_REASONS,
   getProduct,
@@ -52,6 +53,7 @@ export default async function ProductPage({
   const canManage = hasPermission(s.ctx, "stock.manage");
   const canPurchases = hasPermission(s.ctx, "purchases.view");
   const canOffers = hasPermission(s.ctx, "purchases.manage");
+  const canDelete = await coversAllEstablishments(s.ctx);
   const openOffer = typeof sp.offre === "string" ? sp.offre : null;
   const [levels, moves, vocab, suppliers, own, cmp, logos] = await Promise.all([
     est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
@@ -166,14 +168,16 @@ export default async function ProductPage({
           <Card>
             <CardTitle
               action={
-                <form action={archiveProductAction}>
-                  <FormPending />
-                  <input type="hidden" name="id" value={id} />
-                  <input type="hidden" name="archived" value={item.archivedAt ? "0" : "1"} />
-                  <Button type="submit" variant="secondary" size="sm">
-                    {item.archivedAt ? "Restaurer" : "Archiver"}
-                  </Button>
-                </form>
+                !canDelete && !item.archivedAt ? undefined : (
+                  <form action={archiveProductAction}>
+                    <FormPending />
+                    <input type="hidden" name="id" value={id} />
+                    <input type="hidden" name="archived" value={item.archivedAt ? "0" : "1"} />
+                    <Button type="submit" variant="secondary" size="sm">
+                      {item.archivedAt ? "Restaurer" : "Archiver"}
+                    </Button>
+                  </form>
+                )
               }
             >
               Fiche produit
@@ -221,6 +225,7 @@ export default async function ProductPage({
             suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}
             logos={logos}
             canManage={canOffers}
+            canDelete={canDelete}
             open={openOffer}
           />
         </div>

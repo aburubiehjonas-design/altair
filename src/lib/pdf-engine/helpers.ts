@@ -9,9 +9,9 @@ import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
 import { jpegOrientation } from "./geometry";
-import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE } from "./limits";
+import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
-import { checkPdf, type QcCheck } from "./qc";
+import { checkPdf, listFiles, type QcCheck } from "./qc";
 import { isImageFormat, type RealFormat } from "./sniff";
 
 export interface Produced {
@@ -44,6 +44,32 @@ export async function qpdfOk(dir: string, args: string[], what: string) {
     throw new PdfEngineError(
       `${what} : qpdf a échoué (code ${r.code}${r.stderr.trim() ? `, ${r.stderr.trim().split("\n")[0]!.slice(0, 160)}` : ""}).`,
     );
+}
+
+/** Petits travaux indépendants menés à plusieurs (`lanes`, trois d'ordinaire), résultats dans l'ordre. Une erreur arrête la suite et ressort une fois tout terminé. */
+export async function mapLanes<I, O>(
+  items: readonly I[],
+  work: (item: I, i: number) => Promise<O>,
+  count = 3,
+): Promise<O[]> {
+  const out: O[] = [];
+  let next = 0;
+  let failed = false;
+  const lane = async () => {
+    while (!failed && next < items.length) {
+      const i = next++;
+      try {
+        out[i] = await work(items[i]!, i);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+    }
+  };
+  const lanes = await Promise.allSettled(Array.from({ length: count }, lane));
+  const bad = lanes.find((l) => l.status === "rejected");
+  if (bad) throw bad.reason;
+  return out;
 }
 
 export async function pdfOut(
@@ -93,11 +119,11 @@ export async function withPdfLib(
 export async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) {
   if (format === "heic")
     throw new PdfEngineError(
-      `${name} : le format HEIC (iPhone) n'est pas encore lu par ALTAÏR. Sur iPhone, Réglages › Appareil photo › Formats › « Le plus compatible ».`,
+      `${name} : cet appareil ne sait pas convertir une photo HEIC (iPhone). Envoyez-la depuis l'iPhone ou un Mac avec Safari, ou enregistrez-la en JPEG.`,
     );
   if (format === "tiff")
     throw new PdfEngineError(
-      `${name} : les images TIFF ne sont pas encore lues en entrée (elles sont produites depuis un PDF).`,
+      `${name} : une image TIFF ne se pose pas dans une page. Passez-la d'abord dans « Images vers PDF ».`,
     );
   // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
   const head = readImageHeader(bytes);
@@ -222,6 +248,28 @@ export async function embedImage(doc: PDFDocument, dir: string, f: InputFile, i:
   };
 }
 
+/**
+ * Pages d'une image TIFF (télécopie, scanner), chacune en PNG. Le lecteur TIFF de Tesseract tourne dans un programme
+ * limité en mémoire et en temps, à l'écart d'ALTAIR ; Poppler en ressort ensuite les images, sans perte.
+ */
+export async function tiffPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+  const file = await prepareFile(dir, i, f);
+  const base = join(dir, `tiff-${i}`);
+  // Lecture « une seule ligne » : la plus rapide, son texte n'est pas utilisé.
+  const r = await runEngine("tesseract", [file.path, base, "-l", "eng", "--psm", "7", "pdf"], { cwd: dir });
+  const info = r.code === 0 ? await runEngine("pdfinfo", [`${base}.pdf`], { cwd: dir }) : null;
+  const pages = Number(/^Pages:\s+(\d+)/m.exec(info?.stdout.toString("utf8") ?? "")?.[1] ?? 0);
+  if (!pages) throw new PdfEngineError(`${f.name} : image TIFF illisible.`);
+  if (pages > TIFF_MAX_PAGES) throw new PdfEngineError(`${f.name} : ${pages} pages, ${TIFF_MAX_PAGES} au plus.`);
+  await runEngine("pdfimages", ["-q", "-png", `${base}.pdf`, `${base}-p`], { cwd: dir });
+  const files = await listFiles(dir, `tiff-${i}-p`);
+  if (files.length !== pages) throw new PdfEngineError(`${f.name} : une page de l'image TIFF n'a pas pu être lue.`);
+  const out: InputFile[] = [];
+  for (const [k, path] of files.entries())
+    out.push({ name: pages > 1 ? `${f.name} (page ${k + 1})` : f.name, bytes: await readFile(path) });
+  return out;
+}
+
 /** Normalise une image d'entrée pour Tesseract : photo de téléphone redressée, WebP, GIF, AVIF et BMP décodés. */
 export async function imageForOcr(dir: string, f: InputFile, i: number): Promise<string> {
   const file = await prepareFile(dir, i, f);
@@ -253,12 +301,27 @@ export async function uprightForOcr(dir: string, path: string): Promise<{ path: 
   return { path: out, turn };
 }
 
-/** Page d'un PDF en image à 300 ppp, telle qu'affichée. */
+/** Définition la plus fine, jusqu'à `want`, dont l'image reste sous les plafonds. Taille de page en points. Règle pure. */
+export function cappedDpi(width: number, height: number, want: number): number {
+  const bySide = (RENDER_MAX_SIDE * 72) / Math.max(width, height);
+  const byArea = 72 * Math.sqrt(RENDER_MAX_PIXELS / (width * height));
+  return Math.max(10, Math.floor(Math.min(want, bySide, byArea)));
+}
+
+/** Définition de rendu d'une page : `want` points par pouce, moins pour une très grande page (affiche, plan). */
+export async function renderDpi(dir: string, path: string, page: number, want: number): Promise<number> {
+  const r = await runEngine("pdfinfo", ["-f", String(page), "-l", String(page), path], { cwd: dir });
+  const m = /^Page\s+\d+\s+size:\s+([\d.]+)\s+x\s+([\d.]+)/m.exec(r.stdout.toString("utf8"));
+  return m ? cappedDpi(Number(m[1]), Number(m[2]), want) : want;
+}
+
+/** Page d'un PDF en image à 300 ppp (moins si elle est immense), telle qu'affichée. */
 export async function pageImage(dir: string, p: PreparedPdf, page: number): Promise<string> {
   const prefix = join(dir, `ocr-${page}`);
+  const dpi = String(await renderDpi(dir, p.viewPath, page, 300));
   const r = await runEngine(
     "pdftoppm",
-    ["-q", "-r", "300", "-gray", "-png", "-f", String(page), "-l", String(page), "-singlefile", p.viewPath, prefix],
+    ["-q", "-r", dpi, "-gray", "-png", "-f", String(page), "-l", String(page), "-singlefile", p.viewPath, prefix],
     { cwd: dir },
   );
   if (r.code !== 0) throw new PdfEngineError(`La page ${page} n'a pas pu être lue.`);

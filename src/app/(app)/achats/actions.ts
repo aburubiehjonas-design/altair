@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SharedSettingError } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 import { FinancialInputError } from "@/lib/finance";
 import {
   PurchaseError,
@@ -17,10 +19,9 @@ import {
   updateSupplier,
   type InvoiceInput,
 } from "@/lib/services/purchasing/purchases";
-import { PurchaseSettingsError, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
+import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { deleteProduct } from "@/lib/services/purchasing/products";
 import {
-  SupplierOfferError,
   archiveOffer,
   archiveSupplierOffers,
   saveOffer,
@@ -167,10 +168,10 @@ type FormState = { status: "idle" | "success" | "error"; message: string | null 
 const formError = (e: unknown, scope: string): FormState => {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof PurchaseSettingsError || e instanceof SupplierOfferError || e instanceof FinancialInputError)
-    return { status: "error", message: e.message };
+  if (e instanceof SharedSettingError) return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Vous n'avez pas le droit de modifier ce réglage." };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 };
