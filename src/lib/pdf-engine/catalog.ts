@@ -375,7 +375,18 @@ export const TOOLS: ToolDef[] = [
     accepts: "office",
     minFiles: 1,
     maxFiles: 20,
-    options: [],
+    options: [
+      {
+        key: "feuilles",
+        label: "Feuilles Excel trop larges",
+        type: "select",
+        choices: [
+          { value: "page", label: "Ramener à la largeur de la page" },
+          { value: "origine", label: "Imprimer comme dans le fichier" },
+        ],
+        default: "page",
+      },
+    ],
     keywords: "word excel powerpoint docx xlsx pptx doc xls ppt odt ods odp rtf csv txt convertir pdf libreoffice",
   },
   {

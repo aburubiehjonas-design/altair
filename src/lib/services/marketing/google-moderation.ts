@@ -14,8 +14,10 @@ import {
   RECHECK_SLOW_HOURS,
   REJECTED_POST,
   REPLY_GONE,
+  REVIEW_GONE,
   isGone,
   isRejected,
+  isReviewDeleted,
   rejectedReplyMessage,
   replyStateOf,
 } from "@/lib/google/moderation";
@@ -174,10 +176,11 @@ export async function recheckPublished(
         );
       } else if (gone) out.gone++;
     } catch (e) {
-      const gone = isGone(e);
+      // Une fiche devenue illisible répond aussi 404 : la réponse n'est dite retirée que si la fiche, elle, répond.
+      const gone = isGone(e) && (await isReviewDeleted(token, name!, now, f));
       await dbx
         .update(R)
-        .set({ updatedAt: now, ...(gone ? { googleReplyState: "DELETED" } : {}) })
+        .set({ updatedAt: now, ...(gone ? { googleReplyState: "DELETED", lastError: REVIEW_GONE } : {}) })
         .where(and(eq(R.id, p.id), eq(R.status, "published")));
       if (gone) out.gone++;
       else console.error("[google] relecture d'une réponse", p.id, safeError(e));

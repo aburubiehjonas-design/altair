@@ -153,12 +153,24 @@ export async function placeGoogleButton(
   const token = await accessToken(ctx.organizationId, dbx, f, now);
   const links = await listBookingLinks(token, c.location, f);
   const plan = planBookingLink(links, ours, c.knownName);
+  if (plan.kind === "locked")
+    throw new GoogleError(
+      "Votre lien est désactivé sur Google et ne peut pas être modifié d'ici : réactivez-le dans votre fiche Google.",
+    );
   const link =
     plan.kind === "ok"
       ? plan.link
       : plan.kind === "update"
         ? await updateBookingLink(token, plan.link.name, ours, f)
-        : await createBookingLink(token, c.location, ours, f);
+        : await createBookingLink(token, c.location, ours, f).catch(async (e: unknown) => {
+            // Double appui : Google répond 409, le lien vient d'être créé par le premier.
+            const twin =
+              e instanceof GoogleError && e.status === 409
+                ? (await listBookingLinks(token, c.location!, f)).find((l) => l.uri === ours && !l.disabled)
+                : null;
+            if (!twin) throw e;
+            return twin;
+          });
   await dbx
     .insert(schema.bookingChannels)
     .values({

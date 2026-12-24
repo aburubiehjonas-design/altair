@@ -160,7 +160,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 )}
               </Card>
             )}
-            <Card>
+            <Card id="sante" className="scroll-mt-24">
               <CardTitle>Santé et urgence</CardTitle>
               <dl>
                 {(data.canSeeSensitive || data.assistanceMasked) && (

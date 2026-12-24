@@ -11,7 +11,14 @@ import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
 import { SettingsDisclosure, SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
-import { CompanyEditForm, CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
+import {
+  CompanyEditForm,
+  CompanyFiscalForm,
+  CompanyForm,
+  DeleteHoldingButton,
+  EstablishmentForm,
+  HoldingForm,
+} from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Mes restaurants" };
@@ -38,13 +45,17 @@ export default async function AdminPage({
   // l'écran de confirmation le signale.
   const [mayDelete, mayDeleteHolding] = await Promise.all([canDeleteStructure(s.ctx), canDeleteHolding(s.ctx)]);
   // Une société se modifie quand on gère tous ses établissements (C13-022) ; sinon sa ligne reste en lecture.
-  const editable = new Set(
-    canManage
+  const canFiscal = hasPermission(s.ctx, "compliance.manage");
+  const covered =
+    canManage || canFiscal
       ? (await Promise.all(companies.map(async (c) => ((await coversCompany(s.ctx, c.id)) ? c.id : "")))).filter(
           Boolean,
         )
-      : [],
-  );
+      : [];
+  const editable = new Set(canManage ? covered : []);
+  // Exercice et impôt : aussi pour la direction, qui ne change pas l'identité de la société. Société sans restaurant : rien à calculer.
+  const withEst = new Set(ests.map((x) => x.e.companyId));
+  const fiscal = new Set(canFiscal ? covered.filter((id) => withEst.has(id)) : []);
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   // v0.298 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
   // Calculées sur les fiches déjà lues : une requête par restaurant ralentissait la page d'un grand groupe (C07-020).
@@ -190,6 +201,18 @@ export default async function AdminPage({
                 </div>
               );
             });
+            const fiscalForm = fiscal.has(c.id) && <CompanyFiscalForm companyId={c.id} settings={c.calendarSettings} />;
+            if (!editable.has(c.id) && fiscalForm)
+              return {
+                id: c.id,
+                search,
+                node: (
+                  <SettingsDisclosure label={label} hint={hint}>
+                    {parts.length > 0 && <div className="mb-4 space-y-1">{parts}</div>}
+                    {fiscalForm}
+                  </SettingsDisclosure>
+                ),
+              };
             if (!editable.has(c.id))
               return {
                 id: c.id,
@@ -221,6 +244,7 @@ export default async function AdminPage({
                       isHolding: c.isHolding,
                     }}
                   />
+                  {fiscalForm && <div className="mt-4 border-t border-border pt-4">{fiscalForm}</div>}
                   {/* RG-10 : suppression à part, en bas de la fiche de la société. */}
                   {mayDelete && (
                     <div className="mt-4 border-t border-border pt-3" data-danger-zone>

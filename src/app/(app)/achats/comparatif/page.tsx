@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
+import { trouveMots } from "@/lib/format/sans-accent";
 
 export const metadata: Metadata = { title: "Comparatif fournisseurs" };
 
@@ -85,13 +86,8 @@ export default async function OffersComparisonPage({
   const families = [...new Set(data.products.map((p) => p.item.family).filter((f): f is string => !!f))].sort((a, b) =>
     a.localeCompare(b, "fr"),
   );
-  const norm = (v: string) =>
-    v
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase();
   const products = data.products
-    .filter((p) => (!famille || p.item.family === famille) && (!q || norm(p.item.name).includes(norm(q))))
+    .filter((p) => (!famille || p.item.family === famille) && trouveMots(p.item.name, q))
     .sort((a, b) => {
       const sa = a.saving.value ? new D(a.saving.value) : new D(-1),
         sb = b.saving.value ? new D(b.saving.value) : new D(-1);

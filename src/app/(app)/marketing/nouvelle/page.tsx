@@ -30,7 +30,7 @@ export default async function NewCampaignPage({
       <PageHeader
         eyebrow="Marketing · Newsletter"
         title="Nouvelle campagne"
-        description="Choisissez à qui écrire, rédigez votre message : vous le relisez et vous l'envoyez à vous-même avant l'envoi réel. Pour compter les réservations venues de vos e-mails, mettez le lien « E-mails aux clients » de Réservations › Horaires."
+        description="Choisissez à qui écrire, rédigez votre message : vous le relisez et vous l'envoyez à vous-même avant l'envoi réel."
       />
       <Card className="max-w-3xl">
         <ActionForm

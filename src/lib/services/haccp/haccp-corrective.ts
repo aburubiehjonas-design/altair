@@ -550,31 +550,68 @@ export { openFromSettings };
  * été fait : un relevé, un nettoyage, une liste, une réception, un pointage ou une vente le rouvre (C-01, audit 21/12).
  */
 export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
+  return (await openDaysOf(dbx, [establishmentId], [day])).has(`${establishmentId}|${day}`);
+}
+
+const weekOf = (day: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+};
+
+/**
+ * Même règle pour plusieurs jours ou plusieurs établissements : les couples ouverts, sous la forme « établissement|jour ».
+ * Réglages et planning sont lus une seule fois ; un dossier de six mois posait plus de trois cents questions à la base.
+ */
+export async function openDaysOf(
+  dbx: DB,
+  establishmentIds: readonly string[],
+  days: readonly string[],
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!establishmentIds.length || !days.length) return out;
   // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les fermetures exceptionnelles (HACCP-01)
   // et les jours de fermeture habituels ; sinon le planning.
   const HS = schema.haccpDaySettings;
-  const [st] = await dbx
-    .select({ closed: HS.closedWeekdays, openOn: HS.openOn, openDays: HS.openDays, closures: HS.closures })
-    .from(HS)
-    .where(eq(HS.establishmentId, establishmentId));
-  const rule = openFromSettings(st ?? null, day);
-  if (rule !== null) return rule;
+  const settings = new Map(
+    (
+      await dbx
+        .select({
+          est: HS.establishmentId,
+          closed: HS.closedWeekdays,
+          openOn: HS.openOn,
+          openDays: HS.openDays,
+          closures: HS.closures,
+        })
+        .from(HS)
+        .where(inArray(HS.establishmentId, [...establishmentIds]))
+    ).map((x) => [x.est, x]),
+  );
+  const unset: { est: string; day: string }[] = [];
+  for (const est of establishmentIds)
+    for (const day of days) {
+      const rule = openFromSettings(settings.get(est) ?? null, day);
+      if (rule) out.add(`${est}|${day}`);
+      else if (rule === null) unset.push({ est, day });
+    }
+  if (!unset.length) return out;
+  const weeks = unset.map((x) => weekOf(x.day)).sort();
   const sh = schema.shifts;
-  const [r] = await dbx
-    .select({
-      week: sql<number>`count(*)::int`,
-      onDay: sql<number>`count(*) filter (where ${sh.date} = ${day}::date)::int`,
-    })
+  // Semaines entières (lundi-dimanche) : l'index (établissement, date) ne lit que cette période.
+  const planned = await dbx
+    .selectDistinct({ est: sh.establishmentId, day: sql<string>`${sh.date}::text` })
     .from(sh)
-    // Semaine du jour seulement (lundi-dimanche) : l'index (établissement, date) lit 7 jours.
     .where(
       and(
-        eq(sh.establishmentId, establishmentId),
-        sql`${sh.date} between date_trunc('week', ${day}::date)::date and (date_trunc('week', ${day}::date)::date + 6)`,
+        inArray(sh.establishmentId, [...new Set(unset.map((x) => x.est))]),
+        sql`${sh.date} between ${weeks[0]!}::date and ${weeks.at(-1)!}::date + 6`,
       ),
     );
-  if (Number(r!.week) === 0 || Number(r!.onDay) > 0) return true;
-  return activityOnDay(dbx, establishmentId, day);
+  const onDay = new Set(planned.map((p) => `${p.est}|${p.day}`)),
+    inWeek = new Set(planned.map((p) => `${p.est}|${weekOf(p.day)}`));
+  for (const { est, day } of unset)
+    if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`) || (await activityOnDay(dbx, est, day)))
+      out.add(`${est}|${day}`);
+  return out;
 }
 
 /** Quelque chose a été fait ce jour-là dans l'établissement (enregistrement HACCP, pointage ou vente). */

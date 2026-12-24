@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { D } from "@/lib/finance";
+import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { productionPlan } from "@/lib/services/purchasing/recipes";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 
 export const metadata: Metadata = { title: "Mise en place" };
 
-const fmtQty = (q: string, unit: string) => `${q.replace(".", ",")} ${unit}`;
 const field = "h-11 w-20 rounded-btn border border-border bg-surface px-2 text-right text-sm";
 
 /**
@@ -79,8 +80,8 @@ export default async function ProductionPage({
               <>
                 {result.unknownYield.length > 0 && (
                   <Alert tone="warning" title="Rendement à compléter">
-                    Indiquez le rendement de ces préparations dans leur fiche (même unité que dans les plats) pour
-                    compter leurs produits : {result.unknownYield.join(", ")}.
+                    Indiquez le rendement de ces préparations dans leur fiche (au poids ou au volume, comme dans les
+                    plats) pour compter leurs produits : {result.unknownYield.join(", ")}.
                   </Alert>
                 )}
                 <Card>
@@ -92,7 +93,7 @@ export default async function ProductionPage({
                           <label className="flex min-h-11 items-center gap-3 text-sm">
                             <input type="checkbox" className="h-5 w-5" />
                             <span className="flex-1">{p.name}</span>
-                            <span className="font-semibold tabular-nums">{fmtQty(p.quantity, p.unit)}</span>
+                            <span className="font-semibold tabular-nums">{kitchenQty(new D(p.quantity), p.unit)}</span>
                           </label>
                         </li>
                       ))}
@@ -110,7 +111,7 @@ export default async function ProductionPage({
                           <label className="flex min-h-11 items-center gap-3 text-sm">
                             <input type="checkbox" className="h-5 w-5" />
                             <span className="flex-1">{p.name}</span>
-                            <span className="font-semibold tabular-nums">{fmtQty(p.quantity, p.unit)}</span>
+                            <span className="font-semibold tabular-nums">{kitchenQty(new D(p.quantity), p.unit)}</span>
                           </label>
                         </li>
                       ))}
