@@ -345,7 +345,11 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             {(
               [
                 ["Semaine", `${base(network)}?w=${byMonth ? `${month}-01` : w}${q}`, !byMonth],
-                ["Mois", `${base(network)}?vue=mois&m=${w.slice(0, 7)}${q}`, byMonth],
+                [
+                  "Mois",
+                  `${base(network)}?vue=mois&m=${byMonth ? month : (w === monday(today) ? today : w).slice(0, 7)}${q}`,
+                  byMonth,
+                ],
               ] as const
             ).map(([label, href, on]) => (
               <Link
@@ -557,21 +561,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
           {kind === "story" ? (
             <input type="hidden" name="caption" value="" />
           ) : (
-            <div>
-              <CaptionField defaultValue={idea?.caption ?? ""} extraHashtags={settings.hashtags ?? ""} />
-              <div className="mt-3">
-                <Label htmlFor="hashtags">Hashtags</Label>
-                <Input
-                  id="hashtags"
-                  name="hashtags"
-                  defaultValue={settings.hashtags ?? ""}
-                  placeholder="#bistrot #paris11"
-                />
-                <p className="mt-1 text-xs text-muted">
-                  Ajoutés à la fin de la légende, gardés pour la prochaine fois.
-                </p>
-              </div>
-            </div>
+            <CaptionField defaultValue={idea?.caption ?? ""} hashtags={settings.hashtags ?? ""} />
           )}
         </Card>
       </ActionForm>
@@ -686,7 +676,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       />
       {manage && lienOuvrable(s.ctx, "/reputation/photos") && (
         <p className="mt-3 text-xs">
-          <Link href="/reputation/photos" className="text-accent underline underline-offset-2">
+          <Link href={`/reputation/photos?e=${est.id}`} className="text-accent underline underline-offset-2">
             Renommer ou retirer une photo
           </Link>
         </p>
@@ -741,7 +731,10 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 {hasPermission(s.ctx, "marketing.manage") && (
-                  <Link href="/instagram/programmer" className={buttonClass("secondary", "md")}>
+                  <Link
+                    href={`/instagram/programmer${scope.selection === "all" ? "" : `?e=${scope.selection}`}`}
+                    className={buttonClass("secondary", "md")}
+                  >
                     Programmer une publication
                   </Link>
                 )}
@@ -1184,7 +1177,7 @@ export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
   const items = r?.items ?? [];
   const pos = items.filter((x) => x.type === "positive").length,
     neg = items.filter((x) => x.type === "negative").length;
-  const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+  const day = (iso: string) => parisDay(new Date(iso)).split("-").reverse().join("/");
   return (
     <>
       <PageHeader

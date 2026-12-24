@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Nouvelle facture client" };
 const PL: Record<string, string> = {
   client: "Choisissez le client.",
   adresse: "Adresse du nouveau client incomplète (rue, code postal, ville).",
-  droit: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+  droit: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   refusee: "Pennylane refuse cette facture : vérifiez les lignes et les dates.",
   pas_pret: "Pennylane est occupé : réessayez dans quelques minutes.",
   deja_fait: "Cette facture vient déjà d'être créée dans Pennylane : rien n'a été renvoyé.",

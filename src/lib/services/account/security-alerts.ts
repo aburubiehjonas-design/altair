@@ -16,9 +16,9 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
-import { enqueueMail } from "@/lib/services/core/mail";
+import { enqueueMail, platformMail, teamMailConfig } from "@/lib/services/core/mail";
+import { ibanChangeMail } from "@/lib/mail/messages";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { platformMail } from "@/lib/services/core/mail";
 import { deviceLabel } from "@/lib/services/account/login-devices";
 import {
   ACCOUNT_GLOBAL_MAX_FAILURES,
@@ -138,6 +138,41 @@ export async function noticeAccountChange(
     }),
   });
   return r.email ? m.org : null;
+}
+
+/**
+ * Prévient le salarié que l'IBAN de sa fiche vient de changer (C13-059) : détourner un salaire commence par là, et lui seul
+ * sait si c'est le bon compte. Sans accès à ALTAIR, l'e-mail part à l'adresse qu'il avait AVANT ce changement.
+ */
+export async function noticeIbanChange(
+  tx: Tx,
+  employee: { organizationId: string; userId: string | null; email: string | null; firstName: string },
+  change: "ajouté" | "changé" | "retiré",
+): Promise<void> {
+  const what = `L'IBAN de votre fiche salarié a été ${change}`;
+  if (employee.userId) {
+    const r = await dispatchNotification(tx, employee.organizationId, [employee.userId], {
+      category: "securite",
+      kind: "iban_modifie",
+      title: what,
+      body: "Votre salaire est versé sur ce compte. Si vous ne l'avez pas demandé, prévenez tout de suite votre responsable.",
+      href: "/mon-planning/moi",
+      email: ({ firstName, cfg }) => ibanChangeMail({ firstName, what, sender: cfg.senderName }),
+    });
+    if (r.inApp) return;
+  }
+  const cfg = employee.email ? await teamMailConfig(employee.organizationId, tx) : null;
+  if (cfg)
+    await enqueueMail(
+      tx,
+      employee.organizationId,
+      {
+        kind: "alerte_securite",
+        to: employee.email!,
+        ...ibanChangeMail({ firstName: employee.firstName, what, sender: cfg.senderName }),
+      },
+      cfg,
+    );
 }
 
 /** E-mail aux administrateurs de la plateforme lors d'une rafale d'échecs de connexion (au plus un par heure). */

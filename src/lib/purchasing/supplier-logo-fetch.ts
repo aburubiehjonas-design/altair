@@ -62,7 +62,7 @@ export function siteDomainFromEmails(emails: readonly string[]): string | null {
 /** Adresses d'icônes déclarées dans la page d'accueil, de la plus grande à la plus petite (PNG/JPEG seulement). */
 export function iconCandidates(html: string, base: string): string[] {
   const out: { href: string; score: number }[] = [];
-  for (const m of html.slice(0, 200_000).matchAll(/<link\b[^>]*>/gi)) {
+  for (const m of html.slice(0, 200_000).matchAll(/<link\b[^<>]*>/gi)) {
     const tag = m[0];
     const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1]?.toLowerCase() ?? "";
     const href = /\bhref\s*=\s*["']?([^"' >]+)/i.exec(tag)?.[1];
@@ -79,7 +79,7 @@ export function iconCandidates(html: string, base: string): string[] {
     out.push({ href: url.toString(), score: (rel.includes("apple-touch-icon") ? 1000 : 0) + size });
   }
   // Image de partage de la page (og:image) : souvent le logo chez les petits fournisseurs, essayée après les icônes.
-  for (const m of html.slice(0, 200_000).matchAll(/<meta\b[^>]*>/gi)) {
+  for (const m of html.slice(0, 200_000).matchAll(/<meta\b[^<>]*>/gi)) {
     const tag = m[0];
     if (!/\b(property|name)\s*=\s*["']?(og:image|twitter:image)\b/i.test(tag)) continue;
     const content = /\bcontent\s*=\s*["']?([^"' >]+)/i.exec(tag)?.[1];

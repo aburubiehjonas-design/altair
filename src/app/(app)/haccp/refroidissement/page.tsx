@@ -83,7 +83,7 @@ export default async function CoolingPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Refroidissement rapide"
-        description={`De 63 °C à moins de 10 °C en 2 h au plus (${COOLING_RULE_SCOPE}). Départ, points intermédiaires et fin sont mesurés et horodatés : la courbe est réelle, jamais supposée.`}
+        description={`De 63 °C à moins de 10 °C en 2 h au plus (${COOLING_RULE_SCOPE}). Départ, points intermédiaires et fin sont mesurés, avec l'heure exacte : la courbe est réelle, jamais supposée.`}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker
