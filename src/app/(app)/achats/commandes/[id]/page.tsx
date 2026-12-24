@@ -25,11 +25,11 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; mail?: string; haccp?: string }>;
+  searchParams: Promise<{ ok?: string; mail?: string; haccp?: string; compte?: string; retires?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const { ok, mail: mailResult, haccp: haccpResult } = await searchParams;
+  const { ok, mail: mailResult, haccp: haccpResult, compte, retires } = await searchParams;
   const data = await unlessOtherEstablishment(getOrder(s.ctx, id));
   if (data === OTHER)
     return <OtherEstablishment what="bon de commande" back="/achats/commandes" backLabel="Mes commandes" />;
@@ -96,7 +96,7 @@ export default async function OrderPage({
           </div>
         }
       />
-      <OrderNotices v={v} />
+      <OrderNotices v={v} countedOn={compte} skipped={retires} />
       <OrderDraftActions v={v} />
       <OrderDetails v={v} />
       {bl && !receiving && (
