@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path";
 import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { companySwitchUrl } from "@/lib/notify/company-link";
 import { legacyRedirect } from "@/lib/site/url";
 import { proxyRedirectTo } from "@/lib/http/redirect";
 import {
@@ -103,6 +104,10 @@ export function proxy(request: NextRequest) {
   const storeApp = storeAppFromUserAgent(request.headers.get("user-agent"));
   const away = storeApp && request.method === "GET" ? storeAppRedirect(storeApp, request.nextUrl.pathname) : null;
   if (away) return proxyRedirectTo(request, away, 303);
+  // Lien d'un e-mail de notification (« soc= ») : la société de l'alerte s'ouvre d'abord, puis la page.
+  const company =
+    request.method === "GET" ? companySwitchUrl(request.nextUrl.pathname, request.nextUrl.searchParams) : null;
+  if (company) return proxyRedirectTo(request, company, 303);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development", SAME_ORIGIN_FRAME.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);

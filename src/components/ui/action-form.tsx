@@ -57,7 +57,8 @@ export function ActionForm({
       ref={ref}
       action={a}
       onSubmit={(e) => (confirm ? confirmSubmit(e, confirm, aSubmit) : aSubmit(e))}
-      className={cn("space-y-3", className)}
+      // Un écart demandé (`space-y-0`) remplace celui par défaut : avec les deux classes, c'est `space-y-3` qui gagnait.
+      className={cn(!/(^|\s)space-y-/.test(className ?? "") && "space-y-3", className)}
     >
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}

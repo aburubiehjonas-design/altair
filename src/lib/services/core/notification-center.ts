@@ -48,6 +48,7 @@ import {
 } from "@/lib/notify/native-push";
 import { NIGHT_PREF, nightDeferral, pushLevel, pushTag } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
+import { linksToCompany } from "@/lib/notify/company-link";
 import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
@@ -228,6 +229,26 @@ export async function dispatchNotification(
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };
 
+  // Personnes de plusieurs sociétés : les liens de leur e-mail ouvrent la société de l'alerte.
+  const M = schema.memberships;
+  const several = new Set(
+    cfg
+      ? (
+          await dbx
+            .select({ userId: M.userId })
+            .from(M)
+            .where(
+              inArray(
+                M.userId,
+                people.map((p) => p.id),
+              ),
+            )
+            .groupBy(M.userId)
+            .having(sql`count(*) > 1`)
+        ).map((r) => r.userId)
+      : [],
+  );
+
   for (const p of people) {
     if (repeated.has(p.id)) continue;
     const link = href ? `${cfg?.appUrl ?? appUrlFallback() ?? ""}${href}` : null;
@@ -275,6 +296,7 @@ export async function dispatchNotification(
           : n.email
             ? n.email({ firstName: firstName(p.name), link, cfg })
             : (({ subject, body: text }) => ({ subject, text }))(renderFor("email", DEFAULT_TEMPLATES.email, vars));
+        const text = `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
         const id = await enqueueMailId(
           dbx,
           organizationId,
@@ -282,7 +304,7 @@ export async function dispatchNotification(
             kind,
             to: p.email,
             subject: m.subject,
-            text: `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`,
+            text: several.has(p.id) ? linksToCompany(text, cfg.appUrl, organizationId) : text,
           },
           cfg,
         );

@@ -5,6 +5,7 @@ import { Camera, FileCheck2 } from "lucide-react";
 /**
  * Choix d'un fichier dans Mon espace (v0.679 : Mon transport, Envoyer un document) : une grande zone à toucher au lieu du
  * bouton natif du téléphone, avec le nom du fichier choisi. Le champ reste un vrai `<input type="file">` du formulaire.
+ * Repris par l'HACCP (audit 360° C01-048), où le bouton natif s'affichait dans la langue du navigateur.
  */
 export function PhoneFileInput({
   id,
@@ -13,6 +14,9 @@ export function PhoneFileInput({
   title = "Prendre une photo ou choisir un PDF",
   hint,
   prepare,
+  required = true,
+  multiple,
+  capture,
 }: {
   id: string;
   name: string;
@@ -21,6 +25,9 @@ export function PhoneFileInput({
   hint: string;
   /** Allège la photo avant l'envoi (facultatif). */
   prepare?: (input: HTMLInputElement) => void;
+  required?: boolean;
+  multiple?: boolean;
+  capture?: "environment";
 }) {
   const [file, setFile] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
@@ -66,10 +73,13 @@ export function PhoneFileInput({
           name={name}
           type="file"
           accept={accept}
-          required
+          required={required}
+          multiple={multiple}
+          capture={capture}
           className="sr-only"
           onChange={(e) => {
-            setFile(e.target.files?.[0]?.name ?? null);
+            const n = e.target.files?.length ?? 0;
+            setFile(n > 1 ? `${n} fichiers choisis` : (e.target.files?.[0]?.name ?? null));
             prepare?.(e.currentTarget);
           }}
         />

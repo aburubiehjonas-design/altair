@@ -132,7 +132,7 @@ export default async function TemperaturesPage({
         ) : (
           <>
             {/* Appli HACCP, tour 2 : au téléphone, la température et la conformité étaient hors de l'écran, à droite. */}
-            <PhoneMore count={shown.length} tablet>
+            <PhoneMore count={shown.length} tablet partout>
               <ul className="divide-y divide-border sm:hidden" data-readings-list>
                 {shown.map(({ reading: r, equipmentName, establishmentName, by }) => (
                   <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
@@ -147,7 +147,7 @@ export default async function TemperaturesPage({
                       {scope.establishments.length > 1 && <span>· {establishmentName}</span>}
                       {by && <span>· {by}</span>}
                       {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                      {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">en retard</Badge>}
+                      {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">En retard</Badge>}
                     </p>
                     {!r.conform && (
                       <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
@@ -168,7 +168,7 @@ export default async function TemperaturesPage({
                     )}
                     {r.cancelledAt && (
                       <p className="mt-1 text-xs">
-                        <Badge>annulé</Badge> {r.cancelReason}
+                        <Badge>Annulé</Badge> {r.cancelReason}
                       </p>
                     )}
                     {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
@@ -225,7 +225,7 @@ export default async function TemperaturesPage({
                           )}
                           {r.cancelledAt && (
                             <p className="mt-1 text-xs">
-                              <Badge>annulé</Badge> {r.cancelReason}
+                              <Badge>Annulé</Badge> {r.cancelReason}
                             </p>
                           )}
                         </td>
