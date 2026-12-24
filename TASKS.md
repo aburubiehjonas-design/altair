@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
 - [x] Audit 360°, chantier 17, Aide, lot 15 (v0.1237) : listes vides expliquées, 3 guides, recherche.
 - [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1236) : jargon remplacé, lexique à 66 mots.
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
