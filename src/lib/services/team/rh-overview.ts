@@ -9,7 +9,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getWeek } from "@/lib/services/team/planning";
+import { monthAlreadySent } from "@/lib/services/finance/month-close";
 import { payrollToConfirm } from "@/lib/services/team/payroll";
+import { mondaysOfMonth } from "@/lib/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -372,6 +374,21 @@ export async function rhWatch(
   };
 }
 
+/**
+ * Heures à confirmer du mois en cours, et du mois d'avant tant que sa paie se prépare : du 1er au 10 s'il n'est pas parti
+ * chez la comptable, et tant que sa dernière semaine n'est pas finie. Le 1er, les journées oubliées du mois à payer
+ * disparaissaient de « À faire » (C02-120).
+ */
+async function hoursToConfirm(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const month = today.slice(0, 7),
+    before = addDays(`${month}-01`, -1).slice(0, 7);
+  const withBefore =
+    today < mondaysOfMonth(month)[0]! ||
+    (Number(today.slice(8, 10)) <= 10 && !(await monthAlreadySent(ctx, establishmentId, before, dbx)));
+  const now = await payrollToConfirm(ctx, establishmentId, month, dbx);
+  return withBefore ? [...(await payrollToConfirm(ctx, establishmentId, before, dbx)), ...now] : now;
+}
+
 async function planningAndHoursItems(
   ctx: AccessContext,
   establishmentId: string,
@@ -383,8 +400,7 @@ async function planningAndHoursItems(
   // Semaine et mois lus ensemble (les heures du mois ne sont lues que si l'on peut voir la paie, comme avant).
   const [week, p] = await allFor(dbx, [
     () => getWeek(ctx, establishmentId, today, dbx),
-    () =>
-      canReadPayroll(ctx) ? payrollToConfirm(ctx, establishmentId, today.slice(0, 7), dbx) : Promise.resolve(null),
+    () => (canReadPayroll(ctx) ? hoursToConfirm(ctx, establishmentId, today, dbx) : Promise.resolve(null)),
   ] as const);
   const danger = week.alerts.filter((a) => a.level === "danger").length;
   if (week.alerts.length)
@@ -398,7 +414,8 @@ async function planningAndHoursItems(
     });
   if (!p) return out;
   const unconfirmed = p.filter((r) => r.plannedPast > 0);
-  const days = unconfirmed.reduce((t, r) => t + r.plannedPast, 0);
+  const days = unconfirmed.reduce((t, r) => t + r.plannedPast, 0),
+    names = [...new Set(unconfirmed.map((r) => r.name))];
   // Le bouton ouvre la première journée à confirmer : il ouvrait celle du jour, où il n'y a rien à faire.
   const firstDay = unconfirmed.flatMap((r) => r.firstPlannedPast ?? []).sort()[0];
   if (days)
@@ -406,10 +423,7 @@ async function planningAndHoursItems(
       key: "heures-a-confirmer",
       severity: "orange",
       title: "Heures à confirmer",
-      detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${unconfirmed
-        .slice(0, 4)
-        .map((r) => r.name)
-        .join(", ")}${unconfirmed.length > 4 ? "…" : ""})`,
+      detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""})`,
       href: `/pointeuse/emargement${e}${firstDay ? `&d=${firstDay}` : ""}`,
       action: "Émargement",
     });
