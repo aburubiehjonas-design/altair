@@ -5,6 +5,7 @@ import {
   hoursHash,
   shownHours,
   normAddress,
+  normName,
   normPhone,
   normWebsite,
   weekFromServices,
@@ -25,6 +26,9 @@ describe("Visible partout : cohérence des infos", () => {
       normAddress("12 Boulevard Saint Germain 75005 PARIS"),
     );
     expect(normPhone("+33 1 23 45 67 89")).toBe(normPhone("01.23.45.67.89"));
+    expect(normPhone("+33 (0)1 23 45 67 89")).toBe("0123456789");
+    expect(normPhone("0033 1 23 45 67 89")).toBe("0123456789");
+    expect(normName("Au Sacré-Cœur & Co")).toBe(normName("Au Sacre Coeur et Co"));
     expect(normWebsite("https://www.bistrot.fr/?utm_source=gmb")).toBe(normWebsite("http://bistrot.fr"));
   });
 
@@ -70,6 +74,12 @@ describe("Horaires : la fiche Google d'abord, l'estimation sinon (tour 7)", () =
     expect(shownHours(null, est)).toEqual(est);
     expect(shownHours(emptyWeek(), est)).toEqual(est);
   });
+  it("soirée jusqu'à 2 h, dernière arrivée à 0 h 30 : aucune contradiction", () => {
+    const g = { ...emptyWeek(), FRIDAY: [{ open: "18:00", close: "02:00" }] };
+    expect(bookingConflicts([{ weekdays: [5], firstTime: "19:00", lastTime: "00:30" }], g)).toEqual([]);
+    expect(bookingConflicts([{ weekdays: [5], firstTime: "19:00", lastTime: "02:30" }], g)).toEqual(["FRIDAY"]);
+  });
+
   it("alerte seulement sur une vraie contradiction", () => {
     const svc = (weekdays: number[], firstTime: string, lastTime: string) => ({ weekdays, firstTime, lastTime });
     const ok = [svc([1], "12:00", "14:00"), svc([1, 6], "19:00", "22:00")];

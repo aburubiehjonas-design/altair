@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CTA_LABELS, CTA_TYPES, spreadWeekdays } from "@/lib/google-posts/rules";
 import { AUTOPUBLISH_CONFIRMATION, getGooglePostSettings, PREPARER_GONE } from "@/lib/services/marketing/google-posts";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
@@ -39,6 +40,9 @@ export default async function GooglePostSettingsPage({
   const manage = hasPermission(s.ctx, "reviews.manage");
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
+  const box = (on: boolean) => (on ? "on" : "");
+  // En pause : plus rien ne part seul, et l'écran propose de reprendre.
+  const running = st.autopublish && !st.pausedReason;
   const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
   return (
     <>
@@ -87,7 +91,26 @@ export default async function GooglePostSettingsPage({
       {manage ? (
         <ActionForm
           action={saveGooglePostSettingsAction}
-          hidden={{ establishmentId: est.id }}
+          hidden={{
+            establishmentId: est.id,
+            [CHAMPS_LUS]: champsLus({
+              enabled: box(st.enabled),
+              scheduleMode: st.scheduleMode,
+              jours: [...st.weekdays].sort().join(","),
+              perWeek: String(st.perWeek),
+              postTime: st.postTime,
+              leadHours: String(st.leadHours),
+              srcHours: box(st.srcHours),
+              srcBestSellers: box(st.srcBestSellers),
+              srcSeasonal: box(st.srcSeasonal),
+              srcReviews: box(st.srcReviews),
+              srcPhotos: box(st.srcPhotos),
+              reviewMinRating: String(st.reviewMinRating),
+              defaultCtaType: st.defaultCtaType,
+              defaultCtaUrl: st.defaultCtaUrl,
+              language: st.language,
+            }),
+          }}
           submit="Enregistrer le rythme et les sources"
           buttonClass={primary}
         >
@@ -263,8 +286,13 @@ export default async function GooglePostSettingsPage({
             Publication automatique sur Google
           </CardTitle>
           <div className="mb-3 flex items-center gap-2">
-            {st.autopublish ? <Badge tone="warning">Activée</Badge> : <Badge>Désactivée</Badge>}
-            {st.pausedReason && <Badge tone="danger">En pause</Badge>}
+            {running ? (
+              <Badge tone="warning">Activée</Badge>
+            ) : st.pausedReason ? (
+              <Badge tone="danger">En pause</Badge>
+            ) : (
+              <Badge>Désactivée</Badge>
+            )}
           </div>
           {st.pausedReason && (
             <div className="mb-3">
@@ -275,11 +303,11 @@ export default async function GooglePostSettingsPage({
             <Alert tone="demo" title="Organisation de démonstration : aucune publication sur Google." />
           ) : !manage ? (
             <p className="text-sm">
-              {st.autopublish
+              {running
                 ? "Les actualités préparées partent sans validation."
                 : "Chaque actualité préparée attend la validation d'une personne."}
             </p>
-          ) : st.autopublish ? (
+          ) : running ? (
             <ActionForm
               action={setGooglePostAutopublishAction}
               hidden={{ establishmentId: est.id, on: "0" }}
@@ -302,7 +330,7 @@ export default async function GooglePostSettingsPage({
             <ActionForm
               action={setGooglePostAutopublishAction}
               hidden={{ establishmentId: est.id, on: "1" }}
-              submit="Activer la publication automatique"
+              submit={st.pausedReason ? "Reprendre la publication automatique" : "Activer la publication automatique"}
               buttonClass={primary}
             >
               <p className="text-sm">
@@ -318,6 +346,15 @@ export default async function GooglePostSettingsPage({
                 />
               </div>
             </ActionForm>
+          )}
+          {manage && st.pausedReason && !st.state.isDemo && (
+            <ActionForm
+              action={setGooglePostAutopublishAction}
+              hidden={{ establishmentId: est.id, on: "0" }}
+              submit="Ne pas reprendre"
+              className="mt-3"
+              buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:bg-surface-2 disabled:opacity-50 lg:h-10"
+            />
           )}
         </Card>
       </div>

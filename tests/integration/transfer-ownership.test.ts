@@ -85,6 +85,12 @@ describe("Transférer la direction (UX-002)", () => {
         and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "member.transfer_ownership")),
       );
     expect(log).toBeTruthy();
+    // Les deux personnes sont prévenues (C07-055).
+    const told = await db
+      .select({ u: schema.notifications.userId })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "direction_transferee"));
+    expect(told.map((n) => n.u).sort()).toEqual([after.userId, A.userId].sort());
     // L'ancien propriétaire ne peut plus transférer.
     await expect(transferOwnership({ ...A.ctx, role: "admin" }, dir.id)).rejects.toBeInstanceOf(MemberError);
   });

@@ -11,8 +11,11 @@ const ABSENCE_MS = 2 * 60_000;
  * Mon espace rouvert (appli Planning, tour 18) : l'appli reste en mémoire sur le téléphone, et montrait encore le planning
  * lu le matin alors que le responsable l'avait changé. Au retour, la page relit ses données en gardant sa position. Rien
  * pendant une saisie, une fenêtre ouverte ou sans réponse du serveur : l'écran affiché reste lisible.
+ *
+ * Aussi dans l'appli Commande (tour 31). `sauf` : page à laisser telle quelle si elle contient ce sélecteur, parce qu'un
+ * formulaire y garde des valeurs lues à l'ouverture : de nouvelles données autour d'anciennes quantités tromperaient.
  */
-export function FreshSpace() {
+export function FreshSpace({ sauf }: { sauf?: string }) {
   const router = useRouter();
   const page = `${usePathname()}?${useSearchParams()}`;
   const vu = useRef(0);
@@ -27,7 +30,8 @@ export function FreshSpace() {
       document.visibilityState === "visible" &&
       navigator.onLine &&
       !saisie.current &&
-      !document.querySelector("dialog[open]");
+      !document.querySelector("dialog[open]") &&
+      !(sauf && document.querySelector(sauf));
     const revenir = async () => {
       if (enCours || !libre() || !retourTardif(vu.current, Date.now(), ABSENCE_MS)) return;
       enCours = true;
@@ -67,6 +71,6 @@ export function FreshSpace() {
       document.removeEventListener("submit", envoyer, true);
       window.removeEventListener("pointerdown", tracer, true);
     };
-  }, [router]);
+  }, [router, sauf]);
   return null;
 }

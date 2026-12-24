@@ -28,6 +28,7 @@ import { purchasesSummary, priceHistory } from "@/lib/services/purchasing/purcha
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
+import { listInventories } from "@/lib/services/purchasing/stock";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
@@ -419,7 +420,40 @@ export const avoirs: Reponseur = async (d) => {
   });
 };
 
+/** « Le dernier inventaire, c'était quand ? » : la date du dernier comptage validé de chaque restaurant. */
+async function dernierInventaire(d: Demande): Promise<Bloc> {
+  const xs = (
+    await listInventories(
+      d.ctx,
+      lus(d).map((s) => s.id),
+    )
+  ).filter(({ inv }) => inv.status === "validated");
+  const par = lus(d).map((s) => ({ s, x: xs.find(({ inv }) => inv.establishmentId === s.id) }));
+  const connus = par.filter((y) => y.x);
+  return blocChiffres("stock", d, null, {
+    titre: "Dernier inventaire",
+    texte: xs[0]
+      ? `Dernier inventaire validé : le ${frDate(xs[0].inv.countDate)}${d.sites.length > 1 ? ` (${xs[0].establishmentName})` : ""}.`
+      : "Aucun inventaire validé.",
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["Stocks › inventaires validés"],
+    ...(connus.length && par.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Restaurant", "Dernier inventaire"],
+            lignes: par.map(({ s, x }) => [s.name, x ? frDate(x.inv.countDate) : "Jamais"]),
+          },
+        }
+      : {}),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/stocks/inventaires", "Voir les inventaires")],
+  });
+}
+
 export const stock: Reponseur = async (d) => {
+  if (/(?<= |^)derniers? inventaires?(?= |$)|(?<= |^)inventaires? (?:\w+ ){0,3}quand(?= |$)/.test(d.texte))
+    return dernierInventaire(d);
   const produit = await stockDuProduit(d);
   if (produit) return produit;
   const tous = await Promise.all(
@@ -1110,6 +1144,39 @@ async function echeances(d: Demande): Promise<Bloc> {
   const tous = await Promise.all(
     lus(d).map(async (s) => ({ s, r: await listDocuments(d.ctx, { selection: s.id }, d.today) })),
   );
+  // « Mon assurance expire quand ? » : sa date à elle, même lointaine.
+  const nomme = DOCUMENT_NOMME.exec(d.texte)?.[1];
+  if (nomme) {
+    const dit = ACCENTS[nomme] ?? nomme;
+    const siens = tous
+      .flatMap(({ s, r }) => r.rows.map((x) => ({ s, x })))
+      .filter(({ x }) => correspond(x.title, nomme))
+      .sort((a, b) => (a.x.expiresOn ?? "9").localeCompare(b.x.expiresOn ?? "9"));
+    const date = siens.find(({ x }) => x.expiresOn);
+    return blocChiffres("documents", d, null, {
+      titre: `Échéance : ${dit}`,
+      texte: date
+        ? `${date.x.title} : ${date.x.due.state === "expired" ? "échu depuis le" : "valable jusqu'au"} ${frDate(date.x.expiresOn!)}.`
+        : siens.length
+          ? `${siens[0]!.x.title} est enregistré, mais sans date d'échéance.`
+          : `Aucun document « ${dit} » n'est enregistré : je ne connais pas sa date.`,
+      chiffres: [],
+      certitude: date ? "sure" : "absente",
+      sources: ["Administratif › Documents, dates d'échéance"],
+      ...(siens.length > 1
+        ? {
+            tableau: {
+              colonnes: ["Document", "Échéance"],
+              lignes: siens
+                .slice(0, LIGNES_MAX)
+                .map(({ s, x }) => [avecSite(d, s.name, x.title), x.expiresOn ? frDate(x.expiresOn) : "—"]),
+            },
+          }
+        : {}),
+      aSavoir: nonLus(d),
+      liens: [lienSite(d, "/administratif/documents", "Ouvrir Documents")],
+    });
+  }
   const xs = tous
     .flatMap(({ s, r }) => r.rows.map((x) => ({ s, x })))
     .filter(({ x }) => x.due.state === "expired" || x.due.state === "soon")
@@ -1154,9 +1221,15 @@ async function echeances(d: Demande): Promise<Bloc> {
 
 const DOCUMENT_NOMME =
   /(?<= |^)(assurances?|bail|licences?|kbis|extincteurs?|hotte|ramonage|securite|deratisation|sacem|duerp|terrasse|gaz|electricite)(?= |$)/;
+const ACCENTS: Readonly<Record<string, string>> = {
+  deratisation: "dératisation",
+  electricite: "électricité",
+  securite: "sécurité",
+};
 export const documents: Reponseur = async (d) => {
   if (
-    /renouvel|expir|perime|echeances?|arrive(?:nt)? a (?:terme|echeance)/.test(d.texte) &&
+    (/renouvel|expir|perime|echeances?|arrive(?:nt)? a (?:terme|echeance)/.test(d.texte) ||
+      (DOCUMENT_NOMME.test(d.texte) && /(?<= |^)(?:quand|prochaine?|termine|finit)(?= |$)/.test(d.texte))) &&
     hasPermission(d.ctx, "documents.view")
   )
     return echeances(d);

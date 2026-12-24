@@ -79,7 +79,7 @@ describe("Présence (v0.697)", () => {
       to: two,
       fields: ["description", "cuisines", "keywords", "phone"],
     });
-    expect(done).toEqual(["description", "cuisines", "keywords"]);
+    expect(done).toEqual({ copied: ["description", "cuisines", "keywords"], skipped: [] });
     const [row] = await db
       .select()
       .from(schema.seoProfiles)
@@ -99,6 +99,29 @@ describe("Présence (v0.697)", () => {
         and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "seo.profile.copy")),
       );
     expect(logs).toHaveLength(1);
+  });
+
+  it("une information vide à la source n'efface jamais celle de l'autre établissement", async () => {
+    const SP = schema.seoProfiles;
+    await db
+      .update(SP)
+      .set({ menuUrl: "https://lionceau.fr/carte", links: { tiktok: "https://tiktok.com/@lionceau" } })
+      .where(eq(SP.establishmentId, two));
+    await db.update(SP).set({ links: {} }).where(eq(SP.establishmentId, one));
+    expect(await copyPresence(A.ctx, { from: one, to: two, fields: ["priceRange", "menuUrl", "links"] })).toEqual({
+      copied: ["priceRange"],
+      skipped: ["menuUrl", "links"],
+    });
+    const [row] = await db.select().from(SP).where(eq(SP.establishmentId, two));
+    expect(row).toMatchObject({
+      menuUrl: "https://lionceau.fr/carte",
+      links: { tiktok: "https://tiktok.com/@lionceau" },
+    });
+    await expect(copyPresence(A.ctx, { from: one, to: two, fields: ["menuUrl"] })).rejects.toThrow(/vides/);
+    await db
+      .update(SP)
+      .set({ links: { instagram: "https://instagram.com/lelion" } })
+      .where(eq(SP.establishmentId, one));
   });
 
   it("refuse un lecteur, un autre restaurant, le même établissement et une liste vide", async () => {

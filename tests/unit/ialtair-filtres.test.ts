@@ -73,8 +73,15 @@ describe("périodes d'une conversation", () => {
     const p = t && lirePeriode(t, TODAY)!.entiere;
     return p ? `${p.from} ${p.to}` : null;
   };
+  it("« depuis septembre » va jusqu'à aujourd'hui, et non ce seul mois", () => {
+    expect(lirePeriode("depuis septembre", TODAY)!.entiere).toEqual({ from: "2026-09-01", to: TODAY });
+    expect(lirePeriode("depuis janvier", TODAY)!.period.from).toBe("2026-01-01");
+    expect(lirePeriode("depuis novembre 2025", TODAY)!.period.from).toBe("2025-11-01");
+    expect(lirePeriode("depuis novembre", "2026-02-10")!.period.from).toBe("2025-11-01");
+  });
   it("décalage depuis la réponse d'avant", () => {
     expect(decale("semaine derniere", "et la semaine d'avant ?")).toBe("2026-12-07 2026-12-13");
+    expect(decale("de lundi a mercredi", "et la semaine d'avant ?")).toBe("2026-12-14 2026-12-16");
     expect(decale("novembre", "et le mois d'après ?")).toBe("2026-12-01 2026-12-31");
     expect(decale("janvier", "et le mois précédent ?")).toBe("2025-12-01 2025-12-31");
     expect(decale("en 2026", "et l'année d'avant ?")).toBe("2025-01-01 2025-12-31");

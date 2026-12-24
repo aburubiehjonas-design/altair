@@ -29,7 +29,7 @@ import type { WeekHours } from "@/lib/google/fiche-edit";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { siteUrl } from "@/lib/site/url";
 import { withoutTenant } from "@/lib/db/tenant";
-import { getSeo, googleListingWeek } from "@/lib/services/marketing/seo";
+import { contactShown, getSeo, googleListingInfo } from "@/lib/services/marketing/seo";
 import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -61,7 +61,7 @@ export async function getVisibility(
   const reference: NapRecord = {
     name: i.name,
     address,
-    phone: i.phone ?? seo.establishment.contactPhone ?? null,
+    phone: seo.profile?.phone ?? seo.establishment.contactPhone ?? i.phone,
     website: i.website,
     hours: gf?.hasHours ? gf.hours : seo.refWeek,
   };
@@ -69,13 +69,21 @@ export async function getVisibility(
     linked: gg.linked,
     error: gg.linked ? gg.error : null,
     fields: gf
-      ? compareNap(reference, {
-          name: gf.title,
-          address: gf.address,
-          phone: gf.phone || null,
-          website: gf.website || null,
-          hours: gf.hasHours ? gf.hours : null,
-        })
+      ? compareNap(
+          // Une information reprise de Google ne se compare pas à elle-même : elle ne donne pas de point.
+          {
+            ...reference,
+            phone: seo.profile?.phone ?? seo.establishment.contactPhone ?? null,
+            website: seo.profile?.website ?? null,
+          },
+          {
+            name: gf.title,
+            address: gf.address,
+            phone: gf.phone || null,
+            website: gf.website || null,
+            hours: gf.hasHours ? gf.hours : null,
+          },
+        )
       : null,
   };
 
@@ -100,7 +108,7 @@ export async function getVisibility(
       const check: SiteCheck =
         r?.status === "en_ligne" && r.mismatches.length
           ? "a_corriger"
-          : r?.status === "en_ligne" && r.napHash === seo.napHash && r.hoursHash === seo.hoursHash
+          : r?.status === "en_ligne" && seo.sameNap(r.napHash) && r.hoursHash === seo.hoursHash
             ? "ok"
             : "a_verifier";
       return {
@@ -137,6 +145,8 @@ export async function getVisibility(
           // Une actualité prévue dans un mois ne dispense pas d'en publier une cette semaine.
           lt(G.scheduledFor, new Date(`${addDays(today, 8)}T00:00:00Z`)),
           inArray(G.status, ["planifie", "publishing", "publie"]),
+          // Publiée puis retirée de Google : elle n'est plus sur la fiche.
+          sql`${G.googleState} IS DISTINCT FROM 'DELETED'`,
         ),
       ),
     dbx
@@ -366,7 +376,7 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
   const RS = schema.reservationServices,
     SET = schema.reservationSettings,
     AP = schema.allergenPages;
-  const [services, [booking], [allergen], gw] = await Promise.all([
+  const [services, [booking], [allergen], info] = await Promise.all([
     dbx
       .select()
       .from(RS)
@@ -379,20 +389,22 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
       .select({ token: AP.token })
       .from(AP)
       .where(and(eq(AP.organizationId, org), eq(AP.establishmentId, est), eq(AP.enabled, true))),
-    googleListingWeek(org, est, dbx),
+    googleListingInfo(org, est, dbx),
   ]);
-  const shown = weekFromServices(shownHours(gw, openingHours(services)));
+  const shown = weekFromServices(shownHours(info?.week, openingHours(services)));
   const hours: WeekHours | null = hasHours(shown) ? shown : null;
   const p = r.p;
+  const shownContact = contactShown(p, info);
   return {
     slug,
     name: r.e.name,
-    description: p.description,
+    description: shownContact.description,
     addressLine: r.e.addressLine,
     postalCode: r.e.postalCode,
     city: r.e.city,
-    phone: p.phone,
-    website: p.website,
+    phone: shownContact.phone,
+    // Fiche Google qui renvoie vers cette page même : pas de lien vers soi.
+    website: shownContact.website?.includes(`/restaurant/${slug}`) ? null : shownContact.website,
     cuisines: p.cuisines,
     priceRange: p.priceRange,
     hours,

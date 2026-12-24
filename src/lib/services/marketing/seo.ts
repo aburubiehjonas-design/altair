@@ -281,15 +281,18 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
   // Horaires de référence : ceux de la fiche Google reliée (relevés par la synchronisation), sinon les services de réservation.
   const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
   const googleWeek = insights?.info?.week ?? null;
-  const input: SeoInput = {
+  const own = {
     name: est.name,
     addressLine: est.addressLine,
     postalCode: est.postalCode,
     city: est.city,
     phone: profile?.phone ?? null,
     website: profile?.website ?? null,
+  };
+  const input: SeoInput = {
+    ...own,
+    ...contactShown(profile, insights?.info),
     email: profile?.email ?? null,
-    description: profile?.description ?? null,
     cuisines: profile?.cuisines ?? [],
     priceRange: profile?.priceRange ?? null,
     menuUrl: profile?.menuUrl ?? null,
@@ -299,6 +302,8 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
   };
   const hash = napHash(input);
+  // Empreinte des vérifications faites avant que la fiche Google complète la fiche ALTAIR : elles restent valables.
+  const hashes = [hash, napHash(own)];
   const shown = weekFromServices(input.hours);
   const refWeek = hasHours(shown) ? shown : null;
   return {
@@ -306,11 +311,13 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     profile: profile ?? null,
     input,
     hash,
+    hashes,
     services,
     hoursFromGoogle: hasHours(googleWeek),
     refWeek,
     hoursHash: hoursHash(refWeek),
     insights,
+    google: google ?? null,
     listings,
     detected,
     // Fiche Google reliée : son lien « laisser un avis » sert déjà partout ailleurs (C04-085), il compte donc ici aussi.
@@ -332,7 +339,7 @@ export async function getSeo(
   const d = await collect(ctx, establishmentId, today, origin, dbx);
   const listings = d.listings.map((l) => ({
     ...l,
-    stale: l.status === "en_ligne" && (l.napHash !== d.hash || l.mismatches.length > 0),
+    stale: l.status === "en_ligne" && (!d.hashes.includes(l.napHash ?? "") || l.mismatches.length > 0),
   }));
   const directories = DIRECTORY_CATALOG.map((def) => {
     const row = listings.find((l) => l.directory === def.code);
@@ -393,11 +400,14 @@ export async function getSeo(
     profile: d.profile,
     input: d.input,
     napHash: d.hash,
+    /** Le site a-t-il été vérifié avec les informations d'aujourd'hui ? */
+    sameNap: (h: string | null) => !!h && d.hashes.includes(h),
     services: d.services,
     hoursFromGoogle: d.hoursFromGoogle,
     refWeek: d.refWeek,
     hoursHash: d.hoursHash,
     insights: d.insights,
+    google: d.google,
     listings,
     directories,
     checks,
@@ -460,8 +470,28 @@ export async function markListing(
   return row!;
 }
 
+/**
+ * Téléphone, site et description montrés aux clients : ceux de la fiche ALTAIR, sinon ceux de la fiche Google reliée (le
+ * restaurant les a déjà publiés là-bas : rien à ressaisir). Ne remplace jamais une information saisie dans ALTAIR.
+ */
+export function contactShown(
+  profile: { phone: string | null; website: string | null; description: string | null } | null | undefined,
+  info: Partial<Pick<NonNullable<GoogleInsights["info"]>, "phone" | "website" | "description">> | null | undefined,
+) {
+  return {
+    phone: profile?.phone ?? (info?.phone ? (normalizePhone(info.phone) ?? info.phone) : null),
+    website: profile?.website ?? (/^https?:\/\//i.test(info?.website ?? "") ? info!.website! : null),
+    description: profile?.description ?? info?.description ?? null,
+  };
+}
+
 /** Horaires de la fiche Google reliée (dernière lecture), null sinon. */
 export async function googleListingWeek(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+  return (await googleListingInfo(organizationId, establishmentId, dbx))?.week ?? null;
+}
+
+/** Informations de la fiche Google reliée (dernière lecture), null sinon. */
+export async function googleListingInfo(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
   const IC = schema.integrationConnections;
   const [c] = await dbx
     .select({ publicConfig: IC.publicConfig })
@@ -474,7 +504,7 @@ export async function googleListingWeek(organizationId: string, establishmentId:
         ne(IC.status, "disabled"),
       ),
     );
-  return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info?.week ?? null;
+  return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info ?? null;
 }
 
 /** Balisage JSON-LD pour la page publique de réservation (aucune donnée privée : seulement la fiche publique). */
@@ -493,9 +523,9 @@ export async function publicJsonLd(
   if (!est) return null;
   const sp = schema.seoProfiles,
     rs = schema.reservationServices;
-  const [[p], googleWeek, services] = await Promise.all([
+  const [[p], info, services] = await Promise.all([
     dbx.select().from(sp).where(eq(sp.establishmentId, establishmentId)),
-    googleListingWeek(organizationId, establishmentId, dbx),
+    googleListingInfo(organizationId, establishmentId, dbx),
     dbx
       .select()
       .from(rs)
@@ -506,16 +536,14 @@ export async function publicJsonLd(
     addressLine: est.addressLine,
     postalCode: est.postalCode,
     city: est.city,
-    phone: p?.phone ?? null,
-    website: p?.website ?? null,
+    ...contactShown(p, info),
     email: p?.email ?? null,
-    description: p?.description ?? null,
     cuisines: p?.cuisines ?? [],
     priceRange: p?.priceRange ?? null,
     menuUrl: p?.menuUrl ?? null,
     links: p?.links ?? {},
     keywords: [],
-    hours: shownHours(googleWeek, openingHours(services)),
+    hours: shownHours(info?.week, openingHours(services)),
     bookingUrl,
   });
 }
