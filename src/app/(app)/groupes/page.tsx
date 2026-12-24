@@ -33,6 +33,8 @@ const stamp = (d: Date) =>
   }).format(d);
 const money = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
+const INCONNU = <span className="text-sm font-normal leading-normal text-muted">Donnée manquante</span>;
+
 function StateBadge({ g }: { g: GroupListItem }) {
   if (g.state === "annulee") return <Badge tone="danger">Annulé</Badge>;
   if (g.unseen && g.lastChange === "modification") return <Badge tone="warning">Modifié</Badge>;
@@ -63,6 +65,8 @@ export default async function GroupesPage({
     canLeads ? listLeads(s.ctx, est.id) : Promise.resolve([]),
     getOnlineSettings(s.ctx, est.id),
   ]);
+  // Compte du Club non relié et aucun groupe lu : « 0 groupe, 0,00 € » serait une affirmation, on ne sait simplement pas.
+  const inconnu = !conn.connected && !list.items.length;
   const months = new Map<string, GroupListItem[]>();
   for (const g of list.items) months.set(g.day.slice(0, 7), [...(months.get(g.day.slice(0, 7)) ?? []), g]);
 
@@ -87,24 +91,26 @@ export default async function GroupesPage({
         <Card>
           <p className="text-xs text-muted">Groupes à venir</p>
           <p className="num mt-2 text-h2 font-bold leading-none text-fg" data-groups-count>
-            {list.stats.groups}
+            {inconnu ? INCONNU : list.stats.groups}
           </p>
         </Card>
         <Card>
           <p className="text-xs text-muted">Personnes</p>
           <p className="num mt-2 text-h2 font-bold leading-none text-fg" data-groups-pax>
-            {list.stats.pax}
+            {inconnu ? INCONNU : list.stats.pax}
           </p>
         </Card>
         <Card>
           <p className="text-xs text-muted">À valider chez le Club</p>
-          <p className="num mt-2 text-h2 font-bold leading-none text-fg">{list.stats.toValidate}</p>
+          <p className="num mt-2 text-h2 font-bold leading-none text-fg">{inconnu ? INCONNU : list.stats.toValidate}</p>
           <p className="text-xs text-muted">sous 48 h</p>
         </Card>
         <Card>
           <p className="text-xs text-muted">Chiffre d&apos;affaires TTC prévu</p>
           {list.stats.total === null ? (
             <p className="mt-2 text-sm text-muted">Réservé à la direction</p>
+          ) : inconnu ? (
+            <p className="mt-2">{INCONNU}</p>
           ) : (
             <>
               <p className="num mt-2 whitespace-nowrap text-lg font-bold leading-none text-fg sm:text-h3">
@@ -120,7 +126,9 @@ export default async function GroupesPage({
         <div className="min-w-0 space-y-4">
           {!list.items.length ? (
             <EmptyState title="Aucun groupe à venir">
-              Dès que le compte du Club est relié, ses groupes arrivent ici.
+              {conn.connected
+                ? "Les prochains groupes du Club arriveront ici tout seuls."
+                : "Dès que le compte du Club est relié, ses groupes arrivent ici."}
             </EmptyState>
           ) : (
             [...months].map(([m, items]) => {
