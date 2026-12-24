@@ -210,7 +210,8 @@ export function suggestMapping(headers: readonly string[]): SalesMapping {
   }
   if (columns.date_heure && columns.date && columns.date === columns.date_heure) delete columns.date;
   const priceLike = columns.montant_ttc ? /prix|unit|pu_/i.test(normalizeHeader(columns.montant_ttc)) : false;
-  return { columns, amountMode: priceLike ? "unit_price" : "line_total", fixedVatRate: null };
+  // Sans colonne Quantité, « prix unitaire » serait refusé : une ligne vaut son prix (C19-126).
+  return { columns, amountMode: priceLike && columns.quantite ? "unit_price" : "line_total", fixedVatRate: null };
 }
 
 /** Problèmes bloquants d'une association (avant toute conversion). */
@@ -303,7 +304,8 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       m.columns[c as MappingTarget],
   );
   const lines = [outCols.join(";")];
-  let afterMidnight = 0;
+  let afterMidnight = 0,
+    noQuantity = 0;
   parsed.data.forEach((r, i) => {
     const line = i + 2;
     const get = (k: MappingTarget) => (m.columns[k] ? String(r[m.columns[k]!] ?? "").trim() : "");
@@ -330,7 +332,7 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
             .mul(toDecimal(parseFrenchDecimal(qty), "quantité"))
             .round();
           v.montant_ttc = total.toFixed().replace(".", ",");
-        }
+        } else if (price) noQuantity++;
       }
     } catch (e) {
       errors.push({ line, message: (e as Error).message });
@@ -341,6 +343,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
     warnings.push({
       line: 1,
       message: `${pluriel(afterMidnight, "ligne vendue entre minuit et 5 h rattachée", "lignes vendues entre minuit et 5 h rattachées")} à la soirée de la veille.`,
+    });
+  if (noQuantity)
+    warnings.push({
+      line: 1,
+      message: `${pluriel(noQuantity, "ligne")} sans quantité : prix compté une seule fois.`,
     });
   if (m.amountMode === "unit_price" && m.columns.montant_ht) {
     // Le HT du fichier serait unitaire : il n'est pas repris (le HT est recalculé depuis le TTC par l'import).

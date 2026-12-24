@@ -20,7 +20,7 @@ import {
   scanDeliveryNoteAction,
   type OrderState,
 } from "./actions";
-import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Button, CODE_INPUT, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
@@ -229,8 +229,8 @@ export function OrderEditor({
   orderId: string;
   catalog: CatalogRow[];
   others: OtherItem[];
-  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
-  group?: { href: string; number: string | null } | null;
+  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée (sans accès : `href` null). */
+  group?: { href: string | null; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
   supplier: {
     name: string;
@@ -615,6 +615,9 @@ export function OrderEditor({
       <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         <Result s={s} className="mb-3" />
         {invalid && <p className="mb-2 text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
+        {!invalid && !filled.length && !group && (
+          <p className="mb-2 text-xs text-muted">Notez la quantité d&apos;au moins un produit pour valider.</p>
+        )}
         {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl
@@ -671,12 +674,14 @@ export function OrderEditor({
               Enregistrer
             </Button>
             {group ? (
-              <a
-                href={group.href}
-                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-              >
-                Commande groupée{group.number ? ` ${group.number}` : ""} →
-              </a>
+              group.href && (
+                <a
+                  href={group.href}
+                  className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                >
+                  Commande groupée{group.number ? ` ${group.number}` : ""} →
+                </a>
+              )
             ) : (
               <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>
                 Valider la commande
@@ -1129,6 +1134,7 @@ export function ReceptionForm({
                     <Input
                       aria-label={`Numéro de lot ${l.name}`}
                       maxLength={60}
+                      {...CODE_INPUT}
                       value={x.lot ?? ""}
                       onChange={(e) => setX({ lot: e.target.value })}
                       placeholder="N° de lot"

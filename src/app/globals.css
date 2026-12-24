@@ -570,6 +570,11 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid main td > a:not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]):not([data-dense] *) { padding-block: 15px; }
 }
 
+/* Audit 360°, chantier 17, tour 12 : sans souris, un mot qui porte une explication est souligné de points ; un toucher l'affiche. */
+@media (hover: none) {
+  :is(span, th, td, p, dd)[title]:not([title=""], [data-figure], .truncate, [aria-hidden=true], :is(a, button, label, summary, [role=button], [data-day-track]) *) { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+}
+
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
 main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 /* Audit vitesse du 21/12 : au téléphone, « ‹ page parente » masqué dès le rendu serveur quand le choix de page la montre déjà. */
