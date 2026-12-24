@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1285)** : Google : un texte commencé pour un restaurant ne suit plus vers un autre, carte d'avis complétée par la fiche Google.
+**24/12/2026 (v0.1266)** : Google : un texte commencé pour un restaurant ne suit plus vers un autre, carte d'avis complétée par la fiche Google.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
