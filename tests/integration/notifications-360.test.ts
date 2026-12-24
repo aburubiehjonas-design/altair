@@ -301,6 +301,24 @@ describe("envoi retardé par une panne (tour 26)", () => {
   });
 });
 
+describe("longue liste (tour 35)", () => {
+  it("entière dans la cloche, coupée proprement sur le téléphone", async () => {
+    await savePushSubscription(staff, web("longue"));
+    const body = Array.from({ length: 40 }, (_, i) => `Frigo ${i + 1} : 15,2 °C`).join(" · ");
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "hygiene",
+      kind: "temperature_hors_plage",
+      title: "40 équipements hors plage",
+      body,
+    });
+    await deliverPendingPush();
+    expect((await listNotifications(staff)).items[0]!.body).toBe(body);
+    const sent = sentPushLog.at(-1)!.payload.body;
+    expect(sent.length).toBeLessThanOrEqual(240);
+    expect(sent).toMatch(/15,2 °C …$/);
+  });
+});
+
 describe("alerte touchée sur le téléphone (tour 28)", () => {
   it("devient lue dans la cloche avec ses répétitions, jamais chez quelqu'un d'autre", async () => {
     await savePushSubscription(staff, web("touche"));
