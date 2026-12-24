@@ -1,5 +1,9 @@
 # Feuille de route
 
+**24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
+
+**24/12/2026 (v0.1326)** : Aide, audit 360°, tour 24 : raison précise d'un chiffre absent dans une trentaine de tableaux.
+
 **24/12/2026 (v0.1279)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
 **24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
 **24/12/2026 (v0.1302)** : Rappels de sécurité (audit 360°, chantier 06, tour 20) : l'urgent est nommé d'abord à l'accueil et dans la cloche.
@@ -21,12 +25,6 @@
 **24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
 **24/12/2026 (v0.1277)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
 **24/12/2026 (v0.1281)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
-
-**24/12/2026 (v0.1297)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
-
-**24/12/2026 (v0.1296)** : Aide, audit 360°, tour 20 : 11 guides sur les nouveautés récentes.
-
-**24/12/2026 (v0.1291)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
 
 **24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
 **24/12/2026 (v0.1287)** : Document unique (audit 360°, chantier 06, tour 19) : version publiée qui reste à jour, nouvelle action suivie, échéance passée notable au registre.

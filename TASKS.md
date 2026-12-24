@@ -3,6 +3,8 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
+- [x] Audit 360°, chantier 17, Aide, lot 25 (v0.1312) : guides alignés sur les notes 0.1264 à 0.1289.
+- [x] Audit 360°, chantier 17, Aide, lot 24 (v0.1326) : raison précise des « Donnée manquante » des tableaux.
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1287) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
@@ -12,7 +14,6 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
 - [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1277) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 22 (v0.1281) : « Donnée manquante » expliquée, avec le geste.
-- [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1297) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 20 (v0.1296) : 11 guides, nouveautés 0.1190 à 0.1242 relues.
 - [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1291) : cases des fiches de détail expliquées.
 - [x] Audit 360°, chantier 17, Aide, lot 18 (v0.1270) : cases difficiles expliquées.

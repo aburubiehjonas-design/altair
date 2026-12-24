@@ -468,7 +468,11 @@ export default async function OffersComparisonPage({
                                 </span>
                               </>
                             ) : p.lastPaid ? (
-                              <span className="text-xs text-muted" title="Unité du prix payé impossible à comparer">
+                              <span
+                                data-manque="Unité du prix payé impossible à comparer."
+                                className="text-xs text-muted"
+                                title="Unité du prix payé impossible à comparer"
+                              >
                                 Donnée manquante
                               </span>
                             ) : (

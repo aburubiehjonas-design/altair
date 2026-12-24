@@ -464,7 +464,7 @@ export interface SalesDetail {
 }
 
 const V2_MISSING = (col: string) =>
-  `Absent des ventes importées sur la période : importez au format ALTAIR v2 avec la colonne ${col} (Ventes › Formats acceptés).`;
+  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (Ventes › Formats acceptés).`;
 const pct2 = (d: D) => d.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
 interface Ctx {
