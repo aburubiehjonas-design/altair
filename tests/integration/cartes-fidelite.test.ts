@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { anonymizeCustomer, createCustomer } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer, createCustomer, mergeCustomers, setConsent } from "@/lib/services/reservations/customers";
 import { customerLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
 import {
   canStampCards,
@@ -251,5 +251,52 @@ describe("cartes de fidélité (v0.571)", () => {
       .from(schema.emailOutbox)
       .where(eq(schema.emailOutbox.toEmail, "lou.efface@exemple.fr"));
     expect(ob).toEqual([]);
+  });
+
+  it("fusion de deux fiches : la carte du client continue de s'ouvrir, ses tampons s'additionnent (C12-023)", async () => {
+    const fiche = async (lastName: string) => (await createCustomer(A.ctx, { firstName: "Nina", lastName })).id;
+    // Fiche née d'une réservation (gardée) et fiche née du QR de fidélité (retirée).
+    const garde = await fiche("Fictive");
+    const retire = await fiche("Fictive bis");
+    const carte = await createCardForCustomer(A.ctx, { customerId: retire, establishmentId: est });
+    await stampCard(A.ctx, carte, TODAY);
+    await db.insert(schema.privacyRequests).values({
+      organizationId: A.org.id,
+      subjectKind: "client",
+      customerId: retire,
+      subjectLabel: "Nina Fictive",
+      requestType: "acces",
+      channel: "email",
+      receivedOn: TODAY,
+    });
+    await mergeCustomers(A.ctx, garde, retire);
+    expect(await publicCard(carte, TODAY)).toMatchObject({ customerId: garde, progress: 1 });
+    const [demande] = await db
+      .select()
+      .from(schema.privacyRequests)
+      .where(eq(schema.privacyRequests.subjectLabel, "Nina Fictive"));
+    expect(demande!.customerId).toBe(garde);
+
+    // Une carte de chaque côté : celle qui sert reste, l'autre disparaît (une seule carte par client et par restaurant).
+    const double = await fiche("Fictive ter");
+    const jamais = await createCardForCustomer(A.ctx, { customerId: double, establishmentId: est });
+    await mergeCustomers(A.ctx, double, garde);
+    expect(await publicCard(carte, TODAY)).toMatchObject({ customerId: double });
+    expect(await publicCard(jamais, TODAY)).toBeNull();
+  });
+
+  it("désabonnement au même instant qu'une fusion : il est respecté (C12-023)", async () => {
+    const a = (await createCustomer(A.ctx, { firstName: "Ugo", lastName: "Fictif", email: "ugo@example.com" })).id;
+    const b = (await createCustomer(A.ctx, { firstName: "Ugo", lastName: "Fictif bis" })).id;
+    await setConsent(A.ctx, a, { email: true, sms: false, source: "oral" });
+    let fusion: Promise<unknown> | null = null;
+    await db.transaction(async (tx) => {
+      await setConsent(A.ctx, a, { email: false, sms: false, source: "oral" }, undefined, tx);
+      fusion = mergeCustomers(A.ctx, a, b);
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await fusion;
+    const [c] = await db.select().from(schema.customers).where(eq(schema.customers.id, a));
+    expect(c!.consentEmail).toBe(false);
   });
 });

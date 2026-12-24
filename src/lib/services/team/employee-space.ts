@@ -36,6 +36,8 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
 import { setAbsence } from "@/lib/services/team/planning";
+import { myEmployee } from "@/lib/services/team/my-employee";
+import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -52,7 +54,7 @@ import {
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
-import { departmentOf } from "@/lib/forecast/calendar";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
 
@@ -74,15 +76,7 @@ export const INVITE_DAYS = 7;
 /* ── Fiche du salarié connecté ─────────────────────────────────────────── */
 
 /** Fiche salarié reliée au compte connecté dans l'organisation active (la plus récente si plusieurs). */
-export async function myEmployee(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "self.view");
-  const rows = await dbx
-    .select()
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
-  return rows[0] ?? null;
-}
+export { myEmployee };
 
 async function requireMe(ctx: AccessContext, dbx: DB) {
   const me = await myEmployee(ctx, dbx);
@@ -311,6 +305,23 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
     }));
 }
 
+/** Jours fériés de la semaine dans le restaurant du salarié (Vendredi saint et 26 décembre en Alsace-Moselle seulement). */
+async function weekHolidays(establishmentId: string, days: string[], dbx: DB): Promise<Record<string, string>> {
+  // Le code postal n'est lu que si la semaine peut contenir un jour férié (Alsace-Moselle : la liste la plus large).
+  if (!days.some((d) => publicHolidayOn(d, "67"))) return {};
+  const [est] = await dbx
+    .select({ postalCode: schema.establishments.postalCode })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, establishmentId));
+  const department = departmentOf(est?.postalCode);
+  return Object.fromEntries(
+    days.flatMap((d) => {
+      const label = publicHolidayOn(d, department);
+      return label ? [[d, label]] : [];
+    }),
+  );
+}
+
 /**
  * Application « Mon planning » (v0.235) : seulement les shifts, absences et notes du jour du salarié lui-même,
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
@@ -347,6 +358,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     firstName: w.me.firstName,
     monday: w.monday,
     days: w.days,
+    holidays: await weekHolidays(w.me.establishmentId, w.days, dbx),
     published: w.published || away.length > 0,
     // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
     ownPublished: w.published,
@@ -1233,6 +1245,8 @@ export async function decideAbsenceRequest(
           }),
       });
       if (d.inApp || d.email || d.push || d.sms) return;
+      // Alertes d'absence coupées par le salarié lui-même : pas d'e-mail à l'adresse de sa fiche malgré son choix.
+      if (await hasActiveAccount(tx, ctx.organizationId, e.userId)) return;
     }
     if (cfg && e?.email)
       await enqueueMail(
@@ -1246,7 +1260,7 @@ export async function decideAbsenceRequest(
             what: describeRequest(r.r),
             accepted: accept,
             note: decisionNote,
-            link: `${cfg.appUrl}/moi/profil`,
+            link: `${cfg.appUrl}/mon-planning/absences`,
             sender: cfg.senderName,
           }),
         },

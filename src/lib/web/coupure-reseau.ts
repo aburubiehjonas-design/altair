@@ -16,6 +16,8 @@ export const MESSAGE_MUET = "ALTAIR n'a pas répondu : votre saisie est gardée.
  */
 const serveurMuet = (e: unknown): boolean =>
   e instanceof Error && !("digest" in e) && /^An unexpected response was received from the server\.?$/i.test(e.message);
+/** L'envoi n'a pas atteint ALTAIR : la page peut tout garder, y compris le mot de passe tapé. */
+export const estMessageCoupure = (m: string | null | undefined) => m === MESSAGE_COUPURE || m === MESSAGE_MUET;
 const messageCoupure = (e: unknown) => (serveurMuet(e) ? MESSAGE_MUET : MESSAGE_COUPURE);
 
 /** Requête qui n'a pas abouti : texte de l'erreur selon Chrome, Safari et Firefox, ou serveur qui redémarre. */
@@ -72,6 +74,11 @@ export const sansCoupure =
 
 /** Nom du champ caché qui porte la clé d'envoi (lu par `uneSeuleFois`). */
 export const CLE_ENVOI = "_envoi";
+/**
+ * Champ caché qui nomme un champ à laisser hors de la signature : un code à usage unique change à chaque essai, et la même
+ * saisie renvoyée avec un code neuf passait pour une autre (C14-043).
+ */
+export const HORS_SIGNATURE = "_hors_signature";
 /** Après un envoi abouti, la même saisie renvoyée dans ce délai garde sa clé (deuxième toucher mis en file par React). */
 const GARDE_APRES_ENVOI_MS = 10_000;
 let dernier: { sig: string; cle: string; jusqua: number } | null = null;
@@ -79,8 +86,9 @@ let dernier: { sig: string; cle: string; jusqua: number } | null = null;
 /** Signature de la saisie : mêmes champs, mêmes valeurs (un fichier par son nom, sa taille et sa date). */
 export function signatureSaisie(f: FormData): string {
   const parts: string[] = [];
+  const hors = new Set(f.getAll(HORS_SIGNATURE));
   for (const [k, v] of f.entries()) {
-    if (k === CLE_ENVOI || k.startsWith("$ACTION")) continue;
+    if (k === CLE_ENVOI || k.startsWith("$ACTION") || hors.has(k)) continue;
     // Champ de fichier laissé vide : le navigateur le date de l'instant de l'envoi, la clé changeait à chaque essai et un
     // renvoi après coupure était enregistré deux fois (appli HACCP, tour 4).
     parts.push(`${k}=${typeof v === "string" ? v : v.size ? `${v.name}:${v.size}:${v.lastModified}` : v.name}`);

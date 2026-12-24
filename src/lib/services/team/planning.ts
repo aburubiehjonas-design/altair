@@ -2159,7 +2159,7 @@ export async function saveShiftTemplate(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadTemplate(ctx, id, dbx);
+      const before = await loadTemplate(ctx, id, tx);
       if (before.establishmentId !== d.establishmentId)
         throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
       const [row] = await tx.update(schema.shiftTemplates).set(d).where(eq(schema.shiftTemplates.id, id)).returning();

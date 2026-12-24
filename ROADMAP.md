@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
@@ -9,6 +10,9 @@
 **24/12/2026 (v0.1036)** : Achats (audit 360°, tour 7) : « Compter en litres » convertit prix, seuils, recettes et cartons.
 **24/12/2026 (v0.1052)** : cybersécurité, tour 6 : pas de faux lien dans les e-mails de réservation, et un journal technique sans donnée personnelle.
 **24/12/2026 (v0.1059)** : Google : fin des fausses baisses de vues, recherches gardées en début de mois, plusieurs comptes Google, bouton « Réserver » remis en service.
+**24/12/2026 (v0.1065)** : appli Planning (Mon espace) : heures signées telles qu'elles ont été lues, alertes au bon endroit, pages plus légères pour la base.
+**24/12/2026 (v0.1068)** : Sécurité (audit 360°, chantier 06, tour 6) : le dossier de contrôle signale un registre avec un défaut ouvert, le DUERP se modifie à plusieurs sans perte, une réparation annulée rouvre la panne.
+
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
@@ -57,6 +61,7 @@
 **23/12/2026 (v0.950)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
 **24/12/2026 (v0.980)** : site public (audit 360°, chantier 09, contre-audit en ligne) : pied de page et liste des applications plus courts au téléphone, mots composés jamais coupés.
 **24/12/2026 (v0.1023)** : site public (audit 360°, chantier 09, tour 5) : vraies captures sur les pages Solutions, création de compte plus courte au téléphone, site vérifié dans Firefox et dans le moteur de Safari.
+**24/12/2026 (v0.1067)** : site public (audit 360°, chantier 09, tour 7) : plan de maîtrise sanitaire, visite blanche, registre de sécurité, pannes et DUERP présentés, page introuvable avec le menu ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

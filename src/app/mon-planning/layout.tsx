@@ -9,7 +9,7 @@ import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { mySignatures } from "@/lib/services/team/signatures";
-import { myPhoneClock } from "@/lib/services/team/clock";
+import { phoneClockOpen } from "@/lib/services/team/clock";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import Link from "next/link";
 import { logoutAction } from "../login/actions";
@@ -55,12 +55,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       : 0,
     // v0.679 (Jonas, 20/12 : « si pas activé pointer avec téléphone enlever la case ») : l'onglet « Pointer » n'apparaît que
     // si le pointage au téléphone est activé. Le QR code de la borne ouvre toujours /mon-planning/pointer avec son lien.
-    self
-      ? myPhoneClock(ctx).then(
-          (spots) => spots.some((p) => p.phoneEnabled),
-          () => true,
-        )
-      : true,
+    self ? phoneClockOpen(ctx).catch(() => true) : true,
     headers(),
     // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
     ctx && s ? mustChangePassword(s.user.id).catch(logged("mon-planning", false)) : false,

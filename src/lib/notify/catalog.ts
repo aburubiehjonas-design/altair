@@ -225,7 +225,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "maintenance",
     label: "Pannes et réparations",
     description:
-      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée, entretien en retard.",
+      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée ou rouverte, entretien en retard.",
     kinds: [
       "panne_signalee",
       "petite_panne",
@@ -233,6 +233,7 @@ export const CATEGORIES: readonly Category[] = [
       "devis_decide",
       "facture_rattachee",
       "panne_reparee",
+      "panne_rouverte",
       "entretien_a_suivre",
     ],
     // Pannes : pour toutes les offres (Administratif › Pannes et entretien). « modules: [] » cachait le sujet : impossible à couper.
