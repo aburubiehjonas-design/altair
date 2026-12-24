@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { cibleAncre, montreCible } from "@/lib/web/ancre";
 import { replis } from "@/lib/web/replis";
 
 /**
@@ -17,12 +18,8 @@ export function KeepFolds() {
   }, [path, query]);
   // Lien vers un endroit précis (« #… ») rangé dans une partie repliée : elle s'ouvre, sinon on arrivait devant rien.
   useEffect(() => {
-    const cible = document.getElementById(window.location.hash.slice(1));
-    const ferme = cible?.closest<HTMLDetailsElement>("main details:not([open])");
-    if (!cible || !ferme || cible.checkVisibility?.()) return;
-    for (let d: HTMLDetailsElement | null | undefined = ferme; d; d = d.parentElement?.closest("details"))
-      d.open = true;
-    cible.scrollIntoView({ block: "start" });
+    const cible = cibleAncre();
+    if (cible?.closest("main details:not([open])") && !cible.checkVisibility?.()) montreCible(cible);
   }, [path, query]);
   useEffect(() => {
     const ici = () => {

@@ -1,3 +1,5 @@
+import { Ensuite } from "./ensuite";
+
 /**
  * Bloc replié au téléphone seulement (audit total v0.700 AX-15, v0.703) : les longues pages Finance montrent d'abord les
  * chiffres clés ; le détail s'ouvre d'un toucher. Rien n'est retiré : à partir de 640 px (navigateurs qui savent styler
@@ -25,7 +27,9 @@ export function PhoneFold({
           ▾
         </span>
       </summary>
-      <div className="mt-4 space-y-4">{children}</div>
+      <div className="mt-4 space-y-4">
+        <Ensuite>{children}</Ensuite>
+      </div>
     </details>
   );
 }

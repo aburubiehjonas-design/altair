@@ -11,6 +11,7 @@ import { DAY_LABELS, addDays, shortDate } from "@/lib/team/planning";
 import { PlanningToolbar } from "./planning-toolbar";
 import { WeekNotices } from "./week-notices";
 import { WeekTable } from "./week-table";
+import { Ensuite } from "@/components/ui/ensuite";
 import { WeekFooter } from "./week-footer";
 import { DayView } from "./day-view";
 import { HoursView } from "./hours-view";
@@ -93,7 +94,9 @@ export default async function PlanningPage({
         <HoursView v={v} />
       )}
 
-      <WeekFooter v={v} />
+      <Ensuite>
+        <WeekFooter v={v} />
+      </Ensuite>
     </PlanningGrid>
   );
 }
