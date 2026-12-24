@@ -17,7 +17,8 @@ describe("service de nuit", () => {
 
   it("les écrans suivent la journée de service, pas la date du calendrier", () => {
     expect(lire("layout.tsx")).toContain("haccpPeople(s.tablet, serviceDay(new Date()))");
-    expect(lire("haccp/checklists/page.tsx")).toContain("serviceHHMM(new Date())");
+    expect(lire("haccp/checklists/page.tsx")).toContain("haccpNow(s.ctx, est.id)");
+    expect(readFileSync("src/lib/services/haccp/haccp-now.ts", "utf8")).toContain("nowHHMM = serviceHHMM(now)");
     expect(lire("haccp/etiquettes/page.tsx")).toContain("labelPreparers(s.ctx, est.id, service)");
   });
 

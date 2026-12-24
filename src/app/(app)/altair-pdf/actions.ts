@@ -35,7 +35,7 @@ function fail(e: unknown): { ok: false; message: string; reason?: PdfErrorReason
       message: e.issues[0]?.message ?? "Un champ n'a pas pu être lu : rechargez la page, puis recommencez.",
     };
   console.error("[altair-pdf]", e instanceof Error ? e.name : "erreur");
-  return { ok: false, message: "Erreur technique : réessayez." };
+  return { ok: false, message: "Erreur technique : réessayez dans un instant." };
 }
 
 const owner = (s: Awaited<ReturnType<typeof requirePage>>) => ({

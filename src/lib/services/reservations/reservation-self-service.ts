@@ -54,7 +54,6 @@ export async function publicReservationView(token: string, now = new Date(), dbx
     restaurant: e.name,
     address,
     phone: e.contactPhone || null,
-    hasEmail: !!r.email,
     /** Pour réserver à nouveau après une annulation, si la réservation en ligne est ouverte. */
     bookingToken: s?.onlineEnabled ? s.onlineToken : null,
     name: r.name,
@@ -144,10 +143,11 @@ async function annuler(token: string, now: Date, dbx: DB) {
       { id: r.id, establishmentId: r.establishmentId, day: r.day, time: r.time, covers: r.covers },
       now,
     );
+    let emailed = false;
     if (r.email) {
       const cfg = await activeMailConfig(r.organizationId, tx);
       if (cfg)
-        await enqueueMail(
+        emailed = await enqueueMail(
           tx,
           r.organizationId,
           {
@@ -164,7 +164,7 @@ async function annuler(token: string, now: Date, dbx: DB) {
           cfg,
         );
     }
-    return { organizationId: r.organizationId, waitlistOffered: !!offered };
+    return { organizationId: r.organizationId, waitlistOffered: !!offered, emailed };
   });
   return out;
 }

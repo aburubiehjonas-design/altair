@@ -259,16 +259,18 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
+  let resend = "";
   try {
-    await correctContract(s.ctx, str(f, "correctId"), {
+    const row = await correctContract(s.ctx, str(f, "correctId"), {
       ...contractValues(f),
       reason: str(f, "correctReason") || null,
     } as never);
+    if (row.signaturesCancelled) resend = "&signature=annulee";
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/equipe", "layout");
-  redirect(`/equipe/${employeeId}?onglet=contrats&ok=corrige`);
+  redirect(`/equipe/${employeeId}?onglet=contrats&ok=corrige${resend}`);
 }
 
 /** Supprimer un contrat ou un avenant saisi par erreur (v0.289). */

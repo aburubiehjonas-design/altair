@@ -57,6 +57,19 @@ describe("rôles par module (v0.251)", () => {
       expect(all).not.toContain(p);
   });
 
+  it("rôle Finance (C08-080) : les charges sont lues aussi, sans être modifiées ; un membre invité avant les reçoit", () => {
+    for (const niveau of ["lecture", "modification"] as const) {
+      const droits = permissionsForModuleRoles({ finance: niveau });
+      expect(droits).toContain("expenses.view");
+      for (const p of ["expenses.create", "expenses.delete"] as const) expect(droits).not.toContain(p);
+      // Ce que la base contient pour un membre déjà invité.
+      const avant = droits.filter((p) => p !== "expenses.view");
+      expect(hasPermission(ctxFor(avant), "expenses.view")).toBe(true);
+      expect(moduleRolesOf({ permissionsAdded: avant })).toEqual({ finance: niveau });
+    }
+    expect(hasPermission(ctxFor(permissionsForModuleRoles({ achats: "modification" })), "expenses.view")).toBe(false);
+  });
+
   it("valeurs inconnues ignorées, « aucun » retiré", () => {
     expect(normalizeModuleRoles({ haccp: "lecture", rh: "aucun", achats: "tout", compta: "modification" })).toEqual({
       haccp: "lecture",

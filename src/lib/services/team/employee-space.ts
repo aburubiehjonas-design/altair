@@ -50,7 +50,12 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  forgetPushAfterPassword,
+  membersWith,
+  settleNotifications,
+} from "@/lib/services/core/notification-center";
 import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
 import {
@@ -858,6 +863,7 @@ export async function uploadMyFile(
 
 /** Le salarié retire un document qu'il vient d'envoyer (mauvaise photo, mauvais fichier), dans les 24 heures. */
 export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   if (!isUuid(fileId)) throw new SpaceError("Document introuvable.", { code: "introuvable" });
   const F = schema.employeeFiles;
@@ -1876,6 +1882,7 @@ export async function setEmployeePassword(
       .set({ usedAt: new Date() })
       .where(and(eq(schema.accountInvites.userId, u.id), isNull(schema.accountInvites.usedAt)));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+    await forgetPushAfterPassword(u.id, null, tx as unknown as DB);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

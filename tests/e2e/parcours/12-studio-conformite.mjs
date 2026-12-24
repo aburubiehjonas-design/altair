@@ -115,7 +115,7 @@ export default async function parcours({ step, shot, loginAs }) {
     await g.page.fill("#pb-label", "Prime e2e");
     await g.page.fill("#pb-amount", "120");
     await g.page.click("button:has-text('Ajouter la prime')");
-    await g.page.getByText("Prime ajoutée.").waitFor();
+    await g.page.getByText("Prime ajoutée :").waitFor();
     const row = g.page.locator("[data-bonus='Prime e2e']");
     await row.waitFor();
     await row.locator("input[name=reason]").fill("Test e2e");

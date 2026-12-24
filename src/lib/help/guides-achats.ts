@@ -439,7 +439,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     ],
     href: "/achats/etablissements",
     open: "Comparer les établissements",
-    needs: ["purchases.view"],
+    needs: ["purchases.view", "stock.view"],
     words: ["comparer mes restaurants", "comparer", "restaurants", "établissements", "classement"],
   },
   {

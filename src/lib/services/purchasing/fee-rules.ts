@@ -13,7 +13,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type Period } from "@/lib/finance";
 import { estimateFees, saleMatchesRule, type FeeRule } from "@/lib/finance/fee-estimates";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { assertPeriodOpen, closedMonthsIn, monthBounds } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -146,11 +148,96 @@ export async function listFeeRules(
     .orderBy(asc(schema.establishments.name), asc(F.kind), asc(F.label));
 }
 
+type RuleRow = typeof F.$inferSelect;
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type RuleValues = Pick<
+  RuleRow,
+  | "establishmentId"
+  | "kind"
+  | "label"
+  | "ratePct"
+  | "basis"
+  | "matchChannel"
+  | "matchPayment"
+  | "fixedMonthlyHt"
+  | "validFrom"
+  | "validTo"
+>;
+const FOREVER = "9999-12-31";
+const same = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+const sameNumber = (a: string | null, b: string | null) =>
+  a === null || b === null ? a === b : Money.of(a).compare(Money.of(b)) === 0;
+
+/**
+ * Mois clos (FIN-004, C19-140) : une règle change le résultat de tous les jours qu'elle couvre. Refus si l'un d'eux est dans un
+ * mois clôturé, avec la marche à suivre.
+ */
+const assertRuleOpen = (tx: Tx, ctx: AccessContext, establishmentId: string, from: string, to: string, help: string) =>
+  assertPeriodOpen(tx, ctx.organizationId, establishmentId, { from, to }, (m) => new FeeRuleError(`${m} ${help}`));
+
+async function assertChangeOpen(tx: Tx, ctx: AccessContext, before: RuleRow, after: RuleValues) {
+  const help =
+    "Pour un nouveau taux, gardez cette règle avec une date de fin après le mois clôturé, puis ajoutez-en une nouvelle.";
+  const [oldEnd, newEnd] = [before.validTo ?? FOREVER, after.validTo ?? FOREVER];
+  const onlyDates =
+    before.establishmentId === after.establishmentId &&
+    before.kind === after.kind &&
+    before.label === after.label &&
+    before.basis === after.basis &&
+    before.matchChannel === after.matchChannel &&
+    before.matchPayment === after.matchPayment &&
+    sameNumber(before.ratePct, after.ratePct) &&
+    sameNumber(before.fixedMonthlyHt, after.fixedMonthlyHt);
+  if (!onlyDates) {
+    await assertRuleOpen(tx, ctx, before.establishmentId, before.validFrom, oldEnd, help);
+    await assertRuleOpen(tx, ctx, after.establishmentId, after.validFrom, newEnd, help);
+    return;
+  }
+  // Seules les dates changent : seuls les jours ajoutés ou retirés comptent.
+  if (before.validFrom !== after.validFrom) {
+    const [a, b] = [before.validFrom, after.validFrom].sort() as [string, string];
+    await assertRuleOpen(tx, ctx, after.establishmentId, a, addDays(b, -1), help);
+  }
+  if (oldEnd !== newEnd) {
+    const [a, b] = [oldEnd, newEnd].sort() as [string, string];
+    await assertRuleOpen(tx, ctx, after.establishmentId, addDays(a, 1), b, help);
+  }
+}
+
+/** La même règle (nom et ventes visées) deux fois sur les mêmes jours compterait la commission en double (C19-141). */
+async function assertNoTwin(tx: Tx, ctx: AccessContext, v: RuleValues, exceptId: string | null) {
+  const rows = await tx
+    .select()
+    .from(F)
+    .where(
+      and(
+        eq(F.organizationId, ctx.organizationId),
+        eq(F.establishmentId, v.establishmentId),
+        eq(F.kind, v.kind),
+        isNull(F.archivedAt),
+      ),
+    );
+  const twin = rows.find(
+    (r) =>
+      r.id !== exceptId &&
+      same(r.label, v.label) &&
+      same(r.matchPayment, v.matchPayment) &&
+      r.matchChannel === v.matchChannel &&
+      r.validFrom <= (v.validTo ?? FOREVER) &&
+      v.validFrom <= (r.validTo ?? FOREVER),
+  );
+  if (twin)
+    throw new FeeRuleError(
+      `La règle « ${twin.label} » existe déjà pour les mêmes ventes sur ces dates : la commission compterait deux fois. Modifiez-la, ou donnez-lui une date de fin avant d'en ajouter une nouvelle.`,
+    );
+}
+
 export async function saveFeeRule(ctx: AccessContext, id: string | null, input: FeeRuleInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.create");
   const v = feeRuleSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   return dbx.transaction(async (tx) => {
+    const subject = `redevance:${v.establishmentId}`;
     if (id) {
       if (!isUuid(id)) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
       const [before] = await tx
@@ -159,6 +246,11 @@ export async function saveFeeRule(ctx: AccessContext, id: string | null, input: 
         .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
       if (!before) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
       await requireEstablishment(ctx, before.establishmentId, tx);
+      await unSeulGeste(tx, subject);
+      if (!before.archivedAt) {
+        await assertNoTwin(tx, ctx, v, id);
+        await assertChangeOpen(tx, ctx, before, v);
+      }
       await tx
         .update(F)
         .set({ ...v, updatedAt: new Date() })
@@ -174,10 +266,20 @@ export async function saveFeeRule(ctx: AccessContext, id: string | null, input: 
       });
       return id;
     }
-    const [r] = await tx
-      .insert(F)
-      .values({ ...v, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning({ id: F.id });
+    const values = { ...v, organizationId: ctx.organizationId, createdBy: ctx.userId };
+    // Double appui : la règle déjà enregistrée est rendue telle quelle.
+    const already = await dejaSaisi(tx, F, subject, { ...values, archivedAt: null });
+    if (already) return already.id;
+    await assertNoTwin(tx, ctx, v, null);
+    await assertRuleOpen(
+      tx,
+      ctx,
+      v.establishmentId,
+      v.validFrom,
+      v.validTo ?? FOREVER,
+      "Choisissez une date de début après le mois clôturé.",
+    );
+    const [r] = await tx.insert(F).values(values).returning({ id: F.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -199,7 +301,20 @@ export async function setFeeRuleArchived(ctx: AccessContext, id: string, archive
     .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
   if (!r) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (archived === (r.archivedAt !== null)) return;
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `redevance:${r.establishmentId}`);
+    if (!archived) await assertNoTwin(tx, ctx, r, r.id);
+    await assertRuleOpen(
+      tx,
+      ctx,
+      r.establishmentId,
+      r.validFrom,
+      r.validTo ?? FOREVER,
+      archived
+        ? "Pour arrêter cette règle sans toucher aux mois clôturés, donnez-lui une date de fin."
+        : "Ajoutez plutôt une nouvelle règle qui commence après le mois clôturé.",
+    );
     await tx
       .update(F)
       .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
@@ -280,8 +395,13 @@ export async function feeOverview(
     typicalPct: string;
     tickets: number;
     amountTtc: string;
+    /** Début proposé : 1er janvier, ou lendemain du dernier mois clôturé de l'année. */
+    validFrom: string;
   }[] = [];
+  const newYear = `${today.slice(0, 4)}-01-01`;
   for (const est of establishmentIds) {
+    const lastClosed = (await closedMonthsIn(dbx, ctx.organizationId, est, newYear, today)).at(-1);
+    const validFrom = lastClosed ? addDays(monthBounds(lastClosed).to, 1) : newYear;
     const mine = rules.filter((r) => r.establishmentId === est && r.kind === "plateforme");
     for (const p of KNOWN_PLATFORMS) {
       const rows = seen.filter(
@@ -298,6 +418,7 @@ export async function feeOverview(
         amountTtc: Money.sum(rows.map((x) => Money.of(x.ttc ?? "0")))
           .round()
           .toFixed(),
+        validFrom,
       });
     }
     for (const ch of ["livraison", "click_collect"] as const) {
@@ -318,6 +439,7 @@ export async function feeOverview(
         amountTtc: Money.sum(rows.map((x) => Money.of(x.ttc ?? "0")))
           .round()
           .toFixed(),
+        validFrom,
       });
     }
   }

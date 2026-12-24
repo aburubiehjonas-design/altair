@@ -59,7 +59,7 @@ function Hero({ r }: { r: MonthReview }) {
           `${monthPeriod(r.month).to < todayParis() ? "Ventes de la fin du mois pas encore reçues" : "Mois pas fini"} : ventes et objectif s'arrêtent au ${dayLabel(r.until)}. `}
         {r.yearGrowth === null
           ? `Comparaison avec ${monthTitle(shiftMonth(r.month, -12))} : donnée manquante.`
-          : `C'est ${signedPercent(r.yearGrowth)} sur ${monthTitle(shiftMonth(r.month, -12))}.`}
+          : `C'est ${signedPercent(r.yearGrowth)} sur ${r.partial ? "les mêmes jours de semaine, un an avant" : monthTitle(shiftMonth(r.month, -12))}.`}
       </p>
     </section>
   );

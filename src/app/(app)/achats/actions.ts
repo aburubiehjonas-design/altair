@@ -185,7 +185,7 @@ const formError = (e: unknown, scope: string): FormState => {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof SharedSettingError) return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
-    return { status: "error", message: "Vous n'avez pas le droit de modifier ce réglage." };
+    return { status: "error", message: "Votre accès ne permet pas de changer ce réglage. Demandez à la direction." };
   if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
@@ -262,7 +262,7 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/achats", "layout");
   revalidatePath("/fournisseurs", "layout");
   revalidatePath("/stocks/produits", "layout");
-  return { status: "success", message: "Offre archivée." };
+  return { status: "success", message: "Offre archivée : ce produit n'est plus proposé chez ce fournisseur." };
 }
 
 /** Supprime un produit (archivé avec ses offres, historique gardé) depuis Mercuriales ou la fiche fournisseur (20/12/2026). */

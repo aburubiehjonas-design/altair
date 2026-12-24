@@ -15,14 +15,21 @@ import {
   type CustomerInput,
 } from "@/lib/services/reservations/customers";
 import type { FormState } from "@/components/ui/action-form";
-import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
+import {
+  LoyaltyError,
+  adjustLoyalty,
+  getProgram,
+  programVisiblyChanged,
+  redeemReward,
+  saveProgram,
+} from "@/lib/services/marketing/loyalty";
 import {
   createCardForCustomer,
   ensureSignupCode,
   isCode,
   refreshCustomerCards,
 } from "@/lib/services/marketing/loyalty-cards";
-import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
+import { refreshCardsAfterResponse, refreshProgramAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -133,13 +140,16 @@ export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Prom
   f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
-    await saveProgram(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
+    const establishmentId = str(f, "establishmentId");
+    const before = await getProgram(s.ctx, establishmentId);
+    const saved = await saveProgram(s.ctx, {
+      establishmentId,
       active: str(f, "active") === "1",
       visitsPerReward: str(f, "visitsPerReward"),
       rewardLabel: str(f, "rewardLabel"),
       startsOn: str(f, "startsOn"),
     });
+    if (programVisiblyChanged(before, saved)) refreshProgramAfterResponse(s.ctx.organizationId, establishmentId);
   } catch (e) {
     return fail(e);
   }

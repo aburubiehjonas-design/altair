@@ -157,7 +157,10 @@ describe("compteurs de congés payés", () => {
   });
 
   it("repos compensateur : heures sup réelles converties, jour de récupération décompté", async () => {
-    await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true });
+    // Réglage actif depuis novembre : il vaut à partir du mois où il est coché (C02-098).
+    await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true }, db, {
+      today: "2026-11-02",
+    });
     // Semaine du 9 novembre : 5 × 8 h validées = 40 h sur un contrat 39 h → seule la 40e heure, à +20 % = 1 h 12 de
     // repos (RH-01, v0.542 : les heures du contrat sont déjà payées).
     for (let i = 0; i < 5; i++) {

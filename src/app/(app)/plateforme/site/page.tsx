@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { pluriel } from "@/lib/format/pluriel";
 import { param } from "@/lib/web/params";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin, listPlatformMailboxes, platformMailState } from "@/lib/services/platform/platform";
+import {
+  isPlatformAdmin,
+  listPlatformMailboxes,
+  platformMailState,
+  signupChangedOn,
+} from "@/lib/services/platform/platform";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { listIncidents } from "@/lib/services/platform/platform-incidents";
 import { incidentDuration } from "@/lib/platform/incidents";
@@ -48,15 +53,17 @@ export default async function PlatformSitePage({
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const now = new Date();
-  const [settings, boxes, mail, checks, incidents] = await Promise.all([
+  const [settings, boxes, mail, checks, incidents, signupChangedAt] = await Promise.all([
     getPlatformSettings(),
     listPlatformMailboxes(s.user.id),
     platformMailState(s.user.id),
     systemChecks(s.user.id),
     listIncidents(s.user.id, Number(param((await searchParams).incidents) ?? 1), now),
+    signupChangedOn(s.user.id),
   ]);
   const health = overall(checks);
-  const selectable = boxes.filter((b) => b.active);
+  // La boîte choisie reste dans la liste même coupée : sinon « Aucune » s'affichait et l'enregistrer retirait le choix (C14-073).
+  const selectable = boxes.filter((b) => b.active || b.organizationId === settings.mailOrganizationId);
   return (
     <>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -158,7 +165,7 @@ export default async function PlatformSitePage({
         <div className="grid gap-6">
           <Card>
             <CardTitle
-              hint={settings.updatedAt ? `Dernière modification : ${dateTime(settings.updatedAt)}` : undefined}
+              hint={signupChangedAt ? `Dernière modification : ${dateTime(signupChangedAt)}` : undefined}
               action={
                 settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>
               }
@@ -245,9 +252,15 @@ export default async function PlatformSitePage({
                     {selectable.map((b) => (
                       <option key={b.organizationId} value={b.organizationId}>
                         {b.name} · {b.address}
+                        {b.active ? "" : " (non connectée)"}
                       </option>
                     ))}
                   </Select>
+                  <p className="text-xs text-muted">
+                    {mail.source === "variable"
+                      ? `Sans choix ici, ALTAIR utilise la boîte prévue par la configuration du serveur : ${mail.name ?? "introuvable"}.`
+                      : "Sans aucune boîte, les nouveaux restaurants ne peuvent plus s'inscrire."}
+                  </p>
                   <AdminCodeField id="pf-mail-code" />
                 </ActionForm>
               </>

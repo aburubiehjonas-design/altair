@@ -33,7 +33,7 @@ export default async function MyAbsences() {
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Absences" />;
   const [requests, leave] = await Promise.all([myAbsenceRequests(s.ctx), myLeaveBalance(s.ctx)]);
-  const showLeave = !!leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0);
+  const showLeave = !!leave && (leave.cp.eligible || leave.rc.shown);
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Absences</h1>
@@ -71,7 +71,7 @@ export default async function MyAbsences() {
                   manquer.
                 </p>
               )}
-              {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+              {leave.rc.shown && (
                 <p className="mt-2 flex justify-between text-sm">
                   <span>Repos compensateur</span>
                   <strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>

@@ -181,7 +181,7 @@ export async function registerOverdue(
       result: R.result,
       documentExpires: B.expiresOn,
       // Écrite avec un entretien qui a sa propre date : c'est l'équipement qui est rappelé, pas deux fois la même chose.
-      followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and ${I.nextDueOn} is not null and ${Q.archivedAt} is null) else false end`,
+      followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and (${I.nextDueOn} is not null or ${Q.serviceEveryMonths} is not null) and ${Q.archivedAt} is null) else false end`,
     })
     .from(R)
     .leftJoin(B, eq(B.id, R.documentId))
@@ -298,12 +298,18 @@ export async function updateSafetyDevice(
   });
 }
 
-async function loadDevice(ctx: AccessContext, id: string, dbx: DB) {
+async function loadDevice(ctx: AccessContext, id: string, dbx: DB, retired = false) {
   if (!uuid.safeParse(id).success) throw new NotFoundError("Moyen de secours introuvable.");
   const [row] = await dbx
     .select()
     .from(D)
-    .where(and(eq(D.id, id), eq(D.organizationId, ctx.organizationId), isNull(D.archivedAt)));
+    .where(
+      and(
+        eq(D.id, id),
+        eq(D.organizationId, ctx.organizationId),
+        retired ? isNotNull(D.archivedAt) : isNull(D.archivedAt),
+      ),
+    );
   if (!row) throw new NotFoundError("Moyen de secours introuvable.");
   await requireEstablishment(ctx, row.establishmentId, dbx);
   return row;
@@ -313,7 +319,12 @@ export async function archiveSafetyDevice(ctx: AccessContext, id: string, dbx: D
   assertPermission(ctx, "compliance.manage");
   const row = await loadDevice(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
-    await tx.update(D).set({ archivedAt: new Date() }).where(eq(D.id, id));
+    const [done] = await tx
+      .update(D)
+      .set({ archivedAt: new Date() })
+      .where(and(eq(D.id, id), isNull(D.archivedAt)))
+      .returning({ id: D.id });
+    if (!done) throw new NotFoundError("Moyen de secours introuvable.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -323,6 +334,42 @@ export async function archiveSafetyDevice(ctx: AccessContext, id: string, dbx: D
       before: { kind: row.kind, location: row.location },
     });
   });
+}
+
+/** Moyen de secours retiré par erreur : remis avec son emplacement, sa précision et sa date (C06-086). */
+export async function restoreSafetyDevice(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const row = await loadDevice(ctx, id, dbx, true);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(D)
+      .set({ archivedAt: null })
+      .where(and(eq(D.id, id), isNotNull(D.archivedAt)))
+      .returning({ id: D.id });
+    if (!done) throw new SafetyError("Ce moyen de secours est déjà au registre.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "safety_device.restore",
+      entityType: "safety_device",
+      entityId: id,
+      after: { kind: row.kind, location: row.location },
+    });
+  });
+}
+
+/** Moyens de secours retirés, le plus récent d'abord : pour les remettre sans les ressaisir. */
+export async function retiredSafetyDevices(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: D.id, kind: D.kind, location: D.location, archivedAt: D.archivedAt })
+    .from(D)
+    .where(
+      and(eq(D.organizationId, ctx.organizationId), eq(D.establishmentId, establishmentId), isNotNull(D.archivedAt)),
+    )
+    .orderBy(desc(D.archivedAt))
+    .limit(100);
 }
 
 /* ───────────── Accidents bénins ───────────── */
@@ -360,14 +407,16 @@ export async function listAccidents(ctx: AccessContext, establishmentId: string,
     .limit(limit);
 }
 
-export async function addAccident(
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Saisie contrôlée d'un accident : date et heure passées, une personne et une seule. */
+async function readAccident(
   ctx: AccessContext,
   input: z.input<typeof accidentSchema>,
   today: string,
-  dbx: DB = defaultDb,
-  now: Date = new Date(),
+  now: Date,
+  dbx: DB,
 ) {
-  assertPermission(ctx, "compliance.manage");
   const d = accidentSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   if (d.occurredOn > today) throw new SafetyError("La date de l'accident ne peut pas être dans le futur.");
@@ -389,33 +438,96 @@ export async function addAccident(
     personName = `${e.first} ${e.last}`;
   }
   if (!personName) throw new SafetyError("Indiquez la personne blessée.");
+  return { ...d, personName };
+}
+
+/** Un numéro par restaurant, sans trou ni doublon même si deux personnes enregistrent en même temps. */
+async function insertAccident(
+  ctx: AccessContext,
+  d: Awaited<ReturnType<typeof readAccident>>,
+  tx: Tx,
+  corrects?: number,
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accidents:${d.establishmentId}`}, 0))`);
+  const [last] = await tx
+    .select({ n: sql<number>`coalesce(max(${A.recordNo}), 0)::int` })
+    .from(A)
+    .where(eq(A.establishmentId, d.establishmentId));
+  const [row] = await tx
+    .insert(A)
+    .values({ ...d, organizationId: ctx.organizationId, recordNo: (last?.n ?? 0) + 1, createdBy: ctx.userId })
+    .returning();
+  // Aucun récit ni nom dans le journal : ce sont des données de santé.
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: corrects ? "accident.correct" : "accident.add",
+    entityType: "accident_record",
+    entityId: row!.id,
+    after: { recordNo: row!.recordNo, occurredOn: d.occurredOn, ...(corrects ? { corrects } : {}) },
+  });
+  return row!;
+}
+
+export async function addAccident(
+  ctx: AccessContext,
+  input: z.input<typeof accidentSchema>,
+  today: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
+  assertPermission(ctx, "compliance.manage");
+  const d = await readAccident(ctx, input, today, now, dbx);
+  return dbx.transaction((tx) => insertAccident(ctx, d, tx));
+}
+
+const CORRECTED = /^Corrigé, voir le n° (\d+)$/;
+const ACCIDENT_FIELDS = [
+  "personName",
+  "occurredOn",
+  "occurredTime",
+  "place",
+  "circumstances",
+  "injury",
+  "care",
+  "caregiver",
+  "witness",
+] as const;
+
+/**
+ * Corrige un accident sans l'écraser : la ligne corrigée prend un nouveau numéro, l'ancienne reste, annulée, et dit où
+ * lire la suite. Avant, une faute de frappe obligeait à annuler puis à tout ressaisir (C06-087).
+ */
+export async function correctAccident(
+  ctx: AccessContext,
+  id: string,
+  input: Omit<z.input<typeof accidentSchema>, "establishmentId">,
+  today: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
+  const [old] = await dbx
+    .select()
+    .from(A)
+    .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
+  if (!old) throw new NotFoundError("Accident introuvable.");
+  await requireEstablishment(ctx, old.establishmentId, dbx);
+  if (old.cancelledAt) throw new SafetyError("Cette ligne est annulée : elle ne se corrige plus.");
+  const d = await readAccident(ctx, { ...input, establishmentId: old.establishmentId }, today, now, dbx);
+  if (ACCIDENT_FIELDS.every((k) => (d[k] ?? null) === (old[k] ?? null)) && d.employeeId === old.employeeId)
+    throw new SafetyError("Rien n'a changé : modifiez au moins un champ.");
   return dbx.transaction(async (tx) => {
-    // Un numéro par restaurant, sans trou ni doublon même si deux personnes enregistrent en même temps.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accidents:${d.establishmentId}`}, 0))`);
-    const [last] = await tx
-      .select({ n: sql<number>`coalesce(max(${A.recordNo}), 0)::int` })
-      .from(A)
-      .where(eq(A.establishmentId, d.establishmentId));
-    const [row] = await tx
-      .insert(A)
-      .values({
-        ...d,
-        personName,
-        organizationId: ctx.organizationId,
-        recordNo: (last?.n ?? 0) + 1,
-        createdBy: ctx.userId,
-      })
-      .returning();
-    // Aucun récit ni nom dans le journal : ce sont des données de santé.
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "accident.add",
-      entityType: "accident_record",
-      entityId: row!.id,
-      after: { recordNo: row!.recordNo, occurredOn: d.occurredOn },
-    });
-    return row!;
+    const row = await insertAccident(ctx, d, tx, old.recordNo);
+    const [done] = await tx
+      .update(A)
+      .set({ cancelledAt: now, cancelledBy: ctx.userId, cancelReason: `Corrigé, voir le n° ${row.recordNo}` })
+      .where(and(eq(A.id, id), isNull(A.cancelledAt)))
+      .returning({ id: A.id });
+    // Corrigé ou annulé ailleurs pendant ce temps : le nouveau numéro est abandonné avec la transaction.
+    if (!done) throw new SafetyError("Cette ligne vient d'être annulée ou corrigée : rechargez la page.");
+    return row;
   });
 }
 
@@ -454,11 +566,20 @@ export async function restoreAccident(ctx: AccessContext, id: string, dbx: DB = 
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
   const [row] = await dbx
-    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo })
+    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo, cancelReason: A.cancelReason })
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!row) throw new NotFoundError("Accident introuvable.");
   await requireEstablishment(ctx, row.establishmentId, dbx);
+  // Ligne remplacée par une correction : la remettre compterait deux fois le même accident.
+  const next = row.cancelReason?.match(CORRECTED)?.[1];
+  if (next) {
+    const [active] = await dbx
+      .select({ id: A.id })
+      .from(A)
+      .where(and(eq(A.establishmentId, row.establishmentId), eq(A.recordNo, Number(next)), isNull(A.cancelledAt)));
+    if (active) throw new SafetyError(`Cet accident est déjà au registre, corrigé sous le n° ${next}.`);
+  }
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(A)

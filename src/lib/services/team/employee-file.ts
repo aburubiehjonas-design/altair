@@ -20,7 +20,7 @@ import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosit
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
-import { seesCivilStatus, syncTeamsFromContracts } from "@/lib/services/team/team";
+import { cancelPendingSignatures, seesCivilStatus, syncTeamsFromContracts } from "@/lib/services/team/team";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -495,6 +495,8 @@ export async function rectifyContract(
         })
         .where(eq(C.id, c.id))
         .returning();
+      // Le document parti à la signature porte encore l'ancien poste ou l'ancien motif : il ne se signe plus (C02-101).
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -506,7 +508,7 @@ export async function rectifyContract(
         after: row,
         reason,
       });
-      return row!;
+      return { ...row!, signaturesCancelled };
     })
     .then(async (r) => {
       await syncTeamsFromContracts(

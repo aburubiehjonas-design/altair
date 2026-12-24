@@ -194,7 +194,7 @@ describe("fiche Google partie par partie", () => {
       }),
     );
     expect(r.status).toBe("success");
-    expect(r.message).toMatch(/Seulement la description envoyé/);
+    expect(r.message).toMatch(/Envoyé à Google : la description, rien d.autre/);
     expect(patches).toHaveLength(1);
     expect(patches[0]!.mask).toBe("profile.description");
     expect(Object.keys(patches[0]!.body)).toEqual(["profile"]);

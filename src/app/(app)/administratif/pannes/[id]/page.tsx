@@ -13,13 +13,14 @@ import { ActionForm } from "@/components/ui/action-form";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { OpenedSince } from "@/components/ui/opened-since";
+import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../../scope-data";
 import { DetachInvoiceForm, InterventionForm, InvoiceForm } from "../../../maintenance/forms";
 import { InterventionList } from "../../../maintenance/intervention-list";
 import { AdminShell, linkButton } from "../../admin-shell";
 import { LongList, opener } from "../../long-list";
-import { saveSheetAction } from "../actions";
+import { retireEquipmentAction, saveSheetAction } from "../actions";
 
 export const metadata: Metadata = { title: "Administratif · Fiche d'un équipement" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -40,6 +41,16 @@ function SheetForm({ e }: { e: Sheet["equipment"] }) {
     <ActionForm action={saveSheetAction} hidden={{ id: e.id }} submit="Enregistrer la fiche">
       <OpenedSince />
       <div className="grid grid-cols-2 items-end gap-3">
+        <div>
+          <Label htmlFor="fe-n" required>
+            Nom
+          </Label>
+          <Input id="fe-n" name="name" required maxLength={80} defaultValue={e.name} />
+        </div>
+        <div>
+          <Label htmlFor="fe-l">Emplacement</Label>
+          <Input id="fe-l" name="location" maxLength={80} defaultValue={e.location ?? ""} />
+        </div>
         <div>
           <Label htmlFor="fe-m">Entretien tous les (mois)</Label>
           <Input
@@ -120,7 +131,10 @@ export default async function EquipmentPage({
   });
   const e = sheet.equipment;
   const costs = seesRepairCosts(s.ctx);
-  const manage = hasPermission(s.ctx, "maintenance.manage");
+  const retired = e.archivedAt;
+  const manage = hasPermission(s.ctx, "maintenance.manage") && !retired;
+  // Un frigo suivi en température se retire dans HACCP, avec ses relevés et sa sonde.
+  const canRetire = hasPermission(s.ctx, "haccp.manage") && (!!retired || !e.tempTracked);
   const menu = hasPermission(s.ctx, "compliance.view");
   const [scope, issues, invoices] = await Promise.all([
     loadScope(s.ctx, { e: e.establishmentId }, { allowAll: false }),
@@ -148,7 +162,8 @@ export default async function EquipmentPage({
         ests={scope.establishments}
         menu={menu}
         actions={
-          hasPermission(s.ctx, "maintenance.report") && (
+          hasPermission(s.ctx, "maintenance.report") &&
+          !retired && (
             <Link href={`/maintenance/panne${q}&eq=${e.id}`} className={linkButton()}>
               <Wrench className="h-4 w-4" aria-hidden />
               Signaler une panne
@@ -156,7 +171,23 @@ export default async function EquipmentPage({
           )
         }
       >
-        {costs && sheet.verdict?.replace && (
+        {retired && (
+          <div className="mb-4" data-retired>
+            <Alert tone="info" title={`Équipement retiré le ${fr(todayParis(retired))}`}>
+              <p>Ses pannes et ses entretiens ne sont plus rappelés. Son historique reste ici.</p>
+              {canRetire && (
+                <ActionForm
+                  action={retireEquipmentAction}
+                  hidden={{ id: e.id, archived: "0" }}
+                  submit="Remettre en service"
+                  buttonClass={linkButton("secondary")}
+                  className="mt-2"
+                />
+              )}
+            </Alert>
+          </div>
+        )}
+        {costs && !retired && sheet.verdict?.replace && (
           <div className="mb-4">
             <Alert
               tone="warning"
@@ -169,7 +200,9 @@ export default async function EquipmentPage({
             <CardTitle>Entretien</CardTitle>
             <dl className="divide-y divide-border">
               <Line label="Prochain entretien">
-                {sheet.nextDue ? (
+                {retired ? (
+                  "Équipement retiré"
+                ) : sheet.nextDue ? (
                   <Badge tone={sheet.due === "overdue" ? "danger" : sheet.due === "soon" ? "warning" : "neutral"}>
                     {sheet.due === "overdue" ? "En retard, " : ""}
                     {fr(sheet.nextDue)}
@@ -201,14 +234,32 @@ export default async function EquipmentPage({
                   {sheet.underWarranty ? `Jusqu'au ${fr(e.warrantyUntil)}` : `Terminée le ${fr(e.warrantyUntil)}`}
                 </Line>
               )}
-              {costs && sheet.cost12Ht && (
-                <Line label="Frais sur 12 mois">{formatEUR(Money.of(sheet.cost12Ht))} HT</Line>
+              {costs && sheet.interventions12 > 0 && (
+                <Line label="Frais sur 12 mois">
+                  {sheet.cost12Ht ? `${formatEUR(Money.of(sheet.cost12Ht))} HT` : "Donnée manquante"}
+                  {sheet.interventions12 > sheet.priced12 && (
+                    <span className="block text-xs text-muted" data-unpriced>
+                      {pluriel(sheet.interventions12 - sheet.priced12, "passage ou facture", "passages ou factures")}{" "}
+                      sans montant HT, non comptés
+                    </span>
+                  )}
+                </Line>
               )}
             </dl>
             {manage && (
               <details className="mt-2">
                 <summary className={opener}>Modifier la fiche</summary>
                 <SheetForm e={e} />
+                {canRetire && (
+                  <ActionForm
+                    action={retireEquipmentAction}
+                    hidden={{ id: e.id, archived: "1" }}
+                    submit="Retirer cet équipement"
+                    buttonClass={linkButton("secondary")}
+                    className="mt-3"
+                    confirm="Retirer cet équipement ? Ses pannes et ses entretiens ne seront plus rappelés. Son historique reste, et vous pourrez le remettre en service."
+                  />
+                )}
               </details>
             )}
           </Card>

@@ -623,10 +623,16 @@ export async function savePmsCcpAnswers(ctx: AccessContext, raw: z.input<typeof 
     picked[answerKey(family, step)] = a;
   }
   await dbx.transaction(async (tx) => {
+    // Ligne créée puis tenue avant la lecture (C12-053) : deux familles enregistrées en même temps s'ajoutent.
+    await tx
+      .insert(P)
+      .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
+      .onConflictDoNothing();
     const [before] = await tx
       .select({ a: P.ccpAnswers })
       .from(P)
-      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)))
+      .for("update");
     const next = { ...(before?.a ?? {}), ...picked };
     await tx
       .insert(P)

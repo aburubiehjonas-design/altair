@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRetrouve } from "@/lib/web/retrouve";
 
 /**
  * Longue liste au téléphone (audit design D-06, v0.754) : sous 640 px, seules les 20 premières lignes s'affichent, puis un
@@ -24,7 +24,7 @@ export function PhoneMore({
   partout?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRetrouve(`plus-${step}-${count}`, false);
   const rest = count - step;
   return (
     <div

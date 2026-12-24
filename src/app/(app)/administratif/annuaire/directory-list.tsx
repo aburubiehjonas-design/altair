@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useRetrouve } from "@/lib/web/retrouve";
 import Link from "next/link";
 import { ExternalLink, Pencil, Phone, Plus, Search } from "lucide-react";
 import { NATIONAL_EMERGENCY, TRADE_GROUPS, telHref, tradeOf } from "@/lib/administratif/directory";
@@ -73,9 +74,9 @@ export function DirectoryList({
   /** Mot cherché à l'ouverture (lien depuis la recherche d'ALTAIR). */
   search?: string;
 }) {
-  const [filter, setFilter] = useState("tous");
+  const [filter, setFilter] = useRetrouve("filtre", "tous");
   const [q, setQ] = useState(search);
-  const [limit, setLimit] = useState(STEP);
+  const [limit, setLimit] = useRetrouve("contacts", STEP);
   const loadedAt = useLoadedAt(contacts);
   const [draft, setDraft] = useState<ContactDraft | null>(null);
   const suppliers = linked.filter((l) => l.source === "Achats").length;

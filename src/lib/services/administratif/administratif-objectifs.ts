@@ -8,7 +8,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, lte, max, or, sql } from "drizz
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, addDays, weakestStatus, type DataStatus } from "@/lib/finance";
+import { D, addDays, comparisonPeriod, weakestStatus, type DataStatus } from "@/lib/finance";
 import { departmentOf, notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import {
   HISTORY_DAYS,
@@ -42,6 +42,8 @@ import { getOrganization } from "@/lib/services/account/structure";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { planningObjectives, saveDayBudgets } from "@/lib/services/team/planning-strip";
 import { saveSalesGoal } from "@/lib/services/finance/budget";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 
 export class ObjectiveError extends DomainError {}
@@ -119,8 +121,7 @@ async function lastSoldDay(ctx: AccessContext, estId: string, today: string, dbx
 
 type Est = Awaited<ReturnType<typeof requireEstablishment>>;
 async function calendarNotes(ctx: AccessContext, est: Est, from: string, to: string, dbx: DB) {
-  const E = schema.forecastEvents,
-    X = schema.reservationExceptions;
+  const E = schema.forecastEvents;
   const [, events, closures] = await allFor(dbx, [
     () => ensureSchoolCalendar(dbx),
     () =>
@@ -136,22 +137,10 @@ async function calendarNotes(ctx: AccessContext, est: Est, from: string, to: str
           ),
         )
         .orderBy(asc(E.fromDay)),
-    () =>
-      dbx
-        .select({ day: X.day })
-        .from(X)
-        .where(
-          and(
-            eq(X.organizationId, ctx.organizationId),
-            eq(X.establishmentId, est.id),
-            gte(X.day, from),
-            lte(X.day, to),
-            eq(X.closed, true),
-            isNull(X.serviceId),
-          ),
-        ),
+    // C19-134 : fermetures des Réservations et de HACCP ; un congé noté dans HACCP gardait son objectif.
+    () => enteredClosuresUnchecked(ctx, [est.id], { from, to }, dbx),
   ]);
-  const closed = new Set(closures.map((c) => c.day));
+  const closed = new Set(closures.map((c) => c.date));
   const department = departmentOf(est.postalCode);
   return new Map<string, CalendarNote>(
     daysBetween(from, to).map((date) => {
@@ -486,6 +475,8 @@ export async function weekReview(
     rest: rest === null ? null : rest.toFixed(2),
     restPerDay: rest !== null && left && rest.gt(0) ? rest.div(left).toFixed(2) : null,
     daysLeft: left,
+    /** Le reste à faire se compte à partir du lendemain des dernières ventes reçues (C19-136). */
+    restFrom: addDays(until, 1),
     source: await provenance(ctx, est, sales, through, dbx),
   };
 }
@@ -493,15 +484,15 @@ export type WeekReview = Awaited<ReturnType<typeof weekReview>>;
 
 /** Écart toléré, en jours de vente, entre deux mois que l'on compare. */
 const SAME_DAYS = 4;
-/** Ventes TTC des mêmes jours un an avant : ventes importées, sinon l'historique mensuel importé ; null si incomplet. */
+/** Ventes TTC un an avant (mois entier, sinon mêmes jours de semaine comme Finance, C19-135) : ventes importées, sinon l'historique mensuel importé ; null si incomplet. */
 async function yearBefore(ctx: AccessContext, est: Est, month: string, until: string, soldDays: number, dbx: DB) {
   const back = shiftMonth(month, -12);
-  const end = monthPeriod(back).to;
-  const to = until >= monthPeriod(month).to ? end : [`${back}-${until.slice(8)}`, end].sort()[0]!;
-  const rows = await dailySales(ctx, est.id, `${back}-01`, to, dbx);
+  const period = { from: `${month}-01`, to: until };
+  const last = comparisonPeriod(period, yearCompareMode(period))!;
+  const rows = await dailySales(ctx, est.id, last.from, last.to, dbx);
   // Un mois à moitié importé ferait croire à une forte hausse : il faut presque autant de jours de vente.
   if (rows.length && rows.length + SAME_DAYS >= soldDays) return total(rows, "ttc").toFixed(2);
-  if (to !== end) return null;
+  if (until < monthPeriod(month).to) return null;
   const H = schema.salesMonthHistory;
   const [h] = await dbx
     .select({ ttc: H.amountTtc })

@@ -93,6 +93,18 @@ describe("Vérifier une facture : remises, frais, consignes et acomptes ne sont 
     expect(bill("198,00").verdict).toBe("ok");
   });
 
+  it("noms des totaux puis montants, l'un sous l'autre : lus ; sinon, dits non lus", () => {
+    const bill = (amounts: string) => check(`Huile 4 25,00 100,00\nTotal HT\nTotal TVA\nTotal TTC\n${amounts}`);
+    expect(bill("100,00 €\n20,00 €\n120,00 €")).toMatchObject({
+      verdict: "ok",
+      totals: { ht: "100.00", ttc: "120.00" },
+    });
+    expect(bill("100,00 €\n20,00 €\n125,00 €").verdict).toBe("incoherent");
+    const lost = bill("Merci de votre visite");
+    expect(lost.verdict).toBe("a_verifier");
+    expect(lost.says).toContain("Total HT et TTC");
+  });
+
   it("aucun calcul possible : jamais annoncé comme juste", () => {
     expect(check("Bonjour, voici le document").verdict).toBe("a_verifier");
   });

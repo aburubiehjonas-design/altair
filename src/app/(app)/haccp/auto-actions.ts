@@ -30,7 +30,7 @@ function toError(e: unknown): FormState {
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const TOKEN_LABEL =
-  "Jeton de la sonde, montré une seule fois : à coller dans la passerelle de la sonde (en-tête Authorization: Bearer …).";
+  "Clé de la sonde, montrée une seule fois : à coller dans la passerelle de la sonde (en-tête Authorization: Bearer …).";
 
 export async function createSensorAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -61,7 +61,7 @@ export async function rotateSensorAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/haccp", "layout");
   return {
     status: "success",
-    message: "Nouveau jeton créé : l'ancien ne fonctionne plus.",
+    message: "Nouvelle clé créée : l'ancienne ne fonctionne plus. Collez la nouvelle dans la passerelle.",
     link: token,
     linkLabel: TOKEN_LABEL,
   };

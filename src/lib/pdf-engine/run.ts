@@ -6,6 +6,7 @@
  * lourd à la fois), travaille dans un dossier isolé effacé à la fin, contrôle chaque fichier produit et ne garde au
  * téléchargement que ceux qui passent le contrôle. Un fichier en échec n'est jamais proposé : son problème est expliqué.
  */
+import { readFile } from "node:fs/promises";
 import { pluriel } from "@/lib/format/pluriel";
 import { toolById } from "./catalog";
 import { PdfEngineError, oneJobAtATime, withWorkDir } from "./exec";
@@ -50,6 +51,17 @@ export const QUICK_TOOLS = new Set([
   "extraire-pieces-jointes",
 ]);
 
+/** Outils dont le mot de passe est le sujet : ils disent déjà ce qu'il devient. */
+const ASKS_PASSWORD = new Set(["proteger", "deverrouiller", "changer-mot-de-passe"]);
+
+/** Un document à mot de passe ressort sans protection : dit à la personne avant qu'elle l'envoie. */
+async function lostPassword(inputs: InputFile[], kept: { path: string }[]): Promise<string | null> {
+  const encrypted = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).includes("/Encrypt");
+  if (!kept.length || !inputs.some((f) => f.password && encrypted(f.bytes))) return null;
+  if (encrypted(await readFile(kept[0]!.path))) return null;
+  return `${kept.length > 1 ? "Les fichiers produits ne demandent" : "Le fichier produit ne demande"} plus de mot de passe : pour un PDF à envoyer, passez-le d'abord dans « Protéger ».`;
+}
+
 export async function runPdfTool(
   owner: { organizationId: string; userId: string },
   toolId: string,
@@ -84,6 +96,7 @@ export async function runPdfTool(
         const rejected = run.outputs
           .filter((o) => qcVerdict(o.checks) === "echec")
           .map((o) => ({ name: o.name, checks: o.checks }));
+        const open = ASKS_PASSWORD.has(toolId) ? null : await lostPassword(inputs, kept);
         const stored = kept.length ? await storeResults(owner, kept, toolId) : null;
         const all = [...kept.flatMap((o) => o.checks), ...rejected.flatMap((r) => r.checks)];
         return {
@@ -92,7 +105,7 @@ export async function runPdfTool(
           token: stored?.token ?? null,
           files: (stored?.files ?? []).map((f, index) => ({ ...f, index })),
           rejected,
-          notes: run.notes,
+          notes: open ? [...run.notes, open] : run.notes,
           data: run.data ?? null,
           engines: [...new Set(run.engines)],
           durationMs: Date.now() - started,

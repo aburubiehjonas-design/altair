@@ -3,7 +3,7 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -30,6 +30,8 @@ async function run(
   perm: "haccp.record" | "haccp.manage",
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
 ): Promise<FormState> {
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
   let message: string;
   try {
