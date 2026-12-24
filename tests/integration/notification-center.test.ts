@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { acceptInvite } from "@/lib/services/team/employee-space";
@@ -31,6 +31,7 @@ import { sentNativeLog } from "@/lib/notify/native-push";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { withTenant } from "@/lib/db/tenant";
+import { companyKey } from "@/lib/notify/company-link";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
@@ -130,6 +131,35 @@ describe("centre de notifications", () => {
     );
     expect(p.mailActive).toBe(true);
     await setPreference(staff, { category: "planning", channel: "email", enabled: true });
+  });
+
+  it("e-mail d'une personne de deux sociétés : ses liens ouvrent la société de l'alerte, isolation comprise", async () => {
+    await db.delete(schema.emailOutbox);
+    const send = () =>
+      withTenant(A.org.id, () =>
+        dispatchNotification(db, A.org.id, [staff.userId], {
+          category: "planning",
+          title: "Planning publié",
+          href: "/moi",
+          email: ({ cfg }) => ({ subject: "Planning", text: `Voir ${cfg.appUrl}/mon-planning?date=2026-12-21` }),
+        }),
+      );
+    const text = async () => {
+      const [m] = await db.select().from(schema.emailOutbox).orderBy(desc(schema.emailOutbox.createdAt)).limit(1);
+      return m!.text;
+    };
+    await send();
+    expect(await text()).not.toContain("soc=");
+    await db.insert(schema.memberships).values({ organizationId: B.org.id, userId: staff.userId, role: "staff" });
+    await send();
+    const soc = `soc=${A.org.id}.${companyKey(A.org.id)}`;
+    expect(await text()).toBe(
+      `Voir https://altair.example/mon-planning?date=2026-12-21&${soc}\n\n—\nChoisir les e-mails que je reçois : https://altair.example/notifications/preferences?${soc}`,
+    );
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.organizationId, B.org.id), eq(schema.memberships.userId, staff.userId)));
+    await db.delete(schema.emailOutbox);
   });
 
   it("e-mail : modèle par défaut, contenu du module, puis modèle de l'organisation qui l'emporte", async () => {
