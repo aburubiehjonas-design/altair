@@ -5,10 +5,10 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SpaceError, uploadMyFile } from "@/lib/services/team/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
-import { PayrollDeductionError, requestAdvance } from "@/lib/services/team/payroll-deductions";
+import { PayrollDeductionError, cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
 import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
-import { TransportError, declareNoPass, submitMyPass } from "@/lib/services/team/transport";
+import { TransportError, declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";
 import { mergeReadPass, passKindLabel, readPassText } from "@/lib/team/transport";
 import { asForm } from "@/lib/web/action-args";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -68,6 +68,22 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
     revalidatePath("/mon-planning/acompte");
     return { status: "success", message: "Demande envoyée à votre responsable." };
   });
+}
+
+/** Le salarié retire sa demande d'acompte encore en attente. */
+export async function cancelMyAdvanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("self.view");
+  try {
+    await cancelMyAdvance(s.ctx, String(f.get("id") ?? ""));
+  } catch (e) {
+    if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
+    console.error("[mon planning, acompte]", e);
+    return { status: "error", message: "Erreur technique : la demande n'a pas été retirée." };
+  }
+  revalidatePath("/mon-planning/acompte");
+  return { status: "success", message: "Demande retirée." };
 }
 
 /**
@@ -209,6 +225,22 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
       };
     }
   });
+}
+
+/** Le salarié retire un justificatif envoyé par erreur, tant qu'il n'est pas vérifié. */
+export async function withdrawMyPassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("self.view");
+  try {
+    await withdrawMyPass(s.ctx, String(f.get("id") ?? ""));
+  } catch (e) {
+    if (e instanceof TransportError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
+    console.error("[mon planning, transport]", e);
+    return { status: "error", message: "Erreur technique : le justificatif n'a pas été retiré." };
+  }
+  revalidatePath("/mon-planning/transport");
+  return { status: "success", message: "Justificatif retiré." };
 }
 
 /** « Je n'ai plus d'abonnement » : plus aucune demande jusqu'au prochain dépôt. */

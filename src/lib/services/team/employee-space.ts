@@ -928,23 +928,28 @@ export async function requestAbsence(
     await unSeulGeste(tx, `demande_absence:${me.id}`);
     // Même demande déjà envoyée (double appui, réseau lent) : une seule suffit au responsable.
     const A = schema.absenceRequests;
-    const [same] = await tx
-      .select({ id: A.id })
+    const waiting = await tx
+      .select({ kind: A.kind, part: A.part, startDate: A.startDate, endDate: A.endDate })
       .from(A)
       .where(
         and(
           eq(A.organizationId, ctx.organizationId),
           eq(A.employeeId, me.id),
           eq(A.status, "en_attente"),
-          eq(A.kind, v.kind as AbsenceKindCode),
-          eq(A.part, v.part),
-          eq(A.startDate, v.startDate),
-          eq(A.endDate, end),
+          lte(A.startDate, end),
+          gte(A.endDate, v.startDate),
         ),
       )
-      .limit(1);
-    if (same)
+      .orderBy(asc(A.startDate));
+    if (waiting.some((w) => w.kind === v.kind && w.part === v.part && w.startDate === v.startDate && w.endDate === end))
       throw new SpaceError("Vous avez déjà envoyé cette demande : elle attend la réponse de votre responsable.");
+    // Dates corrigées sans annuler la première : acceptées toutes les deux, elles posaient aussi les jours abandonnés.
+    // Matin et après-midi du même jour restent deux demandes possibles.
+    const clash = waiting.find((w) => w.part === "journee" || v.part === "journee" || w.part === v.part);
+    if (clash)
+      throw new SpaceError(
+        `Une demande en attente couvre déjà ces jours (${describeRequest(clash)}). Pour changer, annulez-la d'abord dans « Mes demandes ».`,
+      );
     const [row] = await tx
       .insert(schema.absenceRequests)
       .values({
