@@ -1533,7 +1533,6 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
         eq(schema.accountInvites.userId, e.userId),
         eq(schema.accountInvites.organizationId, ctx.organizationId),
         isNull(schema.accountInvites.usedAt),
-        sql`${schema.accountInvites.expiresAt} > now()`,
       ),
     )
     .orderBy(desc(schema.accountInvites.createdAt))
@@ -1545,7 +1544,8 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     role: m?.role ?? null,
     parts: m ? partsOfMembership(m) : null,
     active: !!m && !u?.disabledAt,
-    pendingInviteUntil: inv?.expiresAt ?? null,
+    /** Fin de la dernière invitation jamais ouverte, dépassée ou non : l'écran dit quand il faut la renvoyer (C07-069). */
+    inviteUntil: inv?.expiresAt ?? null,
     shared,
   };
 }
