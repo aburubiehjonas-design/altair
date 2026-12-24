@@ -3,7 +3,7 @@
  * les factures, zoomer, changer, comme sur Pennylane ») : fiche, fichier de la facture, commande reliée, paiements
  * bancaires candidats au rapprochement. Lecture seule ici ; les gestes passent par `pennylane-write.ts`.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -75,10 +75,14 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, r.establishmentId),
           eq(R.kind, "transaction"),
+          gte(R.date, from),
+          lte(R.date, to),
+          // Paiement déjà entièrement couvert par une autre facture : ne plus le proposer (C19-045).
+          sql`coalesce(${R.raw}->>'outstanding_balance', '') !~ '^-?0+([.]0+)?$'`,
         ),
       );
     candidates = txs
-      .filter((t) => t.amount && t.date && t.date >= from && t.date <= to && Money.of(t.amount).isNegative())
+      .filter((t) => t.amount && Money.of(t.amount).isNegative())
       .filter((t) => !matched.has(t.externalId))
       .map((t) => {
         const a = abs(Money.of(t.amount!));
@@ -91,18 +95,17 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
       .map((x) => ({ id: x.t.id, date: x.t.date, label: x.t.label, amount: x.a.toFixed(), exact: x.gap.isZero() }));
   }
   const matchedRows = matched.size
-    ? (
-        await dbx
-          .select({ externalId: R.externalId, date: R.date, label: R.label, amount: R.amount })
-          .from(R)
-          .where(
-            and(
-              eq(R.organizationId, ctx.organizationId),
-              eq(R.establishmentId, r.establishmentId),
-              eq(R.kind, "transaction"),
-            ),
-          )
-      ).filter((t) => matched.has(t.externalId))
+    ? await dbx
+        .select({ externalId: R.externalId, date: R.date, label: R.label, amount: R.amount })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            eq(R.establishmentId, r.establishmentId),
+            eq(R.kind, "transaction"),
+            inArray(R.externalId, [...matched]),
+          ),
+        )
     : [];
   return {
     record: r,

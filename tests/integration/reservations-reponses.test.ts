@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { withTenant } from "@/lib/db/tenant";
 import { seal } from "@/lib/auth/secret-box";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -29,7 +30,13 @@ vi.mock("@/lib/auth/session", () => ({
   currentSession: async () => ({ ctx: session.ctx }),
   requirePage: async () => ({ ctx: session.ctx }),
 }));
-import { closeDaysAction, openPageAction, reservationStatusAction } from "@/app/(app)/reservations-google/actions";
+import {
+  addBookingAction,
+  closeDaysAction,
+  editBookingAction,
+  openPageAction,
+  reservationStatusAction,
+} from "@/app/(app)/reservations-google/actions";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
 const IDLE = { status: "idle", message: null } as const;
@@ -195,5 +202,79 @@ describe("jours fermés à la réservation", () => {
       .from(schema.reservationSettings)
       .where(eq(schema.reservationSettings.establishmentId, est));
     expect(s).toMatchObject({ onlineLeadMinutes: 180, onlineDays: 30, onlineMessage: "Terrasse sur demande" });
+  });
+
+  describe("ajouter et modifier une réservation (tour 6, C04-043 et C04-044)", () => {
+    const D = addDays(TODAY, 25);
+    const base = { day: D, time: "20:00", covers: "2", name: "Appel", phone: "06 11 00 22 33", source: "telephone" };
+    const add = (o: Record<string, string> = {}) =>
+      addBookingAction(IDLE, form({ establishmentId: est, ...base, ...o }));
+    const byName = async (name: string) =>
+      db
+        .select()
+        .from(schema.reservations)
+        .where(and(eq(schema.reservations.establishmentId, est), eq(schema.reservations.name, name)));
+
+    it("un appel noté prend sa place dans les disponibilités en ligne", async () => {
+      expect(await add()).toMatchObject({ status: "success", message: "Réservation ajoutée." });
+      const [r] = await byName("Appel");
+      expect(r).toMatchObject({ source: "telephone", status: "confirmee", phone: "+33611002233", covers: 2 });
+      expect(r!.customerId).toBeTruthy();
+      // Tout le reste du service pris au téléphone : la page publique ne propose plus d'heure.
+      const [svc] = await db
+        .select()
+        .from(schema.reservationServices)
+        .where(and(eq(schema.reservationServices.establishmentId, est), eq(schema.reservationServices.name, "Soir")));
+      expect((await publicTimes(token, D, 2)).some((t) => t.time >= "19:00")).toBe(true);
+      await add({ name: "Tablee", phone: "", covers: String(svc!.serviceCapacity! - 2) });
+      expect((await publicTimes(token, D, 2)).some((t) => t.time >= "19:00")).toBe(false);
+      const full = await add({ name: "Trop", phone: "" });
+      expect(full).toMatchObject({ status: "error" });
+      expect(full.message).toMatch(/Accepter quand même/);
+      expect(await add({ name: "Trop", phone: "", force: "1" })).toMatchObject({ status: "success" });
+    });
+
+    it("le même envoi deux fois ne crée qu'une réservation, avec un seul e-mail", async () => {
+      const f = {
+        name: "Doublon",
+        day: addDays(D, 1),
+        email: "doublon@example.com",
+        sendEmail: "1",
+        _envoi: crypto.randomUUID(),
+      };
+      const [a, b] = await withTenant(A.ctx.organizationId, () => Promise.all([add(f), add(f)]));
+      expect(a.message).toBe("Réservation ajoutée. E-mail envoyé au client.");
+      expect(b).toEqual(a);
+      expect(await byName("Doublon")).toHaveLength(1);
+      expect(await mails("doublon@example.com")).toHaveLength(1);
+    });
+
+    it("refuse une date passée, un téléphone illisible et l'établissement d'un autre", async () => {
+      expect((await add({ name: "Illisible", day: addDays(TODAY, -1) })).message).toMatch(/à venir/);
+      expect((await add({ name: "Illisible", phone: "12" })).message).toMatch(/téléphone invalide/);
+      expect((await add({ name: "Illisible", establishmentId: crypto.randomUUID() })).status).toBe("error");
+      expect(await byName("Illisible")).toHaveLength(0);
+    });
+
+    it("modifier prévient le client une fois, garde l'origine et la demande en attente", async () => {
+      const r = await book(addDays(D, 2), "Bouge", "en_attente");
+      const edit = (o: Record<string, string>) =>
+        editBookingAction(
+          IDLE,
+          form({ id: r.id, day: r.day, time: "20:00", covers: "2", name: "Bouge", sendEmail: "1", ...o }),
+        );
+      const email = { email: "bouge@example.com" };
+      const before = (await mails(email.email)).length;
+      expect(await edit({ ...email, request: "Terrasse" })).toMatchObject({ message: "Réservation modifiée." });
+      expect(await mails(email.email)).toHaveLength(before);
+      expect(await edit({ ...email, covers: "4", time: "20:30" })).toMatchObject({
+        message: "Réservation modifiée. E-mail envoyé au client.",
+      });
+      expect(await row(r.id)).toMatchObject({ covers: 4, time: "20:30", status: "en_attente", source: r.source });
+      expect(await mails(email.email)).toHaveLength(before + 1);
+      await act(r.id, "annulee");
+      expect((await edit({ covers: "5" })).status).toBe("error");
+      expect((await row(r.id)).covers).toBe(4);
+    });
   });
 });

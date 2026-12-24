@@ -125,6 +125,14 @@ export function coverageDays(today: string, plan: Pick<OrderDayPlan, "delivery" 
   return out.length ? out : [today];
 }
 
+/**
+ * Une commande jamais réceptionnée n'est plus « en livraison » au-delà de ce retard : la compter encore baisserait pour toujours
+ * les quantités proposées, et le produit manquerait sans que rien ne le dise.
+ */
+export const STILL_COMING_DAYS = 14;
+/** Plus ancienne date de livraison prévue encore comptée « en livraison » aujourd'hui. */
+export const stillComingFrom = (today: string) => dayAdd(today, -STILL_COMING_DAYS);
+
 export type NeedBasis = "prevision" | "stock_cible" | "aucune";
 export interface ItemNeed {
   /** Colis (ou unités de stock sans conditionnement) à commander ; null = rien à proposer. */

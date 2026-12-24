@@ -41,7 +41,14 @@ export function NewInventoryForm({
           <Label htmlFor="n-date" required>
             Date du comptage
           </Label>
-          <Input id="n-date" type="date" name="countDate" defaultValue={defaults.countDate} required />
+          <Input
+            id="n-date"
+            type="date"
+            name="countDate"
+            defaultValue={defaults.countDate}
+            max={defaults.countDate}
+            required
+          />
         </div>
         <div>
           <Label htmlFor="n-label">Libellé</Label>
