@@ -403,7 +403,12 @@ export async function dispatchNotification(
           notificationId: noticeId,
           payload:
             onceADay || (wait && noticeId)
-              ? { body: "", href, kind, ...(wait && noticeId ? { night: true } : {}) }
+              ? {
+                  body: "",
+                  href,
+                  kind,
+                  ...(wait && noticeId ? { night: true, ...(n.email ? { own: true } : {}) } : {}),
+                }
               : null,
           error: id ? null : validEmail(p.email) ? "Limite d'envoi d'e-mails atteinte pour les alertes." : BAD_ADDRESS,
         });

@@ -2342,7 +2342,7 @@ function GridKeys() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (t?.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (document.querySelector("[data-create-drawer], [role='dialog']")) return;
       const { g, run } = ref.current;
       const mod = e.ctrlKey || e.metaKey;

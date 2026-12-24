@@ -24,6 +24,11 @@ describe("mise en page des e-mails (v0.346)", () => {
     expect(h).toContain(">Ouvrir le lien</a>");
     expect(h).toMatch(/<strong[^>]*>482913<\/strong>/);
     expect(textToHtml("Voir https://a.fr et : https://b.fr")).not.toContain("Ouvrir le lien");
+    // Pied de message : le lien reste cliquable, sans le gros bouton de l'alerte.
+    const f = textToHtml("Alerte\n\nhttps://a.fr/x\n\n—\nChoisir les e-mails que je reçois : https://a.fr/p");
+    expect(f.match(/Ouvrir le lien/g)).toHaveLength(1);
+    expect(f).toContain('href="https://a.fr/p"');
+    expect(f).not.toContain("—");
   });
 
   it("e-mail de la plateforme : logo, mode clair, pied de page altair.paris et © 2021", () => {

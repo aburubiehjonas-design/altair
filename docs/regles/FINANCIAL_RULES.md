@@ -233,6 +233,10 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Seuil = `labor_alert_pct` de la version la plus récente en vigueur à la fin de cette période qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
 
+### FIN-SALES-LATE-001 — ventes pas toutes reçues (C19-124, C19-125)
+- Jours manquants = jours clos après la dernière vente reçue, jusqu'à la fin de la période, hors fermeture hebdomadaire habituelle, jours fériés et fermetures notées. Des ventes reçues après la période : fermeture, rien ne manque.
+- Résultat et Mon argent : avertissement à partir de 2 jours manquants. Comparaison des établissements et résumé du lundi : au-delà d'un cinquième des jours clos de la période, les ratios restent affichés mais ne sont ni classés ni colorés.
+
 ### FIN-PAYROLL-005 — suivi prévu / réel (v0.134, `src/lib/finance/payroll-tracking.ts`)
 - **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
 - **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.

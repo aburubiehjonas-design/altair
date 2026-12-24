@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -642,6 +642,40 @@ describe("e-mails de la nuit (tour 18)", () => {
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1, failed: 0 });
     expect((await mails()).map((m) => m.subject).join()).toContain("Restée");
     expect(await mails()).toHaveLength(1);
+  });
+  it("plus de trois dans la nuit : un seul e-mail, qui les cite tous (tour 19)", async () => {
+    at("2026-12-23T01:10:00Z");
+    const all = ["Un", "Deux", "Trois", "Quatre", "Cinq"];
+    for (const x of all) await alert(x, "acces_conserve");
+    const id = (await db.select().from(N).where(eq(N.title, "Cinq")))[0]!.id;
+    await markNotificationsRead(staff, [id]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1, failed: 0 });
+    const [m, ...rest] = await mails();
+    expect(rest).toEqual([]);
+    expect(m).toMatchObject({ subject: "4 notifications de la nuit", kind: "resume_nuit", status: "envoye" });
+    for (const x of all.slice(0, 4)) expect(m!.text).toContain(`• ${x}`);
+    expect(m!.text).not.toContain("Cinq");
+    // Chaque alerte de l'historique suit l'e-mail qui l'a portée.
+    const lines = await db.select().from(D).where(eq(D.emailOutboxId, m!.id));
+    expect(lines.map((d) => d.title).sort()).toEqual(all.slice(0, 4).sort());
+    expect(lines.every((d) => !d.payload?.night)).toBe(true);
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 0 });
+  });
+  it("trois ou moins : chaque e-mail part tel quel", async () => {
+    at("2026-12-23T01:10:00Z");
+    for (const x of ["Un", "Deux", "Trois"]) await alert(x, "acces_conserve");
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 3 });
+  });
+  it("e-mail au texte écrit exprès : jamais fondu dans le résumé", async () => {
+    at("2026-12-23T01:10:00Z");
+    for (const x of ["Un", "Deux", "Trois", "Quatre"]) await alert(x, "acces_conserve");
+    await db.execute(
+      sql`update notification_deliveries set payload = payload || '{"own":true}' where channel = 'email' and title = 'Un' and email_outbox_id is not null`,
+    );
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 4 });
   });
   it("cloche coupée : l'e-mail gardé part quand même au matin", async () => {
     await setPreference(staff, { category: "hygiene", channel: "in_app", enabled: false });
