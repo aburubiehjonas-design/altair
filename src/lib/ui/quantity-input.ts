@@ -5,7 +5,11 @@ import { D } from "@/lib/finance";
  * Saisie de quantités et de prix dans les formulaires (virgule française, espaces, symbole €).
  * Utilisable côté client : uniquement des décimaux exacts (decimal.js), jamais de flottant.
  */
-export const normNum = (v: string) => typedNumber(v);
+/** « 2, » (la décimale n'est pas encore tapée) vaut 2 et « ,5 » vaut 0,5 : aucune fausse alerte pendant la frappe. */
+export const normNum = (v: string) =>
+  typedNumber(v)
+    .replace(/^(\d+)\.$/, "$1")
+    .replace(/^\.(?=\d)/, "0.");
 export const isNum = (v: string) => /^\d+(\.\d+)?$/.test(normNum(v));
 /** Décimal affiché à la française, sans zéros inutiles (2.5000 → « 2,5 »). */
 export const frNum = (v: string | D) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");

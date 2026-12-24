@@ -3,6 +3,7 @@
  * sourcées dans l'aide (`RULE_HELP`), conversions HT/TTC, pourcentages et prix de vente. Aucun flottant : `Money`/`D`.
  */
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
+import { BENCHMARKS } from "@/lib/finance/explain";
 import { RULE_HELP } from "@/lib/help/rules";
 import { SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
 
@@ -331,6 +332,8 @@ export function calculer(texte: string): Calcul | null {
     };
   }
   m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
+  // « Un burger à 4 € de coût ».
+  m ??= new RegExp(`${NOMBRE}(?: €)? de cout`).exec(q);
   if (m) {
     const cout = Money.of(lire(m[1]!));
     const vendu = new RegExp(`(?:vendu|vente|prix de vente|vends)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`).exec(
@@ -367,6 +370,23 @@ export function calculer(texte: string): Calcul | null {
           c
             ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
             : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
+        ],
+      };
+    }
+    // Aucun taux donné : le repère courant, annoncé comme tel.
+    if (
+      !p &&
+      !c &&
+      !cout.isZero() &&
+      /(?<= |^)(?:vendre|vends|prix (?:\w+ ){0,3}(?:mettre|vente|faire|carte))(?= |$)/.test(q)
+    ) {
+      const ht = cout.div(BENCHMARKS.materialPct.div(100)).round();
+      return {
+        titre: "Prix de vente au repère",
+        texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
+        detail: [
+          `${formatEUR(cout)} ÷ ${pc(BENCHMARKS.materialPct)} = ${formatEUR(ht)} HT`,
+          "C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous. Pour un autre taux, écrivez-le : « coût 4 € à 25 % ».",
         ],
       };
     }

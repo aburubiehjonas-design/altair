@@ -145,7 +145,9 @@ export default async function TicketsPage({
       </DetailFilterForm>
       <Card>
         {res.total === 0 ? (
-          <EmptyState title="Aucun ticket ne correspond" />
+          <EmptyState title="Aucun ticket ne correspond">
+            Élargissez les dates ou retirez un filtre. Vérifiez aussi que les ventes de ces jours sont bien arrivées.
+          </EmptyState>
         ) : (
           <>
             <p className="mb-2 text-xs text-muted" data-ticket-total={res.total}>

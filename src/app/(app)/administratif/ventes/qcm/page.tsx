@@ -36,7 +36,11 @@ export default async function QcmPage({
 }) {
   const s = await requirePage("compliance.view");
   if (!hasPermission(s.ctx, "team.view"))
-    return <EmptyState title="Cette page est réservée aux responsables d'équipe" />;
+    return (
+      <EmptyState title="Cette page est réservée aux responsables d'équipe">
+        Pour répondre à un QCM, ouvrez votre espace personnel, puis QCM.
+      </EmptyState>
+    );
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;

@@ -219,7 +219,9 @@ export function nearWord(a: string, b: string): boolean {
 
 /** Petits mots qui ne disent rien de la page cherchée (« faire le planning », « demande de congé »), sans accent. */
 const SMALL_WORDS = new Set(
-  "a au aux avec d de des du en et faire l la le les ma mes mon nos notre pour sur un une voir vos votre".split(" "),
+  "a ai au aux avec comment d de des du en est et faire j je l la le les ma mes mon nos notre ou pour quel quelle sont sur trouver un une voir vos votre".split(
+    " ",
+  ),
 );
 
 /** Du plus sûr au moins sûr ; à partir de `WEAK`, ce n'est qu'une ressemblance. */

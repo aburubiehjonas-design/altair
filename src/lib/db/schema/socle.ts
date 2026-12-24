@@ -1065,6 +1065,8 @@ export const notificationDeliveries = pgTable(
       href: string | null;
       kind?: string;
       night?: boolean;
+      /** E-mail au texte écrit exprès : jamais fondu dans le résumé du matin. */
+      own?: boolean;
       device?: string;
     } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),

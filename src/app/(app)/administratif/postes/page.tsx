@@ -175,7 +175,11 @@ export default async function PostesPage({
         establishmentId={est.id}
         action={restoreSheetAction}
       />
-      {!manage && !sheets.length && <EmptyState title="Aucune fiche de poste pour le moment" />}
+      {!manage && !sheets.length && (
+        <EmptyState title="Aucune fiche de poste pour le moment">
+          Votre responsable les écrit ici. Elles apparaîtront dès qu&apos;une fiche sera prête.
+        </EmptyState>
+      )}
     </AdminShell>
   );
 }

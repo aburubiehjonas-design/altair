@@ -166,7 +166,9 @@ export default async function SalesInvoicesPage({
           </ul>
         </Card>
       ) : unknown ? null : (
-        <EmptyState title="Aucune facture client" />
+        <EmptyState title="Aucune facture client">
+          Les factures que vous faites à vos clients dans Pennylane s&apos;affichent ici à la prochaine lecture.
+        </EmptyState>
       )}
     </>
   );

@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -42,6 +42,9 @@ export async function establishmentOrderHabits(
         eq(O.establishmentId, establishmentId),
         inArray(O.status, ["sent", "confirmed", "received"]),
         gte(O.orderedAt, since),
+        // Un reliquat est le reste de la même commande, pas une deuxième : compté, il rendait un produit « habituel » dès le
+        // premier bon et tirait la quantité proposée vers le bas (C03-132).
+        isNull(O.backorderOfId),
         // Bon reçu avant que le produit passe au litre : « 3 » y compte des fûts (C03-077).
         sql`NOT (${O.status} = 'received' AND ${I.unitConvertedAt} IS NOT NULL AND ${O.updatedAt} < ${I.unitConvertedAt})`,
       ),

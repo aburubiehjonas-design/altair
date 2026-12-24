@@ -10,7 +10,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     theme: "chiffres",
     term: "Donnée manquante",
     text: "ALTAIR n'a pas encore reçu cette information. Il le dit au lieu d'afficher 0 ou d'inventer un chiffre.",
-    words: ["vide", "zéro", "pas de chiffre", "manque"],
+    words: ["vide", "zéro", "pas de chiffre", "manque", "chiffre manquant"],
     pages: ["/", "/finance/mon-argent", "/finance/resultat", "/haccp/pms"],
   },
   {

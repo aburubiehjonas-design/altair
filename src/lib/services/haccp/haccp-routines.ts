@@ -677,6 +677,8 @@ export async function recordCleaning(
     offline?: OfflineMark | null;
     /** HACCP-08 : identifiant d'appareil d'un envoi en ligne, pour qu'un renvoi (réponse perdue) ne crée pas de doublon. */
     clientRef?: string | null;
+    /** Postes retirés du plan pendant la saisie : écartés sans bloquer les autres, leurs noms sont rendus ici. */
+    auRetrait?: (noms: string[]) => void;
   },
   dbx: DB = defaultDb,
   photos: Record<string, Uint8Array> = {},
@@ -707,9 +709,12 @@ export async function recordCleaning(
       activeAt(r.zone.archivedAt, doneAt),
   );
   // C01-088 : validé sans réseau, un poste retiré du plan entre-temps ne fait plus perdre tous les autres.
-  if (doneAt ? !valid.length : valid.length !== ids.length)
+  // Tour 23 de l'appli HACCP : pareil avec du réseau, et la personne le lit. Un poste d'un autre établissement reste refusé.
+  const retires = rows.filter((r) => r.zone.establishmentId === data.establishmentId && !valid.includes(r));
+  if (!valid.length || (!doneAt && valid.length + retires.length !== ids.length))
     throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
-  if (doneAt) ids = ids.filter((id) => valid.some((r) => r.task.id === id));
+  ids = ids.filter((id) => valid.some((r) => r.task.id === id));
+  if (retires.length) input.auRetrait?.(retires.map((r) => r.task.name));
   // HX-16 (audit HACCP v0.610) : la validation en un geste reste, mais un poste déjà validé aujourd'hui ne se revalide
   // pas (pas de « tout cocher » qui gonfle le registre). Seul « après chaque service » accepte un 2e passage, le soir
   // (à partir de SERVICE_SPLIT) quand le 1er a été fait avant. Une heure dans le futur est déjà refusée (offlineTime).

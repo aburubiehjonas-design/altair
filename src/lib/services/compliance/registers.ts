@@ -10,7 +10,7 @@
  * - Prochaine échéance proposée selon une périodicité sourcée, à valider par un professionnel.
  * Jamais supprimé : une ligne erronée est annulée avec un motif (audit conservé).
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -33,7 +33,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { SERIES_PREFIX, baseCode } from "@/lib/business-docs/checklist";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { todayParis } from "@/lib/web/scope";
 import { motifSaisi } from "@/lib/format/motif";
 
 export class RegisterError extends DomainError {}
@@ -114,6 +116,13 @@ export async function addRegisterEntry(
   if (d.kind === "vigilance" && !d.supplierId) throw new RegisterError("Indiquez le fournisseur de l'attestation.");
   if (d.kind === "exercice_incendie" && d.participants === null)
     throw new RegisterError("Indiquez le nombre de participants à l'exercice.");
+  // Un nom écrit sous un autre type était perdu : le monte-charge devenait un contrôle des extincteurs (C06-074).
+  if (d.kind === "controle" && d.topic === "autre" && !d.title)
+    throw new RegisterError("Écrivez le nom de ce contrôle : ascenseur, monte-charge…");
+  if (d.kind === "controle" && d.topic !== "autre" && d.title && d.title !== topic.label)
+    throw new RegisterError(
+      `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « Autre contrôle », ou videz le nom.`,
+    );
   if (d.employeeId) {
     const [e] = await dbx
       .select({ id: schema.employees.id })
@@ -281,6 +290,54 @@ export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason
   });
 }
 
+/** Remet une ligne annulée par erreur. Refusé si le même contrôle a été noté de nouveau à la même date (C06-075). */
+export async function restoreRegisterEntry(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+  const r = schema.registerEntries;
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(r)
+      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
+    if (!row) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, row.establishmentId, tx);
+    await unSeulGeste(tx, `registre-documents:${row.establishmentId}`);
+    const same = await tx
+      .select({ topic: r.topic, title: r.title })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.establishmentId, row.establishmentId),
+          eq(r.kind, row.kind),
+          eq(r.topic, row.topic),
+          eq(r.performedOn, row.performedOn),
+          isNull(r.cancelledAt),
+          row.employeeId ? eq(r.employeeId, row.employeeId) : undefined,
+          row.supplierId ? eq(r.supplierId, row.supplierId) : undefined,
+        ),
+      );
+    if (row.cancelledAt && same.some((x) => topicKey(x) === topicKey(row)))
+      throw new RegisterError("Une autre ligne existe déjà pour la même date : annulez-la d'abord.");
+    const [done] = await tx
+      .update(r)
+      .set({ cancelledAt: null, cancelledBy: null, cancelReason: null })
+      .where(and(eq(r.id, id), isNotNull(r.cancelledAt)))
+      .returning({ id: r.id });
+    if (!done) throw new RegisterError("Cette ligne n'est pas annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "register.restore",
+      entityType: "register_entry",
+      entityId: id,
+      before: { cancelledAt: row.cancelledAt, reason: row.cancelReason },
+      after: { cancelledAt: null },
+    });
+  });
+}
+
 /** Lignes de la liste des pièces (Documents) qui alimentent chaque type de contrôle. */
 const CONTROL_BY_CHECKLIST = new Map(
   TOPICS.controle.filter((t) => t.checklistCode).map((t) => [t.checklistCode!, t.code]),
@@ -299,6 +356,7 @@ export async function syncControlsFromDocuments(
   ctx: AccessContext,
   establishmentId: string,
   dbx: DB = defaultDb,
+  today = todayParis(),
 ): Promise<number> {
   assertPermission(ctx, "compliance.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -320,16 +378,26 @@ export async function syncControlsFromDocuments(
         eq(bd.organizationId, ctx.organizationId),
         eq(bd.establishmentId, establishmentId),
         isNotNull(bd.issuedOn),
-        or(eq(bd.category, "controle"), inArray(bd.checklistCode, [...CONTROL_BY_CHECKLIST.keys()])),
+        // Un contrôle daté du futur est une faute de frappe : il rendrait le contrôle « À jour » à tort (C06-073).
+        lte(bd.issuedOn, today),
+        or(
+          eq(bd.category, "controle"),
+          inArray(
+            bd.checklistCode,
+            [...CONTROL_BY_CHECKLIST.keys()].flatMap((c) => [c, `${SERIES_PREFIX}${c}`]),
+          ),
+        ),
       ),
     );
   if (!docs.length) return 0;
   const r = schema.registerEntries;
   // Le registre d'accessibilité n'est pas un contrôle daté : il reste dans Documents.
   const wanted = docs
-    .filter((d) => d.checklistCode !== "accessibilite" && d.checklistCode !== "registre_securite")
+    // Un rapport « ajouté à côté » (code en série) est le même contrôle que le premier (C06-072).
+    .map((d) => ({ ...d, code: baseCode(d.checklistCode) }))
+    .filter((d) => d.code !== "accessibilite" && d.code !== "registre_securite")
     .map((d) => {
-      const topic = (d.checklistCode && CONTROL_BY_CHECKLIST.get(d.checklistCode)) || "autre";
+      const topic = (d.code && CONTROL_BY_CHECKLIST.get(d.code)) || "autre";
       const performedOn = d.issuedOn!;
       return {
         documentId: d.id,
@@ -385,7 +453,9 @@ export async function syncControlsFromDocuments(
         const kept = {
           ...line,
           organism: w.guessed.organism ? same.organism : line.organism,
-          nextDueOn: w.guessed.nextDueOn ? same.nextDueOn : line.nextDueOn,
+          // Ligne rangée jusque-là sous le mauvais contrôle : elle n'avait pas d'échéance proposée.
+          nextDueOn:
+            w.guessed.nextDueOn && (same.nextDueOn || same.topic === line.topic) ? same.nextDueOn : line.nextDueOn,
         };
         const changed = (Object.keys(kept) as (keyof typeof kept)[]).some((k) => same[k] !== kept[k]);
         return changed && !same.cancelledAt ? { ...w, line: kept, ref: null, fix: same } : [];
@@ -485,7 +555,7 @@ export async function listRegister(
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (kind === "controle" && hasPermission(ctx, "compliance.manage"))
-    await syncControlsFromDocuments(ctx, establishmentId, dbx);
+    await syncControlsFromDocuments(ctx, establishmentId, dbx, today);
   const r = schema.registerEntries,
     e = schema.employees,
     s = schema.suppliers,

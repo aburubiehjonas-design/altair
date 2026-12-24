@@ -14,9 +14,11 @@ import { deleteEstablishment } from "@/lib/services/account/establishment-deleti
 import {
   AccountClosureError,
   cancelAccountClosure,
+  remindAccountClosures,
   requestAccountClosure,
   runAccountClosures,
 } from "@/lib/services/account/account-closure";
+import { removeMember } from "@/lib/services/account/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const PDF = new TextEncoder().encode("%PDF-1.4\n% document de test\n");
@@ -189,6 +191,47 @@ describe("Archive avant suppression (REG-013)", () => {
 });
 
 describe("Fermer mon compte (AUTONOMIE-004)", () => {
+  it("le propriétaire est prévenu : demande, rappel une semaine avant (une fois), annulation, restaurant supprimé (C07-055)", async () => {
+    const R = await makeTenant("Rappelee");
+    const est = await setup(R, "Rappelee");
+    await unzip(R);
+    const bell = async () =>
+      (
+        await db
+          .select({ kind: schema.notifications.kind })
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.organizationId, R.org.id), eq(schema.notifications.userId, R.userId)))
+          .orderBy(schema.notifications.createdAt)
+      ).map((n) => n.kind);
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    const at = (days: number) => new Date(t0.getTime() + days * 86_400_000);
+    await requestAccountClosure(R.ctx, { confirmName: "Rappelee" }, undefined, t0);
+    expect(await bell()).toEqual(["fermeture_demandee"]);
+    expect(await remindAccountClosures(at(22))).toBe(0);
+    expect(await remindAccountClosures(at(23.5))).toBe(1);
+    expect(await remindAccountClosures(at(24))).toBe(0);
+    expect(await bell()).toEqual(["fermeture_demandee", "fermeture_rappel"]);
+    await cancelAccountClosure(R.ctx);
+    expect(await remindAccountClosures(at(25))).toBe(0);
+    // Redemandée plus tard : nouveau rappel. Compte suspendu : aucun.
+    await requestAccountClosure(R.ctx, { confirmName: "Rappelee" }, undefined, at(30));
+    const suspend = (d: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt: d }).where(eq(schema.organizations.id, R.org.id));
+    await suspend(t0);
+    expect(await remindAccountClosures(at(54))).toBe(0);
+    await suspend(null);
+    expect(await remindAccountClosures(at(54))).toBe(1);
+    await cancelAccountClosure(R.ctx);
+    await deleteEstablishment(R.ctx, { establishmentId: est, confirmName: "Rappelee Paris" });
+    expect((await bell()).slice(2)).toEqual([
+      "fermeture_annulee",
+      "fermeture_demandee",
+      "fermeture_rappel",
+      "fermeture_annulee",
+      "restaurant_supprime",
+    ]);
+  });
+
   it("exige l'archive, le nom exact et le propriétaire", async () => {
     await expect(requestAccountClosure(B.ctx, { confirmName: "Voisine" })).rejects.toBeInstanceOf(ArchiveRequiredError);
     await expect(requestAccountClosure(A.ctx, { confirmName: "Autre nom" })).rejects.toBeInstanceOf(
@@ -234,6 +277,37 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
       )
     ).rows as { n: number }[];
     expect(n!.n).toBe(1);
+  });
+
+  it("effacement : un membre retiré avant la fermeture est effacé aussi, sauf s'il travaille ailleurs (C07-056)", async () => {
+    const F = await makeTenant("Finie");
+    await setup(F, "Finie");
+    const add = async (email: string, organizationId = F.org.id) => {
+      const [known] = await db.select().from(schema.users).where(eq(schema.users.email, email));
+      const u =
+        known ??
+        (
+          await db.insert(schema.users).values({ email, displayName: "Ancien Membre", passwordHash: "x" }).returning()
+        )[0]!;
+      const [m] = await db
+        .insert(schema.memberships)
+        .values({ userId: u.id, organizationId, role: "admin", allEstablishments: true })
+        .returning();
+      return { user: u.id, membership: m!.id };
+    };
+    const gone = await add("parti@test.local");
+    const elsewhere = await add("ailleurs@test.local");
+    await add("ailleurs@test.local", B.org.id);
+    await removeMember(F.ctx, gone.membership);
+    await removeMember(F.ctx, elsewhere.membership);
+    await unzip(F);
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    await requestAccountClosure(F.ctx, { confirmName: "Finie" }, undefined, t0);
+    expect((await runAccountClosures(new Date(t0.getTime() + 31 * 86_400_000))).closed).toBe(1);
+    const email = async (id: string) =>
+      (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, id)))[0]!.e;
+    expect(await email(gone.user)).toMatch(/@altair\.invalid$/);
+    expect(await email(elsewhere.user)).toBe("ailleurs@test.local");
   });
 
   it("deux demandes en même temps : une seule programme la fermeture ; plus d'annulation après l'effacement (C07-031)", async () => {
