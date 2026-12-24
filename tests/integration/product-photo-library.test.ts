@@ -104,6 +104,9 @@ describe("gestion de la photothèque (v0.440)", () => {
     const ids = (await listLibrary(ADMIN.userId)).filter((p) => p.name.startsWith("sirop")).map((p) => p.id);
     expect(await moveLibraryPhotos(ADMIN.userId, ids, boissons)).toBe(2);
     await renameLibraryFolder(ADMIN.userId, boissons, "Boissons sans alcool");
+    await createLibraryFolder(ADMIN.userId, "Crèmerie");
+    await expect(renameLibraryFolder(ADMIN.userId, boissons, "crémerie")).rejects.toThrow(/existe déjà/);
+    await expect(renameLibraryFolder(ADMIN.userId, "inconnue", "Autre")).rejects.toThrow(/introuvable/);
     let folders = await listLibraryFolders(ADMIN.userId);
     expect(folders.find((f) => f.folder === "boissons")).toMatchObject({ label: "Boissons sans alcool", count: 2 });
     expect(await deleteLibraryFolder(ADMIN.userId, boissons, "epicerie")).toBe(2);
