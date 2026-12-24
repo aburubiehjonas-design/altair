@@ -7,7 +7,7 @@ import type { PlanningView } from "./view-data";
 import { EmployeeRow, WeekShift, type WeekRowData } from "./week-row";
 
 /**
- * Ligne d'un salarié réduite à ses données (v0.1256) : les cases sont dessinées par `EmployeeRow`. Envoyées déjà dessinées,
+ * Ligne d'un salarié réduite à ses données : les cases sont dessinées par `EmployeeRow`. Envoyées déjà dessinées,
  * elles partaient deux fois (page et copie pour React), soit la moitié du poids du planning.
  */
 function rowData(v: PlanningView, r: PlanningView["w"]["rows"][number]): WeekRowData {
