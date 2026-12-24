@@ -226,8 +226,13 @@ export function KeepInput({
       };
       t = setTimeout(() => essayer(15), 50);
     };
+    // Corrigé et renvoyé aussitôt : c'est l'envoi réussi qui vide le formulaire, l'ancienne saisie refusée ne revient pas
+    // (repas du personnel : « -1 » portion et le salarié déjà enregistré réapparaissaient).
+    const renvoi = () => finAttente();
+    document.addEventListener("submit", renvoi, true);
     window.addEventListener(SAISIE_A_REMETTRE, remettre);
     return () => {
+      document.removeEventListener("submit", renvoi, true);
       clearTimeout(t);
       finAttente();
       arreter();

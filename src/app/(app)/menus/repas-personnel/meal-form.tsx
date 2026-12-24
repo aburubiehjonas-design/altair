@@ -1,9 +1,10 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { SearchHits } from "@/components/purchasing/search-hits";
 import { recordStaffMealAction } from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -62,6 +63,10 @@ export function MealForm({
     }
   }, [s]);
   const recipe = recipes.find((r) => r.id === recipeId) ?? null;
+  // Une carte de cent plats : quelques lettres, puis toucher le bon. Une fois choisi, la liste ne garde que lui.
+  const long = recipes.length > 15;
+  const options = useMemo(() => recipes.map((r) => ({ value: r.id, name: r.name })), [recipes]);
+  const listed = long && recipe ? [recipe] : recipes;
   const working = people.filter((x) => x.working).map((x) => x.id);
   const toggle = (id: string) => setPicked((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
   const big = "h-12 text-base";
@@ -73,6 +78,11 @@ export function MealForm({
         <Label htmlFor="sm-recipe" required>
           Plat (fiche technique)
         </Label>
+        {long && !recipe && (
+          <div className="mb-2 space-y-2">
+            <SearchHits label="Rechercher un plat" noun="plat" options={options} onChoose={setRecipeId} adding />
+          </div>
+        )}
         <Select
           id="sm-recipe"
           name="recipeId"
@@ -81,8 +91,8 @@ export function MealForm({
           className={big}
           required
         >
-          <option value="">Choisir…</option>
-          {recipes.map((r) => (
+          <option value="">{long && recipe ? "Changer de plat…" : "Choisir…"}</option>
+          {listed.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
             </option>
@@ -96,8 +106,8 @@ export function MealForm({
           </p>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <div className="col-span-1">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="sm-date">Date</Label>
           <Input id="sm-date" name="mealDate" type="date" defaultValue={today} max={today} className={big} />
         </div>
