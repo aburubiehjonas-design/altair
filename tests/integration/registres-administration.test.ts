@@ -518,7 +518,7 @@ describe("immobilisations et crédit-bail", () => {
     expect(cat(after, "rent")).toBe("2400.00");
     expect(cat(await getOperatingResult(A.ctx, [est], year), "rent")).toBe(rentYear);
     expect(after.chargesHt.warnings.join(" ")).toMatch(
-      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois : liez-la/,
+      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois : vérifiez avec votre comptable/,
     );
   });
 
@@ -874,6 +874,28 @@ describe("calendrier fiscal et social", () => {
       "2026-12-15",
       "2026-12-15",
     ]);
+  });
+});
+
+describe("exercice et impôt de la société (audit 360° C07-053)", () => {
+  it("deux personnes : chacune garde ce qu'elle a changé, un champ non touché ne revient pas en arrière", async () => {
+    const lire = async () =>
+      (
+        await db
+          .select({ s: schema.companies.calendarSettings })
+          .from(schema.companies)
+          .where(eq(schema.companies.id, company))
+      )[0]!.s;
+    const vide = { companyId: company, fiscalYearEndMonth: "", corporateTax: "", dsnDay: "" } as const;
+    await saveCalendarSettings(A.ctx, vide);
+    await Promise.all([
+      saveCalendarSettings(A.ctx, { ...vide, fiscalYearEndMonth: "6" }, db, new Set(["corporateTax", "dsnDay"])),
+      saveCalendarSettings(A.ctx, { ...vide, corporateTax: "non" }, db, new Set(["fiscalYearEndMonth", "dsnDay"])),
+    ]);
+    expect(await lire()).toEqual({ fiscalYearEndMonth: 6, corporateTax: false, dsnDay: null });
+    // Vider un champ reste possible quand la personne l'a touché.
+    await saveCalendarSettings(A.ctx, vide, db, new Set(["corporateTax", "dsnDay"]));
+    expect(await lire()).toEqual({ fiscalYearEndMonth: null, corporateTax: false, dsnDay: null });
   });
 });
 

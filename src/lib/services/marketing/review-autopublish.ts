@@ -300,7 +300,7 @@ export async function saveAutopublish(
           "Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).",
         );
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
-        throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Réputation › Google).");
+        throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Marketing › Google).");
     }
     const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
     const facts = await draftFacts(establishmentId, tx);

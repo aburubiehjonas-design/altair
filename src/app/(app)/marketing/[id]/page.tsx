@@ -195,7 +195,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               </p>
               {!mail && (
                 <Alert tone="warning" title="Boîte d'envoi non configurée">
-                  Configurez-la dans Équipe › E-mails pour envoyer.
+                  Configurez-la dans Réglages › Connexions pour envoyer.
                 </Alert>
               )}
               {s.org.isDemo && (

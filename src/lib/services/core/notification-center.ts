@@ -315,7 +315,7 @@ export async function dispatchNotification(
           channel: "email",
           status: "indisponible",
           error:
-            "Aucune boîte Gmail connectée (Équipe › E-mails) et boîte ALTAIR indisponible ou limite d'envoi atteinte.",
+            "Aucune boîte Gmail connectée (Réglages › Connexions) et boîte ALTAIR indisponible ou limite d'envoi atteinte.",
         });
       else {
         const custom = tpl("email");

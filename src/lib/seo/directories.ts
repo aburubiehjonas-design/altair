@@ -392,7 +392,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
       "Demandez une démonstration sur theforkmanager.com.",
       "Choisissez l'offre et signez le contrat.",
       "Remplissez la fiche avec les informations ci-dessous.",
-      "Collez le lien de votre page TheFork dans ALTAIR (Réservations › Plateformes) pour que les réservations arrivent dans l'agenda.",
+      "Notez vos réservations TheFork dans Marketing › Réservations : elles n'arrivent pas encore toutes seules.",
     ],
     fields: FULL,
     api: {

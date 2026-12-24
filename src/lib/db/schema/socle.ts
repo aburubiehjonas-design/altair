@@ -332,7 +332,7 @@ export const companies = pgTable(
      * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
      */
     /**
-     * Calendrier fiscal et social (v0.162, /conformite/calendrier) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
+     * Calendrier fiscal et social (v0.162, réglé dans /administration) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
      * jour de dépôt de la DSN choisi (5 ou 15). Null : « Donnée manquante » ; règles à faire valider par l'expert-comptable.
      */
     calendarSettings: jsonb("calendar_settings").$type<{

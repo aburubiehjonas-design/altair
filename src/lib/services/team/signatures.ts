@@ -83,7 +83,7 @@ const norm = (s: string) =>
 
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
   const cfg = await teamMailConfig(organizationId, dbx);
-  if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
+  if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Réglages › Connexions).");
   return cfg;
 }
 

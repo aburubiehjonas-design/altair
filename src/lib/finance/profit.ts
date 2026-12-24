@@ -298,7 +298,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
   const taxWarnings = tax.notSubject
     ? [
-        "Société déclarée non soumise à l'impôt sur les sociétés (Conformité › Calendrier) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.",
+        "Société déclarée non soumise à l'impôt sur les sociétés (Réglages › Mes restaurants) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.",
       ]
     : [
         ...(tax.settings.isDefault

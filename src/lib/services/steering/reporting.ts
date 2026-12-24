@@ -728,7 +728,7 @@ export function operatingResultFromInputs(
         .map((a) => a.label)
         .join(
           ", ",
-        )}${unlinked.length > 5 ? "…" : ""}), mais amorti. Si la facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois : liez-la dans Conformité › Registres › Immobilisations.`,
+        )}${unlinked.length > 5 ? "…" : ""}), mais amorti. Si la facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois : vérifiez avec votre comptable.`,
     );
   for (const m of mixedStatements.filter((x) => x.dates.some((d) => d >= period.from && d <= period.to)))
     extraWarnings.push(

@@ -7,6 +7,7 @@ import {
   createEstablishmentAction,
   createHoldingAction,
   deleteHoldingAction,
+  saveCompanyFiscalAction,
   updateCompanyAction,
   updateEstablishmentAction,
   type AdminState,
@@ -189,6 +190,80 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
       <HoldingFlag checked={company.isHolding} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer la société"}
+      </Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+const MOIS = [
+  "Janvier",
+  "Février",
+  "Mars",
+  "Avril",
+  "Mai",
+  "Juin",
+  "Juillet",
+  "Août",
+  "Septembre",
+  "Octobre",
+  "Novembre",
+  "Décembre",
+];
+
+/** Exercice et impôt de la société (C07-053) : ce réglage n'avait plus d'écran depuis le retrait de Conformité (v0.747). */
+export function CompanyFiscalForm({
+  companyId,
+  settings,
+}: {
+  companyId: string;
+  settings: { fiscalYearEndMonth: number | null; corporateTax: boolean | null; dsnDay: 5 | 15 | null } | null;
+}) {
+  const [s, a, p] = useActionState(sansCoupure(saveCompanyFiscalAction), init);
+  const aSubmit = useKeptSubmit(s, a);
+  const id = `cf-${companyId.slice(0, 8)}`;
+  const v = {
+    fiscalYearEndMonth: settings?.fiscalYearEndMonth ? String(settings.fiscalYearEndMonth) : "",
+    corporateTax: settings?.corporateTax === true ? "oui" : settings?.corporateTax === false ? "non" : "",
+    dsnDay: settings?.dsnDay ? String(settings.dsnDay) : "",
+  };
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-fiscal>
+      <input type="hidden" name="companyId" value={companyId} />
+      <input type="hidden" name={CHAMPS_LUS} value={champsLus(v)} />
+      <h3 className="text-body font-semibold text-fg">Exercice et impôt</h3>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label htmlFor={`${id}-fin`}>Fin de l&apos;exercice</Label>
+          <Select id={`${id}-fin`} name="fiscalYearEndMonth" defaultValue={v.fiscalYearEndMonth}>
+            <option value="">Non renseignée</option>
+            {MOIS.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor={`${id}-is`}>Impôt sur les sociétés</Label>
+          <Select id={`${id}-is`} name="corporateTax" defaultValue={v.corporateTax}>
+            <option value="">Non renseigné</option>
+            <option value="oui">Oui</option>
+            <option value="non">Non (impôt des associés)</option>
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor={`${id}-dsn`}>Date de la DSN</Label>
+          <Select id={`${id}-dsn`} name="dsnDay" defaultValue={v.dsnDay}>
+            <option value="">Selon l&apos;effectif</option>
+            <option value="5">Le 5 du mois</option>
+            <option value="15">Le 15 du mois</option>
+          </Select>
+        </div>
+      </div>
+      <p className="text-meta text-muted">Sert au bénéfice, au pré-bilan et aux dates à payer.</p>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer l'exercice"}
       </Button>
       <Result s={s} />
     </form>

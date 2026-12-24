@@ -499,7 +499,7 @@ export async function setGooglePostAutopublish(
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new GooglePostError("Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).");
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
-        throw new GooglePostError("Choisissez d'abord la fiche Google de cet établissement (Réputation › Google).");
+        throw new GooglePostError("Choisissez d'abord la fiche Google de cet établissement (Marketing › Google).");
       if (!row) throw new GooglePostError("Enregistrez d'abord le rythme et les sources des actualités.");
       await tx
         .update(S)
