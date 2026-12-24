@@ -99,7 +99,7 @@ export function OilForm({
               type="button"
               aria-pressed={kind === k.code}
               onClick={() => setKind(k.code)}
-              className={`min-h-12 rounded-btn border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
+              className={`min-h-12 rounded-btn border px-1 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
             >
               {k.label.split(" (")[0]}
             </button>

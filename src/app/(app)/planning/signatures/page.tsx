@@ -195,7 +195,11 @@ export default async function SendSignaturePage({
                     />
                     <span className="min-w-32 flex-1 font-medium text-fg">
                       {c.name}
-                      {c.email && <span className="ml-2 text-xs font-normal text-muted">{c.email}</span>}
+                      {c.email && (
+                        <span className="block break-words text-xs font-normal text-muted sm:ml-2 sm:inline">
+                          {c.email}
+                        </span>
+                      )}
                     </span>
                     <StateBadge st={c.state} reason={c.reason} />
                   </label>

@@ -115,9 +115,9 @@ export default async function PostesPage({
               <li key={x.id} className="flex items-center gap-2 pr-2" data-sheet={x.title}>
                 <Link
                   href={`/administratif/postes/${x.id}${q}`}
-                  className="grid min-h-16 min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 hover:bg-surface-2 sm:grid-cols-[minmax(0,1.3fr)_7rem_7rem_13rem_1.25rem]"
+                  className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-2.5 hover:bg-surface-2 sm:grid sm:grid-cols-[minmax(0,1.3fr)_7rem_7rem_13rem_1.25rem]"
                 >
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1 basis-32">
                     <span className="block break-words text-sm font-semibold">{x.title}</span>
                     <span className="block text-xs text-muted sm:hidden">
                       {x.team}

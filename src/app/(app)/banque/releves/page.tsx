@@ -224,10 +224,10 @@ export default async function StatementsPage({
                   <span className={`w-24 shrink-0 text-xs ${i.overdue ? "font-semibold text-warning" : "text-muted"}`}>
                     {i.overdue ? "En retard" : day(i.date)}
                   </span>
-                  <InvoiceLink id={i.id} central={central} className="min-w-0 flex-1 break-words py-1">
+                  <InvoiceLink id={i.id} central={central} className="min-w-0 flex-1 basis-36 break-words py-1">
                     {i.label}
                   </InvoiceLink>
-                  <span className="num font-medium">{eur(i.amount)}</span>
+                  <span className="num ml-auto font-medium">{eur(i.amount)}</span>
                   {manage && i.overdue && (
                     <ActionForm
                       action={paidAction}
@@ -258,10 +258,10 @@ export default async function StatementsPage({
               <ul className="divide-y divide-border text-sm">
                 {t.credits.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
-                    <InvoiceLink id={c.id} central={central} className="min-w-0 flex-1 break-words py-1">
+                    <InvoiceLink id={c.id} central={central} className="min-w-0 flex-1 basis-36 break-words py-1">
                       {c.supplier} · avoir {c.number}
                     </InvoiceLink>
-                    <span className="num font-medium">{eur(c.amount)}</span>
+                    <span className="num ml-auto font-medium">{eur(c.amount)}</span>
                     {manage && (
                       <ActionForm
                         action={paidAction}
@@ -289,10 +289,10 @@ export default async function StatementsPage({
           {t.plans.length ? (
             <ul className="divide-y divide-border text-sm">
               {t.plans.slice(0, 30).map((p, k) => (
-                <li key={`${p.ref}-${k}`} className="flex items-center gap-2 py-2">
+                <li key={`${p.ref}-${k}`} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="w-24 shrink-0 text-xs text-muted">{day(p.date)}</span>
-                  <span className="min-w-0 flex-1 break-words">{p.label}</span>
-                  <span className="num font-medium">{eur(p.amount)}</span>
+                  <span className="min-w-0 flex-1 basis-36 break-words">{p.label}</span>
+                  <span className="num ml-auto font-medium">{eur(p.amount)}</span>
                 </li>
               ))}
               {t.plans.length > 30 && (

@@ -1,3 +1,4 @@
+import { cesure } from "@/lib/format/cesure";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
@@ -196,4 +197,26 @@ it("écran bas (téléphone couché, zoom de l'ordinateur) : filtres du catalogu
     expect(colles?.length, fin).toBeGreaterThan(0);
     for (const c of colles!) expect(c).toContain("[@media(max-height:640px)]:static");
   }
+});
+
+describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écrasée", () => {
+  const de = (fin: string) => tsx.find(({ f }) => f.endsWith(fin))!.code;
+  it("le prix d'une offre passe sous le fournisseur au lieu d'écrire son nom une lettre par ligne", () => {
+    expect(de("[id]/product-offers.tsx")).toMatch(
+      /flex-1 basis-40">\s+<p className="font-semibold">\{r\.offer\.supplier/,
+    );
+  });
+  it("les étiquettes passent à la ligne, le nom garde sa place", () => {
+    expect(de("administratif/controles/page.tsx")).toContain("flex-1 basis-44");
+    expect(de("administratif/postes/page.tsx")).toContain("flex-1 basis-32");
+    expect(de("banque/releves/page.tsx").match(/flex-1 basis-36/g)).toHaveLength(3);
+    for (const f of ["clients/nouvelle/page.tsx", "factures/deposer/page.tsx"])
+      expect(de(f)).toMatch(/h-10 shrink-0[^>]*>\s*Changer/);
+  });
+  it("les mots longs se coupent avec un trait d'union, et le texte reste le même", () => {
+    expect(cesure("Très satisfaisant")).toBe("Très satis\u00adfaisant");
+    expect(cesure("septembre")).toBe("sep\u00adtembre");
+    expect(cesure("À corriger d'urgence")).toBe("À corriger d'ur\u00adgence");
+    expect(cesure("À améliorer")).toBe("À améliorer");
+  });
 });
