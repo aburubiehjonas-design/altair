@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 21 (v0.1315) : registre complet dans le dossier, alertes d'un équipement retiré (C06-105 à C06-108).
+- [x] Audit 360°, chantier 06 Sécurité, tour 21 (v0.1319) : registre complet dans le dossier, alertes d'un équipement retiré (C06-105 à C06-108).
 - [x] Audit 360°, chantier 06 Sécurité, tour 20 (v0.1310) : rappels urgents nommés d'abord (C06-104).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1287) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
