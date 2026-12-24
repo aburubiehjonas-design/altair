@@ -1,6 +1,10 @@
 # Feuille de route
 
 **24/12/2026 (v0.1158)** : AltairPDF : « PDF en Word » lit les scans et garde logos, graphiques, signatures et encadrés.
+**24/12/2026 (v0.1122)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
+
+**24/12/2026 (v0.1120)** : Google : le bouton « Réserver » dit où il mène et prévient si la page de réservation est fermée ; contrôle des publications plus rapide après un changement de fiche.
+
 **24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
 **24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
 **24/12/2026 (v0.1112)** : HACCP, audit 360°, tour 10 : heure réelle des photos d’étiquettes, saisie de la tablette gardée quand le prénom expire, écarts anciens au dossier de contrôle.
@@ -15,6 +19,7 @@
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
+**24/12/2026 (v0.1120)** : Marketing, audit 360° (chantier 04), tours 10 et 11 : le contenu envoyé ou validé est toujours celui qui a été relu, accords respectés à la fusion de fiches, effacement complet d'un client.
 **24/12/2026 (v0.1100)** : Marketing, audit 360° (chantier 04), tour 9 : carte de fidélité, désabonnement et page de réservation vus par le client.
 **24/12/2026 (v0.1076)** : Marketing, audit 360° (chantier 04), tours 7 et 8 : boutons essayés un par un, réservation annulée à remettre, réservation en ligne sans doublon et prochaine date libre.
 **24/12/2026 (v0.1078)** : AltairPDF : « PDF en Excel » suit les traits des tableaux, « Caviarder » reconnaît un numéro, une date ou un montant écrit autrement.

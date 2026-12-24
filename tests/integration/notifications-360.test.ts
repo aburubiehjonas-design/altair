@@ -20,6 +20,7 @@ import {
   deleteNotifications,
   listNotifications,
   markNotificationsRead,
+  nothingToRead,
   unreadNotificationCount,
 } from "@/lib/services/core/feedback";
 import { sentPushLog } from "@/lib/notify/push";
@@ -351,6 +352,27 @@ describe("lecture, pages et suppression", () => {
     await markNotificationsRead(staff);
     expect(await unreadNotificationCount(staff)).toBe(0);
   });
+  it("effacer les alertes de l'appareil : seulement si plus rien n'est à lire, dans aucune société", async () => {
+    expect(await nothingToRead(staff.userId)).toBe(true);
+    await alert("Frigo 1");
+    expect(await nothingToRead(staff.userId)).toBe(false);
+    await db.update(N).set({ readAt: new Date() });
+    expect(await nothingToRead(staff.userId)).toBe(true);
+    // Une autre société de la même personne a une alerte non lue : ses appareils sont les mêmes.
+    const [m] = await db
+      .insert(schema.memberships)
+      .values({ organizationId: B.org.id, userId: staff.userId, role: "staff" })
+      .returning({ id: schema.memberships.id });
+    const other = { organizationId: B.org.id, userId: staff.userId, kind: "planning", title: "Autre société" };
+    await db.insert(N).values(other);
+    expect(await withTenant(A.org.id, () => nothingToRead(staff.userId))).toBe(false);
+    await db.delete(schema.memberships).where(eq(schema.memberships.id, m!.id));
+    expect(await nothingToRead(staff.userId)).toBe(true);
+    // Cloche coupée pour un sujet : l'alerte n'existe que sur le téléphone, on n'y touche pas.
+    await setPreference(staff, { category: "planning", channel: "in_app", enabled: false });
+    expect(await nothingToRead(staff.userId)).toBe(false);
+  });
+
   it("supprimer une ligne : jamais celle d'une autre personne, identifiant invalide ignoré", async () => {
     await fill(1);
     await fill(1, A.ctx);

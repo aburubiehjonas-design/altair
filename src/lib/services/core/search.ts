@@ -48,6 +48,8 @@ export type SearchGroup = {
   items: { id: string; title: string; detail: string; href: string }[];
   /** Vrai quand la famille a plus de résultats que ceux affichés. */
   more?: boolean;
+  /** Vrai quand les résultats ne font que ressembler au mot tapé (faute de frappe, milieu d'un mot). */
+  weak?: boolean;
 };
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */

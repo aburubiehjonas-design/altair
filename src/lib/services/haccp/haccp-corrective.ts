@@ -872,20 +872,23 @@ export async function runCorrectiveReminders(
         const managers = await membersWith(tx, org, "haccp.manage", est);
         const direction = fresh.some((x) => x.step.direction) ? await membersWith(tx, org, "members.manage", est) : [];
         const who = [...new Set([...managers, ...direction])];
-        const oldest = fresh.reduce((a, b) => (a.step.hours >= b.step.hours ? a : b));
-        const age = oldest.step.hours >= 24 ? `depuis plus de ${oldest.step.hours} h` : "depuis plus de 2 h";
+        // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
+        const all = [...fresh, ...due.filter((x) => !fresh.includes(x))];
+        const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
+        const href = `/haccp/actions-correctives?e=${est}`;
+        await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
         await dispatchNotification(tx, org, who, {
           category: "hygiene",
           kind: "ecart_en_retard",
           title:
-            fresh.length === 1
-              ? `Écart ouvert ${age} à ${name} : ${fresh[0]!.r.title}`.slice(0, 200)
-              : `${fresh.length} écarts HACCP ouverts ${age} à ${name}`,
-          body: fresh
+            all.length === 1
+              ? `Écart ouvert ${age} à ${name} : ${all[0]!.r.title}`.slice(0, 200)
+              : `${all.length} écarts HACCP ouverts à ${name}, le plus ancien ${age}`,
+          body: all
             .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
             .join(" · ")
             .slice(0, 900),
-          href: `/haccp/actions-correctives?e=${est}`,
+          href,
         });
         sent += fresh.length;
       });
