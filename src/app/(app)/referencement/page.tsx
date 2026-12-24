@@ -258,7 +258,11 @@ export default async function SeoPage({
               )}
               {!gf && (
                 <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
-                  <p className="mb-1 font-medium">Horaires repris des services de réservation</p>
+                  <p className="mb-1 font-medium">
+                    {g.hoursFromGoogle
+                      ? "Horaires repris de votre fiche Google"
+                      : "Horaires repris des services de réservation"}
+                  </p>
                   {i.hours.length ? (
                     <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
                       {hoursText(i.hours).map((l) => (

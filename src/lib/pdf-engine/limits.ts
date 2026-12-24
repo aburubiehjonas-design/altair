@@ -19,6 +19,8 @@ export const PDF_MAX_PAGES = 5000;
 export const OCR_MAX_PAGES_PER_JOB = 60;
 /** Pages au plus converties en images en une fois. */
 export const RENDER_MAX_PAGES = 300;
+/** Poids total des images produites en une fois : elles tiennent dans la mémoire du serveur jusqu'au téléchargement. */
+export const IMAGES_MAX_TOTAL_BYTES = 300 * 1024 * 1024;
 /** Durée maximale d'un outil externe (qpdf, Ghostscript, Tesseract…). */
 export const TOOL_TIMEOUT_MS = 5 * 60 * 1000;
 /** Mémoire virtuelle maximale d'un outil externe (3 Go). */
