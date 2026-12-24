@@ -225,7 +225,26 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
   const campaigns = await dbx
     .select()
     .from(GC)
-    .where(eq(GC.organizationId, ctx.organizationId))
+    .where(
+      and(
+        eq(GC.organizationId, ctx.organizationId),
+        // Accès limité à certains restaurants : la limite compte leurs campagnes, pas celles des autres.
+        ctx.establishmentIds === null
+          ? undefined
+          : inArray(
+              GC.id,
+              dbx
+                .select({ id: GS.campaignId })
+                .from(GS)
+                .where(
+                  and(
+                    eq(GS.organizationId, ctx.organizationId),
+                    inArray(GS.establishmentId, [...ctx.establishmentIds]),
+                  ),
+                ),
+            ),
+      ),
+    )
     .orderBy(desc(GC.scheduledAt))
     .limit(limit);
   if (!campaigns.length) return [];

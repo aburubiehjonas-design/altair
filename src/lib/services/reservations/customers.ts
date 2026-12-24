@@ -540,11 +540,79 @@ export async function setConsent(
       },
       after: { email: d.email, sms: d.sms, whatsapp, tracking, source: any ? d.source : "retrait" },
     });
+    await withdrawElsewhere(
+      tx,
+      ctx,
+      before,
+      {
+        email: before.consentEmail && !d.email,
+        sms: before.consentSms && !d.sms,
+        whatsapp: before.consentWhatsapp && !whatsapp,
+      },
+      now,
+    );
     return row!;
   });
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Accord retiré : la même personne peut avoir une deuxième fiche à la même adresse ou au même numéro. Sans ce retrait, elle
+ * continuait de recevoir les messages par l'autre fiche (C04-171). Le lien de désabonnement faisait déjà ainsi.
+ */
+async function withdrawElsewhere(
+  tx: Tx,
+  ctx: AccessContext,
+  from: { id: string; email: string | null; phone: string | null },
+  gone: { email: boolean; sms: boolean; whatsapp: boolean },
+  now: Date,
+) {
+  const c = schema.customers;
+  const email = from.email?.trim().toLowerCase();
+  const phone = (from.phone ?? "").replace(/\D/g, "").slice(-9);
+  const samePhone = phone.length === 9 ? sql`right(regexp_replace(${c.phone}, '\\D', '', 'g'), 9) = ${phone}` : null;
+  const all = { consentAt: now, consentSource: "retrait" as const, updatedAt: now };
+  const withdraw = async (channel: string, same: SQL, on: SQL | undefined, set: Partial<typeof c.$inferInsert>) => {
+    const rows = await tx
+      .update(c)
+      .set({ ...set, ...all })
+      .where(
+        and(eq(c.organizationId, ctx.organizationId), sql`${c.id} <> ${from.id}`, isNull(c.anonymizedAt), on, same),
+      )
+      .returning({ id: c.id });
+    for (const r of rows)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "customer.consent",
+        entityType: "customer",
+        entityId: r.id,
+        before: { [channel]: true },
+        after: { [channel]: false, source: "retrait" },
+      });
+  };
+  if (gone.email && email)
+    await withdraw("email", sql`lower(trim(${c.email})) = ${email}`, eq(c.consentEmail, true), {
+      consentEmail: false,
+      consentEmailTracking: false,
+      consentTrackingAt: now,
+      consentEmailAt: now,
+      consentEmailSource: "retrait",
+    });
+  if (gone.sms && samePhone)
+    await withdraw("sms", samePhone, eq(c.consentSms, true), {
+      consentSms: false,
+      consentSmsAt: now,
+      consentSmsSource: "retrait",
+    });
+  if (gone.whatsapp && samePhone)
+    await withdraw("whatsapp", samePhone, eq(c.consentWhatsapp, true), {
+      consentWhatsapp: false,
+      consentWhatsappAt: now,
+      consentWhatsappSource: "retrait",
+    });
+}
 
 /**
  * Alertes de l'équipe (cloche, historique d'envoi, e-mail) : elles gardent le jour et les couverts, sans le nom du client effacé.
