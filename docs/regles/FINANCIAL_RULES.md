@@ -513,6 +513,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-PROFIT-002 — impôt sur les sociétés estimé
 - IS annuel(B) = 0 si B ≤ 0 ; sinon taux réduit × min(B, plafond) + taux normal × max(B − plafond, 0) (taux normal seul si non éligible). Défaut : 15 %, 42 500 €, 25 % (art. 219 CGI, exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
 - Taux effectif = IS annuel(bénéfice de la période × 365 ÷ jours) ÷ (bénéfice × 365 ÷ jours), calculé par société sur la période affichée ; impôt de chaque tranche = bénéfice de la tranche × taux effectif (une tranche en perte réduit l'impôt de la période). Plusieurs sociétés : somme des lignes de chaque société.
+- Tranche sans vente (C19-148) : bénéfice « Donnée manquante », mais ses charges comptent dans le total. Le nombre de tranches et leurs charges sont écrits sous le tableau et dans les exports.
 
 ### FIN-PROFIT-003 — détail à l'heure
 - CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
