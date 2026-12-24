@@ -16,7 +16,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   PDFArray,
   PDFDict,
@@ -35,6 +35,7 @@ import { pageView } from "./geometry";
 import { dropHiddenAppearances, exposeText, storedImage, type StoredImage } from "./hidden";
 import {
   assertLang,
+  eraseImages,
   mapLanes,
   ocrImageFile,
   pageImage,
@@ -83,10 +84,22 @@ export function parseBbox(html: string): { width: number; height: number; words:
   return pages;
 }
 
-/** Forme comparable : sans accents, casse ni espaces ; un long numéro (téléphone, IBAN, SIRET) aussi sans séparateurs. */
-const squash = (s: string, digits: boolean) => {
-  const t = normalizedWords(s).join("");
-  return digits ? t.replace(/[.,-]/g, "") : t;
+/** Un nombre écrit « 1 234,56 », « 1.234,56 » ou « 1234.56 » ramené à « 1234,56 » ; « 1.500 » à « 1500 ». */
+const sameAmount = (n: string) => {
+  const at = Math.max(n.lastIndexOf(","), n.lastIndexOf("."));
+  if (at < 0) return n;
+  const digits = (t: string) => t.replace(/[.,]/g, "");
+  return n.length - at - 1 === 3 ? digits(n) : `${digits(n.slice(0, at))},${n.slice(at + 1)}`;
+};
+type Kind = "mots" | "montant";
+/**
+ * Forme comparable : sans accents, casse, espaces ni tirets, lettres liées dépliées (« ﬁ », « œ »). Un nom ou un long numéro
+ * (téléphone, IBAN, SIRET) aussi sans points ; un montant quelle que soit sa ponctuation, sans le signe de la monnaie.
+ */
+const squash = (s: string, kind: Kind) => {
+  const plain = s.normalize("NFKD").replace(/œ/gi, "oe").replace(/æ/gi, "ae");
+  const t = normalizedWords(plain).join("").replace(/-/g, "");
+  return kind === "mots" ? t.replace(/[.,]/g, "") : t.replace(/[€$£]/g, "").replace(/\d[\d.,]*\d/g, sameAmount);
 };
 /** Lettres et chiffres que l'OCR confond (l, I, 1 ; O, 0 ; rn, m) ramenés à une même forme. */
 const ocrForm = (s: string) =>
@@ -95,7 +108,52 @@ const ocrForm = (s: string) =>
     .replace(/[1l|!]/g, "i")
     .replace(/0/g, "o")
     .replace(/5/g, "s");
-const isLongNumber = (term: string) => (term.match(/\d/g)?.length ?? 0) >= 8;
+const kindOf = (term: string): Kind =>
+  /\p{L}/u.test(term) || (term.match(/\d/g)?.length ?? 0) >= 8 ? "mots" : "montant";
+
+const MONTHS =
+  "janvier février mars avril mai juin juillet août septembre octobre novembre décembre janv févr avr juil sept oct nov déc".split(
+    " ",
+  );
+const MONTH_OF = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 4, 7, 9, 10, 11, 12];
+
+/**
+ * Les écritures d'un même terme : un téléphone français avec 0 ou +33, une date en chiffres ou en lettres, un montant rond
+ * avec ses centimes. `inside` : reconnu aussi à l'intérieur d'un mot. Règle pure.
+ */
+export function spellings(term: string): { text: string; inside: boolean }[] {
+  const kind = kindOf(term);
+  const own = squash(term, kind);
+  // Le chinois et le japonais s'écrivent sans espaces : un nom de deux signes est toujours au milieu d'une phrase.
+  const inside = own.length >= 4 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(own);
+  const more: string[] = [];
+  const phone = /^(?:0|33|330|0033|00330)([1-9]\d{8})$/.exec(own)?.[1];
+  if (phone && !/\p{L}/u.test(term)) more.push(...["0", "33", "0033", ""].map((p) => p + phone));
+  const date =
+    /^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4}|\d{2})$/.exec(term.trim()) ??
+    /^(\d{1,2})(?:er)?\s+(\p{L}+)\.?\s+(\d{4})$/u.exec(term.trim());
+  if (date) {
+    const day = Number(date[1]);
+    const named = MONTHS.findIndex((m) => squash(m, "mots") === squash(date[2]!, "mots"));
+    const month = named >= 0 ? MONTH_OF[named]! : Number(date[2]);
+    const year = date[3]!.length === 2 ? `20${date[3]}` : date[3]!;
+    const two = (n: number) => String(n).padStart(2, "0");
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+      more.push(
+        two(day) + two(month) + year,
+        `${day}${two(month)}${year}`,
+        `${day}${month}${year}`,
+        two(day) + month + year,
+      );
+      more.push(year + two(month) + two(day), two(day) + two(month) + year.slice(2));
+      for (const [i, m] of MONTHS.entries())
+        if (MONTH_OF[i] === month)
+          more.push(...[String(day), two(day), `${day}er`].map((d) => d + squash(m, "mots") + year));
+    }
+  }
+  const all = [...new Set([own, ...more])].filter(Boolean).map((text) => ({ text, inside: inside || text !== own }));
+  return kind === "montant" && /^\d+$/.test(own) && !date ? [...all, { text: `${own},00`, inside: false }] : all;
+}
 
 /**
  * Mots à masquer d'une page. Un terme de 4 lettres ou plus est aussi reconnu à l'intérieur d'un mot ; un terme écrit en
@@ -103,28 +161,53 @@ const isLongNumber = (term: string) => (term.match(/\d/g)?.length ?? 0) >= 8;
  * `ocr` : les confusions courantes de lecture (l et 1, O et 0) ne font pas échapper un mot. Règle pure.
  */
 export function redactionHits(words: { text: string }[], terms: string[], ocr = false): number[] {
-  const form = (s: string, long: boolean) => (ocr ? ocrForm(squash(s, long)) : squash(s, long));
   const hits = new Set<number>();
-  for (const term of terms) {
-    const long = isLongNumber(term);
-    const t = form(term, long);
-    if (!t) continue;
-    const parts = words.map((w) => form(w.text, long));
-    for (let i = 0; i < parts.length; i++) {
-      if (t.length >= 4 && parts[i]!.includes(t)) hits.add(i);
-      if (!parts[i]) continue;
-      let acc = "";
-      for (let k = i; k < parts.length && acc.length < t.length; k++) {
-        acc += parts[k];
-        if (acc === t || (t.length >= 4 && acc.length > t.length && acc.startsWith(t) && k > i)) {
-          for (let j = i; j <= k; j++) if (parts[j]) hits.add(j);
-          break;
+  const read = (kind: Kind) => words.map((w) => (ocr ? ocrForm(squash(w.text, kind)) : squash(w.text, kind)));
+  const cache: Partial<Record<Kind, string[]>> = {};
+  for (const term of terms)
+    for (const { text, inside } of spellings(term)) {
+      const t = ocr ? ocrForm(text) : text;
+      // Une date se cherche chiffres collés, comme un nom ; un montant garde sa virgule.
+      const kind: Kind = kindOf(term) === "montant" && !/^\d{6,}$|\p{L}/u.test(text) ? "montant" : "mots";
+      const parts = (cache[kind] ??= read(kind));
+      for (let i = 0; i < parts.length; i++) {
+        if (inside && parts[i]!.includes(t)) hits.add(i);
+        if (!parts[i]) continue;
+        let acc = "";
+        for (let k = i; k < parts.length && acc.length < t.length; k++) {
+          acc += parts[k];
+          if (acc === t || (inside && acc.length > t.length && acc.startsWith(t) && k > i)) {
+            for (let j = i; j <= k; j++) if (parts[j]) hits.add(j);
+            break;
+          }
+          if (!t.startsWith(acc)) break;
         }
-        if (!t.startsWith(acc)) break;
       }
     }
-  }
   return [...hits].sort((a, b) => a - b);
+}
+
+/**
+ * Morceaux d'un nom laissés lisibles ailleurs : « Jean Dupont » masqué, mais « M. Dupont » ou « Dupont Jean » non. Rien n'est
+ * masqué de plus (« Jean » peut être quelqu'un d'autre) : la personne est prévenue, avec les pages. Règle pure.
+ */
+export function loneParts(pages: string[], terms: string[]): { word: string; pages: number[] }[] {
+  const parts = new Map<string, { word: string; pages: number[] }>();
+  for (const term of terms) {
+    const words = term.split(/[\s-]+/).filter((w) => /^\p{L}{4,}$/u.test(w));
+    if (term.trim().split(/[\s-]+/).length > 1)
+      for (const w of words) parts.set(squash(w, "mots"), { word: w, pages: [] });
+  }
+  if (!parts.size) return [];
+  for (const [i, text] of pages.entries()) {
+    const words = text.split(/\s+/).map((w) => ({ text: w }));
+    const masked = new Set(redactionHits(words, terms));
+    for (const [k, w] of words.entries()) {
+      const part = masked.has(k) ? undefined : parts.get(squash(w.text, "mots"));
+      if (part && !part.pages.includes(i + 1)) part.pages.push(i + 1);
+    }
+  }
+  return [...parts.values()].filter((p) => p.pages.length);
 }
 
 /** Le texte contient-il encore l'un des termes ? Même règle que le masquage. Règle pure. */
@@ -323,7 +406,7 @@ const UPRIGHT_WORDS = 5;
  * Cadres des mots cherchés dans une image, en fractions de l'image. Une lecture par paragraphes (remise droite si elle ne
  * donne rien), puis ce qui n'a pas été lu avec certitude est relu mot à mot : tel quel (tampon, signature), contraste
  * renforcé (écriture pâle), puis incliné. `thorough` : tout est relu, même ce qui paraît sûr (un mot penché se lit parfois
- * en morceaux), quand on sait que le mot est là. `seen` reçoit les termes vus.
+ * en morceaux), quand on sait que le mot est là. L'image et ses variantes sont effacées une fois lues. `seen` reçoit les termes vus.
  */
 async function readBoxes(
   dir: string,
@@ -363,6 +446,7 @@ async function readBoxes(
     if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
   }
   for await (const v of variants(image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
+  await eraseImages(dir, basename(image, ".png"));
   return boxes;
 }
 
@@ -551,11 +635,18 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       status: "attention",
       detail: `${missed.map((t) => `« ${t} »`).join(", ")} : vérifiez l'orthographe.`,
     });
+  const lone = loneParts(found.all.pages, terms).slice(0, 5);
+  if (lone.length)
+    res.checks.push({
+      label: "Écrit autrement, non masqué",
+      status: "attention",
+      detail: `${lone.map((l) => `« ${l.word} » (${pageList(l.pages)})`).join(", ")}. Pour le masquer aussi, ajoutez-le seul à la liste.`,
+    });
   if (toRead.length)
     res.checks.push({
       label: "Pages scannées ou avec image",
       status: "attention",
-      detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou, très pâle ou très penché peut échapper à la lecture.`,
+      detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou, très pâle ou très petit peut échapper à la lecture.`,
     });
   const many = targets.length > 1;
   return {
