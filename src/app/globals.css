@@ -1,4 +1,6 @@
 @import "tailwindcss" source("..");
+/* Téléphone tenu en largeur : l'en-tête, la barre du bas et le panier prenaient la moitié de la hauteur. */
+@custom-variant couche (@media (max-height: 480px) and (orientation: landscape));
 
 /*
  * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
@@ -395,6 +397,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 /* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
 @media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 1023px) and (max-height: 480px) and (orientation: landscape) { :root:has([data-module-tabbar]) { --tabbar-h: calc(3.25rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 1024px) {
   :root { --tabbar-h: 0px; }
   :root[data-nav="rail"] { --nav-w: 72px; }
