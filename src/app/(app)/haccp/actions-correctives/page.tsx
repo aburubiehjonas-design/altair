@@ -3,17 +3,20 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
+import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import {
   closeCorrectiveActionAction,
+  closeFalseGapsAction,
   decideCorrectiveActionAction,
   reportCorrectiveActionAction,
 } from "../auto-actions";
 import { IMMEDIATE_ACTIONS, immediateActionLabel, splitSteps } from "@/lib/haccp/corrective-text";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Actions correctives HACCP" };
@@ -31,6 +34,8 @@ export default async function CorrectivePage({
   const canRecord = hasPermission(s.ctx, "haccp.record");
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status }) : [];
+  const falseGaps =
+    est && canManage && status === "ouvertes" ? new Set(await falseReadingGaps(s.ctx, est.id)) : new Set<string>();
   const tab = (v: string, label: string) => (
     <Link
       href={`/haccp/actions-correctives?e=${est?.id ?? ""}${v === "ouvertes" ? "" : `&vue=${v}`}`}
@@ -63,6 +68,20 @@ export default async function CorrectivePage({
               {tab("ouvertes", "À traiter")}
               {tab("closes", "Closes")}
             </div>
+            {falseGaps.size > 0 && (
+              <Card data-false-gaps>
+                <CardTitle>{pluriel(falseGaps.size, "écart ouvert", "écarts ouverts")} à tort</CardTitle>
+                <p className="mb-3 text-sm text-muted">
+                  ALTAIR a signalé des relevés incomplets alors que tous les relevés de ces jours sont au registre. Le
+                  défaut est corrigé. Ces écarts restent au registre, clos à votre nom avec l&apos;explication.
+                </p>
+                <ActionForm
+                  action={closeFalseGapsAction}
+                  hidden={{ establishmentId: est.id }}
+                  submit={falseGaps.size > 1 ? "Clore ces écarts" : "Clore cet écart"}
+                />
+              </Card>
+            )}
             {!rows.length ? (
               <EmptyState title={status === "closes" ? "Aucune action close" : "Aucun écart à traiter"}>
                 {status === "closes"

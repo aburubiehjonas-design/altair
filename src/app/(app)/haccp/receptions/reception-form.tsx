@@ -22,6 +22,7 @@ import {
   writeReceptionDraft,
   type ReceptionDraft,
 } from "@/lib/haccp/reception-draft";
+import { heureParis } from "@/lib/format/heure-paris";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 
 const idle: FormState = { status: "idle", message: null };
@@ -109,10 +110,6 @@ type Props = {
   initial?: ReceptionInitial | null;
 };
 
-const hour = (at: number) =>
-  new Date(at)
-    .toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })
-    .replace(":", " h ");
 const never = () => () => {};
 
 /** Nouvelle réception : une saisie interrompue (bouton retour, appareil photo, page rechargée) est reprise là où elle en était. */
@@ -139,7 +136,8 @@ export function ReceptionForm(p: Props) {
           data-reception-reprise
         >
           <p className="min-w-0 flex-1 basis-56">
-            Réception commencée, reprise de {hour(kept.at)}.{kept.draft.photo && " La photo du bon est à reprendre."}
+            Réception commencée, reprise de {heureParis(kept.at)}.
+            {kept.draft.photo && " La photo du bon est à reprendre."}
           </p>
           <button
             type="button"

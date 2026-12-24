@@ -36,7 +36,7 @@ describe("HACCP : un envoi, un enregistrement", () => {
     expect(forms.length).toBeGreaterThan(0);
     for (const s of forms)
       expect(
-        new RegExp(`sansCoupure\\([^)]*${name}, \\{ uneFois: true \\}\\)`).test(s) ||
+        new RegExp(`sansCoupure\\([^)]*${name}, \\{ uneFois: true[^}]*\\}\\)`).test(s) ||
           new RegExp(`uneFois\\s+action=\\{${name}\\}`).test(s),
       ).toBe(true);
   });

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -89,14 +90,16 @@ const supplierValues = (f: FormData) => {
 export async function createSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    id = (await createSupplier(s.ctx, supplierValues(f) as never)).id;
-  } catch (e) {
-    return toError(e, "fournisseurs");
-  }
-  revalidatePath("/fournisseurs");
-  redirect(`/fournisseurs/${id}?cree=1`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      id = (await createSupplier(s.ctx, supplierValues(f) as never)).id;
+    } catch (e) {
+      return toError(e, "fournisseurs");
+    }
+    revalidatePath("/fournisseurs");
+    redirect(`/fournisseurs/${id}?cree=1`);
+  });
 }
 
 export async function updateSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {

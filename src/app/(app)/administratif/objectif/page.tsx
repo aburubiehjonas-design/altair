@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText } from "lucide-react";
@@ -102,7 +103,10 @@ function Slots({ o }: { o: ObjectiveMonth }) {
 function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boolean }) {
   const monday = o.week[0]!.date;
   return (
-    <section className="mt-5 overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface" data-hours>
+    <section
+      className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface sm:mt-5"
+      data-hours
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <h3 className="text-lead font-semibold">Heures de planning à ne pas dépasser</h3>
@@ -377,50 +381,54 @@ export default async function ObjectifPage({
             </ul>
           </section>
           {hasPermission(s.ctx, "finance.view") && o.maxPct && (
-            <Hours o={o} estId={est.id} plan={hasPermission(s.ctx, "team.manage")} />
+            <PhoneFold label="Heures de planning à ne pas dépasser" className="max-sm:mt-5">
+              <Hours o={o} estId={est.id} plan={hasPermission(s.ctx, "team.manage")} />
+            </PhoneFold>
           )}
-          <div className="mt-5 grid items-stretch gap-5 lg:grid-cols-2">
-            <Card>
-              <CardTitle>Deux leviers</CardTitle>
-              <div className="space-y-2 text-sm leading-relaxed">
-                <p>
-                  <strong>Plus de couverts :</strong>{" "}
-                  {g.covers === null || !o.openDays
-                    ? "donnée manquante, la caisse ne donne pas les couverts."
-                    : `${whole(Math.ceil(g.covers / o.openDays))} par jour ouvert.`}{" "}
-                  Carte visible dehors, accueil en 30 secondes.
-                </p>
-                <p>
-                  <strong>Un meilleur couvert moyen :</strong>{" "}
-                  {g.covers === null
-                    ? "un café gourmand ou un verre conseillé suffit."
-                    : `+1 € par client, c'est ${euros(String(g.covers))} de plus sur le mois. Un café gourmand ou un verre conseillé suffit.`}
-                </p>
-              </div>
-              <Link
-                href={`/administratif/ventes?e=${est.id}`}
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
-              >
-                Voir les phrases dans Étapes de vente
-              </Link>
-            </Card>
-            <Card>
-              <CardTitle>Plan d&apos;action</CardTitle>
-              <ol className="space-y-2.5">
-                {actionPlan(quiz.quizDays).map((t, i) => (
-                  <li key={t} className="flex items-center gap-3 text-sm">
-                    <span
-                      aria-hidden
-                      className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--mod-administratif-soft)] font-bold text-[var(--mod-administratif)]"
-                    >
-                      {i + 1}
-                    </span>
-                    {t}
-                  </li>
-                ))}
-              </ol>
-            </Card>
-          </div>
+          <PhoneFold label="Leviers et plan d'action" className="max-sm:mt-3">
+            <div className="grid items-stretch gap-5 sm:mt-5 lg:grid-cols-2">
+              <Card>
+                <CardTitle>Deux leviers</CardTitle>
+                <div className="space-y-2 text-sm leading-relaxed">
+                  <p>
+                    <strong>Plus de couverts :</strong>{" "}
+                    {g.covers === null || !o.openDays
+                      ? "donnée manquante, la caisse ne donne pas les couverts."
+                      : `${whole(Math.ceil(g.covers / o.openDays))} par jour ouvert.`}{" "}
+                    Carte visible dehors, accueil en 30 secondes.
+                  </p>
+                  <p>
+                    <strong>Un meilleur couvert moyen :</strong>{" "}
+                    {g.covers === null
+                      ? "un café gourmand ou un verre conseillé suffit."
+                      : `+1 € par client, c'est ${euros(String(g.covers))} de plus sur le mois. Un café gourmand ou un verre conseillé suffit.`}
+                  </p>
+                </div>
+                <Link
+                  href={`/administratif/ventes?e=${est.id}`}
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+                >
+                  Voir les phrases dans Étapes de vente
+                </Link>
+              </Card>
+              <Card>
+                <CardTitle>Plan d&apos;action</CardTitle>
+                <ol className="space-y-2.5">
+                  {actionPlan(quiz.quizDays).map((t, i) => (
+                    <li key={t} className="flex items-center gap-3 text-sm">
+                      <span
+                        aria-hidden
+                        className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--mod-administratif-soft)] font-bold text-[var(--mod-administratif)]"
+                      >
+                        {i + 1}
+                      </span>
+                      {t}
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            </div>
+          </PhoneFold>
         </>
       )}
       <Provenance source={o.source}>

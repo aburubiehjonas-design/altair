@@ -5,6 +5,8 @@ import { cn } from "@/components/ui/cn";
 /**
  * « Qui enregistre ? » (audit 60 métiers A-08) : bandeau des prénoms sous l'en-tête de la tablette HACCP. Un appui suffit,
  * sans code ; la personne signe les relevés 30 minutes (prolongées à chaque page). Les personnes prévues aujourd'hui d'abord.
+ * L'en-tête défile avec la page : le bandeau se colle tout en haut, sous l'encoche (tour 7 : il laissait un vide de 64 px où
+ * la page défilait). Téléphone couché : il défile aussi, l'écran n'a que 390 px de haut.
  */
 export function HaccpWhoBar({
   people,
@@ -21,7 +23,7 @@ export function HaccpWhoBar({
   return (
     <nav
       aria-label="Qui enregistre ?"
-      className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 border-b border-border bg-surface/95 px-4 py-2 backdrop-blur lg:px-8"
+      className="sticky top-[env(safe-area-inset-top)] z-10 border-b border-border bg-surface px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-surface lg:px-8 [@media(max-height:480px)]:static"
       data-haccp-who
     >
       <div className="flex items-center gap-2 overflow-x-auto">
