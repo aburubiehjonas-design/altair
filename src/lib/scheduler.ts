@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
@@ -103,6 +104,11 @@ export interface SchedulerStep {
   name: string;
   run: () => Promise<unknown>;
   module?: string;
+  /**
+   * Tâche faite une seule fois par jour : son échec sonne tout de suite (C12-028). `run` rend `true` quand elle a vraiment
+   * tourné pendant cette passe, ce qui ferme l'incident de la veille.
+   */
+  quotidienne?: boolean;
 }
 
 /**
@@ -130,15 +136,21 @@ export function activeSchedulerSteps(
 export async function runSchedulerSteps(
   steps: SchedulerStep[],
   log: Pick<Console, "error" | "warn"> = console,
-): Promise<{ failed: { name: string; error: string }[]; slow: string[] }> {
-  const failed: { name: string; error: string }[] = [];
+): Promise<{ failed: { name: string; error: string; quotidienne?: boolean }[]; slow: string[]; dailyDone: string[] }> {
+  const failed: { name: string; error: string; quotidienne?: boolean }[] = [];
+  const dailyDone: string[] = [];
   const slow: string[] = [];
   for (const step of steps) {
     const t0 = Date.now();
     try {
-      await step.run();
+      const done = await step.run();
+      if (step.quotidienne && done === true) dailyDone.push(step.name);
     } catch (e) {
-      failed.push({ name: step.name, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) });
+      failed.push({
+        name: step.name,
+        error: (e instanceof Error ? e.message : String(e)).slice(0, 200),
+        ...(step.quotidienne ? { quotidienne: true } : {}),
+      });
       log.error(`[planificateur] étape « ${step.name} » en échec (${Date.now() - t0} ms)`, e);
     }
     const ms = Date.now() - t0;
@@ -147,7 +159,7 @@ export async function runSchedulerSteps(
       log.warn(`[planificateur] étape « ${step.name} » lente : ${Math.round(ms / 1000)} s`);
     }
   }
-  return { failed, slow };
+  return { failed, slow, dailyDone };
 }
 
 /** Clé du verrou PostgreSQL du planificateur (TEC-010) : une seule passe à la fois, même avec plusieurs processus. */
@@ -291,6 +303,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // v0.764 : plus suspendue avec le module Bénéfice (SMIC, minimum garanti et hôtels servent au planning et aux contrats).
     {
       name: "données publiques",
+      quotidienne: true,
       run: async () => {
         const cx = await runContextSync(now, { hour: parisHour(now) });
         if (cx.insee !== null || cx.meteo !== null)
@@ -308,6 +321,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
             ),
           ];
           if (bad.length) throw new Error(`taux légaux à mettre à jour : ${bad.slice(0, 4).join(" ; ")}`);
+          return true;
         }
       },
     },
@@ -345,12 +359,22 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
     {
       name: "contrôle du journal",
+      quotidienne: true,
       run: async () => {
         const ac = await runAuditChainChecks(now, { hour: parisHour(now) });
         if (ac.checked)
           info(
             `contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec${ac.left ? `, ${ac.left} au prochain passage` : ""}`,
           );
+        // Journal altéré ou impossible à vérifier : le restaurant est prévenu par le contrôle, l'exploitant ici (C12-028).
+        const bad = [
+          ...(ac.broken ? [pluriel(ac.broken, "journal altéré", "journaux altérés")] : []),
+          ...(ac.failed ? [pluriel(ac.failed, "contrôle impossible", "contrôles impossibles")] : []),
+          ...(ac.platform === "altere" ? ["journal de la plateforme altéré"] : []),
+          ...(ac.platform === "impossible" ? ["journal de la plateforme impossible à vérifier"] : []),
+        ];
+        if (bad.length) throw new Error(bad.join(", "));
+        return ac.checked > 0;
       },
     },
     // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, une fois par nuit (à partir de 4 h).
@@ -422,12 +446,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
     {
       name: "durées de conservation",
+      quotidienne: true,
       run: async () => {
         const rt = await runRetention(now, { hour: parisHour(now) });
         if (rt.notified || rt.applied || rt.technical)
           info(
             `durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`,
           );
+        if (rt.failed.length) throw new Error(`effacement impossible : ${[...new Set(rt.failed)].join(", ")}`);
+        return rt.organizations > 0;
       },
     },
     // Sécurité (audit 360°, chantier 06) : contrôles de plus d'un an, DUERP, actions dépassées ; une fois par semaine au plus.
@@ -657,12 +684,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
     {
       name: "report des pointages",
+      quotidienne: true,
       run: async () => {
         const ca = await runClockAutoApply(now);
         if (ca.applied)
           info(
             `heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`,
           );
+        return ca.establishments > 0;
       },
     },
   ];
@@ -693,7 +722,9 @@ export async function tick(now = new Date()) {
     }
     const r = await runSchedulerSteps(run);
     // Incidents du site (C14-025) : relevés à la fin de chaque passe, étapes en échec comprises.
-    await recordIncidents(r.failed, now).catch((e) => console.error("[planificateur] relevé des incidents", e));
+    await recordIncidents(r.failed, now, undefined, undefined, r.dailyDone).catch((e) =>
+      console.error("[planificateur] relevé des incidents", e),
+    );
     if (r.failed.length)
       failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {

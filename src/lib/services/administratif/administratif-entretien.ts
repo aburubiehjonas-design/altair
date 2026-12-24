@@ -3,6 +3,7 @@
  * charge, devis à valider, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
  * Les pannes d'un équipement archivé ne sont plus rappelées.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -195,6 +196,7 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
     .from(T)
     .where(sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`);
   let sent = 0;
+  const suite = chacun("rappels d'entretien");
   for (const e of ests) {
     try {
       const title = `${e.name} : pannes et entretien à suivre`.slice(0, 200);
@@ -238,8 +240,9 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
       if (any) sent++;
     } catch (err) {
       // Un restaurant en erreur ne prive pas les autres de leur rappel.
-      console.error("[rappels d'entretien]", e.id, err);
+      suite.rater(`établissement ${e.id}`, err);
     }
   }
+  suite.conclure();
   return sent;
 }

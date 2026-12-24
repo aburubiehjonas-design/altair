@@ -116,12 +116,21 @@ export async function checkOneChain(organizationId: string, now: Date, dbx: DB =
   return row!;
 }
 
+type PlatformChain = "intact" | "altere" | "impossible";
+
 export async function runAuditChainChecks(
   now = new Date(),
   opts: { hour?: number; force?: boolean; budgetMs?: number } = {},
   dbx: DB = defaultDb,
 ) {
-  const out = { checked: 0, broken: 0, left: 0, platformOk: null as boolean | null };
+  const out = {
+    checked: 0,
+    broken: 0,
+    left: 0,
+    failed: 0,
+    platformOk: null as boolean | null,
+    platform: null as null | PlatformChain,
+  };
   if (!opts.force && (opts.hour ?? AUDIT_CHECK_HOUR) < AUDIT_CHECK_HOUR) return out;
   const C = schema.auditChainChecks;
   const orgs = await dbx
@@ -152,11 +161,15 @@ export async function runAuditChainChecks(
         href: "/administration/journal",
       });
     } catch (e) {
+      out.failed++;
       console.error(`[audit] contrôle de la chaîne en échec pour ${o.id}`, e);
     }
   }
   // Dernier passage de la nuit : la chaîne des lignes sans restaurant (administration, clients supprimés).
-  if (out.left === 0) out.platformOk = await checkPlatformChain(dbx);
+  if (out.left === 0) {
+    out.platformOk = await checkPlatformChain(dbx);
+    out.platform = out.platformOk === null ? "impossible" : out.platformOk ? "intact" : "altere";
+  }
   return out;
 }
 
