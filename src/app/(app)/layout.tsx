@@ -36,7 +36,14 @@ import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { Suspense } from "react";
-import { FloatingDetails, KeepFolds, RestaurantWatch, SessionWatch, ShowReply } from "@/components/shell/plus-tard";
+import {
+  FloatingDetails,
+  KeepFolds,
+  RestaurantWatch,
+  SearchOnTop,
+  SessionWatch,
+  ShowReply,
+} from "@/components/shell/plus-tard";
 import { BackCloses } from "@/components/shell/back-closes";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
@@ -511,6 +518,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <KeepSearch />
               <KeepFolds />
               <ShowReply />
+              <SearchOnTop />
               <BackCloses />
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}
