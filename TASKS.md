@@ -115,6 +115,7 @@
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
 - [x] Audit 360°, chantier 21 Google, lot 11 (v0.1120) : destination du bouton « Réserver », relecture après changement de fiche.
 - [x] Audit 360°, chantier 21 Google, lot 12 (v0.1122) : accès au compte Google (retrait, remplacement, renouvellement), réponses illisibles.
+- [x] Audit 360°, chantier 21 Google, lot 13 (v0.1165) : chiffres de la fiche, choix de la fiche.
 - [x] Audit 360°, chantier 21 Google, lots 9 et 10 (v0.1083) : jamais deux envois de la même actualité, photos, fiche modifiée sans écrasement.
 - [x] Audit 360°, chantier 21 Google, lots 7 et 8 (v0.1091) : horaires de la fiche partout, mots-clés, dates et textes des actualités.
 - [x] Audit 360°, chantier 21 Google, lot 6 (v0.1059) : chiffres 28 jours justes malgré le retard de Google, plusieurs comptes, bouton désactivé.
