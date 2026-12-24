@@ -40,6 +40,8 @@ export type ParsedStatement = {
 
 export const MAX_STATEMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_STATEMENT_ROWS = 20_000;
+/** Erreurs listées au plus : les premières suffisent à corriger le fichier, refusé de toute façon. */
+const MAX_ERRORS = 200;
 
 export const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
 const norm = (h: string) =>
@@ -189,7 +191,8 @@ export function parseCsvStatement(content: string): ParsedStatement {
   const text = content.replace(/^﻿/, "");
   // Séparateur deviné sans les lignes vides, puis lecture avec elles : les numéros de ligne affichés sont ceux du fichier.
   const { delimiter } = Papa.parse<string[]>(text, { delimiter: "", skipEmptyLines: "greedy" }).meta;
-  const table = Papa.parse<string[]>(text, { delimiter }).data;
+  // Lignes vides comprises : au-delà, le relevé est refusé plus bas sans avoir lu tout le fichier.
+  const table = Papa.parse<string[]>(text, { delimiter, preview: 3 * MAX_STATEMENT_ROWS }).data;
   // Ligne d'en-tête : la première qui contient une date et un montant (ou débit/crédit).
   let head = -1;
   let roles: (string | undefined)[] = [];
@@ -220,7 +223,11 @@ export function parseCsvStatement(content: string): ParsedStatement {
       periodFrom: null,
       periodTo: null,
     };
-  const idx = (role: string) => roles.findIndex((r) => r === role);
+  const places = new Map<string | undefined, number>();
+  roles.forEach((r, i) => {
+    if (!places.has(r)) places.set(r, i);
+  });
+  const idx = (role: string) => places.get(role) ?? -1;
   const labelCols = roles.map((r, i) => (r === "libelle" ? i : -1)).filter((i) => i >= 0);
   const out: Omit<StatementRow, "rowHash">[] = [];
   for (let i = head + 1; i < table.length; i++) {
@@ -252,12 +259,15 @@ export function parseCsvStatement(content: string): ParsedStatement {
       out.push({ line, bookingDate, valueDate, label, amount, balanceAfter });
     } catch (e) {
       errors.push({ line, message: (e as Error).message });
+      if (errors.length >= MAX_ERRORS) break;
     }
     if (out.length > MAX_STATEMENT_ROWS) {
       errors.push({ line, message: `Plus de ${MAX_STATEMENT_ROWS} lignes : découpez le relevé.` });
       break;
     }
   }
+  if (table.length === 3 * MAX_STATEMENT_ROWS && !errors.length)
+    errors.push({ line: table.length, message: `Plus de ${MAX_STATEMENT_ROWS} lignes : découpez le relevé.` });
   const dates = out.map((r) => r.bookingDate).sort();
   return {
     format: "csv",

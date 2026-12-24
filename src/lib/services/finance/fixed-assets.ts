@@ -514,10 +514,12 @@ export async function disposeAsset(
     (m) => new AssetError(m),
   );
   await dbx.transaction(async (tx) => {
-    await tx
+    const [sorti] = await tx
       .update(fa)
       .set({ disposedOn: input.disposedOn, disposalReason: reason.slice(0, 300), updatedAt: new Date() })
-      .where(eq(fa.id, id));
+      .where(and(eq(fa.id, id), isNull(fa.disposedOn)))
+      .returning({ id: fa.id });
+    if (!sorti) throw new AssetError("Ce bien est déjà sorti du registre.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -11,7 +11,8 @@ import { cleaner, fit } from "./planning-month-pdf";
 import { absenceLabel, fmtHours } from "./planning";
 import { embedPngSafe } from "@/lib/images/safe-image";
 
-type Proof = "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "aucun";
+type Proof =
+  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
 export interface PresencePdfDay {
   date: string;
   planned: { start: string; end: string; breakMinutes: number }[];
@@ -60,6 +61,7 @@ const TONE: Record<Proof, string> = {
   manquant: "#A3242A",
   a_venir: "#73737A",
   absence: "#7A2E6E",
+  repos: "#73737A",
   aucun: "#73737A",
 };
 const PROOF_TEXT: Record<Proof, string> = {
@@ -71,6 +73,7 @@ const PROOF_TEXT: Record<Proof, string> = {
   manquant: "Aucun pointage",
   a_venir: "À venir",
   absence: "Absence",
+  repos: "Repos",
   aucun: "",
 };
 const WEEKDAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];

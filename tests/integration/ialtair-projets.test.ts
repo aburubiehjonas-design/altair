@@ -194,6 +194,61 @@ describe("fin de période", () => {
   });
 });
 
+describe("ventes en retard", () => {
+  it("estime les jours qui ne sont pas arrivés au lieu de finir le mois trop bas (C19-153)", async () => {
+    const site = async (nom: string, fin: number) => {
+      const T = await makeTenant(nom);
+      const co = (await createCompany(T.ctx, { legalName: `${nom} SAS` })).id;
+      const e = (await createEstablishment(T.ctx, { companyId: co, name: nom })).id;
+      const jours: string[] = [];
+      for (let t = Date.UTC(2025, 10, 20); t <= Date.UTC(2026, 11, fin); t += 86_400_000)
+        jours.push(new Date(t).toISOString().slice(0, 10));
+      await vendre(T, e, jours);
+      return un("quel est mon chiffre d'affaires prévu ce mois-ci ?", T.ctx);
+    };
+    const [ajour, retard] = [await site("Ajour", 23), await site("Retard", 18)];
+    // 31 jours à 200 € HT, que les ventes du 19 au 23 soient arrivées ou non.
+    expect(plat(ajour.texte)).toContain("Environ 6 200,00 € HT");
+    expect(ajour.points!.join(" ")).not.toContain("seulement");
+    expect(plat(retard.texte)).toContain(
+      "Environ 6 200,00 € HT à la fin de la période : 3 600,00 € déjà faits et 2 600,00 € prévus",
+    );
+    expect(plat(retard.points![0]!)).toBe(
+      "Ventes reçues jusqu'au 18/12/2026 seulement : 1 000,00 € sont estimés pour les jours qui manquent.",
+    );
+  });
+});
+
+describe("résultat et salaires « prévus »", () => {
+  it("dit que le montant s'arrête à aujourd'hui, et seulement si on demande une prévision (C19-155)", async () => {
+    const debut = "Je ne prévois que le chiffre d'affaires. À ce jour : résultat estimé";
+    expect((await un("quel est mon bénéfice prévu ce mois-ci ?")).texte).toContain(debut);
+    expect((await un("quel est mon bénéfice ce mois-ci ?")).texte).not.toContain("Je ne prévois");
+    expect((await un("quel était mon bénéfice prévu en novembre ?")).texte).not.toContain("Je ne prévois");
+  });
+});
+
+describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
+  it("dit ce qu'il reste après impôt, avant le montant de l'impôt", async () => {
+    const b = await un("combien il me reste après impôts en décembre ?");
+    expect(b.titre).toBe("Bénéfice après impôt estimé");
+    expect(b.texte).toContain("après impôt :");
+    expect((await un("combien d'impôt en décembre ?")).titre).toBe("Impôt sur les bénéfices estimé");
+  });
+  it("une charge « par mois » se lit sur un mois entier, et les charges variables sans les salaires", async () => {
+    expect((await un("combien me coûte le loyer par mois ?")).portee).toContain("novembre 2026");
+    const b = await un("mes charges variables ce mois-ci");
+    expect(b.titre).toBe("Charges variables");
+    expect(b.tableau?.lignes.map((l) => l[0]).join(" ") ?? "").not.toContain("Salaires");
+  });
+  it("envoie vers la bonne page : clients qui doivent, emprunts, abonnements", async () => {
+    const vers = async (q: string) => (await un(q)).liens?.[0]?.href;
+    expect(await vers("combien les clients me doivent ?")).toBe("/finance/factures/clients");
+    expect(await vers("quel est mon capital restant dû ?")).toBe("/finance/comptable");
+    expect(await vers("combien me coûtent mes abonnements ?")).toBe("/finance/abonnements");
+  });
+});
+
 describe("dates", () => {
   it("lit « le 22 décembre de l'an dernier » un an plus tôt, et non il y a deux jours", async () => {
     expect((await un("mon ca du 22 décembre l'an dernier")).portee).toContain("22 décembre 2025");

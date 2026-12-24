@@ -75,7 +75,8 @@ export async function coolingMeasureAction(_p: FormState, f: FormData): Promise<
         id,
         temperature: str(f, "temperature"),
         correctiveAction: str(f, "correctiveAction"),
-        comment: str(f, "comment"),
+        // L'étape ou le geste écrit avant « Terminer » était perdu : le formulaire l'envoie sous « note » (C01-188).
+        comment: str(f, "note"),
       });
       return "ok";
     });
