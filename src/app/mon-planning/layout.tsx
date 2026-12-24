@@ -28,6 +28,7 @@ import { accessAdmins } from "@/lib/services/account/members";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
+import { KeepInput } from "@/components/shell/keep-input";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -162,6 +163,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             <DayWatch />
             {self && <FreshSpace />}
           </Suspense>
+          {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
+          {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
           <OfflinePlanning savedAt={savedAt} />
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}

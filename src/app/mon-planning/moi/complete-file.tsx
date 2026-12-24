@@ -53,6 +53,8 @@ export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
                   type={k === "birthDate" ? "date" : k === "emergencyPhone" ? "tel" : "text"}
                   // Numéro de sécurité sociale au clavier complet : né en Corse, il contient « 2A » ou « 2B ».
                   inputMode={k === "postalCode" ? "numeric" : undefined}
+                  // Jamais gardés dans le téléphone avec le reste de la saisie.
+                  data-secret={k === "iban" || k === "socialSecurity" ? "" : undefined}
                   autoCapitalize={k === "iban" || k === "socialSecurity" ? "characters" : undefined}
                   spellCheck={k === "iban" || k === "socialSecurity" ? false : undefined}
                   autoComplete={
