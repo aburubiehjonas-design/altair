@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1215)** : listes déroulantes (audit 360°, chantier 06, tour 12) : le choix enregistré reste affiché dans tous les formulaires.
+**24/12/2026 (v0.1203)** : listes déroulantes (audit 360°, chantier 06, tour 12) : le choix enregistré reste affiché dans tous les formulaires.
 
 
 
