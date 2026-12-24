@@ -34,6 +34,8 @@ export interface ComparisonRow {
   salesLateSince?: string | null;
   /** Inventaires qui encadrent l'écart de stock (null : moins de deux inventaires validés). */
   stockGapPeriod: Period | null;
+  /** Trop de jours sans ventes reçues entre les deux inventaires (C19-127) : écart affiché, ni comparé ni coloré. */
+  stockSalesIncomplete?: boolean;
 }
 
 /** Valeur décimale d'une Figure présente, sinon null. */
@@ -48,12 +50,10 @@ export function rankEstablishments<T extends ComparisonRow>(rows: readonly T[]):
     a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : a.comparedTo(b);
   const food = (r: T) => (r.purchasesIncomplete || r.salesLateSince ? null : val(r.figures.foodCost));
   const loss = (r: T) => (r.salesLateSince ? null : val(r.figures.lossRate));
+  const stock = (r: T) => (r.stockSalesIncomplete ? null : (val(r.figures.stockGap)?.abs() ?? null));
   const sorted = [...rows].sort(
     (x, y) =>
-      cmp(food(x), food(y)) ||
-      cmp(loss(x), loss(y)) ||
-      cmp(val(x.figures.stockGap)?.abs() ?? null, val(y.figures.stockGap)?.abs() ?? null) ||
-      x.name.localeCompare(y.name, "fr"),
+      cmp(food(x), food(y)) || cmp(loss(x), loss(y)) || cmp(stock(x), stock(y)) || x.name.localeCompare(y.name, "fr"),
   );
   let n = 0;
   return sorted.map((r) => ({ ...r, rank: food(r) === null ? null : ++n }));
@@ -76,6 +76,7 @@ export function comparisonFlags(rows: readonly ComparisonRow[]): Record<Comparis
     const known = rows.filter(
       (r) =>
         !(k.key === "foodCost" && r.purchasesIncomplete) &&
+        !(k.key === "stockGap" && r.stockSalesIncomplete) &&
         !((k.key === "foodCost" || k.key === "lossRate") && r.salesLateSince),
     );
     const entries = known.map((r) => {
@@ -138,6 +139,7 @@ export interface DigestEstablishment {
   losses: Figure | null;
   stockGap: Figure | null;
   stockGapPeriod: Period | null;
+  stockSalesIncomplete?: boolean;
 }
 export interface DigestInput {
   organizationName: string;
@@ -188,7 +190,7 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
         : null,
       e.losses ? `pertes déclarées ${figureText(e.losses)}` : null,
       e.stockGap
-        ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)})` : ""}`
+        ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)}${e.stockSalesIncomplete ? ", ventes incomplètes : écart sans doute trop haut" : ""})` : ""}`
         : null,
     ].filter(Boolean);
     if (extra.length) lines.push(`  ${extra.join(" · ")}`);

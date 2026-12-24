@@ -5,6 +5,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
+import { employeeTransfers, homesBetween } from "@/lib/services/team/employee-homes";
 
 /** Écriture refusée dans un mois clôturé (Finance › Clôtures) : code « mois_clos ». */
 export class PeriodClosedError extends DomainError {
@@ -165,19 +166,20 @@ export async function assertStockPeriodOpen(
 
 /**
  * Garde des heures d'un salarié sur une plage : tous les établissements où il a des shifts ou des pointages dans la plage
- * (la paie suit l'établissement du shift), plus `extra` (son établissement de rattachement).
+ * (la paie suit l'établissement du shift), plus son établissement de rattachement. `homes` : le rattachement actuel ; après une
+ * mutation, chaque restaurant n'est contrôlé que pour la période où il était le sien (CA02-13).
  */
 export async function assertEmployeePeriodOpen(
   dbx: DB,
   organizationId: string,
   employeeId: string,
   range: { from: string; to: string },
-  extra: string[],
+  homes: string[],
   toError: (message: string) => Error = (m) => new PeriodClosedError(m),
 ) {
   const S = schema.shifts,
     C = schema.clockEvents;
-  const [a, b] = await allFor(dbx, [
+  const [a, b, transfers] = await allFor(dbx, [
     () =>
       dbx
         .selectDistinct({ e: S.establishmentId })
@@ -202,7 +204,11 @@ export async function assertEmployeePeriodOpen(
             lte(C.day, range.to),
           ),
         ),
+    () => employeeTransfers(organizationId, dbx, employeeId),
   ]);
-  for (const e of new Set([...extra, ...a.map((x) => x.e), ...b.map((x) => x.e)]))
+  for (const e of new Set([...a.map((x) => x.e), ...b.map((x) => x.e)]))
     await assertPeriodOpen(dbx, organizationId, e, range, toError);
+  for (const home of homes)
+    for (const h of homesBetween(transfers, { id: employeeId, establishmentId: home }, range))
+      await assertPeriodOpen(dbx, organizationId, h.establishmentId, { from: h.from, to: h.to }, toError);
 }
