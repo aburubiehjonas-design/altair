@@ -199,7 +199,7 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
     to: dedupWin.to > wide.to ? dedupWin.to : wide.to,
   };
   const A = schema.fixedAssets;
-  const { revenue: books, payroll: booksPayroll } = await booksRevenueInputs(ctx, establishmentIds, dbx);
+  const { revenue: books, payroll: booksPayroll, payrollShared } = await booksRevenueInputs(ctx, establishmentIds, dbx);
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, assets] =
     await Promise.all([
       getOrganization(ctx, dbx),
@@ -252,6 +252,8 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
     books,
     /** Salaires et charges du comptable par mois (comptes 64), 20/12/2026. */
     booksPayroll: booksPayroll as BooksPayrollInput[] | undefined,
+    /** Établissements dont les salaires du comptable couvrent plusieurs restaurants : non repris (C19-077). */
+    booksPayrollShared: payrollShared as string[] | undefined,
     /** Jour de Paris de la lecture : un mois du comptable pas encore fini est « provisoire » (FI-06). */
     today: parisToday() as string | undefined,
   };
@@ -262,7 +264,8 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
  * Une société Pennylane partagée par plusieurs établissements n'est comptée qu'une fois (sur le premier).
  */
 async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
-  if (!establishmentIds.length) return { revenue: [], payroll: [] as BooksPayrollInput[] };
+  if (!establishmentIds.length)
+    return { revenue: [], payroll: [] as BooksPayrollInput[], payrollShared: [] as string[] };
   const IC = schema.integrationConnections;
   const rows = await dbx
     .select({ establishmentId: IC.establishmentId, cfg: IC.publicConfig })
@@ -278,6 +281,8 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
   const seen = new Set<string>();
   const out: { establishmentId: string; month: string; amountHt: string }[] = [];
   const payroll: BooksPayrollInput[] = [];
+  const payrollShared: string[] = [];
+  const several = rows.length ? await companyStaffElsewhere(ctx, establishmentIds, dbx) : new Set<string>();
   for (const r of rows.sort((a, b) => String(a.establishmentId).localeCompare(String(b.establishmentId)))) {
     const cfg = (r.cfg ?? {}) as {
       companyId?: string | null;
@@ -289,10 +294,35 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
     seen.add(key);
     for (const [month, amountHt] of Object.entries(cfg.booksRevenue ?? {}))
       if (amountHt && /^\d{4}-\d{2}$/.test(month)) out.push({ establishmentId: r.establishmentId, month, amountHt });
-    for (const [month, p] of Object.entries(cfg.booksPayroll ?? {}))
-      if (p && /^\d{4}-\d{2}$/.test(month)) payroll.push({ establishmentId: r.establishmentId, month, payroll: p });
+    const months = Object.entries(cfg.booksPayroll ?? {}).filter(([month, p]) => p && /^\d{4}-\d{2}$/.test(month));
+    if (several.has(r.establishmentId)) {
+      if (months.length) payrollShared.push(r.establishmentId);
+      continue;
+    }
+    for (const [month, p] of months) payroll.push({ establishmentId: r.establishmentId, month, payroll: p! });
   }
-  return { revenue: out, payroll };
+  return { revenue: out, payroll, payrollShared };
+}
+
+/**
+ * C19-077 : établissements dont la société emploie aussi du personnel dans un autre restaurant qui n'a pas son propre
+ * Pennylane. Les comptes 64 de la société couvrent alors tous ses restaurants : les reprendre sur un seul lui donnerait les
+ * salaires des autres, et les compterait deux fois dans la vue du groupe. Chaque restaurant garde son estimation.
+ */
+async function companyStaffElsewhere(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<Set<string>> {
+  const { rows } = await dbx.execute<{ id: string }>(sql`
+    SELECT e.id FROM establishments e
+    WHERE e.organization_id = ${ctx.organizationId} AND e.id IN ${establishmentIds}
+      AND EXISTS (
+        SELECT 1 FROM establishments o
+        JOIN employees p ON p.establishment_id = o.id AND p.organization_id = o.organization_id
+        WHERE o.organization_id = e.organization_id AND o.company_id = e.company_id AND o.id <> e.id
+          AND NOT EXISTS (
+            SELECT 1 FROM integration_connections c
+            WHERE c.establishment_id = o.id AND c.provider = 'pennylane' AND c.secret_enc IS NOT NULL
+          )
+      )`);
+  return new Set(rows.map((x) => x.id));
 }
 
 /** Mois (AAAA-MM) : premier et dernier jour. */
@@ -482,6 +512,10 @@ export function operatingResultFromInputs(
     inp.today ?? parisToday(),
     replaced.kept.filter(isPayrollCharge),
   );
+  if (inp.booksPayrollShared?.some((id) => ests.has(id)))
+    extraWarningsEarly.push(
+      "Salaires du comptable non repris : ils couvrent plusieurs restaurants de la même société. Le coût du personnel vient du planning et des pointages de chaque restaurant.",
+    );
   if (booksPay.length)
     extraWarningsEarly.push(
       `Salaires et charges des mois finis repris de la balance du comptable (Pennylane, comptes 64) : ${booksPay

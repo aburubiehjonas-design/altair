@@ -73,8 +73,8 @@ describe("FIN-PAYROLL-005 : prévu, réel et écart", () => {
     // Comparable : lundi et mardi seulement (14 h × 12 × 1,4 = 235,20) ; écart = 25,20.
     expect(t.comparablePlannedLoaded.value).toBe("235.20");
     expect(t.variance.value).toBe("25.20");
-    // Projection : réel 260,40 + prévu jeudi à samedi (21 h × 16,8 = 352,80) = 613,20 ; mercredi passé sans réel n'est pas compté.
-    expect(t.projection).toMatchObject({ value: "613.20", status: "forecast" });
+    // Projection : réel 260,40 + mercredi (aujourd'hui, 7 h pas encore pointées = 117,60) + jeudi à samedi (352,80) = 730,80.
+    expect(t.projection).toMatchObject({ value: "730.80", status: "forecast" });
     const wed = t.days.find((d) => d.date === "2026-11-04")!;
     expect(wed.actual).toBeNull();
     expect(wed.unconfirmedMinutes).toBe(420);
@@ -114,6 +114,87 @@ describe("FIN-PAYROLL-005 : prévu, réel et écart", () => {
     const t = run([pl("2026-11-05", 420, { published: false })], []);
     expect(t.draftMinutes).toBe(420);
     expect(t.warnings.join(" ")).toMatch(/semaine non publiée/);
+  });
+});
+
+describe("C19-074 à C19-076 : comparer ce qui est comparable", () => {
+  const max = { employeeId: "max" };
+  const sales = new Map([["2026-11-02", "1000.00"]]);
+
+  it("un seul pointage sur deux personnes prévues : écart sur cette personne, pas sur toute la journée", () => {
+    const t = run([pl("2026-11-02", 420), pl("2026-11-02", 420, max)], [ac("2026-11-02", 450)], { salesByDay: sales });
+    // Eva : 7 h 30 au lieu de 7 h, soit 0,5 × 12 × 1,4 = 8,40 (et non − 109,20 en comptant Max, pas encore validé).
+    expect(t.variance.value).toBe("8.40");
+    expect(t.teams[0]!.comparablePlanned.loaded).toBe("117.60");
+    // Ratio : il manque les heures de Max, donc rien plutôt qu'un pourcentage trop bas.
+    expect(t.days[0]!.ratioActual).toBeNull();
+    expect(t.ratioActual.value).toBeNull();
+  });
+
+  it("journée incomplète mais déjà au-dessus du seuil : toujours signalée", () => {
+    const t = run([pl("2026-11-02", 420), pl("2026-11-02", 420, max)], [ac("2026-11-02", 450)], {
+      salesByDay: sales,
+      threshold: { pct: "10", source: "parametre" },
+    });
+    expect(t.days[0]!.ratioActual).toBe("12.60");
+    expect(t.daysOverThreshold).toEqual(["2026-11-02"]);
+  });
+
+  it("une prime seule ne rend pas la journée réelle", () => {
+    const t = run([pl("2026-11-02", 420)], [ac("2026-11-03", 420)], {
+      salesByDay: sales,
+      extras: [
+        { establishmentId: E, employeeId: "eva", team: "Salle", date: "2026-11-02", kind: "prime", gross: "10" },
+      ],
+    });
+    // Réel mardi 117,60 + prime 14 ; prévu comparable : la prime seule (mardi n'était pas prévu).
+    expect(t.variance.value).toBe("117.60");
+    expect(t.days[0]!.ratioActual).toBeNull();
+  });
+
+  it("un jour passé sans pointage reste hors de la projection, aujourd'hui y entre", () => {
+    const t = run([pl("2026-11-03", 420), pl("2026-11-04", 420)], [ac("2026-11-02", 420)]);
+    expect(t.projection.value).toBe("235.20"); // lundi réel + aujourd'hui
+    const done = run([pl("2026-11-04", 420)], [ac("2026-11-04", 480)]);
+    expect(done.projection.value).toBe("134.40"); // déjà pointé : compté une seule fois
+  });
+
+  it("heures faites dans un autre restaurant de la société : elles avancent le seuil, sans être chiffrées", () => {
+    const actual = ["2026-11-05", "2026-11-06"].map((d) => ac(d, 420, { contractWeeklyMinutes: 2100 }));
+    const elsewhere = ["2026-11-02", "2026-11-03", "2026-11-04"].map((date) => ({
+      employeeId: "eva",
+      date,
+      minutes: 540,
+    }));
+    const alone = run([], actual, { today: "2026-11-09" });
+    expect(alone.actualGross.value).toBe("168.00");
+    // 27 h ailleurs + 14 h ici = 41 h : 4 h à +10 % et 2 h à +20 % ici, soit 4,80 + 4,80.
+    const t = run([], actual, { today: "2026-11-09", elsewhere });
+    expect(t.actualGross.value).toBe("177.60");
+    expect(t.actualMinutes).toBe(840);
+  });
+
+  it("même jour dans deux restaurants : majoration du jour partagée au prorata", () => {
+    const t = run([], [ac("2026-11-02", 1200, { contractWeeklyMinutes: 2100 })], {
+      today: "2026-11-09",
+      elsewhere: [{ employeeId: "eva", date: "2026-11-02", minutes: 1200 }],
+    });
+    // 40 h le même jour : 4 h à +10 % et 1 h à +20 % = 7,20 pour les deux, moitié ici.
+    expect(t.actualGross.value).toBe("243.60");
+  });
+
+  it("jours de congé payé : comptés dans le seuil des 35 h", () => {
+    const days = ["2026-11-02", "2026-11-03", "2026-11-04"];
+    const t = run(
+      [],
+      days.map((d) => ac(d, 480, { contractWeeklyMinutes: 2100 })),
+      {
+        today: "2026-11-09",
+        leaveDays: ["2026-11-05", "2026-11-06"].map((date) => ({ employeeId: "eva", date, part: "journee" })),
+      },
+    );
+    // 24 h + 2 jours de 7 h = 38 h : 3 h à +10 % = 3,60.
+    expect(t.actualGross.value).toBe("291.60");
   });
 });
 

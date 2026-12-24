@@ -1481,3 +1481,6 @@
 
 ## Finance, audit 360° chantier 19, tour 8 (v0.1039, 24/12/2026)
 - [x] Ventes d'après minuit, charges, boissons, plats sans coût et écrans du comptable : corrigés et testés (C19-066 à C19-073)
+
+## Finance, audit 360° chantier 19, tour 9 (v0.1063, 24/12/2026)
+- [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
