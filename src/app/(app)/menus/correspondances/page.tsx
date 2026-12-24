@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -172,8 +173,12 @@ export default async function MappingsPage({
         </p>
       )}
 
-      <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtrer les ventes">
-        <div>
+      <form
+        method="get"
+        className="mb-6 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+        aria-label="Filtrer les ventes"
+      >
+        <div className="max-sm:col-span-2">
           <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
@@ -181,7 +186,7 @@ export default async function MappingsPage({
             id="c-e"
             name="e"
             defaultValue={scope.selection}
-            className="h-10 rounded-btn border border-border px-3 text-meta text-fg"
+            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
           >
             {scope.establishments.length > 1 && <option value="all">Tous</option>}
             {scope.establishments.map((e) => (
@@ -200,7 +205,7 @@ export default async function MappingsPage({
             type="date"
             name="from"
             defaultValue={period.from}
-            className="h-10 rounded-btn border border-border px-3 text-meta text-fg"
+            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
           />
         </div>
         <div>
@@ -212,7 +217,7 @@ export default async function MappingsPage({
             type="date"
             name="to"
             defaultValue={period.to}
-            className="h-10 rounded-btn border border-border px-3 text-meta text-fg"
+            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
           />
         </div>
         <SubmitOnChange />
@@ -251,9 +256,8 @@ export default async function MappingsPage({
               )
             }
           >
-            La correspondance utilise les colonnes « produit » et « quantite » du format ALTAIR v2 (modèle
-            téléchargeable dans Ventes). Les ventes au format v1 n&apos;ont pas de produit : elles restent « non
-            couvertes ».
+            Vos ventes importées donnent un total, sans le détail des plats. Importez un fichier avec une colonne «
+            produit » et une colonne « quantite » (modèle à télécharger dans Ventes) pour relier chaque plat à sa fiche.
           </EmptyState>
         </Card>
       ) : (
@@ -294,7 +298,7 @@ export default async function MappingsPage({
               <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+                <PhoneTable className={tableClass + " [&_th]:whitespace-nowrap"}>
                   <thead>
                     <tr>
                       <th>Produit vendu</th>
@@ -334,7 +338,7 @@ export default async function MappingsPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
           </Card>
@@ -373,7 +377,7 @@ export default async function MappingsPage({
           <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+            <PhoneTable className={tableClass + " [&_th]:whitespace-nowrap"}>
               <thead>
                 <tr>
                   <th>Produit vendu</th>
@@ -433,7 +437,7 @@ export default async function MappingsPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
         {sold.rows.length > 0 && (

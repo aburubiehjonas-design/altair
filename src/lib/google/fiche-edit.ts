@@ -16,7 +16,7 @@
  * (accounts.locations, locations.patch, locations.getAttributes/updateAttributes, attributes.list, categories.list).
  * Google peut garder une modification « en attente » de son contrôle avant de l'afficher.
  */
-import { GBP_INFO, GoogleError, classifyError, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
+import { GBP_INFO, GoogleError, call, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
 
 export const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
 export type Day = (typeof DAYS)[number];
@@ -479,36 +479,12 @@ const locId = (locationName: string) => {
   return locationName.split("/").slice(2).join("/");
 };
 
-async function send(token: string, method: "GET" | "PATCH", url: string, f: GoogleFetcher, body?: unknown) {
-  let res;
-  try {
-    res = await f(url, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
-  }
-  const text = await res.text();
-  if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
-  try {
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
-  } catch {
-    throw new GoogleError("Réponse illisible de Google.");
-  }
-}
-
 export async function readFiche(
   token: string,
   locationName: string,
   f: GoogleFetcher = defaultFetcher(),
 ): Promise<FicheEdit> {
-  return mapFicheEdit(await send(token, "GET", `${GBP_INFO}/${locId(locationName)}?readMask=${READ_MASK}`, f));
+  return mapFicheEdit(await call(token, "GET", `${GBP_INFO}/${locId(locationName)}?readMask=${READ_MASK}`, f));
 }
 
 export async function patchFiche(
@@ -518,7 +494,7 @@ export async function patchFiche(
   f: GoogleFetcher = defaultFetcher(),
 ): Promise<FicheEdit> {
   const q = new URLSearchParams({ updateMask: patch.updateMask.join(",") });
-  return mapFicheEdit(await send(token, "PATCH", `${GBP_INFO}/${locId(locationName)}?${q}`, f, patch.body));
+  return mapFicheEdit(await call(token, "PATCH", `${GBP_INFO}/${locId(locationName)}?${q}`, f, patch.body));
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
@@ -539,7 +515,7 @@ export async function searchCategories(
     view: "BASIC",
     pageSize: "20",
   });
-  const o = await send(token, "GET", `${GBP_INFO}/categories?${p}`, f);
+  const o = await call(token, "GET", `${GBP_INFO}/categories?${p}`, f);
   return arr(o.categories)
     .map(catRef)
     .filter((c): c is CategoryRef => !!c);
@@ -661,12 +637,12 @@ export async function readAttributes(
       pageSize: "200",
       ...(pageToken ? { pageToken } : {}),
     });
-    const o = await send(token, "GET", `${GBP_INFO}/attributes?${p}`, f);
+    const o = await call(token, "GET", `${GBP_INFO}/attributes?${p}`, f);
     defs.push(...mapAttributeDefs(o));
     pageToken = str(o.nextPageToken);
     if (!pageToken) break;
   }
-  const values = mapAttributeValues(await send(token, "GET", `${GBP_INFO}/${id}/attributes`, f));
+  const values = mapAttributeValues(await call(token, "GET", `${GBP_INFO}/${id}/attributes`, f));
   return { defs, values };
 }
 
@@ -678,7 +654,7 @@ export async function patchAttributes(
 ): Promise<void> {
   const id = locId(locationName);
   const q = new URLSearchParams({ attributeMask: patch.mask.join(",") });
-  await send(token, "PATCH", `${GBP_INFO}/${id}/attributes?${q}`, f, {
+  await call(token, "PATCH", `${GBP_INFO}/${id}/attributes?${q}`, f, {
     name: `${id}/attributes`,
     attributes: patch.attributes,
   });

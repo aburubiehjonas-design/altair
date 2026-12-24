@@ -11,7 +11,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -20,6 +20,7 @@ import { awaitsProcessing } from "@/lib/pennylane/client";
 import { addMonths, bankCategoryLabel, occurrences, projectBalance, type Flow } from "@/lib/bank/rules";
 import {
   classifyTransaction,
+  indexInvoices,
   matchTransaction,
   netVat,
   vatPeriods,
@@ -128,7 +129,44 @@ export async function saveCashSettings(
 
 /* ───────── Données ───────── */
 
-type Rec = typeof schema.pennylaneRecords.$inferSelect;
+/** Sept mois de transactions suffisent : 90 jours affichés, le reste pour reconnaître un loyer ou des cotisations trimestriels. */
+const TX_HISTORY_DAYS = 215;
+
+/** Seules colonnes utiles (C12-033) : la pièce Pennylane complète pèse plusieurs Ko, et il y en a des dizaines de milliers. */
+function cashRecords(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const R = schema.pennylaneRecords;
+  return dbx
+    .select({
+      kind: R.kind,
+      externalId: R.externalId,
+      number: R.number,
+      label: R.label,
+      thirdParty: R.thirdParty,
+      date: R.date,
+      dueDate: R.dueDate,
+      amount: R.amount,
+      remaining: R.remaining,
+      paymentStatus: R.paymentStatus,
+      currency: R.currency,
+      tax: R.tax,
+      bankAccountRef: R.bankAccountRef,
+      payDecision: R.payDecision,
+      raw: sql<{
+        payment_status: unknown;
+        categories: unknown;
+      }>`jsonb_build_object('payment_status', ${R.raw}->'payment_status', 'categories', ${R.raw}->'categories')`,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, establishmentId),
+        or(ne(R.kind, "transaction"), gte(R.date, addDays(today, -TX_HISTORY_DAYS))),
+      ),
+    )
+    .orderBy(asc(R.externalId));
+}
+type Rec = Awaited<ReturnType<typeof cashRecords>>[number];
 /**
  * À payer ou à encaisser. Une facture fournisseur « à traiter » dans Pennylane (19/12/2026) ou mise « En attente » par la
  * direction dans Finance › À payer (20/12/2026, l'API Pennylane ne donne pas son onglet « En attente ») n'entre pas dans
@@ -237,17 +275,7 @@ export async function cashPosition(
     !!pl.lastSync[k] && !pl.lastSync[k]!.error;
   const connected = pl.hasToken && pl.status !== "disabled";
   const lastSyncAt = pl.lastSyncAt?.toISOString() ?? null;
-  const records = connected
-    ? await dbx
-        .select()
-        .from(schema.pennylaneRecords)
-        .where(
-          and(
-            eq(schema.pennylaneRecords.organizationId, ctx.organizationId),
-            eq(schema.pennylaneRecords.establishmentId, establishmentId),
-          ),
-        )
-    : [];
+  const records = connected ? await cashRecords(ctx, establishmentId, today, dbx) : [];
   const by = (k: string) => records.filter((r) => r.kind === k);
   const banks = by("bank_account"),
     plTx = by("transaction"),
@@ -370,9 +398,10 @@ export async function cashPosition(
       })),
     );
   const accName = new Map(banks.map((b) => [b.externalId, b.label]));
+  const invoices = indexInvoices(invoiceCands);
   const used = new Set<string>();
   const txCategories = (r: Rec) => {
-    const cats = (r.raw as { categories?: unknown } | null)?.categories;
+    const cats = r.raw.categories;
     return Array.isArray(cats)
       ? (cats as { label?: unknown }[]).map((c) => (typeof c?.label === "string" ? c.label : "")).filter(Boolean)
       : [];
@@ -388,7 +417,7 @@ export async function cashPosition(
       );
       const match = matchTransaction(
         { amount: r.amount!, date: r.date!, label: r.label, category },
-        invoiceCands,
+        invoices,
         sales,
         used,
       );
@@ -700,9 +729,8 @@ export async function cashPosition(
   if (basis) {
     const invoicedIds = new Set(txs.filter((t) => t.match?.kind === "invoice").map((t) => t.id));
     const categoryOf = new Map(txs.map((t) => [t.id, t.category]));
-    // Sept mois lus pour reconnaître un loyer ou des cotisations trimestriels.
     const past: PastTx[] = plTx
-      .filter((r) => r.date && r.amount && r.date >= addDays(today, -215))
+      .filter((r) => r.date && r.amount && r.date >= addDays(today, -TX_HISTORY_DAYS))
       .map((r) => ({
         date: r.date!,
         amount: r.amount!,
@@ -713,7 +741,8 @@ export async function cashPosition(
       }));
     // Sans transaction Pennylane, les relevés importés donnent les mêmes habitudes (salaires, loyer, achats).
     const fromStatements = !past.length;
-    if (fromStatements) past.push(...(await statementHistory(ctx, establishmentId, addDays(today, -215), today, dbx)));
+    if (fromStatements)
+      past.push(...(await statementHistory(ctx, establishmentId, addDays(today, -TX_HISTORY_DAYS), today, dbx)));
     const planned = new Set(
       planItems
         .filter((p) => Money.of(p.amount).isNegative() && p.category && occurrences(p, today, end).length)

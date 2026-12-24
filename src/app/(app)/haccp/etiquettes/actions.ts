@@ -3,7 +3,7 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -43,6 +43,8 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
  */
 export async function printLabelAction(_p: LabelPrintState, f: FormData): Promise<LabelPrintState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     if (s.tablet && !str(f, "preparedBy").trim())

@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-space";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { absenceLabel } from "@/lib/team/planning";
+import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
@@ -54,7 +54,7 @@ export default async function AbsenceRequests() {
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {pending.map(({ r, firstName, lastName, team, postalCode }) => {
+          {pending.map(({ r, firstName, lastName, team, postalCode, kept }) => {
             const unit = balances.get(r.employeeId)?.cp.unit ?? "ouvrables";
             const holidays = holidaysInRequest(r, unit, postalCode);
             return (
@@ -73,6 +73,12 @@ export default async function AbsenceRequests() {
                     Compte pour {fmtDays(cpDaysBetween(r, unit))} de congés payés
                     {holidays.length > 0 &&
                       `, dont ${holidays.map((h) => `${h.label} (${day(h.date).slice(0, 5)})`).join(", ")}`}
+                  </p>
+                )}
+                {kept.length > 0 && (
+                  <p className="mt-2 text-xs font-semibold text-danger" data-request-kept>
+                    Déjà posé sur ces jours : {postedAbsencesText(kept)}. Si vous acceptez, cette absence reste et la
+                    demande ne prend que les autres jours.
                   </p>
                 )}
                 <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />

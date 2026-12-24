@@ -176,6 +176,14 @@ describe("audit 360°, lot 10 : fiche envoyée sans erreur ni écrasement", () =
       },
     });
     expect(f.specialHours.map((x) => x.date)).toEqual(["2026-12-31", "2027-01-01"]);
+    // Rien changé dans le formulaire : rien ne repart chez Google.
+    const same = f.specialHours.map(({ date, open: from, close, closed: shut }) => ({
+      close,
+      open: from,
+      closed: shut,
+      date,
+    }));
+    expect(buildFichePatch(f, { specialHours: same })).toBeNull();
   });
 
   it("retours à la ligne du navigateur : pas une modification", () => {

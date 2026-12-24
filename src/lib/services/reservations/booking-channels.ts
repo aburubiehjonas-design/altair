@@ -34,7 +34,7 @@ export class BookingChannelError extends DomainError {}
 const BC = schema.bookingChannels;
 const CLICKS = schema.bookingButtonClicks;
 
-function choiceOf(row: typeof BC.$inferSelect | undefined, altairOpen: boolean): ChannelChoice {
+export function choiceOf(row: typeof BC.$inferSelect | undefined, altairOpen: boolean): ChannelChoice {
   return {
     targets: {
       instagram: (row?.instagramTarget ?? "altair") as BookingTarget,

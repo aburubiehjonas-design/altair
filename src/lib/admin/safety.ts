@@ -8,8 +8,8 @@ export const DEVICE_KINDS = [
   { code: "eclairage", label: "Éclairage de sécurité", topic: "eclairage_securite" },
   { code: "desenfumage", label: "Désenfumage", topic: "alarme" },
   { code: "coupure", label: "Coupure gaz ou électricité", topic: null },
-  { code: "secours", label: "Trousse de secours", topic: null },
-  { code: "defibrillateur", label: "Défibrillateur", topic: null },
+  { code: "secours", label: "Trousse de secours", topic: "trousse_secours" },
+  { code: "defibrillateur", label: "Défibrillateur", topic: "defibrillateur" },
   { code: "autre", label: "Autre moyen de secours", topic: null },
 ] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number]["code"];
@@ -19,6 +19,10 @@ export const deviceLabel = (c: string) => DEVICE_KINDS.find((k) => k.code === c)
 const HACCP_TOPICS = ["deratisation", "analyses"];
 export const SAFETY_TOPICS = TOPICS.controle.filter((t) => !HACCP_TOPICS.includes(t.code));
 export const isSafetyTopic = (code: string) => SAFETY_TOPICS.some((t) => t.code === code);
+/** Contrôles qu'une intervention d'entretien peut noter au registre en même temps (C06-057). */
+export const REGISTER_CHOICES = SAFETY_TOPICS.filter((t) => t.code !== "autre" && t.code !== "commission_securite").map(
+  ({ code, label }) => ({ code, label }),
+);
 
 export const RESULTS = [
   { code: "conforme", label: "Conforme" },
@@ -37,7 +41,7 @@ export function openReworks<T extends { topic: string; title?: string; result: s
   for (const e of entries) if (e.result && !seen.has(topicKey(e))) seen.set(topicKey(e), e);
   return new Map([...seen].flatMap(([k, e]) => (toRework(e.result) ? [[k, { ...e, result: e.result }] as const] : [])));
 }
-/** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs). */
+/** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs, trousse, défibrillateur). */
 export const topicsOfDevices = (kinds: readonly string[]) => [
   ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),
 ];

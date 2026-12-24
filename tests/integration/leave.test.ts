@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { postedAbsencesText } from "@/lib/team/planning";
 import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
 import {
   decideAbsenceRequest,
   holidaysInRequest,
+  listAbsenceRequests,
   grantEmployeeAccess,
   requestAbsence,
   acceptInvite,
@@ -241,5 +243,83 @@ describe("compteurs de congés payés", () => {
     };
     expect(await ask(eva, true)).toEqual(["2027-12-25", "2028-01-01"]);
     expect(await ask(max, false)).toEqual([]);
+  });
+
+  it("un congé accepté garde l'arrêt maladie et le férié déjà posés (C02-074)", async () => {
+    const A1 = schema.planningAbsences;
+    const { id: kim } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Kim",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const ask = async (startDate: string, endDate: string, part: "journee" | "matin" = "journee") => {
+      const [q] = await db
+        .insert(schema.absenceRequests)
+        .values({
+          kind: "conge_paye",
+          part,
+          startDate,
+          endDate,
+          organizationId: A.org.id,
+          employeeId: kim,
+          createdBy: A.ctx.userId,
+        })
+        .returning({ id: schema.absenceRequests.id });
+      return q!.id;
+    };
+    const days = async (from: string, to: string) =>
+      (
+        await db
+          .select({ d: A1.date, k: A1.kind, p: A1.part })
+          .from(A1)
+          .where(and(eq(A1.employeeId, kim), gte(A1.date, from), lte(A1.date, to)))
+          .orderBy(A1.date, A1.part)
+      ).map((x) => `${x.d.slice(8)} ${x.k} ${x.p}`);
+    const pose = (date: string, kind: string, part = "journee", until?: string) =>
+      setAbsence(A.ctx, { employeeId: kim, date, until, kind, part });
+    await pose("2027-06-07", "maladie", "journee", "2027-06-08");
+    await pose("2027-06-09", "maladie", "matin");
+    await pose("2027-06-10", "repos_hebdo");
+    await pose("2027-06-11", "ferie");
+    const id = await ask("2027-06-07", "2027-06-12");
+    const pending = async (ctx = A.ctx) => (await listAbsenceRequests(ctx, [est])).pending.find((p) => p.r.id === id)!;
+    expect((await pending()).kept.map((k) => k.kind)).toEqual(["maladie", "maladie", "maladie", "ferie"]);
+    // Un membre qui ne gère pas les dossiers ne lit pas le motif.
+    expect((await pending({ ...A.ctx, role: "chef" })).kept[0]!.kind).toBe("absent");
+    const { kept } = await decideAbsenceRequest(A.ctx, id, true, null, undefined, { holidaysOff: true });
+    expect(postedAbsencesText(kept)).toBe(
+      "Arrêt maladie du 07/06 au 08/06, Arrêt maladie le 09/06 (matin), Jour férié chômé le 11/06",
+    );
+    expect(await days("2027-06-07", "2027-06-12")).toEqual([
+      "07 maladie journee",
+      "08 maladie journee",
+      "09 conge_paye apres_midi",
+      "09 maladie matin",
+      "10 conge_paye journee",
+      "11 ferie journee",
+      "12 conge_paye journee",
+    ]);
+
+    // Rien de libre : la demande reste en attente, l'arrêt aussi.
+    const full = await ask("2027-06-07", "2027-06-08");
+    await expect(decideAbsenceRequest(A.ctx, full, true)).rejects.toThrow(/Arrêt maladie du 07\/06 au 08\/06/);
+    const half = await ask("2027-06-09", "2027-06-09", "matin");
+    await expect(decideAbsenceRequest(A.ctx, half, true)).rejects.toThrow(/déjà une absence/);
+    const [still] = await db.select().from(schema.absenceRequests).where(eq(schema.absenceRequests.id, full));
+    expect(still!.status).toBe("en_attente");
+    expect(await days("2027-06-07", "2027-06-08")).toEqual(["07 maladie journee", "08 maladie journee"]);
+
+    // Saisie directe au planning : elle remplace, mais elle le dit et le journal garde ce qui a disparu.
+    const direct = await pose("2027-06-07", "conge_paye");
+    expect(direct.replaced).toEqual([{ date: "2027-06-07", kind: "maladie", part: "journee" }]);
+    const [log] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, kim), eq(schema.auditLog.action, "absence.set")))
+      .orderBy(desc(schema.auditLog.createdAt))
+      .limit(1);
+    expect(JSON.stringify(log!.before)).toContain("maladie");
   });
 });

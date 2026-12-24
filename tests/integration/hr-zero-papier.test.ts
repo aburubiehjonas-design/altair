@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, endContract } from "@/lib/services/team/team";
+import { addContract, createEmployee, endContract } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import {
   HrDocumentError,
@@ -38,6 +38,10 @@ const outbox = (kind: string) =>
     .select()
     .from(schema.emailOutbox)
     .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)));
+const readText = async (bytes: Uint8Array) => {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
+};
 const pdfText = async (b: Uint8Array) => (await PDFDocument.load(b)).getPageCount();
 
 beforeAll(async () => {
@@ -180,6 +184,51 @@ describe("Relevé d'heures mensuel", () => {
       .from(schema.signatureRequests)
       .where(eq(schema.signatureRequests.id, oct));
     expect(again!.status).toBe("annule");
+  });
+
+  it("mois en cours : arrêté au jour même, sans les services à venir (C02-072)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T18:00:00Z") });
+    try {
+      const r = await generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2026-10" });
+      const text = await readText(r.bytes);
+      expect(text).toContain("relevé arrêté au 05/10/2026");
+      expect(text).toContain("lun. 05/10");
+      expect(text).not.toContain("mar. 06/10");
+      expect(text).toMatch(/Total du mois\s+4 h 00\s+4 h 00/);
+    } finally {
+      vi.useRealTimers();
+    }
+    const done = await generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2026-10" });
+    const text = await readText(done.bytes);
+    expect(text).toContain("mar. 06/10");
+    expect(text).not.toContain("relevé arrêté");
+  });
+
+  it("après une réembauche, un ancien mois garde le contrat de l'époque (C02-073)", async () => {
+    const contract = { kind: "cdi" as const, hourlyRateGross: "13" };
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Noé",
+      birthName: "Fictif",
+      contract: { ...contract, startDate: "2026-01-05", position: "Commis", weeklyHours: "24" },
+    });
+    const [first] = await db
+      .select({ id: schema.employeeContracts.id })
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.employeeId, id));
+    await endContract(A.ctx, first!.id, { endDate: "2026-03-31", endReason: "demission" });
+    await addContract(A.ctx, id, {
+      ...contract,
+      startDate: "2026-09-01",
+      position: "Serveur",
+      weeklyHours: "39",
+    } as never);
+    const of = async (month: string) =>
+      readText((await generateHrDocument(A.ctx, id, "releve_heures", null, undefined, { month })).bytes);
+    expect(await of("2026-02")).toMatch(/24 h par semaine/);
+    expect(await of("2026-06")).not.toMatch(/h par semaine/);
+    expect(await of("2026-10")).toMatch(/39 h par semaine/);
   });
 });
 

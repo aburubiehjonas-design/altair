@@ -165,6 +165,21 @@ export function chainToday<Ch extends { root: { startDate: string }; versions: {
   return running ?? started[0] ?? chains[0];
 }
 
+/** Dernière version de contrat en vigueur sur une période, toutes embauches confondues ; null sans contrat (C02-073). */
+export function versionInPeriod<V extends { startDate: string; endDate: string | null }>(
+  chains: readonly { versions: readonly V[] }[],
+  from: string,
+  to: string,
+): V | null {
+  return (
+    chains
+      .flatMap((ch) => ch.versions)
+      .filter((v) => v.startDate <= to && (!v.endDate || v.endDate >= from))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+      .at(-1) ?? null
+  );
+}
+
 /** Version du contrat applicable ce jour-là : un avenant qui prend effet plus tard n'est pas encore le contrat. */
 export function versionToday<V extends { startDate: string; endDate: string | null }>(versions: V[], today: string): V {
   const started = versions.filter((v) => v.startDate <= today);

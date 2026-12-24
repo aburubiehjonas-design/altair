@@ -55,7 +55,7 @@ export async function updateCampaignAction(_p: FormState, f: FormData): Promise<
   const s = await requirePage("marketing.manage");
   const id = str(f, "id");
   try {
-    await updateCampaign(s.ctx, id, input(f));
+    await updateCampaign(s.ctx, id, input(f), undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
@@ -107,7 +107,7 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   const id = str(f, "id");
   let n: number;
   try {
-    n = (await sendCampaign(s.ctx, id, todayParis())).recipients;
+    n = (await sendCampaign(s.ctx, id, todayParis(), undefined, str(f, "vue"))).recipients;
   } catch (e) {
     return fail(e);
   }

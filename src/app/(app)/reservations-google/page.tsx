@@ -9,6 +9,7 @@ import { listServices, upcomingExceptions } from "@/lib/services/reservations/re
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
+import { BOOKING_TARGETS } from "@/lib/reservations/channels";
 import { isCounted } from "@/lib/reservations/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
@@ -319,9 +320,20 @@ export default async function ReservationsGooglePage({
                     </Alert>
                   </div>
                 )}
-                {button.placed ? (
+                {button.placed && !button.leadsTo ? (
+                  <div className="mb-3">
+                    <Alert tone="warning" title="Bouton posé, mais page de réservation fermée">
+                      Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page
+                      (étape 1).
+                    </Alert>
+                  </div>
+                ) : button.placed ? (
                   <p className="mb-3 text-sm">
-                    <Badge tone="success">Posé</Badge> Votre fiche Google mène à votre page ALTAIR.
+                    <Badge tone="success">Posé</Badge> Votre fiche Google mène à{" "}
+                    {button.leadsTo === "altair"
+                      ? "votre page ALTAIR"
+                      : `votre page ${BOOKING_TARGETS.find((t) => t.code === button.leadsTo)?.label}`}
+                    .
                   </p>
                 ) : button.error ? (
                   <p className="mb-3 text-sm text-muted">

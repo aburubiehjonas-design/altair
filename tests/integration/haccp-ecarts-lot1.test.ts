@@ -4,7 +4,7 @@
  * livraison et analyse non conformes ouvrent un écart ; résultat de laboratoire figé sans motif ; relances 2 h / 24 h.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createUser } from "@/lib/services/core/auth";
@@ -280,5 +280,19 @@ describe("HX-11 : relances des écarts ouverts", () => {
     expect(await notes(chef.userId, "ecart_en_retard")).toBe(2);
     expect(await notes(A.userId, "ecart_en_retard")).toBe(2); // propriétaire (members.manage)
     expect(await runCorrectiveReminders(at(26))).toEqual({ sent: 0, establishments: 0 });
+    // Un deuxième écart : le nouveau rappel donne les deux et remplace le précédent, qui n'est plus « non lu ».
+    const id2 = await reportCorrectiveAction(staff, { establishmentId: est, title: "Porte du congélateur" });
+    await db.execute(sql`alter table haccp_corrective_actions disable trigger haccp_corrective_actions_guard`);
+    await db.execute(sql`update haccp_corrective_actions set detected_at = ${at(24)} where id = ${id2}`);
+    await db.execute(sql`alter table haccp_corrective_actions enable trigger haccp_corrective_actions_guard`);
+    expect(await runCorrectiveReminders(at(27))).toEqual({ sent: 1, establishments: 1 });
+    const F = schema.notifications;
+    const left = await db
+      .select({ title: F.title, body: F.body })
+      .from(F)
+      .where(and(eq(F.userId, chef.userId), eq(F.kind, "ecart_en_retard"), isNull(F.readAt)));
+    expect(left).toHaveLength(1);
+    expect(left[0]!.title).toMatch(/^2 écarts HACCP ouverts à .+, le plus ancien depuis plus de 24 h$/);
+    expect(left[0]!.body).toBe("Porte du congélateur · Joint de chambre froide abîmé");
   });
 });

@@ -7,6 +7,7 @@ import { correspond, motsPropres } from "@/lib/ialtair/precision";
 import { nomJour } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { listReadings, todayRound } from "@/lib/services/haccp/haccp";
+import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-routines";
 import {
   LIGNES_MAX,
@@ -24,7 +25,9 @@ const le = (at: Date) => `le ${nomJour(serviceDay(at))} ${frDate(at)} à ${fmtTi
 const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
-const objet = (texte: string) => {
+const objet = (phrase: string) => {
+  // « Trop chauds » décrit l'appareil, il ne le nomme pas.
+  const texte = phrase.replace(/(?<= |^)(?:trop|assez) (?:chaude?s?|froide?s?)(?= |$)/g, "").trim();
   const propres = new Set(motsPropres(texte));
   return texte
     .split(" ")
@@ -79,6 +82,39 @@ export async function dernierNettoyage(d: Demande): Promise<Bloc> {
       : {}),
     aSavoir: ["Je lis ce qui a été noté dans HACCP. Un nettoyage fait sans être noté n'y est pas.", ...nonLus(d)],
     liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
+  });
+}
+
+/** « Des produits rappelés ? » : les rappels officiels qui ressemblent à vos achats et ne sont pas encore traités. */
+export async function rappels(d: Demande): Promise<Bloc> {
+  const xs = (
+    await Promise.all(lus(d).map(async (s) => (await openRecallAlerts(d.ctx, s.id)).map((x) => ({ s, ...x }))))
+  ).flat();
+  const FORCE = { certain: "Certain", probable: "Probable", a_verifier: "À vérifier" } as const;
+  return blocChiffres("haccp", d, null, {
+    titre: "Rappels de produits",
+    texte: xs.length
+      ? `${pluriel(xs.length, "rappel officiel ressemble", "rappels officiels ressemblent")} à vos produits et ${xs.length > 1 ? "attendent" : "attend"} une vérification.`
+      : "Aucun rappel officiel non traité ne correspond à vos produits.",
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › rappels officiels (RappelConso)"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Produit rappelé", "Marque", "Publié le", "Lien avec vos achats"],
+            lignes: xs
+              .slice(0, LIGNES_MAX)
+              .map((x) => [avecSite(d, x.s.name, x.label), x.brand ?? "—", frDate(x.publishedAt), FORCE[x.strength]]),
+            ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres rappels.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Je compare les rappels publiés aux produits connus d'ALTAIR : un achat jamais saisi n'est pas vu.",
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/rappels", "Voir les rappels")],
   });
 }
 

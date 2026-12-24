@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { versionCampagne } from "@/lib/marketing/version-vue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -227,7 +228,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               ) : (
                 <ActionForm
                   action={sendCampaignAction}
-                  hidden={hid}
+                  hidden={{ ...hid, vue: versionCampagne(c) }}
                   submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
                   pending="Envoi…"
                   confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? L'envoi ne peut pas être annulé.`}
