@@ -60,6 +60,16 @@ describe("incidents du site", () => {
     expect((await recordIncidents(failed, at(0.25), [])).notified).toBe(1);
     expect((await recordIncidents(failed, at(0.5), [])).notified).toBe(0);
   });
+  it("une tâche en panne durable n'empêche pas la suivante de sonner (C14-063)", async () => {
+    const meteo = { name: "météo", error: "service fermé" };
+    const fermetures = { name: "fermetures de compte", error: "1 compte à effacer" };
+    await recordIncidents([meteo], at(0), []);
+    expect((await recordIncidents([meteo], at(0.25), [])).notified).toBe(1);
+    expect(await recordIncidents([meteo, fermetures], at(1), [])).toEqual({ started: 1, ended: 0, notified: 0 });
+    expect((await recordIncidents([meteo, fermetures], at(1.25), [])).notified).toBe(1);
+    expect(await recordIncidents([meteo], at(1.5), [])).toEqual({ started: 0, ended: 1, notified: 0 });
+    expect((await listIncidents(A.userId, 1, at(2))).open).toBe(1);
+  });
   it("une tâche faite une fois par jour sonne tout de suite et reste ouverte jusqu'à la prochaine réussite (C12-028)", async () => {
     const failed = [{ name: "contrôle du journal", error: "journal de la plateforme altéré", quotidienne: true }];
     expect((await recordIncidents(failed, at(0), [])).notified).toBe(1);
@@ -70,8 +80,8 @@ describe("incidents du site", () => {
   it("une tâche automatique en échec est relevée puis fermée à la passe suivante", async () => {
     await recordIncidents([{ name: "rappels", error: "délai dépassé" }], at(0), []);
     expect((await listIncidents(A.userId, 1, at(0))).items[0]).toMatchObject({
-      label: "Tâches automatiques",
-      detail: "En échec : rappels (délai dépassé)",
+      label: "Tâche automatique : rappels",
+      detail: "délai dépassé",
     });
     await recordIncidents([], at(0.25), []);
     expect(await db.select().from(schema.platformIncidents).where(isNull(schema.platformIncidents.endedAt))).toEqual(

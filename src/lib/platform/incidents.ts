@@ -5,35 +5,48 @@ export type Open = { id: string; code: string; status: string; detail: string };
 /** Réglage à faire une fois, pas un incident : reste affiché dans « Santé du site ». Le planificateur est relevé à part. */
 const NOT_INCIDENT = new Set(["exterieur", "planificateur"]);
 /** « À surveiller » qui mérite une alerte : laissé ainsi, le site finit par s'arrêter. Les autres se lisent dans l'historique. */
-const ALERT_ON_ATTENTION = new Set(["disque", "memoire", "garde_base", "taille_base", "taches"]);
+const ALERT_ON_ATTENTION = new Set(["disque", "memoire", "garde_base", "taille_base"]);
 /** Même contrôle déjà signalé depuis moins de 24 h : l'historique le garde, la cloche ne resonne pas. */
 export const INCIDENT_QUIET_HOURS = 24;
 export const INCIDENT_KEEP_DAYS = 365;
 
 /** Préfixe des tâches faites une seule fois par jour, relevées une par une (C12-028). */
 const QUOTIDIEN = "quotidien:";
+/** Préfixe des tâches faites à chaque passe : un incident par tâche (C14-063). */
+const TACHE = "tache:";
+/** Ancien incident commun à toutes les tâches, encore ouvert le jour du changement. */
+const TACHES_COMMUN = "taches";
 
 const bad = (s: string): s is "attention" | "panne" => s === "attention" || s === "panne";
 export const mustAlert = (c: Pick<Seen, "code" | "status">) =>
   c.status === "panne" ||
-  (c.status === "attention" && (ALERT_ON_ATTENTION.has(c.code) || c.code.startsWith(QUOTIDIEN)));
+  (c.status === "attention" &&
+    (ALERT_ON_ATTENTION.has(c.code) || c.code.startsWith(QUOTIDIEN) || c.code.startsWith(TACHE)));
 
 /** Message d'erreur sans donnée d'un restaurant : une requête refusée cite ses valeurs, une adresse peut s'y trouver. */
 export const safeTaskError = (e: string) =>
   /failed query|params:|@/i.test(e) ? "détail dans le journal du serveur" : e.replace(/\s+/g, " ").slice(0, 160);
 
 /** Une tâche peut échouer une fois (service extérieur qui ne répond pas) : la cloche attend la deuxième passe de suite. */
-export const waitsSecondPass = (code: string) => code === "taches";
+export const waitsSecondPass = (code: string) => code.startsWith(TACHE);
 
-/** Étapes du planificateur en échec, ramenées à un contrôle comme les autres. */
-export const tasksCheck = (failed: readonly { name: string; error: string }[]): Seen => ({
-  code: "taches",
-  label: "Tâches automatiques",
-  status: failed.length ? "attention" : "ok",
-  detail: failed.length
-    ? `En échec : ${failed.map((f) => `${f.name} (${safeTaskError(f.error)})`).join(" ; ")}`
-    : "Toutes les tâches ont tourné.",
-});
+/**
+ * Étapes du planificateur en échec : un incident chacune. Rangées ensemble, une tâche en panne durable (un service extérieur
+ * fermé) cachait les suivantes : l'incident était déjà ouvert et la cloche ne sonnait plus (C14-063). `open` : codes des
+ * incidents en cours ; ceux dont la tâche n'est plus en échec se ferment.
+ */
+export const taskChecks = (failed: readonly { name: string; error: string }[], open: readonly string[]): Seen[] => {
+  const ko = failed.map((f) => ({
+    code: `${TACHE}${f.name}`,
+    label: `Tâche automatique : ${f.name}`,
+    status: "attention",
+    detail: safeTaskError(f.error),
+  }));
+  const back = open.filter(
+    (code) => code === TACHES_COMMUN || (code.startsWith(TACHE) && !ko.some((k) => k.code === code)),
+  );
+  return [...ko, ...back.map((code) => ({ code, label: code, status: "ok", detail: "" }))];
+};
 
 /**
  * Tâche faite une seule fois par jour (journal, durées de conservation, taux légaux) : la passe suivante ne la refait pas, donc
