@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { saveNativePushAction } from "@/app/(app)/notifications/actions";
 import { saveTabletPushAction } from "@/app/tablette/actions";
+import { registerDevice } from "@/lib/notify/android-channels";
 import { safeNotificationHref } from "@/lib/notify/notification-href";
 
 /**
@@ -21,6 +22,7 @@ interface PushPlugin {
   checkPermissions(): Promise<{ receive: Perm }>;
   requestPermissions(): Promise<{ receive: Perm }>;
   register(): Promise<void>;
+  createChannel?: (channel: object) => Promise<void>;
   addListener(event: string, fn: (data: unknown) => void): Promise<{ remove: () => Promise<void> }>;
 }
 interface CapacitorGlobal {
@@ -50,7 +52,7 @@ export async function activateNativePush(): Promise<string> {
   const { receive } = await p.push.requestPermissions();
   if (receive !== "granted")
     return "Notifications refusées : autorisez-les pour cette application dans les réglages du téléphone.";
-  await p.push.register();
+  await registerDevice(p.push, p.platform);
   return "Ce téléphone recevra les notifications.";
 }
 
@@ -93,7 +95,7 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
     void p.push
       .checkPermissions()
       .then(({ receive }) => {
-        if (receive === "granted") return p.push.register();
+        if (receive === "granted") return registerDevice(p.push, p.platform);
         let asked = false;
         try {
           asked = window.localStorage.getItem(ASKED) === "1";
@@ -122,7 +124,7 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
     if (!p) return;
     try {
       const { receive } = await p.push.requestPermissions();
-      if (receive === "granted") await p.push.register();
+      if (receive === "granted") await registerDevice(p.push, p.platform);
       else setMsg("Notifications refusées : vous pourrez les autoriser plus tard dans les réglages du téléphone.");
     } catch {
       setMsg("Les notifications n'ont pas pu être activées sur ce téléphone.");

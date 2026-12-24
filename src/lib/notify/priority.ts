@@ -161,6 +161,9 @@ export const waitsForReturn = (category: string, kind: string) =>
 /** Au-delà, les notifications gardées la nuit arrivent en une seule au matin : dix sonneries à 7 h ne sont plus lues. */
 export const NIGHT_SUMMARY_OVER = 3;
 
+/** Cloche et e-mail ; le téléphone a sa limite à lui (`TEMPLATE_LIMITS`). */
+export const BODY_MAX = 2000;
+
 /** Texte du matin, et la page à ouvrir : celle des notifications si elles ne parlent pas toutes de la même. */
 export function nightSummary(list: readonly { title: string; href: string | null }[]) {
   const titles = [...new Set(list.map((x) => x.title))];
@@ -168,7 +171,7 @@ export function nightSummary(list: readonly { title: string; href: string | null
   const href = list[0]?.href ?? null;
   return {
     title: `${list.length} notifications de la nuit`,
-    body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`.slice(0, 500),
+    body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`,
     href: href && list.every((x) => x.href === href) ? href : "/notifications",
   };
 }

@@ -49,7 +49,9 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
+import { cutText } from "@/lib/format/couper";
 import {
+  BODY_MAX,
   FULL_LIST,
   LEAVE_PREF,
   NIGHT_PREF,
@@ -327,7 +329,7 @@ export async function dispatchNotification(
   const place = await placeOf(dbx, organizationId, n);
   // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
   const href = place.href && !pathRemoved(place.href.split(/[?#]/)[0]!) ? place.href : null;
-  const body = [place.name, n.body].filter(Boolean).join(" · ").slice(0, 500);
+  const body = cutText([place.name, n.body].filter(Boolean).join(" · "), BODY_MAX);
   const [org] = await dbx
     .select({
       name: schema.organizations.name,
@@ -1084,7 +1086,7 @@ export async function pushToHaccpTablets(
       channel: "push",
       status: "en_attente",
       pushSubscriptionId: r.id,
-      payload: { body: (n.body ?? "").slice(0, 500), href: n.href ?? null, kind: n.kind },
+      payload: { body: cutText(n.body ?? "", TEMPLATE_LIMITS.push.body), href: n.href ?? null, kind: n.kind },
     });
   if (rows.length) schedulePushFlush();
   return rows.length;
@@ -1576,7 +1578,16 @@ export async function saveNativePushSubscription(
       .values({ organizationId: ctx.organizationId, userId: ctx.userId, endpoint, p256dh: "", auth: "", label })
       .onConflictDoUpdate({
         target: [S.organizationId, S.endpoint],
-        set: { userId: ctx.userId, label },
+        set: {
+          userId: ctx.userId,
+          label,
+          // Même tablette appairée à nouveau (C16-105) : le jeton est le même, la ligne gardait sa vieille date et
+          // `pushToHaccpTablets`, qui ne sert que les jetons postérieurs à l'appairage, ne lui envoyait plus rien.
+          createdAt: sql`CASE WHEN ${S.userId} <> excluded.user_id OR EXISTS (
+            SELECT 1 FROM ${schema.tabletDevices} t
+            WHERE t.service_user_id = excluded.user_id AND t.paired_at > ${S.createdAt}
+          ) THEN now() ELSE ${S.createdAt} END`,
+        },
       })
       .returning({ id: S.id });
     // Jeton renvoyé à chaque ouverture de l'application : une trace seulement quand l'appareil change de main.
