@@ -276,7 +276,12 @@ export async function reviewQrChoice(ctx: AccessContext, establishmentId: string
   if (usable.length < 2 || !usable.some((r) => r.code === "google")) return null;
   return {
     mode: (settings && isQrMode(settings.qrMode) ? settings.qrMode : "equilibre") as QrMode,
-    platforms: usable.map((r) => r.label),
+    // Google est lu tout seul ; ailleurs le nombre d'avis a été relevé à la main : son jour est dit.
+    platforms: usable.map((r) => ({
+      label: r.label,
+      count: r.count,
+      recordedOn: r.auto || r.count === null ? null : r.recordedOn,
+    })),
   };
 }
 

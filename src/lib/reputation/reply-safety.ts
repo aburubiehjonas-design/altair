@@ -5,7 +5,8 @@
  *
  * - Marqueur non remplacé (« @[Prénom] », « [Nom] », « {{prenom}} », « {prenom} ») : jamais publié.
  * - Réponse qui cite une autre note que celle de l'avis (« 3 étoiles » sur un avis 2 ★) : jamais publiée.
- * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, discrimination, menace juridique) : à relire.
+ * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, blessure, discrimination, gestes déplacés,
+ *   menace juridique) : à relire.
  * - Avis écrit dans une autre langue que la réponse : à relire (ou réponse ALTAIR écrite dans la langue de l'avis).
  */
 
@@ -137,13 +138,23 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       "mouldy",
       "moldy",
       "maggot",
+      "pregnant",
+      "listeri",
+      "salmonel",
+      "toxoplasm",
     ],
     patterns: [
       /\brats?\b/,
       /(?<!bateau[x]?[ -])\bmouches?\b/,
       /\b(?:cheveux?|poils?|hairs?)\b[^.]{0,20}\b(?:dans|sur|in|on)\b/,
       /\b(?:trouve|decouvert|avait|avec|found)\b[^.]{0,20}\b(?:cheveux?|poils?|hairs?)\b/,
-      /\b(?:fly|flies|bugs?) in\b/,
+      /\b(?:fly|flies|bugs?|worms?) in\b/,
+      // « des vers dans le poisson », « un ver vivant », sans retenir « vers 20 h » ni « vers la gare ».
+      /\b(?:un|petit|gros) ver\b/,
+      /\bvers (?:dans (?:le|la|les|l'|mon|ma|mes|notre|nos|son|sa)|blancs?|vivants?)\b/,
+      /\b(?:des|petits|gros|trouve) vers\b(?! \d)/,
+      // Femme enceinte mal servie, sans retenir « dans l'enceinte du musée » ni « les enceintes trop fortes ».
+      /(?<!l'|\b(?:une|les|des|ces|cette|leurs?|deux|grosses?|petites?) )\benceintes?\b/,
       /\b(?:bouts?|morceaux?|eclats?) d[e'] ?(?:verre|plastique|metal|ferraille)\b/,
     ],
   },
@@ -181,9 +192,28 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       "etrangle",
       "choked",
       "choking",
+      "blesse",
+      "blessure",
+      "brulure",
+      "fractur",
+      "points de suture",
+      "entorse",
+      "injur",
+      "ankle",
+      "bitten",
     ],
     // « s'est étouffée », sans retenir « une chaleur étouffante » ni un plat « à l'étouffée ».
-    patterns: [/(?<!a l')\betouff(?:er|ee?s?)\b/],
+    patterns: [
+      /(?<!a l')\betouff(?:er|ee?s?)\b/,
+      // Morsure, sans retenir « mordu de cuisine italienne ».
+      /\bmord(?:ue?s?|re|ait)\b(?! d[e'])/,
+      /\bmorsures?\b/,
+      // Chute : « tombée dans l'escalier », sans retenir « tombés sur ce restaurant ».
+      /\b(?:tomb|chut|gliss|trebuch)\w* (?:\w+ ){0,2}(?:dans|de|du|d'une?|sur|a cause d\w*) ?(?:l'|la |le |les |des |une? |ma |mon )?(?:escaliers?|marches?|chaise|tabouret|banquette|sol|carrelage)\b/,
+      /\b(?:sol|carrelage|escaliers?|marches?) (?:\w+ )?glissante?s?\b/,
+      /\b(?:cheville|jambe|bras|poignet|dent|pied|genou|nez|epaule|doigt|main)s? (?:\w+ )?(?:casse|foule|tordu|ouvert|coupe)e?s?\b/,
+      /\b(?:casse|foule|tordu|coupe) (?:une?|la|le|ma|mon) (?:cheville|jambe|bras|poignet|dent|pied|genou|nez|epaule|doigt|main)\b/,
+    ],
   },
   {
     code: "conflit",
@@ -215,6 +245,13 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       "sexis",
       "misogyn",
       "attouchement",
+      "tripot",
+      "geste deplace",
+      "gestes deplaces",
+      "propos deplaces",
+      "remarque deplacee",
+      "remarques deplacees",
+      "groped",
       "tribunal",
       "huissier",
       "mise en demeure",
@@ -224,6 +261,9 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
     ],
     // Vol : « on m'a volé mon sac », « c'est du vol », sans retenir « volaille » ni « à la volée ».
     patterns: [
+      /\bmains? (?:tres |trop |un peu )?baladeuses?\b/,
+      /\bfess(?:es|iers?)\b/,
+      /\bmains? sur (?:la|les|ma|mes|sa|ses) (?:cuisses?|seins?|poitrine|jambes?|hanches?)\b/,
       /(?<!a la )\bvol(?:ee?s?|eurs?|euses?)\b/,
       /\bfai(?:t|re|sait) voler\b/,
       /\b(?:du|le|un) vol\b(?! au vent|-au-vent)/,
