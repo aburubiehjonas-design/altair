@@ -53,13 +53,14 @@ export function DayView({ v }: { v: PlanningView }) {
     );
   };
   const axis = (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 text-xs text-muted" aria-hidden>
+    <div className="grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] gap-2 text-xs text-muted" aria-hidden>
       <span />
       <div className="num relative h-4">
         {[6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26].map((h) => (
           <span
             key={h}
-            className="absolute -translate-x-1/2"
+            // Fenêtre étroite (iPad partagé en deux) : une heure sur deux, sinon les chiffres se chevauchent.
+            className={cn("absolute -translate-x-1/2", h % 4 === 0 && "max-sm:hidden")}
             style={{ left: `${((h * 60 - from) / (to - from)) * 100}%` }}
           >
             {h % 24}h
@@ -126,7 +127,7 @@ export function DayView({ v }: { v: PlanningView }) {
                   return (
                     <div
                       key={r.employee.id}
-                      className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs"
+                      className="grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] items-center gap-2 text-xs"
                       data-day-row={r.employee.id}
                     >
                       <span className="truncate" title={name}>
@@ -157,7 +158,10 @@ export function DayView({ v }: { v: PlanningView }) {
                   );
                 })}
                 {open.map((x) => (
-                  <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
+                  <div
+                    key={x.id}
+                    className="grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] items-center gap-2 text-xs"
+                  >
                     <span className="truncate text-warning">À pourvoir</span>
                     <DayTrack
                       cell={{
@@ -176,7 +180,10 @@ export function DayView({ v }: { v: PlanningView }) {
                   </div>
                 ))}
                 {canManage && (
-                  <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs" data-day-row={`equipe:${team}`}>
+                  <div
+                    className="grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] items-center gap-2 text-xs"
+                    data-day-row={`equipe:${team}`}
+                  >
                     <span className="truncate text-muted">+ Shift à pourvoir</span>
                     <DayTrack
                       cell={{

@@ -38,4 +38,14 @@ describe("tâche automatique, restaurant par restaurant", () => {
     await expect(tout()).rejects.toThrow("connexion perdue");
     expect(essais).toBe(ECHECS_DE_SUITE_MAX);
   });
+
+  it("vingt documents en échec chez un seul restaurant : les autres sont traités (C12-035)", async () => {
+    const suite = chacun("essai", log());
+    const faits: string[] = [];
+    for (let i = 0; i < 50; i++)
+      await suite.essayer(`document ${i}`, () => Promise.reject(new Error("document illisible")), "A");
+    for (const r of ["B", "C"]) await suite.essayer(`document de ${r}`, async () => void faits.push(r), r);
+    expect(faits).toEqual(["B", "C"]);
+    expect(() => suite.conclure()).toThrow("50 sur 52");
+  });
 });

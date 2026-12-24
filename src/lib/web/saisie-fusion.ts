@@ -9,6 +9,9 @@ export const CHAMPS_LUS = "_lu";
 export const champsLus = (values: Record<string, string | null | undefined>): string =>
   JSON.stringify(Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v ?? ""])));
 
+/** Un navigateur envoie les retours à la ligne en CRLF : une réponse de plusieurs lignes passait pour modifiée. */
+const net = (v: string) => v.replace(/\r\n?/g, "\n").trim();
+
 /** Champs que la personne n'a pas touchés. Page ouverte avant ce champ, ou contenu illisible : aucun (comme avant). */
 export function champsInchanges(f: FormData): ReadonlySet<string> {
   const raw = f.get(CHAMPS_LUS);
@@ -22,9 +25,9 @@ export function champsInchanges(f: FormData): ReadonlySet<string> {
   if (!lus || typeof lus !== "object" || Array.isArray(lus)) return new Set();
   const envoye = (k: string) => {
     const v = f.get(k);
-    return typeof v === "string" ? v.trim() : "";
+    return typeof v === "string" ? net(v) : "";
   };
-  return new Set(Object.entries(lus).flatMap(([k, v]) => (typeof v === "string" && v.trim() === envoye(k) ? [k] : [])));
+  return new Set(Object.entries(lus).flatMap(([k, v]) => (typeof v === "string" && net(v) === envoye(k) ? [k] : [])));
 }
 
 /** La saisie, avec la valeur enregistrée pour chaque champ non touché. */

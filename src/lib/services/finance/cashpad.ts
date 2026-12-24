@@ -30,7 +30,7 @@ import {
 } from "@/lib/cashpad/client";
 import { archiveToCsv, cashpadRef, parisDateTime, ticketKey } from "@/lib/cashpad/convert";
 import { parseSalesImport } from "@/lib/imports/sales-format";
-import { nextSyncAfter } from "@/lib/integrations/health";
+import { nextSyncAfter, pannePassagere } from "@/lib/integrations/health";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
@@ -303,7 +303,9 @@ export async function testCashpad(
     };
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
-    await dbx.update(IC).set({ status: "error", lastError: e.message }).where(connexionInchangee(c));
+    // Cashpad en panne une minute : la caisse reliée le reste, la lecture automatique continue (C07-052).
+    if (!(c.status === "connected" && e instanceof CashpadError && pannePassagere(e.status)))
+      await dbx.update(IC).set({ status: "error", lastError: e.message }).where(connexionInchangee(c));
     return { ok: false, error: e.message, closures: 0, sample: null };
   }
 }

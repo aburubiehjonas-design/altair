@@ -221,7 +221,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       hidden={{ id: r.id }}
                       submit="Annuler la publication"
                       buttonClass={`${btn} text-danger`}
-                      confirm="Annuler la publication de cette réponse ?"
+                      confirm="Annuler la publication ? Cette réponse ne partira pas sur Google."
                     />
                   </div>
                 </div>

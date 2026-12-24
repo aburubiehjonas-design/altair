@@ -52,9 +52,9 @@ export function decodeText(bytes: Uint8Array): string {
 }
 
 /** Lit un fichier en tableau de lignes de cellules texte. */
-export function readTable(fileName: string, bytes: Uint8Array): string[][] {
+export function readTable(fileName: string, bytes: Uint8Array, opts: XlsxReadOptions = {}): string[][] {
   if (bytes.byteLength > MAX_PRICE_LIST_BYTES) throw new PriceListError("Fichier trop volumineux (5 Mo maximum).");
-  if (/\.xlsx$/i.test(fileName)) return readXlsx(bytes);
+  if (/\.xlsx$/i.test(fileName)) return readXlsx(bytes, opts);
   if (/\.xls$/i.test(fileName))
     throw new PriceListError(
       "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou .csv.",
@@ -103,8 +103,8 @@ function colIndex(ref: string): number {
 }
 
 /** Lecteur .xlsx minimal : première feuille, valeurs brutes (texte, nombres), sans formules ni mise en forme. */
-export function readXlsx(bytes: Uint8Array): string[][] {
-  const first = readXlsxSheets(bytes)[0];
+export function readXlsx(bytes: Uint8Array, opts: XlsxReadOptions = {}): string[][] {
+  const first = readXlsxSheets(bytes, opts)[0];
   if (!first) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return first.rows;
 }
@@ -155,11 +155,11 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   if (!sheets.length || sheets.every((x) => !x.path))
     sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
   const shared = [...balises(read("xl/sharedStrings.xml") ?? "", "si")].map((b) => texts(b.contenu ?? ""));
-  const styles = opts.typed ? cellStyles(read("xl/styles.xml") ?? "") : null;
+  const styles = opts.typed || opts.percent ? cellStyles(read("xl/styles.xml") ?? "") : null;
   const out: { name: string; rows: string[][] }[] = [];
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
-    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows) });
+    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows, opts) });
   }
   if (!out.length) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return out;
@@ -173,11 +173,15 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
  */
 export interface XlsxReadOptions {
   typed?: boolean;
+  /** Une cellule au format « % » se lit comme elle s'affiche : Excel enregistre 0.2 pour « 20 % » (perte d'une fiche). */
+  percent?: boolean;
   /** Lignes lues au plus par feuille (par défaut MAX_PRICE_LIST_ROWS). */
   maxRows?: number;
 }
-type CellKind = "date" | "time" | "datetime" | null;
+type CellKind = "date" | "time" | "datetime" | "percent" | null;
 const BUILTIN_DATE: Record<number, CellKind> = {
+  9: "percent",
+  10: "percent",
   14: "date",
   15: "date",
   16: "date",
@@ -215,7 +219,7 @@ function kindOfFormat(code: string): CellKind {
   const c = code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, "").toLowerCase();
   const time = /[hs]/.test(c);
   if (/[dy]/.test(c)) return time ? "datetime" : "date";
-  return time ? "time" : null;
+  return time ? "time" : c.includes("%") ? "percent" : null;
 }
 function cellStyles(xml: string): CellKind[] {
   const custom = new Map<number, string>();
@@ -231,7 +235,7 @@ function cellStyles(xml: string): CellKind[] {
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Nombre de jours Excel (système 1900) → texte, sans flottant dans le résultat : calcul en secondes entières. */
-function excelSerial(v: string, kind: Exclude<CellKind, null>): string {
+function excelSerial(v: string, kind: Exclude<CellKind, null | "percent">): string {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return v;
   const secs = Math.round(n * 86400);
@@ -242,6 +246,10 @@ function excelSerial(v: string, kind: Exclude<CellKind, null>): string {
   const d = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
   const date = `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
   return kind === "datetime" || rest ? `${date} ${time}` : date;
+}
+function percentCell(v: string): string {
+  const n = tidyNumber(v);
+  return /^\d+(\.\d+)?$/.test(n) ? `${new D(n).times(100).toDecimalPlaces(6).toFixed()}%` : v;
 }
 function tidyNumber(v: string): string {
   if (v.length > 60 || !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d{1,2})?$/i.test(v)) return v;
@@ -256,6 +264,7 @@ function sheetRows(
   shared: string[],
   styles: CellKind[] | null = null,
   maxRows: number = MAX_PRICE_LIST_ROWS,
+  opts: XlsxReadOptions = { typed: true },
 ): string[][] {
   const out: string[][] = [];
   // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
@@ -274,7 +283,8 @@ function sheetRows(
       else if (v !== undefined) value = unescapeXml(v);
       if (styles && v !== undefined && (t === null || t === "n")) {
         const kind = styles[Number(attr(a, "s") ?? 0)] ?? null;
-        value = kind ? excelSerial(value, kind) : tidyNumber(value);
+        if (kind === "percent" && opts.percent) value = percentCell(value);
+        else if (opts.typed) value = kind && kind !== "percent" ? excelSerial(value, kind) : tidyNumber(value);
       }
       const col = ref ? colIndex(ref) : cells.length;
       if (col < MAX_COLUMNS) cells[col] = value;
@@ -302,23 +312,38 @@ function classify(header: string): { col: Col; score: number } | null {
   const h = normalizeLabel(header),
     w = h.split(" ");
   if (!h) return null;
+  // « Unité de prix » dit l'unité, « Date tarif » et « Évolution prix » ne sont pas des prix (audit 24/12).
+  if (/^unites? (de |du )?(prix|tarif)\b/.test(h)) return { col: "unit", score: 1 };
+  if (/\b(date|evolution|variation|hausse|baisse|ecart)\b|^remise\b/.test(h)) return null;
   if (/\b(prix|tarif|pu|cout)\b/.test(h) || h === "p u ht" || h === "ht") {
     let score = 1;
     if (/\bht\b/.test(h)) score += 2;
     if (/\bttc\b/.test(h)) score -= 3;
     if (/\b(nouveau|new|actuel)\b/.test(h)) score += 2;
     if (/\b(ancien|old|precedent)\b/.test(h)) score -= 2;
+    // Le prix payé, jamais le prix public ni le prix de vente conseillé quand les deux sont dans le fichier (audit 24/12).
+    if (/\b(net|nets|remise|achat|facture)\b/.test(h)) score += 2;
+    if (/\b(public|publics|conseille|vente|pvc|brut|catalogue)\b/.test(h)) score -= 4;
     return { col: "price", score };
   }
-  if (w.some((x) => ["ref", "reference", "references", "code", "sku"].includes(x))) return { col: "ref", score: 1 };
+  // « Code famille », « Libellé famille », « Nom fournisseur » : lus seulement si le fichier n'a rien de mieux.
+  const aside = /\b(famille|sous famille|categorie|rayon|marque|tva|client|fournisseur)\b/.test(h) ? 0 : 1;
+  if (w.some((x) => ["ref", "reference", "references", "code", "sku"].includes(x)))
+    return /\b(famille|sous famille|categorie|rayon|marque|tva|client)\b/.test(h) ? null : { col: "ref", score: aside };
   if (
     w.some((x) =>
       ["designation", "libelle", "produit", "produits", "article", "articles", "description", "nom"].includes(x),
     )
   )
-    return { col: "name", score: 1 };
+    return { col: "name", score: aside };
   if (w.some((x) => ["unite", "unites", "uv", "uc"].includes(x))) return { col: "unit", score: 1 };
   return null;
+}
+
+/** Nombre écrit par Excel avec un exposant (« 1.2E-2 » pour 0,012) → décimal simple ; null pour tout autre texte. */
+export function scientificCell(raw: string | null | undefined): string | null {
+  const v = String(raw ?? "").trim();
+  return /^\d(\.\d{1,20})?E[+-]?\d{1,2}$/i.test(v) ? new D(v).toFixed() : null;
 }
 
 /** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 ») → décimal normalisé ≥ 0, ou null. */

@@ -1,3 +1,4 @@
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -174,6 +175,7 @@ export default async function ReplyRulesPage({
           hidden={{
             establishmentId: est.id,
             ...Object.fromEntries(LEVEL_KEYS.map((k) => [`autoWas_${k}`, levelOn(k) ? "on" : ""])),
+            [CHAMPS_LUS]: champsLus(Object.fromEntries(LEVEL_KEYS.map((k) => [`text_${k}`, text(k)]))),
           }}
           submit="Valider"
           buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"

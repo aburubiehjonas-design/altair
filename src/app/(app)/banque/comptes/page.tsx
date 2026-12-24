@@ -174,7 +174,7 @@ export default async function AccountsPage({
                   action={deleteAccountAction}
                   hidden={{ id: a.account.id, establishmentId: est.id }}
                   submit="Supprimer le compte et ses opérations"
-                  confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${pluriel(a.transactions, "opération")} ?`}
+                  confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${pluriel(a.transactions, "opération")} ? Les factures payées par ces opérations redeviennent à payer.`}
                   className="mt-3 inline-block space-y-0! align-top max-sm:block"
                   buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8 disabled:opacity-50 max-sm:w-full"
                 />
@@ -216,6 +216,7 @@ export default async function AccountsPage({
                       action={removeRuleAction}
                       hidden={{ id: r.id }}
                       submit="Retirer"
+                      confirm={`Retirer la règle « ${r.keyword} » ? Les opérations déjà classées le restent ; les prochaines ne le seront plus par cette règle.`}
                       className="space-y-0!"
                       buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
                     />

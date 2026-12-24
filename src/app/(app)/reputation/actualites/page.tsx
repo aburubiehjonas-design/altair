@@ -87,7 +87,7 @@ function PostCard({
             hidden={{ id: p.id }}
             submit="Écarter"
             pending="…"
-            confirm="Écarter cette actualité ?"
+            confirm="Écarter cette actualité ? Elle ne sera pas publiée sur Google."
             buttonClass={`${small} text-danger`}
             className="space-y-0"
           />

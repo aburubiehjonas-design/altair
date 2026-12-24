@@ -51,9 +51,12 @@ const dec = (v: string | null | undefined) => {
   }
 };
 
-/** Lignes qui ne sont pas des produits (port, consigne, remise, frais…) : jamais reliées, jamais à confirmer. */
+/**
+ * Lignes qui ne sont pas des produits (port, consigne, remise, frais…) : jamais reliées, jamais à confirmer. « Saumon frais »,
+ * « Fruits frais de saison » et « Port-Salut » sont des produits : « frais » ne compte qu'en tête ou devant une charge.
+ */
 const NOT_PRODUCT =
-  /\b(frais|port|transport|livraison|consigne|deconsigne|remise|ristourne|escompte|eco[- ]?participation|eco[- ]?contribution|taxe|cotisation|abonnement|location|acompte|avoir)\b/;
+  /^frais\b|\bfrais (?:de |d )?(?:port|livraison|transport|gestion|dossier|facturation|service|traitement|emballage|preparation|carburant|deplacement|fixes?)\b|\bport\b(?! salut)|\b(transport|livraison|consigne|deconsigne|remise|ristourne|escompte|eco[- ]?participation|eco[- ]?contribution|taxe|cotisation|abonnement|location|acompte|avoir)\b/;
 export function looksLikeProduct(label: string): boolean {
   const n = normalizeLabel(label);
   return /[a-z]{3}/.test(n) && !NOT_PRODUCT.test(n);

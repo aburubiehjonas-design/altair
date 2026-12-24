@@ -308,7 +308,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                           submit="Archiver"
                           hidden={{ id: r.offer.offer.id }}
                           buttonClass="text-xs text-muted underline hover:text-fg"
-                          confirm="Archiver cette offre ?"
+                          confirm="Archiver cette offre ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes."
                           className="space-y-0"
                         />
                       </td>

@@ -34,11 +34,13 @@ import {
   receiveOrder,
   receptionAlreadySaved,
   reorderOrder,
+  orderDraftDifferences,
   saveOrderDraft,
   type OrderLinesInput,
   type ReceptionInput,
 } from "@/lib/services/purchasing/orders";
 import { asForm } from "@/lib/web/action-args";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { logged } from "@/lib/fallback";
 
 export type OrderState = {
@@ -100,6 +102,18 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
   let mail = "",
     waiting = false;
   try {
+    const other = await changedByOther(
+      s.ctx,
+      {
+        entityType: "purchase_order",
+        entityId: id,
+        action: "purchase_order.save",
+        label: "cette commande",
+        detail: () => orderDraftDifferences(s.ctx, id, payload),
+      },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
     if (str(f, "intent") === "send") {
       // AC-05 : pas d'envoi pour une date passée ou un jour où le fournisseur ne livre pas.
