@@ -15,6 +15,10 @@ import {
   absent,
   blocChiffres,
   borneDite,
+  douzeMois,
+  moisDe,
+  nomMois,
+  semaineCourte,
   estAlcool,
   dansLaBorne,
   lienPeriode,
@@ -22,16 +26,17 @@ import {
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 import { chargeDite, ventes } from "@/lib/services/steering/ialtair-finance";
+import {
+  achatsA,
+  moisA,
+  prixCarte,
+  sansFiche,
+  serviceA,
+  servicePalmares,
+} from "@/lib/services/steering/ialtair-seuils";
 import { rythmeDeVente, ventesHors } from "@/lib/services/steering/ialtair-precision";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
-/** « 02/11 au 08/11/26 » : tient dans une colonne de téléphone. */
-const semaineCourte = (lundi: string) => {
-  const [de, a] = [frDate(lundi), frDate(addDaysIso(lundi, 6))];
-  return `${de.slice(0, 5)} au ${a.slice(0, 6)}${a.slice(8)}`;
-};
-const nomMois = (j: string) =>
-  new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
 const MOIS_MAX = 12;
 
@@ -53,11 +58,6 @@ const NOMS = {
   semaines: ["semaine", "semaines", "Semaine"],
   mois: ["mois", "mois", "Mois"],
 } as const;
-
-const douzeMois = (d: Demande): PeriodeLue => {
-  const an = { from: addDaysIso(d.today, -365), to: addDaysIso(d.today, -1) };
-  return { nature: "plage", period: an, entiere: an, enCours: false, dit: "les douze derniers mois", parDefaut: true };
-};
 
 /** La période d'une limite : des semaines, des mois ou des samedis se comptent sur une année, pas sur le mois en cours. */
 function periodeDeLaLimite(d: Demande, c: De<"limite">): PeriodeLue {
@@ -408,16 +408,6 @@ async function semaines(d: Demande, { mesure }: De<"semaines">): Promise<Bloc> {
     ],
     liens: lienVentes(d, p),
   });
-}
-
-/** Les mois de la période, le premier et le dernier coupés à ses dates. */
-function moisDe({ from: debut, to }: Period): Period[] {
-  const out: Period[] = [];
-  for (let from = debut; from <= to; from = addDaysIso(monthOf(from).to, 1)) {
-    const fin = monthOf(from).to;
-    out.push({ from, to: fin < to ? fin : to });
-  }
-  return out;
 }
 
 /** « L'évolution du CA sur six mois » : une ligne par mois. */
@@ -955,7 +945,7 @@ async function plafond(d: Demande, c: De<"plafond">): Promise<Bloc> {
 
 export const sujetDuCalcul = (
   c: Calcul,
-): "ca" | "caisse" | "couverts" | "achats" | "resultat" | "personnel" | "matiere" | "marge" | "seuil" => {
+): "ca" | "caisse" | "couverts" | "achats" | "resultat" | "personnel" | "matiere" | "marge" | "seuil" | "plats" => {
   if (c.genre === "postes" || c.genre === "plafond") return c.sujet;
   if (c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
@@ -964,11 +954,27 @@ export const sujetDuCalcul = (
   if (c.genre === "tickets") return "caisse";
   if (c.genre === "limite") return c.mesure === "ca" ? "ca" : "couverts";
   if (c.genre === "semaines") return c.mesure === "ticket" ? "couverts" : c.mesure;
+  if (c.genre === "mois_a") return c.sujet;
+  if (c.genre === "achats_a") return "achats";
+  if (c.genre === "service_a") return c.mesure;
+  if (c.genre === "sans_fiche") return "plats";
   return "ca";
 };
 
 export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
   switch (c.genre) {
+    case "mois_a":
+      return moisA(d, c);
+    case "achats_a":
+      return achatsA(d, c);
+    case "service_a":
+      return serviceA(d, c);
+    case "service_palmares":
+      return servicePalmares(d, c);
+    case "prix_carte":
+      return prixCarte(d, c);
+    case "sans_fiche":
+      return sansFiche(d);
     case "hors":
       return ventesHors(d, c.quoi);
     case "rythme":

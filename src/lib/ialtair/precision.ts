@@ -4,7 +4,7 @@
  * la réponse filtre les ventes sur ce mot, ou écrit qu'elle n'a pas pu en tenir compte.
  */
 import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
-import { borneEcrite } from "./calculs";
+import { borneEcrite } from "./bornes";
 import { MOTS_DE_PERIODE } from "./periode";
 import { normaliser } from "./texte";
 

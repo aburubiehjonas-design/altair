@@ -527,6 +527,36 @@ export async function countTicketsByAmount(
   return { total: n?.total ?? 0, gardes: n?.gardes ?? 0, premiers };
 }
 
+/**
+ * Ventes HT et couverts de chaque jour, par service. L'heure n'est rendue que sans service écrit : elle permet de le
+ * déduire des horaires réglés. `covers` est null si une ligne n'a pas de couverts.
+ */
+export async function salesByDayAndService(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const service = sql<string | null>`nullif(trim(${e.service}), '')`;
+  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${e.service}), '') IS NULL THEN ${e.soldTime}::text END`;
+  return dbx
+    .select({
+      establishmentId: e.establishmentId,
+      businessDate: e.businessDate,
+      service,
+      soldTime,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+      covers: sql<number | null>`CASE WHEN bool_and(${e.covers} IS NOT NULL) THEN sum(${e.covers})::int END`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, service, soldTime);
+}
+
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),

@@ -62,6 +62,24 @@ const CALCULS: Calcul[] = [
   { genre: "gain", montant: "10000", sens: 1 },
   { genre: "gain", montant: "5000", sens: -1 },
   { genre: "achats_par_mois" },
+  { genre: "mois_a", sujet: "personnel", unite: "pct", de: "35" },
+  { genre: "mois_a", sujet: "matiere", unite: "pct", a: "27.5" },
+  { genre: "mois_a", sujet: "marge", unite: "eur", de: "50000", compris: true },
+  { genre: "mois_a", sujet: "resultat", unite: "eur", a: "0" },
+  { genre: "mois_a", sujet: "resultat", unite: "eur", de: "0" },
+  { genre: "achats_a", unite: "jours", de: "1000" },
+  { genre: "achats_a", unite: "semaines", de: "5000", a: "9000" },
+  { genre: "achats_a", unite: "mois", a: "60000" },
+  { genre: "service_a", service: "soir", mesure: "ca", de: "4000" },
+  { genre: "service_a", service: "midi", mesure: "couverts", a: "40" },
+  { genre: "service_a", service: "soir", mesure: "ca", de: "6000", rangs: [4, 5] },
+  { genre: "service_a", service: "soir", mesure: "ca", de: "6000", derniere: true },
+  { genre: "service_palmares", service: "soir", sens: "haut" },
+  { genre: "service_palmares", service: "midi", sens: "bas", rangs: [5] },
+  { genre: "service_palmares", service: "soir", sens: "haut", semaine: true },
+  { genre: "prix_carte", de: "20" },
+  { genre: "prix_carte", quoi: "desserts", a: "8" },
+  { genre: "sans_fiche" },
 ];
 
 describe("calculs", () => {
@@ -82,6 +100,26 @@ describe("calculs", () => {
     ],
     ["et la marge", { genre: "postes", sujet: "personnel" }, { genre: "postes", sujet: "marge" }],
     ["et les couverts", { genre: "semaines", mesure: "ca" }, { genre: "semaines", mesure: "couverts" }],
+    [
+      "et le midi",
+      { genre: "service_a", service: "soir", mesure: "ca", de: "4000" },
+      { genre: "service_a", service: "midi", mesure: "ca", de: "4000" },
+    ],
+    [
+      "et a plus de 36 %",
+      { genre: "mois_a", sujet: "personnel", unite: "pct", a: "33" },
+      { genre: "mois_a", sujet: "personnel", unite: "pct", de: "36" },
+    ],
+    [
+      "et le cout matiere",
+      { genre: "mois_a", sujet: "personnel", unite: "pct", de: "36" },
+      { genre: "mois_a", sujet: "matiere", unite: "pct", de: "36" },
+    ],
+    [
+      "et le pire",
+      { genre: "service_palmares", service: "soir", sens: "haut" },
+      { genre: "service_palmares", service: "soir", sens: "bas" },
+    ],
     ["et 2025", { genre: "manque", cible: "250000" }, null],
     ["et hier", { genre: "manque", cible: "250000" }, null],
   ] as [string, Calcul, Calcul | null][])("suite « %s »", (texte, avant, attendu) =>
@@ -98,6 +136,12 @@ describe("calculs", () => {
     "prix du vin",
     "stock de boissons",
     "commander des boissons",
+    "combien de personnes ce soir",
+    "ca du soir en novembre",
+    "le meilleur plat du soir",
+    "quels salaries n ont pas de fiche",
+    "quel produit a le plus augmente",
+    "masse salariale du mois",
   ])("« %s » n'est pas un calcul", (q) => expect(calculDemande(q, JEUDI)).toBeNull());
 
   it("met la période la plus récente devant", () => {

@@ -17,7 +17,7 @@ import {
   ligneCorrespond,
   stockDemande,
 } from "@/lib/ialtair/filtres";
-import { borneEcrite } from "@/lib/ialtair/calculs";
+import { borneEcrite } from "@/lib/ialtair/bornes";
 import { conditionFournisseur, correspond, motsPropres } from "@/lib/ialtair/precision";
 import { normaliser } from "@/lib/ialtair/texte";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
