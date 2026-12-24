@@ -122,7 +122,7 @@ export default async function CardPage({
               )}
               <div className="rounded-btn bg-white p-3 text-center text-fg">
                 <div
-                  className="mx-auto w-44 [&_svg]:h-auto [&_svg]:w-full"
+                  className="mx-auto w-44 max-w-full [&_svg]:h-auto [&_svg]:w-full"
                   role="img"
                   aria-label="QR code de la carte"
                   dangerouslySetInnerHTML={{ __html: qr }}
