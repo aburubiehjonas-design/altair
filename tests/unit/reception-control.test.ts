@@ -67,4 +67,10 @@ describe("Contrôle de réception (FIN-PURCH-007)", () => {
     expect(c.status).toBe("ecart");
     expect([s(c.creditSuggestions.erreurQuantite), s(c.creditSuggestions.manquant)]).toEqual(["4", "0"]);
   });
+  it("reste arrivé avec un reliquat : la facture unique est juste (C03-136)", () => {
+    const base = { ordered: "10", received: "8", invoiced: "10", tolerancePct: null };
+    expect(s(receptionLineControl(base).creditSuggestions.erreurQuantite)).toBe("2");
+    const c = receptionLineControl({ ...base, receivedLater: "2" });
+    expect([c.invoicedOutside, s(c.creditSuggestions.erreurQuantite)]).toEqual([false, "0"]);
+  });
 });

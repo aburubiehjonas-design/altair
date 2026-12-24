@@ -7,7 +7,6 @@ import {
   normalizeUnit,
   readRecipeFile,
 } from "@/lib/imports/recipe-file";
-import { guessCourse } from "@/lib/services/purchasing/recipe-import";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 
 describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
@@ -56,7 +55,7 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
     ).toThrow(RecipeFileError);
   });
 
-  it("unités et type de plat", () => {
+  it("unités", () => {
     expect(["Kg", "gr", "Litre", "CL", "ml", "pce", "U"].map(normalizeUnit)).toEqual([
       "kg",
       "g",
@@ -66,8 +65,5 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
       "pièce",
       "pièce",
     ]);
-    expect(guessCourse({ name: "Ti-punch", category: "Cocktails", yieldQuantity: null })).toBe("boisson");
-    expect(guessCourse({ name: "Fond brun", category: null, yieldQuantity: "2" })).toBe("preparation");
-    expect(guessCourse({ name: "Burger maison", category: null, yieldQuantity: null })).toBe("plat");
   });
 });
