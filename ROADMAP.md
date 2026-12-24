@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1461)** : Achats (audit 360°, tour 21) : une demande d'avoir signale ce que la facture arrivée ensuite ne compte pas.
+
 **24/12/2026 (v0.1460)** : Achats (audit 360°, tour 20) : demandes d'avoir proposées au centime, sans rien réclamer deux fois ni de non facturé.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.

@@ -7,7 +7,12 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
-import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import {
+  claimsNotBilled,
+  createCreditRequest,
+  getCreditRequest,
+  suggestionsFromOrder,
+} from "@/lib/services/finance/credit-requests";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -27,6 +32,23 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool.end();
 });
+
+/** Facture Pennylane simulée du fournisseur. */
+async function invoice(name: string, product: string, billed: { quantity: string; price: string }) {
+  const lineHt = new D(billed.quantity).times(billed.price).toFixed(2);
+  await db.insert(schema.pennylaneRecords).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    kind: "supplier_invoice",
+    externalId: `avoir-${n}`,
+    number: `PF-${n}`,
+    date: T,
+    amount: lineHt,
+    thirdParty: name.toUpperCase(),
+    lines: [{ label: product, quantity: billed.quantity, unit: "kg", unitPriceHt: billed.price, lineHt }],
+    raw: {},
+  } as never);
+}
 
 /** Une commande d'un nouveau fournisseur, reçue puis facturée dans Pennylane. */
 async function delivered(o: {
@@ -52,24 +74,18 @@ async function delivered(o: {
     receivedDate: T,
     lines: [{ lineId: line, receivedQuantity: o.received, receivedUnitPriceHt: o.notedPrice ?? o.price }],
   });
-  if (o.billed) {
-    const lineHt = new D(o.billed.quantity).times(o.billed.price).toFixed(2);
-    await db.insert(schema.pennylaneRecords).values({
-      organizationId: A.ctx.organizationId,
-      establishmentId: est,
-      kind: "supplier_invoice",
-      externalId: `avoir-${n}`,
-      number: `PF-${n}`,
-      date: T,
-      amount: lineHt,
-      thirdParty: name.toUpperCase(),
-      lines: [{ label: o.product, quantity: o.billed.quantity, unit: "kg", unitPriceHt: o.billed.price, lineHt }],
-      raw: {},
-    } as never);
-  }
+  if (o.billed) await invoice(name, o.product, o.billed);
   const s = (await suggestionsFromOrder(A.ctx, id))!;
   const total = s.suggestions.reduce((t, x) => t.plus(new D(x.quantity).times(x.unitPriceHt)), new D(0));
-  return { rows: s.suggestions.map((x) => [x.reason, x.quantity, x.unitPriceHt]), total: total.toFixed(2), s };
+  return {
+    id,
+    sup,
+    item,
+    name,
+    rows: s.suggestions.map((x) => [x.reason, x.quantity, x.unitPriceHt]),
+    total: total.toFixed(2),
+    s,
+  };
 }
 
 describe("Montant proposé pour une demande d'avoir", () => {
@@ -139,5 +155,41 @@ describe("Montant proposé pour une demande d'avoir", () => {
       notedPrice: "2.2",
     });
     expect([billed.rows, noted.rows, above.rows]).toEqual([[], [], [["erreur_prix", "10", "0.2"]]]);
+  });
+
+  it("demande créée à la réception, facture arrivée ensuite sans le manquant : signalé, avec le montant (C03-182)", async () => {
+    const r = await delivered({ product: "Topinambour", ordered: "10", price: "3", received: "7" });
+    const line = (label: string, itemId: string | null, reason: string, unitPriceHt: string) => ({
+      itemId,
+      label,
+      unit: "kg",
+      reason: reason as "manquant",
+      quantity: "3",
+      unitPriceHt,
+    });
+    const claim = async (lines: ReturnType<typeof line>[]) =>
+      (
+        await createCreditRequest(A.ctx, {
+          establishmentId: est,
+          supplierId: r.sup,
+          requestDate: T,
+          purchaseOrderId: r.id,
+          lines,
+        })
+      ).id;
+    const only = await claim([line("Topinambour", r.item, "manquant", "3")]);
+    const mixed = await claim([line("Topinambour", r.item, "manquant", "3"), line("Cageot cassé", null, "autre", "1")]);
+    const check = async (id: string) => {
+      const c = await claimsNotBilled(A.ctx, (await getCreditRequest(A.ctx, id))!);
+      return c && [c.labels, c.amountHt.toFixed(), c.all];
+    };
+    expect(await check(only)).toBeNull(); // facture inconnue : la demande reste fondée
+    await invoice(r.name, "Topinambour", { quantity: "7", price: "3" });
+    expect(await check(only)).toEqual([["Topinambour"], "9.00", true]);
+    expect(await check(mixed)).toEqual([["Topinambour"], "9.00", false]);
+    // Facturé 9 kg pour 7 livrés : 2 kg restent dus, seul le dernier kilo est sans objet.
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.number, `PF-${n}`));
+    await invoice(r.name, "Topinambour", { quantity: "9", price: "3" });
+    expect(await check(only)).toEqual([["Topinambour"], "3.00", false]);
   });
 });

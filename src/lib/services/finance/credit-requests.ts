@@ -765,8 +765,8 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
   const fmt = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
   const out: CreditSuggestion[] = [];
   const all: CreditSuggestion[] = [];
-  /** Manquants que la facture ne compte pas : dits à l'écran, jamais réclamés. */
-  const notBilled: string[] = [];
+  /** Écarts vus à la réception que la facture ne compte pas : dits à l'écran, jamais réclamés. */
+  const cleared: { itemId: string; reason: "manquant" | "erreur_prix"; quantity: D | null; text: string }[] = [];
   const pl = await orderInvoiceUnchecked(ctx, o, dbx);
   // Facture retrouvée par ressemblance : elle ne prouve un oubli que si au moins un produit de la commande y figure.
   const billedInPennylane = !!pl.match?.lines.some((m) => m.expected && m.doc);
@@ -789,8 +789,20 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
         note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received.plus(c!.receivedLater))} ${unit}`,
       });
     if (sug?.manquant.gt(0) && !reception.hasBackorder) {
-      if (c!.invoiced !== null || billedInPennylane) notBilled.push(`${name} (${fmt(sug.manquant)} ${unit})`);
-      else out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
+      if (c!.invoiced === null && !billedInPennylane)
+        out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
+      else {
+        // Part facturée sans être livrée : déjà réclamée en erreur de quantité, elle ne compte pas ici.
+        const inPennylane = pl.match?.lines.find((m) => m.expected?.lineId === l.id)?.docQuantity ?? received;
+        const free = D.min(sug.manquant, new D(l.quantity).minus(D.max(received, inPennylane)));
+        if (free.gt(0))
+          cleared.push({
+            itemId: l.itemId,
+            reason: "manquant",
+            quantity: free,
+            text: `${name} (${fmt(free)} ${unit})`,
+          });
+      }
     }
     // Prix payé : celui de la facture ALTAIR liée, sinon celui noté à la réception. Un arrondi de ligne n'est pas un écart.
     const kept = c ? received.plus(c.receivedLater) : received;
@@ -812,6 +824,9 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
         expectedUnitPriceHt: price.toString(),
         deliveredUnitPriceHt: price.plus(gap).toString(),
       });
+    // Prix plus haut noté sur le bon, facture au prix commandé : rien n'a été payé en trop.
+    if (rprice.gt(price) && (settled || (c?.invoicedUnitPrice && gap.lte(0))))
+      cleared.push({ itemId: l.itemId, reason: "erreur_prix", quantity: null, text: name });
     if (received.gt(0))
       all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
   }
@@ -865,9 +880,36 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     suggestions: [...out, ...fromPennylane],
     received: all,
     hasBackorder: reception.hasBackorder,
-    notBilled,
+    /** Produits ni livrés ni facturés. */
+    notBilled: cleared.filter((x) => x.reason === "manquant").map((x) => x.text),
+    cleared,
     pennylane: pl.invoice ? { number: pl.invoice.number, added: fromPennylane.length } : null,
   };
+}
+
+/**
+ * Lignes d'une demande encore ouverte que la facture, arrivée depuis, ne compte pas (C03-182) : une demande créée à la
+ * réception réclame le manquant avant que la facture soit connue ; si le fournisseur ne l'a pas facturé, il ne doit rien.
+ * Le montant est celui de ces lignes ; `all` = toute la demande est concernée. Lecture seule : la personne décide.
+ */
+export async function claimsNotBilled(
+  ctx: AccessContext,
+  r: NonNullable<Awaited<ReturnType<typeof getCreditRequest>>>,
+  dbx: DB = defaultDb,
+) {
+  if (!r.order || !["open", "sent"].includes(r.req.status)) return null;
+  const s = await suggestionsFromOrder(ctx, r.order.id, dbx);
+  if (!s?.cleared.length) return null;
+  // Quantité en partie facturée (9 kg pour 7 livrés, 10 commandés) : seule la part non facturée est sans objet.
+  const lines = r.lines.flatMap(({ line: l }) => {
+    const c = s.cleared.find((x) => x.itemId === l.itemId && x.reason === l.reason);
+    if (!c) return [];
+    const quantity = c.quantity ? D.min(c.quantity, l.quantity) : new D(l.quantity);
+    return [{ label: l.label, amount: creditLineAmount(quantity.toString(), l.unitPriceHt) }];
+  });
+  if (!lines.length) return null;
+  const amountHt = Money.sum(lines.map((l) => l.amount));
+  return { labels: lines.map((l) => l.label), amountHt, all: Money.of(r.req.totalHt).sub(amountHt).isZero() };
 }
 
 /** Lignes d'une facture, proposées pour une demande d'avoir (l'utilisateur garde celles concernées). */
