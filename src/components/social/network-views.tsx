@@ -259,7 +259,12 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             {views?.value ? (
               nombre(Number(views.value))
             ) : (
-              <span className="text-sm font-normal text-muted">Donnée manquante</span>
+              <span
+                data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                className="text-sm font-normal text-muted"
+              >
+                Donnée manquante
+              </span>
             )}
           </p>
         </div>
@@ -269,7 +274,12 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             {followers !== null ? (
               nombre(followers)
             ) : (
-              <span className="text-sm font-normal text-muted">Donnée manquante</span>
+              <span
+                data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                className="text-sm font-normal text-muted"
+              >
+                Donnée manquante
+              </span>
             )}
           </p>
         </div>
@@ -814,7 +824,12 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                               {p.stats[n]?.[m.code] ? (
                                 nombre(Number(p.stats[n]![m.code]))
                               ) : (
-                                <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                                <span
+                                  data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                                  className="text-xs font-normal text-muted"
+                                >
+                                  Donnée manquante
+                                </span>
                               )}
                             </dd>
                           </div>
@@ -855,7 +870,12 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                               p.stats[n]?.[m.code] ? (
                                 nombre(Number(p.stats[n]![m.code]))
                               ) : (
-                                <span className="text-xs text-muted">Donnée manquante</span>
+                                <span
+                                  data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                                  className="text-xs text-muted"
+                                >
+                                  Donnée manquante
+                                </span>
                               )
                             ) : (
                               <span className="text-xs text-muted">—</span>

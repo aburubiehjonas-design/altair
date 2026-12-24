@@ -174,6 +174,7 @@ export default async function ExpiryPage({
                       <div className="min-w-0 max-md:text-right">
                         {r.remaining === null ? (
                           <span
+                            data-manque="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu."
                             className="text-xs text-muted"
                             title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
                           >

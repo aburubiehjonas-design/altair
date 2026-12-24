@@ -244,7 +244,12 @@ export default async function MenusPage({
                             {cost.costPerPortion ? (
                               formatEUR(cost.costPerPortion)
                             ) : (
-                              <span className="text-muted">Donnée manquante</span>
+                              <span
+                                data-manque="Le prix ou l'unité d'un ingrédient manque : ouvrez la fiche pour voir lequel."
+                                className="text-muted"
+                              >
+                                Donnée manquante
+                              </span>
                             )}
                           </td>
                           <td data-label="Prix TTC" className="num text-right">

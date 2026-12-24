@@ -363,7 +363,9 @@ describe("Indicateurs de ventes (FIN-SALES-001)", () => {
       "comps",
       "family",
     ]);
-    expect(m.unavailable.filter((u) => u.key !== "family").every((u) => /format ALTAIR v2/.test(u.reason))).toBe(true);
+    expect(m.unavailable.filter((u) => u.key !== "family").every((u) => /il faut la colonne/.test(u.reason))).toBe(
+      true,
+    );
     const empty = await getSalesMetrics(A.ctx, [est], { from: "2024-11-01", to: "2024-11-30" });
     expect(empty.tickets).toMatchObject({ value: null, status: "missing" });
   });

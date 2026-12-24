@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
@@ -43,15 +44,31 @@ export const metadata: Metadata = { title: "Bénéfice avant et après impôt" }
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const eur = (f: Figure) =>
-  f.value === null ? <span className="text-xs text-muted">Donnée manquante</span> : formatEUR(Money.of(f.value));
+  f.value === null ? (
+    <span data-manque={pourquoiManque(f)} className="text-xs text-muted">
+      Donnée manquante
+    </span>
+  ) : (
+    formatEUR(Money.of(f.value))
+  );
 const signed = (f: Figure) => {
-  if (f.value === null) return <span className="text-xs text-muted">Donnée manquante</span>;
+  if (f.value === null)
+    return (
+      <span data-manque={pourquoiManque(f)} className="text-xs text-muted">
+        Donnée manquante
+      </span>
+    );
   const m = Money.of(f.value);
   return <span className={m.isNegative() ? "text-danger" : ""}>{formatEUR(m)}</span>;
 };
 /** Montant retranché : « −x » ; un montant négatif (avoir, impôt en moins sur une perte) s'affiche « +x ». */
 const charge = (f: Figure) => {
-  if (f.value === null) return <span className="text-xs text-muted">Donnée manquante</span>;
+  if (f.value === null)
+    return (
+      <span data-manque={pourquoiManque(f)} className="text-xs text-muted">
+        Donnée manquante
+      </span>
+    );
   return formatDeducted(Money.of(f.value));
 };
 

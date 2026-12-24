@@ -400,7 +400,12 @@ export default async function RecipePage({
                               {l.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
                             </span>
                           ) : (
-                            <span className="text-warning">Donnée manquante</span>
+                            <span
+                              data-manque="Aucun prix connu pour un ingrédient : ajoutez une facture, une réception ou une mercuriale."
+                              className="text-warning"
+                            >
+                              Donnée manquante
+                            </span>
                           )}
                         </td>
                         <td data-label="Coût" className="num text-right">

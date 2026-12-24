@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pourquoiManque } from "@/lib/help/manques";
 
@@ -25,5 +25,23 @@ describe("« Donnée manquante » expliquée", () => {
     expect(card).toContain("Pourquoi ce chiffre manque ?");
     expect(card.match(/data-manque=/g)).toHaveLength(2);
     expect(readFileSync("src/components/help/page-help-panel.tsx", "utf8")).toContain("[data-manque]");
+  });
+});
+
+describe("« Donnée manquante » dans les tableaux (tour 24)", () => {
+  it("les raisons écrites sont des phrases courtes et complètes", () => {
+    const reasons = globSync("src/**/*.tsx").flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/data-manque="([^"]+)"/g)].map((m) => m[1]!),
+    );
+    expect(reasons.length).toBeGreaterThanOrEqual(18);
+    expect(reasons.filter((r) => r.length > 120 || !/^[A-ZÀÉÊ].*\.$/.test(r))).toEqual([]);
+  });
+
+  it("une remarque de méthode n'est jamais donnée comme raison", () => {
+    const note = "Paramètres d'impôt par défaut (15 % puis 25 %) : à confirmer par l'expert-comptable.";
+    expect(pourquoiManque({ warnings: [note, "Aucun salaire dans le contrat."] })).toBe(
+      "Aucun salaire dans le contrat.",
+    );
+    expect(pourquoiManque({ warnings: [note] })).toMatch(/pas encore reçu/);
   });
 });

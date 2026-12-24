@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { lateSalesNotice } from "@/lib/home/late-sales";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
@@ -245,7 +246,9 @@ export default async function BudgetPage({
                   )}
                   <td className="num text-right">
                     {l.actual.value === null ? (
-                      <span className="text-muted">Donnée manquante</span>
+                      <span data-manque={pourquoiManque(l.actual)} className="text-muted">
+                        Donnée manquante
+                      </span>
                     ) : (
                       formatFigure(l.actual)
                     )}
@@ -459,7 +462,9 @@ export default async function BudgetPage({
                             {d.baseRevenueHt ? (
                               eur(d.baseRevenueHt)
                             ) : (
-                              <span className="text-muted">Donnée manquante</span>
+                              <span data-manque="Aucune vente connue le jour comparé." className="text-muted">
+                                Donnée manquante
+                              </span>
                             )}
                           </td>
                           <td className="num text-right font-medium">

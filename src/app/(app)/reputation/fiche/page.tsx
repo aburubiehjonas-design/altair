@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -59,7 +60,9 @@ function Kpi({ k }: { k: FicheKpi }) {
     >
       <p className="text-xs text-muted">{f.label}</p>
       {f.value === null ? (
-        <p className="mt-1 text-sm font-semibold text-muted">Donnée manquante</p>
+        <p data-manque={pourquoiManque(f)} className="mt-1 text-sm font-semibold text-muted">
+          Donnée manquante
+        </p>
       ) : (
         <p className="num mt-1 text-2xl font-bold tracking-tight">
           {formatFigure(f)}

@@ -94,9 +94,9 @@ describe("Indicateurs de ventes (FIN-SALES-001)", () => {
     expect(r.paymentSplit).toEqual([]);
   });
 
-  it("données v1 : champs du format enrichi non calculés, motif « format ALTAIR v2 »", () => {
+  it("données v1 : champs du format enrichi non calculés, motif « il faut la colonne »", () => {
     expect(m.unavailable.map((u) => u.key)).toEqual(["hour", "service", "channel", "server", "discounts", "comps"]);
-    for (const u of m.unavailable) expect(u.reason).toMatch(/format ALTAIR v2/);
+    for (const u of m.unavailable) expect(u.reason).toMatch(/il faut la colonne/);
     for (const b of [m.byHour, m.byService, m.byChannel, m.byServer, m.topProducts, m.byFamily]) {
       expect(b.rows).toEqual([]);
       expect(b.coverage).toMatchObject({ value: null, status: "missing" });
