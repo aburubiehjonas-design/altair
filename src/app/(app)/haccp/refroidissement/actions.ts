@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
@@ -104,6 +105,12 @@ export async function saveCoolingMethodAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const id = str(f, "id");
+    const autre = await changedByOther(
+      ctx,
+      { entityType: "cooling_method", entityId: id, action: "cooling_method.update" },
+      f,
+    );
+    if (autre) throw new HaccpError(autre);
     await saveCoolingMethod(ctx, {
       id,
       establishmentId: str(f, "establishmentId"),

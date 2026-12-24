@@ -46,7 +46,7 @@ export default async function SecurityPage() {
           ))}
         </ul>
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-muted">
-          Une question précise sur la sécurité ou sur vos données personnelles ? La page{" "}
+          Une question précise sur la sécurité ou sur vos données personnelles&nbsp;? La page{" "}
           <a href="/confidentialite" className="font-medium text-accent underline-offset-2 hover:underline">
             Confidentialité
           </a>{" "}

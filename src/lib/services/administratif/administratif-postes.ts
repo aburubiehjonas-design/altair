@@ -5,7 +5,7 @@
  */
 import { nomFichier } from "@/lib/format/sans-accent";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { PDFDocument } from "pdf-lib";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -355,7 +355,7 @@ export async function importJobSheet(
   if (file.bytes.length > MAX_SHEET_BYTES) throw new JobSheetError("Fichier trop lourd : 4,5 Mo au maximum.");
   try {
     // Relu dès maintenant : un PDF protégé ou abîmé bloquerait au moment de signer.
-    await PDFDocument.load(file.bytes);
+    await openPdf(file.bytes);
   } catch {
     throw new JobSheetError(
       "Ce PDF est abîmé ou protégé, il ne peut pas être signé. Ouvrez-le, faites « Imprimer » puis « Enregistrer en PDF », et importez cette copie.",

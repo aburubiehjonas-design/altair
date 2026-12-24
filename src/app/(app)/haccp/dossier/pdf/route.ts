@@ -1,3 +1,4 @@
+import { fileSlug } from "@/lib/web/csv";
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
@@ -36,14 +37,6 @@ function refuse(req: Request, code: DossierRefus, text: string, status: number) 
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });
 }
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-
 /** Dossier HACCP scellé en PDF pour un établissement et une période (un an au plus) : QR de vérification, empreinte conservée. */
 export async function GET(req: Request) {
   const s = await routeSession();
@@ -62,7 +55,7 @@ export async function GET(req: Request) {
   try {
     const origin = publicOrigin(req.headers);
     const d = await sealedHaccpDossier(s.ctx, e, period, origin);
-    const fileName = `dossier-haccp-${slug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf`;
+    const fileName = `dossier-haccp-${fileSlug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf`;
     await logGeneratedDownload(s.ctx, {
       permission: "haccp.view",
       source: "generated_report",
