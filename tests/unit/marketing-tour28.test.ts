@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anonymizeReviewExcerpt, foodEmoji, isShowableReview } from "@/lib/google-posts/rules";
+import { anonymizeReviewExcerpt, foodEmoji, isGenericSearch, isShowableReview } from "@/lib/google-posts/rules";
 
 /** Tour 28 : une actualité Google ne montre jamais un avis qui contient un reproche, même bien noté. */
 describe("Avis montrés dans une actualité", () => {
@@ -40,5 +40,27 @@ describe("Émojis des plats : début de mot seulement", () => {
     ["Steak-frites", "🥩"],
   ])("« %s »", (t, e) => {
     expect(foodEmoji(t)).toBe(e);
+  });
+});
+
+describe("Recherches Google reprises en mots-dièse", () => {
+  it("jamais le nom d'un autre établissement", () => {
+    for (const k of [
+      "brasserie paris 11",
+      "brunch terrasse",
+      "restaurant italien pas cher",
+      "meilleur burger paris",
+      "où manger à Paris",
+    ])
+      expect(isGenericSearch(k, "Paris"), k).toBe(true);
+    for (const k of [
+      "chez marcel fictif",
+      "restaurant l'exemple",
+      "burger dupont",
+      "restaurant près de moi",
+      "lyon brunch",
+      "",
+    ])
+      expect(isGenericSearch(k, "Paris"), k).toBe(false);
   });
 });

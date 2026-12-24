@@ -440,6 +440,39 @@ export function foodEmoji(text: string): string | null {
   for (const [re, e] of FOOD_WORDS) if (re.test(t)) return e;
   return null;
 }
+const GENERIC_WORDS = new Set(
+  `restaurant restaurants resto restos brasserie brasseries bistrot bistrots bistro bistros cafe cafes bar bars pizzeria pizzerias creperie creperies
+  trattoria izakaya traiteur rotisserie grill salon glacier
+  gastronomique bistronomique traditionnel traditionnelle familial familiale romantique chic cosy pas cher bon bons bonne meilleur meilleurs meilleure
+  francais francaise italien italienne japonais japonaise chinois chinoise indien indienne libanais libanaise marocain marocaine thai thailandais
+  vietnamien vietnamienne coreen coreenne grec grecque espagnol espagnole mexicain mexicaine portugais portugaise turc turque africain africaine
+  americain americaine mediterraneen mediterraneenne corse breton bretonne alsacien alsacienne asiatique oriental provencal basque
+  vegetarien vegetarienne vegetariens vegan vegane halal casher bio maison sans gluten
+  cuisine manger diner dejeuner brunch gouter midi soir samedi dimanche lundi ouvert tard terrasse vue jardin groupe anniversaire mariage enfants
+  emporter livraison reservation centre ville quartier gare arrondissement proche autour ou et a au aux de des du d en l la le les un une pour avec sur`.split(
+    /\s+/,
+  ),
+);
+/**
+ * Recherche Google faite seulement de mots courants (« brasserie paris 11 », « brunch terrasse ») : la seule reprise dans un
+ * texte public. Google rapporte aussi des recherches sur le nom d'un autre restaurant ou d'une personne : jamais publiées.
+ */
+export function isGenericSearch(search: string, city: string | null | undefined): boolean {
+  const words = (x: string) =>
+    x
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  const here = new Set(words(city ?? ""));
+  const all = words(search);
+  return (
+    all.length > 0 &&
+    all.every((w) => GENERIC_WORDS.has(w) || here.has(w) || /^\d{1,2}(?:e|er|eme)?$/.test(w) || !!foodEmoji(w))
+  );
+}
+
 const MOMENT_EMOJIS: Record<string, string> = {
   epiphanie: "👑",
   chandeleur: "🥞",

@@ -54,6 +54,7 @@ import {
   parseAiSuggestion,
   photoSubject,
   isCta,
+  isGenericSearch,
   isHttpsUrl,
   isShowableReview,
   isTopic,
@@ -1303,7 +1304,9 @@ async function estInfo(
     .from(SP)
     .where(and(eq(SP.organizationId, organizationId), eq(SP.establishmentId, establishmentId)));
   const focus = focusKeyword(prof?.keywords ?? [], found, Math.floor(now.getTime() / 86_400_000));
-  const keywords = focus ? [focus, ...found.filter((k) => k !== focus)] : found;
+  // Le mot-clé choisi par le restaurant passe toujours ; une recherche relevée, seulement sans nom propre.
+  const shown = found.filter((k) => k !== focus && isGenericSearch(k, e?.city));
+  const keywords = focus ? [focus, ...shown] : shown;
   return {
     name: e?.name ?? "notre établissement",
     city: e?.city ?? null,
