@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { failedPosts } from "@/lib/services/marketing/social-suivi";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -110,5 +111,37 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.alerts.some((a) => a.text === "1 groupe à valider sous 48 h." && a.href.startsWith("/groupes"))).toBe(
       true,
     );
+  });
+
+  it("publications en échec et à valider en retard : rappelées, sauf anciennes ou déjà abandonnées (tour 17)", async () => {
+    const post = async (status: string, scheduledAt: string, lastError: string | null = null) => {
+      const [r] = await db
+        .insert(schema.socialPosts)
+        .values({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          source: "manuel",
+          networks: ["instagram"],
+          caption: status,
+          scheduledAt: new Date(scheduledAt),
+          status,
+          lastError,
+          publicToken: `jeton-${status}-${scheduledAt}`,
+        })
+        .returning({ id: schema.socialPosts.id });
+      return r!.id;
+    };
+    const before = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+    const recent = await post("echec", before(2), "Refusée");
+    await post("echec", before(9), "Refusée");
+    await post("partiel", before(1));
+    const late = await post("a_valider", before(3));
+    const failed = await failedPosts(A.ctx, est, NOW);
+    expect(failed.map((p) => p.id)).toEqual([recent]);
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.alerts.find((a) => a.text.includes("en échec"))?.href).toBe(`/reseaux-sociaux/${recent}`);
+    expect(t.toApprove).toBe(1);
+    expect(t.posts.map((p) => p.id)).toContain(late);
+    await expect(failedPosts(B.ctx, est, NOW)).rejects.toThrow(PermissionDeniedError);
   });
 });
