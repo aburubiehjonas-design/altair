@@ -156,7 +156,7 @@ describe("retards", () => {
   it("à une date passée, d'après les pointages", async () => {
     const b = await un("qui était en retard le 15 décembre");
     expect(b.titre).toBe("Retards de l'équipe");
-    expect(b.tableau!.lignes).toEqual([["Maël Fictif", "15/12/2026", "10:00", "10:20", "20 min"]]);
+    expect(b.tableau!.lignes).toEqual([["Maël Fictif", "20 min", "15/12/2026", "10:00", "10:20"]]);
     expect((await un("qui était en retard le 16 décembre")).texte).toMatch(/^Aucune arrivée en retard/);
   });
   it("sans pointage, il ne conclut pas", async () => {

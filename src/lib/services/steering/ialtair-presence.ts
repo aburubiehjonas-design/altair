@@ -120,16 +120,16 @@ export const retards: Reponseur = async (d) => {
     ...(xs.length
       ? {
           tableau: {
-            colonnes: ["Personne", "Jour", "Prévu", "Arrivée", "Retard"],
-            nombres: [4],
+            colonnes: ["Personne", "Retard", "Jour", "Prévu", "Arrivée"],
+            nombres: [1],
             lignes: xs
               .slice(0, 20)
               .map((x) => [
                 lus(d).length > 1 ? `${x.s.name} : ${x.nom}` : x.nom,
+                x.minutes < 60 ? `${x.minutes} min` : heures(x.minutes),
                 frDate(x.date),
                 x.planned,
                 x.arrived,
-                x.minutes < 60 ? `${x.minutes} min` : heures(x.minutes),
               ]),
             ...(xs.length > 20 ? { reste: `${xs.length - 20} autres retards.` } : {}),
           },
@@ -336,15 +336,15 @@ export const reservations: Reponseur = async (d) => {
     ...(xs.length
       ? {
           tableau: {
-            colonnes: ["Jour", "Heure", "Nom", "Couverts", "État"],
-            nombres: [3],
+            colonnes: ["Jour", "Heure", "Couverts", "Nom", "État"],
+            nombres: [2],
             lignes: xs
               .slice(0, LIGNES_MAX)
               .map((r) => [
                 lus(d).length > 1 ? `${frDate(r.day)}, ${nom.get(r.est)}` : frDate(r.day),
                 r.time.slice(0, 5),
-                r.name,
                 String(r.covers),
+                r.name,
                 statusLabel(r.status),
               ]),
             ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres réservations.` } : {}),
