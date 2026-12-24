@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
+import { coversCompany } from "@/lib/services/core/scope";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
 import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
@@ -34,6 +35,7 @@ export default async function EmployerPage({
   // v0.286 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}?onglet=employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
+  const locked = !(await coversCompany(s.ctx, establishment.companyId));
   const sig = await employerSignatureInfo(s.ctx, est.id);
   const [dpaeLogin, dpaeMandate] = await Promise.all([getDpaeLogin(s.ctx, est.id), getDpaeMandate(s.ctx, est.id)]);
   const [prenom = "", ...nom] = (employer.representativeName ?? "").trim().split(/\s+/);
@@ -81,6 +83,7 @@ export default async function EmployerPage({
         <EmployerForm
           key={est.id}
           establishmentId={est.id}
+          locked={locked}
           values={{
             ...employer,
             addressLine: establishment.addressLine,
@@ -91,7 +94,7 @@ export default async function EmployerPage({
       </Card>
       <Card className="mt-6 max-w-3xl" id="signature">
         <CardTitle hint="Aussi dans Administration › établissement">Signataire, signature, paraphe et tampon</CardTitle>
-        <EmployerSignatory establishmentId={est.id} info={sig} />
+        <EmployerSignatory establishmentId={est.id} info={sig} locked={locked} />
       </Card>
       <Card className="mt-6 max-w-3xl" id="dpae-urssaf">
         <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">

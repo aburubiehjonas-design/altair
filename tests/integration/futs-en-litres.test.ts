@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
@@ -11,7 +12,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Jonas, 15/12/2026 : « il fallait mettre 90 litres pour 3 fûts ». Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, sup: string, fut: string, futColis: string;
+let est: string, other: string, sup: string, fut: string, futColis: string;
 const NOW = new Date("2026-12-15T09:00:00Z");
 
 beforeAll(async () => {
@@ -19,6 +20,7 @@ beforeAll(async () => {
   A = await makeTenant("Futs");
   const co = await createCompany(A.ctx, { legalName: "Futs SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar Test" })).id;
+  other = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar Voisin" })).id;
   sup = (
     await createSupplier(A.ctx, {
       name: "Brasseur Test",
@@ -74,6 +76,10 @@ describe("Compter en litres : 3 fûts = 90 L", () => {
       NOW,
     );
     expect(r!.totalHt).toBe("153.0000");
+    // C13-023 : une personne d'un autre restaurant ne réécrit pas les quantités de cette commande.
+    const elsewhere = { ...A.ctx, role: "director" as const, establishmentIds: [other] };
+    await expect(convertItemToContentUnit(elsewhere, fut)).rejects.toThrow(SharedSettingError);
+    expect(await item(fut)).toMatchObject({ unit: "fût" });
     const res = await convertItemToContentUnit(A.ctx, fut);
     expect(res).toMatchObject({ to: "L", factor: "30", label: "Fût", offers: 1, openLines: 1 });
     expect(await item(fut)).toMatchObject({ unit: "L", packSize: "30.0000", packLabel: "Fût" });
