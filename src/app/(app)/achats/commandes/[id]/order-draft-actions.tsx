@@ -5,6 +5,7 @@ import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
 import { feeRule } from "@/lib/services/purchasing/orders";
 import { todayParis } from "@/lib/web/scope";
+import { orderDraftKey } from "@/lib/purchasing/form-drafts";
 import { Button, Card, CardTitle } from "@/components/ui/primitives";
 import { RECEPTION_CATEGORIES } from "@/lib/haccp/rules";
 import { guessReceptionCategory, receptionTemperatureDoubt } from "@/lib/haccp/reception-category";
@@ -49,6 +50,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
           </CardTitle>
           <OrderEditor
             orderId={id}
+            draftKey={orderDraftKey(id, s.ctx.userId)}
             today={todayParis()}
             catalog={catalog}
             others={others}

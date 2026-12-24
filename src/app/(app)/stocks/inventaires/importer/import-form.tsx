@@ -6,6 +6,7 @@ import { SearchHits, type SearchOption } from "@/components/purchasing/search-hi
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { applyInventoryImportAction, previewInventoryImportAction, type ApplyState, type ImportState } from "./actions";
 import type { ApplyImportInput, ImportPreviewRow, ImportStatus } from "@/lib/services/purchasing/inventory-import";
+import { useChanged } from "@/lib/react/use-changed";
 import { pluriel } from "@/lib/format/pluriel";
 import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -47,6 +48,10 @@ export function InventoryImportForm({
 }) {
   const [s, a, p] = useActionState(previewSansCoupure, { status: "idle" } as ImportState);
   const aSubmit = useKeptSubmit(s, a);
+  // Chaque lecture repart de zéro : un fichier corrigé, au même nom et au même nombre de lignes, gardait les produits choisis
+  // pour l'ancien, donc des quantités rangées sur le mauvais produit.
+  const [reading, setReading] = useState(0);
+  if (useChanged(s)) setReading((n) => n + 1);
   return (
     <div className="space-y-6">
       <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-3">
@@ -70,7 +75,7 @@ export function InventoryImportForm({
       {s.status === "error" && <Alert tone="danger" title={s.message} />}
       {s.status === "preview" && (
         <Preview
-          key={s.fileName + s.rows.length}
+          key={reading}
           state={s}
           establishments={establishments}
           defaultEstablishmentId={defaultEstablishmentId}

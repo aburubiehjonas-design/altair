@@ -5,6 +5,7 @@ import {
   PublicBookingError,
   publicBook,
   publicGroupRequest,
+  publicNextDay,
   publicTimes,
 } from "@/lib/services/reservations/online-booking";
 import { LeadError } from "@/lib/services/marketing/commercial";
@@ -24,7 +25,26 @@ export async function timesAction(token: string, day: string, covers: number) {
   }
 }
 
-export type BookState = { status: "idle" | "done" | "error"; message: string | null; confirmed?: boolean };
+/** Prochaine date où il reste une table, quand le jour choisi est complet ou fermé. */
+export async function nextDayAction(token: string, day: string, covers: number): Promise<string | null> {
+  covers = asNumber(covers);
+  day = asText(day);
+  token = asText(token);
+  try {
+    return await publicNextDay(token, day, covers);
+  } catch (e) {
+    console.error("[réservation en ligne]", e);
+    return null;
+  }
+}
+
+export type BookState = {
+  status: "idle" | "done" | "error";
+  message: string | null;
+  confirmed?: boolean;
+  /** Page personnelle du client (voir, annuler) : donnée aussi à celui qui n'a pas laissé d'e-mail. */
+  manage?: string;
+};
 
 export async function bookAction(_p: BookState, f: FormData): Promise<BookState> {
   f = asForm(f);
@@ -52,7 +72,12 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
       s("via") || null,
     );
     deliverAfterResponse(r.organizationId);
-    return { status: "done", message: null, confirmed: r.status === "confirmee" };
+    return {
+      status: "done",
+      message: null,
+      confirmed: r.status === "confirmee",
+      manage: `/ma-reservation/${r.manageToken}`,
+    };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
     if (e instanceof PublicBookingError || e instanceof ReservationError)

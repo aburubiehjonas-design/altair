@@ -4,6 +4,8 @@
 
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tour 8 (v0.1072) : saisies commencées gardées sur l'appareil, inventaire à plusieurs, frais en %, dates de livraison.
+- [x] Notifications, tours 7 et 8 (v0.1075) : envoi à une grande équipe dix fois plus rapide, demande déjà traitée qui n'est plus « non lue » chez les autres responsables.
 - [x] Audit 360°, chantier 03, tour 7 (v0.1036) : « Compter en litres » juste partout (prix, stock, recettes, cartons).
 - [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.
 - [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
@@ -68,6 +70,8 @@
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360° Achats, lots 1 à 4 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Marketing, audit 360° tour 8 (v0.1076) : réservation en ligne sans doublon, prochaine date libre, lien d'annulation pour tous.
+- [x] Marketing, audit 360° tour 7 (v0.1076) : boutons essayés un par un, réservation annulée à remettre, notification au bon jour.
 - [x] Marketing, audit 360° tour 6 (v0.1012) : ajouter une réservation prise au téléphone, en modifier une.
 - [x] Marketing, audit 360° tour 5 (v0.984) : réservations en ligne refusées, confirmées par e-mail, annulées, notées et fermées par jour.
 - [x] Marketing, audit 360° tour 4 (v0.946) : demandes de groupe des clients lues et classées dans Groupes, chiffres de fidélité justes, comptes non reliés signalés.
@@ -1491,3 +1495,8 @@
 
 ## Finance, audit 360° chantier 19, tour 9 (v0.1063, 24/12/2026)
 - [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
+## Finance, audit 360° chantier 19, tour 9 (v0.1075, 24/12/2026)
+- [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
+
+## Finance, audit 360° chantier 19, tour 10 (v0.1074, 24/12/2026)
+- [x] Chiffre d'affaires du comptable mois par mois et par société, comparaison honnête avec le comptable, impôt estimé sans caisse, fichiers de caisse (C19-079 à C19-087)

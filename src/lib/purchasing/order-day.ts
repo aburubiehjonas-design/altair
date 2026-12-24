@@ -12,6 +12,8 @@
  * Estimation de gestion : jamais une commande envoyée sans que la personne la relise.
  */
 import { D, packsFor } from "@/lib/finance";
+import { parisTime } from "@/lib/ops/rules";
+import { parisDate } from "@/lib/team/clock";
 
 /** Jours ISO : 1 = lundi … 7 = dimanche. */
 export const WEEKDAYS = [
@@ -220,6 +222,19 @@ export const hasRhythm = (r: SupplierRhythm) =>
 export function earliestDelivery(today: string, nowHHMM: string, r: SupplierRhythm): string | null {
   const late = !!r.cutoff && nowHHMM >= r.cutoff;
   return deliveryFor(late ? dayAdd(today, 1) : today, r);
+}
+
+/**
+ * Date proposée pour une commande préparée maintenant : la première livraison possible du fournisseur, sinon demain. Avant, le
+ * bon s'ouvrait à aujourd'hui + délai, même un jour sans livraison, puis était refusé à l'envoi.
+ */
+export function proposedDelivery(
+  s: { deliveryDays: number[] | null; orderCutoff: string | null; leadTimeDays: number | null },
+  now: Date,
+): string {
+  const today = parisDate(now);
+  const rhythm = { deliveryDays: normalizeDays(s.deliveryDays), cutoff: s.orderCutoff, leadTimeDays: s.leadTimeDays };
+  return (hasRhythm(rhythm) && earliestDelivery(today, parisTime(now), rhythm)) || dayAdd(today, 1);
 }
 
 /**

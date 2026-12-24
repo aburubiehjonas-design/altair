@@ -11,7 +11,8 @@ import { Badge, Button, Card, CardTitle, buttonClass, tableClass } from "@/compo
 import { CancelOrderForm, ReorderForm } from "../order-forms";
 import { confirmOrderAction } from "../actions";
 import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests";
-import { tomorrow, day } from "./order-format";
+import { day } from "./order-format";
+import { proposedDelivery } from "@/lib/purchasing/order-day";
 import type { OrderView } from "./view-data";
 
 /** Détail d'une commande envoyée ou reçue : lignes, contrôle, avoirs, recommande. */
@@ -328,7 +329,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
             {canManage && (
               <div className="mt-6 space-y-2 border-t border-border pt-4">
                 <CardTitle hint="Mêmes produits, derniers prix connus">Commander à nouveau</CardTitle>
-                <ReorderForm id={id} today={todayParis()} defaultDate={tomorrow(todayParis())} />
+                <ReorderForm id={id} today={todayParis()} defaultDate={proposedDelivery(v.supplier, new Date())} />
               </div>
             )}
           </Card>

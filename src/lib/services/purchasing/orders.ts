@@ -51,7 +51,7 @@ import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -670,6 +670,10 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       entityId: id,
       after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
     });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["commande_a_valider"],
+      href: `/achats/commandes/${id}`,
+    });
   });
   if (o.approvalRequestedBy)
     await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
@@ -703,6 +707,10 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
       entityType: "purchase_order",
       entityId: id,
       after: { reason: why },
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["commande_a_valider"],
+      href: `/achats/commandes/${id}`,
     });
   });
   if (o.approvalRequestedBy)
@@ -747,6 +755,10 @@ export async function cancelOrder(ctx: AccessContext, id: string, reason: string
       entityId: id,
       before: { status },
       after: { reason: why },
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["commande_a_valider"],
+      href: `/achats/commandes/${id}`,
     });
   });
 }

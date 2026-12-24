@@ -401,34 +401,38 @@ export async function setProductFamily(ctx: AccessContext, id: string, family: s
 }
 
 /**
- * Range un produit dans une zone de stockage (v0.393) depuis l'écran d'inventaire : chambre froide, réserve, bar, cave…
- * Vide = sans zone. La zone sert à compter zone par zone et à lire la valeur du stock par zone.
+ * Range dans une zone les produits qui n'en ont pas encore, en une fois (comptage d'inventaire « Je compte dans… »). Avant,
+ * chaque produit partait dans son propre envoi, avant le comptage : 200 produits retardaient l'enregistrement de plusieurs
+ * secondes. Un produit déjà rangé ne bouge pas. Rend le nombre de produits rangés.
  */
-export async function setProductZone(ctx: AccessContext, id: string, zone: string, dbx: DB = defaultDb) {
+export async function fillProductZones(ctx: AccessContext, ids: readonly string[], zone: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const value = zone.trim().replace(/\s+/g, " ").slice(0, 60) || null;
+  const value = zone.trim().replace(/\s+/g, " ").slice(0, 60);
+  const wanted = [...new Set(ids)].filter(isUuid);
+  if (!value || !wanted.length) return 0;
   return dbx.transaction(async (tx) => {
-    const [before] = await tx
-      .select({ storageZone: schema.purchaseItems.storageZone })
-      .from(schema.purchaseItems)
-      .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-    if (!before) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-    if ((before.storageZone ?? null) === value) return value;
-    await tx
+    const rows = await tx
       .update(schema.purchaseItems)
       .set({ storageZone: value, updatedAt: new Date() })
-      .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "product.update",
-      entityType: "purchase_item",
-      entityId: id,
-      before,
-      after: { storageZone: value },
-    });
-    return value;
+      .where(
+        and(
+          eq(schema.purchaseItems.organizationId, ctx.organizationId),
+          inArray(schema.purchaseItems.id, wanted),
+          isNull(schema.purchaseItems.storageZone),
+        ),
+      )
+      .returning({ id: schema.purchaseItems.id });
+    for (const r of rows)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "product.update",
+        entityType: "purchase_item",
+        entityId: r.id,
+        before: { storageZone: null },
+        after: { storageZone: value },
+      });
+    return rows.length;
   });
 }
 

@@ -29,4 +29,26 @@ describe("Coupure de réseau : formulaires Achats, Stocks, Fournisseurs, Menus, 
       }
     expect(nus).toEqual([]);
   });
+
+  it("chaque geste attendu directement a son message de coupure (C03-087)", () => {
+    const nus: string[] = [];
+    for (const d of DOSSIERS.slice(0, 4))
+      for (const f of readdirSync(d, { recursive: true, encoding: "utf8" })) {
+        if (!f.endsWith(".tsx")) continue;
+        const code = readFileSync(join(d, f), "utf8");
+        if (!/^["']use client["']/.test(code)) continue;
+        // `return await` : action rendue à `sansCoupure` ; sinon l'attente porte son propre `.catch`.
+        for (const m of code.matchAll(/(return )?await (\w+Action)\(/g))
+          if (!m[1] && !/^[\s\S]{0,400}?\)\s*\.catch\(/.test(code.slice(m.index))) nus.push(`${d}/${f} : ${m[2]}`);
+      }
+    expect(nus).toEqual([]);
+  });
+
+  it("relire un fichier repart d'un aperçu neuf : les choix de l'ancien fichier ne s'appliquent pas (C03-085, C03-086)", () => {
+    for (const f of [
+      "src/app/(app)/fournisseurs/[id]/tarifs/price-import-form.tsx",
+      "src/app/(app)/stocks/inventaires/importer/import-form.tsx",
+    ])
+      expect(readFileSync(f, "utf8"), f).toContain("key={reading}");
+  });
 });

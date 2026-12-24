@@ -40,6 +40,9 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 
 ## 7. Résultat opérationnel estimé
 - CA HT = Σ HT des ventes de la période (lots importés).
+- Sans caisse (v0.1082, C19-080 à C19-082) : un mois sans aucune vente de caisse dans un restaurant prend le CA du comptable (comptes 70 de la balance Pennylane), par mois entier seulement, jamais réparti par jour. Un mois absent des deux côtés compte comme jours manquants.
+- Société à plusieurs restaurants dont certains sans Pennylane à eux : le CA du comptable les couvre tous. Il ne compte que si tous ceux qui ont des ventes ou du personnel sont affichés ensemble, moins les ventes de caisse déjà comptées ce mois-là ; sinon il n'est pas repris et l'avertissement le dit.
+- Comparaison avec le comptable (Chiffres du comptable) : l'estimation ALTAIR ne reprend ni son CA ni ses salaires (C19-079).
 - Charges = Σ charges actives proratisées (les charges supprimées sont exclues mais conservées ; les charges suspectes de double comptage sont exclues sans suppression, FIN-RESULT-002).
 - Coût des marchandises (food + beverage) = consommation entre inventaires validés (FIN-RESULT-001) ou, à défaut, achats nets à la date de facture (FIN-PURCH-001) ; la méthode et son motif sont affichés.
 - Résultat = CA HT − charges. **Statut toujours « estimé »** (ou « manquant » s'il n'y a aucune vente). Sa fiabilité (et celle de la marge opérationnelle) est plafonnée par celle du coût des marchandises, et sa formule nomme la méthode du coût des marchandises.
@@ -117,7 +120,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ### FIN-SALES-007 — indicateurs détaillés et comparaison
 - Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
-- Comparaison : période précédente de même durée ou même période N-1, avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Comparaison : période précédente de même durée ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
 - Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
 
 ### FIN-SALES-008 — produits
