@@ -255,7 +255,9 @@ export default async function AdministratifPage({
           >
             <span className="flex items-start justify-between gap-3 max-sm:contents">
               <IconTile name={t.icon} />
-              <span className="max-sm:order-last max-sm:col-start-2 max-sm:mt-1 max-sm:empty:hidden">{t.badge}</span>
+              <span className="max-sm:order-last max-sm:col-start-2 max-sm:mt-1 max-sm:empty:hidden max-sm:[&>*]:whitespace-normal">
+                {t.badge}
+              </span>
             </span>
             <span className="block min-w-0">
               <span className="block text-lead font-semibold sm:mt-3">{t.title}</span>
