@@ -155,6 +155,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 15 (v0.1297) : page introuvable avec la bonne police, logo sur les petites pages publiques, capture du planning refaite.
 - [x] Audit 360°, chantier 09, site vitrine, tour 16 (v0.1297) : titres sans mot coupé sur les très petits écrans, en-tête qui laisse la place au texte sur un téléphone couché.
 - [x] Audit 360°, chantier 09, site vitrine, tour 18 (v0.1315) : images de partage avec le logo et une phrase, questions « et si » d'IA.LTAIR, recherche et accueil présentés, ponctuation jamais seule en début de ligne.
+- [x] Audit 360°, chantier 09, site vitrine, tour 19 (v0.1347) : première connexion d'un nouvel inscrit sans bandeau technique, menu « Réglages » cité par son vrai nom ; inscription complète refaite sur petit téléphone et iPad.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
