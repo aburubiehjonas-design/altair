@@ -171,7 +171,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
             severity: "danger",
             title: `${name} : ${pluriel(m.blockingIssues, "panne bloquante")}`,
             detail: "Équipement à l'arrêt signalé par l'équipe.",
-            href: `/maintenance?e=${id}`,
+            href: `/administratif/pannes?e=${id}`,
             date: null,
           });
         else if (m.openIssues > 0)
@@ -180,7 +180,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
             severity: "warning",
             title: `${name} : ${pluriel(m.openIssues, "panne")} en cours`,
             detail: "Signalées par l'équipe, pas encore réparées.",
-            href: `/maintenance?e=${id}`,
+            href: `/administratif/pannes?e=${id}`,
             date: null,
           });
         if (m.overdue.length)
@@ -189,7 +189,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
             severity: "warning",
             title: `${name} : entretien en retard`,
             detail: m.overdue.join(", "),
-            href: `/maintenance?e=${id}`,
+            href: `/administratif/pannes?e=${id}`,
             date: null,
           });
         if (can("maintenance.approve")) {
@@ -203,7 +203,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
                 .slice(0, 3)
                 .map((x) => `${x.equipmentName} (${x.repairer})`)
                 .join(", "),
-              href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/maintenance?e=${id}`,
+              href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/administratif/pannes?e=${id}`,
               date: null,
             });
         }

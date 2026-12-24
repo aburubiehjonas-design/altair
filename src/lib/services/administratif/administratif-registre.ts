@@ -1,0 +1,430 @@
+/**
+ * Administratif › Registre de sécurité (audit 360°, chantier 06) : ce qui est à refaire, contrôles et visites, exercices
+ * d'évacuation, moyens de secours et accidents bénins. Les contrôles viennent tout seuls des rapports déposés dans Documents
+ * (`compliance/registers.ts`) ; le reste s'ajoute en une ligne. Rien ne s'efface : une ligne s'annule avec un motif.
+ * Les accidents touchent à la santé : textes chiffrés, page et PDF réservés à la gestion de la conformité, jamais joints au
+ * dossier de la commission de sécurité.
+ */
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { latestByTopic, topicOf } from "@/lib/admin/registers";
+import {
+  ACCIDENT_NOTE,
+  DEVICE_KINDS,
+  SAFETY_TOPICS,
+  deviceLabel,
+  isSafetyTopic,
+  resultLabel,
+  type DeviceKind,
+} from "@/lib/admin/safety";
+import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { DomainError, NotFoundError } from "@/lib/errors";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { listRegister } from "@/lib/services/compliance/registers";
+
+export class SafetyError extends DomainError {}
+const D = schema.safetyDevices,
+  A = schema.accidentRecords,
+  R = schema.registerEntries;
+const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const uuid = z.string().uuid();
+const opt = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} : ${max} caractères au plus.`)
+    .nullish()
+    .transform((v) => v || null);
+const must = (max: number, label: string) =>
+  z.string().trim().min(2, `${label} : à remplir.`).max(max, `${label} : ${max} caractères au plus.`);
+
+/* ───────────── Lecture ───────────── */
+
+export async function safetyRegister(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [controls, drills, devices, accidents] = await Promise.all([
+    listRegister(ctx, establishmentId, "controle", today, dbx),
+    listRegister(ctx, establishmentId, "exercice_incendie", today, dbx),
+    dbx
+      .select({ id: D.id, kind: D.kind, location: D.location, detail: D.detail, installedOn: D.installedOn })
+      .from(D)
+      .where(
+        and(eq(D.organizationId, ctx.organizationId), eq(D.establishmentId, establishmentId), isNull(D.archivedAt)),
+      )
+      .orderBy(asc(D.kind), asc(D.location)),
+    hasPermission(ctx, "compliance.manage") ? listAccidents(ctx, establishmentId, dbx) : null,
+  ]);
+  const entries = [
+    ...controls.entries.filter((e) => isSafetyTopic(e.topic)).map((e) => ({ ...e, kind: "controle" as const })),
+    ...drills.entries.map((e) => ({ ...e, kind: "exercice_incendie" as const })),
+  ].sort((a, b) => Number(!!a.cancelledAt) - Number(!!b.cancelledAt) || b.performedOn.localeCompare(a.performedOn));
+  const due = [
+    ...controls.latest
+      .filter((l) => isSafetyTopic(l.topic) && topicOf("controle", l.topic)?.months)
+      .map((l) => ({ ...l, kind: "controle" as const })),
+    ...drills.latest.map((l) => ({ ...l, kind: "exercice_incendie" as const })),
+  ].map((l) => ({ ...l, label: topicOf(l.kind, l.topic)?.label ?? l.topic }));
+  return { entries, due, devices, accidents };
+}
+export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
+
+/** Nombre de lignes tenues dans ALTAIR et date de la dernière : la pièce « Registre de sécurité » des contrôles. */
+export async function registerDigest(organizationId: string, establishmentId: string, dbx: DB) {
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int`, last: sql<string | null>`max(${R.performedOn})::text` })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        inArray(R.kind, ["controle", "exercice_incendie"]),
+        inArray(R.topic, [...SAFETY_TOPICS.map((t) => t.code), "evacuation", "consignes", "manipulation_extincteurs"]),
+        isNull(R.cancelledAt),
+      ),
+    );
+  return { count: r?.n ?? 0, last: r?.last ?? null };
+}
+
+/** Lignes saisies à la main (contrôles, exercices) dont l'échéance est passée : rappels de l'accueil et de la cloche. */
+export async function registerOverdue(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const rows = await dbx
+    .select({ kind: R.kind, topic: R.topic, performedOn: R.performedOn, nextDueOn: R.nextDueOn, source: R.source })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        inArray(R.kind, ["controle", "exercice_incendie"]),
+        isNull(R.cancelledAt),
+      ),
+    )
+    .orderBy(desc(R.performedOn))
+    .limit(1000);
+  return (["exercice_incendie", "controle"] as const).flatMap((kind) =>
+    latestByTopic(
+      rows.filter((x) => x.kind === kind),
+      [],
+      today,
+    )
+      // Un rapport déposé est déjà rappelé par sa pièce (Documents) : seules les lignes saisies comptent ici.
+      .filter((l) => l.state === "expired" && l.last?.source === "saisie")
+      .map((l) => ({
+        topic: l.topic,
+        label: topicOf(kind, l.topic)?.label ?? l.topic,
+        performedOn: l.last!.performedOn,
+        dueOn: l.last!.nextDueOn!,
+      })),
+  );
+}
+
+/* ───────────── Moyens de secours ───────────── */
+
+const deviceSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  kind: z.enum(DEVICE_KINDS.map((k) => k.code) as [DeviceKind, ...DeviceKind[]], { message: "Choisissez le type." }),
+  location: must(120, "Emplacement"),
+  detail: opt(160, "Précision"),
+  installedOn: z
+    .string()
+    .nullish()
+    .transform((v) => v || null)
+    .refine((v) => v === null || isCalendarDay(v), "Date invalide."),
+});
+
+export async function addSafetyDevice(ctx: AccessContext, input: z.input<typeof deviceSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const d = deviceSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(D)
+      .values({ ...d, organizationId: ctx.organizationId, createdBy: ctx.userId })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "safety_device.add",
+      entityType: "safety_device",
+      entityId: row!.id,
+      after: d,
+    });
+    return row!;
+  });
+}
+
+export async function archiveSafetyDevice(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!uuid.safeParse(id).success) throw new NotFoundError("Moyen de secours introuvable.");
+  const [row] = await dbx
+    .select()
+    .from(D)
+    .where(and(eq(D.id, id), eq(D.organizationId, ctx.organizationId), isNull(D.archivedAt)));
+  if (!row) throw new NotFoundError("Moyen de secours introuvable.");
+  await requireEstablishment(ctx, row.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(D).set({ archivedAt: new Date() }).where(eq(D.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "safety_device.archive",
+      entityType: "safety_device",
+      entityId: id,
+      before: { kind: row.kind, location: row.location },
+    });
+  });
+}
+
+/* ───────────── Accidents bénins ───────────── */
+
+const accidentSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  employeeId: z
+    .string()
+    .nullish()
+    .transform((v) => v || null)
+    .refine((v) => v === null || uuid.safeParse(v).success, "Salarié invalide."),
+  personName: opt(160, "Nom"),
+  occurredOn: z.string().refine(isCalendarDay, "Date de l'accident invalide."),
+  occurredTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure de l'accident invalide."),
+  place: must(160, "Lieu"),
+  circumstances: must(1000, "Circonstances"),
+  injury: must(500, "Blessure"),
+  care: opt(500, "Soins"),
+  caregiver: opt(160, "Personne qui a soigné"),
+  witness: opt(160, "Témoin"),
+});
+
+export async function listAccidents(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select()
+    .from(A)
+    .where(and(eq(A.organizationId, ctx.organizationId), eq(A.establishmentId, establishmentId)))
+    .orderBy(desc(A.recordNo))
+    .limit(500);
+}
+
+export async function addAccident(
+  ctx: AccessContext,
+  input: z.input<typeof accidentSchema>,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  const d = accidentSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  if (d.occurredOn > today) throw new SafetyError("La date de l'accident ne peut pas être dans le futur.");
+  let personName = d.personName;
+  if (d.employeeId) {
+    const E = schema.employees;
+    const [e] = await dbx
+      .select({ first: E.firstName, last: E.lastName })
+      .from(E)
+      .where(
+        and(eq(E.id, d.employeeId), eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, d.establishmentId)),
+      );
+    if (!e) throw new NotFoundError("Salarié introuvable dans cet établissement.");
+    personName = `${e.first} ${e.last}`;
+  }
+  if (!personName) throw new SafetyError("Indiquez la personne blessée.");
+  return dbx.transaction(async (tx) => {
+    // Un numéro par restaurant, sans trou ni doublon même si deux personnes enregistrent en même temps.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accidents:${d.establishmentId}`}, 0))`);
+    const [last] = await tx
+      .select({ n: sql<number>`coalesce(max(${A.recordNo}), 0)::int` })
+      .from(A)
+      .where(eq(A.establishmentId, d.establishmentId));
+    const [row] = await tx
+      .insert(A)
+      .values({
+        ...d,
+        personName,
+        organizationId: ctx.organizationId,
+        recordNo: (last?.n ?? 0) + 1,
+        createdBy: ctx.userId,
+      })
+      .returning();
+    // Aucun récit ni nom dans le journal : ce sont des données de santé.
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "accident.add",
+      entityType: "accident_record",
+      entityId: row!.id,
+      after: { recordNo: row!.recordNo, occurredOn: d.occurredOn },
+    });
+    return row!;
+  });
+}
+
+export async function cancelAccident(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const why = reason.trim().slice(0, 300);
+  if (why.length < 3) throw new SafetyError("Indiquez le motif de l'annulation.");
+  if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
+  const [row] = await dbx
+    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo })
+    .from(A)
+    .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
+  if (!row) throw new NotFoundError("Accident introuvable.");
+  await requireEstablishment(ctx, row.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(A)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why })
+      .where(and(eq(A.id, id), isNull(A.cancelledAt)))
+      .returning({ id: A.id });
+    if (!done) throw new SafetyError("Cette ligne est déjà annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "accident.cancel",
+      entityType: "accident_record",
+      entityId: id,
+      after: { recordNo: row.recordNo, reason: why },
+    });
+  });
+}
+
+/* ───────────── PDF ───────────── */
+
+const NOTE =
+  "Registre tenu avec ALTAIR, à faire valider par un professionnel. Ce n'est pas une attestation de conformité.";
+
+/** Registre de sécurité à montrer à la commission : sans les accidents. */
+export async function safetyRegisterPdf(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Uint8Array> {
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const r = await safetyRegister(ctx, establishmentId, today, dbx);
+  const active = r.entries.filter((e) => !e.cancelledAt);
+  const table = (kind: "controle" | "exercice_incendie"): Block => {
+    const rows = active.filter((e) => e.kind === kind);
+    if (!rows.length) return { kind: "para", text: "Aucune ligne." };
+    return {
+      kind: "table",
+      size: 8,
+      columns: [
+        { label: "Date", width: 0.8 },
+        { label: kind === "controle" ? "Contrôle ou visite" : "Exercice", width: 2 },
+        { label: kind === "controle" ? "Organisme" : "Participants", width: 1.3 },
+        { label: "Résultat et observations", width: 2.2 },
+        { label: "Prochain", width: 0.8 },
+      ],
+      rows: rows.map((e) => [
+        fr(e.performedOn),
+        e.title,
+        kind === "controle"
+          ? (e.organism ?? "Donnée manquante")
+          : `${e.participants ?? "Donnée manquante"}${e.durationMinutes ? `, ${e.durationMinutes} min` : ""}`,
+        [resultLabel(e.result), e.observations].filter(Boolean).join(". ") || "Aucune observation",
+        e.nextDueOn ? fr(e.nextDueOn) : "Non prévu",
+      ]),
+    };
+  };
+  return renderPdf(
+    [
+      { kind: "title", text: "Registre de sécurité" },
+      { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
+      { kind: "heading", text: "Moyens de secours" },
+      r.devices.length
+        ? {
+            kind: "table",
+            size: 8,
+            columns: [
+              { label: "Type", width: 1.4 },
+              { label: "Emplacement", width: 2 },
+              { label: "Précision", width: 2 },
+              { label: "Installé le", width: 0.9 },
+            ],
+            rows: r.devices.map((d) => [
+              deviceLabel(d.kind),
+              d.location,
+              d.detail ?? "",
+              d.installedOn ? fr(d.installedOn) : "Donnée manquante",
+            ]),
+          }
+        : { kind: "para", text: "Aucun moyen de secours enregistré." },
+      { kind: "heading", text: "Contrôles et visites" },
+      table("controle"),
+      { kind: "heading", text: "Exercices d'évacuation et consignes" },
+      table("exercice_incendie"),
+      { kind: "space" },
+      { kind: "para", size: 8, text: NOTE },
+    ],
+    {
+      title: "Registre de sécurité",
+      author: "ALTAIR",
+      subject: est.name,
+      footer: `${est.name} · Registre de sécurité`,
+    },
+  );
+}
+
+/** Registre des accidents bénins, avec la place des signatures. Chaque édition est tracée. */
+export async function accidentsPdf(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Uint8Array> {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = (await listAccidents(ctx, establishmentId, dbx)).reverse();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "accident.export",
+    entityType: "establishment",
+    entityId: est.id,
+    after: { rows: rows.length },
+  });
+  const blocks: Block[] = [
+    { kind: "title", text: "Registre des accidents du travail bénins" },
+    { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
+    { kind: "para", size: 8, text: ACCIDENT_NOTE },
+  ];
+  if (!rows.length) blocks.push({ kind: "para", text: "Aucun accident enregistré." });
+  for (const a of rows) {
+    const items = [
+      `Personne blessée : ${a.personName}`,
+      `Lieu : ${a.place}`,
+      `Circonstances : ${a.circumstances}`,
+      `Nature et siège des blessures : ${a.injury}`,
+      `Soins donnés : ${a.care ?? "Donnée manquante"}`,
+      `Soins donnés par : ${a.caregiver ?? "Donnée manquante"}`,
+      `Témoin : ${a.witness ?? "aucun indiqué"}`,
+      ...(a.cancelledAt ? [`Annulé le ${fr(a.cancelledAt.toISOString())} : ${a.cancelReason}`] : []),
+    ];
+    // Un accident et ses signatures restent sur la même page : une signature seule ne prouve rien.
+    const lines = items.reduce((n, x) => n + x.split("\n").length - 1 + Math.ceil(x.length / 80), 0);
+    blocks.push(
+      {
+        kind: "heading",
+        text: `N° ${a.recordNo} · ${fr(a.occurredOn)} à ${a.occurredTime}${a.cancelledAt ? " · ANNULÉ" : ""}`,
+        keep: 30 + lines * 14 + 115,
+      },
+      { kind: "list", items },
+      {
+        kind: "signatures",
+        left: ["Signature de la personne qui a soigné"],
+        right: ["Signature de la personne blessée"],
+      },
+    );
+  }
+  return renderPdf(blocks, {
+    title: "Registre des accidents du travail bénins",
+    author: "ALTAIR",
+    subject: est.name,
+    footer: `${est.name} · Confidentiel`,
+  });
+}

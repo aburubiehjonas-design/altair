@@ -15,6 +15,7 @@ import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
+import { registerOverdue } from "./administratif-registre";
 import { todayParis } from "@/lib/web/scope";
 import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
 
@@ -63,11 +64,22 @@ async function remindersOf(
   o: { rh: boolean; readable: (d: AdminDoc) => boolean },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, duerp] = await Promise.all([
+  const [docs, register, duerp] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
+    registerOverdue(organizationId, establishmentId, today, dbx),
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx) : null,
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
+  for (const x of register)
+    out.push({
+      key: `registre-${x.topic}`,
+      label: `${x.label} : à refaire`,
+      detail: `prévu le ${x.dueOn.split("-").reverse().join("/")}`,
+      late: true,
+      date: x.dueOn,
+      href: `/administratif/securite?e=${establishmentId}`,
+      action: "Noter",
+    });
   const href = `/rh/duerp?e=${establishmentId}`;
   if (duerp?.late.length)
     out.push({

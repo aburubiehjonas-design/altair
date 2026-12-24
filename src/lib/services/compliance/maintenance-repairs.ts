@@ -8,7 +8,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
 import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
@@ -692,6 +692,12 @@ const invoiceCols = {
   createdAt: I.createdAt,
 };
 
+/** Devis, factures et coûts : direction, responsables et lecture administrative, jamais un simple signalement d'équipe. */
+export const seesRepairCosts = (ctx: AccessContext) =>
+  hasPermission(ctx, "maintenance.manage") ||
+  hasPermission(ctx, "maintenance.approve") ||
+  hasPermission(ctx, "compliance.view");
+
 /** Devis, factures, propositions de factures Pennylane et étape d'une panne. */
 export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
   const issue = await getIssue(ctx, issueId, dbx);
@@ -749,11 +755,13 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
         }));
     }
   }
+  const costs = seesRepairCosts(ctx);
   return {
     issue,
-    quotes,
-    invoices,
-    validated,
+    costs,
+    quotes: costs ? quotes : [],
+    invoices: costs ? invoices : [],
+    validated: costs ? validated : null,
     suggestions,
     ...issueStage({ status: issue.status, quotes, invoices: active.length }),
   };
@@ -805,6 +813,7 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
 /** Fichier d'un devis ou d'une facture, servi seulement aux personnes qui ont accès à l'établissement. */
 export async function readRepairFile(ctx: AccessContext, what: "devis" | "facture", id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
+  if (!seesRepairCosts(ctx)) throw new PermissionDeniedError("maintenance.manage");
   if (!isUuid(id)) throw new MaintenanceError("Document introuvable.", { code: "introuvable" });
   const T = what === "devis" ? Q : I;
   const [r] = await dbx

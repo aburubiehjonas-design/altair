@@ -1,0 +1,193 @@
+/** Audit 360°, chantier 06 : registre de sécurité, moyens de secours, accidents bénins. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { isSealedText } from "@/lib/db/sealed-text";
+import { CONTROLS } from "@/lib/administratif/catalogue";
+import { collectStream, zipStream } from "@/lib/files/zip";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
+import { depositPiece } from "@/lib/services/administratif/administratif-documents";
+import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import {
+  accidentsPdf,
+  addAccident,
+  addSafetyDevice,
+  archiveSafetyDevice,
+  cancelAccident,
+  listAccidents,
+  safetyRegister,
+  safetyRegisterPdf,
+} from "@/lib/services/administratif/administratif-registre";
+import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { createEmployee } from "@/lib/services/team/team";
+import { extractText, getDocumentProxy } from "unpdf";
+import { strFromU8, unzipSync } from "fflate";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const lastYear = `${Number(T.slice(0, 4)) - 1}-01-10`;
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string;
+const secu = async () => (await adminBoard(A.ctx, est, { only: ["secu"] })).pieces.find((p) => p.code === "secu")!;
+const accident = {
+  personName: "Camille Fictif",
+  occurredOn: T,
+  occurredTime: "11:30",
+  place: "Cuisine, poste froid",
+  circumstances: "Coupure en taillant des légumes",
+  injury: "Coupure légère, index gauche",
+  care: "Désinfection et pansement",
+};
+const pdf = (b: Uint8Array) => strFromU8(b.slice(0, 5));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Registre");
+  B = await makeTenant("RegistreVoisin");
+  const make = async (t: typeof A, name: string) => {
+    const co = await createCompany(t.ctx, { legalName: `${name} SAS` });
+    return (await createEstablishment(t.ctx, { companyId: co.id, name })).id;
+  };
+  est = await make(A, "Bistrot Registre");
+  estB = await make(B, "Voisin");
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("registre de sécurité", () => {
+  it("vide : chaque contrôle attendu est « jamais noté », la pièce reste à déposer", async () => {
+    const r = await safetyRegister(A.ctx, est, T);
+    expect(r.entries).toEqual([]);
+    expect(r.due.length).toBeGreaterThan(4);
+    expect(r.due.every((d) => d.state === "never")).toBe(true);
+    expect(r.due.some((d) => d.topic === "deratisation")).toBe(false);
+    expect(await secu()).toMatchObject({ state: "manquant", source: "document" });
+    expect(pdf(await safetyRegisterPdf(A.ctx, est, T))).toBe("%PDF-");
+  });
+
+  it("contrôle et exercice notés : la pièce « Registre de sécurité » est prête et part dans le dossier", async () => {
+    await addRegisterEntry(
+      A.ctx,
+      { establishmentId: est, kind: "controle", topic: "extincteurs", performedOn: T, organism: "Contrôleur Fictif" },
+      T,
+    );
+    const drill = await addRegisterEntry(
+      A.ctx,
+      { establishmentId: est, kind: "exercice_incendie", topic: "evacuation", performedOn: lastYear, participants: 8 },
+      T,
+    );
+    const r = await safetyRegister(A.ctx, est, T);
+    expect(r.due.find((d) => d.topic === "extincteurs")!.state).toBe("ok");
+    expect(r.due.find((d) => d.topic === "evacuation")!.state).toBe("expired");
+    expect(await secu()).toMatchObject({ state: "pret", source: "registre", available: true });
+    const o = { rh: false, multi: false, today: T };
+    const todo = await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o);
+    expect(todo.map((t) => t.title)).toEqual(["Exercice d'évacuation : à refaire"]);
+    const dossier = await adminDossier(A.ctx, {
+      establishmentId: est,
+      pieces: ["secu"],
+      period: lastMonths(3, T),
+      control: CONTROLS.find((c) => c.code === "securite")!,
+      author: "Direction Fictive",
+    });
+    const zip = unzipSync(await collectStream(zipStream(dossier.entries)));
+    const name = Object.keys(zip).find((n) => n.endsWith("registre-de-securite.pdf"))!;
+    expect(pdf(zip[name]!)).toBe("%PDF-");
+    await cancelRegisterEntry(A.ctx, drill.id, "Erreur de saisie");
+    expect(await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o)).toEqual([]);
+  });
+
+  it("un registre déposé en PDF l'emporte sur celui d'ALTAIR", async () => {
+    await depositPiece(
+      A.ctx,
+      { establishmentId: est, piece: "secu", issuedOn: T },
+      { fileName: "registre.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% registre\n") },
+    );
+    expect(await secu()).toMatchObject({ state: "pret", source: "document" });
+  });
+
+  it("moyens de secours : ajout, date impossible refusée, retrait", async () => {
+    const d = await addSafetyDevice(A.ctx, { establishmentId: est, kind: "extincteur", location: "Cuisine" });
+    await expect(
+      addSafetyDevice(A.ctx, { establishmentId: est, kind: "alarme", location: "Salle", installedOn: "2026-02-30" }),
+    ).rejects.toThrow();
+    expect((await safetyRegister(A.ctx, est, T)).devices).toHaveLength(1);
+    await expect(archiveSafetyDevice(B.ctx, d.id)).rejects.toThrow(/introuvable/);
+    await archiveSafetyDevice(A.ctx, d.id);
+    expect((await safetyRegister(A.ctx, est, T)).devices).toHaveLength(0);
+    await expect(archiveSafetyDevice(A.ctx, d.id)).rejects.toThrow(/introuvable/);
+  });
+});
+
+describe("accidents bénins", () => {
+  it("numéros sans doublon même à deux en même temps, textes chiffrés en base, rien dans le journal", async () => {
+    const emp = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Alex",
+      birthName: "Fictif",
+      lastName: "Fictif",
+    });
+    const [x, y] = await Promise.all([
+      addAccident(A.ctx, { ...accident, establishmentId: est }, T),
+      addAccident(A.ctx, { ...accident, establishmentId: est, personName: "", employeeId: emp.id }, T),
+    ]);
+    expect([x.recordNo, y.recordNo].sort()).toEqual([1, 2]);
+    expect(y.personName).toBe("Alex Fictif");
+    const raw = await db.execute<{ person_name: string; injury: string }>(
+      sql`select person_name, injury from accident_records where id = ${x.id}`,
+    );
+    expect(isSealedText(raw.rows[0]!.person_name)).toBe(true);
+    expect(isSealedText(raw.rows[0]!.injury)).toBe(true);
+    const log = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "accident.add"));
+    expect(JSON.stringify(log)).not.toContain("Camille");
+    expect(JSON.stringify(log)).not.toContain("Coupure");
+    expect((await listAccidents(A.ctx, est)).map((a) => a.recordNo)).toEqual([2, 1]);
+    expect(pdf(await accidentsPdf(A.ctx, est, T))).toBe("%PDF-");
+  });
+
+  it("PDF des accidents : chaque accident reste sur la même page que ses signatures", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Annexe SAS" });
+    const e2 = await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe" });
+    for (let i = 0; i < 7; i++)
+      await addAccident(
+        A.ctx,
+        { ...accident, establishmentId: e2.id, circumstances: "Glissade au sol. ".repeat(1 + i * 8) },
+        T,
+      );
+    const { text } = await extractText(await getDocumentProxy(await accidentsPdf(A.ctx, e2.id, T)));
+    expect(text.length).toBeGreaterThan(1);
+    const count = (t: string, w: RegExp) => (t.match(w) ?? []).length;
+    for (const t of text) expect(count(t, /Personne blessée :/g)).toBe(count(t, /Signature de la personne blessée/g));
+    expect(text.reduce((n, t) => n + count(t, /N° \d+ ·/g), 0)).toBe(7);
+  });
+
+  it("refus : futur, heure impossible, personne absente, double annulation", async () => {
+    const add = (o: object) => addAccident(A.ctx, { ...accident, establishmentId: est, ...o }, T);
+    await expect(add({ occurredOn: "2099-01-01" })).rejects.toThrow(/futur/);
+    await expect(add({ occurredTime: "25:00" })).rejects.toThrow();
+    await expect(add({ personName: "" })).rejects.toThrow(/personne blessée/);
+    const [first] = await listAccidents(A.ctx, est);
+    await expect(cancelAccident(A.ctx, first!.id, " ")).rejects.toThrow(/motif/);
+    await cancelAccident(A.ctx, first!.id, "Saisi deux fois");
+    await expect(cancelAccident(A.ctx, first!.id, "Encore")).rejects.toThrow(/déjà annulée/);
+  });
+
+  it("droits et isolation : la lecture seule ne voit pas les accidents, un autre compte ne voit rien", async () => {
+    const viewer = { ...A.ctx, role: "viewer" as const };
+    expect((await safetyRegister(viewer, est, T)).accidents).toBeNull();
+    await expect(listAccidents(viewer, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(accidentsPdf(viewer, est, T)).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      addSafetyDevice(viewer, { establishmentId: est, kind: "extincteur", location: "Bar" }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(safetyRegister(B.ctx, est, T)).rejects.toThrow(PermissionDeniedError);
+    await expect(addAccident(A.ctx, { ...accident, establishmentId: estB }, T)).rejects.toThrow(PermissionDeniedError);
+    const [a] = await listAccidents(A.ctx, est);
+    await expect(cancelAccident(B.ctx, a!.id, "Intrusion")).rejects.toThrow(/introuvable/);
+  });
+});

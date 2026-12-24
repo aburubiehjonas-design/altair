@@ -1,0 +1,485 @@
+import type { Metadata } from "next";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { Printer } from "lucide-react";
+import { db, schema } from "@/lib/db/pool";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { TOPICS } from "@/lib/admin/registers";
+import { ACCIDENT_NOTE, DEVICE_KINDS, RESULTS, SAFETY_TOPICS, deviceLabel, resultLabel } from "@/lib/admin/safety";
+import { safetyRegister, type SafetyRegister } from "@/lib/services/administratif/administratif-registre";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { pluriel } from "@/lib/format/pluriel";
+import { todayParis } from "@/lib/web/scope";
+import { loadScope } from "../../scope-data";
+import { pickEstablishment } from "../../rh/rh-shell";
+import { AdminShell, linkButton } from "../admin-shell";
+import {
+  addAccidentAction,
+  addDeviceAction,
+  addEntryAction,
+  archiveDeviceAction,
+  cancelAccidentAction,
+  cancelEntryAction,
+} from "./actions";
+
+export const metadata: Metadata = { title: "Administratif · Registre de sécurité" };
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+const small =
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
+const opener = "flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent";
+const area = "w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm text-fg";
+const DUE = {
+  expired: { tone: "danger", label: "À refaire" },
+  soon: { tone: "warning", label: "Bientôt" },
+  never: { tone: "neutral", label: "Jamais noté" },
+  ok: { tone: "success", label: "À jour" },
+  none: { tone: "neutral", label: "Sans échéance" },
+} as const;
+
+/** Champ libellé : `id` et `name` restent liés au même mot. */
+function Field({
+  id,
+  label,
+  required,
+  wide,
+  children,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+function Cancel({ id, action }: { id: string; action: typeof cancelEntryAction }) {
+  return (
+    <details>
+      <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8">Annuler</summary>
+      <ActionForm action={action} hidden={{ id }} submit="Annuler cette ligne" buttonClass={small} className="max-w-sm">
+        <Label htmlFor={`why-${id}`} required>
+          Motif
+        </Label>
+        <Input id={`why-${id}`} name="reason" required minLength={3} maxLength={300} />
+      </ActionForm>
+    </details>
+  );
+}
+
+function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie"; est: string; today: string }) {
+  const drill = kind === "exercice_incendie";
+  const k = drill ? "ex" : "co";
+  return (
+    <ActionForm
+      action={addEntryAction}
+      hidden={{ establishmentId: est, kind }}
+      submit="Ajouter au registre"
+      reset
+      uneFois
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
+          <Select id={`${k}-topic`} name="topic" required>
+            {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id={`${k}-on`} label="Date" required>
+          <Input id={`${k}-on`} name="performedOn" type="date" required max={today} defaultValue={today} />
+        </Field>
+        {drill ? (
+          <>
+            <Field id="ex-n" label="Nombre de participants" required>
+              <Input id="ex-n" name="participants" type="number" inputMode="numeric" min={0} max={10000} required />
+            </Field>
+            <Field id="ex-min" label="Durée en minutes">
+              <Input id="ex-min" name="durationMinutes" type="number" inputMode="numeric" min={1} max={1440} />
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field id="co-org" label="Organisme ou technicien">
+              <Input id="co-org" name="organism" maxLength={160} />
+            </Field>
+            <Field id="co-res" label="Résultat">
+              <Select id="co-res" name="result" defaultValue="">
+                <option value="">Non précisé</option>
+                {RESULTS.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </>
+        )}
+        <Field id={`${k}-next`} label="Prochaine date (sinon proposée)">
+          <Input id={`${k}-next`} name="nextDueOn" type="date" min={today} />
+        </Field>
+        <Field id={`${k}-obs`} label="Observations" wide>
+          <textarea id={`${k}-obs`} name="observations" rows={2} maxLength={2000} className={area} />
+        </Field>
+      </div>
+    </ActionForm>
+  );
+}
+
+function DueCard({ due }: { due: SafetyRegister["due"] }) {
+  const rank = { expired: 0, soon: 1, never: 2, none: 3, ok: 4 };
+  return (
+    <Card className="mb-5" data-safety-due>
+      <CardTitle hint="Dates proposées, à faire valider par un professionnel">Où en est-on ?</CardTitle>
+      <ul className="divide-y divide-border">
+        {[...due]
+          .sort((a, b) => rank[a.state] - rank[b.state])
+          .map((l) => (
+            <li
+              key={`${l.kind}-${l.topic}`}
+              className="flex items-center justify-between gap-3 py-2.5 text-sm"
+              data-topic={l.topic}
+            >
+              <div className="min-w-0">
+                <p className="font-medium">{l.label}</p>
+                {l.last && (
+                  <p className="text-xs text-muted">
+                    Fait le {fr(l.last.performedOn)}
+                    {l.last.nextDueOn ? `, prochain le ${fr(l.last.nextDueOn)}` : ""}
+                  </p>
+                )}
+              </div>
+              <Badge tone={DUE[l.state].tone}>{DUE[l.state].label}</Badge>
+            </li>
+          ))}
+      </ul>
+    </Card>
+  );
+}
+
+function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manage: boolean }) {
+  return (
+    <Card className="mb-5" data-safety-devices>
+      <CardTitle hint="Extincteurs, alarme, éclairage de sécurité, coupures, secours">
+        Moyens de secours ({r.devices.length})
+      </CardTitle>
+      {r.devices.length ? (
+        <ul className="divide-y divide-border">
+          {r.devices.map((d) => (
+            <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <div className="min-w-0">
+                <p className="break-words font-medium">
+                  {deviceLabel(d.kind)} <span className="font-normal text-muted">· {d.location}</span>
+                </p>
+                <p className="text-xs text-muted">
+                  {[d.detail, d.installedOn && `installé le ${fr(d.installedOn)}`].filter(Boolean).join(" · ") ||
+                    "Sans précision"}
+                </p>
+              </div>
+              {manage && (
+                <ActionForm
+                  action={archiveDeviceAction}
+                  hidden={{ id: d.id }}
+                  submit="Retirer"
+                  buttonClass={small}
+                  className="shrink-0 space-y-0"
+                  confirm="Retirer ce moyen de secours du registre ?"
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Aucun moyen de secours enregistré.</p>
+      )}
+      {manage && (
+        <details className="mt-2">
+          <summary className={opener}>Ajouter un moyen de secours</summary>
+          <ActionForm action={addDeviceAction} hidden={{ establishmentId: est }} submit="Ajouter" reset uneFois>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="de-k" label="Type" required>
+                <Select id="de-k" name="kind" required>
+                  {DEVICE_KINDS.map((k) => (
+                    <option key={k.code} value={k.code}>
+                      {k.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="de-l" label="Emplacement" required>
+                <Input
+                  id="de-l"
+                  name="location"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  placeholder="Cuisine, près du four"
+                />
+              </Field>
+              <Field id="de-d" label="Précision">
+                <Input id="de-d" name="detail" maxLength={160} placeholder="Eau 6 litres, n° 12" />
+              </Field>
+              <Field id="de-i" label="Installé le">
+                <Input id="de-i" name="installedOn" type="date" />
+              </Field>
+            </div>
+          </ActionForm>
+        </details>
+      )}
+    </Card>
+  );
+}
+
+function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number] }) {
+  return (
+    <li className={`py-2.5 text-sm ${a.cancelledAt ? "opacity-60" : ""}`} data-accident={a.recordNo}>
+      <p className="break-words font-medium">
+        N° {a.recordNo} · {a.personName}{" "}
+        <span className="font-normal text-muted">
+          · {fr(a.occurredOn)} à {a.occurredTime} · {a.place}
+        </span>
+      </p>
+      <p className="break-words">{a.circumstances}</p>
+      <p className="break-words text-xs text-muted">
+        Blessure : {a.injury} · Soins : {a.care ?? "Donnée manquante"}
+      </p>
+      {a.cancelledAt ? (
+        <p className="text-xs text-muted">Annulé : {a.cancelReason}</p>
+      ) : (
+        <Cancel id={a.id} action={cancelAccidentAction} />
+      )}
+    </li>
+  );
+}
+
+function AccidentsCard({
+  accidents,
+  employees,
+  est,
+  today,
+}: {
+  accidents: NonNullable<SafetyRegister["accidents"]>;
+  employees: { id: string; name: string }[];
+  est: string;
+  today: string;
+}) {
+  return (
+    <Card className="mb-5" data-safety-accidents>
+      <CardTitle hint="Visible seulement par les personnes qui gèrent la conformité">
+        Accidents bénins ({accidents.filter((a) => !a.cancelledAt).length})
+      </CardTitle>
+      <p className="mb-2 text-xs text-muted">{ACCIDENT_NOTE}</p>
+      {accidents.length > 0 && (
+        <>
+          <ul className="divide-y divide-border">
+            {accidents.slice(0, 3).map((a) => (
+              <AccidentRow key={a.id} a={a} />
+            ))}
+          </ul>
+          {accidents.length > 3 && (
+            <details className="mt-1" data-older-accidents>
+              <summary className={opener}>Voir les plus anciens</summary>
+              <ul className="divide-y divide-border">
+                {accidents.slice(3, 20).map((a) => (
+                  <AccidentRow key={a.id} a={a} />
+                ))}
+              </ul>
+            </details>
+          )}
+          {accidents.length > 20 && (
+            <p className="text-xs text-muted">Les 20 derniers sont affichés, tous sont dans le PDF.</p>
+          )}
+          <a
+            href={`/administratif/securite/accidents?e=${est}`}
+            target="_blank"
+            rel="noopener"
+            className={linkButton("secondary", "mt-2")}
+          >
+            <Printer className="h-4 w-4" aria-hidden />
+            Imprimer et faire signer
+          </a>
+        </>
+      )}
+      <details className="mt-2">
+        <summary className={opener}>Noter un accident bénin</summary>
+        <ActionForm
+          action={addAccidentAction}
+          hidden={{ establishmentId: est }}
+          submit="Noter l'accident"
+          reset
+          uneFois
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="ac-e" label="Salarié">
+              <Select id="ac-e" name="employeeId" defaultValue="">
+                <option value="">Autre personne</option>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="ac-n" label="Nom, si autre personne">
+              <Input id="ac-n" name="personName" maxLength={160} />
+            </Field>
+            <Field id="ac-d" label="Date" required>
+              <Input id="ac-d" name="occurredOn" type="date" required max={today} defaultValue={today} />
+            </Field>
+            <Field id="ac-t" label="Heure" required>
+              <Input id="ac-t" name="occurredTime" type="time" required />
+            </Field>
+            <Field id="ac-p" label="Lieu" required wide>
+              <Input id="ac-p" name="place" required minLength={2} maxLength={160} placeholder="Cuisine, poste froid" />
+            </Field>
+            <Field id="ac-c" label="Circonstances" required wide>
+              <textarea id="ac-c" name="circumstances" required rows={2} maxLength={1000} className={area} />
+            </Field>
+            <Field id="ac-i" label="Blessure et partie du corps" required wide>
+              <Input id="ac-i" name="injury" required minLength={2} maxLength={500} />
+            </Field>
+            <Field id="ac-s" label="Soins donnés" wide>
+              <Input id="ac-s" name="care" maxLength={500} />
+            </Field>
+            <Field id="ac-g" label="Soins donnés par">
+              <Input id="ac-g" name="caregiver" maxLength={160} />
+            </Field>
+            <Field id="ac-w" label="Témoin">
+              <Input id="ac-w" name="witness" maxLength={160} />
+            </Field>
+          </div>
+        </ActionForm>
+      </details>
+    </Card>
+  );
+}
+
+/** Administratif › Registre de sécurité (audit 360°, chantier 06). */
+export default async function SafetyPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("compliance.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const est = pickEstablishment(scope.establishments, scope.selection);
+  if (!est) return <EmptyState title="Aucun établissement" />;
+  const manage = hasPermission(s.ctx, "compliance.manage");
+  const today = todayParis();
+  const E = schema.employees;
+  const [r, people] = await Promise.all([
+    safetyRegister(s.ctx, est.id, today),
+    manage
+      ? db
+          .select({ id: E.id, first: E.firstName, last: E.lastName })
+          .from(E)
+          .where(and(eq(E.organizationId, s.ctx.organizationId), eq(E.establishmentId, est.id), isNull(E.archivedAt)))
+          .orderBy(asc(E.lastName))
+      : [],
+  ]);
+  return (
+    <AdminShell
+      path="/administratif/securite"
+      title="Registre de sécurité"
+      description="Contrôles, exercices d'évacuation et moyens de secours, prêts pour la commission de sécurité."
+      est={est}
+      ests={scope.establishments}
+      actions={
+        <a href={`/administratif/securite/pdf?e=${est.id}`} target="_blank" rel="noopener" className={linkButton()}>
+          <Printer className="h-4 w-4" aria-hidden />
+          Registre en PDF
+        </a>
+      }
+    >
+      <div className="grid items-start gap-x-5 lg:grid-cols-2">
+        <div className="min-w-0">
+          <DueCard due={r.due} />
+          {manage && (
+            <Card className="mb-5" data-safety-add>
+              <CardTitle hint="Un rapport déposé dans Documents s'ajoute tout seul">Ajouter au registre</CardTitle>
+              <details>
+                <summary className={opener}>Noter un contrôle ou une visite</summary>
+                <EntryForm kind="controle" est={est.id} today={today} />
+              </details>
+              <details>
+                <summary className={opener}>Noter un exercice d&apos;évacuation</summary>
+                <EntryForm kind="exercice_incendie" est={est.id} today={today} />
+              </details>
+            </Card>
+          )}
+        </div>
+        <div className="min-w-0">
+          <DevicesCard r={r} est={est.id} manage={manage} />
+          {r.accidents && (
+            <AccidentsCard
+              accidents={r.accidents}
+              employees={people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }))}
+              est={est.id}
+              today={today}
+            />
+          )}
+        </div>
+      </div>
+      <Card data-safety-history>
+        <CardTitle>Historique ({r.entries.length})</CardTitle>
+        {!r.entries.length ? (
+          <p className="text-sm text-muted">Aucune ligne pour l&apos;instant.</p>
+        ) : (
+          <PhoneFold label={pluriel(r.entries.length, "ligne")}>
+            <ul className="divide-y divide-border">
+              {r.entries.slice(0, 100).map((e) => (
+                <li
+                  key={e.id}
+                  className={`flex flex-col gap-1 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between ${e.cancelledAt ? "opacity-60" : ""}`}
+                  data-entry={e.topic}
+                >
+                  <div className="min-w-0">
+                    <p className="break-words font-medium">
+                      {fr(e.performedOn)} · {e.title}
+                    </p>
+                    <p className="break-words text-xs text-muted">
+                      {[
+                        e.organism,
+                        e.participants !== null && pluriel(e.participants, "participant"),
+                        e.durationMinutes && `${e.durationMinutes} min`,
+                        e.observations,
+                        e.source === "document" ? "repris de Documents" : `noté par ${e.by}`,
+                        e.cancelledAt && `annulé : ${e.cancelReason}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {e.result && (
+                      <Badge
+                        tone={e.result === "conforme" ? "success" : e.result === "reserves" ? "warning" : "danger"}
+                      >
+                        {resultLabel(e.result)}
+                      </Badge>
+                    )}
+                    {manage && !e.cancelledAt && <Cancel id={e.id} action={cancelEntryAction} />}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {r.entries.length > 100 && (
+              <p className="text-xs text-muted">Les 100 dernières lignes sont affichées, toutes sont dans le PDF.</p>
+            )}
+          </PhoneFold>
+        )}
+      </Card>
+    </AdminShell>
+  );
+}

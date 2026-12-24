@@ -2171,6 +2171,13 @@
       "when": 1798070975730,
       "tag": "0312_administratif_contenu",
       "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1798072976091,
+      "tag": "0313_registre_securite",
+      "breakpoints": true
     }
   ]
 }
