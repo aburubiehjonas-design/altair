@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { versionPublication } from "@/lib/marketing/version-vue";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
@@ -277,7 +278,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                   <div className="flex gap-1">
                     <ActionForm
                       action={approvePostAction}
-                      hidden={{ id: p.id }}
+                      hidden={{ id: p.id, vue: versionPublication(p) }}
                       submit="Valider"
                       pending="…"
                       buttonClass={small}

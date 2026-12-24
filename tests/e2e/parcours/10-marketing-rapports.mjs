@@ -104,6 +104,36 @@ export default async function parcours({ browser, step, shot, owner }) {
     },
   );
 
+  await step("fiche client : les cases d'accord suivent un changement fait ailleurs", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/clients");
+    const href = await p.locator('main a[href^="/clients/"]').evaluateAll((l) => {
+      return l.map((a) => a.getAttribute("href")).find((h) => /^\/clients\/[0-9a-f-]{36}$/.test(h));
+    });
+    assert.ok(href, "au moins une fiche client");
+    await p.goto(BASE + href);
+    const box = p.locator('input[name="consentWhatsapp"]');
+    const before = await box.isChecked();
+    const save = async (page, on) => {
+      await page.locator('input[name="consentWhatsapp"]').setChecked(on);
+      await page.selectOption("#c-src", "oral");
+      await page.getByRole("button", { name: "Enregistrer les consentements" }).click();
+      await page
+        .locator('[data-toast-text="Consentements enregistrés."]')
+        .or(page.getByText("Consentements enregistrés."))
+        .first()
+        .waitFor();
+    };
+    const other = await p.context().newPage();
+    await other.goto(BASE + href);
+    await save(other, !before);
+    // La première page se met à jour après un autre enregistrement : une case restée à l'ancienne valeur annulerait l'accord.
+    await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+    await p.waitForFunction((v) => document.querySelector('input[name="consentWhatsapp"]')?.checked === v, !before);
+    await save(p, before);
+    await other.close();
+  });
+
   await step(
     "référencement : fiche reprise des données, annuaire vérifié puis à corriger (balisage et fiche à copier retirés, v0.569)",
     async () => {

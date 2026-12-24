@@ -564,19 +564,26 @@ export async function runHaccpLateAlerts(
         if (!items.length) return;
         touched++;
         const users = await membersWith(tx, e.org, "haccp.manage", e.id);
+        // Le rappel dit tout ce qui reste en retard, la nouveauté d'abord, et remplace celui d'avant : un restaurant qui ne
+        // remplit rien gardait six rappels « non lus » par jour, un par heure limite.
+        const isNew = new Set(items.map((t) => t.key));
+        const all = [...items, ...due.filter((t) => !isNew.has(t.key))];
+        const others = all.length - 1;
         const title =
           items.length === 1
-            ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
-            : `HACCP en retard à ${e.name} : ${items.length} tâches`;
-        const body = items
+            ? `HACCP en retard à ${e.name} : ${items[0]!.title}${others ? ` et ${others} autre${others > 1 ? "s" : ""}` : ""}`
+            : `HACCP en retard à ${e.name} : ${all.length} tâches`;
+        const body = all
           .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
           .join(" · ");
+        const href = `/haccp?e=${e.id}`;
+        await settleNotifications(tx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today, userIds: users });
         await dispatchNotification(tx, e.org, users, {
           category: "hygiene",
           kind: "haccp_en_retard",
           title,
           body,
-          href: `/haccp?e=${e.id}`,
+          href,
         });
         sent += items.length;
       });

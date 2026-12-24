@@ -1,5 +1,5 @@
 /** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
-import { and, asc, between, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
@@ -8,7 +8,14 @@ import { pluriel } from "@/lib/format/pluriel";
 import { weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
-import { correspond, lieuDemande, momentDemande, nomDeProduit, platDemande } from "@/lib/ialtair/precision";
+import {
+  avisDemandes,
+  correspond,
+  lieuDemande,
+  momentDemande,
+  nomDeProduit,
+  platDemande,
+} from "@/lib/ialtair/precision";
 import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
@@ -183,14 +190,14 @@ export const hausses: Reponseur = async (d) => {
 /** Le produit nommé dans « prix du saumon » ou « combien coûte le beurre la semaine dernière ». */
 export function produitDemande(texte: string): string | null {
   const m =
-    /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|combien coute(?:nt)?(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
+    /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|(?:combien (?:coute(?:nt)?|coutai(?:t|ent)|valai(?:t|ent))|a combien (?:est|sont|etai(?:t|ent)))(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
       texte,
     );
   const brut = m?.[1] ?? m?.[2] ?? m?.[3];
   if (!brut) return null;
   const net = brut
     .replace(
-      / (?:(?:a|ont) t (?:il|elle|ils|elles)|a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
+      / (?:(?:a|ont) t (?:il|elle|ils|elles)|a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|hier|il y a|l an|l annee|en (?:20\d\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|au mois|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
       "",
     )
     .trim();
@@ -234,18 +241,24 @@ export const prixProduit: Reponseur = async (d) => {
   const lignes: string[][] = [];
   let tete: string | null = null,
     constat: string | null = null;
+  const passee = d.periode && d.periode.entiere.to < d.today ? d.periode.entiere : null;
   for (const it of items) {
     const [hist, cmp] = await Promise.all([priceHistory(d.ctx, it.id), offerComparison(d.ctx, it.id)]);
-    const achetes = [...(hist?.points ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+    // « À combien était le beurre en octobre ? » : le dernier achat fait au plus tard à la fin de cette période.
+    const achetes = [...(hist?.points ?? [])]
+      .filter((x) => !passee || x.date <= passee.to)
+      .sort((a, b) => b.date.localeCompare(a.date));
     const dernier = achetes[0];
     const offre = cmp?.rows.find((r) => r.best);
     const achete = dernier ? `${prix(dernier.unitPriceHt)} / ${it.unit}` : null;
     if (it === items[0])
       tete = achete
         ? `${it.name} : dernier achat à ${achete} HT chez ${dernier!.supplier}, le ${frDate(dernier!.date)}.`
-        : offre
-          ? `${it.name} : jamais acheté dans ALTAIR. Meilleure offre connue : ${offre.offer.supplierName}.`
-          : `${it.name} : aucun prix connu pour ce produit.`;
+        : passee
+          ? `${it.name} : aucun achat connu jusqu'au ${frDate(passee.to)}.`
+          : offre
+            ? `${it.name} : jamais acheté dans ALTAIR. Meilleure offre connue : ${offre.offer.supplierName}.`
+            : `${it.name} : aucun prix connu pour ce produit.`;
     // « Le prix du saumon a-t-il augmenté ? » : comparé au dernier achat différent chez le même fournisseur.
     if (it === items[0] && dernier && /(?<= |^)(?:augment|hausse|baiss|mont|evolu|chang)/.test(d.texte)) {
       const avant = achetes.find((x) => x.supplier === dernier.supplier && x.date < dernier.date);
@@ -269,7 +282,7 @@ export const prixProduit: Reponseur = async (d) => {
     ...base,
     titre: `Prix : ${nom}`,
     texte: constat ? `${constat} ${tete!}` : tete!,
-    certitude: "sure",
+    certitude: passee && lignes[0]![2] === "—" ? "absente" : "sure",
     sources: ["Factures d'achat et tarifs de vos fournisseurs"],
     tableau: { colonnes: ["Produit", "Dernier prix HT", "Chez qui", "Meilleure offre HT"], nombres: [1], lignes },
     liens: [{ href: `/stocks/produits/${items[0]!.id}`, label: `Fiche ${items[0]!.name}` }],
@@ -850,6 +863,26 @@ export const avis: Reponseur = async (d) => {
       : "";
   // « Combien d'avis cette semaine » : ceux de la période, avant la note générale.
   const V = schema.reviews;
+  const cites = avisDemandes(d.texte);
+  const textes = cites
+    ? await db
+        .select({ note: V.rating, texte: V.text, le: V.reviewedOn, source: V.source })
+        .from(V)
+        .where(
+          and(
+            eq(V.organizationId, d.ctx.organizationId),
+            inArray(V.establishmentId, d.ids),
+            ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
+          ),
+        )
+        .orderBy(
+          ...(cites === "meilleur" ? [desc(V.rating)] : cites === "pire" ? [asc(V.rating)] : []),
+          // À note égale, l'avis le plus récent qui dit quelque chose passe avant une note sans texte.
+          ...(cites === "derniers" ? [] : [sql`(coalesce(${V.text}, '') = '')`]),
+          desc(V.reviewedOn),
+        )
+        .limit(cites === "derniers" ? 5 : 3)
+    : [];
   const [recus] = d.periode
     ? await db
         .select({ n: sql<number>`count(*)::int` })
@@ -865,9 +898,31 @@ export const avis: Reponseur = async (d) => {
   const surPeriode = recus
     ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit}). Depuis le début : `
     : "";
+  const vide = d.periode ? "Aucun avis sur cette période. " : "";
+  const tete =
+    cites && textes[0]
+      ? `${{ meilleur: "Le meilleur avis", pire: "Le plus mauvais avis", derniers: "Le dernier avis" }[cites]} : ${textes[0].note} sur 5, le ${frDate(textes[0].le)}. `
+      : cites
+        ? vide
+        : "";
   return blocChiffres("avis", d, null, {
+    ...(textes.length
+      ? {
+          tableau: {
+            colonnes: ["Note", "Date", "Avis"],
+            lignes: textes.map((x) => {
+              const t = (x.texte ?? "").replace(/\s+/g, " ").trim();
+              return [
+                `${x.note} sur 5`,
+                frDate(x.le),
+                !t ? "Note sans texte" : t.length > 220 ? `${t.slice(0, 219).trimEnd()}…` : t,
+              ];
+            }),
+          },
+        }
+      : {}),
     texte: s.count
-      ? `${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
+      ? `${tete}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [
