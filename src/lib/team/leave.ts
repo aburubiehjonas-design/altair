@@ -340,9 +340,6 @@ export function computeCp(input: {
   };
 }
 
-/** Fin du mois du bulletin (« 2026-11 » donne « 2026-11-30 »). */
-export const payslipDay = (month: string) => monthEnd(month);
-
 /**
  * Reprise du solde écrit sur un bulletin (C02-041) : écarts à ajouter en N-1 et en N, à la fin du mois du bulletin, pour que
  * les compteurs affichent exactement ces soldes. Null si aucun contrat ne couvre encore ce mois.

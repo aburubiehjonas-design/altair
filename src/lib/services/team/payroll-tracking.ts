@@ -6,6 +6,7 @@
 import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   computePayrollTracking,
@@ -69,6 +70,7 @@ export async function getPayrollTracking(
           eq(s.organizationId, org),
           eq(s.establishmentId, establishmentId),
           isNotNull(s.employeeId),
+          expectedShift(),
           gte(s.date, wFrom),
           lte(s.date, wTo),
         ),

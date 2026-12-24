@@ -1,6 +1,7 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
@@ -225,7 +226,12 @@ export const heuresTravail: Reponseur = async (d) => {
           .select()
           .from(S)
           .where(
-            and(eq(S.organizationId, d.ctx.organizationId), inArray(S.employeeId, qui), between(S.date, from, to)),
+            and(
+              eq(S.organizationId, d.ctx.organizationId),
+              inArray(S.employeeId, qui),
+              between(S.date, from, to),
+              expectedShift(),
+            ),
           ),
         db
           .select({ employeeId: E.employeeId, kind: E.kind, at: E.at, status: E.status, day: E.day })
