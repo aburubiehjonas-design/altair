@@ -13,6 +13,7 @@ import { effectivePermissions, hasPermission, type AccessContext, type Role } fr
 import { isEmployeeRole } from "@/lib/team/access-parts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPeriodOpen, PeriodClosedError } from "@/lib/services/finance/period-guard";
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { moveDeductions } from "@/lib/services/team/payroll-deductions";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -60,6 +61,16 @@ export async function moveEmployee(
   toError: (message: string) => Error = (m) => new PeriodClosedError(m),
 ): Promise<MovedAccess> {
   const from = e.establishmentId;
+  // Une mutation enregistrée après coup, mais datée avant la précédente, laissait le salarié au mauvais restaurant entre les
+  // deux dates (CA02-14). Même jour admis : c'est ainsi qu'on revient sur une mutation faite par erreur.
+  const last = (await employeeTransfers(ctx.organizationId, tx, e.id))
+    .map((t) => t.date)
+    .sort()
+    .at(-1);
+  if (last && date < last)
+    throw toError(
+      `Ce salarié a déjà été transféré le ${last.split("-").reverse().join("/")} : choisissez cette date ou une date plus récente.`,
+    );
   // Saisies, primes et absences changent de restaurant à partir de cette date : ni l'ancien ni le nouveau ne doit avoir de mois
   // verrouillé depuis, sinon une paie déjà arrêtée changerait (CA02-12).
   for (const est of [from, to])

@@ -9,6 +9,8 @@
 **24/12/2026 (v0.1237)** : Aide, audit 360°, tour 15 : une page vide dit quoi faire, 3 guides, une quarantaine de questions comprises en plus.
 
 **24/12/2026 (v0.1236)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
+**24/12/2026 (v0.1228)** : Équipements et DUERP (audit 360°, chantier 06, tour 14) : périodicité prise en compte tout de suite, équipement renommé ou retiré, risque retiré par erreur remis.
+**24/12/2026 (v0.1233)** : HACCP, audit 360°, tour 15 : produits à jeter visibles sur la tablette, réponse aux rappels validée en un appui, non-conformités qui ouvrent le bon registre.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
@@ -32,6 +34,7 @@
 
 
 
+**24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
 **24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
 **24/12/2026 (v0.1175)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.

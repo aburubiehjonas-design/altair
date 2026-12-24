@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { rectifyContract } from "@/lib/services/team/employee-file";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -419,6 +420,43 @@ describe("Signature électronique", () => {
       expect((await mails("signature_relance")).map((m) => m.toEmail)).toEqual(["lea.nouvelle@test.local"]);
     } finally {
       await setEmail("lea@test.local");
+      await cancelSignature(A.ctx, id);
+    }
+  });
+
+  it("C02-101 : contrat rectifié ou corrigé, la demande en attente est annulée et la direction prévenue", async () => {
+    const SR = schema.signatureRequests;
+    const rectify = () =>
+      rectifyContract(A.ctx, contractId, {
+        position: "Serveuse",
+        category: "employe",
+        timeMeasure: "heures",
+        reason: "Poste mal écrit",
+      });
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    expect((await rectify()).signaturesCancelled).toBe(1);
+    const [r] = await db.select().from(SR).where(eq(SR.id, id));
+    expect(r!.status).toBe("annule");
+    expect(r!.events.at(-1)).toMatchObject({ event: "annulation" });
+    // Rien en attente : rien à annoncer.
+    expect((await rectify()).signaturesCancelled).toBe(0);
+  });
+
+  it("C02-102 : e-mail illisible, la relance ne coupe pas le lien reçu et le code n'est pas dit envoyé", async () => {
+    const E = schema.employees,
+      SR = schema.signatureRequests;
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const link = tokenFrom((await outbox("signature_demande")).find((m) => m.signatureRequestId === id)!.text);
+    try {
+      await db.update(E).set({ email: "lea@@test" }).where(eq(E.id, emp));
+      await runSignatureReminders(new Date(Date.now() + 4 * 86_400_000), 10);
+      expect(await signatureView({ token: link }, META)).toMatchObject({ status: "en_attente" });
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.remindersSent).toBe(0);
+      await db.update(SR).set({ signerEmail: "lea@@test" }).where(eq(SR.id, id));
+      await expect(sendSignatureCode({ token: link }, META)).rejects.toThrow(/pas pu partir/);
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.codesSent).toBe(0);
+    } finally {
+      await db.update(E).set({ email: "lea@test.local" }).where(eq(E.id, emp));
       await cancelSignature(A.ctx, id);
     }
   });

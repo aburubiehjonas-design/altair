@@ -296,6 +296,10 @@ export type RecallRow = typeof RC.$inferSelect & {
     actionTaken: string | null;
     title: string;
     detail: string | null;
+    /** Réponse d'un employé qui attend l'accord du responsable, ou motif du refus précédent. */
+    proposedAt: Date | null;
+    proposedAction: string | null;
+    refusalNote: string | null;
   } | null;
 };
 
@@ -328,7 +332,16 @@ export async function recallOverview(
     .filter((a) => a.sourceId && byId.has(a.sourceId))
     .map((a) => ({
       ...byId.get(a.sourceId!)!,
-      action: { id: a.id, closedAt: a.closedAt, actionTaken: a.actionTaken, title: a.title, detail: a.detail },
+      action: {
+        id: a.id,
+        closedAt: a.closedAt,
+        actionTaken: a.actionTaken,
+        title: a.title,
+        detail: a.detail,
+        proposedAt: a.proposedAt,
+        proposedAction: a.proposedAction,
+        refusalNote: a.refusalNote,
+      },
     }));
   const days = Math.min(Math.max(opts.days ?? 30, 1), 365);
   const s = (opts.search ?? "").trim().slice(0, 80);

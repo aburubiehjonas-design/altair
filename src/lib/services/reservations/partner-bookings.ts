@@ -412,7 +412,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
           lastError:
             "La personne qui a relié la plateforme n'a plus accès aux réservations de cet établissement : reliez-la de nouveau.",
         })
-        .where(eq(IC.id, c.id));
+        .where(connexionInchangee(c));
       continue;
     }
     const ctx: AccessContext = {

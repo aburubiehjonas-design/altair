@@ -4,7 +4,7 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -106,7 +106,46 @@ export const detailsSchema = z.object({
       return n;
     }),
   purchasePriceHt: cost,
+  /** Absents : nom et emplacement gardés. */
+  name: z.string().trim().min(1, "Nom de l'équipement obligatoire").max(80, "Nom : 80 caractères au plus").optional(),
+  location: z
+    .string()
+    .trim()
+    .max(80, "Emplacement : 80 caractères au plus")
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v || null)),
 });
+
+/**
+ * Périodicité changée : le contrôle noté au registre avec le dernier passage avait une date calculée avec l'ancienne, elle suit
+ * la nouvelle (C06-077). Une date choisie à la main ne correspond pas au calcul : elle est gardée.
+ */
+async function replanRegister(tx: Tx, ctx: AccessContext, id: string, before: number | null, after: number | null) {
+  if (!before || !after || before === after) return [];
+  const i = schema.maintenanceInterventions,
+    G = schema.registerEntries;
+  const rows = await tx
+    .select({ id: G.id, performedOn: G.performedOn, nextDueOn: G.nextDueOn })
+    .from(G)
+    .innerJoin(i, eq(G.sourceRef, sql`'intervention:' || ${i.id}::text`))
+    .where(
+      and(
+        eq(G.organizationId, ctx.organizationId),
+        eq(i.equipmentId, id),
+        ne(i.kind, "curative"),
+        isNull(i.nextDueOn),
+        isNull(G.cancelledAt),
+      ),
+    );
+  const moved: { id: string; before: string; after: string }[] = [];
+  for (const x of rows) {
+    if (!x.nextDueOn || x.nextDueOn !== addMonths(x.performedOn, before)) continue;
+    const nextDueOn = addMonths(x.performedOn, after);
+    await tx.update(G).set({ nextDueOn }).where(eq(G.id, x.id));
+    moved.push({ id: x.id, before: x.nextDueOn, after: nextDueOn });
+  }
+  return moved;
+}
 
 export async function saveEquipmentDetails(
   ctx: AccessContext,
@@ -121,6 +160,7 @@ export async function saveEquipmentDetails(
     throw new MaintenanceError("La garantie ne peut pas finir avant la mise en service.");
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.equipment).set(d).where(eq(schema.equipment.id, id)).returning();
+    const replanned = await replanRegister(tx, ctx, id, before.serviceEveryMonths, row!.serviceEveryMonths);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -128,7 +168,7 @@ export async function saveEquipmentDetails(
       entityType: "equipment",
       entityId: id,
       before,
-      after: row,
+      after: replanned.length ? { ...row, replanned } : row,
     });
     return row!;
   });
@@ -140,6 +180,8 @@ export async function equipmentRegister(
   establishmentId: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Équipement retiré à montrer quand même (sa fiche). */
+  retiredId: string | null = null,
 ) {
   assertPermission(ctx, "maintenance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -151,7 +193,7 @@ export async function equipmentRegister(
       and(
         eq(schema.equipment.organizationId, ctx.organizationId),
         eq(schema.equipment.establishmentId, establishmentId),
-        isNull(schema.equipment.archivedAt),
+        retiredId ? eq(schema.equipment.id, retiredId) : isNull(schema.equipment.archivedAt),
       ),
     )
     .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
@@ -276,12 +318,27 @@ export async function servicesToPlan(
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
 
-/** Fiche d'un équipement en service : son état dans le registre et toutes ses interventions, annulées comprises. */
+/** Équipements retirés : leur fiche et leur historique restent consultables, le plus récent d'abord (C06-079). */
+export async function retiredEquipment(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const e = schema.equipment;
+  return dbx
+    .select({ id: e.id, name: e.name, archivedAt: e.archivedAt })
+    .from(e)
+    .where(
+      and(eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId), isNotNull(e.archivedAt)),
+    )
+    .orderBy(desc(e.archivedAt))
+    .limit(100);
+}
+
+/** Fiche d'un équipement, retiré compris : son état dans le registre et toutes ses interventions, annulées comprises. */
 export async function equipmentSheet(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
   const e = await loadEquipment(ctx, id, dbx);
   const [register, interventions] = await Promise.all([
-    equipmentRegister(ctx, e.establishmentId, now, dbx),
+    equipmentRegister(ctx, e.establishmentId, now, dbx, e.id),
     listInterventions(ctx, e.establishmentId, { equipmentId: e.id }, dbx),
   ]);
   const row = register.find((r) => r.equipment.id === e.id);
@@ -779,6 +836,7 @@ export async function recordIntervention(
   if (d.performedOn > today) throw new MaintenanceError("L'intervention ne peut pas être datée dans le futur.");
   if (d.nextDueOn && d.nextDueOn <= d.performedOn)
     throw new MaintenanceError("La prochaine échéance doit être après l'intervention.");
+  // La date calculée n'est pas écrite sur l'intervention, qui ne se modifie plus : elle suit la périodicité de la fiche.
   const nextDueOn =
     d.nextDueOn ??
     (e.serviceEveryMonths && d.kind !== "curative" ? addMonths(d.performedOn, e.serviceEveryMonths) : null);
@@ -798,7 +856,7 @@ export async function recordIntervention(
       description: d.description,
       costHt: d.costHt,
       invoiceRef: d.invoiceRef,
-      nextDueOn,
+      nextDueOn: d.nextDueOn,
       recordedBy: ctx.userId,
       cancelledAt: null,
     };
@@ -833,7 +891,8 @@ export async function recordIntervention(
         tx,
         interventionRef(row!.id),
       );
-    return row!;
+    // Date annoncée à la personne, calculée ou choisie.
+    return { ...row!, nextDueOn };
   });
 }
 

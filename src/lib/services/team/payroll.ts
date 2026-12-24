@@ -9,6 +9,7 @@ import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
 import { establishmentStaff } from "@/lib/services/team/employee-homes";
+import { restRules } from "@/lib/services/team/rest-settings";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
@@ -322,16 +323,8 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
       ).map((x) => x.id)
     : [];
   const hourBank = own0?.hourBank ?? false;
-  const [leave] = await dbx
-    .select({ overtimeAsRest: schema.leaveSettings.overtimeAsRest })
-    .from(schema.leaveSettings)
-    .where(
-      and(
-        eq(schema.leaveSettings.organizationId, ctx.organizationId),
-        eq(schema.leaveSettings.establishmentId, establishmentId),
-      ),
-    );
-  const overtimeAsRest = leave?.overtimeAsRest ?? false;
+  // Réglage en vigueur ce mois-là : le changer aujourd'hui ne modifie pas la paie des mois passés (C02-098).
+  const overtimeAsRest = (await restRules(ctx.organizationId, dbx)).restOn(establishmentId, month);
   const peopleIds = people.map((p) => p.id);
   const [otherShifts, otherEvents] =
     siblings.length && peopleIds.length

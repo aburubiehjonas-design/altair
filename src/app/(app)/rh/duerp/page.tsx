@@ -13,7 +13,7 @@ import {
   actionStatusLabel,
   hazardLabel,
 } from "@/lib/compliance/duerp";
-import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -23,6 +23,8 @@ import {
   completeAction,
   loadTemplateAction,
   publishAction,
+  restoreRiskAction,
+  restoreUnitAction,
   saveRiskAction,
   saveUnitAction,
 } from "./actions";
@@ -215,6 +217,51 @@ function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
   );
 }
 
+/** Retirés par erreur : l'évaluation et l'action reviennent telles quelles. */
+function RemovedCard({ removed }: { removed: Awaited<ReturnType<typeof removedFromDuerp>> }) {
+  const rows = [
+    ...removed.units.map((u) => ({
+      id: u.id,
+      at: u.at!,
+      title: u.name,
+      detail: `unité de travail, ${pluriel(u.risks, "risque")}`,
+      action: restoreUnitAction,
+    })),
+    ...removed.risks.map((r) => ({
+      id: r.id,
+      at: r.at!,
+      title: r.situation,
+      detail: `${hazardLabel(r.hazard)} · ${r.unit}`,
+      action: restoreRiskAction,
+    })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  if (!rows.length) return null;
+  return (
+    <Card className="mb-5" data-duerp-removed>
+      <details>
+        <summary className={opener}>Retirés du brouillon ({rows.length})</summary>
+        <LongList
+          first={5}
+          rows={rows.map((r) => (
+            <li
+              key={r.id}
+              className="flex flex-col gap-2 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="break-words font-medium">{r.title}</p>
+                <p className="break-words text-xs text-muted">
+                  {r.detail} · retiré le {r.at.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
+                </p>
+              </div>
+              <ActionForm action={r.action} hidden={{ id: r.id }} submit="Remettre" buttonClass={small} />
+            </li>
+          ))}
+        />
+      </details>
+    </Card>
+  );
+}
+
 /** DUERP (§15.4) : brouillon modifiable par unité de travail, versions publiées figées. Modèle à valider par un professionnel. */
 export default async function DuerpPage({
   searchParams,
@@ -231,7 +278,7 @@ export default async function DuerpPage({
         Créez d&apos;abord un restaurant dans Réglages › Mes restaurants.
       </EmptyState>
     );
-  const d = await getDuerp(s.ctx, est.id);
+  const [d, removed] = await Promise.all([getDuerp(s.ctx, est.id), manage ? removedFromDuerp(s.ctx, est.id) : null]);
   return (
     <RhShell
       ctx={s.ctx}
@@ -460,6 +507,8 @@ export default async function DuerpPage({
           </ActionForm>
         </Card>
       )}
+
+      {removed && <RemovedCard removed={removed} />}
 
       <Card>
         <CardTitle hint="Chaque version publiée est figée et reste téléchargeable">Versions publiées</CardTitle>

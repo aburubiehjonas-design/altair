@@ -234,8 +234,11 @@ describe("repos compensateur", () => {
       balanceMin: 72 + 150 - 468,
       upcomingMin: 234,
     });
+    // Réglage décoché : le repos déjà acquis reste (C02-098) ; les semaines payées ne sont plus transmises par le service.
     const off = computeRc({ ...input, overtimeAsRest: false });
-    expect(off).toMatchObject({ enabled: false, acquiredMin: 0, balanceMin: 150 - 468 });
+    expect(off).toMatchObject({ enabled: false, shown: true, acquiredMin: 72, balanceMin: 72 + 150 - 468 });
+    const paid = computeRc({ ...input, weeks: [], overtimeAsRest: false });
+    expect(paid).toMatchObject({ acquiredMin: 0, balanceMin: 150 - 468 });
     expect(fmtRestHours(-318)).toBe("-5 h 18");
   });
 });
