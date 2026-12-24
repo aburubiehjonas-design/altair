@@ -6,7 +6,11 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { TOPICS } from "@/lib/admin/registers";
 import { ACCIDENT_NOTE, DEVICE_KINDS, RESULTS, SAFETY_TOPICS, deviceLabel, resultLabel } from "@/lib/admin/safety";
-import { safetyRegister, type SafetyRegister } from "@/lib/services/administratif/administratif-registre";
+import {
+  retiredSafetyDevices,
+  safetyRegister,
+  type SafetyRegister,
+} from "@/lib/services/administratif/administratif-registre";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -16,6 +20,7 @@ import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
 import { LongList, opener } from "../long-list";
+import { RetiredList } from "../retired-list";
 import {
   addAccidentAction,
   addDeviceAction,
@@ -23,7 +28,9 @@ import {
   archiveDeviceAction,
   cancelAccidentAction,
   cancelEntryAction,
+  correctAccidentAction,
   restoreAccidentAction,
+  restoreDeviceAction,
   restoreEntryAction,
   updateDeviceAction,
 } from "./actions";
@@ -241,7 +248,17 @@ function DeviceFields({ d }: { d?: SafetyRegister["devices"][number] }) {
   );
 }
 
-function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manage: boolean }) {
+function DevicesCard({
+  r,
+  retired,
+  est,
+  manage,
+}: {
+  r: SafetyRegister;
+  retired: Awaited<ReturnType<typeof retiredSafetyDevices>>;
+  est: string;
+  manage: boolean;
+}) {
   return (
     <Card className="mb-5" data-safety-devices>
       <CardTitle hint="Extincteurs, alarme, éclairage de sécurité, coupures, secours">
@@ -272,7 +289,7 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
                     submit="Retirer du registre"
                     buttonClass={small}
                     className="mt-3"
-                    confirm="Retirer ce moyen de secours du registre ? Il ne sera plus suivi. Pour le suivre de nouveau, il faudra l'ajouter."
+                    confirm="Retirer ce moyen de secours du registre ? Il ne sera plus suivi. Vous pourrez le remettre depuis « Moyens de secours retirés »."
                   />
                 </details>
               )}
@@ -290,11 +307,92 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
           </ActionForm>
         </details>
       )}
+      <RetiredList
+        label="Moyens de secours retirés"
+        rows={retired.map((d) => ({
+          id: d.id,
+          name: deviceLabel(d.kind),
+          detail: d.location,
+          archivedAt: d.archivedAt!,
+        }))}
+        establishmentId={est}
+        action={restoreDeviceAction}
+      />
     </Card>
   );
 }
 
-function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number] }) {
+type Accident = NonNullable<SafetyRegister["accidents"]>[number];
+type Person = { id: string; name: string };
+
+/** Champs d'un accident, vides ou repris d'une ligne à corriger. */
+function AccidentFields({ a, employees, today }: { a?: Accident; employees: Person[]; today: string }) {
+  const k = a?.id ?? "ac";
+  // Salarié parti depuis : il reste choisi, sinon la correction effacerait le lien avec sa fiche.
+  const people =
+    a?.employeeId && !employees.some((e) => e.id === a.employeeId)
+      ? [{ id: a.employeeId, name: a.personName }, ...employees]
+      : employees;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${k}-e`} label="Salarié">
+        <Select id={`${k}-e`} name="employeeId" defaultValue={a?.employeeId ?? ""}>
+          <option value="">Autre personne</option>
+          {people.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`${k}-n`} label="Nom, si autre personne">
+        <Input id={`${k}-n`} name="personName" maxLength={160} defaultValue={a && !a.employeeId ? a.personName : ""} />
+      </Field>
+      <Field id={`${k}-d`} label="Date" required>
+        <Input id={`${k}-d`} name="occurredOn" type="date" required max={today} defaultValue={a?.occurredOn ?? today} />
+      </Field>
+      <Field id={`${k}-t`} label="Heure" required>
+        <Input id={`${k}-t`} name="occurredTime" defaultValue={a?.occurredTime} type="time" required />
+      </Field>
+      <Field id={`${k}-p`} label="Lieu" required wide>
+        <Input
+          id={`${k}-p`}
+          name="place"
+          defaultValue={a?.place}
+          required
+          minLength={2}
+          maxLength={160}
+          placeholder="Cuisine, poste froid"
+        />
+      </Field>
+      <Field id={`${k}-c`} label="Circonstances" required wide>
+        <textarea
+          id={`${k}-c`}
+          name="circumstances"
+          defaultValue={a?.circumstances}
+          required
+          rows={2}
+          maxLength={1000}
+          className={area}
+        />
+      </Field>
+      <Field id={`${k}-i`} label="Blessure et partie du corps" required wide>
+        <Input id={`${k}-i`} name="injury" defaultValue={a?.injury} required minLength={2} maxLength={500} />
+      </Field>
+      <Field id={`${k}-s`} label="Soins donnés" wide>
+        <Input id={`${k}-s`} name="care" defaultValue={a?.care ?? ""} maxLength={500} />
+      </Field>
+      <Field id={`${k}-g`} label="Soins donnés par">
+        <Input id={`${k}-g`} name="caregiver" defaultValue={a?.caregiver ?? ""} maxLength={160} />
+      </Field>
+      <Field id={`${k}-w`} label="Témoin">
+        <Input id={`${k}-w`} name="witness" defaultValue={a?.witness ?? ""} maxLength={160} />
+      </Field>
+    </div>
+  );
+}
+
+function AccidentRow({ a, employees, today }: { a: Accident; employees: Person[]; today: string }) {
   return (
     <li className={`py-2.5 text-sm ${a.cancelledAt ? "text-muted" : ""}`} data-accident={a.recordNo}>
       <p className="break-words font-medium">
@@ -317,7 +415,20 @@ function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number
           <Restore id={a.id} action={restoreAccidentAction} />
         </>
       ) : (
-        <Cancel id={a.id} action={cancelAccidentAction} />
+        <>
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8">
+              Corriger
+            </summary>
+            <p className="mb-2 text-xs text-muted">
+              La ligne corrigée prend un nouveau numéro. L&apos;ancienne reste au registre, annulée.
+            </p>
+            <ActionForm action={correctAccidentAction} hidden={{ id: a.id }} submit="Enregistrer la correction" uneFois>
+              <AccidentFields a={a} employees={employees} today={today} />
+            </ActionForm>
+          </details>
+          <Cancel id={a.id} action={cancelAccidentAction} />
+        </>
       )}
     </li>
   );
@@ -357,7 +468,7 @@ function AccidentsCard({
           <LongList
             first={3}
             rows={accidents.map((a) => (
-              <AccidentRow key={a.id} a={a} />
+              <AccidentRow key={a.id} a={a} employees={employees} today={today} />
             ))}
           />
           <a
@@ -380,45 +491,7 @@ function AccidentsCard({
           reset
           uneFois
         >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="ac-e" label="Salarié">
-              <Select id="ac-e" name="employeeId" defaultValue="">
-                <option value="">Autre personne</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field id="ac-n" label="Nom, si autre personne">
-              <Input id="ac-n" name="personName" maxLength={160} />
-            </Field>
-            <Field id="ac-d" label="Date" required>
-              <Input id="ac-d" name="occurredOn" type="date" required max={today} defaultValue={today} />
-            </Field>
-            <Field id="ac-t" label="Heure" required>
-              <Input id="ac-t" name="occurredTime" type="time" required />
-            </Field>
-            <Field id="ac-p" label="Lieu" required wide>
-              <Input id="ac-p" name="place" required minLength={2} maxLength={160} placeholder="Cuisine, poste froid" />
-            </Field>
-            <Field id="ac-c" label="Circonstances" required wide>
-              <textarea id="ac-c" name="circumstances" required rows={2} maxLength={1000} className={area} />
-            </Field>
-            <Field id="ac-i" label="Blessure et partie du corps" required wide>
-              <Input id="ac-i" name="injury" required minLength={2} maxLength={500} />
-            </Field>
-            <Field id="ac-s" label="Soins donnés" wide>
-              <Input id="ac-s" name="care" maxLength={500} />
-            </Field>
-            <Field id="ac-g" label="Soins donnés par">
-              <Input id="ac-g" name="caregiver" maxLength={160} />
-            </Field>
-            <Field id="ac-w" label="Témoin">
-              <Input id="ac-w" name="witness" maxLength={160} />
-            </Field>
-          </div>
+          <AccidentFields employees={employees} today={today} />
         </ActionForm>
       </details>
     </Card>
@@ -438,7 +511,7 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, people] = await Promise.all([
+  const [r, people, retired] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
     manage
       ? db
@@ -447,6 +520,7 @@ export default async function SafetyPage({
           .where(and(eq(E.organizationId, s.ctx.organizationId), eq(E.establishmentId, est.id), isNull(E.archivedAt)))
           .orderBy(asc(E.lastName))
       : [],
+    manage ? retiredSafetyDevices(s.ctx, est.id) : [],
   ]);
   return (
     <AdminShell
@@ -480,7 +554,7 @@ export default async function SafetyPage({
           )}
         </div>
         <div className="min-w-0">
-          <DevicesCard r={r} est={est.id} manage={manage} />
+          <DevicesCard r={r} retired={retired} est={est.id} manage={manage} />
           {r.accidents && (
             <AccidentsCard
               accidents={r.accidents}

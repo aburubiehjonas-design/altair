@@ -1,6 +1,7 @@
 "use client";
+import { useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { dureeMinutes as dur } from "@/lib/haccp/service-time";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import {
   archiveCoolingMethodAction,
@@ -230,11 +231,7 @@ export function MeasureForm({
   const submit = useKeptSubmit(s, action, { offline: true });
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useHeureServeur(20_000);
   if (useChanged(s) && s.status === "success") {
     setTemp("");
     setNote("");
