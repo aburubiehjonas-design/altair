@@ -5,6 +5,7 @@
  */
 const MOTS: [RegExp, string][] = [
   [/(satis)(faisant)/gi, "$1\u00ad$2"],
+  [/(rémuné)(ration)/gi, "$1\u00ad$2"],
   [/(sep)(tembre)/gi, "$1\u00ad$2"],
   [/(d'ur)(gence)/gi, "$1\u00ad$2"],
   [/(d’ur)(gence)/gi, "$1\u00ad$2"],
