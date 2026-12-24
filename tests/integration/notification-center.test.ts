@@ -157,6 +157,11 @@ describe("centre de notifications", () => {
     expect(await text()).toBe(
       `Voir https://altair.example/mon-planning?date=2026-12-21&${soc}\n\n—\nChoisir les e-mails que je reçois : https://altair.example/notifications/preferences?${soc}`,
     );
+    // Texte par défaut : la société est nommée, comme sur le téléphone.
+    await withTenant(A.org.id, () =>
+      dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Shift", body: "Lundi" }),
+    );
+    expect(await text()).toContain(`${A.org.name} · Lundi`);
     // Rapports et analyses envoyés hors du centre : même règle, à un membre seulement.
     const report = { text: "Voir https://altair.example/haccp", appUrl: "https://altair.example" };
     const written = (to: string) => withTenant(A.org.id, () => textForMember(db, A.org.id, { ...report, to }));

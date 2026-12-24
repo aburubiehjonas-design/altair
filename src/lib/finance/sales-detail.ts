@@ -3,7 +3,7 @@ import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { allocate } from "./allocation";
-import { serviceAt, type ServicePeriod } from "./service-periods";
+import { SERVICE_DAY_START_HOUR, serviceAt, serviceMinutes, type ServicePeriod } from "./service-periods";
 import {
   NOT_PROVIDED,
   coverageReliability,
@@ -145,6 +145,9 @@ export interface Ticket {
   lines: TicketLine[];
 }
 
+/** Rang d'une heure dans la journée de service ; sans heure : `missing`. */
+const timeRank = (t: string | null | undefined, missing: number) => (t ? serviceMinutes(t) : missing);
+
 const sumOpt = (vals: (string | null | undefined)[]): string | null => {
   const present = vals.filter((v): v is string => v !== null && v !== undefined);
   return present.length ? Money.sum(present.map((v) => Money.of(v))).toFixed() : null;
@@ -178,7 +181,7 @@ export function buildTickets(
   for (const [key, ls] of map) {
     const sorted = [...ls].sort(
       (a, b) =>
-        (a.soldTime ?? "99").localeCompare(b.soldTime ?? "99") ||
+        timeRank(a.soldTime, Infinity) - timeRank(b.soldTime, Infinity) ||
         (a.lineRef ?? "").localeCompare(b.lineRef ?? "", "fr", { numeric: true }),
     );
     const first = sorted[0]!;
@@ -263,7 +266,7 @@ export function buildTickets(
   return out.sort(
     (a, b) =>
       b.businessDate.localeCompare(a.businessDate) ||
-      (b.time ?? "").localeCompare(a.time ?? "") ||
+      timeRank(b.time, -1) - timeRank(a.time, -1) ||
       b.ticketRef.localeCompare(a.ticketRef, "fr", { numeric: true }),
   );
 }
@@ -1206,10 +1209,13 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
     if (c) c.push(x);
     else cells.set(k, [x]);
   }
-  const hours = [...new Set([...cells.keys()].map((k) => Number(k.split("|")[1])))].sort((a, b) => a - b);
-  const span = hours.length
-    ? Array.from({ length: hours[hours.length - 1]! - hours[0]! + 1 }, (_, i) => hours[0]! + i)
-    : [];
+  // Colonnes dans l'ordre de la soirée : 22 h, 23 h, 0 h, 1 h (et non 0 h en tête, suivi de dix colonnes vides).
+  const ranks = [...cells.keys()].map((k) => {
+    const h = Number(k.split("|")[1]);
+    return h < SERVICE_DAY_START_HOUR ? h + 24 : h;
+  });
+  const first = Math.min(...ranks);
+  const span = Array.from({ length: Math.max(...ranks) - first + 1 }, (_, i) => (first + i) % 24);
   let max: Money | null = null;
   const out: HeatCell[] = [];
   for (let w = 1; w <= 7; w++) {

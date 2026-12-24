@@ -6,6 +6,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ledgerEntryLines, listJournals, listLedgerEntries } from "@/lib/services/finance/accounting-ledger";
 import { PhoneTable } from "@/components/ui/phone-table";
+import { PennylaneError } from "@/lib/pennylane/client";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { loadScope } from "../../../scope-data";
 import { logged } from "@/lib/fallback";
@@ -30,15 +31,19 @@ export default async function EntriesPage({
   const est = scope.establishmentIds[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
-  const from = isCalendarDay(one(sp.du)) ? one(sp.du) : addDays(today, -30);
   const to = isCalendarDay(one(sp.au)) ? one(sp.au) : today;
+  const from = isCalendarDay(one(sp.du)) ? one(sp.du) : addDays(to, -30);
   const journal = /^\d+$/.test(one(sp.j)) ? one(sp.j) : "";
   const open = /^\d+$/.test(one(sp.voir)) ? one(sp.voir) : "";
   const [journals, listed] = await Promise.all([
     listJournals(s.ctx, est).catch(logged("comptable/ecritures", null)),
     listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).then(
-      (value) => ({ value, error: false }),
-      () => ({ value: null, error: true }),
+      (value) => ({ value, error: null }),
+      // C19-073 : la vraie raison (jeton refusé, droit manquant, réseau, trop de lectures), pas toujours « le token ».
+      (e: unknown) => {
+        logged("comptable/ecritures", null)(e);
+        return { value: null, error: e instanceof PennylaneError ? e.message : "Réessayez dans un instant." };
+      },
     ),
   ]);
   const list = listed.value;
@@ -65,8 +70,8 @@ export default async function EntriesPage({
         <button className="h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold">Afficher</button>
       </form>
       {list === null ? (
-        <EmptyState title={error ? "Pennylane n'a pas répondu" : "Pennylane n'est pas relié"}>
-          {error ? "Le token doit avoir « Écritures comptables » et « Journaux » en lecture." : null}
+        <EmptyState title={error ? "Les écritures n'ont pas pu être lues" : "Pennylane n'est pas relié"}>
+          {error}
         </EmptyState>
       ) : list.entries.length ? (
         <Card className="p-0">
@@ -122,7 +127,9 @@ export default async function EntriesPage({
           </ul>
         </Card>
       ) : (
-        <EmptyState title="Aucune écriture sur la période" />
+        <EmptyState
+          title={from > to ? "La date de début est après la date de fin" : "Aucune écriture sur la période"}
+        />
       )}
       {list?.next && (
         <div className="mt-4 flex justify-end">
