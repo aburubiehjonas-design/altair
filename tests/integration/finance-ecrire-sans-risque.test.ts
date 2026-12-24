@@ -13,6 +13,8 @@ import {
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
+/** Un numéro par facture : tiré au hasard, le même sortait parfois deux fois et le test échouait. */
+let nextExternalId = 5000;
 // Audit Finance du 18/12, lot 2 « Écrire sans risque » (v0.600) : FI-07, FI-08, FI-14, FI-15, FI-16, FI-18. Aucun réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
@@ -63,7 +65,7 @@ async function record(raw: Record<string, unknown>, categories: unknown = null, 
       organizationId: A.org.id,
       establishmentId: est,
       kind: "supplier_invoice",
-      externalId: String(5000 + Math.floor(Math.random() * 1000)),
+      externalId: String(nextExternalId++),
       number: "F-9",
       label,
       thirdParty: "Marée",
