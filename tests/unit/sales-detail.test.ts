@@ -345,3 +345,52 @@ describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", () => {
     expect(r.services.rows.map((x) => x.label)).toEqual(["Déjeuner"]);
   });
 });
+
+describe("Ventes détaillées : sommes en entiers exacts (audit vitesse 360°)", () => {
+  // Montants à 4 et 5 décimales, négatifs, champs absents : chaque tableau doit retrouver la somme décimale de référence.
+  const many = Array.from({ length: 400 }, (_, i) => {
+    const sign = i % 17 === 0 ? "-" : "";
+    return line({
+      ticketRef: ` T${(i / 3) | 0} `,
+      businessDate: `2026-11-${String(1 + (i % 28)).padStart(2, "0")}`,
+      amountHt: `${sign}${i % 40}.${String((i * 37) % 10000).padStart(4, "0")}${i % 23 === 0 ? "7" : ""}`,
+      amountTtc: `${sign}${i % 40}.9${String(i % 100).padStart(2, "0")}`,
+      quantity: i % 11 === 0 ? null : `${sign}${1 + (i % 3)}.500`,
+      discountTtc: i % 5 ? null : "1.2500",
+      compTtc: i % 7 ? null : "3.1000",
+      product: `Plat ${i % 9}`,
+      serverName: ["Zoé", "Marc", "Lina"][i % 3]!,
+      soldTime: `${11 + (i % 11)}:15:00`,
+    });
+  });
+  const ref = (ls: DetailLineInput[], k: "amountHt" | "amountTtc") =>
+    Money.sum(ls.map((x) => Money.of(x[k]))).toFixed();
+  const run = (filters = {}) =>
+    computeSalesDetail({ period: nov, lines: many, filters, withServerDetail: true, lastSyncAt: null, isDemo: false });
+
+  it("totaux, produits et serveurs égalent la somme décimale des lignes", () => {
+    const r = run();
+    expect(r.kpis.revenueHt.value).toBe(ref(many, "amountHt"));
+    expect(r.kpis.revenueTtc.value).toBe(ref(many, "amountTtc"));
+    expect(r.kpis.refundLines.value).toBe(String(many.filter((x) => x.amountTtc.startsWith("-")).length));
+    for (const p of r.products.rows) {
+      const mine = many.filter((x) => x.product === p.label);
+      expect([p.ht.value, p.ttc.value]).toEqual([ref(mine, "amountHt"), ref(mine, "amountTtc")]);
+      expect(p.tickets.value).toBe(String(new Set(mine.map((x) => x.ticketRef + x.businessDate)).size));
+    }
+    expect(r.servers!.rows).toHaveLength(3);
+    for (const s of r.servers!.rows)
+      expect(s.ht.value).toBe(
+        ref(
+          many.filter((x) => x.serverName === s.label),
+          "amountHt",
+        ),
+      );
+  });
+
+  it("les mêmes lignes relues avec un filtre, puis sans, donnent leurs propres chiffres", () => {
+    const zoe = many.filter((x) => x.serverName === "Zoé");
+    expect(run({ server: "ZOE" }).kpis.revenueHt.value).toBe(ref(zoe, "amountHt"));
+    expect(run().kpis.revenueHt.value).toBe(ref(many, "amountHt"));
+  });
+});

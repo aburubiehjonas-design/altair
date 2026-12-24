@@ -389,11 +389,22 @@ export const retards: Reponseur = async (d) => {
     .filter((x) => x.date >= from && x.date <= to && (!noms.size || noms.has(x.nom)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.minutes - a.minutes);
   const personnes = new Set(xs.map((x) => x.nom)).size;
+  // « Qui est le plus souvent en retard ? » : le nom d'abord, avec le compte.
+  const parNom = new Map<string, number>();
+  for (const x of xs) parNom.set(x.nom, (parNom.get(x.nom) ?? 0) + 1);
+  const max = Math.max(0, ...parNom.values());
+  const premiers = [...parNom].filter(([, k]) => k === max).map(([nom]) => nom);
+  const souvent =
+    xs.length && !noms.size && /(?<= |^)(?:souvent|le plus)(?= |$)/.test(d.texte)
+      ? premiers.length <= 3
+        ? `Le plus souvent : ${premiers.join(", ")}, ${pluriel(max, "retard")}${premiers.length > 1 ? " chacun" : ""}. `
+        : `${premiers.length} personnes à égalité, ${pluriel(max, "retard")} chacune. `
+      : "";
   return blocChiffres("retards", d, p, {
     ...base,
     ...(noms.size ? { titre: `Retards : ${[...noms].join(", ")}` } : {}),
     texte: xs.length
-      ? `${pluriel(personnes, "personne arrivée", "personnes arrivées")} en retard, ${pluriel(xs.length, "retard")} en tout.`
+      ? `${souvent}${pluriel(personnes, "personne arrivée", "personnes arrivées")} en retard, ${pluriel(xs.length, "retard")} en tout.`
       : "Aucune arrivée en retard parmi les personnes qui ont pointé.",
     certitude: to === d.today ? "partielle" : "sure",
     sources: ["Pointeuse et planning"],
@@ -760,7 +771,7 @@ export const heuresTravail: Reponseur = async (d) => {
       ? "Aucune heure pointée, validée ou prévue sur cette période."
       : lignes.length === 1
         ? `${lignes[0]!.nom} : ${heures(total)} sur ${pluriel(jours, "jour")}.`
-        : `${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
+        : `${/(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(?:plus|moins)(?= |$)/.test(d.texte) ? `${/moins/.test(d.texte) ? "Le moins" : "Le plus"} : ${(/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).nom}, ${heures((/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).minutes)}. ` : ""}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
     certitude: !lignes.length ? "absente" : planning ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1

@@ -5,7 +5,7 @@ import { showToast } from "@/components/ui/toast";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
 import { deviceLabel } from "@/lib/notify/device-label";
-import { b64ToBytes, webPushInput } from "@/lib/notify/web-push-client";
+import { freshSubscription, webPushInput } from "@/lib/notify/web-push-client";
 import { activateNativePush, nativePushAvailable } from "@/components/shell/app-push";
 
 /** Interrupteur d'un canal pour un sujet (enregistré tout de suite). */
@@ -118,13 +118,9 @@ export function PushActivate({
         }
         const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
         await navigator.serviceWorker.ready;
-        // L'abonnement que le navigateur garde peut être mort chez Google ou Mozilla : le réenregistrer tel quel le faisait
-        // retirer au premier envoi, sans fin. Après un retrait, on en prend un neuf.
-        if (lost.includes(deviceLabel(navigator.userAgent)))
-          await (await reg.pushManager.getSubscription())?.unsubscribe();
-        const sub =
-          (await reg.pushManager.getSubscription()) ??
-          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
+        // Après un retrait, réenregistrer l'abonnement gardé par le navigateur le faisait retirer au premier envoi, sans fin.
+        const kept = lost.includes(deviceLabel(navigator.userAgent)) ? null : await reg.pushManager.getSubscription();
+        const sub = kept ?? (await freshSubscription(reg, key));
         const r = await savePushAction(webPushInput(sub));
         setMsg(r.message);
         if (r.status === "success") setState("on");

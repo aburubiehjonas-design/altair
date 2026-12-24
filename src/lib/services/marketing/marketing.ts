@@ -423,7 +423,7 @@ export async function sendTest(ctx: AccessContext, id: string, to: string, dbx: 
   const c = await load(ctx, id, dbx);
   if (!z.string().email().safeParse(to.trim()).success) throw new CampaignError("Adresse de test invalide.");
   const cfg = await activeMailConfig(ctx.organizationId, dbx);
-  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Équipe › E-mails).");
+  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Réglages › Connexions).");
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -469,7 +469,8 @@ export async function sendCampaign(
     .where(eq(schema.organizations.id, ctx.organizationId));
   if (org?.isDemo) throw new CampaignError("Organisation de démonstration : aucun e-mail n'est envoyé à des clients.");
   const cfg = await activeMailConfig(ctx.organizationId, dbx);
-  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Équipe › E-mails) : aucun e-mail ne peut partir.");
+  if (!cfg)
+    throw new CampaignError("Boîte d'envoi non configurée (Réglages › Connexions) : aucun e-mail ne peut partir.");
   const list = await audience(ctx, c.establishmentId, c.segment, today, dbx);
   if (!list.length) throw new CampaignError("Aucun client d'accord dans ce segment.");
   if (list.length > MAX_PER_CAMPAIGN)

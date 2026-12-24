@@ -11,6 +11,7 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
+import { REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { canPublishReply, editScheduledReply, publishReply } from "@/lib/services/marketing/review-autopublish";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -43,6 +44,8 @@ const store = new Map<string, GReview[]>([
 const calls: string[] = [];
 /** Refus d'une fiche (droits) ; état donné aux réponses et aux actualités relues. */
 let refused: string | null = null;
+/** Fiche introuvable chez Google (404 partout). */
+let missing: string | null = null;
 let postState: string | 404 = "PROCESSING";
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
   status,
@@ -64,6 +67,7 @@ const fake: GoogleFetcher = async (url, init) => {
       : res(200, { name: u.pathname.slice(4), state: postState, searchUrl: "https://g.test/p" });
   const m = u.pathname.match(/^\/v4\/(accounts\/\d+\/locations\/\d+)\/reviews(?:\/([\w-]+))?(\/reply)?$/);
   if (!m) return res(404, {});
+  if (m[1] === missing) return res(404, {});
   if (m[1] === refused) return res(403, { error: { status: "PERMISSION_DENIED", message: "no permission" } });
   const list = store.get(m[1]!)!;
   if (!m[2]) return res(200, { reviews: list.map(shown), totalReviewCount: list.length, averageRating: 5 });
@@ -261,6 +265,61 @@ describe("« Publier sur Google »", () => {
     await set(null);
     store.set(LOC1, []);
     expect((await recheckPublished(org, at("2026-12-20T19:00:00Z"), db, fake)).gone).toBe(1);
+  });
+
+  it("fiche devenue illisible : la réponse n'est pas dite retirée", async () => {
+    const { id } = await review("un");
+    await db
+      .update(P)
+      .set({
+        googleReplyState: null,
+        lastError: null,
+        publishedAt: at("2026-12-20T12:00:00Z"),
+        updatedAt: at("2026-12-20T12:00:00Z"),
+      })
+      .where(eq(P.reviewId, id));
+    missing = LOC1;
+    expect((await recheckPublished(A.ctx.organizationId, at("2026-12-20T19:00:00Z"), db, fake)).gone).toBe(0);
+    expect(await pub(id)).toMatchObject({ googleReplyState: null, lastError: null });
+    missing = null;
+  });
+
+  it("retirée plus tard chez Google : signalée par la lecture, puis la même réponse repart", async () => {
+    const { id } = await review("un");
+    const g = addReview(LOC1, "un", "2026-12-20T09:00:00Z");
+    await db
+      .update(P)
+      .set({ googleReplyState: "APPROVED", lastError: null, publishedAt: at("2026-12-20T12:00:00Z") })
+      .where(eq(P.reviewId, id));
+    const text = (await review("un")).replyText!;
+    await expect(publishReply(A.ctx, id, text, at("2026-12-21T08:59:00Z"), db, text)).rejects.toThrow(/déjà en ligne/);
+    await runGoogleReviews(at("2026-12-21T09:00:00Z"), db, fake);
+    expect(await pub(id)).toMatchObject({ googleReplyState: "DELETED", lastError: REPLY_NOT_VISIBLE });
+    expect((await review("un")).replyText).toBe(text);
+    await publishReply(A.ctx, id, text, at("2026-12-21T09:01:00Z"), db, text);
+    await runGoogleReviews(at("2026-12-21T09:02:00Z"), db, fake);
+    expect(g.reply?.comment).toBe(text);
+    expect(await pub(id)).toMatchObject({ status: "published", googleReplyState: "PENDING", lastError: null });
+    // Absence passagère : l'avertissement disparaît quand Google montre de nouveau la réponse.
+    await db.update(P).set({ googleReplyState: "DELETED", lastError: REPLY_NOT_VISIBLE }).where(eq(P.reviewId, id));
+    await runGoogleReviews(at("2026-12-21T09:03:00Z"), db, fake);
+    expect(await pub(id)).toMatchObject({ googleReplyState: "APPROVED", lastError: null });
+  });
+
+  it("réponse écrite puis retirée directement sur Google : l'avis redevient à répondre, le texte reste au journal", async () => {
+    const g = store.get(LOC2)![0]!;
+    g.reply = { comment: "Merci à vous", updateTime: "2026-12-21T09:10:00Z" };
+    await runGoogleReviews(at("2026-12-21T09:11:00Z"), db, fake);
+    expect(await review("deux")).toMatchObject({ replyText: "Merci à vous", replyOrigin: "google" });
+    g.reply = undefined;
+    await runGoogleReviews(at("2026-12-21T09:20:00Z"), db, fake);
+    expect((await review("deux")).replyText).toBe("Merci à vous"); // moins d'une heure : on attend
+    await runGoogleReviews(at("2026-12-21T11:00:00Z"), db, fake);
+    const v = await review("deux");
+    expect(v).toMatchObject({ replyText: null, repliedAt: null, replyOrigin: null });
+    expect((await audits("review.reply_gone")).find((a) => a.entityId === v.id)?.before).toMatchObject({
+      reply: "Merci à vous",
+    });
   });
 
   it("interrompue au dernier essai : ne reste pas « en cours » pour toujours", async () => {

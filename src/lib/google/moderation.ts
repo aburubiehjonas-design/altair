@@ -3,7 +3,7 @@
  * 23/12/2026) : une réponse (`reviewReplyState` PENDING, APPROVED, REJECTED + `policyViolation`) ou une actualité (`state`
  * PROCESSING, LIVE, REJECTED…) acceptée à l'envoi peut être refusée quelques minutes plus tard. Module pur.
  */
-import { GoogleError } from "./business";
+import { GoogleError, listReviews, type GoogleFetcher } from "./business";
 
 /** Relecture d'une publication récente : 7 jours, toutes les 10 minutes la première heure, puis toutes les 6 heures. */
 export const RECHECK_DAYS = 7;
@@ -57,7 +57,25 @@ export const rejectedReplyMessage = (violation: unknown) => {
 export const REJECTED_POST =
   "Google a refusé cette actualité (règles de contenu). Elle n'est pas visible : corrigez le texte ou l'image, puis publiez de nouveau.";
 export const POST_GONE = "Cette actualité n'est plus sur votre fiche Google (retirée directement chez Google).";
+/** Réponse absente d'un avis que la lecture vient de rendre : retirée chez Google, ou refusée longtemps après l'envoi. */
+export const REPLY_NOT_VISIBLE = "Cette réponse n'est plus visible sur Google (retirée ou refusée).";
 export const REPLY_GONE = "Cette réponse n'est plus sur Google (retirée directement chez Google).";
+
+/**
+ * Avis supprimé chez Google (v0.654.3) : Google répond 404 sur l'avis alors que la fiche répond normalement. L'avis et sa
+ * réponse ne sont plus en ligne : rien à corriger, la réponse sort de la liste « à corriger ».
+ */
+export const REVIEW_GONE =
+  "Avis supprimé chez Google (par son auteur ou par Google) : la réponse n'est plus en ligne, rien à corriger.";
+/** Après un 404 sur un avis : la fiche répond-elle ? Oui, l'avis a été supprimé ; non, c'est la fiche qui n'est plus lisible. */
+export async function isReviewDeleted(token: string, reviewName: string, now: Date, f?: GoogleFetcher) {
+  try {
+    await listReviews(token, reviewName.replace(/\/reviews\/[^/]+$/, ""), { since: now }, f);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export type ReplyState = { state: string | null; violation: unknown; comment: string | null };
 /** État de la réponse d'un avis lu chez Google ; null s'il n'y a pas de réponse. */

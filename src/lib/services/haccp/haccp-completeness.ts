@@ -6,7 +6,7 @@
  * - Nettoyage : chaque poste « chaque jour » ou « après chaque service » attend au moins un passage par jour, et un passage
  *   du soir après chaque service quand il y avait un service du soir (même règle que l'action corrective automatique).
  * - Jour = journée de service, de 4 h à 4 h (C01-001). Un contrôle refait après un écart n'est pas une tournée (C01-002).
- * - Jours fermés exclus, même règle que la détection automatique (`openOnDay`) ; un équipement ou un poste compte à partir
+ * - Jours fermés exclus, même règle que la détection automatique (`openDaysOf`) ; un équipement ou un poste compte à partir
  *   du lendemain de sa création et jusqu'à son retrait. Le jour en cours n'est pas jugé (journée pas finie).
  * - « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée (HX-02).
  * Lecture seule ; droits haccp.view, filtrage organisation et établissement.
@@ -16,7 +16,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { eveningServiceDays } from "@/lib/services/haccp/evening-service";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { serviceDayBetween, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -146,24 +147,9 @@ export async function registerCompleteness(
   const ck = new Map(cleaned.map((c) => [`${c.task}|${c.day}`, c]));
   // Même règle que la détection automatique (HACCP-03) : « après chaque service » attend aussi un passage du soir quand
   // quelqu'un était au planning après 18 h.
-  const SH = schema.shifts;
-  const evenings = new Set(
-    tasks.some((t) => t.freq === "service")
-      ? (
-          await dbx
-            .selectDistinct({ day: sql<string>`${SH.date}::text` })
-            .from(SH)
-            .where(
-              and(
-                eq(SH.organizationId, ctx.organizationId),
-                eq(SH.establishmentId, establishmentId),
-                sql`${SH.date} BETWEEN ${first}::date AND ${last}::date`,
-                sql`(${SH.endTime} > '18:00' OR ${SH.endTime} < ${SH.startTime})`,
-              ),
-            )
-        ).map((s) => s.day)
-      : [],
-  );
+  const evenings = tasks.some((t) => t.freq === "service")
+    ? await eveningServiceDays(dbx, ctx.organizationId, establishmentId, first, last)
+    : new Set<string>();
 
   const CA = schema.haccpCorrectiveActions;
   const keys = days.flatMap((d) => [
@@ -181,8 +167,9 @@ export async function registerCompleteness(
     return a.closedAt ? `traitée : ${a.actionTaken ?? ""}`.trim() : "ouverte, à traiter";
   };
 
+  const open = await openDaysOf(dbx, [establishmentId], days);
   for (const day of days) {
-    if (!(await openOnDay(dbx, establishmentId, day))) {
+    if (!open.has(`${establishmentId}|${day}`)) {
       out.closedDays.push(day);
       continue;
     }

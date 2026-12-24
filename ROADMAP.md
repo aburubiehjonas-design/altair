@@ -1,6 +1,16 @@
 # Feuille de route
 
+**24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
+
 **24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
+**24/12/2026 (v0.1175)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.
+**24/12/2026 (v0.1176)** : Sécurité (audit 360°, chantier 13, tour 13) : un compte suspendu ou supprimé n'a plus de lien public actif, de lecture automatique ni d'alerte.
+**24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
+**24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
+
+**24/12/2026 (v0.1183)** : AltairPDF : « Vérifier une facture » comprend remises, frais, consignes et acomptes ; « Effacer les métadonnées » accepte les PDF à signets ; calques masqués respectés.
+
+**24/12/2026 (v0.1182)** : AltairPDF : signets, fichiers joints et champs à remplir gardés ; feuilles Excel larges sur une page ; scan en PowerPoint.
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
@@ -65,6 +75,7 @@
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
+**24/12/2026 (v0.1178)** : Achats (audit 360°, tour 11) : colis et contenances mieux lus dans les noms, « oeuf » trouve « Œufs », mise en place juste, commandes et réceptions plus courtes au téléphone.
 **24/12/2026 (v0.1148)** : Achats (audit 360°, tour 10) : fichiers mieux lus (prix net, petites quantités, pertes en %, conditionnements), fiche fournisseur plus courte au téléphone.
 **24/12/2026 (v0.1116)** : Achats (audit 360°, tour 9) : pages plus courtes et plus claires au téléphone, fichier lu dès qu'il est choisi.
 **24/12/2026 (v0.1072)** : Achats (audit 360°, tour 8) : comptages, factures et bons commencés gardés sur l'appareil, sans écraser un collègue.

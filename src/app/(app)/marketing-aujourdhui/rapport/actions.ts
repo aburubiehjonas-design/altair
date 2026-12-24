@@ -26,7 +26,7 @@ export async function setMonthlyReportAction(_p: FormState, f: FormData): Promis
   if (!r.mailReady)
     return {
       status: "success",
-      message: "C'est noté, mais aucune adresse d'envoi n'est réglée : rien ne partira avant (Équipe › E-mails).",
+      message: "C'est noté, mais aucune adresse d'envoi n'est réglée : rien ne partira avant (Réglages › Connexions).",
     };
   return {
     status: "success",

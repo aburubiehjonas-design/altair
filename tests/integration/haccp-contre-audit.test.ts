@@ -153,6 +153,20 @@ describe("dossier et archives", () => {
   );
 });
 
+describe("C01-110 : passages saisis à une date antérieure à l'arrivée dans ALTAIR", () => {
+  it("la suppression du site les garde dans ses archives", async () => {
+    const name = "Annexe ancienne";
+    const id = (await createEstablishment(A.ctx, { companyId, name })).id;
+    await recordVisit(A.ctx, { establishmentId: id, visitOn: day(ago(300)) });
+    await recordLabVisit(A.ctx, { establishmentId: id, visitOn: day(ago(40)) });
+    await markArchivesTaken();
+    await deleteEstablishment(A.ctx, { establishmentId: id, confirmName: name });
+    const kept = (await listHaccpArchives(A.ctx)).filter((a) => a.establishmentName === name);
+    for (const d of [day(ago(300)), day(ago(40))])
+      expect(kept.some((a) => a.periodFrom <= d && d <= a.periodTo)).toBe(true);
+  });
+});
+
 describe("refroidissements hors délai", () => {
   it("compte le jugement du registre : 2 h 00 min 29 s est hors délai", async () => {
     const start = ago(3);

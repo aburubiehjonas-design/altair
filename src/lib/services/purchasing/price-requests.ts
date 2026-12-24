@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -545,9 +546,14 @@ async function byToken(token: string, dbx: DB | Tx) {
     .from(RS)
     .where(eq(RS.tokenHash, hashToken(token)))
     .limit(1);
-  if (!rs) throw new PriceRequestError("Ce lien n'est plus valable.");
-  const [r] = await dbx.select().from(R).where(eq(R.id, rs.requestId));
-  return { rs, r: r! };
+  const [r] = rs
+    ? await dbx
+        .select()
+        .from(R)
+        .where(and(eq(R.id, rs.requestId), organisationOuverte(R.organizationId)))
+    : [];
+  if (!rs || !r) throw new PriceRequestError("Ce lien n'est plus valable.");
+  return { rs, r };
 }
 
 /** Vue du fournisseur (lien personnel) : produits, quantités, sa réponse déjà donnée. Aucune donnée d'un autre fournisseur. */

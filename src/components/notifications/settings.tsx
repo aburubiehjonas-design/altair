@@ -115,7 +115,7 @@ export async function NotificationSettings({
           </div>
         )}
         {p.pushAvailable ? (
-          <PushActivate lost={p.lostDevices.map((d) => d.label).filter((l) => !p.devices.some((d) => d.label === l))} />
+          <PushActivate lost={p.lostDevices.map((d) => d.label)} />
         ) : (
           <p className="text-sm text-muted">
             Indisponible : la clé de chiffrement du serveur n&apos;est pas configurée.

@@ -77,7 +77,11 @@ export default async function HaccpGroupPage() {
                       )}
                     </td>
                     <td data-label="Relevés du jour" className="text-sm">
-                      {x.readings.expected ? `${x.readings.done}/${x.readings.expected}` : "Aucun équipement suivi"}
+                      {!x.readings.expected
+                        ? "Aucun équipement suivi"
+                        : !x.openToday && !x.readings.done
+                          ? "Fermé aujourd'hui"
+                          : `${x.readings.done}/${x.readings.expected}`}
                     </td>
                     <td data-label="Non conformes (7 j)" className="text-sm">
                       {x.nonConform7d}

@@ -54,6 +54,6 @@ describe("retour d'arrêt maladie", () => {
     );
     expect(item?.title).toContain("Camille Fictive");
     expect(item?.detail).toContain("avant le 14/12");
-    expect(item?.href).toBe("/equipe/conges/e1");
+    expect(item?.href).toBe("/equipe/conges/e1#retour-arret");
   });
 });

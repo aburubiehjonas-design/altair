@@ -44,6 +44,19 @@ export default async function PayrollSettingsPage({
   const sp = await searchParams;
   const { period, presets } = payrollPeriod(sp, today);
   const canBonus = hasPermission(s.ctx, "team.sensitive") && hasPermission(s.ctx, "team.view");
+  // Audit 100/100 C-04 : les salaires et cotisations lus dans les charges (saisies ou Pennylane), le même chiffre
+  // que Mon argent et Résultat, s'affichent même sans coefficient ; aucun taux n'est jamais inventé.
+  // C19-005 : arrêté à aujourd'hui, comme Mon argent. Le mois entier de charges rapporté au CA des seuls jours passés
+  // gonflait le « Coût du personnel » (49 % au lieu de 37 % le 23 du mois).
+  const booksPeriod = periodToDate(period, today);
+  // Lu en même temps que le suivi : les deux ne dépendent pas l'un de l'autre.
+  const booksRead =
+    scope.establishmentIds.length && booksPeriod
+      ? getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod).catch((e: unknown) => {
+          console.error("[masse salariale] charges illisibles", e);
+          return null;
+        })
+      : Promise.resolve(null);
   const [versions, tr, bonuses, people] = est
     ? await Promise.all([
         getPayrollParameters(s.ctx, est.id),
@@ -61,19 +74,8 @@ export default async function PayrollSettingsPage({
         canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
       ])
     : ([[], null, [], []] as const);
+  const books = await booksRead;
   const t = typeof tr === "string" ? null : tr;
-  // Audit 100/100 C-04 : les salaires et cotisations lus dans les charges (saisies ou Pennylane), le même chiffre
-  // que Mon argent et Résultat, s'affichent même sans coefficient ; aucun taux n'est jamais inventé.
-  // C19-005 : arrêté à aujourd'hui, comme Mon argent. Le mois entier de charges rapporté au CA des seuls jours passés
-  // gonflait le « Coût du personnel » (49 % au lieu de 37 % le 23 du mois).
-  const booksPeriod = periodToDate(period, today);
-  const books =
-    scope.establishmentIds.length && booksPeriod
-      ? await getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod).catch((e: unknown) => {
-          console.error("[masse salariale] charges illisibles", e);
-          return null;
-        })
-      : null;
   const noCoefficient = est !== null && !versions.some((v) => v.employerChargePct !== null);
   const overview = all
     ? await Promise.all(

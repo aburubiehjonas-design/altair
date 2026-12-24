@@ -8,6 +8,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gte, isNotNull, lte, notInArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -288,6 +289,7 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
         isNotNull(IC.secretEnc),
         isNotNull(IC.establishmentId),
         eq(schema.organizations.isDemo, false),
+        organisationOuverte(IC.organizationId),
       ),
     );
   for (const { c } of rows) {
