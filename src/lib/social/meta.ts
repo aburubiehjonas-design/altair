@@ -80,6 +80,26 @@ export function neverSent(e: unknown): boolean {
 }
 
 /** `goesLive` : cette demande met la publication en ligne ; sans réponse claire, elle n'est jamais rejouée automatiquement. */
+/**
+ * Refus de publication d'Instagram dits en français, avec ce qu'il faut faire (appli MARKETING, tour 20) : la phrase anglaise
+ * de Meta était recopiée telle quelle. Codes : documentation « Error Codes » d'Instagram Platform, lue le 24/12/2026.
+ * [texte, nouvel essai automatique]
+ */
+const IG_REFUSALS: Record<number, [string, boolean]> = {
+  36000: ["Photo trop lourde pour Instagram (8 Mo au plus) : choisissez-en une autre.", false],
+  36001: ["Format de photo refusé par Instagram : envoyez une photo JPEG.", false],
+  36003: ["Photo trop haute ou trop large pour Instagram : recadrez-la, puis relancez.", false],
+  36004: ["Légende trop longue pour Instagram : raccourcissez-la, puis relancez.", false],
+  352: ["Format de vidéo refusé par Instagram : exportez-la en MP4 depuis votre téléphone.", false],
+  25: ["Instagram limite votre compte : ouvrez l'application Instagram et suivez ses indications.", false],
+  9004: ["Instagram n'a pas pu lire la photo ou la vidéo.", true],
+  9007: ["Instagram prépare encore la publication : nouvel essai plus tard.", true],
+  [-1]: ["Instagram est en panne pour le moment : nouvel essai plus tard.", true],
+  [-2]: ["Instagram n'a pas gardé le fichier envoyé : nouvel envoi plus tard.", true],
+};
+/** Publication prise pour du spam : même code 4 que la limite d'appels, mais réessayer tout seul aggraverait le blocage. */
+const IG_SPAM = 2207051;
+
 async function call(
   fetcher: MetaFetcher,
   token: string | null,
@@ -115,12 +135,22 @@ async function call(
   if (res.status >= 200 && res.status < 300) return body;
   // Panne d'un relais (502, 504…) sans message de Meta : impossible de savoir si la publication est passée.
   if (goesLive && res.status >= 500 && !body.error) throw new MetaError(unsure);
-  const err = (body.error ?? {}) as { message?: unknown; code?: unknown };
+  const err = (body.error ?? {}) as { message?: unknown; code?: unknown; error_subcode?: unknown };
+  // « Erreur inconnue » (code 1) : Meta ne dit pas si la publication est passée ; la rejouer pourrait la doubler.
+  if (goesLive && err.code === 1) throw new MetaError(unsure);
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
   if (res.status === 401 || err.code === 190)
     throw new MetaError(`Accès Meta refusé ou expiré : reliez de nouveau la page (${msg}).`);
   if (res.status === 403 || err.code === 10 || err.code === 200)
     throw new MetaError(`Permission Meta manquante (${msg}).`);
+  // Panne chez Instagram pendant la mise en ligne : même doute que sans réponse.
+  if (goesLive && err.code === -1) throw new MetaError(unsure);
+  if (err.error_subcode === IG_SPAM)
+    throw new MetaError(
+      "Instagram a bloqué cette publication, prise pour du spam : attendez quelques heures, changez le texte, puis relancez.",
+    );
+  const refusal = typeof err.code === "number" ? IG_REFUSALS[err.code] : undefined;
+  if (refusal) throw new MetaError(...refusal);
   if (err.code === 9 || err.code === 4 || err.code === 32)
     throw new MetaError(`Limite de Meta atteinte, nouvel essai plus tard (${msg}).`, true);
   throw new MetaError(`Meta a refusé la requête (${msg}).`, res.status === 429 || res.status >= 500);
@@ -561,11 +591,21 @@ export async function listComments(
       ? "id,text,username,timestamp,replies.limit(20){username}"
       : "id,message,from,created_time,comments.limit(20){from}",
     limit: "50",
+    // Facebook rend d'abord les plus anciens ; Instagram, déjà les plus récents.
+    ...(ig ? {} : { order: "reverse_chronological" }),
   });
   const data = Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [];
+  const own = ownName?.toLowerCase() ?? null;
   const out: SocialComment[] = [];
   for (const r of data) {
     if (!commentId(r.id)) continue;
+    // Le restaurant qui commente sa propre publication (mots-dièse, précision) n'attend aucune réponse (C04-126).
+    if (
+      ig
+        ? !!own && str(r.username, 60)?.toLowerCase() === own
+        : (r.from as { id?: unknown } | undefined)?.id === c.pageId
+    )
+      continue;
     const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS);
     const at = typeof (ig ? r.timestamp : r.created_time) === "string" ? String(ig ? r.timestamp : r.created_time) : "";
     if (!text || !/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
@@ -573,7 +613,7 @@ export async function listComments(
     const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
     const answered = replies.some((x) =>
       ig
-        ? !!ownName && typeof x.username === "string" && x.username.toLowerCase() === ownName.toLowerCase()
+        ? !!own && typeof x.username === "string" && x.username.toLowerCase() === own
         : (x.from as { id?: unknown } | undefined)?.id === c.pageId,
     );
     const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);

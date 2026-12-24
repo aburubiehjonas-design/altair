@@ -146,7 +146,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Imprimer une étiquette DLC",
     steps: [
       "Choisissez « Préparations » ou « Produits entamés ».",
-      "Touchez le produit, ou cherchez-le par son nom.",
+      "Touchez le produit, ou cherchez-le par son nom. Un produit entamé absent de la liste s'étiquette au nom que vous tapez.",
       "Vérifiez la date limite et le nom du préparateur.",
       "Choisissez le nombre d'étiquettes, puis imprimez.",
     ],
@@ -155,6 +155,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Étiquettes DLC",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "étiquette sans fiche",
+      "étiquette d'un produit absent",
       "barquette",
       "étiqueter",
       "barquette ouverte",
@@ -225,7 +227,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/tracabilite/lot",
     open: "Retrouver un lot",
     needs: ["haccp.view"],
-    words: ["lot", "numéro de lot", "rappel", "recherche", "origine"],
+    words: ["clore un lot", "lot", "numéro de lot", "rappel", "recherche", "origine"],
     pages: ["/haccp/tracabilite", "/haccp/rappels", "/haccp/alerte"],
   },
   {

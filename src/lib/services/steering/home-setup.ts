@@ -7,6 +7,7 @@ import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
+import { logged } from "@/lib/fallback";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
@@ -92,13 +93,14 @@ export async function homeSetup(
             can("structure.manage")
               ? getEmployer(ctx, id, dbx)
                   .then((x) => contractMentionsMissing(x.employer))
-                  .catch(() => [] as string[])
-              : Promise.resolve([] as string[]),
+                  .catch(logged("accueil-mise-en-place employeur", null))
+              : Promise.resolve(null),
           ]);
           return { ...counts, employerMissing: employer };
         })
       : Promise.resolve(null),
-    packs.includes("achats") && can("purchases.manage")
+    // Le comptable gère les factures d'achat mais ne tient pas les produits : passer commande n'est pas sa tâche.
+    packs.includes("achats") && can("purchases.manage") && can("stock.manage")
       ? safe("achats", async () => {
           const [sups, refs, counts, priced] = await Promise.all([
             listSuppliers(ctx, {}, dbx),

@@ -10,7 +10,8 @@ import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
 import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
-import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
+import { POST as openPiece } from "@/app/controle/pieces/route";
+import { adminDossier, opensAsPdf, printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import {
   createAdminShare,
   listAdminShares,
@@ -253,6 +254,22 @@ describe("dossier et accès du contrôleur", () => {
     expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
   });
 
+  it("impression : une image PNG reçue incomplète ne bloque pas le serveur", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(300, 200);
+    const g = c.getContext("2d");
+    for (let i = 0; i < 300; i++) {
+      g.fillStyle = `rgba(${(i * 37) % 256}, ${(i * 91) % 256}, ${(i * 53) % 256}, 0.7)`;
+      g.fillRect(i, (i * 13) % 150, 40, 50);
+    }
+    const whole = await c.encode("png");
+    async function* list(): AsyncGenerator<ZipEntry> {
+      yield { name: "01/coupe.png", bytes: whole.subarray(0, Math.floor(whole.length / 2)) };
+      yield { name: "02/entiere.png", bytes: whole };
+    }
+    expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
+  });
+
   it("impression : photo de téléphone couchée redressée, WebP imprimé (C05-029)", async () => {
     const { createCanvas } = await import("@napi-rs/canvas");
     const c = createCanvas(40, 20);
@@ -277,6 +294,33 @@ describe("dossier et accès du contrôleur", () => {
           : [],
       );
     expect(sizes.sort()).toEqual(["20x40", "40x20"]);
+  });
+
+  it("le contrôleur ouvre une pièce de plusieurs fichiers en un seul PDF, le dossier entier reste un ZIP (C05-060)", async () => {
+    const place = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Plusieurs SAS" })).id,
+        name: "Bistrot Plusieurs",
+      })
+    ).id;
+    for (const fileName of ["loyer.pdf", "energie.pdf"])
+      await depositPiece(
+        A.ctx,
+        { establishmentId: place, piece: "fact" },
+        { fileName, bytes: new Uint8Array([...realPdf, ...new TextEncoder().encode(`\n% ${fileName}\n`)]) },
+      );
+    const { token } = await share({ establishmentId: place, pieces: ["fact"] });
+    const ask = (more: Record<string, string>) =>
+      openPiece(
+        new Request(`${ORIGIN}/controle/pieces`, { method: "POST", body: new URLSearchParams({ token, ...more }) }),
+      );
+    const one = await ask({ piece: "fact" });
+    expect(one.headers.get("content-type")).toBe("application/pdf");
+    expect(one.headers.get("content-disposition")).toMatch(/^inline;.*\.pdf/);
+    expect((await PDFDocument.load(await one.arrayBuffer())).getPageCount()).toBe(2);
+    expect((await ask({})).headers.get("content-type")).toBe("application/zip");
+    // Un tableau CSV n'a pas de page : la pièce reste en ZIP, rien n'est caché.
+    expect(opensAsPdf({ files: ["01/registre.pdf", "01/registre.csv"], given: [] })).toBe(false);
   });
 
   it("le contrôleur voit seulement les pièces disponibles ; ouvertures comptées ; coupure immédiate", async () => {

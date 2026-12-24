@@ -248,7 +248,14 @@ export const SETTINGS: readonly SettingEntry[] = [
 
 /** Mots en plus pour les réglages d'un module (leur nom et leur description servent déjà). */
 const MODULE_WORDS: Record<string, readonly string[]> = {
-  "/haccp/heures": ["heures releves", "horaires d'ouverture", "jours de fermeture", "rappel"],
+  "/haccp/heures": [
+    "heures releves",
+    "horaires d'ouverture",
+    "jours de fermeture",
+    "fermer le restaurant",
+    "fermer un jour",
+    "rappel",
+  ],
   "/haccp/equipements": ["frigo", "congelateur", "chambre froide", "temperature"],
   "/achats/reglages": ["seuil", "hausse de prix", "tolerance"],
   "/pointeuse/reglages": ["photo pointage", "borne", "qr code", "badgeuse"],

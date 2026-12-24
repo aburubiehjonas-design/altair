@@ -91,6 +91,10 @@ describe("réputation", () => {
     expect(g.draft).toMatch(/^Bonjour Marie,/);
     expect(g.draft).toMatch(/Paul, le patron$/);
     expect(g.draft).toContain("vos remarques sur le service et l'attente");
+    // Tour 19 de l'appli MARKETING : ni réponse vide « retirée », ni fin de texte coupée en silence.
+    await expect(saveReply(A.ctx, id, "  ")).rejects.toThrow(/vide/);
+    await expect(saveReply(A.ctx, id, "a".repeat(5001))).rejects.toThrow(/Réponse trop longue/);
+    await expect(saveNote(A.ctx, id, "a".repeat(2001))).rejects.toThrow(/Note trop longue/);
     await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"));
     await saveNote(A.ctx, id, "Rappelée, offert un dessert");
     expect((await listAlerts(A.ctx, [est], TODAY)).some((x) => x.kind === "avis")).toBe(false);

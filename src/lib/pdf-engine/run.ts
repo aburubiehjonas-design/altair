@@ -54,11 +54,20 @@ export const QUICK_TOOLS = new Set([
 /** Outils dont le mot de passe est le sujet : ils disent déjà ce qu'il devient. */
 const ASKS_PASSWORD = new Set(["proteger", "deverrouiller", "changer-mot-de-passe"]);
 
+const holds = (f: InputFile, mark: string) =>
+  Buffer.from(f.bytes.buffer, f.bytes.byteOffset, f.bytes.byteLength).includes(mark);
+
+/** Toute copie retravaillée d'un document signé perd sa signature numérique : seul l'original reçu fait foi. */
+function lostSignature(toolId: string, inputs: InputFile[], kept: { mime: string }[]): string | null {
+  if (toolId === "extraire-pieces-jointes" || !kept.some((o) => o.mime === "application/pdf")) return null;
+  if (!inputs.some((f) => holds(f, "/ByteRange") && holds(f, "%PDF-"))) return null;
+  return "Signature numérique : elle n'est plus valable dans une copie modifiée. Gardez aussi l'original signé, c'est lui qui fait foi.";
+}
+
 /** Un document à mot de passe ressort sans protection : dit à la personne avant qu'elle l'envoie. */
 async function lostPassword(inputs: InputFile[], kept: { path: string }[]): Promise<string | null> {
-  const encrypted = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).includes("/Encrypt");
-  if (!kept.length || !inputs.some((f) => f.password && encrypted(f.bytes))) return null;
-  if (encrypted(await readFile(kept[0]!.path))) return null;
+  if (!kept.length || !inputs.some((f) => f.password && holds(f, "/Encrypt"))) return null;
+  if ((await readFile(kept[0]!.path)).includes("/Encrypt")) return null;
   return `${kept.length > 1 ? "Les fichiers produits ne demandent" : "Le fichier produit ne demande"} plus de mot de passe : pour un PDF à envoyer, passez-le d'abord dans « Protéger ».`;
 }
 
@@ -97,6 +106,7 @@ export async function runPdfTool(
           .filter((o) => qcVerdict(o.checks) === "echec")
           .map((o) => ({ name: o.name, checks: o.checks }));
         const open = ASKS_PASSWORD.has(toolId) ? null : await lostPassword(inputs, kept);
+        const warnings = [open, lostSignature(toolId, inputs, kept)].filter((n) => n !== null);
         const stored = kept.length ? await storeResults(owner, kept, toolId) : null;
         const all = [...kept.flatMap((o) => o.checks), ...rejected.flatMap((r) => r.checks)];
         return {
@@ -105,7 +115,7 @@ export async function runPdfTool(
           token: stored?.token ?? null,
           files: (stored?.files ?? []).map((f, index) => ({ ...f, index })),
           rejected,
-          notes: open ? [...run.notes, open] : run.notes,
+          notes: [...run.notes, ...warnings],
           data: run.data ?? null,
           engines: [...new Set(run.engines)],
           durationMs: Date.now() - started,

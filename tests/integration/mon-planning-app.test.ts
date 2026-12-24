@@ -264,6 +264,25 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
       .where(eq(F.id, old));
     expect((await myFiles(leo)).find((f) => f.id === old)?.canWithdraw).toBe(false);
     await expect(withdrawMyFile(leo, old)).rejects.toThrow(/ne peut plus/);
+    // Exemplaire signé rangé au nom de la même personne (responsable qui signe sa propre demande) : jamais retirable.
+    const [signed] = await db
+      .insert(F)
+      .values({
+        organizationId: A.org.id,
+        employeeId: ids.leo!,
+        category: "autre",
+        title: "Avenant (signé)",
+        fileName: "avenant-signe.pdf",
+        mime: "application/pdf",
+        size: 4,
+        data: Buffer.from("test"),
+        sha256: "0".repeat(64),
+        visibleToEmployee: true,
+        uploadedBy: leo.userId,
+      })
+      .returning({ id: F.id });
+    expect((await myFiles(leo)).find((f) => f.id === signed!.id)?.canWithdraw).toBe(false);
+    await expect(withdrawMyFile(leo, signed!.id)).rejects.toThrow(/ne peut plus/);
     // Un document déposé par la direction ne se retire pas.
     const given = (await myFiles(leo)).filter((f) => f.id !== old);
     expect(given.length).toBeGreaterThan(0);

@@ -423,6 +423,12 @@ export async function adminBoard(
     }
   };
 
+  const toReopen =
+    reopen.length > 1
+      ? `${reopen.length} contrôles à refaire ou à reprendre`
+      : reopen[0]
+        ? `${reopen[0].label} : ${reopen[0].dueOn ? "à refaire" : reopen[0].rework === "non_conforme" ? "non conforme" : "réserves à lever"}`
+        : "";
   const pieces = defs.map((d): PieceView => {
     const isLive = live(d.source);
     // Registre de sécurité : un registre déposé en PDF l'emporte ; sinon celui tenu dans ALTAIR, dès sa première ligne.
@@ -442,15 +448,14 @@ export async function adminBoard(
     else if (kept)
       // Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite.
       verdict = reopen.length
-        ? v(
-            "verifier",
-            reopen.length > 1
-              ? `${reopen.length} contrôles à refaire ou à reprendre`
-              : `${reopen[0]!.label} : ${reopen[0]!.dueOn ? "à refaire" : reopen[0]!.rework === "non_conforme" ? "non conforme" : "réserves à lever"}`,
-          )
+        ? v("verifier", toReopen)
         : v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
-    else verdict = documentVerdict(d, docs, today);
+    else {
+      verdict = documentVerdict(d, docs, today);
+      // Registre déposé en PDF : il ne cache pas un défaut noté dans ALTAIR (C06-098).
+      if (d.code === "secu" && reopen.length && verdict.state === "pret") verdict = v("verifier", toReopen);
+    }
     const mineSlips = d.code === "paie" ? payslips : [];
     if (mineSlips.length) verdict = payslipVerdict(mineSlips, docs.length, period, today);
     // Bulletins peut-être rangés dans RH, que ce rôle ne voit pas : « Réservé », jamais « À déposer ».

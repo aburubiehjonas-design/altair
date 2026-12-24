@@ -67,7 +67,9 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.toReviewCount).toBe(1);
     expect(t.toReview.map((r) => r.id)).toEqual([low.id]);
     expect(t.broken).toBe(1);
-    expect(t.alerts.some((a) => a.href === "/reputation/reponses")).toBe(true);
+    // Sur téléphone, l'alerte ouvre l'avis à corriger : la page des réponses est gardée pour l'ordinateur (tour 18).
+    const broken = t.alerts.find((a) => a.href === "/reputation/reponses");
+    expect(broken?.appHref).toMatch(/^\/reputation\/[0-9a-f-]{36}$/);
   });
 
   it("droits et isolation", async () => {

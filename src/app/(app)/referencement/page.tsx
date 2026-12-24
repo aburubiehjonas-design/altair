@@ -1,5 +1,6 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
@@ -33,6 +34,7 @@ import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn =
@@ -141,8 +143,9 @@ export default async function SeoPage({
     g.directories.filter((x) =>
       k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k,
     ).length;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Google"
         title="Référencement"
@@ -151,13 +154,13 @@ export default async function SeoPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/referencement?e=${e.id}`}
               className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -612,6 +615,6 @@ export default async function SeoPage({
           </Card>
         </PhoneFold>
       </div>
-    </>
+    </Fragment>
   );
 }

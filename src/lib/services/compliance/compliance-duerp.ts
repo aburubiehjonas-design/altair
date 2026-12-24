@@ -41,6 +41,9 @@ const U = schema.duerpUnits,
   V = schema.duerpVersions;
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
+/** Enregistrer sans rien changer ne modifie pas le document : la version publiée reste à jour (C06-099). */
+const unchanged = <T extends object>(row: T, v: Partial<T>) =>
+  (Object.keys(v) as (keyof T)[]).every((k) => row[k] === v[k]);
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
 const text = (max: number, label: string) => z.string().trim().max(max, `${label} : ${max} caractères au maximum`);
@@ -175,7 +178,7 @@ const DRAFT_QUIET_DAYS = 7;
  * publication (`draft` : jamais publié, ou changements oubliés). L'appelant a vérifié les droits.
  */
 export async function duerpReminders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
-  const [[last], open, [work]] = await Promise.all([
+  const [[last], open, [work], [unit]] = await Promise.all([
     dbx
       .select({ at: V.publishedAt })
       .from(V)
@@ -200,10 +203,15 @@ export async function duerpReminders(organizationId: string, establishmentId: st
       .select({ kept: sql<number>`count(*) filter (where ${R.archivedAt} is null)::int`, touched: max(R.updatedAt) })
       .from(R)
       .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId))),
+    // Unité renommée, ajoutée ou retirée sans toucher aux risques : la version publiée ne le dit pas non plus (C06-092).
+    dbx
+      .select({ touched: max(U.updatedAt) })
+      .from(U)
+      .where(and(eq(U.organizationId, organizationId), eq(U.establishmentId, establishmentId))),
   ]);
   const publishedOn = last ? todayParis(last.at) : null;
   const old = duerpState(publishedOn, false, today) === "a_relire";
-  const touched = work?.kept ? work.touched : null;
+  const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
   return { publishedOn, old, late: open, draft };
@@ -314,6 +322,7 @@ export async function saveDuerpUnit(
     return await dbx.transaction(async (tx) => {
       if (input.id) {
         const before = await loadUnit(ctx, input.id, tx);
+        if (unchanged(before, v)) return before;
         const [row] = await tx
           .update(U)
           .set({ ...v, updatedAt: new Date() })
@@ -377,9 +386,18 @@ export async function saveDuerpRisk(
   return dbx.transaction(async (tx) => {
     if (input.id) {
       const before = await loadRisk(ctx, input.id, tx);
+      if (unchanged(before, v)) return { ...before, reopened: false };
+      // Une autre action, avec une autre échéance, écrite à la place d'une action faite : l'état « Faite » restait et la
+      // nouvelle n'était ni suivie ni rappelée (C06-101). Corriger seulement le texte ou la date ne rouvre rien.
+      const reopened =
+        before.actionStatus === "faite" &&
+        v.actionStatus === "faite" &&
+        !!v.actionDue &&
+        v.actionDue !== before.actionDue &&
+        v.plannedAction !== before.plannedAction;
       const [row] = await tx
         .update(R)
-        .set({ ...v, updatedAt: new Date() })
+        .set({ ...v, actionStatus: reopened ? "a_faire" : v.actionStatus, updatedAt: new Date() })
         .where(and(eq(R.id, before.id), eq(R.organizationId, ctx.organizationId)))
         .returning();
       const pick = (r: typeof before) => ({
@@ -394,15 +412,15 @@ export async function saveDuerpRisk(
         actionStatus: r.actionStatus,
       });
       await audit(tx, ctx, "duerp.risk_update", "duerp_risk", before.id, pick(before), pick(row!));
-      return row!;
+      return { ...row!, reopened };
     }
     const u = await loadUnit(ctx, input.unitId, tx);
     const saisie = { organizationId: ctx.organizationId, establishmentId: u.establishmentId, unitId: u.id, ...v };
     const deja = await dejaSaisi(tx, R, `risque:${u.id}`, { ...saisie, archivedAt: null });
-    if (deja) return deja;
+    if (deja) return { ...deja, reopened: false };
     const [row] = await tx.insert(R).values(saisie).returning();
     await audit(tx, ctx, "duerp.risk_create", "duerp_risk", row!.id, null, v);
-    return row!;
+    return { ...row!, reopened: false };
   });
 }
 
@@ -597,7 +615,8 @@ export async function publishDuerp(
           actionOwner: r.actionOwner,
           actionDue: r.actionDue,
           actionStatus: r.actionStatus,
-          fromTemplate: r.fromTemplate,
+          // Une fois évalué, le risque est celui de l'établissement, plus une proposition d'ALTAIR (C06-102).
+          fromTemplate: r.fromTemplate && r.priority === "a_evaluer",
         })),
       })),
     };

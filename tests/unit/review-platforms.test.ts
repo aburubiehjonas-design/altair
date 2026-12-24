@@ -56,6 +56,8 @@ describe("notes par plateforme", () => {
     expect(cleanUrl(" https://www.tripadvisor.fr/x ")).toBe("https://www.tripadvisor.fr/x");
     expect(cleanUrl("")).toBeNull();
     expect(cleanUrl("http://x.fr")).toBeUndefined();
+    // Adresse que le navigateur ne sait pas ouvrir : le QR code imprimé tomberait en panne.
+    expect(cleanUrl("https://%zz")).toBeUndefined();
   });
 });
 

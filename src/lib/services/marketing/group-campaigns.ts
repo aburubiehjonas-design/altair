@@ -187,6 +187,8 @@ export async function createGroupCampaign(
         note,
       });
     }
+    // Aucun établissement ne l'a reçue : rien n'est gardé, le formulaire reste rempli pour corriger (C04-127).
+    if (!created) throw new CampaignError(`Campagne non créée. ${notes.join(" · ")}`);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

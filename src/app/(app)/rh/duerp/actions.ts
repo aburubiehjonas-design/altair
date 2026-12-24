@@ -90,7 +90,7 @@ export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormSt
       f,
     );
     if (other) return { status: "error", message: other };
-    await saveDuerpRisk(s.ctx, {
+    const { reopened } = await saveDuerpRisk(s.ctx, {
       unitId: str(f, "unitId"),
       id: str(f, "id") || null,
       hazard: str(f, "hazard"),
@@ -103,7 +103,11 @@ export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormSt
       actionDue: str(f, "actionDue"),
       actionStatus: str(f, "actionStatus"),
     });
-    return ok("Risque enregistré.");
+    return ok(
+      reopened
+        ? "Risque enregistré. La nouvelle action est notée « À faire » : l'ancienne était terminée."
+        : "Risque enregistré.",
+    );
   } catch (e) {
     return fail(e);
   }

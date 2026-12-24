@@ -144,6 +144,24 @@ export const grantableModuleLevelsFor = (ctx: AccessContext): Record<string, ("l
 const grantedBy = (d: { role: Role | "module"; moduleRoles?: Record<string, string> }): readonly string[] =>
   d.role === "module" ? moduleGrants(d) : ROLE_PERMISSIONS[d.role];
 
+/** Accès de direction : administrateur, directeur, ou toute personne qui peut ouvrir d'autres accès. */
+const opensAccess = (role: string, added: readonly string[] | null, removed: readonly string[] | null) =>
+  role === "admin" ||
+  role === "director" ||
+  effectivePermissions(role as Role, added ?? [], removed ?? []).has("members.manage");
+
+/**
+ * Accès de direction donné (C13-076) : une session laissée ouverte suffit pour s'en créer un second, qui survit au changement
+ * de mot de passe. Le propriétaire l'apprend aussitôt.
+ */
+const noticeDirectionAccess = (tx: Parameters<typeof noticeOwners>[0], ctx: AccessContext, name: string) =>
+  noticeOwners(tx, ctx.organizationId, {
+    kind: "acces_direction",
+    title: `Accès de direction donné à ${name}`,
+    body: "Cette personne a maintenant des droits étendus sur votre compte. Si ce n'était pas voulu, retirez cet accès dans Administration › Membres et changez votre mot de passe.",
+    href: "/administration/membres",
+  });
+
 /** Un administrateur limité à certains établissements ne donne pas « tous les établissements » et reste dans son périmètre. */
 async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, dbx: DB) {
   if (d.allEstablishments && ctx.establishmentIds !== null)
@@ -459,6 +477,7 @@ export async function inviteMember(
           ests,
           " Connectez-vous avec votre mot de passe habituel.",
         );
+      if (opensAccess(d.role, moduleGrants(d), [])) await noticeDirectionAccess(tx, ctx, user.displayName);
       return invite;
     })
     .catch((e: unknown) => {
@@ -664,6 +683,11 @@ export async function updateMember(
       },
     });
     await noticeAccess(tx, ctx, before.m.userId, "Vos accès ont changé", d.role as Role, ests);
+    if (
+      opensAccess(d.role, custom.added, custom.removed) &&
+      !opensAccess(before.m.role, before.m.permissionsAdded, before.m.permissionsRemoved)
+    )
+      await noticeDirectionAccess(tx, ctx, before.displayName);
     return true;
   });
 }
@@ -959,6 +983,11 @@ export async function setMemberPermissions(
       before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved },
       after: profile ? { ...custom, profile } : custom,
     });
+    if (
+      opensAccess(role, custom.added, custom.removed) &&
+      !opensAccess(role, before.m.permissionsAdded, before.m.permissionsRemoved)
+    )
+      await noticeDirectionAccess(tx, ctx, before.displayName);
     return custom;
   });
 }

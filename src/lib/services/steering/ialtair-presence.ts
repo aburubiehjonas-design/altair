@@ -778,7 +778,15 @@ export const coutHoraire: Reponseur = async (d) => {
 export const heuresTravail: Reponseur = async (d) => {
   // Les pointages sont lus ici directement : même droit que la page Pointeuse (C13-025).
   assertPermission(d.ctx, "clock.view");
-  const lue = periodeDe(d, "personnel");
+  // « Par semaine en moyenne » : sur des semaines entières, et non les premiers jours de celle-ci.
+  const parSemaine = /(?<= |^)par semaine(?= |$)/.test(d.texte);
+  const demandee = periodeDe(d, "personnel");
+  const lue =
+    parSemaine && addDaysIso(demandee.period.from, 13) > demandee.period.to
+      ? lirePeriode("4 dernieres semaines", d.today)!
+      : demandee;
+  // « Qui a fait plus de 35 heures ? » : ces personnes seulement.
+  const borne = /(?<= |^)(plus|moins) de (\d+) ?h(?:eures?)?(?= |$)/.exec(d.texte);
   // Aucune comparaison ici : la note habituelle « comparé à la même durée » serait fausse.
   const p: PeriodeLue = { ...lue, enCours: false };
   const { from, to } = p.period;
@@ -816,17 +824,32 @@ export const heuresTravail: Reponseur = async (d) => {
       };
     })
     .filter((l) => l.minutes > 0)
+    .filter(
+      (l) => !borne || (borne[1] === "plus" ? l.minutes > Number(borne[2]) * 60 : l.minutes < Number(borne[2]) * 60),
+    )
     .sort((a, b) => b.minutes - a.minutes);
   const total = lignes.reduce((n, l) => n + l.minutes, 0),
     jours = lignes.reduce((n, l) => n + l.jours, 0);
+  const semaines = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) / 7;
+  const moyenne =
+    parSemaine && total
+      ? `${heures(Math.round(total / semaines))} par semaine en moyenne${lignes.length > 1 ? ", toute l'équipe réunie" : ""}. `
+      : "";
   return blocChiffres("absences", d, p, {
     ...base,
-    texte: !lignes.length
-      ? "Aucune heure pointée, validée ou prévue sur cette période."
-      : lignes.length === 1
-        ? `${lignes[0]!.nom} : ${heures(total)} sur ${pluriel(jours, "jour")}.`
-        : `${/(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(?:plus|moins)(?= |$)/.test(d.texte) ? `${/moins/.test(d.texte) ? "Le moins" : "Le plus"} : ${(/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).nom}, ${heures((/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).minutes)}. ` : ""}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
-    certitude: !lignes.length ? "absente" : planning ? "partielle" : "sure",
+    texte: borne
+      ? lignes.length
+        ? `${pluriel(lignes.length, "personne")} avec ${borne[1]} de ${borne[2]} h : ${lignes
+            .map((l) => `${l.nom} (${heures(l.minutes)})`)
+            .slice(0, 8)
+            .join(", ")}.`
+        : `Personne avec ${borne[1]} de ${borne[2]} h sur cette période, parmi les heures connues.`
+      : !lignes.length
+        ? "Aucune heure pointée, validée ou prévue sur cette période."
+        : lignes.length === 1
+          ? `${moyenne}${lignes[0]!.nom} : ${heures(total)} sur ${pluriel(jours, "jour")}.`
+          : `${moyenne}${/(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(?:plus|moins)(?= |$)/.test(d.texte) ? `${/moins/.test(d.texte) ? "Le moins" : "Le plus"} : ${(/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).nom}, ${heures((/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).minutes)}. ` : ""}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
+    certitude: !lignes.length && !borne ? "absente" : planning ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1
       ? {
