@@ -37,7 +37,8 @@ export default async function MyAbsences() {
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Absences</h1>
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      {/* Côte à côte sur grand écran seulement : sur tablette, le type, la durée et les dates étaient coupés. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <div className="space-y-4">
           {showLeave && leave && (
             <section className={card} data-my-leave>

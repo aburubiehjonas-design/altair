@@ -291,9 +291,21 @@ describe("Relances automatiques", () => {
           and(eq(schema.signatureRequests.organizationId, A.org.id), eq(schema.signatureRequests.status, "en_attente")),
         )
     ).length;
+    // Salarié avec un compte : la relance arrive aussi dans sa cloche, à la place de la demande (audit notifications, tour 23).
+    await db.update(schema.employees).set({ userId: A.userId }).where(eq(schema.employees.id, emp));
+    const bell = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, A.userId))).filter(
+        (n) => n.kind === "document_a_signer" && !n.readAt,
+      );
+    expect(await bell()).toHaveLength(0);
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000), 10)).sent).toBe(pending);
+    const told = await bell();
+    expect(told.length).toBeGreaterThan(0);
+    expect(told[0]!.body).toMatch(/^Rappel : /);
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000 + 3_600_000), 10)).sent).toBe(0);
     expect((await runSignatureReminders(new Date(t0 + 8 * 86_400_000), 10)).sent).toBe(pending);
+    expect(await bell()).toHaveLength(told.length);
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, emp));
     expect((await runSignatureReminders(new Date(t0 + 12 * 86_400_000), 10)).sent).toBe(0);
     const mails = await outbox("signature_relance");
     expect(mails).toHaveLength(pending * 2);

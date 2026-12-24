@@ -97,7 +97,12 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
         </div>
       </div>
       <div>
-        <Label htmlFor={`${prefix}-vat`}>TVA intracommunautaire</Label>
+        <Label
+          htmlFor={`${prefix}-vat`}
+          aide="Le numéro de TVA de la société : FR, deux chiffres, puis le SIREN. Il est sur vos factures. Vide si vous ne le connaissez pas."
+        >
+          TVA intracommunautaire
+        </Label>
         <Input
           id={`${prefix}-vat`}
           name="vatNumber"
@@ -107,7 +112,9 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor={`${prefix}-rep`}>Représentant légal</Label>
+          <Label htmlFor={`${prefix}-rep`} aide="La personne qui signe au nom de la société. Son nom est sur le Kbis.">
+            Représentant légal
+          </Label>
           <Input
             id={`${prefix}-rep`}
             name="representativeName"
@@ -116,7 +123,12 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
           />
         </div>
         <div>
-          <Label htmlFor={`${prefix}-rep-title`}>Qualité</Label>
+          <Label
+            htmlFor={`${prefix}-rep-title`}
+            aide="La fonction du représentant dans la société, écrite sur le Kbis : gérant, président…"
+          >
+            Fonction
+          </Label>
           <Input
             id={`${prefix}-rep-title`}
             name="representativeTitle"
@@ -245,7 +257,12 @@ export function CompanyFiscalForm({
           </Select>
         </div>
         <div>
-          <Label htmlFor={`${id}-is`}>Impôt sur les sociétés</Label>
+          <Label
+            htmlFor={`${id}-is`}
+            aide="Oui si la société paie elle-même l'impôt sur son bénéfice. Non si ce sont les associés qui le paient. Votre comptable le sait."
+          >
+            Impôt sur les sociétés
+          </Label>
           <Select id={`${id}-is`} name="corporateTax" defaultValue={v.corporateTax}>
             <option value="">Non renseigné</option>
             <option value="oui">Oui</option>
@@ -253,7 +270,12 @@ export function CompanyFiscalForm({
           </Select>
         </div>
         <div>
-          <Label htmlFor={`${id}-dsn`}>Date de la DSN</Label>
+          <Label
+            htmlFor={`${id}-dsn`}
+            aide="La déclaration mensuelle des salaires à l'URSSAF : le 5 à partir de 50 salariés, le 15 en dessous. En cas de doute, demandez à votre comptable."
+          >
+            Date de la DSN
+          </Label>
           <Select id={`${id}-dsn`} name="dsnDay" defaultValue={v.dsnDay}>
             <option value="">Selon l&apos;effectif</option>
             <option value="5">Le 5 du mois</option>
@@ -433,7 +455,12 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           />
         </div>
         <div>
-          <Label htmlFor={`${prefix}-ape`}>Code APE</Label>
+          <Label
+            htmlFor={`${prefix}-ape`}
+            aide="L'activité déclarée du restaurant. Il est sur l'avis de situation INSEE et sur les bulletins de paie."
+          >
+            Code APE
+          </Label>
           <Input
             id={`${prefix}-ape`}
             name="apeCode"
@@ -448,7 +475,9 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
               </option>
             ))}
           </datalist>
-          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. {apeExample()}, restauration traditionnelle).</p>
+          <p className="mt-1 text-xs text-muted">
+            4 chiffres et une lettre (ex. {apeExample()}, restauration traditionnelle).
+          </p>
         </div>
       </div>
       <div className="-mt-2">

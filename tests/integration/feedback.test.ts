@@ -185,6 +185,16 @@ describe("Idées et demandes à ALTAIR", () => {
     expect((await listRequests(altair.userId, { filter: "toutes", q: "100%_" })).items).toHaveLength(0);
     expect((await listRequests(altair.userId, { filter: "toutes", kind: "idee", page: 99 })).items).toHaveLength(1);
     expect((await readRequestScreenshot(altair.userId, id)).mime).toBe("image/png");
+    // Depuis la fiche d'un client : son nom est rendu ; un client inconnu ne montre pas les demandes des autres (C14-086).
+    const one = await listRequests(altair.userId, { filter: "toutes", organizationId: A.org.id });
+    expect(one.client).toEqual({ id: A.org.id, name: "Soleil" });
+    expect(one.items.every((i) => i.organization === "Soleil")).toBe(true);
+    for (const organizationId of ["abc", crypto.randomUUID()])
+      expect(await listRequests(altair.userId, { filter: "toutes", organizationId })).toMatchObject({
+        client: null,
+        items: [],
+      });
+    expect(r.client).toBeNull();
   });
 
   it("la réponse arrive au restaurant, signée ALTAIR, sans le nom de l'administrateur", async () => {

@@ -225,7 +225,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
             {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
             {field("registeredAddress", "Siège social", 200)}
             {field("representativeName", "Dirigeant", 120)}
-            {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
+            {field("representativeTitle", "Fonction", 80, { placeholder: "Ex. Président" })}
             {field(
               "contactEmail",
               "E-mail de la société",

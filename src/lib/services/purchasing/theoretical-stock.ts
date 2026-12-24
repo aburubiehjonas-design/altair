@@ -566,8 +566,8 @@ export async function saveRotationSettings(
 ) {
   assertPermission(ctx, "stock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const overstockDays = intIn(input.overstockDays, 1, 365, "Seuil de surstock");
-  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Fenêtre de consommation") ?? DEFAULT_LOOKBACK_DAYS;
+  const overstockDays = intIn(input.overstockDays, 1, 365, "Trop de stock au-delà de");
+  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Consommation calculée sur") ?? DEFAULT_LOOKBACK_DAYS;
   const R = schema.stockRotationSettings;
   const before = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
@@ -720,7 +720,7 @@ export async function stockRotation(
     if (staleDays) warnings.push(`Dernières ventes importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
     if (daysBetween(from, to) + 1 < settings.lookbackDays)
       warnings.push(
-        `Fenêtre raccourcie aux ventes importées : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,
+        `Consommation calculée sur les ventes importées seulement : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,
       );
   }
   const stale = staleDays !== null && staleDays > SALES_STALE_DAYS;

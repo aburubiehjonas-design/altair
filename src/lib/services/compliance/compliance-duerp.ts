@@ -175,7 +175,7 @@ const DRAFT_QUIET_DAYS = 7;
  * publication (`draft` : jamais publié, ou changements oubliés). L'appelant a vérifié les droits.
  */
 export async function duerpReminders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
-  const [[last], open, [work]] = await Promise.all([
+  const [[last], open, [work], [unit]] = await Promise.all([
     dbx
       .select({ at: V.publishedAt })
       .from(V)
@@ -200,10 +200,15 @@ export async function duerpReminders(organizationId: string, establishmentId: st
       .select({ kept: sql<number>`count(*) filter (where ${R.archivedAt} is null)::int`, touched: max(R.updatedAt) })
       .from(R)
       .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId))),
+    // Unité renommée, ajoutée ou retirée sans toucher aux risques : la version publiée ne le dit pas non plus (C06-092).
+    dbx
+      .select({ touched: max(U.updatedAt) })
+      .from(U)
+      .where(and(eq(U.organizationId, organizationId), eq(U.establishmentId, establishmentId))),
   ]);
   const publishedOn = last ? todayParis(last.at) : null;
   const old = duerpState(publishedOn, false, today) === "a_relire";
-  const touched = work?.kept ? work.touched : null;
+  const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
   return { publishedOn, old, late: open, draft };

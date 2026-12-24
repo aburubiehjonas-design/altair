@@ -51,7 +51,10 @@ export async function withdrawMyFileAction(_p: FormState, f: FormData): Promise<
   try {
     await withdrawMyFile(s.ctx, String(f.get("id") ?? ""));
   } catch (e) {
-    if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof SpaceError || e instanceof PermissionDeniedError) {
+      revalidatePath("/mon-planning/documents");
+      return { status: "error", message: e.message };
+    }
     console.error("[mon planning, dépôt]", e);
     return { status: "error", message: "Erreur technique : le document n'a pas été retiré." };
   }
@@ -92,8 +95,10 @@ export async function cancelMyAdvanceAction(_p: FormState, f: FormData): Promise
   try {
     await cancelMyAdvance(s.ctx, String(f.get("id") ?? ""));
   } catch (e) {
-    if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError)
+    if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError) {
+      revalidatePath("/mon-planning/acompte");
       return { status: "error", message: e.message };
+    }
     console.error("[mon planning, acompte]", e);
     return { status: "error", message: "Erreur technique : la demande n'a pas été retirée." };
   }
@@ -248,8 +253,10 @@ export async function withdrawMyPassAction(_p: FormState, f: FormData): Promise<
   try {
     await withdrawMyPass(s.ctx, String(f.get("id") ?? ""));
   } catch (e) {
-    if (e instanceof TransportError || e instanceof PermissionDeniedError)
+    if (e instanceof TransportError || e instanceof PermissionDeniedError) {
+      revalidatePath("/mon-planning/transport");
       return { status: "error", message: e.message };
+    }
     console.error("[mon planning, transport]", e);
     return { status: "error", message: "Erreur technique : le justificatif n'a pas été retiré." };
   }

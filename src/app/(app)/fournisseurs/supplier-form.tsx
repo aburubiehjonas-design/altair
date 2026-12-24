@@ -79,7 +79,12 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
       <div className="grid grid-cols-2 items-end gap-4">
         {/* Franco en euros HT, en bouteilles ou en litres (v0.429) : vérifié au panier dans cette unité. */}
         <div className="col-span-2 sm:col-span-1">
-          <Label htmlFor="s-min">Franco (minimum de commande)</Label>
+          <Label
+            htmlFor="s-min"
+            aide="Le montant ou la quantité à atteindre pour être livré, ou livré sans frais. Le panier vous dit ce qu'il manque."
+          >
+            Franco (minimum de commande)
+          </Label>
           <div className="flex gap-2">
             <Input
               id="s-min"
@@ -104,11 +109,21 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
           </div>
         </div>
         <div>
-          <Label htmlFor="s-cutoff">Heure limite</Label>
+          <Label
+            htmlFor="s-cutoff"
+            aide="L'heure avant laquelle il faut commander pour être livré au prochain passage."
+          >
+            Heure limite
+          </Label>
           <Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} />
         </div>
         <div>
-          <Label htmlFor="s-lead">Livraison sous (jours)</Label>
+          <Label
+            htmlFor="s-lead"
+            aide="Le nombre de jours entre votre commande et la livraison. 1 : livré le lendemain."
+          >
+            Livraison sous (jours)
+          </Label>
           <Input
             id="s-lead"
             name="leadTimeDays"
@@ -118,7 +133,12 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
           />
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <Label htmlFor="s-ordernote">Cas particulier</Label>
+          <Label
+            htmlFor="s-ordernote"
+            aide="Une consigne que vous voulez revoir au moment de commander chez ce fournisseur."
+          >
+            Cas particulier
+          </Label>
           <Input
             id="s-ordernote"
             name="orderNote"
@@ -237,6 +257,12 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
   );
 }
 
+/** Cases difficiles : où trouver l'information. */
+const AIDES: Partial<Record<keyof Values, string>> = {
+  paymentTermsDays: "Le nombre de jours que vous avez pour payer. Il est écrit en bas de ses factures.",
+  orderEmail: "L'adresse où partent vos bons de commande. Vide : l'e-mail de la fiche est utilisé.",
+  vatNumber: "FR suivi de 11 chiffres pour une société française. Il est sur ses factures.",
+};
 const PAIRED = new Set<keyof Values>(["contactName", "phone", "postalCode", "city"]);
 
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
@@ -254,7 +280,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   const field = (k: keyof Values, label: string, props: Record<string, unknown> = {}, required = false) => (
     // Téléphone : les champs courts vont par deux, les autres gardent toute la largeur.
     <div className={PAIRED.has(k) ? "min-w-0" : "col-span-2 sm:col-span-1"}>
-      <Label htmlFor={`s-${k}`} required={required}>
+      <Label htmlFor={`s-${k}`} required={required} aide={AIDES[k]}>
         {label}
       </Label>
       <Input
@@ -275,7 +301,12 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
         <SupplierLookup />
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}
         <div className="col-span-2 sm:col-span-1">
-          <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
+          <Label
+            htmlFor="s-cat"
+            aide="Le type de dépense choisi d'avance quand vous saisissez une facture de ce fournisseur. Vous pouvez le changer à chaque ligne."
+          >
+            Catégorie proposée pour ses lignes
+          </Label>
           <Select id="s-cat" name="defaultCategory" defaultValue={v("defaultCategory") || "food"}>
             {EXPENSE_CATEGORIES.map((c) => (
               <option key={c.code} value={c.code}>

@@ -28,7 +28,7 @@ function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
         </span>
       </li>
       <li>
-        Fenêtre : <span className="num font-medium">{c.riseWindowDays} jours</span>{" "}
+        Prix comparés sur : <span className="num font-medium">{c.riseWindowDays} jours</span>{" "}
         <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.riseWindowDays]})</span>
       </li>
       <li>
@@ -73,7 +73,12 @@ function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow
     <div className="grid gap-3 sm:grid-cols-3">
       <input type="hidden" name={CHAMPS_LUS} value={lus} />
       <div>
-        <Label htmlFor={`${prefix}-riseThresholdPct`}>Seuil de hausse (%)</Label>
+        <Label
+          htmlFor={`${prefix}-riseThresholdPct`}
+          aide="ALTAIR vous prévient quand un prix monte de plus que ce pourcentage. Avec 10, une farine qui passe de 1,00 € à 1,15 € est signalée."
+        >
+          Seuil de hausse (%)
+        </Label>
         <Input
           id={`${prefix}-riseThresholdPct`}
           name="riseThresholdPct"
@@ -83,7 +88,12 @@ function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow
         />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-riseWindowDays`}>Fenêtre de mesure (jours)</Label>
+        <Label
+          htmlFor={`${prefix}-riseWindowDays`}
+          aide="ALTAIR regarde les prix payés sur ce nombre de jours pour repérer une hausse."
+        >
+          Prix comparés sur (jours)
+        </Label>
         <Input
           id={`${prefix}-riseWindowDays`}
           name="riseWindowDays"
@@ -93,7 +103,12 @@ function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow
         />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-receptionTolerancePct`}>Tolérance de réception (%)</Label>
+        <Label
+          htmlFor={`${prefix}-receptionTolerancePct`}
+          aide="L'écart accepté entre la quantité commandée et la quantité reçue, sans alerte. Utile pour la viande ou les légumes au poids. Vide ou 0 : tout écart est signalé."
+        >
+          Tolérance de réception (%)
+        </Label>
         <Input
           id={`${prefix}-receptionTolerancePct`}
           name="receptionTolerancePct"
@@ -103,7 +118,12 @@ function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow
         />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-priceTolerancePct`}>Tolérance d&apos;écart de prix (%)</Label>
+        <Label
+          htmlFor={`${prefix}-priceTolerancePct`}
+          aide="L'écart accepté entre le prix prévu et le prix facturé, sans alerte. Vide ou 0 : tout écart est signalé."
+        >
+          Tolérance d&apos;écart de prix (%)
+        </Label>
         <Input
           id={`${prefix}-priceTolerancePct`}
           name="priceTolerancePct"
