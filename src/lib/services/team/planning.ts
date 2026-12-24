@@ -75,7 +75,7 @@ import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { employeeForOthers } from "@/lib/services/team/team";
-import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import { rankReplacements, type ReplacementCandidate } from "@/lib/team/replacement";
@@ -164,6 +164,33 @@ async function markChanged(tx: Tx, ctx: AccessContext, establishmentId: string, 
   void ctx;
 }
 
+/**
+ * Absence posée, déplacée ou retirée : la semaine publiée est « modifiée » dans l'établissement du salarié et dans ceux où
+ * il est prêté ces jours-là (C02-058) ; sans cela, le restaurant qui l'attendait gardait un planning « publié » inchangé.
+ */
+async function markAbsenceChanged(tx: Tx, ctx: AccessContext, employeeId: string, home: string, dates: string[]) {
+  const S = schema.shifts;
+  const away = await tx
+    .selectDistinct({ e: S.establishmentId, date: S.date })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.employeeId, employeeId),
+        ne(S.establishmentId, home),
+        inArray(S.date, dates),
+      ),
+    );
+  const weeks = new Set([
+    ...dates.map((d) => `${home}|${mondayOf(d)}`),
+    ...away.map((x) => `${x.e}|${mondayOf(x.date)}`),
+  ]);
+  for (const k of weeks) {
+    const [e, m] = k.split("|") as [string, string];
+    await markChanged(tx, ctx, e, m);
+  }
+}
+
 async function loadEmployeeIn(ctx: AccessContext, employeeId: string, establishmentId: string, dbx: DB) {
   const [e] = await dbx
     .select()
@@ -196,6 +223,15 @@ const openPeriod = (
   establishmentId: string,
   range: string | { from: string; to: string },
 ) => assertPeriodOpen(dbx, ctx.organizationId, establishmentId, range, (m) => new PlanningError(m));
+
+/** Une absence retire des heures partout où le salarié est prévu : le mois doit être ouvert dans tous ces restaurants. */
+const openAbsencePeriod = (
+  dbx: DB,
+  ctx: AccessContext,
+  employeeId: string,
+  home: string,
+  range: { from: string; to: string },
+) => assertEmployeePeriodOpen(dbx, ctx.organizationId, employeeId, range, [home], (m) => new PlanningError(m));
 
 async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: DB) {
   const data = shiftSchema.parse(input);
@@ -367,7 +403,7 @@ export async function setAbsence(
     until = input.until ? isoDate.parse(input.until) : from;
   if (until < from) throw new PlanningError("La fin précède le début.");
   if (!ABSENCE_KINDS.some((k) => k.code === input.kind)) throw new PlanningError("Type d'absence obligatoire.");
-  await openPeriod(dbx, ctx, e.establishmentId, { from, to: until });
+  await openAbsencePeriod(dbx, ctx, e.id, e.establishmentId, { from, to: until });
   const part = input.part && ["journee", "matin", "apres_midi"].includes(input.part) ? input.part : "journee";
   const days: string[] = [];
   for (let d = from; d <= until && days.length <= 62; d = addDays(d, 1)) days.push(d);
@@ -396,7 +432,7 @@ export async function setAbsence(
         createdBy: ctx.userId,
       })),
     );
-    for (const m of new Set(days.map(mondayOf))) await markChanged(tx, ctx, e.establishmentId, m);
+    await markAbsenceChanged(tx, ctx, e.id, e.establishmentId, days);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -438,10 +474,10 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
     .where(and(eq(schema.planningAbsences.id, id), eq(schema.planningAbsences.organizationId, ctx.organizationId)));
   if (!a) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.est, dbx);
-  await openPeriod(dbx, ctx, a.est, a.a.date);
+  await openAbsencePeriod(dbx, ctx, a.a.employeeId, a.est, { from: a.a.date, to: a.a.date });
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, id));
-    await markChanged(tx, ctx, a.est, a.a.date);
+    await markAbsenceChanged(tx, ctx, a.a.employeeId, a.est, [a.a.date]);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -659,7 +695,8 @@ export async function moveAbsences(
   if (!target && to.dayOffset === 0 && !to.copy) return { moved: 0 };
   const moves = rows.map((r) => ({ old: r.a, date: addDays(r.a.date, to.dayOffset) }));
   const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
-  await openPeriod(dbx, ctx, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
+  for (const id of new Set([from.a.employeeId, employeeId]))
+    await openAbsencePeriod(dbx, ctx, id, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
   await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
@@ -687,7 +724,7 @@ export async function moveAbsences(
         createdBy: ctx.userId,
       })),
     );
-    for (const m of new Set(dates.map(mondayOf))) await markChanged(tx, ctx, from.est, m);
+    for (const id of new Set([from.a.employeeId, employeeId])) await markAbsenceChanged(tx, ctx, id, from.est, dates);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -794,7 +831,8 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
         .where(
           and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
         ),
-    // Services d'un salarié absent toute la journée : affichés avec leur alerte, mais pas comptés (C02-048).
+    // Services d'un salarié absent : affichés avec leur alerte, mais pas comptés (C02-048). Veille, lendemain et autres
+    // restaurants compris : les alertes de durée et de repos les lisent aussi (C02-057).
     () =>
       dbx
         .select({ id: schema.shifts.id })
@@ -802,9 +840,8 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
         .where(
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
-            eq(schema.shifts.establishmentId, establishmentId),
-            gte(schema.shifts.date, monday),
-            lte(schema.shifts.date, sunday),
+            gte(schema.shifts.date, addDays(monday, -1)),
+            lte(schema.shifts.date, addDays(monday, 7)),
             not(expectedShift()),
           ),
         ),
@@ -978,6 +1015,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
   for (const r of rows) {
     alerts.push(
       ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, weekShifts, absences, {
+        idle: idleShifts,
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: previousWeeks(r.employee.id),
         partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,
