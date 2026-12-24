@@ -126,6 +126,8 @@
 
 **24/12/2026 (v0.1267)** : appli Planning (Mon espace) : pointage sans réseau ni position refusé tout de suite, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 
+**24/12/2026 (v0.1386)** : appli Planning (Mon espace) : demande de congés qui prévient avant l'envoi, champs adaptés au clavier du téléphone.
+
 **24/12/2026 (v0.1289)** : appli Planning (Mon espace) : titres lisibles dans Mes documents sur téléphone, bande d'heures et signature entières sur tablette.
 
 **24/12/2026 (v0.1325)** : appli Planning (Mon espace) : contrat terminé dit clairement, retours identiques, alerte de connexion qui ouvre Mon compte.
