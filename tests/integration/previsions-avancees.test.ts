@@ -14,7 +14,7 @@ import {
   listForecastEvents,
 } from "@/lib/services/finance/forecast-calendar";
 import { applyAutoPlanning, autoPlanningProposal, AutoPlanningError } from "@/lib/services/team/auto-planning";
-import { strategyBase, strategyPeriod } from "@/lib/services/finance/strategy";
+import { sinceFirstSale, strategyBase, strategyPeriod } from "@/lib/services/finance/strategy";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { simulateHire } from "@/lib/finance";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -339,6 +339,16 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
 });
 
 describe("simulations stratégiques (FIN-STRATEGY-001)", () => {
+  it("restaurant récent : la moyenne ne se divise que par les mois écoulés depuis la première vente", () => {
+    const p = strategyPeriod("2026-12-01");
+    expect(sinceFirstSale(p, null)).toEqual({ period: p, months: 3 });
+    expect(sinceFirstSale(p, "2024-05-02")).toEqual({ period: p, months: 3 });
+    expect(sinceFirstSale(p, "2026-10-03")).toEqual({ period: { from: "2026-10-01", to: p.to }, months: 2 });
+    expect(sinceFirstSale(p, "2026-10-20")).toEqual({ period: { from: "2026-11-01", to: p.to }, months: 1 });
+    expect(sinceFirstSale(p, "2026-11-20")).toEqual({ period: { from: "2026-11-01", to: p.to }, months: 1 });
+    expect(sinceFirstSale(p, "2026-12-01")).toEqual({ period: p, months: 3 });
+  });
+
   it("base des 3 derniers mois complets, taux de charges des paramètres", async () => {
     expect(strategyPeriod("2026-12-01")).toEqual({ from: "2026-09-01", to: "2026-11-30" });
     const b = await strategyBase(A.ctx, [est], "2026-12-01");

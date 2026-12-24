@@ -453,7 +453,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Contraintes : contrat en cours, aucune absence, aucun chevauchement (tous établissements), 11 h 30 par jour en salle et 11 h en cuisine, 48 h par semaine, 11 h de repos entre deux journées (dimanche précédent et lundi suivant compris), 5 jours travaillés au plus. Personne n'est proposé contre une règle qui lui est propre : disponibilités déclarées, moins de 18 ans, coupures et heures complémentaires d'un temps partiel, titre de travail (mêmes contrôles que les alertes du planning). Les shifts d'un autre établissement occupent le salarié sans couvrir le besoin d'ici. Heures au-delà du contrat signalées.
 
 ## 25. Simulations stratégiques (v0.166, `src/lib/finance/strategy.ts`)
-- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; variables = achats alimentaires, boissons, commissions bancaires ; le reste est fixe.
+- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; moins de 3 mois depuis la première vente : moyenne sur les seuls mois écoulés (un premier mois commencé après le 7 est écarté, sauf s'il est le seul). Variables = mêmes catégories que le seuil de rentabilité (achats alimentaires, boissons, commissions bancaires et des plateformes, redevances de franchise) ; le reste est fixe.
 ### FIN-STRATEGY-001 — embauche
 - Coût chargé = brut mensuel (ou taux × heures × 52 ÷ 12) × (1 + charges patronales %). Résultat après = résultat − coût + CA supplémentaire × taux de marge sur coûts variables. CA à ajouter = coût ÷ taux de marge ; couverts = CA ÷ CA moyen par couvert (arrondi au supérieur).
 ### FIN-STRATEGY-002 — deuxième restaurant
@@ -475,9 +475,9 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 
 ## 28. Abonnements payés (v0.167, `src/lib/finance/subscriptions.ts`)
 ### FIN-SUBS-001 — détection
-- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles.
+- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles, échéances comptées depuis la première ; une charge saisie dont les paiements du même fournisseur (même rythme, même montant à ±20 %) sont déjà repérés n'est comptée qu'une fois. Si les paiements de plusieurs établissements mélangés ne sont pas réguliers, la recherche est refaite par établissement.
 ### FIN-SUBS-002 — coût
-- Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = mensuel × 12 (estimation).
+- Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = dernier montant HT × échéances par an, sans passer par le mensuel arrondi (estimation).
 ### FIN-SUBS-003 — alertes
 - Prochaine échéance = dernier paiement + fréquence (mois calendaires) ; « à vérifier » au-delà de 15 jours après ; hausse = (dernier − précédent) ÷ précédent × 100, une décimale.
 

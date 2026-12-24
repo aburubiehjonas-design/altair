@@ -89,7 +89,7 @@ export default async function ConnectorPage({
 
       <div className="mb-4 flex flex-wrap gap-2" data-connector-detail={def.provider}>
         <Badge tone={AVAIL_TONE[d.availability]}>{AVAILABILITY_LABEL[d.availability]}</Badge>
-        <span className="text-xs text-muted">
+        <span className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">
           Fiche vérifiée le {def.checkedOn.split("-").reverse().join("/")} · source : {def.source}
         </span>
       </div>
@@ -133,7 +133,7 @@ export default async function ConnectorPage({
                         ? "La dernière lecture a échoué. Vérifiez l'accès puis relancez une synchronisation."
                         : HEALTH_HELP[c.health]}
                     </p>
-                    <dl className="mt-2 grid grid-cols-[150px_1fr] gap-x-3 gap-y-1 text-xs">
+                    <dl className="mt-2 grid grid-cols-[minmax(0,150px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1 text-xs">
                       <dt className="text-muted">Dernière synchro réussie</dt>
                       <dd>{when(c.lastSyncAt)}</dd>
                       {d.syncable && (
@@ -257,7 +257,7 @@ export default async function ConnectorPage({
           <Card>
             <CardTitle>Ce qu&apos;ALTAIR lit et écrit</CardTitle>
             {/* Audit Marketing MK-24 : l'essentiel en mots simples, les détails techniques repliés. */}
-            <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
+            <dl className="grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1.5 text-xs">
               <dt className="text-muted">Données</dt>
               <dd>{def.dataScope}</dd>
               <dt className="text-muted">Sans connexion</dt>
@@ -265,7 +265,7 @@ export default async function ConnectorPage({
             </dl>
             <details className="mt-3 text-xs" data-tech-details>
               <summary className="cursor-pointer text-muted">Détails techniques</summary>
-              <dl className="mt-2 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5">
+              <dl className="mt-2 grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1.5">
                 <dt className="text-muted">Service utilisé</dt>
                 <dd>{def.officialApi}</dd>
                 <dt className="text-muted">Accès</dt>

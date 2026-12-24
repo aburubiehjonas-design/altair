@@ -92,7 +92,7 @@ export default async function ReviewLinkPage({
           {qr ? (
             <div className="space-y-3">
               <div
-                className="mx-auto w-56 rounded-xl bg-white p-3"
+                className="mx-auto w-56 max-w-full rounded-xl bg-white p-3"
                 aria-label="QR code vers la page d'avis"
                 role="img"
                 dangerouslySetInnerHTML={{ __html: qr }}

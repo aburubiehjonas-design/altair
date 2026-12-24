@@ -5,26 +5,23 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { todayParis } from "@/lib/web/scope";
-import { listServices } from "@/lib/services/reservations/reservations";
+import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
-import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
-import { formatPhone } from "@/lib/contact";
+import { isCounted } from "@/lib/reservations/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ServiceForm } from "./service-form";
-import { confirmAction, googleButtonAction, openPageAction, servicesAction } from "./actions";
+import { BookingDay, BookingRow } from "./booking-rows";
+import { ClosedDays } from "./closed-days";
+import { googleButtonAction, openPageAction, servicesAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réservations" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
-const dayTitle = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const H2 = ({ n, children }: { n?: number; children: React.ReactNode }) => (
@@ -57,23 +54,29 @@ export default async function ReservationsGooglePage({
   const canSettings = hasPermission(s.ctx, "reservations.settings");
   const canPlace = canSettings && hasPermission(s.ctx, "marketing.manage");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, button, upcoming, clients] = await Promise.all([
+  const [services, online, button, upcoming, clients, exceptions] = await Promise.all([
     listServices(s.ctx, est.id),
     getOnlineSettings(s.ctx, est.id),
     getGoogleButton(s.ctx, est.id, origin),
     upcomingReservations(s.ctx, est.id, today),
     bookingClients(s.ctx, est.id, today),
+    upcomingExceptions(s.ctx, est.id, today),
   ]);
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
-  const days = onlyGoogle
-    ? upcoming.days
-        .map((d) => {
-          const rows = d.rows.filter((r) => r.source === "google");
-          return { ...d, rows, covers: rows.reduce((a, r) => a + r.covers, 0) };
-        })
-        .filter((d) => d.rows.length)
-    : upcoming.days;
+  const bySource = (list: typeof upcoming.days) =>
+    onlyGoogle
+      ? list
+          .map((d) => {
+            const rows = d.rows.filter((r) => r.source === "google");
+            return { ...d, rows, covers: rows.reduce((a, r) => a + (isCounted(r.status) ? r.covers : 0), 0) };
+          })
+          .filter((d) => d.rows.length)
+      : list;
+  const days = bySource(upcoming.days),
+    later = bySource(upcoming.later);
+  const laterRows = later.flatMap((d) => d.rows);
+  const laterPending = laterRows.filter((r) => r.status === "en_attente").length;
   const ready = online.enabled && services.some((x) => x.active);
   return (
     <>
@@ -231,11 +234,53 @@ export default async function ReservationsGooglePage({
                         defaultValue={online.maxCovers}
                       />
                     </div>
+                    <details>
+                      <summary className="cursor-pointer text-sm text-accent">Délai, horizon et message</summary>
+                      <div className="mt-3 space-y-3">
+                        <div className="grid max-w-md grid-cols-2 gap-3">
+                          <div>
+                            <Label htmlFor="rg-lead">Délai minimum (minutes)</Label>
+                            <Input
+                              id="rg-lead"
+                              name="leadMinutes"
+                              type="number"
+                              min={0}
+                              max={2880}
+                              defaultValue={online.leadMinutes}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="rg-days">Jours ouverts d&apos;avance</Label>
+                            <Input
+                              id="rg-days"
+                              name="days"
+                              type="number"
+                              min={1}
+                              max={365}
+                              defaultValue={online.days}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <Label htmlFor="rg-message">Message affiché aux clients</Label>
+                          <Input id="rg-message" name="message" maxLength={400} defaultValue={online.message ?? ""} />
+                        </div>
+                      </div>
+                    </details>
                   </ActionForm>
                 ) : (
                   <p className="text-sm">{online.enabled ? "Ouverte." : "Fermée."}</p>
                 )}
               </>
+            )}
+            {services.length > 0 && (
+              <ClosedDays
+                establishmentId={est.id}
+                today={today}
+                exceptions={exceptions}
+                services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
+                manage={canSettings}
+              />
             )}
             {online.enabled && pageUrl && (
               <p className="mt-3 text-sm">
@@ -372,68 +417,37 @@ export default async function ReservationsGooglePage({
               Elles apparaissent ici dès qu&apos;un client réserve depuis Google, votre site ou par téléphone.
             </EmptyState>
           ) : (
-            days.map((d) => (
-              <Card key={d.day} className="!p-0" data-day={d.day}>
-                <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
-                  <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
-                  <span className="num text-sm">
-                    <b>{d.covers}</b> couverts · {d.rows.length} rés.
-                  </span>
-                </div>
+            days.map((d) => <BookingDay key={d.day} d={d} today={today} manage={canManage} />)
+          )}
+          {later.length > 0 && (
+            <details data-later>
+              <summary className={`${small} cursor-pointer list-none`}>
+                Plus tard : {pluriel(laterRows.length, "réservation")}
+                {laterPending ? ` · ${laterPending} à confirmer` : ""}
+              </summary>
+              <div className="mt-3 space-y-4">
+                {later.map((d) => (
+                  <BookingDay key={d.day} d={d} today={today} manage={canManage} />
+                ))}
+              </div>
+            </details>
+          )}
+          {canManage && upcoming.toRecord.length > 0 && (
+            <details data-to-record>
+              <summary className={`${small} cursor-pointer list-none`}>
+                Venues à noter : {pluriel(upcoming.toRecord.length, "réservation passée", "réservations passées")}
+              </summary>
+              <Card className="mt-3 !p-0">
+                <p className="border-b border-border px-5 py-3 text-xs text-muted">
+                  Notez qui est venu : les visites comptent dans la fiche client et la fidélité.
+                </p>
                 <ul className="divide-y divide-border">
-                  {d.rows.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
-                      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">
-                        {r.time.replace(":", " h ")}
-                      </span>
-                      <span className="min-w-0 flex-1 basis-52">
-                        <span className="font-medium">{r.name}</span> · {r.covers} pers.
-                        {r.phone ? (
-                          <span className="text-muted">
-                            {" · "}
-                            <a
-                              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
-                              className="whitespace-nowrap text-accent underline underline-offset-2"
-                            >
-                              {formatPhone(r.phone)}
-                            </a>
-                          </span>
-                        ) : null}
-                        {r.request && <span className="block text-xs text-muted">{r.request}</span>}
-                      </span>
-                      {r.source === "google" ? (
-                        <Badge tone="info">Google</Badge>
-                      ) : (
-                        <Badge>{sourceLabel(r.source)}</Badge>
-                      )}
-                      {r.status === "en_attente" && canManage ? (
-                        <span className="flex w-full gap-1.5 sm:w-auto">
-                          <ActionForm
-                            action={confirmAction}
-                            hidden={{ id: r.id, status: "confirmee" }}
-                            submit="Confirmer"
-                            pending="…"
-                            className="space-y-1"
-                            buttonClass={`${small} border-success/60 text-success`}
-                          />
-                          <ActionForm
-                            action={confirmAction}
-                            hidden={{ id: r.id, status: "annulee" }}
-                            submit="Refuser"
-                            pending="…"
-                            className="space-y-1"
-                            buttonClass={`${small} border-danger/50 text-danger`}
-                            confirm="Refuser cette réservation ? Le client est prévenu par e-mail s'il l'a laissé."
-                          />
-                        </span>
-                      ) : (
-                        <Badge tone={r.status === "en_attente" ? "warning" : "neutral"}>{statusLabel(r.status)}</Badge>
-                      )}
-                    </li>
+                  {upcoming.toRecord.map((r) => (
+                    <BookingRow key={r.id} r={r} today={today} manage showDay />
                   ))}
                 </ul>
               </Card>
-            ))
+            </details>
           )}
         </div>
       </div>
