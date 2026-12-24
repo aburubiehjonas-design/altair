@@ -196,8 +196,12 @@ describe("volets ouverts au téléphone", () => {
   });
   it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
     const code = de("planning/stats-dock.tsx");
-    expect(code).toMatch(/sticky bottom-\[var\(--tabbar-h,0px\)\][^"]*max-h-\[60dvh\]/);
+    expect(code).toMatch(
+      /sticky \[@media\(max-height:640px\)\]:static bottom-\[var\(--tabbar-h,0px\)\][^"]*max-h-\[60dvh\]/,
+    );
     expect(code).toContain('ref={body} className="min-h-0 overflow-auto"');
+    // Écran bas : il s'ouvre sous la grille, l'écran y descend.
+    expect(code).toContain("if (!open) montrer();");
   });
 });
 
