@@ -3,6 +3,7 @@
  * Règle pure sur un texte déjà passé par `normaliser`. Une période en cours s'arrête à hier (jours terminés), comme sur
  * l'accueil : une journée entamée ne se compare pas à une journée entière. Les comparaisons portent sur la même durée.
  */
+import { easterSunday } from "@/lib/forecast/calendar";
 import type { Period } from "@/lib/finance";
 import { addDaysIso, monthOf, previousPeriod, sameYearsBack, weekOf } from "@/lib/reports/period";
 
@@ -139,11 +140,22 @@ export function periodeImpossible(texte: string, today: string): string | null {
 const AN_DERNIER = / (?:(?:de |d )?l )?(?:an|annee) (?:dernier|derniere|passe|passee|precedente?)(?= |$)/;
 const JOUR_SANS_AN = new RegExp(`(?<= |^)((?:1er|\\d{1,2}) (?:${M}))(?! (?:20)?\\d\\d(?= |$))(?= |$)`, "g");
 
+/** « Le 24 et le 31 décembre 2025 » : le premier jour prend le mois et l'année écrits après le second. */
+export const completerDates = (texte: string): string =>
+  /(?<= |^)entre(?= )/.test(texte)
+    ? texte
+    : texte.replace(
+        new RegExp(`(?<= |^)(1er|\\d{1,2}) et (?:(?:du|le|celui du) )?(1er|\\d{1,2}) (${M})( 20\\d\\d)?(?= |$)`),
+        (_, a: string, b: string, mois: string, an?: string) => `${a} ${mois}${an ?? ""} et le ${b} ${mois}${an ?? ""}`,
+      );
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
   if (AN_DERNIER.test(texte) && texte.search(JOUR_SANS_AN) >= 0 && !/(?<= |^)(?:que|qu|rapport|contre) /.test(texte))
     return lirePeriode(texte.replace(AN_DERNIER, "").replace(JOUR_SANS_AN, `$1 ${annee(today) - 1}`), today, futur);
+  // « De lundi 14 à vendredi 18 décembre » : le nom du jour n'ajoute rien à la date.
+  const dates = texte.replace(new RegExp(`(?<= |^)(?:${J}) (?=(?:1er|\\d{1,2})(?: |$))`, "g"), "");
   // « Le plat du jour » est un produit, pas aujourd'hui.
-  const q = ` ${texte.replace(/(?<= |^)(plats?|formules?|menus?) du jour(?= |$)/g, "$1")} `;
+  const q = ` ${dates.replace(/(?<= |^)(plats?|formules?|menus?) du jour(?= |$)/g, "$1")} `;
   const has = (re: string) => new RegExp(` (?:${re})(?= )`).exec(q);
   const hier = addDaysIso(today, -1);
   const faire = (nature: Nature, entiere: Period, dit: string): PeriodeLue => {
@@ -154,6 +166,230 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   const jour = (d: string, dit: string) => faire("jour", { from: d, to: d }, dit);
   const fr = (d: string) => `le ${nomJour(d)} ${d.split("-").reverse().join("/")}`;
   let m: RegExpExecArray | null;
+  const plage = (from: string, to: string) => faire("plage", { from, to }, `du ${frCourt(from)} au ${frCourt(to)}`);
+  /** Le mois nommé, déjà commencé pour un bilan, à venir pour une prévision. */
+  const moisNomme = (nom: string, y?: string): Period => {
+    const n = MOIS.indexOf(nom as (typeof MOIS)[number]) + 1,
+      ici = Number(today.slice(5, 7));
+    const an = y ? Number(y) : annee(today) + (futur ? (n < ici ? 1 : 0) : n > ici ? -1 : 0);
+    return monthOf(`${an}-${p2(n)}-01`);
+  };
+
+  // « De septembre à novembre », « entre janvier et mars », « juillet août » : tous ces mois, et non le premier.
+  m =
+    has(
+      `(?:de |d |du mois de |du mois d |entre |depuis )(?:debut |fin )?(${M})(?: (20\\d\\d))? (?:a|et|au mois de|jusqu a|jusqu en) (?:fin |debut )?(${M})(?: (20\\d\\d))?`,
+    ) ?? has(`(${M})(?: (20\\d\\d))?(?: (?:${M}))? (${M})(?: (20\\d\\d))?`);
+  if (m && m[1] !== m[3]) {
+    const fin = moisNomme(m[3]!, m[4]);
+    let debut = moisNomme(m[1]!, m[2] ?? m[4]);
+    if (debut.from > fin.from && !m[2]) debut = monthOf(`${annee(fin.from) - 1}${debut.from.slice(4)}`);
+    if (debut.from < fin.from) return plage(debut.from, fin.to);
+  }
+  // « D'octobre à aujourd'hui », « septembre jusqu'à maintenant ».
+  m = has(`(${M})(?: (20\\d\\d))? (?:jusqu )?a (?:aujourd hui|maintenant|ce jour|hier)`);
+  if (m && !futur && moisNomme(m[1]!, m[2]).from <= today) return plage(moisNomme(m[1]!, m[2]).from, today);
+  // « Entre Noël et le jour de l'an » : la dernière fois, ou la prochaine pour une prévision.
+  if (
+    has(
+      "(?:entre|de) (?:le )?noel (?:et|a|au) (?:le |la )?(?:nouvel an|jour de l an|reveillon|saint sylvestre|1er janvier)",
+    )
+  ) {
+    const y = annee(today) - (futur || `${annee(today)}-12-25` <= today ? 0 : 1);
+    return plage(`${y}-12-25`, `${y + 1}-01-01`);
+  }
+  // « La semaine de Noël », « la semaine avant Noël ».
+  m = has("semaine (?:de |d )?(avant |apres )?noel(?: (20\\d\\d))?");
+  if (m) {
+    const y = m[2]
+      ? Number(m[2])
+      : annee(today) - (futur || (weekOf(`${annee(today)}-12-25`).from <= today && !AN_DERNIER.test(texte)) ? 0 : 1);
+    const s = weekOf(addDaysIso(`${y}-12-25`, m[1] === "avant " ? -7 : m[1] ? 7 : 0));
+    return faire("semaine", s, `la semaine du ${frCourt(s.from)}`);
+  }
+  // Pâques, l'Ascension et la Pentecôte changent de date chaque année.
+  m = has("(paques|ascension|pentecote)(?: (20\\d\\d))?");
+  if (m) {
+    const lundi = has("lundi de (?:paques|pentecote)") ? 1 : 0;
+    const le = (y: number) => addDaysIso(easterSunday(y), { paques: 0, ascension: 39, pentecote: 49 }[m![1]!]! + lundi);
+    let y = m[2] ? Number(m[2]) : annee(today);
+    if (!m[2]) {
+      if (AN_DERNIER.test(texte)) y -= 1;
+      else if (futur) y += le(y) < today ? 1 : 0;
+      else y -= le(y) > today ? 1 : 0;
+    }
+    // Le pont de l'Ascension : du jeudi au dimanche.
+    if (has("pont") && m[1] === "ascension") return plage(le(y), addDaysIso(le(y), 3));
+    return jour(le(y), fr(le(y)));
+  }
+  // « Depuis la rentrée », « depuis un mois », « depuis Noël dernier » : de là jusqu'à aujourd'hui.
+  m = has("depuis (.+)");
+  if (m && !futur) {
+    const n = new RegExp(`^(${NB}) (jour|semaine|mois|an)s?(?: |$)`).exec(m[1]!);
+    if (n && nombre(n[1]!) >= 1 && nombre(n[1]!) <= 366) {
+      const x = nombre(n[1]!);
+      let from = addDaysIso(today, -x * (n[2] === "semaine" ? 7 : 1));
+      if (n[2] === "mois" || n[2] === "an") {
+        const rang = annee(today) * 12 + Number(today.slice(5, 7)) - 1 - x * (n[2] === "an" ? 12 : 1);
+        const debut = `${Math.floor(rang / 12)}-${p2((rang % 12) + 1)}-01`;
+        // Le 31 mars, « depuis un mois » part du 28 février.
+        from = dateDe(annee(debut), (rang % 12) + 1, Number(today.slice(8))) ?? monthOf(debut).to;
+      }
+      return plage(from, today);
+    }
+    if (/^(?:la )?rentree(?: |$)/.test(m[1]!)) return plage(moisNomme("septembre").from, today);
+    if (!/^(?:hier|quand|combien|toujours|l ouverture|le debut(?= |$)(?! (?:de|du|d) )|que|qu) ?/.test(m[1]!)) {
+      const de = lirePeriode(m[1]!, today);
+      if (de && de.entiere.from <= today) return plage(de.entiere.from, today);
+    }
+  }
+  // « Jusqu'à fin novembre » : depuis le début de la même année.
+  m = has("jusqu (?:a|au|en) (?:la |le |l )?(.+)");
+  if (m && !futur && !has("depuis|du|entre")) {
+    const a = lirePeriode(m[1]!, today);
+    if (a && a.nature !== "jour" && a.entiere.to < today) return plage(`${annee(a.entiere.to)}-01-01`, a.entiere.to);
+  }
+  // « La première semaine de décembre », « la deuxième quinzaine de novembre », « mi-novembre ».
+  const DU_MOIS = `(?:(?:de |du mois de |d |du mois d )?(${M})(?: (20\\d\\d))?|du (mois dernier|mois))`;
+  const leMois = (nom?: string, y?: string, dit?: string) =>
+    nom ? moisNomme(nom, y) : monthOf(dit === "mois" ? today : addDaysIso(monthOf(today).from, -1));
+  m = has(`(premiere|1ere|deuxieme|seconde|2e|2eme|troisieme|3e|quatrieme|4e|derniere) (semaine|quinzaine) ${DU_MOIS}`);
+  if (m) {
+    const { from, to } = leMois(m[3], m[4], m[5]);
+    const rang = { p: 0, "1": 0, d: 1, s: 1, "2": 1, t: 2, "3": 2, q: 3, "4": 3 }[m[1]![0]!]!;
+    const fin = m[1] === "derniere";
+    if (m[2] === "quinzaine")
+      return fin || rang > 0 ? plage(addDaysIso(from, 15), to) : plage(from, addDaysIso(from, 14));
+    return fin ? plage(addDaysIso(to, -6), to) : plage(addDaysIso(from, rang * 7), addDaysIso(from, rang * 7 + 6));
+  }
+  // « Les 10 premiers jours de décembre », « les trois premiers mois de l'année ».
+  m = has(`(${NB}) premiere?s (jour|semaine)s? ${DU_MOIS}`);
+  if (m && nombre(m[1]!) >= 1) {
+    const { from, to } = leMois(m[3], m[4], m[5]);
+    const n = nombre(m[1]!) * (m[2] === "semaine" ? 7 : 1);
+    return plage(from, addDaysIso(from, n - 1) < to ? addDaysIso(from, n - 1) : to);
+  }
+  m = has(`(${NB}) premiere?s mois (?:de |d )(?:l |cette )?(?:annee|(20\\d\\d))`);
+  if (m && nombre(m[1]!) >= 1 && nombre(m[1]!) <= 12) {
+    const y = m[2] ? Number(m[2]) : annee(today) - (AN_DERNIER.test(texte) ? 1 : 0);
+    return plage(`${y}-01-01`, monthOf(`${y}-${p2(nombre(m[1]!))}-01`).to);
+  }
+  // « Le premier samedi de décembre », « le dernier dimanche de novembre ».
+  m = has(`(premier|deuxieme|troisieme|quatrieme|dernier) (${J}) ${DU_MOIS}`);
+  if (m) {
+    const { from, to } = leMois(m[3], m[4], m[5]);
+    const rang = ["premier", "deuxieme", "troisieme", "quatrieme"].indexOf(m[1]!);
+    const d = rang < 0 ? dernierJour(m[2]!, to) : addDaysIso(prochainJour(m[2]!, from, false), 7 * rang);
+    return jour(d, fr(d));
+  }
+  if (has("avant derniere semaine")) {
+    const s = weekOf(addDaysIso(today, -14));
+    return faire("semaine", s, `la semaine du ${frCourt(s.from)}`);
+  }
+  // Des mots vagues : la réponse écrit les dates retenues.
+  if (!futur) {
+    if (has("(?:la |cette )?derniere quinzaine"))
+      return faire("plage", { from: addDaysIso(today, -15), to: hier }, "les 15 derniers jours");
+    if (has("(?:ces |les )derniers jours"))
+      return faire("plage", { from: addDaysIso(today, -7), to: hier }, "les 7 derniers jours");
+    if (has("(?:ces |les )dernieres semaines"))
+      return faire("plage", { from: addDaysIso(today, -28), to: hier }, "les 28 derniers jours");
+    if (has("(?:ces |les )derniers mois"))
+      return faire(
+        "plage",
+        { from: monthOf(addDaysIso(monthOf(today).from, -62)).from, to: addDaysIso(monthOf(today).from, -1) },
+        "les derniers mois entiers",
+      );
+    if (has("fin du mois dernier")) {
+      const x = monthOf(addDaysIso(monthOf(today).from, -1));
+      return plage(addDaysIso(x.from, 20), x.to);
+    }
+  }
+  m = has(`(debut|mi|fin|milieu)(?: du mois)?(?: de| d)? (${M})(?: (20\\d\\d))?`);
+  if (m && !futur) {
+    const { from, to } = moisNomme(m[2]!, m[3]);
+    if (to < today)
+      return m[1] === "debut"
+        ? plage(from, addDaysIso(from, 9))
+        : m[1] === "fin"
+          ? plage(addDaysIso(from, 20), to)
+          : plage(addDaysIso(from, 10), addDaysIso(from, 19));
+  }
+  // Une saison : la plus récente déjà commencée, ou la prochaine pour une prévision.
+  m = has(
+    "(?:l |cet |cette |au |le |ce |en |d |du )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
+  );
+  if (m && !has("(?:a|ont|avait|avoir|aurait) ete")) {
+    const [de, a] = {
+      printemps: ["03-20", "06-20"],
+      ete: ["06-21", "09-21"],
+      automne: ["09-22", "12-20"],
+      hiver: ["12-21", "03-19"],
+    }[m[1] as "ete" | "hiver" | "printemps" | "automne"] as [string, string];
+    const de1 = (y: number): Period => ({ from: `${y}-${de}`, to: `${a < de ? y + 1 : y}-${a}` });
+    let y = m[2] ? Number(m[2]) : annee(today);
+    if (!m[2]) {
+      // « Cet été », quelques mois après : celui qui vient de passer, même pour des absences.
+      if (futur) y += de1(y).to < today && !(m[0].startsWith(" cet") && addDaysIso(de1(y).to, 183) >= today) ? 1 : 0;
+      else y -= de1(y).from > today ? 1 : 0;
+      // « L'été dernier » en juillet, « l'hiver dernier » en décembre : celui d'avant, pas celui qui commence.
+      if (!futur && has("(?:ete|hiver|printemps|automne) (?:dernier|passe|precedent)") && de1(y).to >= today) y -= 1;
+    }
+    return plage(de1(y).from, de1(y).to);
+  }
+  // « La semaine 48 » : numéro de semaine du calendrier.
+  m = has("semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)");
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 53) {
+    const lundi = (y: number) => addDaysIso(weekOf(`${y}-01-04`).from, (Number(m![1]) - 1) * 7);
+    let y = m[2] ? Number(m[2]) : annee(today);
+    if (!m[2] && !futur && lundi(y) > today) y -= 1;
+    return faire("semaine", weekOf(lundi(y)), `la semaine ${m[1]} de ${y}`);
+  }
+  // « Il y a deux semaines » : cette semaine-là. « Il y a 3 jours » : ce jour-là.
+  m = has(`il y a (${NB}) (jour|semaine|mois|an)s?(?! (?:de|d|que) )`);
+  if (m && nombre(m[1]!) >= 1 && nombre(m[1]!) <= 366) {
+    const n = nombre(m[1]!);
+    if (m[2] === "jour") return jour(addDaysIso(today, -n), fr(addDaysIso(today, -n)));
+    if (m[2] === "semaine") {
+      const s = weekOf(addDaysIso(today, -7 * n));
+      return faire("semaine", s, `la semaine du ${frCourt(s.from)}`);
+    }
+    const rang = annee(today) * 12 + Number(today.slice(5, 7)) - 1 - n * (m[2] === "an" ? 12 : 1);
+    const mois = monthOf(`${Math.floor(rang / 12)}-${p2((rang % 12) + 1)}-01`);
+    return faire("mois", mois, `${MOIS_FR[rang % 12]} ${Math.floor(rang / 12)}`);
+  }
+  // « Le même mois l'an dernier ».
+  if (has("meme mois (?:de |que )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee|d avant|precedente?)")) {
+    const x = monthOf(`${annee(today) - 1}${today.slice(4, 8)}01`);
+    return faire("mois", x, `${MOIS_FR[Number(today.slice(5, 7)) - 1]} ${annee(today) - 1}`);
+  }
+  if (has("meme semaine (?:de |que )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee|d avant|precedente?)")) {
+    const s = weekOf(addDaysIso(today, -364));
+    return faire("semaine", s, `la semaine du ${frCourt(s.from)}`);
+  }
+  // « Le week-end du 12 décembre » : le samedi et le dimanche.
+  m = has(`week end du(?: samedi| dimanche)? ${DATE}`);
+  if (m) {
+    const d = lireDate(m.slice(1, 7), today, futur);
+    if (d) return plage(addDaysIso(weekOf(d).from, 5), weekOf(d).to);
+  }
+  // « Les trois derniers samedis » : du premier au dernier de ces jours.
+  m = has(`(${NB}) derniers (${J})s`);
+  if (m && nombre(m[1]!) >= 1 && nombre(m[1]!) <= 52) {
+    const d = dernierJour(m[2]!, hier);
+    return plage(addDaysIso(d, -7 * (nombre(m[1]!) - 1)), d);
+  }
+  // « Du 1 au 15 » : les jours du mois en cours, ou du mois d'avant s'ils sont encore à venir.
+  m = has("du (1er|[12]?\\d|3[01]) au ([12]?\\d|3[01])(?= $)");
+  if (m) {
+    const [a, b] = [m[1] === "1er" ? 1 : Number(m[1]), Number(m[2])];
+    let mois = monthOf(today).from;
+    if (!futur && Number(today.slice(8)) < a) mois = monthOf(addDaysIso(mois, -1)).from;
+    const de = dateDe(annee(mois), Number(mois.slice(5, 7)), a),
+      au = dateDe(annee(mois), Number(mois.slice(5, 7)), b);
+    if (de && au && a < b) return plage(de, au);
+  }
+  if (has("nuit derniere")) return jour(hier, "hier");
 
   // « Dans 10 jours » : ce jour-là. « Dans 3 mois » : d'aujourd'hui jusqu'à cette date.
   m = has("(?:dans|d ici) (\\d{1,3}|un|une|deux|trois|six) (jours?|semaines?|mois)");
@@ -203,7 +439,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
       if (from && from <= b) return faire("plage", { from, to: b }, `du ${frCourt(from)} au ${frCourt(b)}`);
     }
   }
-  m = has(`(?:du|entre)(?: le)? (1er|\\d{1,2}) (?:au|et)(?: le)? ${DATE}`);
+  m = has(`(?:du|de|entre)(?: le)? (1er|\\d{1,2}) (?:au|a|et)(?: le)? ${DATE}`);
   if (m) {
     const b = lireDate(m.slice(2, 8), today, futur);
     const a = b && dateDe(annee(b), Number(b.slice(5, 7)), m[1] === "1er" ? 1 : Number(m[1]));
@@ -212,14 +448,6 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   m = has(`depuis(?: le)? ${DATE}`);
   if (m) {
     const a = lireDate(m.slice(1, 7), today, false);
-    if (a && a <= today) return faire("plage", { from: a, to: today }, `depuis le ${frCourt(a)}`);
-  }
-  // « Depuis septembre » : jusqu'à aujourd'hui, et non ce seul mois.
-  m = has(`depuis (?:le (?:mois|debut|1er) (?:de |d )?)?(${M})(?: (20\\d\\d))?`);
-  if (m) {
-    const mois = MOIS.indexOf(m[1] as (typeof MOIS)[number]) + 1;
-    const y = m[2] ? Number(m[2]) : annee(today) - (mois > Number(today.slice(5, 7)) ? 1 : 0);
-    const a = dateDe(y, mois, 1);
     if (a && a <= today) return faire("plage", { from: a, to: today }, `depuis le ${frCourt(a)}`);
   }
   m = has(`depuis (${J})`);
@@ -386,9 +614,9 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     return faire("plage", trimestre(addDaysIso(trimestre(today).from, -1)), "le trimestre dernier");
   if (has("trimestre")) return faire("plage", trimestre(today), "ce trimestre");
   if (has(`(?:annee|an) (?:${PASSE})`)) return faire("annee", an(annee(today) - 1), `l'année ${annee(today) - 1}`);
-  m = has("(?:en |annee |de |sur )?(20\\d\\d)");
-  if (m) return faire("annee", an(Number(m[1])), `l'année ${m[1]}`);
-  if (has("cette annee|annee en cours|debut de l annee|debut d annee|l annee|annuel|annuelle|sur un an"))
+  m = has("(?:en |annee |de |sur )?(20\\d\\d)") ?? has("(?:en|annee) (2\\d)(?= $)");
+  if (m) return faire("annee", an(Number(m[1]!.padStart(4, "20"))), `l'année ${m[1]!.padStart(4, "20")}`);
+  if (has("cette annee|annee en cours|exercice|debut de l annee|debut d annee|l annee|annuel|annuelle|sur un an"))
     return faire("annee", an(annee(today)), "cette année");
   if (has("aujourd hui|ce jour|ce matin|ce midi|ce soir|ce service|du jour|en ce moment|maintenant|la journee"))
     return jour(today, "aujourd'hui");
@@ -402,7 +630,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis".split(
+  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel".split(
     " ",
   ),
 ]);
