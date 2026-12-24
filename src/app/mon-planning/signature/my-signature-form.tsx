@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/primitives";
 import { saveMySignatureAction } from "../actions";
 
 const primary =
-  "inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+  "inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 const label = "mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted";
 
 /** Ma signature (v0.286) : signature gardée (ou cadre à tracer), « Refaire ma signature », paraphe automatique modifiable. */
@@ -65,7 +65,7 @@ export function MySignatureForm({
         <button
           type="button"
           onClick={() => setRedo(true)}
-          className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong"
+          className="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong"
         >
           Refaire ma signature
         </button>
