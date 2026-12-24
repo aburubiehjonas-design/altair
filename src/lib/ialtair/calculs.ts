@@ -513,6 +513,8 @@ export const relireRaccourci = (texte: string): string =>
     .replace(/(?<= |^)en fermant(?= |$)/, "si je ferme")
     .replace(/^qui (?:est la|travaille ici) depuis (?:quand|combien de temps)$/, "anciennete de l equipe")
     .replace(/^(?:les |mes )([a-z]+s(?: [a-z]+s)?) (?:me |nous )?rapportent combien(?= |$)/, "ventes de $1")
+    // « Qui fait trop d'heures ? » : les alertes du planning, et non le coût du personnel.
+    .replace(/^qui (?:fait|a|a fait|travaille) trop(?: d heures)?(?= |$)/, "quelqu un fait trop d heures")
     // « Heures par semaine en novembre » : les heures faites, et non la durée légale.
     .replace(/^(?:nombre d |combien d )?heures? par semaine (?=(?:en|de|depuis|ce|cette) )/, "heures travaillees ");
 
