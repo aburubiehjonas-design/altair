@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { InvoiceLink } from "@/components/purchasing/invoice-link";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -98,7 +99,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
             >
               <div>
                 <Label htmlFor="o-cat">Catégorie</Label>
-                <select
+                <KeptSelect
                   id="o-cat"
                   name="category"
                   defaultValue={t.category ?? ""}
@@ -113,7 +114,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </KeptSelect>
                 {t.purchaseInvoiceId && (
                   <>
                     <input type="hidden" name="category" value="fournisseurs" />
@@ -192,7 +193,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                     <Label htmlFor="r-cat" required>
                       Catégorie
                     </Label>
-                    <select
+                    <KeptSelect
                       id="r-cat"
                       name="category"
                       required
@@ -205,7 +206,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                           {c.label}
                         </option>
                       ))}
-                    </select>
+                    </KeptSelect>
                   </div>
                   <p className="text-xs text-muted">
                     Les opérations à classer qui contiennent ce mot seront classées aussi.

@@ -11,6 +11,11 @@ import { ModuleError } from "@/components/shell/module-error";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
 
+vi.mock("next/navigation", async (vrai) => ({
+  ...(await vrai<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: () => {} }),
+}));
+
 /** Audit 360°, chantier 11 : ce qui marche dans Chrome doit marcher dans Safari et Firefox. */
 const tsx = readdirSync("src", { recursive: true, encoding: "utf8" })
   .filter((f) => f.endsWith(".tsx"))

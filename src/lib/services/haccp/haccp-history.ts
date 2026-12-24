@@ -23,6 +23,7 @@ import {
   receptionLinesFor,
 } from "@/lib/services/haccp/haccp";
 import { pageDemandee } from "@/lib/format/pagination";
+import { trouve } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
@@ -60,12 +61,9 @@ export type HistoryRow = {
   hasTime?: boolean;
 };
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** Recherche sans accents ni casse dans l'élément et le détail. */
 export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string | null | undefined): boolean {
-  const n = q?.trim();
-  if (!n) return true;
-  return norm(`${r.item} ${r.detail}`).includes(norm(n));
+  return trouve(`${r.item} ${r.detail}`, q ?? "");
 }
 
 /** Lignes ALTAIR affichées au plus à l'écran ; l'export en demande davantage (EXPORT_MAX_ROWS). */

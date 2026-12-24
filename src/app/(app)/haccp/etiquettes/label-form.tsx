@@ -1,4 +1,5 @@
 "use client";
+import { sansAccent } from "@/lib/format/sans-accent";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
@@ -30,8 +31,6 @@ const idle: LabelPrintState = { status: "idle", message: null };
 const WEEKDAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const frDayLong = (iso: string) =>
   `${WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 export interface LabelRecipe {
   id: string;
   name: string;
@@ -189,13 +188,13 @@ export function LabelForm({
   );
 
   const shown = useMemo(() => {
-    const f = fold(q.trim());
+    const f = sansAccent(q.trim());
     const rank = (c: Choice) => {
       const i = recents.indexOf(`${kind}:${c.key}`);
       return i < 0 ? 99 : i;
     };
     return choices
-      .filter((c) => !f || fold(c.name).includes(f))
+      .filter((c) => !f || sansAccent(c.name).includes(f))
       .sort(
         (a, b) =>
           rank(a) - rank(b) || Number(b.days !== null) - Number(a.days !== null) || a.name.localeCompare(b.name, "fr"),

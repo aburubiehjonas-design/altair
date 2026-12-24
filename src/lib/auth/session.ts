@@ -176,6 +176,19 @@ export async function clearTabletOperatorCookie() {
   (await cookies()).delete(TABLET_OPERATOR_COOKIE);
 }
 
+/** Module d'un appareil qui n'est plus appairé (témoin encore là, refusé par la base) ; null si un compte était ouvert ici. */
+async function modeAppareilRetire(path: string): Promise<TabletMode | null> {
+  if (await readSessionToken()) return null;
+  const c = await cookies();
+  return TABLET_MODES.find((m) => c.has(tabletCookieName(m)) && tabletOwnsPath(m, path)) ?? null;
+}
+/** Connexion avec un compte : les témoins d'un appareil retiré ne servent plus et ne ramènent plus à l'appairage. */
+export async function oublierAppareilRetire() {
+  if (await currentTablet()) return;
+  const c = await cookies();
+  for (const nom of [...TABLET_MODES.map(tabletCookieName), TABLET_COOKIE]) if (c.has(nom)) c.delete(nom);
+}
+
 /** Chemin de la requête, seulement s'il a été signé par le proxy (sinon "" : aucune page autorisée). */
 export async function requestPath(): Promise<string> {
   const h = await headers();
@@ -350,6 +363,9 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
     // à un compte connecté et n'a pas affiché le site public. On y envoie le visiteur au lieu de l'enfermer sur la
     // connexion, d'où « / » ramenait toujours à la connexion (v0.317).
     if (!t && path === "/") redirect(STALE_HOME);
+    // Appareil retiré par un responsable, ou lien perdu : l'équipe n'a ni e-mail ni mot de passe à taper (appli HACCP, tour 22).
+    const retire = t ? null : await modeAppareilRetire(path);
+    if (retire) redirect(`/tablette?retire=${retire}`);
     redirect(t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path)) ? "/tablette" : loginUrlFor(path));
   }
   if (!s.ctx || !s.org) redirect("/sans-organisation");

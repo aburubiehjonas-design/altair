@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -201,18 +202,18 @@ export default async function ConnectorPage({
                       >
                         <label className="text-xs">
                           Synchronisation automatique
-                          <select
+                          <KeptSelect
                             name="enabled"
                             defaultValue={c.autoSync ? "1" : "0"}
                             className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
                           >
                             <option value="0">Désactivée</option>
                             <option value="1">Activée</option>
-                          </select>
+                          </KeptSelect>
                         </label>
                         <label className="text-xs">
                           toutes les
-                          <select
+                          <KeptSelect
                             name="intervalHours"
                             defaultValue={String(c.syncIntervalHours)}
                             className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
@@ -224,7 +225,7 @@ export default async function ConnectorPage({
                                   {h === 168 ? "semaine" : `${h} h`}
                                 </option>
                               ))}
-                          </select>
+                          </KeptSelect>
                         </label>
                       </ActionForm>
                     )}

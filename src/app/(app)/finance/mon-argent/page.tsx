@@ -1,5 +1,5 @@
 import { LateSalesAlert } from "@/components/finance/late-sales";
-import { lateSalesOn } from "@/lib/services/finance/forecast";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
@@ -251,7 +251,9 @@ export default async function MyMoneyPage({
     data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
   const pennylaneOn = hasPermission(s.ctx, "bank.view") && (await pennylaneAnswers(s.ctx));
   const canAccounting = hasPermission(s.ctx, "accounting.view");
-  const late = data ? await lateSalesOn(s.ctx, scope.establishmentIds, scope.period, todayParis()) : [];
+  const arrivals = data
+    ? await salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis())
+    : { late: [], holes: [] };
   const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
 
   const q = (over: Record<string, string>) =>
@@ -338,7 +340,8 @@ export default async function MyMoneyPage({
       {cur && (
         <>
           <LateSalesAlert
-            late={late}
+            {...arrivals}
+            fromBooks={cur.revenueFromBooks}
             names={
               new Map(
                 scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
