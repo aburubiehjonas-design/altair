@@ -28,6 +28,8 @@
 - [x] Audit 360°, chantier 13, tour 21 (v0.1304) : appareil relié, boîte d'envoi changée, lien de mot de passe (C13-078, C13-079).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
+- [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
+- [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
 - [x] Audit 360°, chantier 13, tour 20 (v0.1288) : lecture bornée des classeurs à imprimer (C13-077).
 - [x] Audit 360°, chantier 13, tour 19 (v0.1295) : décisions graves annoncées au propriétaire, même la nuit, export complet et accès de direction compris (C13-075, C13-076).
 - [x] Audit 360°, chantier 13, tour 17 (v0.1243) : alertes de compte modifié jamais retardées ni coupées, factures et photos anormales bornées dans AltairPDF, document d'un salarié protégé pendant une assistance (C13-065 à C13-069).

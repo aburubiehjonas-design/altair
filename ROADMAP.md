@@ -30,6 +30,9 @@
 
 **24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
 **24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
+**24/12/2026 (v0.1322)** : cybersécurité, audit 360°, tour 24 : tous les PDF déposés s'ouvrent sous contrôle (paie, fiches de poste, signature, dossier de contrôle, AltairPDF).
+**24/12/2026 (v0.1331)** : cybersécurité, audit 360°, tour 23 : AltairPDF ne se laisse plus ralentir par un document anormal.
+
 **24/12/2026 (v0.1277)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
 **24/12/2026 (v0.1281)** : Aide, audit 360°, tour 22 : un chiffre absent dit pourquoi et quoi faire.
 

@@ -4,7 +4,7 @@
  * pdf-lib décompresse sans aucune limite, dans la mémoire du serveur : 200 Ko dans le fichier peuvent en donner 200 Mo.
  */
 import { inflateSync } from "node:zlib";
-import { PDFArray, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFName, PDFRawStream, decodePDFRawStream, type PDFContext, type PDFDocument } from "pdf-lib";
 import { PdfEngineError } from "./exec";
 
 /** Dessin d'une page, bloc réutilisable ou table d'une police : très au-delà d'un vrai document. */
@@ -52,4 +52,39 @@ export function streamBytes(s: PDFRawStream, max = CONTENT_MAX_BYTES): Uint8Arra
     bytes = stream.decode();
   }
   return bytes;
+}
+
+/** Dessins de toutes les pages d'un document réunis, relectures comprises. */
+export const DOCUMENT_MAX_BYTES = 512 * 1024 * 1024;
+/** Une lecture, même vide, compte au moins pour cela. */
+const READ_COST = 1024;
+const read = new WeakMap<PDFContext, number>();
+
+/** Dessin d'une page ou d'un bloc : comme `streamBytes`, avec un plafond pour tout le document (C13-082). */
+export function contentBytes(s: PDFRawStream, max = CONTENT_MAX_BYTES): Uint8Array {
+  const { context } = s.dict;
+  const before = read.get(context) ?? 0;
+  const most = Math.min(max, DOCUMENT_MAX_BYTES - before);
+  if (most <= 0) throw tooBig();
+  let cost = s.contents.length;
+  try {
+    const bytes = streamBytes(s, most);
+    cost = bytes.length;
+    return bytes;
+  } catch (e) {
+    if (e instanceof PdfEngineError) cost = most;
+    throw e;
+  } finally {
+    read.set(context, before + Math.max(cost, READ_COST));
+  }
+}
+
+/** Liens et notes de toutes les pages au plus : une liste commune à plusieurs pages compte à chaque fois. */
+export const MAX_ANNOTS = 200_000;
+export function tooManyAnnots(doc: PDFDocument): boolean {
+  let n = 0;
+  return doc.getPages().some((p) => {
+    const list = doc.context.lookup(p.node.get(PDFName.of("Annots")));
+    return (n += list instanceof PDFArray ? list.size() : 0) > MAX_ANNOTS;
+  });
 }
