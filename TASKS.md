@@ -2,8 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 14, tour 21 (v0.1255) : photothèque (doublons par autre nom, catégorie supprimée), Chiffres clés (personnes parties, suspendus, DUERP) (C14-077 à C14-082).
-- [x] Audit 360°, chantier 14, tour 20 (v0.1255) : groupe modifié à deux endroits, boîte d'envoi coupée, e-mails en attente nommés par restaurant (C14-072 à C14-076).
+- [x] Audit 360°, chantier 04 Marketing, tour 15 (v0.1204) : 18 défauts des textes automatiques et des liens (C04-088 à C04-105).
+- [x] Audit 360°, chantier 08, tour 17 (v0.1206) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
+- [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1208) : jargon remplacé, lexique à 66 mots.
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
@@ -11,6 +12,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 13 (v0.1195) : 19 guides, un par page fixe, raison des boutons gris.
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1214) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 10 (v0.1145) : refus de l'émargement nommés, lignes gardées, lien vers la bonne journée.
+- [x] Audit 360°, chantier 13, tour 15 (v0.1209.1) : changement de RIB annoncé au salarié, mot de passe avant une suppression définitive, lectures de textes et de fichiers bornées (C13-056 à C13-061).
 - [x] Audit 360°, chantier 17, Aide, lot 11 (v0.1146) : confirmations qui disent la conséquence, 5 guides, questions de salarié.
 - [x] Audit 360°, chantier 17, Aide, lot 10 (v0.1126) : environ 350 messages d'erreur réécrits, 4 guides, questions des nouveautés.
 - [x] Notifications, tour 10 (v0.1099) : rappels de la semaine sans « Urgent » et sans empilement.
@@ -18,7 +20,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 12 (v0.1203) : une liste modifiée ne revient plus à l'ancien choix après l'enregistrement.
 - [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1175) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
 - [x] Audit 360°, chantier 06 Sécurité, tour 11 (v0.1180) : signalement de panne corrigé, page ancienne sans effet sur une panne réparée, saisie gardée après un refus.
-- [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1195) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
+- [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1205) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
 - [x] Audit 360°, chantier 06 Sécurité, tour 9 (v0.1143) : actions du document unique réunies, brouillon jamais publié rappelé.
 - [x] Audit 360°, chantier 13, tour 11 (v0.1159) : changement de clé complet, messages d'erreur sans texte technique, motif de départ et primes selon les droits (C13-045 à C13-048).
 - [x] Audit 360°, chantier 13, tour 10 (v0.1152) : assistance ALTAIR sans signature, pointage ni notifications à la place du client, conversations IA.LTAIR privées, liens personnels effacés des e-mails envoyés (C13-041 à C13-044).
@@ -86,6 +88,7 @@
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
+- [x] AltairPDF, numérotation et tickets (v0.1209) : pages et premier numéro au choix, place déjà prise signalée, totaux en colonnes, tableaux de TVA, prix TTC, changements d'aspect dans le rapport de « Comparer ».
 - [x] AltairPDF, factures et confidentialité (v0.1183) : remises, frais, consignes, acomptes, avoirs ; métadonnées des notes et des images ; calques éteints.
 - [x] AltairPDF, ce qu'un document porte en plus de ses pages (v0.1211) : signets, liens, fichiers joints, champs ; feuilles Excel larges ; scan en PowerPoint ; gras et couleur des scans. Reste : essai dans Microsoft Office et sur altair.paris avec un compte.
 - [x] AltairPDF, Word des scans et des dessins (v0.1140) : OCR, logos, graphiques, encadrés, limites de Word. Reste : essai dans Microsoft Word, gras et couleur des textes scannés (K-1105).

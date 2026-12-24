@@ -247,7 +247,7 @@ export default async function SalesPage({
         )}
       </Card>
       <Card className="mt-6">
-        <CardTitle hint="50 derniers imports, horodatés et attribués.">Historique des imports</CardTitle>
+        <CardTitle hint="Les 50 derniers imports, avec leur date et leur auteur.">Historique des imports</CardTitle>
         {batches.length === 0 ? (
           <EmptyState title="Aucun import pour le moment" />
         ) : (

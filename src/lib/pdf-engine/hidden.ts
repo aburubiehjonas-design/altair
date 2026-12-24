@@ -10,7 +10,6 @@ import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  decodePDFRawStream,
   PDFArray,
   PDFDict,
   PDFDocument,
@@ -25,6 +24,7 @@ import {
 import { PdfEngineError, runEngine } from "./exec";
 import { renderPage, writeWorkPng } from "./page-raster";
 import { splitPages } from "./parse";
+import { streamBytes } from "./stream-bytes";
 
 const N = (s: string) => PDFName.of(s);
 /** Au-delà de ce nombre de courbes, un dessin peut être un mot transformé en tracé : la page est lue par OCR. */
@@ -95,15 +95,26 @@ export function layersOff(doc: PDFDocument): Set<string> {
 
 function decoded(s: PDFStream): string | null {
   try {
-    return s instanceof PDFRawStream ? Buffer.from(decodePDFRawStream(s).decode()).toString("latin1") : null;
+    return s instanceof PDFRawStream ? Buffer.from(streamBytes(s)).toString("latin1") : null;
   } catch {
     return null;
   }
 }
 
+/** « BI … ID » à moins de 2 000 signes : chaque signe n'est lu qu'une fois, même si aucune image ne suit (C13-057). */
+function hasInlineImage(content: string): boolean {
+  let begin = -1;
+  for (const m of content.matchAll(/(?<=^|\s)(?:BI|ID)(?=\s)/g)) {
+    // Le dernier « BI » est le plus proche du « ID » qui suit.
+    if (m[0] === "BI") begin = m.index;
+    else if (begin >= 0 && m.index - begin <= 2004) return true;
+  }
+  return false;
+}
+
 /** Dessins d'un contenu qui échappent à la lecture du texte : image incorporée, courbes, traits de toute sorte. Règle pure. */
 export const drawings = (content: string) => ({
-  inlineImage: /(^|\s)BI\s[\s\S]{0,2000}?\sID\s/.test(content),
+  inlineImage: hasInlineImage(content),
   curves: content.match(/[\d.]\s+[cvy](?=\s)/g)?.length ?? 0,
   strokes: content.match(/[\d.]\s+(?:[lcvy]|re)(?=\s|$)/g)?.length ?? 0,
 });

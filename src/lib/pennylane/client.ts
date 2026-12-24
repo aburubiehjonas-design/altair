@@ -66,9 +66,9 @@ export type Fetcher = (
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
-  if (status === 401) return "Jeton refusé par Pennylane (invalide, expiré ou supprimé). Créez-en un nouveau.";
+  if (status === 401) return "Clé refusée par Pennylane (invalide, expirée ou supprimée). Créez-en une nouvelle.";
   if (status === 403)
-    return "Droit manquant sur ce jeton : cochez la lecture de cette donnée en créant le jeton dans Pennylane.";
+    return "Droit manquant sur cette clé : cochez la lecture de cette donnée en créant la clé dans Pennylane.";
   if (status === 404) return "Adresse introuvable chez Pennylane (API modifiée ?).";
   if (status === 429) return "Trop de requêtes : Pennylane demande de patienter. Réessayez dans une minute.";
   if (status >= 500) return "Pennylane ne répond pas correctement pour le moment. Réessayez plus tard.";
@@ -146,7 +146,7 @@ export async function pennylaneWrite(
   }
   if (res.status === 403)
     throw new PennylaneError(
-      "Ce jeton Pennylane est en lecture seule pour ce geste. Recréez le jeton dans Pennylane avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-le dans ALTAIR.",
+      "Cette clé Pennylane est en lecture seule pour ce geste. Recréez la clé dans Pennylane avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-la dans ALTAIR.",
       403,
     );
   if (res.status === 422 || res.status === 400)
