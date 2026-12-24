@@ -11,10 +11,11 @@
  *   chiffrée). Exception : l'IBAN et le n° de sécurité sociale des salariés, déchiffrés (ce sont les données du restaurant).
  * - Valeurs telles qu'en base (texte PostgreSQL, aucun flottant) ; nombres décimaux avec une virgule ; CSV « ; » en UTF-8.
  * - Archive produite en flux (src/lib/files/zip.ts) : chaque fichier est lu au moment de l'ajouter.
- * - Chaque export est tracé (journal d'audit + journal des téléchargements, source « organization_export ») : c'est ce
- *   journal qui prouve que l'archive a été prise avant une suppression ou une fermeture (hasRecentExport).
+ * - Chaque export est tracé au journal d'audit avant le premier octet. Le journal des téléchargements (source
+ *   « organization_export ») n'est écrit qu'une fois l'archive lue jusqu'au bout : c'est lui qui prouve que l'archive a été
+ *   prise avant une suppression ou une fermeture (hasRecentExport), un téléchargement coupé n'autorise rien (C07-029).
  */
-import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
+import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
@@ -63,6 +64,15 @@ export function extensionFromHeader(hex: string): string {
   if (h.startsWith("504b0304")) return "zip";
   if (h.startsWith("3c737667") || h.startsWith("3c3f786d")) return "svg";
   return "bin";
+}
+
+/** Début d'une pièce chiffrée dans la base (file-crypt.ts), en hexadécimal : ses premiers octets ne disent pas son format. */
+const SEALED_HEADER = FILE_SEAL_MAGIC.subarray(0, 12).toString("hex");
+
+/** Extension d'un fichier exporté : ses premiers octets, sinon (pièce chiffrée) le nom d'origine gardé sur la même ligne. */
+export function exportedExtension(header: string, fileName: string | null | undefined): string {
+  if (header.toLowerCase() !== SEALED_HEADER) return extensionFromHeader(header);
+  return fileName?.match(/\.([a-z0-9]{1,5})$/i)?.[1]?.toLowerCase() ?? "bin";
 }
 
 async function loadTables(dbx: DB): Promise<Table[]> {
@@ -120,11 +130,13 @@ async function tableEntries(
         : `${q(c.name)}::text AS ${q(c.name)}`,
     )
     .join(", ");
+  // Tri sur la colonne de la table, nommée en entier (C07-034) : seule, elle désignait la colonne convertie en texte, donc
+  // toute la table relue et triée à chaque paquet, et un ordre faux pour une clé numérique (« 10 » avant « 9 »).
   const page = async (after: string | null) =>
     (
       await dbx.execute(
         t.pk
-          ? sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${after === null ? sql`` : sql` AND ${sql.raw(q(t.pk))} > ${after}`} ORDER BY ${sql.raw(q(t.pk))} LIMIT ${EXPORT_PAGE}`
+          ? sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${after === null ? sql`` : sql` AND ${sql.raw(q(t.pk))} > ${after}`} ORDER BY ${sql.raw(`${q(t.name)}.${q(t.pk)}`)} LIMIT ${EXPORT_PAGE}`
           : sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid`,
       )
     ).rows as Record<string, string | null>[];
@@ -147,7 +159,10 @@ async function tableEntries(
       if (c.udt === "bytea") {
         const key = t.pk ? r[t.pk] : null;
         if (!key) return "fichier non exporté";
-        const path = safeZipName(["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${extensionFromHeader(v)}`], used);
+        const path = safeZipName(
+          ["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${exportedExtension(v, r.file_name)}`],
+          used,
+        );
         files.push({ path, col: c.name, key });
         return path;
       }
@@ -168,8 +183,14 @@ async function tableEntries(
   return { csv: { name: safeZipName(csvPath(t.name), used), parts: parts(), compress: true }, files };
 }
 
-async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerator<ZipEntry> {
+async function* entries(
+  dbx: DB,
+  orgId: string,
+  intro: ZipEntry[],
+  onComplete: () => Promise<void>,
+): AsyncGenerator<ZipEntry> {
   for (const e of intro) yield e;
+  const unreadable: string[] = [];
   const used = new Set<string>(intro.map((e) => e.name.toLowerCase()));
   for (const t of await loadTables(dbx)) {
     const { csv, files } = await tableEntries(dbx, orgId, t, used);
@@ -183,10 +204,27 @@ async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerat
       ).rows as { b: Buffer | null }[];
       if (!row?.b) continue;
       // Pièces des salariés chiffrées dans la base (A-06, N-06) : l'archive les rend lisibles.
-      const plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
+      // Une pièce illisible (clé changée, contenu abîmé) est signalée à la fin, sans priver du reste de l'archive (C07-030).
+      let plain: Buffer;
+      try {
+        plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
+      } catch (e) {
+        console.error("[export complet] pièce illisible", t.name, f.key, e);
+        unreadable.push(f.path);
+        continue;
+      }
       yield { name: f.path, bytes: new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength) };
     }
   }
+  if (unreadable.length)
+    yield {
+      name: "FICHIERS-ILLISIBLES.txt",
+      compress: true,
+      bytes: new TextEncoder().encode(
+        `Ces fichiers n'ont pas pu être relus et manquent dans l'archive :\n\n${unreadable.join("\n")}\n`,
+      ),
+    };
+  await onComplete();
 }
 
 const README = (org: string, date: string) => `Export complet ALTAIR, compte « ${org} », le ${date}.
@@ -200,7 +238,7 @@ Gardez cette archive : registre du personnel, paie et HACCP ont des durées de c
 `;
 
 /**
- * Prépare l'export complet (archive en flux). Trace l'export (audit + journal des téléchargements) avant le premier octet.
+ * Prépare l'export complet (archive en flux). Trace l'export (audit) avant le premier octet, puis l'archive prise à la fin.
  */
 export async function exportOrganizationData(
   ctx: AccessContext,
@@ -223,6 +261,9 @@ export async function exportOrganizationData(
       email: u.email,
       role: m.role,
       all: m.allEstablishments,
+      places: sql<
+        string | null
+      >`(SELECT string_agg(e.name, ', ' ORDER BY e.name) FROM membership_establishments me JOIN establishments e ON e.id = me.establishment_id WHERE me.membership_id = ${m.id})`,
       lastLoginAt: sql<string | null>`${u.lastLoginAt}::text`,
     })
     .from(m)
@@ -246,20 +287,21 @@ export async function exportOrganizationData(
       compress: true,
       bytes: new TextEncoder().encode(
         csvTable(
-          ["nom", "email", "role", "tous_les_etablissements", "derniere_connexion"],
+          ["nom", "email", "role", "tous_les_etablissements", "etablissements", "derniere_connexion"],
           members.map((x) => [
             x.name,
             x.email,
             ROLE_LABEL[x.role as Role] ?? x.role,
             x.all ? "oui" : "non",
+            x.all ? null : x.places,
             x.lastLoginAt,
           ]),
         ),
       ),
     },
   ];
-  await dbx.transaction(async (tx) => {
-    await tx.insert(schema.fileDownloads).values({
+  const taken = async () => {
+    await dbx.insert(schema.fileDownloads).values({
       organizationId: org.id,
       userId: ctx.userId,
       source: "organization_export",
@@ -268,6 +310,8 @@ export async function exportOrganizationData(
       disposition: "zip",
       ip: opts.ip ?? null,
     });
+  };
+  await dbx.transaction(async (tx) => {
     await writeAudit(tx, {
       organizationId: org.id,
       userId: ctx.userId,
@@ -277,5 +321,5 @@ export async function exportOrganizationData(
       after: { fileName },
     });
   });
-  return { fileName, entries: entries(dbx, org.id, intro) };
+  return { fileName, entries: entries(dbx, org.id, intro, taken) };
 }

@@ -39,7 +39,7 @@ export async function hasRecentExport(organizationId: string, dbx: DB = defaultD
 export class ArchiveRequiredError extends DomainError {
   constructor() {
     super(
-      "Téléchargez d'abord l'archive complète de vos données (Administration › Mes données) : rien n'a été effacé.",
+      "Téléchargez d'abord l'archive complète de vos données (Réglages › Journal et données) : rien n'a été effacé.",
     );
     this.name = "ArchiveRequiredError";
   }
