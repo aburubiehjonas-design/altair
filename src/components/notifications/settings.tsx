@@ -2,7 +2,7 @@ import Link from "next/link";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getPreferences } from "@/lib/services/core/notification-center";
 import { CHANNELS, topicShown } from "@/lib/notify/catalog";
-import { NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
+import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
 import { moduleVisible, type ModuleView } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
@@ -100,6 +100,25 @@ export async function NotificationSettings({
             </p>
           </div>
         </div>
+        {!only && p.quietLeave !== null && (
+          <div className="mb-3 flex items-start gap-3" data-pref-leave>
+            <PrefToggle
+              category={LEAVE_PREF}
+              channel="push"
+              enabled={p.quietLeave}
+              label="Pendant mes congés, seulement les urgences"
+            />
+            <div className="pt-2.5 text-sm">
+              <p className="font-semibold text-fg" aria-hidden>
+                Pendant mes congés, seulement les urgences
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-muted">
+                En congé ou en arrêt au planning, les alertes de l&apos;équipe restent dans ALTAIR si un collègue
+                présent est prévenu. Ce qui vous concerne (planning, paie, documents) arrive toujours.
+              </p>
+            </div>
+          </div>
+        )}
         {p.lostDevices.length > 0 && (
           <div className="mb-3" data-push-lost>
             <Alert

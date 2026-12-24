@@ -51,11 +51,14 @@ import {
 } from "@/lib/notify/native-push";
 import {
   FULL_LIST,
+  LEAVE_PREF,
   NIGHT_PREF,
+  ON_LEAVE,
   nightDeferral,
   NIGHT_SUMMARY_OVER,
   nightSummary,
   pushLevel,
+  waitsForReturn,
   pushTag,
 } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
@@ -172,6 +175,31 @@ async function placeOf(
   return { name: said ? null : name, href: n.href ? withPlace(n.href, id) : null };
 }
 
+/** Parmi ces personnes, celles qui sont absentes toute la journée (congé, maladie) d'après le planning. */
+async function onLeave(dbx: DB | Tx, organizationId: string, people: readonly { id: string }[], now: Date) {
+  const A = schema.planningAbsences,
+    E = schema.employees;
+  const rows = await dbx
+    .select({ userId: E.userId })
+    .from(A)
+    .innerJoin(E, eq(E.id, A.employeeId))
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.date, new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(now)),
+        inArray(A.kind, [...ON_LEAVE]),
+        isNull(E.archivedAt),
+        inArray(
+          E.userId,
+          people.map((p) => p.id),
+        ),
+      ),
+    )
+    .groupBy(E.userId)
+    .having(sql`bool_or(${A.part} = 'journee') or count(distinct ${A.part}) = 2`);
+  return new Set(rows.map((r) => r.userId!));
+}
+
 /**
  * Envoie une notification à des membres de l'organisation (les autres identifiants sont ignorés), dans la transaction
  * de l'action qui la provoque. Ne lève pas d'erreur pour un canal indisponible : l'historique le dit.
@@ -263,7 +291,7 @@ export async function dispatchNotification(
     .where(
       and(
         eq(P.organizationId, organizationId),
-        inArray(P.category, [cat.code, NIGHT_PREF]),
+        inArray(P.category, [cat.code, NIGHT_PREF, LEAVE_PREF]),
         inArray(
           P.userId,
           people.map((p) => p.id),
@@ -289,6 +317,18 @@ export async function dispatchNotification(
         .from(S)
         .where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers)))
     : [];
+  // Personne en congé : le travail de l'équipe reste dans sa cloche, sans e-mail ni sonnerie, à condition qu'un collègue
+  // présent soit prévenu sur son téléphone ou par e-mail. Seule à pouvoir l'être, elle reçoit tout comme d'habitude.
+  const leave =
+    people.length > 1 && waitsForReturn(cat.code, kind) ? await onLeave(dbx, organizationId, people, now) : null;
+  const reachable = (u: string) => (!!cfg && want(u, "email")) || subs.some((s) => s.userId === u);
+  const covered = !!leave?.size && people.some((p) => !leave.has(p.id) && reachable(p.id));
+  const resting = (u: string) =>
+    covered &&
+    leave!.has(u) &&
+    want(u, "in_app") &&
+    (prefs.find((p) => p.userId === u && p.category === LEAVE_PREF)?.enabled ?? true);
+
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };
 
@@ -353,6 +393,18 @@ export async function dispatchNotification(
       });
       res.inApp++;
     } else deliveries.push({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
+    if (resting(p.id)) {
+      for (const channel of ["email", "push"] as const)
+        if (want(p.id, channel))
+          deliveries.push({
+            ...base,
+            userId: p.id,
+            channel,
+            status: "desactive",
+            error: "Absence : gardée dans la cloche.",
+          });
+      continue;
+    }
     // E-mail (seulement si le centre le gère pour ce sujet)
     if (mailByCentre && !mailedToday.has(p.id)) {
       if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
@@ -945,7 +997,7 @@ export async function purgeOldNotifications(now = new Date(), dbx: DB = defaultD
 const LOST_DEVICE_DAYS = 14;
 
 export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [prefs, [me], subs, cfg, mailLimit, [lastMail], gone] = await Promise.all([
+  const [prefs, [me], subs, cfg, mailLimit, [lastMail], gone, [staffFile]] = await Promise.all([
     dbx
       .select()
       .from(P)
@@ -1007,6 +1059,17 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
         ),
       )
       .orderBy(D.target, desc(D.createdAt)),
+    dbx
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(
+        and(
+          eq(schema.employees.organizationId, ctx.organizationId),
+          eq(schema.employees.userId, ctx.userId),
+          isNull(schema.employees.archivedAt),
+        ),
+      )
+      .limit(1),
   ]);
   const sms = activeSmsProvider();
   // Lot 3 de l'audit Achats (A-19) : pour chaque appareil, le dernier refus d'envoi plus récent que le dernier envoi réussi
@@ -1080,6 +1143,10 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     // Un appareil du même nom est en place : application réinstallée ou abonnement changé, l'ancien peut s'éteindre après.
     lostDevices: gone.filter((g) => !subs.some((d) => d.label === g.label)).map((g) => ({ label: g.label!, at: g.at })),
     quietNight: prefs.find((p) => p.category === NIGHT_PREF && p.channel === "push")?.enabled ?? true,
+    /** null : pas de fiche salarié, donc aucun congé connu. */
+    quietLeave: staffFile
+      ? (prefs.find((p) => p.category === LEAVE_PREF && p.channel === "push")?.enabled ?? true)
+      : null,
     pushAvailable: encryptionAvailable(),
     sms: { provider: sms.label, real: sms.real },
   };
@@ -1093,9 +1160,9 @@ const prefSchema = z.object({
 
 export async function setPreference(ctx: AccessContext, input: z.input<typeof prefSchema>, dbx: DB = defaultDb) {
   const v = prefSchema.parse(input);
-  const night = v.category === NIGHT_PREF && v.channel === "push";
+  const quiet = [NIGHT_PREF, LEAVE_PREF].includes(v.category) && v.channel === "push";
   const cat = CATEGORIES.find((c) => c.code === v.category);
-  if (!cat && !night) throw new NotificationError("Sujet inconnu.");
+  if (!cat && !quiet) throw new NotificationError("Sujet inconnu.");
   if (cat && cat.channels[v.channel].mode !== "choice")
     throw new NotificationError("Ce canal ne se règle pas ici pour ce sujet.");
   await dbx.transaction(async (tx) => {
