@@ -553,13 +553,16 @@ function ClockDemo() {
   const present = Object.values(state).filter((c) => c.in && !c.out).length;
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
           ["Présents", present],
           ["Attendus aujourd'hui", CREW.length],
           ["Pointages du jour", Object.values(state).reduce((s, c) => s + (c.in ? 1 : 0) + (c.out ? 1 : 0), 0)],
         ].map(([l, v]) => (
-          <div key={l as string} className="rounded-card border border-border bg-surface p-5 shadow-xs">
+          <div
+            key={l as string}
+            className="flex flex-col justify-between rounded-card border border-border bg-surface p-3 shadow-xs sm:p-5"
+          >
             <p className="text-xs text-muted">{l}</p>
             <p className="num mt-1 font-display text-3xl font-extrabold">{v}</p>
           </div>

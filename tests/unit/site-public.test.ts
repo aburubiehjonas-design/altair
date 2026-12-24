@@ -505,4 +505,13 @@ describe("site public : audit 360° (chantier 09)", () => {
     for (const f of ["securite/page.tsx", "modules/[slug]/page.tsx"])
       expect(readFileSync(`src/app/decouvrir/${f}`, "utf8"), f).toContain("frShown(");
   });
+
+  it("création de compte : deux cases par ligne au téléphone, aide du mot de passe à part, retour au site", () => {
+    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    // La règle du mot de passe dans l'intitulé passait à la ligne et décalait les deux cases (tour 5 du chantier 09).
+    expect(f).not.toContain("Mot de passe (12");
+    expect(f).toContain('aria-describedby="password-aide"');
+    expect(f).toContain("Retour au site ALTAIR");
+    expect(readFileSync("src/components/site/demo.tsx", "utf8")).toContain("grid grid-cols-3 gap-2");
+  });
 });
