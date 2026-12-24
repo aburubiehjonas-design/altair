@@ -251,6 +251,9 @@
 @layer base {
   main { overflow-wrap: break-word; }
   main h1 { overflow-wrap: anywhere; }
+  /* Un motif ou une note d'un seul tenant (adresse web, référence) passe à la ligne au lieu d'élargir la page : une
+     ligne qui se replie laisse ses textes rétrécir. Pas les blocs flex-1 (leur minimum les fait passer à la ligne), ni les étiquettes insécables. */
+  main .flex-wrap > :is(span, p):not(.flex-1, .whitespace-nowrap) { min-width: 0; }
   /* À toutes les tailles : une liste au libellé très long ne pousse plus la page (« Profil métier », iPad en paysage). */
   main :is(form, .flex, .grid) > :is(:has(> select), form) { max-width: 100%; }
   @media (max-width: 639px) {

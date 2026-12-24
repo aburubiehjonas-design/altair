@@ -58,7 +58,7 @@ export default async function RhObjectivesPage({
           <ActionForm
             action={saveObjectivesFormAction}
             hidden={{ establishmentId: est.id }}
-            submit="Enregistrer les objectifs"
+            submit={canManage ? "Enregistrer les objectifs" : null}
           >
             <fieldset className="space-y-1.5" data-period-choice>
               <legend className="text-sm font-medium">Suivre les objectifs</legend>
