@@ -56,6 +56,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 5 (v0.1023) : Firefox et moteur de Safari vérifiés, page « Créer un compte » mieux rangée.
 - [x] Audit 360°, chantier 09, site vitrine, tour 7 (v0.1067) : six écrans en service ajoutés au site, « Maintenance » retiré des « Bientôt », page introuvable utile ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
 - [x] Audit 360°, chantier 09, site vitrine, tour 10 (v0.1093) : impression lisible (noir sur blanc, sans menu, réponses dépliées) et textes entiers quand on les agrandit à 200 %.
+- [x] Audit 360°, chantier 09, site vitrine, tour 11 (v0.1129) : page IA.LTAIR : dix-huit questions réellement posées dans l'application, les trois mentions de fiabilité et ce que l'outil ne fait pas.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
