@@ -242,6 +242,12 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/previsions",
     defaut: "mois",
     motifs: [
+      [15, "(?:combien de|quel) (?:ca|chiffres?|ventes?) (?:\\w+ ){0,5}(?:financer|amortir|rembourser)"],
+      [15, "point mort"],
+      [
+        15,
+        "(?:combien|quel) (?:\\w+ ){0,7}pour (?:payer|couvrir) (?:les |mes |nos )?(?:salaires?|salaries?|equipe|personnel|charges|loyer)",
+      ],
       [
         15,
         "(?:a partir de quel|quel|a quel) (?:jour|moment|date) (?:\\w+ ){0,3}(?:gagne|commence a gagner|suis rentable|couvre)(?: de l argent)?",
@@ -369,6 +375,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/analyse",
     defaut: "mois",
     motifs: [
+      [15, "jours? records?"],
       [
         15,
         "(?:plus )?mauvaise journee|(?:pire|(?:plus )?mauvais) jour(?! de la semaine)|(?:jour|journee) (?:la |le )(?:plus|moins) (?:faible|forte?|basse?|bonne?|mauvaise?) (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)",
@@ -504,6 +511,8 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [15, "qui (?:\\w+ ){0,3}(?:plus|moins) de \\d+ ?h(?:eures?)?|moyenne (?:d |des )heures?"],
+      [15, "ratio (?:de |du |des )?(?:personnel|main d oeuvre|salaires?|masse salariale)"],
       [15, "heures? (?:de travail )?(?:prevues?|planifiees?)|heures? (?:\\w+ ){0,3}(?:au|dans le) planning"],
       [15, "part (?:du personnel|des salaires|de la masse salariale|de l equipe)"],
       [15, "heures? sup(?:p\\w*)? (?:\\w+ ){0,2}(?:j ai|on a) paye\\w*"],
@@ -576,7 +585,10 @@ export const INTENTIONS: readonly Intention[] = [
     droits: ["finance.view"],
     page: "/finance/resultat",
     defaut: "mois",
-    motifs: [[13, "prime cost|matiere (?:et|plus) (?:personnel|salaires?)"]],
+    motifs: [
+      [15, "mes ratios|ratios? (?:de gestion|du restaurant)"],
+      [13, "prime cost|matiere (?:et|plus) (?:personnel|salaires?)"],
+    ],
     exemples: ["Quel est mon prime cost ce mois-ci ?"],
   }),
   def({
@@ -595,6 +607,11 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/resultat",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "(?:evolu\\w*|differences?|ecarts?|baisse\\w*|hausses?|progress\\w*) (?:de |du |des |mon |mes |notre |le |les )*(?:resultats?|benefices?)",
+      ],
+      [15, "marges? nettes?"],
       [
         15,
         "(?:il )?(?:me |nous )?reste\\w* (?:\\w+ ){0,2}(?:une fois|apres|quand) (?:\\w+ ){0,4}(?:pay\\w*|regle\\w*) (?:tout le monde|tout|toutes les charges)|(?:tout|tout le monde) (?:est )?paye (?:\\w+ ){0,3}reste",
@@ -861,6 +878,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats",
     defaut: "mois",
     motifs: [
+      [15, "(?:montant|prix|valeur) moyenn?e? (?:d une |des |de mes |par )factures?|factures? moyennes?"],
       [
         15,
         "^(?:(?:montre|donne|affiche|voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de la |chez )\\w+",
@@ -1037,6 +1055,11 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "combien (?:j ai|on a|ai je) de temps (?:partiels?|pleins?)"],
+      [
+        15,
+        "(?:combien|nombre) de (?:cdi|cdd|temps (?:partiels?|pleins?))(?= (?:j ai|ai je|on a|dans|en tout|au total)|$)|(?:combien|nombre) de shifts?",
+      ],
       [15, "qui (?:\\w+ ){0,3}(?:appeler|contacter|rappeler) (?:\\w+ ){0,6}(?:malade|absente?|remplacer|manque)"],
       [15, "^(?:combien|nombre) (?:de |d )(?:salaries?|employes?|personnes? dans l equipe)$"],
       [15, "combien de monde (?:en salle|en cuisine|au bar)"],
@@ -1321,6 +1344,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/haccp",
     defaut: null,
     motifs: [
+      [15, "derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)"],
       [15, "^(?:la |les |mes |quelles? )?temperatures?(?! (?:dehors|exterieure?s?|demain|a paris))"],
       [15, "controles? (?:\\w+ ){0,2}(?:en retard|a faire|manque\\w*|oublie\\w*)"],
       [
@@ -1421,6 +1445,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/",
     defaut: null,
     motifs: [
+      [15, "taches? (?:\\w+ )?en retard"],
       [15, "(?:que|quoi|ce que) (?:je |on )?(?:dois|doit) (?:je |on )?savoir"],
       [13, "to do"],
       [

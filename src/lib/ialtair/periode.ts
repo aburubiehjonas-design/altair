@@ -614,7 +614,9 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     return faire("plage", trimestre(addDaysIso(trimestre(today).from, -1)), "le trimestre dernier");
   if (has("trimestre")) return faire("plage", trimestre(today), "ce trimestre");
   if (has(`(?:annee|an) (?:${PASSE})`)) return faire("annee", an(annee(today) - 1), `l'année ${annee(today) - 1}`);
-  m = has("(?:en |annee |de |sur )?(20\\d\\d)") ?? has("(?:en|annee) (2\\d)(?= $)");
+  m =
+    has("(?:en |annee |de |sur )?(20\\d\\d)(?! (?:net|brut|euros?|€|couverts?|clients?))") ??
+    has("(?:en|annee) (2\\d)(?= $)");
   if (m) return faire("annee", an(Number(m[1]!.padStart(4, "20"))), `l'année ${m[1]!.padStart(4, "20")}`);
   if (has("cette annee|annee en cours|exercice|debut de l annee|debut d annee|l annee|annuel|annuelle|sur un an"))
     return faire("annee", an(annee(today)), "cette année");

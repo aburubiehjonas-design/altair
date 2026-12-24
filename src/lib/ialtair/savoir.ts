@@ -140,7 +140,9 @@ const DEFINITIONS: readonly Entree[] = [
 /** Règles du travail HCR : la phrase et la source officielle de l'aide, jamais reformulées. */
 const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: string }[] = [
   {
-    mots: mots("(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?|par semaine)|48 ?h(?:eures)?"),
+    mots: mots(
+      "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?|par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
+    ),
     code: "semaine_max",
     titre: "Durée maximale par semaine",
   },
@@ -168,7 +170,7 @@ const DEMANDE =
 
 /** « C'est quoi le prime cost ? » ; `null` si la question demande un chiffre et non une explication. */
 export function definir(texte: string): Definition | null {
-  if (!DEMANDE.test(texte)) return null;
+  if (!DEMANDE.test(texte) && !/^(?:le |mon )?coefficients? multiplicateurs?$/.test(texte)) return null;
   // « C'est quoi mon ticket moyen ? » demande le chiffre, « c'est quoi le ticket moyen ? » l'explication.
   if (/(?<= |^)c est quoi (?:mon|ma|mes|notre|nos)(?= )/.test(texte)) return null;
   // « C'est quoi le ticket moyen le soir ? » : un moment précis demande le chiffre.
