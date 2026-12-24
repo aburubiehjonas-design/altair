@@ -11,6 +11,7 @@ import { LABEL_PHOTO, preparerPhotos } from "@/lib/web/shrink-photo";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { heureParis } from "@/lib/format/heure-paris";
+import { TRACE_USAGES } from "@/lib/haccp/rules";
 import { dropBurstPhoto, keepBurstPhoto, readBurstPhotos } from "@/lib/haccp/burst-photos";
 
 /** Photos gardées dans le navigateur avant l'enregistrement : au-delà, le téléphone risque de manquer de mémoire. */
@@ -40,6 +41,10 @@ export function BurstForm({
 }) {
   const router = useRouter();
   const [usage, setUsage] = useState("reception");
+  const usageRef = useRef(usage);
+  useEffect(() => {
+    usageRef.current = usage;
+  }, [usage]);
   const [shots, setShots] = useState<Shot[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -66,6 +71,9 @@ export function BurstForm({
         return [...back, ...p].slice(0, MAX_BURST);
       });
       setResumed({ n: l.length, at: l[0]!.at });
+      // C01-091 : le moment choisi revient avec les photos ; « Mis à décongeler » repartait en « Réception ».
+      const moment = l.at(-1)!.usage;
+      if (moment && TRACE_USAGES.some((u) => u.code === moment)) setUsage(moment);
     });
     return () => {
       gone = true;
@@ -98,7 +106,7 @@ export function BurstForm({
       prete: async (blob) => {
         const cle = crypto.randomUUID(),
           at = Date.now();
-        const kept = await keepBurstPhoto({ cle, establishmentId, at, blob });
+        const kept = await keepBurstPhoto({ cle, establishmentId, at, blob, usage: usageRef.current });
         const shot = { blob, url: URL.createObjectURL(blob), cle, at, kept };
         setShots((p) => [...p, shot]); // chaque photo apparaît dès qu'elle est prête
       },
@@ -123,6 +131,12 @@ export function BurstForm({
     });
   };
 
+  const chooseUsage = (code: string) => {
+    setUsage(code);
+    for (const s of shots)
+      if (s.kept) void keepBurstPhoto({ cle: s.cle, establishmentId, at: s.at, blob: s.blob, usage: code });
+  };
+
   /** Une requête par photo : la limite d'envoi du serveur s'applique photo par photo, et une erreur garde les photos restantes. */
   const save = async () => {
     if (!shots.length) return;
@@ -135,6 +149,8 @@ export function BurstForm({
       fd.set("establishmentId", establishmentId);
       fd.set("usage", usage);
       fd.set("photo", s.blob, "etiquette.jpg");
+      // C01-090 : la photo garde son heure. L'âge plutôt que l'heure : l'horloge de l'appareil peut être fausse.
+      fd.set("age", String(Math.max(0, Date.now() - s.at)));
       fd.set(CLE_ENVOI, s.cle);
       // Coupure réseau : les photos restent à l'écran, le bouton se libère (audit HACCP du 23/12).
       const r = await sansCoupure((_: FormState, f: FormData) => avecDelai(recordTraceQuickAction(f), haccpWait(f)))(
@@ -146,7 +162,7 @@ export function BurstForm({
         if (r.message !== MESSAGE_COUPURE) {
           const cle = crypto.randomUUID();
           void dropBurstPhoto(s.cle);
-          void keepBurstPhoto({ cle, establishmentId, at: s.at, blob: s.blob });
+          void keepBurstPhoto({ cle, establishmentId, at: s.at, blob: s.blob, usage });
           setShots((all) => all.map((x) => (x.url === s.url ? { ...x, cle } : x)));
         }
         setError(r.message ?? "Enregistrement impossible.");
@@ -219,7 +235,7 @@ export function BurstForm({
               key={u.code}
               type="button"
               aria-pressed={usage === u.code}
-              onClick={() => setUsage(u.code)}
+              onClick={() => chooseUsage(u.code)}
               disabled={saving}
               className={`min-h-12 rounded-btn border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
             >
@@ -304,7 +320,7 @@ export function BurstForm({
       <div aria-live="polite">
         {saved > 0 && !shots.length && (
           <Alert tone="success" title={`${saved} étiquette${saved > 1 ? "s" : ""} enregistrée${saved > 1 ? "s" : ""}.`}>
-            Avec l&apos;heure et votre nom. Le produit peut être précisé plus tard depuis la liste
+            Avec l&apos;heure de la photo et votre nom. Le produit peut être précisé plus tard depuis la liste
             («&nbsp;Compléter&nbsp;»).
           </Alert>
         )}

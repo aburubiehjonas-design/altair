@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { checkRecallsNow } from "@/lib/services/haccp/product-recalls";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -9,6 +9,8 @@ import { toHygieneError } from "./hygiene-errors";
 
 export async function checkRecallsNowAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let r: { opened: number; checked: number };
   try {

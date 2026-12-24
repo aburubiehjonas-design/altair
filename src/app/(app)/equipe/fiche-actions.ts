@@ -11,6 +11,8 @@ import {
   addTransport,
   deleteCoverage,
   deleteTransport,
+  endCoverage,
+  endTransport,
   generateToEmployeeFiles,
   rectifyContract,
   saveAvailability,
@@ -126,6 +128,19 @@ export async function addCoverageAction(_p: FormState, f: FormData): Promise<For
   redirect(back(id, "contrats", "&ok=mutuelle#mutuelle"));
 }
 
+export async function endCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  let id: string;
+  try {
+    id = await endCoverage(s.ctx, str(f, "id"), str(f, "lastDay"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Fin de couverture enregistrée." };
+}
+
 export async function deleteCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
@@ -156,6 +171,19 @@ export async function addTransportAction(_p: FormState, f: FormData): Promise<Fo
   }
   revalidatePath(`/equipe/${id}`);
   redirect(back(id, "contrats", "&ok=transport#transport"));
+}
+
+export async function endTransportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  let id: string;
+  try {
+    id = await endTransport(s.ctx, str(f, "id"), str(f, "lastDay"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Fin de l'indemnité enregistrée. Les mois passés sont gardés." };
 }
 
 export async function deleteTransportAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -4,6 +4,7 @@
  * le plan du mois qui commence. L'envoi attend les ventes du dernier jour jusqu'au lendemain, et ne part jamais sans vente.
  * Chaque membre reçoit ce que ses droits du moment lui montrent (sans « finance.view » : la version équipe, sans salaires).
  */
+import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { chacun } from "@/lib/ops/chacun";
 import { and, asc, between, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -65,9 +66,9 @@ export async function objectivePdf(
   const light = team || teamOnly(ctx);
   if (kind === "semaine") return weekPdf(await weekReview(ctx, establishmentId, at, today, dbx), light);
   if (kind === "bilan") {
-    const [review, next] = await Promise.all([
-      monthReview(ctx, establishmentId, at, today, dbx),
-      objectiveMonth(ctx, establishmentId, shiftMonth(at, 1), today, dbx),
+    const [review, next] = await allFor(dbx, [
+      () => monthReview(ctx, establishmentId, at, today, dbx),
+      () => objectiveMonth(ctx, establishmentId, shiftMonth(at, 1), today, dbx),
     ]);
     return reviewPdf(review, next, light);
   }
@@ -85,7 +86,7 @@ async function candidates(organizationId: string, establishmentId: string, dbx: 
     .innerJoin(U, eq(U.id, M.userId))
     .where(and(eq(M.organizationId, organizationId), isNull(U.disabledAt)))
     .orderBy(sql`${M.role} <> 'owner'`, U.displayName);
-  const access = await Promise.all(rows.map((r) => loadAccessContext(r.id, organizationId, dbx)));
+  const access = await mapLimit(dbx, rows, 5, (r) => loadAccessContext(r.id, organizationId, dbx));
   return rows.flatMap((r, i) => {
     const c = access[i];
     const sees =

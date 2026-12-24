@@ -151,7 +151,11 @@ export function KeepInput({
       enSuspens.current = null;
       for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, s);
-      const fichier = form.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+      // Écran resté en place derrière « Qui êtes-vous ? » : ses photos y sont encore (C01-093).
+      const fichier =
+        form !== envoye.current && form.querySelector('input[type="file"]')
+          ? " Un fichier joint est à choisir de nouveau."
+          : "";
       showToast(`Votre saisie est revenue. Vérifiez-la, puis enregistrez.${fichier}`);
     };
     t = setTimeout(() => essayer(20), 50);

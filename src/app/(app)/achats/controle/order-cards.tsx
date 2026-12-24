@@ -132,7 +132,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           <Badge tone={tone[r.status]}>{r.label}</Badge>
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-1.5 md:grid-cols-3 md:gap-3">
         <div className={DOC}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
           <div className={DOC_BODY}>

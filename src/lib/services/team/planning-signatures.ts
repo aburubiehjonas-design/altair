@@ -23,6 +23,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
+import { chacun } from "@/lib/ops/chacun";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PlanningSignatureError extends DomainError {}
@@ -621,7 +622,9 @@ async function stateFor(
     }
   }
   const sentAt = reqs.reduce<Date | null>((a, r) => (!a || r.sentAt > a ? r.sentAt : a), null);
-  if (sigs.length) return { status: "a_resigner", signedAt: sigs[0]!.signedAt, sentAt, via: null };
+  // « À re-signer » seulement si une signature ne correspond plus au planning. Une semaine à cheval sur deux mois dont un seul
+  // est signé, sans changement, attend simplement l'autre signature (C02-065).
+  for (const s of sigs) if (!(await fresh(s))) return { status: "a_resigner", signedAt: s.signedAt, sentAt, via: null };
   return { status: sentAt ? "envoye" : "non_envoye", signedAt: null, sentAt, via: null };
 }
 
@@ -1025,10 +1028,11 @@ export async function runPlanningSignatureAuto(
     .where(and(eq(schema.organizations.isDemo, false), isNotNull(E.planningSignatureAuto)));
   let sent = 0,
     done = 0;
-  for (const e of ests) {
+  const suite = chacun("plannings à signer");
+  const one = async (e: (typeof ests)[number]) => {
     const mode = e.mode === "mois" ? "mois" : "semaine";
     const start = duePeriodStart(mode, today);
-    if (e.last && e.last >= start) continue;
+    if (e.last && e.last >= start) return;
     let ctx: AccessContext | null = null;
     for (const u of await membersWith(dbx, e.organizationId, "team.manage", e.id)) {
       const c = await loadAccessContext(u, e.organizationId, dbx);
@@ -1037,7 +1041,7 @@ export async function runPlanningSignatureAuto(
         break;
       }
     }
-    if (!ctx) continue;
+    if (!ctx) return;
     try {
       const { candidates } = await signatureCandidates(ctx, e.id, mode, start, dbx);
       const ids = candidates
@@ -1049,6 +1053,9 @@ export async function runPlanningSignatureAuto(
     }
     await dbx.update(E).set({ planningSignatureAutoLast: start }).where(eq(E.id, e.id));
     done += 1;
-  }
+  };
+  // Une erreur dans un restaurant n'arrête plus l'envoi des suivants (C02-066).
+  for (const e of ests) await suite.essayer(`établissement ${e.id}`, () => one(e));
+  suite.conclure();
   return { sent, establishments: done };
 }

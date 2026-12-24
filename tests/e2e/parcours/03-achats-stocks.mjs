@@ -104,7 +104,7 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.click("button:has-text('Créer le produit')");
     await p.waitForFunction(() => {
       const box = [...document.querySelectorAll("form [aria-live]")].find((e) => /Code-barres/.test(e.textContent));
-      const bar = document.querySelector("[data-module-tabbar]");
+      const bar = document.querySelector('[data-module-tabbar], nav[aria-label="Raccourcis"]');
       return !!box && !!bar && box.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
     });
     await p.setViewportSize(size);

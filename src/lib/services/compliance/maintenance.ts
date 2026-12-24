@@ -29,6 +29,8 @@ import { dispatchNotification, membersWith, settleNotifications } from "@/lib/se
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
+import { isSafetyTopic } from "@/lib/admin/safety";
+import { addRegisterEntry } from "./registers";
 
 export { MaintenanceError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -637,6 +639,8 @@ export const interventionSchema = z.object({
   invoiceRef: optText(80),
   nextDueOn: optDate,
   resolveIssue: z.boolean().default(false),
+  /** Contrôle du registre de sécurité à noter en même temps (nettoyage de la hotte, extincteurs…) ; vide : aucun. */
+  registerTopic: optText(40).refine((v) => v === null || (isSafetyTopic(v) && v !== "autre"), "Contrôle inconnu"),
 });
 
 export async function recordIntervention(
@@ -647,6 +651,7 @@ export async function recordIntervention(
 ) {
   assertPermission(ctx, "maintenance.manage");
   const d = interventionSchema.parse(input);
+  if (d.registerTopic) assertPermission(ctx, "compliance.manage");
   const e = await loadEquipment(ctx, d.equipmentId, dbx);
   const today = parisDay(now);
   if (d.performedOn > today) throw new MaintenanceError("L'intervention ne peut pas être datée dans le futur.");
@@ -687,7 +692,47 @@ export async function recordIntervention(
       after: row,
     });
     if (issue && d.resolveIssue) await markRepaired(tx, ctx, issue, d.description, row!.id);
+    else if (issue) await takeCharge(tx, ctx, issue.id, row!.id);
+    if (d.registerTopic)
+      await addRegisterEntry(
+        ctx,
+        {
+          establishmentId: e.establishmentId,
+          kind: "controle",
+          topic: d.registerTopic,
+          organism: d.provider,
+          performedOn: d.performedOn,
+          nextDueOn,
+          observations: `${e.name} : ${d.description}`.slice(0, 2000),
+        },
+        today,
+        tx,
+        interventionRef(row!.id),
+      );
     return row!;
+  });
+}
+
+/** Lien entre une ligne du registre de sécurité et l'intervention qui l'a écrite. */
+export const interventionRef = (id: string) => `intervention:${id}`;
+
+/** Le réparateur est passé sans finir (pièce à commander) : la panne n'est plus « à prendre en charge » (C06-056). */
+async function takeCharge(tx: Tx, ctx: AccessContext, issueId: string, interventionId: string) {
+  const p = schema.maintenanceIssues;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "en_cours" })
+    .where(and(eq(p.id, issueId), eq(p.status, "ouvert")))
+    .returning({ id: p.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "ouvert" },
+    after: { status: "en_cours", visitId: interventionId },
   });
 }
 
@@ -719,6 +764,22 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
       entityId: id,
       after: { reason: why },
     });
+    const G = schema.registerEntries;
+    const lines = await tx
+      .update(G)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: `Intervention annulée : ${why}` })
+      .where(and(eq(G.organizationId, ctx.organizationId), eq(G.sourceRef, interventionRef(id)), isNull(G.cancelledAt)))
+      .returning({ id: G.id });
+    for (const x of lines)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "register.cancel",
+        entityType: "register_entry",
+        entityId: x.id,
+        before: { cancelledAt: null },
+        after: { reason: why, interventionId: id },
+      });
     return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, id, r.issueId, why) : false };
   });
 }

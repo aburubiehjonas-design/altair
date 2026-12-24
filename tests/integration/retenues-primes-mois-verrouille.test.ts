@@ -12,7 +12,15 @@ import {
   setAbsence,
   validateShift,
 } from "@/lib/services/team/planning";
-import { addTransport } from "@/lib/services/team/employee-file";
+import {
+  addCoverage,
+  addTransport,
+  deleteTransport,
+  endCoverage,
+  endTransport,
+  listCoverages,
+  listTransport,
+} from "@/lib/services/team/employee-file";
 import { monthCloseView } from "@/lib/services/finance/month-close";
 import { lockRhMonth } from "@/lib/services/team/rh-lock";
 import { createPayrollBonus, deletePayrollBonus } from "@/lib/services/team/payroll-bonuses";
@@ -273,5 +281,86 @@ describe("absence d'un salarié prêté (C02-057, C02-058)", () => {
     expect(after).not.toContain("48 h maximum par semaine");
     expect(after).not.toContain("jour de repos dans la semaine");
     expect(after).toContain("malgré");
+  });
+});
+
+describe("arrêter une indemnité de transport ou une mutuelle (C02-070, C02-071)", () => {
+  let lieu: string;
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Transport SAS" });
+    lieu = (await createEstablishment(A.ctx, { companyId: co.id, name: "Transport Nice" })).id;
+  });
+  const person = async (firstName: string) =>
+    (
+      await createEmployee(A.ctx, {
+        establishmentId: lieu,
+        team: "Salle",
+        firstName,
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+  const cell = async (month: string, id: string, key: "transport" | "mutuelle") =>
+    (await monthCloseView(A.ctx, lieu, month)).rows.find((r) => r.employeeId === id)?.values[key] ?? "";
+
+  it("les mois passés restent dans l'export, les suivants n'ont plus l'indemnité", async () => {
+    const ugo = await person("Ugo");
+    const t = await addTransport(A.ctx, ugo, {
+      kind: "transports_publics",
+      monthlyAmount: "44,20",
+      startDate: "2026-01-01",
+    });
+    await expect(endTransport(B.ctx, t.id, "2026-06-30")).rejects.toThrow(/introuvable/);
+    await expect(endTransport({ ...A.ctx, role: "staff" }, t.id, "2026-06-30")).rejects.toThrow(PermissionDeniedError);
+    await expect(endTransport(A.ctx, t.id, "2025-12-31")).rejects.toThrow(/précède la date de début/);
+    await expect(endTransport(A.ctx, t.id, "2026-06-31")).rejects.toThrow(/invalide/);
+    await endTransport(A.ctx, t.id, "2026-06-30");
+    expect(await cell("2026-06", ugo, "transport")).toContain("44,20");
+    expect(await cell("2026-07", ugo, "transport")).toBe("");
+    await expect(endTransport(A.ctx, t.id, "2026-08-31")).rejects.toThrow(/s'arrête déjà le 30\/06\/2026/);
+  });
+
+  it("une mutuelle arrêtée garde ses mois passés", async () => {
+    const zoe = await person("Zoé");
+    const c = await addCoverage(A.ctx, zoe, {
+      kind: "adhesion",
+      insurer: "Mutuelle fictive",
+      employerShare: "25,50",
+      startDate: "2026-01-05",
+    });
+    await expect(endCoverage(B.ctx, c.id, "2026-05-31")).rejects.toThrow(/introuvable/);
+    await endCoverage(A.ctx, c.id, "2026-05-31");
+    expect((await listCoverages(A.ctx, zoe))[0]!.endDate).toBe("2026-05-31");
+    expect(await cell("2026-05", zoe, "mutuelle")).toBe("Adhésion");
+    expect(await cell("2026-06", zoe, "mutuelle")).not.toBe("Adhésion");
+  });
+
+  it("un mois verrouillé garde son indemnité ; l'arrêt après ce mois reste possible", async () => {
+    const lou = await person("Lou");
+    const t = await addTransport(A.ctx, lou, {
+      kind: "transports_publics",
+      monthlyAmount: "44,20",
+      startDate: "2026-02-01",
+    });
+    await db.insert(schema.periodCloses).values({
+      organizationId: A.org.id,
+      establishmentId: lieu,
+      month: "2026-03",
+      snapshot: {},
+      closedBy: A.ctx.userId,
+    } as never);
+    await expect(deleteTransport(A.ctx, t.id)).rejects.toThrow(/clôturé/);
+    await expect(endTransport(A.ctx, t.id, "2026-02-28")).rejects.toThrow(/clôturé/);
+    await expect(
+      addTransport(A.ctx, lou, { kind: "carburant", monthlyAmount: "10", startDate: "2026-03-01" }),
+    ).rejects.toThrow(/clôturé/);
+    await endTransport(A.ctx, t.id, "2026-03-31");
+    expect((await listTransport(A.ctx, lou))[0]!.endDate).toBe("2026-03-31");
   });
 });

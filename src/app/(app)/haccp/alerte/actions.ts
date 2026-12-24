@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
@@ -31,6 +31,8 @@ function fail(e: unknown): AlertState {
 /** Rappel ou retrait fournisseur : un écart par site concerné. */
 export async function supplierRecallAction(_p: AlertState, f: FormData): Promise<AlertState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { ...idleState, status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
     const r = await uneSeuleFois(f, s.ctx.userId, () =>
@@ -67,6 +69,8 @@ export async function supplierRecallAction(_p: AlertState, f: FormData): Promise
 /** Suspicion de TIAC : un écart sur le site, plats témoins listés. */
 export async function tiacAction(_p: AlertState, f: FormData): Promise<AlertState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { ...idleState, status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
     const r = await uneSeuleFois(f, s.ctx.userId, () =>

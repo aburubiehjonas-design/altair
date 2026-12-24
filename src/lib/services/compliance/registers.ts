@@ -23,6 +23,7 @@ import {
   TOPICS,
   latestByTopic,
   proposedNextDue,
+  topicKey,
   topicOf,
   vigilanceConcerned,
   vigilanceState,
@@ -99,6 +100,8 @@ export async function addRegisterEntry(
   input: RegisterEntryInput,
   today: string,
   dbx: DB = defaultDb,
+  /** Ligne écrite avec une intervention d'entretien : annulée avec elle, sauf si un rapport l'a rejointe. */
+  sourceRef: string | null = null,
 ) {
   assertPermission(ctx, "compliance.manage");
   const d = registerEntrySchema.parse(input);
@@ -136,6 +139,10 @@ export async function addRegisterEntry(
   if (nextDueOn && nextDueOn < d.performedOn)
     throw new RegisterError("L'échéance ne peut pas précéder la date de réalisation.");
   return dbx.transaction(async (tx) => {
+    if (d.kind === "controle") {
+      const done = await completeReport(ctx, d, topic.label, tx);
+      if (done) return done;
+    }
     const [row] = await tx
       .insert(schema.registerEntries)
       .values({
@@ -157,6 +164,7 @@ export async function addRegisterEntry(
         observations: d.observations,
         documentId: d.documentId,
         source: "saisie",
+        sourceRef,
         createdBy: ctx.userId,
       })
       .returning();
@@ -170,6 +178,60 @@ export async function addRegisterEntry(
     });
     return row!;
   });
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Le rapport de ce contrôle, à la même date, est déjà au registre sans résultat : ce qui est noté complète sa ligne au lieu
+ * d'en ajouter une seconde pour le même passage (C06-054). Rend null s'il n'y a rien à compléter.
+ */
+async function completeReport(ctx: AccessContext, d: z.output<typeof registerEntrySchema>, label: string, tx: Tx) {
+  // Une ligne liée à un autre document choisi garde son propre lien.
+  if (d.documentId) return null;
+  await unSeulGeste(tx, `registre-documents:${d.establishmentId}`);
+  const r = schema.registerEntries;
+  const same = await tx
+    .select()
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.establishmentId, d.establishmentId),
+        eq(r.kind, "controle"),
+        eq(r.topic, d.topic),
+        eq(r.performedOn, d.performedOn),
+        eq(r.source, "document"),
+        isNull(r.result),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .orderBy(desc(r.createdAt));
+  const key = topicKey({ topic: d.topic, title: d.title ?? label });
+  const before = same.find((x) => topicKey(x) === key);
+  if (!before) return null;
+  const after = {
+    result: d.result,
+    organism: before.organism ?? d.organism,
+    nextDueOn: d.nextDueOn ?? before.nextDueOn,
+    observations: [before.observations, d.observations].filter(Boolean).join("\n") || null,
+  };
+  const [row] = await tx.update(r).set(after).where(eq(r.id, before.id)).returning();
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "register.complete",
+    entityType: "register_entry",
+    entityId: before.id,
+    before: {
+      result: before.result,
+      organism: before.organism,
+      nextDueOn: before.nextDueOn,
+      observations: before.observations,
+    },
+    after,
+  });
+  return row!;
 }
 
 async function ownDocument(ctx: AccessContext, documentId: string, establishmentId: string, dbx: DB) {
@@ -229,6 +291,8 @@ const CONTROL_BY_CHECKLIST = new Map(
  * contrôles », de la dératisation, des analyses ou de la catégorie « Contrôles réglementaires » devient une ligne du
  * registre. Le rapport de l'année suivante remplace le fichier du même document : il ajoute une ligne et garde l'ancienne.
  * Une date ou un organisme corrigé dans Documents corrige la ligne. Une ligne annulée ne revient que si la date change.
+ * Un contrôle déjà noté à la main à la même date reçoit son rapport : une seule ligne par passage (C06-054). Ce que le document
+ * ne dit pas (organisme, date d'expiration) n'efface jamais ce qui a été noté.
  * Renvoie le nombre de lignes créées ou corrigées.
  */
 export async function syncControlsFromDocuments(
@@ -270,6 +334,8 @@ export async function syncControlsFromDocuments(
       return {
         documentId: d.id,
         version: d.fileVersion ?? 1,
+        /** Valeurs déduites, pas lues dans le document. */
+        guessed: { organism: !d.party, nextDueOn: !(d.expiresOn && d.expiresOn >= performedOn) },
         line: {
           topic,
           title: topic === "autre" ? d.title : topicOf("controle", topic)!.label,
@@ -316,8 +382,13 @@ export async function syncControlsFromDocuments(
       if (!lines.length) return { ...w, ref: w.documentId, fix: null };
       const same = lines.find((x) => x.performedOn === line.performedOn);
       if (same) {
-        const changed = (Object.keys(line) as (keyof typeof line)[]).some((k) => same[k] !== line[k]);
-        return changed && !same.cancelledAt ? { ...w, ref: null, fix: same } : [];
+        const kept = {
+          ...line,
+          organism: w.guessed.organism ? same.organism : line.organism,
+          nextDueOn: w.guessed.nextDueOn ? same.nextDueOn : line.nextDueOn,
+        };
+        const changed = (Object.keys(kept) as (keyof typeof kept)[]).some((k) => same[k] !== kept[k]);
+        return changed && !same.cancelledAt ? { ...w, line: kept, ref: null, fix: same } : [];
       }
       const last = lines.find((x) => !x.cancelledAt);
       const renewed = !last || (w.version > last.version && line.performedOn > last.performedOn);
@@ -332,10 +403,43 @@ export async function syncControlsFromDocuments(
     await unSeulGeste(tx, `registre-documents:${establishmentId}`);
     let created = 0;
     const fixed: { id: string; before: string; after: string }[] = [];
-    for (const { documentId, line, ref, fix } of await read(tx)) {
+    const joined: string[] = [];
+    for (const { documentId, line, ref, fix, guessed } of await read(tx)) {
       if (fix) {
         await tx.update(r).set(line).where(eq(r.id, fix.id));
         fixed.push({ id: fix.id, before: fix.performedOn, after: line.performedOn });
+        continue;
+      }
+      const [typed] = (
+        await tx
+          .select()
+          .from(r)
+          .where(
+            and(
+              eq(r.organizationId, ctx.organizationId),
+              eq(r.establishmentId, establishmentId),
+              eq(r.kind, "controle"),
+              eq(r.topic, line.topic),
+              eq(r.performedOn, line.performedOn),
+              eq(r.source, "saisie"),
+              isNull(r.documentId),
+              isNull(r.cancelledAt),
+            ),
+          )
+          .orderBy(desc(r.createdAt))
+      ).filter((x) => topicKey(x) === topicKey(line));
+      if (typed) {
+        await tx
+          .update(r)
+          .set({
+            documentId,
+            source: "document",
+            sourceRef: ref,
+            organism: guessed.organism ? typed.organism : line.organism,
+            nextDueOn: guessed.nextDueOn ? typed.nextDueOn : line.nextDueOn,
+          })
+          .where(eq(r.id, typed.id));
+        joined.push(typed.id);
         continue;
       }
       const ins = await tx
@@ -354,16 +458,16 @@ export async function syncControlsFromDocuments(
         .returning({ id: r.id });
       created += ins.length;
     }
-    if (created || fixed.length)
+    if (created || fixed.length || joined.length)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "register.sync_documents",
         entityType: "establishment",
         entityId: establishmentId,
-        after: { created, ...(fixed.length ? { fixed } : {}) },
+        after: { created, ...(fixed.length ? { fixed } : {}), ...(joined.length ? { joined } : {}) },
       });
-    return created + fixed.length;
+    return created + fixed.length + joined.length;
   });
 }
 

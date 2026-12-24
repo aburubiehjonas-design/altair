@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HaccpError } from "@/lib/haccp/errors";
+import { OFFLINE_MAX_HOURS } from "@/lib/haccp/offline-suite";
 
 /**
  * H-12 : enregistrement fait sans réseau puis envoyé au retour du réseau (heure de l'appareil).
@@ -8,7 +9,7 @@ import { HaccpError } from "@/lib/haccp/errors";
  * dès que l'écart dépasse 15 minutes (« saisi en retard »).
  */
 export type OfflineMark = { at: string; clientRef: string };
-export const OFFLINE_MAX_HOURS = 12;
+export { OFFLINE_MAX_HOURS };
 export const OFFLINE_MAX_HOURS_MANAGER = 72;
 /** Écart heure déclarée / heure de réception au-delà duquel l'enregistrement est marqué « saisi en retard ». */
 export const LATE_ENTRY_MINUTES = 15;
