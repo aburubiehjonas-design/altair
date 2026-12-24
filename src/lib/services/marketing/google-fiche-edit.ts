@@ -11,6 +11,7 @@ import { GoogleError, type GoogleFetcher } from "@/lib/google/business";
 import {
   buildAttributesPatch,
   buildFichePatch,
+  fichePart,
   patchAttributes,
   patchFiche,
   readAttributes,
@@ -94,6 +95,8 @@ export async function saveGoogleFiche(
   dbx: DB = defaultDb,
   f?: GoogleFetcher,
   now: Date = new Date(),
+  /** Partie telle qu'affichée dans le formulaire : changée entre-temps sur Google, rien n'est écrasé. */
+  seen?: { section: string; value: string },
 ): Promise<{ sent: string[] }> {
   assertPermission(ctx, "marketing.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -106,6 +109,10 @@ export async function saveGoogleFiche(
   const current = await readFiche(token, l.location, f);
   const patch = buildFichePatch(current, changes);
   if (!patch) return { sent: [] };
+  if (seen?.value && fichePart(current, seen.section) !== seen.value)
+    throw new GoogleError(
+      "Cette partie a changé sur Google depuis l'ouverture de la page : rien n'est envoyé. Rechargez la page, puis refaites votre modification.",
+    );
   await patchFiche(token, l.location, patch, f);
   // Infos de la fiche gardées pour « Ma fiche » : relues à la prochaine synchronisation (marquées à relire).
   // Seul ce repère est écrit : une lecture des avis faite pendant l'échange avec Google n'est pas écrasée.
