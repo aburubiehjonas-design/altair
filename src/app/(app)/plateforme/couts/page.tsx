@@ -151,6 +151,7 @@ export default async function PlatformCostsPage() {
                     {formatEUR(l.monthly)} <span className="text-xs font-normal text-muted">par mois</span>
                   </span>
                   <AdminDialog
+                    key={l.endedOn ?? "en-cours"}
                     id={`arreter-${l.id}`}
                     title={l.endedOn ? `Fin de « ${l.label} »` : `Arrêter « ${l.label} »`}
                     triggerClass={`${iconButton} pointer-coarse:h-11`}
