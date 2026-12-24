@@ -20,7 +20,7 @@ import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/mod
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { listRequests } from "@/lib/services/platform/platform-feedback";
 import { loadOrg } from "@/lib/services/platform/platform-admin";
-import { moduleOfAction, NOT_ACTIVITY, type DataRoomModule } from "@/lib/services/platform/data-room";
+import { moduleOfAction, usageReel, type DataRoomModule } from "@/lib/services/platform/data-room";
 
 type Meta = { ip: string | null; userAgent?: string | null };
 
@@ -286,14 +286,7 @@ export async function clientUsage(
   return withoutTenant(async () => {
     const org = await loadOrg(dbx, organizationId);
     const l = schema.auditLog;
-    const real = and(
-      eq(l.organizationId, org.id),
-      sql`${l.source} NOT IN ('systeme', 'assistance')`,
-      sql`split_part(${l.action}, '.', 1) NOT IN (${sql.join(
-        NOT_ACTIVITY.map((x) => sql`${x}`),
-        sql`, `,
-      )})`,
-    );
+    const real = and(eq(l.organizationId, org.id), usageReel("audit_log"));
     const since = new Date(now.getTime() - 30 * 86_400_000);
     const [[last], families, [people], req] = await Promise.all([
       dbx.select({ at: l.createdAt }).from(l).where(real).orderBy(desc(l.createdAt)).limit(1),

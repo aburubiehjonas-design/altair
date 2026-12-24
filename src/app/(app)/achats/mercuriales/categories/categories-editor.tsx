@@ -187,7 +187,7 @@ export function CategoriesEditor({
         onChange={(e) => onFile(e.target.files?.[0])}
       />
       <ol
-        className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-3"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(min(12rem,100%),1fr))] sm:gap-3"
         aria-label="Catégories, de gauche à droite"
       >
         {order.map((r, i) => (

@@ -41,7 +41,7 @@ export default async function DossierPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Dossier HACCP"
-        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, allergènes de la carte, nuisibles et actions correctives."
+        description="Tout ce que vous avez noté sur une période, dans un seul PDF à montrer lors d'un contrôle : températures, réceptions, huiles, nettoyage, listes de contrôle, traçabilité, allergènes, nuisibles et actions correctives. Le PDF est scellé : une modification se voit."
       />
       {archives > 0 && (
         <p className="mb-4 text-sm">

@@ -31,7 +31,7 @@ import { isMoment } from "@/lib/ops/service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
-import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { closeForCancelledSourceTx, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { motifSaisi } from "@/lib/format/motif";
 export type { OfflineMark };
@@ -672,18 +672,23 @@ export async function recordCleaning(
     })
     .parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  const ids = [...new Set(data.taskIds)];
+  let ids = [...new Set(data.taskIds)];
   if (!ids.length) throw new HaccpError("Cochez au moins un poste nettoyé.");
   const rows = await dbx
     .select({ task: schema.cleaningTasks, zone: schema.cleaningZones })
     .from(schema.cleaningTasks)
     .innerJoin(schema.cleaningZones, eq(schema.cleaningZones.id, schema.cleaningTasks.zoneId))
     .where(and(eq(schema.cleaningTasks.organizationId, ctx.organizationId), inArray(schema.cleaningTasks.id, ids)));
-  if (
-    rows.length !== ids.length ||
-    rows.some((r) => r.zone.establishmentId !== data.establishmentId || r.task.archivedAt || r.zone.archivedAt)
-  )
+  const valid = rows.filter(
+    (r) =>
+      r.zone.establishmentId === data.establishmentId &&
+      activeAt(r.task.archivedAt, doneAt) &&
+      activeAt(r.zone.archivedAt, doneAt),
+  );
+  // C01-088 : validé sans réseau, un poste retiré du plan entre-temps ne fait plus perdre tous les autres.
+  if (doneAt ? !valid.length : valid.length !== ids.length)
     throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
+  if (doneAt) ids = ids.filter((id) => valid.some((r) => r.task.id === id));
   // HX-16 (audit HACCP v0.610) : la validation en un geste reste, mais un poste déjà validé aujourd'hui ne se revalide
   // pas (pas de « tout cocher » qui gonfle le registre). Seul « après chaque service » accepte un 2e passage, le soir
   // (à partir de SERVICE_SPLIT) quand le 1er a été fait avant. Une heure dans le futur est déjà refusée (offlineTime).
@@ -910,6 +915,36 @@ export async function getChecklistTemplate(ctx: AccessContext, id: string, dbx: 
   return loadTemplate(ctx, id, dbx);
 }
 
+/**
+ * Dernier passage du jour d'une liste de contrôle (hors passages annulés) : l'écran de saisie prévient avant de la refaire
+ * (appli HACCP, tour 17 : deux salariés remplissaient la même liste sans le savoir).
+ */
+export async function checklistDoneToday(
+  ctx: AccessContext,
+  templateId: string,
+  opts: { now?: Date } = {},
+  dbx: DB = defaultDb,
+) {
+  // Droit, organisation et établissement vérifiés avec la liste.
+  await getChecklistTemplate(ctx, templateId, dbx);
+  const r = schema.checklistRuns;
+  const [row] = await dbx
+    .select({ id: r.id, doneAt: r.doneAt, by: schema.users.displayName })
+    .from(r)
+    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.templateId, templateId),
+        isNull(r.cancelledAt),
+        serviceDayIs(sql`${r.doneAt}`, serviceDay(opts.now ?? new Date())),
+      ),
+    )
+    .orderBy(desc(r.doneAt))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function saveChecklistTemplate(
   ctx: AccessContext,
   id: string | null,
@@ -1030,7 +1065,7 @@ export async function submitChecklist(
     if (known) return known;
   }
   const t = await loadTemplate(ctx, data.templateId, dbx);
-  if (t.archivedAt) throw new HaccpError("Cette liste de contrôle est archivée.");
+  if (!activeAt(t.archivedAt, doneAt)) throw new HaccpError("Cette liste de contrôle est archivée.");
   // C01-083 : points renommés ou déplacés pendant la saisie (ou pendant l'attente du réseau) : la réponse allait au mauvais
   // point. En ligne, on le dit. Gardée sans réseau, la liste a déjà été faite : elle est enregistrée avec les points lus.
   const seen = data.labels ?? t.items.map((x) => x.trim());
@@ -1221,7 +1256,12 @@ export async function recordOilCheck(
     .select()
     .from(schema.equipment)
     .where(and(eq(schema.equipment.id, data.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
-  if (!fryer || fryer.establishmentId !== data.establishmentId || fryer.kind !== "friteuse" || fryer.archivedAt)
+  if (
+    !fryer ||
+    fryer.establishmentId !== data.establishmentId ||
+    fryer.kind !== "friteuse" ||
+    !activeAt(fryer.archivedAt, checkedAt)
+  )
     throw new HaccpError("Friteuse introuvable ou archivée.", { code: "introuvable" });
   let temperature: string | null = null,
     polarPct: string | null = null;
@@ -1234,11 +1274,11 @@ export async function recordOilCheck(
   if (data.kind === "controle" && temperature === null && polarPct === null)
     throw new HaccpError("Contrôle : saisissez la température ou le taux de composés polaires.");
   const check = oilConform(temperature, polarPct);
-  if (!check.conform && !data.correctiveAction)
+  if (!check.conform && !checkedAt && !data.correctiveAction)
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (huile changée, thermostat baissé…).`,
     );
-  if (!check.conform && correctiveTextProblem(data.correctiveAction))
+  if (!check.conform && !checkedAt && correctiveTextProblem(data.correctiveAction))
     throw new HaccpError(`Action corrective : ${correctiveTextProblem(data.correctiveAction)}`);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -1251,7 +1291,11 @@ export async function recordOilCheck(
         temperature,
         polarPct,
         conform: check.conform,
-        correctiveAction: check.conform ? null : data.correctiveAction,
+        correctiveAction: check.conform
+          ? null
+          : checkedAt
+            ? offlineCorrectiveText(data.correctiveAction)
+            : data.correctiveAction,
         comment: data.comment,
         recordedBy: ctx.userId,
         clientRef,

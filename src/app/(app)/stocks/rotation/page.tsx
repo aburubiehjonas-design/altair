@@ -54,7 +54,7 @@ export default async function RotationPage({
     <PageHeader
       eyebrow="ALTAIR Stocks"
       title="Rotation du stock"
-      description="Jours de couverture de chaque produit au rythme de la consommation théorique (ventes × fiches) des derniers jours. Un seuil de surstock déclenche une alerte ; sans seuil, aucune alerte."
+      description="Combien de jours chaque produit peut tenir, au rythme de vos dernières ventes. Avec un seuil de surstock, ALTAIR vous prévient quand il y en a trop ; sans seuil, aucune alerte."
     />
   );
   if (!est)

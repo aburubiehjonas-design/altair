@@ -374,7 +374,7 @@ export default async function ProfitPage({
 
           {data.hourly ? (
             <Card className="mt-6" data-section="profit-hourly">
-              <CardTitle hint="CA de chaque heure d'après l'heure des tickets ; masse salariale selon la présence de l'équipe (shifts, heures réelles si validées) ; coût des marchandises au prorata du CA de l'heure ; autres charges réparties sur les heures ouvertes.">
+              <CardTitle hint="Les ventes suivent l'heure des tickets et les salaires suivent la présence de l'équipe. Le coût des produits suit les ventes de l'heure. Les autres charges sont réparties sur les heures ouvertes.">
                 Heure par heure, {frDate(data.hourly.date)}
                 {data.hourly.compareDate && (
                   <span className="font-normal text-muted"> · comparé au {frDate(data.hourly.compareDate)}</span>
@@ -481,7 +481,7 @@ export default async function ProfitPage({
 
           {dishes && (
             <Card className="mt-6" data-section="profit-dishes">
-              <CardTitle hint="Pour chaque plat vendu : coût des ingrédients d'après sa fiche technique (prix des dernières factures d'achat, Pennylane compris), puis sa part de la masse salariale et des autres charges au prorata de son chiffre d'affaires, et l'impôt estimé. Répartition de gestion, pas une règle comptable.">
+              <CardTitle hint="Pour chaque plat vendu : le prix de ses ingrédients d'après vos dernières factures, puis sa part des salaires, des autres charges et de l'impôt estimé. Un plat qui se vend beaucoup porte une plus grande part. C'est une répartition de gestion, pas une règle comptable.">
                 Ce que rapporte chaque plat vendu
                 {data.period.from === data.period.to
                   ? `, ${frDate(data.period.from)}`
@@ -662,7 +662,7 @@ export default async function ProfitPage({
           )}
 
           <Card className="mt-6" data-section="profit-tax">
-            <CardTitle hint="L'impôt sur les sociétés est annuel : ALTAIR prend le bénéfice de l'exercice en cours jusqu'à la fin de la période affichée, le ramène à une année, applique le taux réduit jusqu'au plafond puis le taux normal, et en déduit un taux effectif appliqué à chaque tranche. Ce n'est pas l'impôt déclaré.">
+            <CardTitle hint="L'impôt sur les sociétés se calcule sur l'année. ALTAIR estime votre bénéfice annuel, applique le taux réduit puis le taux normal, et répartit le résultat sur chaque période. C'est une estimation, pas l'impôt déclaré.">
               Impôt sur les sociétés estimé
             </CardTitle>
             <div className="space-y-4">
