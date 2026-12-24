@@ -6,6 +6,7 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { SALES_READING_PACKS, type PackCode } from "@/lib/modules/packs";
 import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
@@ -525,6 +526,7 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
         inArray(IC.provider, [...SYNCABLE_PROVIDERS]),
         isNotNull(IC.nextSyncAt),
         lte(IC.nextSyncAt, now),
+        organisationOuverte(IC.organizationId),
       ),
     )
     .orderBy(asc(IC.nextSyncAt))

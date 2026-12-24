@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -2207,6 +2208,7 @@ export async function refreshSocialStats(
         inArray(P.status, ["publie", "partiel"]),
         gte(P.publishedAt, new Date(now.getTime() - 30 * 86_400_000)),
         sql`(${P.statsAt} IS NULL OR ${P.statsAt} < ${new Date(now.getTime() - 6 * 3_600_000)})`,
+        organisationOuverte(P.organizationId),
       ),
     )
     .limit(50);

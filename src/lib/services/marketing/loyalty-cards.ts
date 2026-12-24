@@ -9,6 +9,7 @@ import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
@@ -80,7 +81,7 @@ async function programBySignup(code: string, dbx: DB) {
     .select({ p: lp, establishment: schema.establishments.name })
     .from(lp)
     .innerJoin(schema.establishments, eq(schema.establishments.id, lp.establishmentId))
-    .where(and(eq(lp.signupCode, code), eq(lp.active, true)))
+    .where(and(eq(lp.signupCode, code), eq(lp.active, true), organisationOuverte(lp.organizationId)))
     .limit(1);
   return r ?? null;
 }

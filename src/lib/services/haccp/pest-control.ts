@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -641,7 +642,7 @@ async function visitByToken(token: string, now: Date, dbx: DB) {
     .from(V)
     .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
     .leftJoin(C, eq(C.id, V.contractId))
-    .where(eq(V.signTokenHash, hashToken(token)));
+    .where(and(eq(V.signTokenHash, hashToken(token)), organisationOuverte(V.organizationId)));
   if (!row || row.v.cancelledAt || row.v.signedAt || !row.v.signTokenExpiresAt || row.v.signTokenExpiresAt <= now)
     return null;
   return row;

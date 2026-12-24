@@ -11,6 +11,7 @@
  */
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import {
   BOOKING_PARTNERS,
@@ -362,7 +363,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
   const conns = await dbx
     .select()
     .from(IC)
-    .where(and(inArray(IC.provider, PROVIDERS), eq(IC.status, "connected")));
+    .where(and(inArray(IC.provider, PROVIDERS), eq(IC.status, "connected"), organisationOuverte(IC.organizationId)));
   let changed = 0;
   for (const c of conns) {
     const partner = BOOKING_PARTNERS.find((p) => p.provider === c.provider)!.code;

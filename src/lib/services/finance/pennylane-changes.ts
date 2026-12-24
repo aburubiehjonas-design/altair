@@ -6,6 +6,7 @@
  */
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { PENNYLANE_PROVIDER, runPennylaneSync } from "@/lib/services/finance/pennylane";
@@ -54,6 +55,7 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
         eq(IC.autoSync, true),
         isNotNull(IC.secretEnc),
         ne(IC.status, "disabled"),
+        organisationOuverte(IC.organizationId),
       ),
     )
     .limit(200);
