@@ -69,6 +69,7 @@ const NEXT_PAGE: Record<string, string> = {
   "voir-les-hausses-de-prix": "/achats/reglages",
   "envoyer-une-newsletter": "/marketing/[id]",
   "lancer-une-carte-de-fidelite": "/carte/[code]",
+  "faire-un-dossier-pour-la-banque": "/administratif/controles/[code]",
   "suivre-une-panne": "/maintenance/pannes/[id]",
 };
 
