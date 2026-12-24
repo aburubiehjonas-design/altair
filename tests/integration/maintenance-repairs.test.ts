@@ -165,7 +165,10 @@ describe("cycle complet d'une panne", () => {
     await expect(decideQuote(chef, { id: quote1, decision: "valide" }, now)).rejects.toThrow(PermissionDeniedError);
     await expect(decideQuote(A.ctx, { id: quote1, decision: "refuse" }, now)).rejects.toThrow(/pourquoi/);
     await expect(decideQuote(B.ctx, { id: quote1, decision: "valide" }, now)).rejects.toThrow(/introuvable/);
+    const unread = async (kind: string) => (await bell(A.userId, kind)).filter((n) => !n.readAt).length;
+    expect(await unread("devis_a_valider")).toBeGreaterThan(0);
     await decideQuote(A.ctx, { id: quote1, decision: "valide" }, now);
+    expect(await unread("devis_a_valider")).toBe(0);
     const quotes = await db.select().from(schema.maintenanceQuotes).where(eq(schema.maintenanceQuotes.issueId, issue));
     expect(Object.fromEntries(quotes.map((q) => [q.id, q.status]))).toEqual({ [quote1]: "valide", [quote2]: "refuse" });
     await expect(decideQuote(A.ctx, { id: quote2, decision: "valide" }, now)).rejects.toThrow(/déjà été traité/);
@@ -201,6 +204,7 @@ describe("cycle complet d'une panne", () => {
   });
   it("réparée : panne clôturée, le commis est prévenu", async () => {
     await setIssueStatus(A.ctx, { id: issue, status: "resolu", resolution: "Compresseur remplacé" });
+    expect((await bell(chef.userId, "panne_signalee")).map((n) => !!n.readAt)).toEqual([true]);
     const r = await issueRepairs(A.ctx, issue);
     expect(r).toMatchObject({ stage: "cloturee", closed: true, waitingInvoice: false });
     expect(await bell(cook.userId, "panne_reparee")).toHaveLength(1);

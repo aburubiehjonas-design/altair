@@ -227,6 +227,7 @@ export async function dispatchNotification(
                 body ? eq(N.body, body) : isNull(N.body),
                 href ? eq(N.href, href) : isNull(N.href),
                 gte(N.createdAt, new Date(now.getTime() - REPEAT_MS)),
+                or(isNull(N.readAt), ne(N.readAt, N.createdAt)),
               ),
             )
         ).map((r) => r.userId),
@@ -397,6 +398,35 @@ export async function dispatchNotification(
   if (res.push) schedulePushFlush();
   if (res.email) scheduleMailFlush(organizationId);
   return res;
+}
+
+/**
+ * Demande traitée, retirée ou panne réparée : l'alerte devient « lue » chez tous ceux qui l'avaient reçue (elle reste dans la
+ * liste), et son push gardé pour le matin ne part plus. Avant, chaque responsable devait ouvrir la page pour découvrir
+ * qu'un collègue avait déjà répondu. `body` : fin du texte (le nom du restaurant peut le précéder).
+ */
+export async function settleNotifications(
+  dbx: DB | Tx,
+  organizationId: string,
+  n: { kinds: readonly string[]; title?: string; body?: string; href?: string },
+): Promise<number> {
+  const done = await dbx
+    .update(N)
+    // Heure de lecture = heure d'arrivée : repère « réglée sans être lue », qu'une nouvelle demande identique ne doit pas
+    // prendre pour un doublon (commande refusée puis renvoyée aussitôt).
+    .set({ readAt: sql`${N.createdAt}` })
+    .where(
+      and(
+        eq(N.organizationId, organizationId),
+        inArray(N.kind, [...n.kinds]),
+        isNull(N.readAt),
+        n.title === undefined ? undefined : eq(N.title, n.title.slice(0, 200)),
+        n.href === undefined ? undefined : eq(N.href, n.href),
+        n.body === undefined ? undefined : sql`right(${N.body}, ${n.body.length}::int) = ${n.body}`,
+      ),
+    )
+    .returning({ id: N.id });
+  return done.length;
 }
 
 /** Membres actifs ayant un droit (et l'accès à l'établissement, s'il est donné) : destinataires d'une notification d'équipe. */

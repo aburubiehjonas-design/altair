@@ -51,7 +51,7 @@ import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -426,6 +426,27 @@ export async function francoLinesOf(dbx: DB, orderId: string | readonly string[]
   }));
 }
 
+/**
+ * Budget du poste, relu au moment d'envoyer : deux commandes parties ensemble passaient chacune sous le budget et le dépassaient à
+ * elles deux. La seconde attend la première, puis la compte.
+ */
+async function assertBudgetUnchecked(tx: Tx, ctx: AccessContext, id: string) {
+  const O = schema.purchaseOrders;
+  const [o] = await tx
+    .select({ establishmentId: O.establishmentId, costCenter: O.costCenter, totalHt: O.totalHt })
+    .from(O)
+    .where(and(eq(O.id, id), eq(O.organizationId, ctx.organizationId)));
+  if (!o) return;
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext(${`altair:budget:${o.establishmentId}:${o.costCenter ?? ""}`}))`,
+  );
+  const over = await approvalCheckUnchecked(ctx, o, new Date(), tx);
+  if (over)
+    throw new ApprovalRequiredError(
+      `Budget ${COST_CENTER_LABELS[over.costCenter].toLowerCase()} de la semaine dépassé de ${formatEUR(over.over)} (${formatEUR(over.spent.add(over.total))} pour ${formatEUR(over.budget)}) : la commande doit être validée par un responsable.`,
+    );
+}
+
 export async function sendOrder(
   ctx: AccessContext,
   id: string,
@@ -456,13 +477,6 @@ export async function sendOrder(
   if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
   // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
-  if (!opts.fromGroup && !opts.approved) {
-    const over = await approvalCheckUnchecked(ctx, o, new Date(), dbx);
-    if (over)
-      throw new ApprovalRequiredError(
-        `Budget ${COST_CENTER_LABELS[over.costCenter].toLowerCase()} de la semaine dépassé de ${formatEUR(over.over)} (${formatEUR(over.spent.add(over.total))} pour ${formatEUR(over.budget)}) : la commande doit être validée par un responsable.`,
-      );
-  }
   // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.
   const requireRef = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(
     o.establishmentId,
@@ -482,6 +496,7 @@ export async function sendOrder(
     try {
       await dbx.transaction(async (tx) => {
         await lockOrder(tx, ctx, id, ["draft"]);
+        if (!opts.fromGroup && !opts.approved) await assertBudgetUnchecked(tx, ctx, id);
         const [{ k }] = (await tx
           .select({ k: sql<number>`count(*)::int` })
           .from(schema.purchaseOrderLines)
@@ -655,6 +670,10 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       entityId: id,
       after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
     });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["commande_a_valider"],
+      href: `/achats/commandes/${id}`,
+    });
   });
   if (o.approvalRequestedBy)
     await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
@@ -688,6 +707,10 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
       entityType: "purchase_order",
       entityId: id,
       after: { reason: why },
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["commande_a_valider"],
+      href: `/achats/commandes/${id}`,
     });
   });
   if (o.approvalRequestedBy)
@@ -732,6 +755,10 @@ export async function cancelOrder(ctx: AccessContext, id: string, reason: string
       entityId: id,
       before: { status },
       after: { reason: why },
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["commande_a_valider"],
+      href: `/achats/commandes/${id}`,
     });
   });
 }
@@ -1455,7 +1482,14 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
     );
     const lines = kept.map(({ line: l, item }) => {
       const packSize = packs.get(item.id) ?? null;
-      const amount = amountInCurrentPack(l, packSize);
+      // Bon clos avant que le produit passe au litre (C03-077) : 3 fûts restent 3 fûts, c'est le nombre de colis qui compte.
+      const oldUnit =
+        !!item.unitConvertedAt &&
+        ["received", "cancelled"].includes(src.status) &&
+        src.updatedAt < item.unitConvertedAt;
+      const amount = oldUnit
+        ? new D(l.packs ?? new D(l.quantity).div(l.packSize ?? 1))
+        : amountInCurrentPack(l, packSize);
       const price = prices.get(item.id) ?? l.unitPriceHt;
       return { itemId: item.id, amount: amount.toFixed(4), unitPriceHt: new D(price).toFixed(6) };
     });

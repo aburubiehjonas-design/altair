@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
@@ -481,12 +481,22 @@ describe("Demandes d'absence", () => {
     const r3 = await requestAbsence(cookCtx, { kind: "recuperation", startDate: future(30) });
     expect(await pendingRequestCount(A.ctx)).toBe(3);
     expect(await pendingRequestCount(cookCtx)).toBe(0);
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "absence_demande"), isNull(schema.notifications.readAt)))
+      ).length;
+    const before = await unread();
     await cancelAbsenceRequest(cookCtx, r3);
     await expect(cancelAbsenceRequest(cookCtx, r3)).rejects.toThrow(/en attente/);
     await expect(cancelAbsenceRequest(waiterCtx, r1)).rejects.toThrow(SpaceError);
     await decideAbsenceRequest(A.ctx, r1, true);
     await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà/);
     await decideAbsenceRequest(A.ctx, r2, false, "Service complet ce jour-là");
+    // Demandes annulée, acceptée et refusée : plus « non lues » chez les deux responsables.
+    expect([before, await unread()]).toEqual([6, 0]);
     // Annulée pendant que le responsable décide : la demande est verrouillée par l'annulation en cours, la décision lit encore
     // « en attente », puis l'annulation est validée. La décision doit être refusée et rien ne doit être posé au planning.
     const r4 = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(40) });

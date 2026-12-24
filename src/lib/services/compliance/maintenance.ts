@@ -25,7 +25,7 @@ import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -222,6 +222,44 @@ export async function equipmentRegister(
       ...costSummary(S.get(e.id), e.purchasePriceHt),
     };
   });
+}
+
+/** Entretiens dont la date est passée, le plus ancien d'abord : rappels de l'accueil et de la cloche. L'appelant a vérifié les droits. */
+export async function overdueServices(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const e = schema.equipment,
+    i = schema.maintenanceInterventions;
+  const eqs = await dbx
+    .select({
+      id: e.id,
+      name: e.name,
+      serviceEveryMonths: e.serviceEveryMonths,
+      installedOn: e.installedOn,
+    })
+    .from(e)
+    .where(and(eq(e.organizationId, organizationId), eq(e.establishmentId, establishmentId), isNull(e.archivedAt)));
+  if (!eqs.length) return [];
+  const done = await dbx
+    .select({ equipmentId: i.equipmentId, kind: i.kind, performedOn: i.performedOn, nextDueOn: i.nextDueOn })
+    .from(i)
+    .where(
+      and(
+        eq(i.organizationId, organizationId),
+        inArray(
+          i.equipmentId,
+          eqs.map((x) => x.id),
+        ),
+        isNull(i.cancelledAt),
+      ),
+    )
+    .orderBy(desc(i.performedOn), desc(i.createdAt));
+  const byEquipment = new Map<string, typeof done>();
+  for (const x of done) byEquipment.set(x.equipmentId, [...(byEquipment.get(x.equipmentId) ?? []), x]);
+  return eqs
+    .flatMap((x) => {
+      const dueOn = nextServiceOn(byEquipment.get(x.id) ?? [], x);
+      return dueOn && serviceDue(dueOn, today) === "overdue" ? [{ id: x.id, name: x.name, dueOn }] : [];
+    })
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
 
 /** Fiche d'un équipement en service : son état dans le registre et toutes ses interventions, annulées comprises. */
@@ -436,6 +474,10 @@ async function markRepaired(
     entityId: issue.id,
     before: { status: issue.status },
     after: { status: "resolu", resolution, ...(interventionId ? { interventionId } : {}) },
+  });
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
+    href: `/maintenance/pannes/${issue.id}`,
   });
   if (row.by !== ctx.userId)
     await dispatchNotification(tx, ctx.organizationId, [row.by], {

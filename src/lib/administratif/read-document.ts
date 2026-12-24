@@ -68,7 +68,11 @@ const MONTHS = [
   "novembre",
   "decembre",
 ];
-const DATE = String.raw`(\d{1,2})(?:er)?[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})`;
+/** « 31/12/2026 », « 1er mars 2027 » ou « 31/12/26 ». Année courte : jamais avec des espaces, un téléphone y ressemblerait. */
+const DATE = String.raw`(\d{1,2})(?:er)?(?:[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})|[/.-](\d{1,2})[/.-](\d{2}))(?![/.-]?\d)`;
+/** Date d'une correspondance dont les groupes de `DATE` commencent à `at`. */
+const dateOf = (m: RegExpMatchArray, at: number) =>
+  iso(m[at]!, (m[at + 1] ?? m[at + 3])!, m[at + 2] ?? `20${m[at + 4]}`);
 
 function iso(d: string, m: string, y: string): string | null {
   const month = /^\d+$/.test(m) ? Number(m) : MONTHS.indexOf(m) + 1;
@@ -78,13 +82,23 @@ function iso(d: string, m: string, y: string): string | null {
 /** Première date écrite juste après un mot qui l'annonce (40 caractères au plus entre les deux). */
 function dateAfter(text: string, cue: string): string | null {
   for (const m of text.matchAll(new RegExp(`(?:${cue})[^0-9]{0,40}${DATE}`, "g"))) {
-    const d = iso(m[1]!, m[2]!, m[3]!);
+    const d = dateOf(m, 1);
     if (d) return d;
   }
   return null;
 }
+/** « Valable du 01/01/26 au 31/12/26 », « période de garantie : du … au … » : la fin de la période est l'échéance. */
+const PERIOD = "valable|valide|validite|garantie|periode|couverture|effet";
+function endOfPeriod(text: string): string | null {
+  for (const m of text.matchAll(new RegExp(`(?:${PERIOD})[^0-9]{0,40}\\bdu ${DATE} (?:inclus )?au ${DATE}`, "g"))) {
+    const from = dateOf(m, 1),
+      to = dateOf(m, 6);
+    if (from && to && from < to) return to;
+  }
+  return null;
+}
 const EXPIRY =
-  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)";
+  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)|expirant le|prend fin le|se termine le";
 const ISSUED =
   "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
 
@@ -96,7 +110,7 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
     const score = patterns.reduce((a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0), 0);
     if (score && (!best || score > best.score)) best = { piece, score };
   }
-  const expiresOn = dateAfter(body, EXPIRY);
+  const expiresOn = dateAfter(body, EXPIRY) ?? endOfPeriod(body);
   const issuedOn = dateAfter(body, ISSUED);
   return {
     piece: best?.piece ?? null,

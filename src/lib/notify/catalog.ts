@@ -225,8 +225,16 @@ export const CATEGORIES: readonly Category[] = [
     code: "maintenance",
     label: "Pannes et réparations",
     description:
-      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",
-    kinds: ["panne_signalee", "petite_panne", "devis_a_valider", "devis_decide", "facture_rattachee", "panne_reparee"],
+      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée, entretien en retard.",
+    kinds: [
+      "panne_signalee",
+      "petite_panne",
+      "devis_a_valider",
+      "devis_decide",
+      "facture_rattachee",
+      "panne_reparee",
+      "entretien_a_suivre",
+    ],
     // Pannes : pour toutes les offres (Administratif › Pannes et entretien). « modules: [] » cachait le sujet : impossible à couper.
     needs: ["maintenance.report", "maintenance.manage", "maintenance.approve"],
     channels: { in_app: on, email: on, push: on, sms: off },

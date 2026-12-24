@@ -15,7 +15,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot 5 « Pennylane dans ALTAIR » : la comptabilité lue, exports FEC et grand livre. Aucun réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string;
+let est: string, bare: string;
 const TOKEN = "pl_test_0123456789abcdefWXYZ";
 const seen: { method: string; url: URL; body: unknown }[] = [];
 const res = (status: number, body: unknown = ""): Awaited<ReturnType<Fetcher>> => ({
@@ -65,6 +65,7 @@ beforeAll(async () => {
   B = await makeTenant("Voisin");
   const co = (await createCompany(A.ctx, { legalName: "Bistrot SAS" })).id;
   est = (await createEstablishment(A.ctx, { companyId: co, name: "Bistrot" })).id;
+  bare = (await createEstablishment(A.ctx, { companyId: co, name: "Sans Pennylane" })).id;
   await savePennylaneToken(A.ctx, est, TOKEN, db, fake);
 });
 afterAll(async () => {
@@ -107,6 +108,11 @@ describe("Pennylane dans ALTAIR, lot 5 : comptabilité", () => {
     });
     expect(await exportStatus(A.ctx, est, "gl", "78", db, fake)).toEqual({ status: "pending", url: null });
     await expect(requestExport(A.ctx, est, "fec", "2026-12-17", "2026-01-01", db, fake)).rejects.toThrow(/Période/);
+    // C19-070 : sans Pennylane, le refus se distingue d'une panne (l'écran propose de relier).
+    await expect(requestExport(A.ctx, bare, "fec", "2026-01-01", "2026-12-17", db, fake)).rejects.toMatchObject({
+      code: "introuvable",
+    });
+    expect(await exportStatus(A.ctx, bare, "fec", "77", db, fake)).toBeNull();
     const acts = (await db.select().from(schema.auditLog)).map((a) => a.action);
     expect(acts).toContain("pennylane.export.fec");
     // Audit sécurité N-09 : un responsable ou un compte « lecture » voit la finance mais n'exporte pas toute la comptabilité.

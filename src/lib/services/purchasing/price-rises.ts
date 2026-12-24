@@ -19,6 +19,7 @@ import {
   type RisePoint,
 } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { parisDate } from "@/lib/team/clock";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
@@ -45,17 +46,25 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
 }
 
 /** Premier prix connu par produit dans ]start ; today] : factures, réceptions et changements de prix catalogue. */
+/** Prix d'avant le passage au litre ou au kilo : un prix par fût ne se compare pas à un prix par litre (C03-077). */
+function oldUnitPrice(convertedAt: Date | undefined, c: { date: string; createdAt?: Date }): boolean {
+  if (!convertedAt) return false;
+  const day = parisDate(convertedAt);
+  return c.date < day || (c.date === day && (!c.createdAt || c.createdAt < convertedAt));
+}
+
 async function firstPricesInWindow(
   ctx: AccessContext,
   establishmentIds: string[],
   start: string,
   today: string,
   itemIds: string[],
+  convertedAt: ReadonlyMap<string, Date>,
   dbx: DB,
 ) {
   const out = new Map<string, RisePoint>();
   if (!itemIds.length || !establishmentIds.length) return out;
-  const cand: (RisePoint & { itemId: string })[] = [];
+  const cand: (RisePoint & { itemId: string; createdAt?: Date })[] = [];
   const inv = await dbx
     .select({
       itemId: schema.purchaseInvoiceLines.itemId,
@@ -110,6 +119,7 @@ async function firstPricesInWindow(
       price: schema.catalogPriceChanges.newPriceHt,
       date: schema.catalogPriceChanges.effectiveDate,
       supplier: schema.suppliers.name,
+      createdAt: schema.catalogPriceChanges.createdAt,
     })
     .from(schema.catalogPriceChanges)
     .leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.catalogPriceChanges.supplierId))
@@ -129,6 +139,7 @@ async function firstPricesInWindow(
       date: r.date,
       source: "catalogue",
       supplier: r.supplier ?? "Prix catalogue",
+      createdAt: r.createdAt,
     });
   const pl = await dbx
     .select({
@@ -158,7 +169,8 @@ async function firstPricesInWindow(
     });
   // Tri stable par date : à date égale, l'ordre facture → réception → catalogue est conservé.
   for (const c of [...cand].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)))
-    if (!out.has(c.itemId)) out.set(c.itemId, { price: c.price, date: c.date, source: c.source, supplier: c.supplier });
+    if (!out.has(c.itemId) && !oldUnitPrice(convertedAt.get(c.itemId), c))
+      out.set(c.itemId, { price: c.price, date: c.date, source: c.source, supplier: c.supplier });
   return out;
 }
 
@@ -182,6 +194,7 @@ export async function measureRisesUnchecked(
       name: schema.purchaseItems.name,
       unit: schema.purchaseItems.unit,
       category: schema.purchaseItems.category,
+      convertedAt: schema.purchaseItems.unitConvertedAt,
     })
     .from(schema.purchaseItems)
     .where(
@@ -193,23 +206,28 @@ export async function measureRisesUnchecked(
     );
   if (!items.length) return [];
   const ids = items.map((i) => i.id);
-  const [current, reference, qty, isDemo] = await Promise.all([
+  const [current, before, qty, isDemo] = await Promise.all([
     lastPricesUnchecked(ctx, establishmentIds, today, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true }),
     lastPricesUnchecked(ctx, establishmentIds, start, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true }),
     purchasedQuantitiesUnchecked(ctx, establishmentIds, addDays(today, -365), today, dbx),
     opts.isDemo ?? orgIsDemo(ctx, dbx),
   ]);
   const withPrice = items.filter((i) => current.has(i.id));
+  const convertedAt = new Map(items.flatMap((i) => (i.convertedAt ? [[i.id, i.convertedAt] as const] : [])));
+  const reference = new Map(
+    [...before].filter(([id]) => !convertedAt.has(id) || parisDate(convertedAt.get(id)!) <= start),
+  );
   const first = await firstPricesInWindow(
     ctx,
     establishmentIds,
     start,
     today,
     withPrice.filter((i) => !reference.has(i.id)).map((i) => i.id),
+    convertedAt,
     dbx,
   );
   const computedAt = new Date().toISOString();
-  return withPrice.map((item) => {
+  return withPrice.map(({ convertedAt: changedAt, ...item }) => {
     const c = current.get(item.id)!,
       r = reference.get(item.id) ?? null;
     const measure = measureRise({
@@ -218,7 +236,9 @@ export async function measureRisesUnchecked(
       current: { price: c.price, date: c.date, source: c.source, supplier: c.supplier },
       windowStart: start,
     });
-    const quantity12m = qty.quantity.get(item.id) ?? new D(0);
+    // Quantités de l'année en deux unités : l'impact annuel reste « Donnée manquante » jusqu'à une année entière dans la nouvelle.
+    const mixed = !!changedAt && parisDate(changedAt) > addDays(today, -365);
+    const quantity12m = mixed ? new D(0) : (qty.quantity.get(item.id) ?? new D(0));
     const firstPurchaseDate = qty.first.get(item.id) ?? null;
     return {
       item,

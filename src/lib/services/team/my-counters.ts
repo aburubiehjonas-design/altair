@@ -219,7 +219,8 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       label: `S${isoWeekNumber(m)}`,
       published,
       minutes: days.filter((d) => mondayOf(d.date) === m).reduce((n, d) => n + minutesOf(d), 0),
-      contract: c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
+      // Seulement un shift en prêt, son restaurant n'a pas publié : pas d'écart au contrat, la semaine n'est pas complète.
+      contract: shown(m) && c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
     });
   }
   return {

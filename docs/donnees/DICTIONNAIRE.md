@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-321 tables, 4269 colonnes, 1445 clés étrangères, 1525 index, 590 contrôles, 141 déclencheurs.
+321 tables, 4270 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -128,7 +128,7 @@ Journal d'audit append-only (aucune mise à jour/suppression applicative).
 
 Clés étrangères : `organization_id` → organizations(id), suppression mise à vide ; `user_id` → users(id), suppression mise à vide.
 
-Index : `audit_chain_idx` (unique) `btree (chain_key, chain_seq)` ; `audit_log_action_idx` `btree (action, created_at)` ; `audit_log_entity_idx` `btree (organization_id, entity_type, entity_id, created_at)` ; `audit_log_pkey` (clé primaire) `btree (id)` ; `audit_log_unchained_idx` `btree (id) WHERE ((chain_key IS NULL) OR (chain_seq IS NULL) OR (prev_hash IS NULL) OR (row_hash IS NULL))` ; `audit_log_user_id_fkx` `btree (user_id)` ; `audit_org_est_idx` `btree (organization_id, establishment_id, created_at)` ; `audit_org_idx` `btree (organization_id, created_at)`.
+Index : `audit_chain_idx` (unique) `btree (chain_key, chain_seq)` ; `audit_log_action_idx` `btree (action, created_at)` ; `audit_log_entity_idx` `btree (organization_id, entity_type, entity_id, created_at)` ; `audit_log_pkey` (clé primaire) `btree (id)` ; `audit_log_recent_idx` `btree (created_at, id)` ; `audit_log_unchained_idx` `btree (id) WHERE ((chain_key IS NULL) OR (chain_seq IS NULL) OR (prev_hash IS NULL) OR (row_hash IS NULL))` ; `audit_log_user_id_fkx` `btree (user_id)` ; `audit_org_est_idx` `btree (organization_id, establishment_id, created_at)` ; `audit_org_idx` `btree (organization_id, created_at)`.
 
 Déclencheurs : `audit_log_append_only`, `audit_log_chain`, `audit_log_no_truncate`.
 
@@ -4455,7 +4455,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [purchase_families](#t-purchase_families) | Catégories (familles) de produits propres à chaque restaurant (v0.356, demande du porteur du 12/12/2026) : ordre des pastilles, icône choisie ou image importée (déjà ramenée à la taille d'une icône par le navigateur). | 10 | RLS par organisation |
 | [purchase_invoice_lines](#t-purchase_invoice_lines) | — | 13 | RLS par organisation |
 | [purchase_invoices](#t-purchase_invoices) | — | 22 | RLS par organisation |
-| [purchase_items](#t-purchase_items) | — | 30 | RLS par organisation |
+| [purchase_items](#t-purchase_items) | — | 31 | RLS par organisation |
 | [purchase_order_groups](#t-purchase_order_groups) | Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon par établissement (lignes, réception, facture et stock propres à chacun). | 11 | RLS par organisation |
 | [purchase_order_lines](#t-purchase_order_lines) | — | 16 | RLS par organisation |
 | [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 44 | RLS par organisation |
@@ -5487,6 +5487,7 @@ Rôle non décrit dans le schéma.
 | `ciqual_code` | integer | oui |  |  |
 | `ciqual_source` | text | oui |  |  |
 | `ciqual_for_name` | text | oui |  |  |
+| `unit_converted_at` | timestamptz | oui |  |  |
 
 Clés étrangères : `allergens_verified_by` → users(id), suppression mise à vide ; `default_supplier_id` → suppliers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, default_supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `platform_item_id` → platform_catalog_items(id), suppression mise à vide.
 
@@ -6024,7 +6025,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `it
 
 Index : `supplier_offers_active_uq` (unique) `btree (item_id, supplier_id, lower(COALESCE(supplier_ref, ''::text))) WHERE (archived_at IS NULL)` ; `supplier_offers_created_by_fkx` `btree (created_by)` ; `supplier_offers_id_org_uq` (unique) `btree (id, organization_id)` ; `supplier_offers_item_id_fk_idx` `btree (item_id)` ; `supplier_offers_item_idx` `btree (organization_id, item_id)` ; `supplier_offers_pkey` (clé primaire) `btree (id)` ; `supplier_offers_platform_idx` `btree (platform_offer_id)` ; `supplier_offers_supplier_id_fk_idx` `btree (supplier_id)` ; `supplier_offers_supplier_idx` `btree (organization_id, supplier_id)` ; `supplier_offers_updated_by_fkx` `btree (updated_by)`.
 
-Contrôles : `supplier_offers_order_pack_ck` `CHECK (((order_pack_size IS NULL) OR (order_pack_size > (0)::numeric)))` ; `supplier_offers_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))` ; `supplier_offers_source_ck` `CHECK ((source = ANY (ARRAY['manual'::text, 'import'::text, 'migration'::text, 'demande_prix'::text])))` ; `supplier_offers_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
+Contrôles : `supplier_offers_order_pack_ck` `CHECK (((order_pack_size IS NULL) OR (order_pack_size > (0)::numeric)))` ; `supplier_offers_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))` ; `supplier_offers_source_ck` `CHECK ((source = ANY (ARRAY['manual'::text, 'import'::text, 'migration'::text, 'demande_prix'::text])))` ; `supplier_offers_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
 
 <a id="t-supplier_payment_notice_settings"></a>
 

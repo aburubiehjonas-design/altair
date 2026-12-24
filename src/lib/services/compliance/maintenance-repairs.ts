@@ -25,7 +25,7 @@ import {
   type MatchCandidate,
 } from "@/lib/maintenance/rules";
 import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/maintenance";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
@@ -260,6 +260,16 @@ export async function decideQuote(
       before: { status: q.status },
       after: { status: decision, note },
     });
+    const [waiting] = await tx
+      .select({ id: Q.id })
+      .from(Q)
+      .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")))
+      .limit(1);
+    if (!waiting)
+      await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["devis_a_valider"],
+        href: `/maintenance/pannes/${q.issueId}`,
+      });
     if (q.createdBy !== ctx.userId) {
       await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {
         category: "maintenance",

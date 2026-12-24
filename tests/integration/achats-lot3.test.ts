@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -124,8 +124,19 @@ describe("Commandes à valider", () => {
     expect(await kinds(chef.userId)).not.toContain("commande_a_valider");
     await rejectOrder(A.ctx, o.id, "Trop de vin cette semaine");
     expect(await kinds(chef.userId)).toContain("commande_refusee");
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "commande_a_valider"), isNull(schema.notifications.readAt)))
+      ).length;
+    expect(await unread()).toBe(0);
+    // Renvoyée aussitôt, même montant : une vraie nouvelle demande, pas un doublon.
     expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
+    expect(await unread()).toBe(1);
     await approveOrder(A.ctx, o.id);
+    expect(await unread()).toBe(0);
     expect(await kinds(chef.userId)).toContain("commande_validee");
   });
 });

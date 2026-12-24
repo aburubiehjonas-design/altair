@@ -492,6 +492,8 @@ export const auditLog = pgTable(
   },
   (t) => [
     index("audit_org_idx").on(t.organizationId, t.createdAt),
+    // Journal de toute la plateforme (administration ALTAIR), les plus récents d'abord : sans lui, la table est lue en entier.
+    index("audit_log_recent_idx").on(t.createdAt, t.id),
     index("audit_org_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
     uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq),
     // Historique d'une fiche (v0.462) : tous les événements d'un objet, du plus récent au plus ancien.

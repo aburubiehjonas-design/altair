@@ -229,4 +229,15 @@ describe("bande d'heures", () => {
     expect(k!.balance).toBe(0);
     expect((await cumulativeBalances(A.ctx, est, "2026-04-20")).get(id)!.minutes).toBe(0);
   });
+
+  it("une absence posée après l'ouverture de la page retire aussitôt le service du jour", async () => {
+    const id = await hire("Relecture");
+    for (let i = 0; i < 2; i++) await shift(id, addDays("2026-04-27", i));
+    // Équipe entière : lecture gardée en mémoire (deux salariés au moins).
+    const fait = async () =>
+      (await hourBankBalances(A.ctx, est, "2026-05-03")).find((e) => e.id === id)!.weeks[0]!.days[0]!.done / 60;
+    expect(await fait()).toBe(7);
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-04-27", kind: "absence_injustifiee" });
+    expect(await fait()).toBe(0);
+  });
 });

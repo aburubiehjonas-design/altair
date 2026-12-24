@@ -98,4 +98,12 @@ describe("cube de données", () => {
     expect(domainOfEntity("expense")).toBe("Finance et ventes");
     expect(domainOfEntity("zzz")).toBe("Autres");
   });
+
+  it("la période commence au 1er du mois à minuit, heure de Paris", async () => {
+    const since = async (at: string, mois: number) =>
+      (await runCube(admin.userId, { mois }, db, new Date(at))).since.toISOString();
+    // 1er janvier 2027, 0 h 30 à Paris : encore décembre à l'heure universelle.
+    expect(await since("2026-12-31T23:30:00Z", 1)).toBe("2026-12-31T23:00:00.000Z");
+    expect(await since("2026-12-15T12:00:00Z", 6)).toBe("2026-06-30T22:00:00.000Z");
+  });
 });

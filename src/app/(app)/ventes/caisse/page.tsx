@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
-import { cashpadToday, getCashpadSettings } from "@/lib/services/finance/cashpad";
+import { cashpadToday, closurePending, getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { CASHPAD_DEFAULT_BASE } from "@/lib/cashpad/client";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -24,7 +24,13 @@ import {
 } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
-import { disconnectCashpadAction, saveCashpadAction, syncCashpadAction, testCashpadAction } from "./actions";
+import {
+  disconnectCashpadAction,
+  rereadClosureAction,
+  saveCashpadAction,
+  syncCashpadAction,
+  testCashpadAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Caisse Cashpad" };
 export const dynamic = "force-dynamic";
@@ -283,7 +289,7 @@ export default async function CashpadPage({
 
       {st.closures.length > 0 && (
         <Card className="mt-6" data-cashpad-closures>
-          <CardTitle hint="Chaque clôture Cashpad devient un lot de ventes « Caisse Cashpad » (Ventes › Import)">
+          <CardTitle hint="Chaque clôture devient un lot de ventes « Caisse Cashpad ». Une clôture refusée est relue chaque jour.">
             Dernières clôtures lues
           </CardTitle>
           <div className="overflow-x-auto">
@@ -300,7 +306,11 @@ export default async function CashpadPage({
               </thead>
               <tbody>
                 {st.closures.map((c) => {
-                  const [label, tone] = RESULT[c.result];
+                  const [label, tone] = c.absent
+                    ? (["Import annulé", "neutral"] as const)
+                    : c.result !== "refused" && c.missed
+                      ? (["Incomplète", "warning"] as const)
+                      : RESULT[c.result];
                   return (
                     <tr key={c.sequentialId}>
                       <td className="num">n° {c.sequentialId}</td>
@@ -310,7 +320,19 @@ export default async function CashpadPage({
                       <td>
                         <Badge tone={tone}>{label}</Badge>
                       </td>
-                      <td className="max-w-96 text-xs text-muted">{c.note ?? ""}</td>
+                      <td className="col-span-full max-w-96 text-xs text-muted">
+                        {c.note ?? ""}
+                        {canSync && ready && (closurePending(c) || c.absent) && (
+                          <ActionForm
+                            action={rereadClosureAction}
+                            hidden={{ ...hidden, sequentialId: String(c.sequentialId) }}
+                            submit="Relire"
+                            pending="Lecture…"
+                            className="mt-2"
+                            buttonClass={small}
+                          />
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

@@ -11,7 +11,7 @@ import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
@@ -37,7 +37,7 @@ import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSess
 import { setAbsence } from "@/lib/services/team/planning";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
 import {
@@ -147,12 +147,31 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         lastName: schema.employees.lastName,
         team: schema.employees.team,
         userId: schema.employees.userId,
+        establishmentId: schema.employees.establishmentId,
       })
       .from(schema.employees)
       .where(
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, me.establishmentId),
+          // Un collègue prêté par un autre restaurant travaille ici cette semaine : il est au planning de l'équipe.
+          or(
+            eq(schema.employees.establishmentId, me.establishmentId),
+            inArray(
+              schema.employees.id,
+              dbx
+                .select({ id: schema.shifts.employeeId })
+                .from(schema.shifts)
+                .where(
+                  and(
+                    eq(schema.shifts.organizationId, ctx.organizationId),
+                    eq(schema.shifts.establishmentId, me.establishmentId),
+                    isNotNull(schema.shifts.employeeId),
+                    gte(schema.shifts.date, monday),
+                    lte(schema.shifts.date, sunday),
+                  ),
+                ),
+            ),
+          ),
         ),
       )
       .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.firstName})`)),
@@ -169,7 +188,8 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
       )
       .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
   ]);
-  const ids = emps.map((e) => e.id);
+  // Absences d'un collègue prêté : elles relèvent du planning de son restaurant, peut-être pas encore publié.
+  const ids = emps.filter((e) => e.establishmentId === me.establishmentId).map((e) => e.id);
   const absences = ids.length
     ? await dbx
         .select()
@@ -324,6 +344,8 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     monday: w.monday,
     days: w.days,
     published: w.published || away.length > 0,
+    // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
+    ownPublished: w.published,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
@@ -924,7 +946,7 @@ export async function requestAbsence(
     await dispatchNotification(tx, ctx.organizationId, managers, {
       category: "absences",
       kind: "absence_demande",
-      title: `Demande d'absence : ${me.firstName} ${me.lastName}`,
+      title: absenceTitle(me),
       body: what,
       href: "/equipe/demandes",
       establishmentId: me.establishmentId,
@@ -1037,7 +1059,7 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
           eq(schema.absenceRequests.status, "en_attente"),
         ),
       )
-      .returning({ id: schema.absenceRequests.id });
+      .returning();
     if (!r) throw new SpaceError("Seule une demande en attente peut être annulée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1047,8 +1069,23 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
       entityId: me.id,
       after: { id },
     });
+    await settleAbsence(tx, ctx.organizationId, me, r);
   });
 }
+
+/** Demande traitée ou annulée : elle n'est plus « non lue » chez les responsables. */
+const settleAbsence = (
+  tx: Parameters<typeof settleNotifications>[0],
+  organizationId: string,
+  e: { firstName: string; lastName: string },
+  r: Parameters<typeof describeRequest>[0],
+) =>
+  settleNotifications(tx, organizationId, {
+    kinds: ["absence_demande"],
+    title: absenceTitle(e),
+    body: describeRequest(r),
+  });
+const absenceTitle = (e: { firstName: string; lastName: string }) => `Demande d'absence : ${e.firstName} ${e.lastName}`;
 
 /**
  * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
@@ -1184,9 +1221,15 @@ export async function decideAbsenceRequest(
     });
     const cfg = await teamMailConfig(ctx.organizationId, tx);
     const [e] = await tx
-      .select({ email: schema.employees.email, firstName: schema.employees.firstName, userId: schema.employees.userId })
+      .select({
+        email: schema.employees.email,
+        firstName: schema.employees.firstName,
+        lastName: schema.employees.lastName,
+        userId: schema.employees.userId,
+      })
       .from(schema.employees)
       .where(eq(schema.employees.id, r.r.employeeId));
+    if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
     if (e?.userId) {
       // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
       const d = await dispatchNotification(tx, ctx.organizationId, [e.userId], {
