@@ -126,3 +126,22 @@ describe("Seuils d'achat (ADR-090)", () => {
     expect((await getPurchaseControl(B.ctx, null)).effective.origin.riseThresholdPct).toBe("cahier_des_charges");
   });
 });
+
+describe("Deux personnes à la fois", () => {
+  it("C07-045 : deux personnes sur les mêmes seuils, chacune garde son changement", async () => {
+    const vide = { riseThresholdPct: "", riseWindowDays: "", receptionTolerancePct: "", priceTolerancePct: "" };
+    await savePurchaseControl(A.ctx, { ...vide, establishmentId: e2, riseThresholdPct: "7" });
+    // Page ouverte avant cet enregistrement : seule la fenêtre a été touchée.
+    await savePurchaseControl(
+      A.ctx,
+      { ...vide, establishmentId: e2, riseWindowDays: "30" },
+      db,
+      new Set(["riseThresholdPct", "receptionTolerancePct", "priceTolerancePct", "requireCustomerRef"]),
+    );
+    const own = (await getPurchaseControl(A.ctx, e2)).own!;
+    expect([Number(own.riseThresholdPct), own.riseWindowDays]).toEqual([7, 30]);
+    // Champ vidé exprès : la valeur est bien retirée.
+    await savePurchaseControl(A.ctx, { ...vide, establishmentId: e2 });
+    expect((await getPurchaseControl(A.ctx, e2)).own!.riseThresholdPct).toBeNull();
+  });
+});

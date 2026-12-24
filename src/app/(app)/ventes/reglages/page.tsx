@@ -174,6 +174,7 @@ export default async function SalesSettingsPage({
                             action={deleteRuleAction}
                             hidden={{ id: r.id }}
                             submit="Retirer"
+                            confirm={`Retirer « ${r.matchLabel} » ? Ses ventes, passées comprises, ne seront plus classées par cette correspondance.`}
                             className="space-y-0"
                             buttonClass={small}
                           />
@@ -295,6 +296,7 @@ export default async function SalesSettingsPage({
                               action={deleteServiceAction}
                               hidden={{ id: p.id, establishmentId: e.id }}
                               submit="Supprimer"
+                              confirm={`Supprimer « ${p.name} » ? Les ventes, passées comprises, ne seront plus rangées dans ce service d'après leur heure.`}
                               className="space-y-0"
                               buttonClass={small}
                             />

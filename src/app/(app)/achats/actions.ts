@@ -19,6 +19,7 @@ import {
   updateSupplier,
   type InvoiceInput,
 } from "@/lib/services/purchasing/purchases";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { deleteProduct } from "@/lib/services/purchasing/products";
 import {
@@ -181,14 +182,19 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
-    await savePurchaseControl(s.ctx, {
-      establishmentId: String(f.get("establishmentId") ?? ""),
-      riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
-      riseWindowDays: String(f.get("riseWindowDays") ?? ""),
-      receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
-      priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
-      requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
-    });
+    await savePurchaseControl(
+      s.ctx,
+      {
+        establishmentId: String(f.get("establishmentId") ?? ""),
+        riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
+        riseWindowDays: String(f.get("riseWindowDays") ?? ""),
+        receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
+        priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
+        requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
+      },
+      undefined,
+      champsInchanges(f),
+    );
   } catch (e) {
     return formError(e, "seuils d'achat");
   }
