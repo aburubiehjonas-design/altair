@@ -8,6 +8,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
+import { yearCounters } from "@/lib/services/finance/month-close";
+import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { createEmployee } from "@/lib/services/team/team";
@@ -144,6 +146,28 @@ describe("masse salariale d'une année", () => {
   });
 });
 
+describe("résultat d'une année, montant seul (taux d'impôt de Bénéfice)", () => {
+  const montants = async () => {
+    const inp = await loadOperatingInputs(A.ctx, [est], YEAR);
+    const v = (p: typeof YEAR, amountOnly: boolean) =>
+      operatingResultFromInputs(inp, p, [est], false, { amountOnly }).payrollChargesHt.value;
+    const mars = { from: "2026-03-01", to: "2026-03-31" };
+    // Deux fois : le second passage relit la masse salariale déjà calculée.
+    for (const p of [YEAR, mars, YEAR, mars]) expect(v(p, true)).toBe(v(p, false));
+    return v(YEAR, true);
+  };
+
+  it("égal au calcul complet, et suit une modification de shift", async () => {
+    await run(sql`UPDATE payroll_parameters SET employer_charge_pct = 40`);
+    const avant = await montants();
+    expect(avant).not.toBeNull();
+    expect(await montants()).toBe(avant);
+    await run(sql`UPDATE shifts SET actual_end = '17:00' WHERE establishment_id = ${est2}`);
+    await run(sql`UPDATE shifts SET end_time = '17:00' WHERE employee_id = ${lea} AND establishment_id = ${est}`);
+    expect(await montants()).not.toBe(avant);
+  });
+});
+
 describe("bande d'heures d'une année", () => {
   const lire = (dbx?: DB) => hourBankBalances(A.ctx, est, "2026-12-20", { includePlanned: true }, dbx);
 
@@ -165,6 +189,47 @@ describe("bande d'heures d'une année", () => {
       ["contrat modifié", () => sql`UPDATE employee_contracts SET weekly_hours = 35 WHERE employee_id = ${lea}`],
     ]);
     expect(await lecturesDe("shifts", lire)).toBe(0);
+  });
+});
+
+describe("compteurs d'une année (Fin de mois)", () => {
+  const contrat = () => [{ employeeId: lea, kind: "cdi", weeklyHours: "39", startDate: "2026-01-05", endDate: null }];
+  const lire = (dbx: DB = db) => yearCounters(A.ctx, [lea], [], contrat(), "2026-12-31", dbx);
+  const org = () => A.ctx.organizationId,
+    user = () => A.ctx.userId;
+
+  it("suit les services, les pointages et les absences", async () => {
+    await suivre(lire, [
+      [
+        "semaine de 45 h",
+        () => sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, created_by)
+          SELECT ${org()}, ${est}, ${lea}, 'Cuisine', d::date, '09:00', '18:00', ${user()} FROM generate_series('2026-06-01'::date, '2026-06-05', '1 day') d`,
+      ],
+      ["service allongé", () => sql`UPDATE shifts SET end_time = '19:00' WHERE date = '2026-06-01'`],
+      [
+        "pointages plus courts que prévu",
+        () => sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, created_by)
+          VALUES (${org()}, ${est}, ${lea}, 'in', '2026-06-02T07:00:00Z', '2026-06-02', 'manuel', ${user()}), (${org()}, ${est}, ${lea}, 'out', '2026-06-02T14:00:00Z', '2026-06-02', 'manuel', ${user()})`,
+      ],
+      [
+        "pointages annulés",
+        () => sql`UPDATE clock_events SET status = 'annule', cancel_reason = 'Erreur' WHERE day = '2026-06-02'`,
+      ],
+      [
+        "congé posé",
+        () =>
+          sql`INSERT INTO planning_absences (organization_id, employee_id, date, kind, created_by) VALUES (${org()}, ${lea}, '2026-06-03', 'conge_paye', ${user()})`,
+      ],
+      ["congé retiré", () => sql`DELETE FROM planning_absences WHERE employee_id = ${lea}`],
+      ["service supprimé", () => sql`DELETE FROM shifts WHERE date = '2026-06-04'`],
+    ]);
+    expect(await lecturesDe("shifts", lire)).toBe(0);
+  });
+
+  it("un contrat changé compte tout de suite, sans relire l'année", async () => {
+    const extra = [{ ...contrat()[0]!, kind: "extra" }];
+    expect((await lire()).overtimeYear).toHaveLength(1);
+    expect((await yearCounters(A.ctx, [lea], [], extra, "2026-06-30", db)).overtimeYear).toHaveLength(0);
   });
 });
 
