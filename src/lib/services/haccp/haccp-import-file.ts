@@ -63,6 +63,6 @@ export async function openHistoryFile(fileName: string, bytes: Uint8Array): Prom
   }
   if (!/\.(csv|txt|tsv|xls)$/i.test(fileName))
     throw new HaccpImportError("Format non reconnu : envoyez un fichier Excel, CSV ou PDF.");
-  const parsed = Papa.parse<string[]>(text.replace(/(\r?\n)+$/, ""), { delimiter: guessDelimiter(text) });
+  const parsed = Papa.parse<string[]>(text.trimEnd(), { delimiter: guessDelimiter(text) });
   return { mime: "text/csv", tables: [{ name: "", rows: parsed.data }], pdfText: null };
 }

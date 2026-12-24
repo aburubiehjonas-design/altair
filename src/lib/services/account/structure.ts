@@ -1,3 +1,4 @@
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -289,10 +290,7 @@ export const establishmentSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v ?? "").trim().toLowerCase() || null)
-    .refine(
-      (v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
-      "E-mail de l'établissement invalide.",
-    ),
+    .refine((v) => v === null || estAdresseMail(v), "E-mail de l'établissement invalide."),
   contactPhone: z
     .string()
     .optional()

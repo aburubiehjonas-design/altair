@@ -6,7 +6,8 @@ import { correctiveCounts, listCorrectiveActions, openCorrectiveActionTx } from 
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { listReadings, readingCounts } from "@/lib/services/haccp/haccp";
 import { haccpHistory, haccpHistoryPage } from "@/lib/services/haccp/haccp-history";
-import { recallOverview } from "@/lib/services/haccp/product-recalls";
+import { startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
+import { openRecallAlerts, recallOverview } from "@/lib/services/haccp/product-recalls";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -130,12 +131,66 @@ describe("registres longs", () => {
         source: "rappel_produit",
         sourceId: r.id,
         dedupKey: `rappel:${i}`,
-        title: "Rappel fictif",
+        title: "Rappel produit (à vérifier) : fictif",
         detail: "Fictif",
         detectedAt: r.publishedAt,
       });
     const { mine } = await recallOverview(A.ctx, est);
     expect(mine).toHaveLength(211);
     expect(mine.at(-1)!.label).toBe("Produit fictif 210");
+  });
+
+  it("C01-073 : le bandeau rouge garde un rappel certain et ancien derrière 211 rappels à vérifier", async () => {
+    const [sure] = await db
+      .insert(schema.productRecalls)
+      .values({ sourceId: 950_000, label: "Fromage rappelé", publishedAt: new Date("2025-01-10T08:00:00Z") })
+      .returning();
+    await openCorrectiveActionTx(db, {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      source: "rappel_produit",
+      sourceId: sure!.id,
+      dedupKey: "rappel:certain",
+      title: "Rappel produit (concerné) : Fromage rappelé",
+      detail: "Fictif",
+      detectedAt: sure!.publishedAt,
+    });
+    const alerts = await openRecallAlerts(A.ctx, est);
+    expect(alerts).toHaveLength(212);
+    expect(alerts[0]).toMatchObject({ label: "Fromage rappelé", strength: "certain" });
+  });
+
+  it("C01-072 : intoxication, les plats témoins du jour du repas sont trouvés derrière 260 étiquettes", async () => {
+    const label = (kind: "production" | "temoin", productLabel: string, lotNumber: string, producedAt: string) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      kind,
+      productLabel,
+      lotNumber,
+      producedAt: new Date(producedAt),
+      dlc: "2026-10-20",
+      shelfLifeDays: 5,
+      format: "62x29",
+      printedBy: A.userId,
+    });
+    await db.insert(schema.kitchenLabels).values([
+      ...Array.from({ length: 260 }, (_, i) =>
+        label("production", "Sauce", `P-${i}`, i % 2 ? "2026-10-08T09:00:00Z" : "2026-10-09T09:00:00Z"),
+      ),
+      label("temoin", "Potage", "T-VEILLE", "2026-10-09T10:00:00Z"),
+      label("temoin", "Blanquette", "T-MIDI", "2026-10-10T10:00:00Z"),
+      // 1 h du matin le 11 : encore le service du 10.
+      label("temoin", "Crème brûlée", "T-NUIT", "2026-10-10T23:00:00Z"),
+    ]);
+    const r = await startTiacSuspicion(
+      A.ctx,
+      { establishmentId: est, mealDate: "2026-10-10", dishes: "Blanquette" },
+      NOW,
+    );
+    expect(r.witnesses.map((w) => w.lotNumber)).toEqual(["T-MIDI", "T-NUIT", "T-VEILLE"]);
+    expect(r.productions).toHaveLength(260);
+    const list = await listCorrectiveActions(A.ctx, [est], { limit: 500 });
+    const detail = list.find((x) => x.action.id === r.actionId)!.action.detail!;
+    expect(detail).toContain("3 plats témoins : Blanquette (T-MIDI), Crème brûlée (T-NUIT), Potage (T-VEILLE).");
   });
 });
