@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { channelProof } from "@/lib/reservations/consent-proof";
 import type { Metadata } from "next";
@@ -450,7 +451,7 @@ export default async function CustomerPage({
                 </label>
                 <div>
                   <Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
-                  <select
+                  <KeptSelect
                     id="c-src"
                     name="source"
                     defaultValue={
@@ -464,7 +465,7 @@ export default async function CustomerPage({
                         {x.label}
                       </option>
                     ))}
-                  </select>
+                  </KeptSelect>
                 </div>
               </ActionForm>
             )}
