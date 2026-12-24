@@ -160,7 +160,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
       y -= lh;
     }
   };
-  for (const b of blocks) {
+  for (const [i, b] of blocks.entries()) {
     await souffler();
     switch (b.kind) {
       case "title":
@@ -173,7 +173,8 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         y -= 8;
         break;
       case "heading":
-        ensure(Math.max(40, Math.min(b.keep ?? 0, A4.h - M.top - M.bottom)));
+        // Un titre suivi d'un tableau emporte l'en-tête et le début de la première ligne (C06-120).
+        ensure(Math.max(blocks[i + 1]?.kind === "table" ? 110 : 40, Math.min(b.keep ?? 0, A4.h - M.top - M.bottom)));
         y -= 8;
         draw(b.text, bold, 11);
         y -= 2;
@@ -235,17 +236,37 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           bold,
           true,
         );
-        ensure(head.h + lh * 2);
+        // L'en-tête ne reste jamais seul en bas de page : la première ligne le suit, entière ou coupée (C06-120).
+        const first = b.rows[0] ? row(b.rows[0], reg, false).h : 0;
+        ensure(head.h + Math.min(Math.max(first, lh * 2), lh * 5 + pad * 2));
         paint(head);
-        for (const cells of b.rows) {
+        for (const [n, cells] of b.rows.entries()) {
           await souffler();
           const r = row(cells, reg, false);
-          if (y - r.h < M.bottom) {
+          const nextPage = () => {
             page = doc.addPage([A4.w, A4.h]);
             y = A4.h - M.top;
             paint(head);
+          };
+          const tall = r.h > A4.h - M.top - M.bottom - head.h;
+          if (!tall && (n > 0 || y - r.h >= M.bottom)) {
+            if (y - r.h < M.bottom) nextPage();
+            paint(r);
+            continue;
           }
-          paint(r);
+          // Ligne plus haute qu'une page (80 extincteurs notés un par ligne) : elle continue page suivante. Avant, la fin
+          // était tracée sous le bas du papier et manquait au registre, sans un mot (C06-119).
+          const count = Math.max(...r.wrapped.map((l) => l.length));
+          for (let from = 0; from < count;) {
+            let fits = Math.floor((y - M.bottom - pad * 2) / lh);
+            if (fits < Math.min(5, count - from)) {
+              nextPage();
+              fits = Math.floor((y - M.bottom - pad * 2) / lh);
+            }
+            const part = Math.min(fits, count - from);
+            paint({ ...r, wrapped: r.wrapped.map((l) => l.slice(from, from + part)), h: part * lh + pad * 2 });
+            from += part;
+          }
         }
         y -= 8;
         break;
