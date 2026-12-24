@@ -90,7 +90,17 @@ describe("HX-01 : un salarié propose, un responsable clôt", () => {
     await expect(decideCorrectiveAction(staff, id, "valider")).rejects.toThrow();
     // Refus : la proposition est effacée, le motif gardé, l'auteur prévenu.
     await expect(decideCorrectiveAction(chef, id, "refuser", "")).rejects.toThrow(/pourquoi/i);
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.userId, director.userId), sql`${schema.notifications.readAt} is null`))
+      ).filter((n) => n.title === "Écart à valider : Colis de viande ouvert").length;
+    expect(await unread()).toBe(1);
     await decideCorrectiveAction(chef, id, "refuser", "Il faut jeter le colis");
+    // Réglé par le chef : plus « non lu » chez le directeur.
+    expect(await unread()).toBe(0);
     row = await action(id);
     expect(row).toMatchObject({
       proposedAt: null,
@@ -100,6 +110,7 @@ describe("HX-01 : un salarié propose, un responsable clôt", () => {
     });
     expect(await notes(staff.userId, "ecart_a_valider")).toBe(1);
     await closeCorrectiveAction(staff, id, { immediateAction: "jetes", actionTaken: "Colis jeté, perte déclarée" });
+    expect(await unread()).toBe(1);
     await decideCorrectiveAction(chef, id, "valider");
     row = await action(id);
     expect(row.closedBy).toBe(chef.userId);

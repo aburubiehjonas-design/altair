@@ -25,7 +25,7 @@ import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -479,6 +479,10 @@ async function markRepaired(
     entityId: issue.id,
     before: { status: issue.status },
     after: { status: "resolu", resolution, ...(interventionId ? { interventionId } : {}) },
+  });
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
+    href: `/maintenance/pannes/${issue.id}`,
   });
   if (row.by !== ctx.userId)
     await dispatchNotification(tx, ctx.organizationId, [row.by], {
