@@ -13,7 +13,7 @@ export async function prefillFromSiretAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("structure.manage");
   const establishmentId = String(f.get("establishmentId") ?? "");
-  if (!UUID.test(establishmentId)) return { status: "error", message: "Établissement inconnu." };
+  if (!UUID.test(establishmentId)) return { status: "error", message: "Restaurant non reconnu : rechargez la page." };
   try {
     const r = await prefillEstablishmentFromSiret(s.ctx, establishmentId, String(f.get("siret") ?? ""));
     revalidatePath("/connect/comptes");

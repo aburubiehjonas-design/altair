@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { inviteMember } from "@/lib/services/account/members";
+import { acceptInvite } from "@/lib/services/team/employee-space";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
@@ -285,5 +287,51 @@ describe("Commande récurrente", () => {
     expect(notes.map((n) => [n.title, n.body])).toEqual([
       ["Commande récurrente non préparée : Cave du lundi", expect.stringMatching(/Fournisseur archivé/)],
     ]);
+  });
+
+  it("personne en congé : un autre responsable des achats est prévenu aussi (audit notifications, tour 21)", async () => {
+    const r = await inviteMember(A.ctx, {
+      name: "Rita Relais",
+      email: "rita.relais@test.local",
+      role: "manager",
+      allEstablishments: true,
+    });
+    const rita = (await acceptInvite(r.token!, "UnTresBonMotDePasse-42", { ip: "203.0.113.62", userAgent: "vitest" }))
+      .userId;
+    const told = async () => {
+      await db.delete(schema.notifications);
+      await db.update(schema.orderTemplates).set({ lastPreparedOn: null });
+      await runOrderTemplates();
+      return (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "commande_recurrente")))
+        .map((n) => n.userId)
+        .sort();
+    };
+    expect(await told()).toEqual([A.userId]);
+    const [emp] = await db
+      .insert(schema.employees)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: e1,
+        team: "Salle",
+        registryNumber: 9001,
+        firstName: "Chef",
+        birthName: "Absent",
+        lastName: "Absent",
+        userId: A.userId,
+      })
+      .returning();
+    await db.insert(schema.planningAbsences).values({
+      organizationId: A.org.id,
+      employeeId: emp!.id,
+      date: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date()),
+      kind: "conge_paye",
+      createdBy: A.userId,
+    });
+    expect(await told()).toEqual([A.userId, rita].sort());
+    // Le brouillon prêt à relire aussi, pas seulement l'échec.
+    await setSupplierArchived(A.ctx, habituel, false);
+    expect(await told()).toEqual([A.userId, rita].sort());
+    const [n] = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, rita));
+    expect(n!.title).toMatch(/prête à relire/);
   });
 });

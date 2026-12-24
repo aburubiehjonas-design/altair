@@ -54,7 +54,7 @@ export function IconPicker({
         onClick={() => setOpen(!open)}
         className="grid h-12 w-12 place-items-center rounded-xl border border-border bg-surface hover:border-accent disabled:opacity-50 touch-manipulation"
       >
-        <Img src={iconSrc(value)} alt="" className="h-8 w-8 rounded-md object-cover" />
+        <Img src={iconSrc(value)} alt="" className="h-8 w-8 rounded-md object-cover" loading="lazy" />
       </button>
       {open && (
         <div

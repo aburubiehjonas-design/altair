@@ -114,6 +114,16 @@ describe("publicité en lecture", () => {
     await chooseMetaAdAccount(A.ctx, est, "act_111111");
   });
 
+  it("autre compte choisi pendant la lecture : les dépenses de l'ancien ne sont pas gardées (C12-050)", async () => {
+    const pendant: MetaFetcher = async (url, init) => {
+      if (url.includes("act_111111")) await chooseMetaAdAccount(A.ctx, est, "act_222222");
+      return fake(url, init);
+    };
+    expect(await syncAdSpend(TODAY, NOW, undefined, pendant)).toEqual({ read: 0, failed: 0 });
+    expect(await db.$count(schema.adSpendDays)).toBe(0);
+    await chooseMetaAdAccount(A.ctx, est, "act_111111");
+  });
+
   it("lit les dépenses jour par jour, uniquement en GET, au plus toutes les 6 h", async () => {
     calls.length = 0;
     expect(await syncAdSpend(TODAY, NOW, undefined, fake)).toEqual({ read: 1, failed: 0 });

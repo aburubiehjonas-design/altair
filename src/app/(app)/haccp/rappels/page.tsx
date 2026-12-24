@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
-import { closeCorrectiveActionAction } from "../auto-actions";
+import { closeCorrectiveActionAction, decideCorrectiveActionAction } from "../auto-actions";
 import { checkRecallsNowAction } from "../hygiene-actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pageDemandee } from "@/lib/format/pagination";
@@ -38,9 +38,10 @@ const QUICK_ANSWERS = [
   { label: "Déjà consommé", text: "Produit déjà consommé avant le rappel : rien à retirer" },
 ] as const;
 
-function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
+function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: boolean; canManage: boolean }) {
   const open = !!r.action && !r.action.closedAt;
   const strength = r.action ? strengthOfTitle(r.action.title) : null;
+  const waiting = open && !!r.action?.proposedAt;
   return (
     <Card
       className={open ? (strength === "a_verifier" ? "border-2 border-warning" : "border-2 border-danger") : undefined}
@@ -62,6 +63,8 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
         {r.action ? (
           r.action.closedAt ? (
             <Badge tone="success">Traité</Badge>
+          ) : waiting ? (
+            <Badge tone="warning">À valider</Badge>
           ) : (
             <Badge tone={strength === "a_verifier" ? "warning" : "danger"}>
               {strength === "a_verifier"
@@ -143,7 +146,31 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
                 <li>Toucher ce que vous avez fait.</li>
               </ol>
             </div>
-            {canRecord && (
+            {/* C01-135 : la réponse de l'équipe ne se voyait nulle part ici, chacun la redonnait. */}
+            {waiting && (
+              <div className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg" data-recall-waiting>
+                <p>
+                  <span className="font-medium">Réponse de l&apos;équipe&nbsp;:</span> {r.action.proposedAction}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {fmtDateTime(new Date(r.action.proposedAt!))} · en attente du responsable
+                </p>
+                {canManage && (
+                  <ActionForm
+                    action={decideCorrectiveActionAction}
+                    hidden={{ id: r.action.id, decision: "valider" }}
+                    submit="Valider cette réponse"
+                    className="mt-2"
+                  />
+                )}
+              </div>
+            )}
+            {!waiting && r.action.refusalNote && (
+              <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+                Refusé&nbsp;: {r.action.refusalNote}
+              </p>
+            )}
+            {canRecord && (!waiting || canManage) && (
               <>
                 <div className="grid grid-cols-2 gap-2">
                   {QUICK_ANSWERS.map((a) => (
@@ -195,6 +222,7 @@ export default async function RecallsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const q = typeof sp.q === "string" ? sp.q : "";
   const canRecord = hasPermission(s.ctx, "haccp.record");
+  const canManage = hasPermission(s.ctx, "haccp.manage");
   const data = est ? await recallOverview(s.ctx, est.id, { search: q }) : null;
   const open = data?.mine.filter((r) => !r.action?.closedAt) ?? [];
   const closed = data?.mine.filter((r) => r.action?.closedAt) ?? [];
@@ -260,7 +288,7 @@ export default async function RecallsPage({
                 <ul className="space-y-4">
                   {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
                     <li key={r.id}>
-                      <RecallCard r={r} canRecord={canRecord} />
+                      <RecallCard r={r} canRecord={canRecord} canManage={canManage} />
                     </li>
                   ))}
                 </ul>
@@ -276,7 +304,7 @@ export default async function RecallsPage({
                       Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
                     </summary>
                     {closed.slice(done.debut, done.debut + MINE_PER_PAGE).map((r) => (
-                      <RecallCard key={r.id} r={r} canRecord={canRecord} />
+                      <RecallCard key={r.id} r={r} canRecord={canRecord} canManage={canManage} />
                     ))}
                     <Pager
                       page={done.page}
@@ -303,7 +331,7 @@ export default async function RecallsPage({
             ) : (
               <>
                 {pageRows.map((r) => (
-                  <RecallCard key={r.id} r={r} canRecord={false} />
+                  <RecallCard key={r.id} r={r} canRecord={false} canManage={false} />
                 ))}
                 <Pager page={page} pages={pages} href={pageHref} label="Pages des rappels alimentaires" />
               </>

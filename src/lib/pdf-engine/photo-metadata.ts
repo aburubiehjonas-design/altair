@@ -2,7 +2,8 @@
  * Informations cachées dans une photo (auteur, appareil, lieu de la prise de vue, retouches, vignette d'origine) :
  * retirées des octets du fichier, sans décoder ni recompresser l'image. Le profil de couleurs, lui, est gardé.
  */
-import { decodePDFRawStream, PDFArray, type PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
+import { PDFArray, type PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
+import { streamBytes } from "./stream-bytes";
 
 const ascii = (b: Uint8Array, at: number, text: string) =>
   at + text.length <= b.length && [...text].every((c, i) => b[at + i] === c.charCodeAt(0));
@@ -93,7 +94,7 @@ export function cleanPhotos(doc: PDFDocument): void {
     const wrap = o.dict.clone(context);
     wrap.set(filterKey, context.obj(names.slice(0, -1).map((n) => n!)));
     if (parms instanceof PDFArray) wrap.set(parmsKey, context.obj(parms.asArray().slice(0, -1)));
-    const bytes = clean(decodePDFRawStream(PDFRawStream.of(wrap, o.contents)).decode());
+    const bytes = clean(streamBytes(PDFRawStream.of(wrap, o.contents)));
     const dict = o.dict.clone(context);
     dict.set(filterKey, last);
     const own = parms instanceof PDFArray ? parms.asArray().at(-1) : undefined;

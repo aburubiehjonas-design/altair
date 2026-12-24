@@ -85,6 +85,8 @@ export const PERSONAL_ENTRIES = [
 const TAB_SETS: Record<string, readonly string[]> = {
   direction: ["/", "/finance/resultat"],
   finance: ["/", "/finance/resultat", "/banque"],
+  // Rôle « Finance » seul (audit 360°, C08-076) : les pages du module, sans accueil commun.
+  tresorerie: ["/finance/mon-argent", "/finance/factures", "/finance/a-payer", "/banque"],
   exploitation: ["/", "/planning", "/haccp"],
   cuisine: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
   rh: ["/equipe", "/planning", "/pointeuse", "/moi/profil"],
@@ -100,6 +102,9 @@ export const TAB_ENTRY: Record<string, Permission | null> = {
   "/": "dashboard.view",
   "/finance/resultat": "finance.view",
   "/banque": "bank.view",
+  "/finance/mon-argent": "finance.view",
+  "/finance/factures": "finance.view",
+  "/finance/a-payer": "finance.view",
   "/planning": "team.view",
   "/equipe": "team.view",
   "/pointeuse": "clock.view",
@@ -133,6 +138,30 @@ export interface NavPlan {
   search: boolean;
 }
 
+/** Compte partagé de la cuisine : ni tableau de bord, ni espace salarié, ni équipe à gérer, mais la borne de pointage. */
+const isSharedKitchen = (ctx: AccessContext) =>
+  hasPermission(ctx, "clock.kiosk") &&
+  !(["dashboard.view", "self.view", "team.view"] as const).some((p) => hasPermission(ctx, p));
+
+/** Rôle « Finance » par module : il lit les achats pour ses factures, sans gérer ni stock ni équipe. */
+const financeOnly = (ctx: AccessContext) =>
+  hasPermission(ctx, "finance.view") &&
+  !(["dashboard.view", "team.view", "stock.view"] as const).some((p) => hasPermission(ctx, p));
+
+/**
+ * Loupe, Ctrl K et page /recherche (audit 360°, C08-078) : ouvertes à tout compte qui gère quelque chose. Les rôles « RH et
+ * planning », « Achats » et les rôles par module n'avaient aucune recherche, faute de tableau de bord. Un salarié et le compte
+ * partagé de la cuisine n'en ont toujours pas. Chaque résultat garde le droit de sa famille : rien de plus n'est lisible.
+ */
+export function canSearch(ctx: AccessContext): boolean {
+  if (hasPermission(ctx, "dashboard.view")) return true;
+  if (isSharedKitchen(ctx)) return false;
+  if ((["team.view", "purchases.view", "marketing.view", "finance.view"] as const).some((p) => hasPermission(ctx, p)))
+    return true;
+  // Rôle « HACCP » par module : une personne nommée, pas la tablette de la cuisine.
+  return ctx.role === "module" && hasPermission(ctx, "haccp.view");
+}
+
 /**
  * `view` : packs de l'organisation et interrupteurs Finance/Pilotage (src/lib/modules/packs.ts). Absent : tout est proposé
  * (règle des droits seule).
@@ -149,7 +178,8 @@ export function navigationFor(
   const limited = !can("dashboard.view");
   // Compte « Cuisine » partagé : sans tableau de bord ni espace salarié, avec la borne. Un compte en lecture seule
   // (profil paie) n'a pas d'espace salarié non plus, sans être une borne.
-  const kiosk = limited && !can("self.view") && can("clock.kiosk");
+  // Un rôle « RH & Planning » en modification ouvre aussi la borne, mais gère l'équipe : ce n'est pas une borne (C08-077).
+  const kiosk = isSharedKitchen(ctx);
   const noSelf = !can("self.view");
   const personal = PERSONAL_ENTRIES.filter((e) => {
     // « Mon compte » (/profil : mot de passe, double authentification) pour tout compte sans espace salarié.
@@ -172,11 +202,13 @@ export function navigationFor(
     : limited
       ? can("team.view")
         ? "rh"
-        : can("purchases.view")
-          ? "achats"
-          : noSelf
-            ? "kiosque"
-            : "salarie"
+        : financeOnly(ctx)
+          ? "tresorerie"
+          : can("purchases.view")
+            ? "achats"
+            : noSelf
+              ? "kiosque"
+              : "salarie"
       : opts.preset && opts.preset !== "perso"
         ? opts.preset
         : ctx.role === "purchasing"
@@ -189,7 +221,7 @@ export function navigationFor(
   if (tabs.length < 4)
     for (const h of pick([...(TAB_SETS.complet ?? []), ...(TAB_SETS.salarie ?? []), ...(view ? PACK_TABS : [])]))
       if (tabs.length < 5 && !tabs.includes(h)) tabs = [...tabs, h];
-  return { limited, kiosk, personal, modules, tabs: tabs.slice(0, 5), search: !limited };
+  return { limited, kiosk, personal, modules, tabs: tabs.slice(0, 5), search: canSearch(ctx) };
 }
 
 /**
@@ -211,6 +243,17 @@ export function landingFor(
   // jamais sur un espace salarié vide quand il n'a pas de fiche à son nom.
   if (can("self.view") && !can("team.view") && open("/moi")) return "/moi";
   if (can("haccp.view") && open("/haccp")) return "/haccp";
+  // Rôles par module (C08-076, C08-079) : « Finance » arrivait sur les commandes de l'Achats, « Achats » sur la liste des
+  // commandes au lieu de l'accueil de son module, comme le rôle complet.
+  if (financeOnly(ctx) && open("/finance/mon-argent")) return "/finance/mon-argent";
+  if (
+    ctx.role === "module" &&
+    !can("team.view") &&
+    can("stock.view") &&
+    can("purchases.view") &&
+    open("/achats/accueil")
+  )
+    return "/achats/accueil";
   const nav = navigationFor(ctx, opts);
   // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Aujourd'hui » (v0.634).
   return (

@@ -173,3 +173,20 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - `count(DISTINCT …)` par groupe trie toutes les lignes sur le disque : réunir d'abord les lignes semblables dans une sous-requête
   (`GROUP BY` avec leur nombre), puis compter.
 - Mesurer avec 1 000 restaurants fictifs (`loadtest/cloner-restaurants.mjs`) et garder seulement ce qui accélère vraiment.
+
+## 20. Une passe qui envoie plusieurs éléments à la suite (C12-046 à C12-050)
+
+- La liste du début ne donne que les identifiants : chaque élément est relu, avec toutes ses conditions, juste avant son envoi. Une
+  personne a pu l'annuler ou le corriger pendant l'envoi des précédents.
+- Une échéance dépassée est aussi une condition de l'envoi : ne pas compter sur l'étape qui la marque, elle peut échouer.
+- Le nouvel état, sa ligne de journal et son alerte s'écrivent dans la même transaction : une alerte ratée doit être refaite.
+- Plusieurs journaux lus à la suite gardent chacun leur repère : le plus récent des trois cacherait ce qui change entre deux lectures.
+- Après un appel extérieur, vérifier aussi le réglage lu avant lui (compte publicitaire, page), pas seulement la clé.
+- Un envoi extérieur qui ne doit jamais partir deux fois est noté en base avant l'appel (C12-051). Note retrouvée à la passe
+  suivante : envoi interrompu, à faire vérifier par une personne, jamais à refaire seul.
+- Un réglage gardé dans une seule colonne (liste ou objet) se modifie ligne tenue : créer la ligne si besoin, la relire
+  `FOR UPDATE`, puis écrire (C12-053). Après un appel extérieur, relire la fiche avant de la compléter.
+- Le doute sur un envoi se garde en base, par destination, jusqu'à ce qu'une personne demande un nouvel essai (C12-054) : gardé en
+  mémoire, il est perdu à la passe suivante.
+- Avant chaque destination et avant d'écrire le résultat, vérifier que la ligne est encore celle qui a été lue (`updated_at`), pas
+  seulement son état : une correction garde le même état.

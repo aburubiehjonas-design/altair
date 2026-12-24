@@ -14,7 +14,8 @@ export async function setProductCiqualAction(_p: FormState, f: FormData): Promis
   const recipeId = String(f.get("recipeId") ?? "");
   const raw = String(f.get("code") ?? "");
   const code = raw === "auto" ? null : Number(raw);
-  if (code !== null && (!Number.isInteger(code) || code <= 0)) return { status: "error", message: "Aliment invalide." };
+  if (code !== null && (!Number.isInteger(code) || code <= 0))
+    return { status: "error", message: "Aliment non reconnu : choisissez-le dans la liste." };
   try {
     await setProductCiqual(s.ctx, itemId, code);
   } catch (e) {

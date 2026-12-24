@@ -5,8 +5,9 @@
  * Google Ads : pas d'accès (l'API Google Ads demande un niveau d'accès « Explorer » puis « Basic » au projet Google Cloud,
  * avec vérification de la marque) : affiché « Non relié », jamais simulé.
  */
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gte, isNotNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -191,10 +192,13 @@ export async function chooseMetaAdAccount(
   const cfg = (row?.publicConfig ?? {}) as AdsConfig;
   const a = cfg.accounts?.find((x) => x.id === accountId);
   if (!row || !a) throw new AdsError("Compte publicitaire introuvable : reliez de nouveau la publicité Meta.");
-  await dbx
+  // Publicité reliée de nouveau entre l'affichage et le choix (C12-053) : la nouvelle liaison n'est pas écrasée.
+  const [fait] = await dbx
     .update(IC)
     .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
-    .where(eq(IC.id, row.id));
+    .where(connexionInchangee(row))
+    .returning({ id: IC.id });
+  if (!fait) throw new AdsError("La publicité Meta vient d'être reliée de nouveau : rechargez la page et choisissez.");
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -299,7 +303,10 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
     const { since, until } = adsReadRange(today);
     try {
       const days = await readMetaAdDays(open(c.secretEnc!), cfg.accountId, since, until, fetcher);
-      await dbx.transaction(async (tx) => {
+      const kept = await dbx.transaction(async (tx) => {
+        // Compte retiré ou remplacé pendant la lecture (C12-050) : les dépenses de l'ancien ne vont pas dans le nouveau.
+        const live = await connexionTenue(tx, c);
+        if (!live || (live.publicConfig as AdsConfig | null)?.accountId !== cfg.accountId) return false;
         // Meta ne rend que les jours où une publicité a tourné : un jour gardé qu'il ne rend plus (autre compte choisi,
         // dépense annulée) s'ajouterait à tort au total du mois.
         await tx.delete(D).where(
@@ -344,8 +351,9 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
               },
             });
         await tx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+        return true;
       });
-      out.read++;
+      if (kept) out.read++;
     } catch (err) {
       out.failed++;
       const msg = err instanceof MetaError ? err.message : "Lecture impossible pour le moment.";
@@ -353,7 +361,8 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
       await dbx
         .update(IC)
         .set({ lastError: msg, lastSyncAt: now, ...(stop ? { status: "error" as const } : {}) })
-        .where(eq(IC.id, c.id));
+        // Autre compte choisi pendant la lecture (C12-054) : l'erreur de l'ancien ne retarde pas le nouveau.
+        .where(and(connexionInchangee(c), sql`${IC.publicConfig}->>'accountId' = ${cfg.accountId}`));
     }
   }
   return out;

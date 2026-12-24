@@ -348,25 +348,34 @@ export async function fillPostingFields(
     byCode.set(e.code, { ...(byCode.get(e.code) ?? {}), [e.key]: v });
   }
   if (!byCode.size) throw new ComplianceError("Rien à enregistrer : remplissez au moins un champ.");
-  const rows = await dbx
-    .select({ code: P.code, values: P.values, location: P.location, installedOn: P.installedOn })
-    .from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)));
-  for (const [code, added] of byCode) {
-    const r = rows.find((x) => x.code === code);
-    await savePosting(
-      ctx,
-      {
-        establishmentId: est.id,
-        code,
-        values: { ...(r?.values ?? {}), ...added },
-        location: r?.location ?? null,
-        installedOn: r?.installedOn ?? null,
-      },
-      dbx,
-      scope,
-    );
-  }
+  await dbx.transaction(async (tx) => {
+    // Un envoi à la fois par établissement (C12-053) : deux personnes qui complètent la même affiche ne s'effacent pas.
+    await tx
+      .select({ id: schema.establishments.id })
+      .from(schema.establishments)
+      .where(and(eq(schema.establishments.id, est.id), eq(schema.establishments.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const rows = await tx
+      .select({ code: P.code, values: P.values, location: P.location, installedOn: P.installedOn })
+      .from(P)
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
+      .for("update");
+    for (const [code, added] of byCode) {
+      const r = rows.find((x) => x.code === code);
+      await savePosting(
+        ctx,
+        {
+          establishmentId: est.id,
+          code,
+          values: { ...(r?.values ?? {}), ...added },
+          location: r?.location ?? null,
+          installedOn: r?.installedOn ?? null,
+        },
+        tx as unknown as DB,
+        scope,
+      );
+    }
+  });
   return byCode.size;
 }
 

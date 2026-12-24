@@ -66,7 +66,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
     if (e instanceof ZodError) {
       const fieldErrors: Record<string, string> = {};
       for (const i of e.issues) fieldErrors[String(i.path[0] ?? "form")] ??= i.message;
-      return { status: "error", message: "Le formulaire contient des erreurs.", fieldErrors, values };
+      return { status: "error", message: "Corrigez les cases signalées, puis enregistrez.", fieldErrors, values };
     }
     if (e instanceof FinancialInputError)
       return { status: "error", message: e.message, fieldErrors: { vatRate: e.message }, values };

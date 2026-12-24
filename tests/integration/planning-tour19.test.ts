@@ -7,6 +7,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { grantEmployeeAccess, myPlanningWeek, todayParis } from "@/lib/services/team/employee-space";
 import { monthVariables } from "@/lib/services/finance/month-close";
 import { lockRhMonth } from "@/lib/services/team/rh-lock";
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { transferEmployee } from "@/lib/services/team/employee-transfer";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { createShift, removeAbsence, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
@@ -151,5 +152,17 @@ describe("mutation et paie d'un mois passé", () => {
     await expect(removeAbsence(A.ctx, a!.id)).rejects.toThrow(/clôturé/);
     // Le mois en cours relève du nouveau restaurant, qui n'a rien verrouillé.
     await setAbsence(A.ctx, { employeeId: paul, date: next, kind: "conge_paye" });
+  });
+
+  it("CA02-14 : un transfert daté avant le précédent est refusé, le même jour reste possible", async () => {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, lea));
+    const back = e!.establishmentId === after ? before : after;
+    const own = (await employeeTransfers(A.org.id, db, lea)).map((t) => t.date).sort();
+    const last = own.at(-1)!;
+    await expect(
+      transferEmployee(A.ctx, lea, { targetEstablishmentId: back, date: addDays(last, -1) }),
+    ).rejects.toThrow(/déjà été transféré/);
+    await transferEmployee(A.ctx, lea, { targetEstablishmentId: back, date: last });
+    expect((await employeeTransfers(A.org.id, db, lea)).length).toBe(own.length + 1);
   });
 });

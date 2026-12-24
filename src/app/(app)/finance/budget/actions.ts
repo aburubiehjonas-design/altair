@@ -72,7 +72,7 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("budget.manage");
   const basis = str(f, "basis");
-  if (!isBudgetBasis(basis)) return { status: "error", message: "Base de calcul invalide." };
+  if (!isBudgetBasis(basis)) return { status: "error", message: "Choisissez une base de calcul dans la liste." };
   try {
     const r = await applyBudgetFromHistory(s.ctx, {
       establishmentId: str(f, "establishmentId"),

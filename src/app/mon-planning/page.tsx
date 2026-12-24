@@ -222,7 +222,8 @@ export default async function MyPlanningApp({
               </Alert>
             </div>
           )}
-          <ul className="space-y-1.5 md:grid md:grid-cols-7 md:gap-2 md:space-y-0" data-my-planning>
+          {/* Sept colonnes sur grand écran seulement : sur tablette, l'horaire tenait sur trois lignes et le poste débordait. */}
+          <ul className="space-y-1.5 xl:grid xl:grid-cols-7 xl:gap-2 xl:space-y-0" data-my-planning>
             {w.days.map((d, i) => {
               const shifts = w.shifts.filter((x) => x.date === d);
               const abs = w.absences.filter((a) => a.date === d);
@@ -234,7 +235,7 @@ export default async function MyPlanningApp({
                 <li
                   key={d}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl border bg-surface px-3 shadow-xs md:min-h-52 md:flex-col md:items-stretch md:gap-2 md:px-2.5 md:py-3",
+                    "flex items-center gap-3 rounded-xl border bg-surface px-3 shadow-xs xl:min-h-52 xl:flex-col xl:items-stretch xl:gap-2 xl:px-2.5 xl:py-3",
                     slim ? "py-1.5" : "py-2",
                     isToday ? "border-accent ring-1 ring-accent/30" : "border-border",
                   )}
@@ -242,8 +243,8 @@ export default async function MyPlanningApp({
                 >
                   <div
                     className={cn(
-                      "w-10 shrink-0 text-center md:w-auto md:text-left",
-                      slim && "flex items-baseline justify-center gap-1 md:block",
+                      "w-10 shrink-0 text-center xl:w-auto xl:text-left",
+                      slim && "flex items-baseline justify-center gap-1 xl:block",
                     )}
                   >
                     <p
@@ -256,7 +257,7 @@ export default async function MyPlanningApp({
                     </p>
                     <p
                       className={cn(
-                        "num font-bold leading-tight tracking-[-0.02em] text-fg md:text-xl",
+                        "num font-bold leading-tight tracking-[-0.02em] text-fg xl:text-xl",
                         slim ? "text-sm" : "text-lg",
                       )}
                     >
@@ -268,7 +269,7 @@ export default async function MyPlanningApp({
                       </Badge>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 space-y-0.5 md:space-y-1 md:self-stretch">
+                  <div className="min-w-0 flex-1 space-y-0.5 xl:space-y-1 xl:self-stretch">
                     {w.holidays[d] && (
                       <p className="text-xs font-medium text-accent" data-holiday>
                         Férié : {w.holidays[d]}
@@ -283,7 +284,7 @@ export default async function MyPlanningApp({
                       <p
                         key={a.kind + a.part}
                         className={cn(
-                          "font-medium md:break-words md:text-xs md:hyphens-auto",
+                          "font-medium xl:break-words xl:text-xs xl:hyphens-auto",
                           slim ? "text-sm text-muted" : "text-sm text-fg",
                         )}
                       >
@@ -295,7 +296,7 @@ export default async function MyPlanningApp({
                       <div key={x.id}>
                         {/* v0.679 : horaire, poste et durée sur une ligne (2 shifts par jour tiennent sans défiler). */}
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
-                          <span className="num text-body font-bold text-fg md:text-sm">
+                          <span className="num text-body font-bold text-fg xl:text-sm">
                             {x.startTime} – {x.endTime}
                           </span>
                           {x.tag && (

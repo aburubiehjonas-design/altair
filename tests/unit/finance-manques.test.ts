@@ -159,11 +159,16 @@ describe("export de Mon argent (C19-015)", () => {
     });
     const gap = { ...data, years: [year("2026", "100"), year("2025", "3000")] } as unknown as MyMoney;
     const opts = { scopeName: "x", today: "2026-12-23", granularity: "day" };
-    expect(buildMoneyExport(gap, opts)!.footer).toMatch(
+    expect(buildMoneyExport(gap, opts)!.note).toMatch(
       /Achats sans doute incomplets : 1(,0)? % du CA, contre 30(,0)? % en 2025/,
     );
     expect(buildMoneyExport(gap, { ...opts, withNote: true })!.rows.at(-1)![0]).toMatch(/Bénéfice trop haut/);
     expect(table.footer).toBe("Estimation ALTAIR du 23/12/2026");
+    // C19-138 : ventes en retard, sauf chiffre d'affaires repris au comptable.
+    const salesNote = "Ventes pas toutes reçues : test.";
+    expect(buildMoneyExport(data, { ...opts, salesNote })!.note).toContain(salesNote);
+    const books = { ...data, years: [{ ...data.years[0]!, revenueFromBooks: true }] } as unknown as MyMoney;
+    expect(buildMoneyExport(books, { ...opts, salesNote })!.note).toBeNull();
   });
 
   it("détail par heure : les ventes sans heure ont leur ligne, la somme fait la journée (C19-109)", () => {

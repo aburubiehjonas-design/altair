@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { refreshCustomerCards } from "@/lib/services/marketing/loyalty-cards";
+import { refreshCustomerCards, refreshProgramCards } from "@/lib/services/marketing/loyalty-cards";
 import { withoutTenant } from "@/lib/db/tenant";
 import { todayParis } from "@/lib/web/scope";
 
@@ -7,4 +7,9 @@ import { todayParis } from "@/lib/web/scope";
 export function refreshCardsAfterResponse(organizationId: string, customerId: string) {
   // Lecture limitée à cette organisation par `refreshCustomerCards` ; hors isolation de la requête, déjà terminée (ADR-180).
   after(() => withoutTenant(() => refreshCustomerCards(organizationId, customerId, todayParis())));
+}
+
+/** Programme modifié : toutes les cartes de l'établissement rangées dans un téléphone, de la même façon. */
+export function refreshProgramAfterResponse(organizationId: string, establishmentId: string) {
+  after(() => withoutTenant(() => refreshProgramCards(organizationId, establishmentId, todayParis())));
 }

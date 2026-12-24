@@ -270,18 +270,21 @@ export async function profitability(
   dbx: DB = defaultDb,
   today?: string,
 ) {
-  // C19-096 : mois en cours arrêté à aujourd'hui, comme Budget et Charges fixes. Le loyer et les salaires du mois entier face
-  // aux ventes des premiers jours annonçaient un seuil jamais atteint.
-  const inProgress = !!today && month.from <= today && today < month.to;
-  const period = inProgress ? { from: month.from, to: today } : month;
+  // C19-096 : mois en cours arrêté avant sa fin. Le loyer et les salaires du mois entier face aux ventes des premiers jours
+  // annonçaient un seuil jamais atteint. C19-132 : arrêté à hier, comme Budget ; aujourd'hui a déjà ses charges, pas ses ventes.
+  const inProgress = !!today && month.from <= today && today <= month.to;
+  const period = inProgress ? { from: month.from, to: today > month.from ? addDays(today, -1) : today } : month;
   await checkScope(ctx, establishmentIds, dbx);
-  const [org, r, lastYear] = await Promise.all([
+  const [org, r, lastYear, arrivals] = await Promise.all([
     getOrganization(ctx, dbx),
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
+    today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [] },
   ]);
   const isDemo = org?.isDemo ?? false;
   return {
+    // Ventes pas toutes reçues (C19-132) : le seuil peut être atteint sans qu'on le voie.
+    salesLate: r.revenueFromBooks === "all" ? [] : arrivals.late.filter((l) => l.missing >= 2),
     // C19-098 : factures d'achat pas encore arrivées = seuil bien trop bas. Même repère que Budget et Mon argent.
     purchasesGap: purchasesGap(
       { purchasesHt: goodsHt(r.chargesByCategory), revenueHt: r.revenueHt.value },

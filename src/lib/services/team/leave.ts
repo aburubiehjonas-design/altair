@@ -28,6 +28,8 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { restRules } from "@/lib/services/team/rest-settings";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
@@ -111,7 +113,7 @@ async function computeFor(
   const ids = people.map((p) => p.id);
   const estIds = [...new Set(people.map((p) => p.establishmentId))];
   const org = ctx.organizationId;
-  const [contracts, absences, adjustments, ests, settings] = await Promise.all([
+  const [contracts, absences, adjustments, ests, settings, rules, transfers] = await Promise.all([
     dbx
       .select()
       .from(schema.employeeContracts)
@@ -130,12 +132,17 @@ async function computeFor(
       .from(schema.establishments)
       .where(and(eq(schema.establishments.organizationId, org), inArray(schema.establishments.id, estIds))),
     settingsFor(ctx, estIds, dbx),
+    restRules(org, dbx),
+    employeeTransfers(org, dbx),
   ]);
   // Heures réelles (shift validé, sinon pointage « ok ») depuis l'embauche, seulement si un établissement convertit les
   // heures supplémentaires en repos : les jours de repos pris étant tous comptés, toutes les heures qui les ont créés le
   // sont aussi (C02-040 : lues sur deux périodes, elles s'effaçaient chaque 1er juin et le solde devenait négatif).
   // Le planning seul ne crédite jamais de repos.
-  const rcIds = people.filter((p) => settings.get(p.establishmentId)?.overtimeAsRest).map((p) => p.id);
+  // Chaque semaine suit le réglage du restaurant où le salarié était, ce mois-là (C02-098).
+  const mayCredit = (p: (typeof people)[number]) =>
+    [p.establishmentId, ...transfers.filter((t) => t.employeeId === p.id).map((t) => t.from)].some(rules.everRest);
+  const rcIds = people.filter(mayCredit).map((p) => p.id);
   const [shifts, events] = rcIds.length
     ? await Promise.all([
         dbx
@@ -176,7 +183,7 @@ async function computeFor(
       .filter((a) => a.employeeId === p.id)
       .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
     const weeks: RcWeek[] = [];
-    if (st.overtimeAsRest) {
+    if (mayCredit(p)) {
       const mine = shiftsOf.get(p.id) ?? new Map<string, typeof shifts>(),
         ev = eventsOf.get(p.id) ?? new Map<string, typeof events>();
       const byWeek = new Map<string, RcWeek & { workedDates: string[] }>();
@@ -192,7 +199,7 @@ async function computeFor(
         week.workedDates.push(day);
         byWeek.set(monday, week);
       }
-      weeks.push(...byWeek.values());
+      weeks.push(...[...byWeek.values()].filter((w) => rules.creditsRest(homeOn(transfers, p, w.monday), w.monday)));
     }
     const current = !p.archivedAt && own.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today));
     const last = own.filter((c) => c.startDate <= today).at(-1) ?? own.at(-1) ?? null;
@@ -366,6 +373,7 @@ export async function saveLeaveSettings(
   ctx: AccessContext,
   input: z.input<typeof leaveSettingsSchema>,
   dbx: DB = defaultDb,
+  opts: { today?: string } = {},
 ) {
   assertPermission(ctx, "team.manage");
   const v = leaveSettingsSchema.parse(input);
@@ -396,7 +404,8 @@ export async function saveLeaveSettings(
       entityType: "establishment",
       entityId: v.establishmentId,
       before: before ? { cpUnit: before.cpUnit, overtimeAsRest: before.overtimeAsRest } : null,
-      after: { cpUnit: v.cpUnit, overtimeAsRest: v.overtimeAsRest },
+      // Mois à partir duquel le réglage du repos vaut (relu par `restRules`).
+      after: { cpUnit: v.cpUnit, overtimeAsRest: v.overtimeAsRest, month: (opts.today ?? todayParis()).slice(0, 7) },
     });
   });
 }

@@ -222,6 +222,38 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
   });
 }
 
+/** Équipements courants cochés à la mise en place : tous ajoutés, ou aucun si l'un échoue (l'écran dit alors vrai). */
+export async function addStarterEquipment(
+  ctx: AccessContext,
+  establishmentId: string,
+  picked: readonly { name: string; kind: string; location: string }[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  await dbx.transaction(async (tx) => {
+    for (const x of picked) {
+      const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind);
+      await saveEquipment(
+        ctx,
+        null,
+        {
+          establishmentId,
+          name: x.name,
+          kind: x.kind as EquipmentInput["kind"],
+          location: x.location,
+          tempTracked: true,
+          tempMin: k?.min ?? "",
+          tempMax: k?.max ?? "",
+          readingsPerDay: "2",
+          foodCategory: null,
+          thresholdReason: "",
+        },
+        tx,
+      );
+    }
+  });
+}
+
 export async function setEquipmentArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const before = await loadEquipment(ctx, id, dbx);
@@ -1539,6 +1571,8 @@ export type HaccpEstablishmentStatus = {
   /** Tournée du jour : relevés attendus et faits (équipements suivis). */
   today: { equipment: number; expected: number; done: number; missing: string[] };
   nonConform7d: number;
+  /** Même total, registre par registre. */
+  nonConform: { temperatures: number; receptions: number };
 };
 
 export async function haccpDashboard(
@@ -1613,6 +1647,7 @@ export async function haccpDashboard(
         missing: round.filter((x) => x.todayCount < x.expected).map((x) => x.equipment.name),
       },
       nonConform7d: Number(nc1!.n) + Number(nc2!.n),
+      nonConform: { temperatures: Number(nc1!.n), receptions: Number(nc2!.n) },
     });
   }
   return out;

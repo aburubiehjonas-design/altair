@@ -42,7 +42,7 @@ export function ResetForm() {
         Ce lien n&apos;est plus valable (déjà utilisé ou expiré).{" "}
         <Link
           href="/mot-de-passe-oublie"
-          className="inline-flex min-h-6 items-center text-accent hover:underline pointer-coarse:min-h-11"
+          className="inline-flex min-h-6 items-center text-accent underline pointer-coarse:min-h-11"
         >
           Refaire une demande
         </Link>

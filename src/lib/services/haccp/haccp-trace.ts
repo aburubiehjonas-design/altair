@@ -781,6 +781,7 @@ export async function traceStats(
       last: sql<Date | null>`max(${p.startAt})`,
       total: sql<number>`count(*)::int`,
       nc: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since})::int`,
+      ncCooling: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since} and ${p.kind} = 'refroidissement')::int`,
       inProgress: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} <> 'refroidissement')::int`,
       cooling: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement')::int`,
       // HACCP-15 : un refroidissement déjà passé sous la cible dans le délai n'est pas « hors délai » : il ne manque que
@@ -803,6 +804,7 @@ export async function traceStats(
     },
     cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate), endDue: Number(ps!.coolingEndDue) },
     nonConform7d: Number(ps!.nc),
+    nonConform: { refroidissement: Number(ps!.ncCooling), produit: Number(ps!.nc) - Number(ps!.ncCooling) },
     today: parisDay(now),
   };
 }

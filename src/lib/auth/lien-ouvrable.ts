@@ -20,6 +20,15 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; lectur
   { page: "/rh/presence", droit: "team.view" },
   { page: "/rh/objectifs", droit: "team.view" },
   { page: "/rh/masse-salariale", droit: "team.view" },
+  // Comptes limités à un seul module (chantier 08, C08-081).
+  { page: "/planning", droit: "team.view" },
+  { page: "/stocks/ratio-matiere", droit: "stock.view" },
+  { page: "/administratif/ventes/qcm", droit: "compliance.view" },
+  { page: "/administration", droit: "structure.view" },
+  { page: "/reputation", droit: "reviews.view" },
+  { page: "/reputation/actualites", droit: "reviews.view" },
+  { page: "/reputation/photos", droit: "reviews.view" },
+  { page: "/facebook/avis", droit: "reviews.view" },
 ];
 
 /** L'adresse à ouvrir pour ce compte : la même, sa version de lecture, ou null quand aucune page ne s'ouvrirait. */

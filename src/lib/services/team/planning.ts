@@ -14,6 +14,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, ne, not, or, sql, type SQL } f
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
+import { MAX_REAL_BREAK_MINUTES } from "@/lib/team/emargement";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
@@ -1648,7 +1649,10 @@ export const validationSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
-    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 240), "Pause entre 0 et 240 minutes"),
+    .refine(
+      (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= MAX_REAL_BREAK_MINUTES),
+      `Pause réelle entre 0 et ${MAX_REAL_BREAK_MINUTES} minutes`,
+    ),
   meals: z
     .union([z.number(), z.string()])
     .optional()
@@ -1686,8 +1690,13 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
         validatedBy: ctx.userId,
         updatedAt: new Date(),
       })
-      .where(eq(schema.shifts.id, id))
+      // Validé entre-temps par quelqu'un d'autre : ses heures ne sont pas remplacées sans motif (AP-106).
+      .where(and(eq(schema.shifts.id, id), before.validatedAt ? undefined : isNull(schema.shifts.validatedAt)))
       .returning();
+    if (!row)
+      throw new PlanningError(
+        "Ce shift vient d'être validé par quelqu'un d'autre : actualisez la page pour voir ses heures.",
+      );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1704,7 +1713,7 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
 /**
  * Annule la validation d'un shift : les heures réelles sont effacées, le planning montre de nouveau les heures pointées.
  * `reasonInput = null` (v0.633.1, bouton « Dévalider » de la petite fenêtre, demande de Jonas du 19/12) : sans motif, comme
- * la modification directe d'un shift validé (choix du 06/12), et les repas prévus du shift sont gardés. Mois clos : refusé
+ * la modification directe d'un shift validé (choix du 06/12). Les repas du shift sont gardés dans tous les cas. Mois clos : refusé
  * (loadShift → openPeriod, verrou RH compris). Toujours noté au journal (`shift.unvalidate`).
  */
 export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string | null, dbx: DB = defaultDb) {
@@ -1719,7 +1728,8 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
         actualStart: null,
         actualEnd: null,
         actualBreakMinutes: null,
-        meals: reason === null ? before.meals : 0,
+        // Toujours gardés, avec ou sans motif : remis à zéro, le repas prévu manquait à la paie après une correction (AP-105).
+        meals: before.meals,
         noShow: false,
         validatedAt: null,
         validatedBy: null,
@@ -3391,7 +3401,7 @@ const stateSchema = z.object({
   noShow: z.boolean(),
   actualStart: time.nullable(),
   actualEnd: time.nullable(),
-  actualBreakMinutes: z.number().int().min(0).max(240).nullable(),
+  actualBreakMinutes: z.number().int().min(0).max(MAX_REAL_BREAK_MINUTES).nullable(),
   validatedAt: z.string().datetime({ offset: true }).nullable(),
   validatedBy: z.string().uuid().nullable(),
 });
@@ -3428,6 +3438,25 @@ export async function restoreShifts(
     const c = byId.get(id);
     if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
   }
+  // Le nom du valideur vient du navigateur : gardé s'il est ou a été de l'organisation, sinon la personne qui annule (C02-104).
+  const named = [...new Set(put.flatMap((p) => p.validatedBy ?? []))];
+  const M = schema.memberships,
+    J = schema.auditLog;
+  const members = named.length
+    ? await dbx
+        .select({ userId: M.userId })
+        .from(M)
+        .where(and(eq(M.organizationId, ctx.organizationId), inArray(M.userId, named)))
+    : [];
+  const known = new Set([...members.map((m) => m.userId), ...current.flatMap((c) => c.validatedBy ?? [])]);
+  // Parti depuis : ses gestes sont encore au journal.
+  const left = named.filter((id) => !known.has(id));
+  if (left.length)
+    for (const r of await dbx
+      .selectDistinct({ userId: J.userId })
+      .from(J)
+      .where(and(eq(J.organizationId, ctx.organizationId), inArray(J.userId, left))))
+      known.add(r.userId!);
   return dbx.transaction(async (tx) => {
     let changed = 0;
     for (const id of remove) {
@@ -3447,7 +3476,11 @@ export async function restoreShifts(
     }
     for (const p of put) {
       const before = byId.get(p.id) ?? null;
-      const values = { ...p, validatedAt: p.validatedAt ? new Date(p.validatedAt) : null };
+      const values = {
+        ...p,
+        validatedAt: p.validatedAt ? new Date(p.validatedAt) : null,
+        validatedBy: !p.validatedAt ? null : p.validatedBy && known.has(p.validatedBy) ? p.validatedBy : ctx.userId,
+      };
       const [row] = before
         ? await tx
             .update(S)

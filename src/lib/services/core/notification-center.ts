@@ -7,7 +7,7 @@
  * - SMS (adaptateur de prestataire ; prestataire simulé tant que le porteur n'en a pas choisi : rien n'est envoyé).
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { serviceDayIs } from "@/lib/db/service-day";
@@ -117,6 +117,8 @@ export interface NotificationInput {
   sms?: string | null;
   /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
   nightOk?: boolean;
+  /** Compte modifié : l'e-mail part même si ce sujet est coupé, sinon il suffirait de le couper avant de changer le compte. */
+  emailToujours?: boolean;
   /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
   sansDoublon?: boolean;
 }
@@ -176,7 +178,12 @@ async function placeOf(
 }
 
 /** Parmi ces personnes, celles qui sont absentes toute la journée (congé, maladie) d'après le planning. */
-async function onLeave(dbx: DB | Tx, organizationId: string, people: readonly { id: string }[], now: Date) {
+export async function onLeave(
+  dbx: DB | Tx,
+  organizationId: string,
+  people: readonly { id: string }[],
+  now = new Date(),
+): Promise<Set<string>> {
   const A = schema.planningAbsences,
     E = schema.employees;
   const rows = await dbx
@@ -306,8 +313,9 @@ export async function dispatchNotification(
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
   const tpl = (_c: TemplateChannel): Template | null => null;
+  const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
-  const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
+  const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
   const cfg = needsMail ? await teamMailConfig(organizationId, dbx) : null;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
   const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
@@ -407,7 +415,7 @@ export async function dispatchNotification(
     }
     // E-mail (seulement si le centre le gère pour ce sujet)
     if (mailByCentre && !mailedToday.has(p.id)) {
-      if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
+      if (!wantMail(p.id)) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
       else if (!cfg)
         deliveries.push({
           ...base,
@@ -1337,6 +1345,69 @@ export async function savePushSubscription(
   return id;
 }
 
+/** Empreinte d'un appareil au journal : son adresse d'envoi est un secret, elle n'y est jamais écrite. */
+const deviceMark = (endpoint: string) => createHash("sha256").update(endpoint).digest("base64url").slice(0, 32);
+const PASSWORD_MOTIF = "mot_de_passe";
+
+/**
+ * Mot de passe changé (téléphone perdu, compte deviné) : les sessions des autres appareils se ferment, leurs notifications
+ * aussi (C13-064). Avant, un téléphone volé affichait encore les alertes du restaurant. `keepId` : appareil d'où part le
+ * changement, gardé. Un appareil légitime retrouve ses alertes dès que la personne s'y reconnecte (`keepPushDevice`).
+ */
+export async function forgetPushAfterPassword(userId: string, keepId: string | null, tx: DB): Promise<number> {
+  return withoutTenant(async () => {
+    const rows = await tx
+      .select({ id: S.id, endpoint: S.endpoint, organizationId: S.organizationId, label: S.label })
+      .from(S)
+      .where(eq(S.userId, userId));
+    // Un appareil a une ligne par société de la personne : toutes reconnues par la même adresse.
+    const here = rows.find((r) => r.id === keepId)?.endpoint;
+    const gone = rows.filter((r) => r.endpoint !== here);
+    if (!gone.length) return 0;
+    await tx.delete(S).where(
+      and(
+        eq(S.userId, userId),
+        inArray(
+          S.id,
+          gone.map((r) => r.id),
+        ),
+      ),
+    );
+    for (const r of gone)
+      await writeAudit(tx, {
+        organizationId: r.organizationId,
+        userId,
+        action: "notification.device_remove",
+        entityType: "push_subscription",
+        entityId: r.id,
+        before: { label: r.label },
+        after: { motif: PASSWORD_MOTIF, appareil: deviceMark(r.endpoint) },
+      });
+    return gone.length;
+  });
+}
+
+/** Cet appareil était-il celui de la personne, retiré par un changement de mot de passe et par rien d'autre depuis ? */
+async function mutedByPassword(ctx: AccessContext, endpoint: string, dbx: DB): Promise<boolean> {
+  const A = schema.auditLog;
+  const [row] = await dbx
+    .select({ motif: sql<string | null>`${A.after}->>'motif'` })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.userId, ctx.userId),
+        eq(A.entityType, "push_subscription"),
+        eq(A.action, "notification.device_remove"),
+        sql`${A.after}->>'appareil' = ${deviceMark(endpoint)}`,
+        gte(A.createdAt, new Date(Date.now() - 90 * 86_400_000)),
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  return row?.motif === PASSWORD_MOTIF;
+}
+
 /**
  * Navigateur déjà abonné, à l'ouverture d'ALTAIR. Renvoie son identifiant s'il est enregistré pour cette personne ici ; sinon
  * le remet quand il est déjà le sien dans une autre de ses sociétés, ou quand `mine` (sa propre déconnexion l'a retiré, jamais
@@ -1355,7 +1426,8 @@ export async function keepPushDevice(
       .from(S)
       .where(eq(S.endpoint, v.endpoint)),
   );
-  if (!rows.length) return mine ? savePushSubscription(ctx, input, dbx) : null;
+  if (!rows.length)
+    return mine || (await mutedByPassword(ctx, v.endpoint, dbx)) ? savePushSubscription(ctx, input, dbx) : null;
   if (rows.some((r) => r.userId !== ctx.userId)) return null;
   // Déjà le sien dans une autre de ses sociétés (rejointe depuis, par exemple) : ajouté ici aussi.
   return rows.find((r) => r.organizationId === ctx.organizationId)?.id ?? savePushSubscription(ctx, input, dbx);
@@ -1450,7 +1522,7 @@ async function detachDevice(
             entityType: "push_subscription",
             entityId: id,
             before: { label: r.label },
-            after: p.after,
+            after: { ...p.after, appareil: deviceMark(d.endpoint) },
           });
       });
     return true;
