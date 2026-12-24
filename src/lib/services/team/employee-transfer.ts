@@ -195,6 +195,23 @@ async function transferEmployeeUnscoped(
     )
     .orderBy(desc(C.startDate))
     .limit(1);
+  // Contrat déjà arrêté par un transfert : le refaire à une autre date créait une deuxième fiche (C12-073).
+  const [already] = await dbx
+    .select({ endDate: C.endDate })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        eq(C.employeeId, e.id),
+        eq(C.endReason, "mutation_groupe"),
+        gte(C.endDate, eve),
+      ),
+    )
+    .limit(1);
+  if (already?.endDate)
+    throw new TeamError(
+      `Le transfert de ce salarié est déjà fait, au ${addDays(already.endDate, 1).split("-").reverse().join("/")}. Pour changer la date, corrigez ses contrats des deux côtés.`,
+    );
   if (!contract)
     throw new TeamError(
       "Aucun contrat ne court jusqu'à cette date : choisissez une date pendant son contrat (au plus tôt le lendemain de son début).",

@@ -96,12 +96,15 @@ export function EmployeeForm({
     <form action={a} onSubmit={aSubmit} className="space-y-8">
       {employee && <input type="hidden" name="id" value={employee.id} />}
       {employee && <OpenedSince />}
+      {/* Suit la liste ci-dessous : les deux repartent ensemble quand l'établissement enregistré change. */}
+      {employee && <input type="hidden" name="etablissementVu" value={employee.establishmentId ?? ""} />}
       <Section title="Affectation">
         <div>
           <Label htmlFor="e-establishmentId" required>
             Établissement
           </Label>
           <Select
+            key={employee?.establishmentId}
             id="e-establishmentId"
             name="establishmentId"
             defaultValue={v("establishmentId") || establishments[0]?.id}

@@ -248,6 +248,20 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     const mobile = await hire("Sami");
     const memes = await Promise.allSettled([vers(mobile, x2), vers(mobile, x2)]);
     expect(memes.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+
+    // Transfert à venir déjà enregistré, redemandé à une date plus tôt : une deuxième fiche était créée chez le nouvel
+    // employeur (C12-073).
+    const future = await hire("Capucine");
+    const [prevu, avance] = [addDays(todayParis(), 40), addDays(todayParis(), 20)];
+    await transferEmployee(gctx, future, { targetEstablishmentId: y1, date: prevu });
+    await expect(transferEmployee(gctx, future, { targetEstablishmentId: y1, date: avance })).rejects.toThrow(
+      `déjà fait, au ${prevu.split("-").reverse().join("/")}`,
+    );
+    const chezY = await db
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, Y.org.id), eq(schema.employees.firstName, "Capucine")));
+    expect(chezY).toHaveLength(1);
   });
 
   it("mutation dans le même compte : l'accès, la saisie, les acomptes et les primes suivent le salarié (C02-033, C02-034)", async () => {

@@ -156,6 +156,8 @@ describe("banque", () => {
     );
     const r = await Promise.allSettled(ops.map((o) => matchInvoice(A.ctx, o.id, inv2)));
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    // La base refusait déjà le second lien, par une erreur technique : il reçoit maintenant le motif.
+    expect(r.find((x) => x.status === "rejected")).toMatchObject({ reason: { code: "conflit" } });
     const T = schema.bankTransactions;
     const liees = await db.select().from(T).where(eq(T.purchaseInvoiceId, inv2));
     expect(liees).toHaveLength(1);

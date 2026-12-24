@@ -46,6 +46,17 @@ const Hidden = ({ c }: { c: Ctx }) => (
   </>
 );
 
+/** Le shift tel qu'il était à l'ouverture, comme la saisie ; puis tel que le serveur vient de l'annoncer. */
+function useVu(s: ActionState, first: () => string): string {
+  const [vu, setVu] = useState(first);
+  const [reponse, setReponse] = useState(s);
+  if (reponse !== s) {
+    setReponse(s);
+    if (s.vu) setVu(s.vu);
+  }
+  return vu;
+}
+
 export function ShiftEditor({
   c,
   employees,
@@ -78,13 +89,7 @@ export function ShiftEditor({
     init,
   );
   const aSubmit = useKeptSubmit(s, a);
-  // Le shift tel qu'il était à l'ouverture, comme la saisie ; puis tel que le serveur vient de l'annoncer.
-  const [vu, setVu] = useState(() => (shift ? shiftVu({ ...shift, meals: undefined }) : ""));
-  const [reponse, setReponse] = useState(s);
-  if (reponse !== s) {
-    setReponse(s);
-    if (s.vu) setVu(s.vu);
-  }
+  const vu = useVu(s, () => (shift ? shiftVu({ ...shift, meals: undefined }) : ""));
   const [ds, da, dp] = useActionState(sansCoupure(annulable(deleteShiftAction, "Shift supprimé")), init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
@@ -449,6 +454,7 @@ export function ValidationForm({
   c: Ctx;
   shift: {
     id: string;
+    employeeId: string | null;
     date: string;
     startTime: string;
     endTime: string;
@@ -463,6 +469,10 @@ export function ValidationForm({
 }) {
   const [s, a, p] = useActionState(sansCoupure(validateShiftAction), init);
   const aSubmit = useKeptSubmit(s, a);
+  const vu = useVu(s, () => {
+    const { employeeId, date, startTime, endTime, breakMinutes } = shift;
+    return shiftVu({ employeeId, date, startTime, endTime, breakMinutes });
+  });
   const [us, ua, up] = useActionState(sansCoupure(unvalidateShiftAction), init);
   const uaSubmit = useKeptSubmit(us, ua);
   return (
@@ -474,6 +484,7 @@ export function ValidationForm({
         <Hidden c={c} />
         <input type="hidden" name="id" value={shift.id} />
         <input type="hidden" name="date" value={shift.date} />
+        <input type="hidden" name="vu" value={vu} />
         <div className="grid gap-3 sm:grid-cols-4">
           <div>
             <Label htmlFor="va-start">Arrivée</Label>
