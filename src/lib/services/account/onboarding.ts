@@ -19,6 +19,7 @@ import { TeamError, createEmployee, employeeSchema, sealSensitive } from "@/lib/
 import { SpaceError, grantEmployeeAccess, myEmployee } from "@/lib/services/team/employee-space";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 
 export const quickHireSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -135,6 +136,7 @@ export async function myMissingFields(ctx: AccessContext, dbx: DB = defaultDb): 
 
 /** Le salarié complète sa fiche : seuls les champs encore vides sont écrits. Renvoie la liste des champs remplis. */
 export async function completeMyFile(ctx: AccessContext, input: z.input<typeof selfFillSchema>, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new TeamError(m));
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me) throw new TeamError("Votre compte n'est relié à aucune fiche salarié.");

@@ -5,7 +5,7 @@ import { currentRequestMeta } from "@/lib/web/request-meta";
  * l'administration), rien qui crée un accès durable ou fait sortir toutes les données — inviter un membre, changer un rôle ou des
  * droits, donner un lien de mot de passe, créer ou changer l'accès Mon planning d'un salarié, télécharger tout le compte,
  * demander sa fermeture. Ni ce qui engage une personne ou suit son téléphone (C13-042) : signer, pointer, s'abonner à ses
- * alertes. L'administrateur garde tout le reste pour aider (lire, corriger, régler).
+ * alertes, ou parler en son nom depuis « Mon espace » (congé, acompte, justificatif, coordonnées, C13-050). L'administrateur garde tout le reste pour aider (lire, corriger, régler).
  */
 export const ASSISTANCE_BLOCKED =
   "À faire par le restaurant lui-même : ce geste n'est pas possible pendant une assistance ALTAIR.";

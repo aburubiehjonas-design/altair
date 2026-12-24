@@ -465,7 +465,6 @@ const EXACT: Record<string, string> = {
   "notification.device_remove": "Téléphone retiré des notifications",
   "notification.phone": "Numéro pour les notifications modifié",
   "notification.test": "Notification d'essai envoyée",
-  "presence.monday_check": "Infos en ligne relues (contrôle du lundi)",
   "file.download": "Fichier téléchargé",
   "file.generated_download": "Fichier généré téléchargé",
   "file.upload": "Fichier déposé",

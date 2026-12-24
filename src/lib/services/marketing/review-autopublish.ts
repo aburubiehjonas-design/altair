@@ -1408,6 +1408,9 @@ async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
   return p;
 }
 const EDITABLE = ["scheduled", "blocked", "failed"];
+/** L'envoi a commencé entre la lecture et l'enregistrement : le geste n'a rien changé, la personne doit le savoir (C04-083). */
+const leftMeanwhile = () =>
+  new AutopublishError("Cette réponse vient de partir vers Google : rechargez la page pour voir ce qui est en ligne.");
 /** Même réponse, aux espaces de bord et aux retours à la ligne près. */
 const sameReply = (a: string, b: string) => {
   const n = (t: string) => t.replace(/\r\n?/g, "\n").trim();
@@ -1444,7 +1447,7 @@ export async function editScheduledReply(
   const t = await checkReplyText(ctx, p.establishmentId, text, dbx);
   const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({
         text: t,
@@ -1453,12 +1456,14 @@ export async function editScheduledReply(
         nextAttemptAt: when,
         blockedWords: null,
         lastError: null,
-        attempts: p.status === "failed" ? 0 : p.attempts,
+        attempts: 0,
         // Relue par une personne : publiée avec ses droits, quel que soit le réglage « Automatique » de la note.
         requestedBy: ctx.userId,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)))
+      .returning({ id: P.id });
+    if (!done) throw leftMeanwhile();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1565,7 +1570,7 @@ export async function cancelScheduledReply(
   const p = await loadPublication(ctx, reviewId, dbx);
   if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette publication ne peut plus être annulée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({
         status: "cancelled",
@@ -1574,7 +1579,9 @@ export async function cancelScheduledReply(
         replaces: null,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)))
+      .returning({ id: P.id });
+    if (!done) throw leftMeanwhile();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

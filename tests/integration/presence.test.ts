@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -118,22 +118,18 @@ describe("Présence (v0.697)", () => {
     expect(await runPresenceAlerts(new Date("2026-12-21T09:00:00Z"))).toEqual({ notified: 0, checked: 0 });
   });
 
-  it("restaurant relié : relu une seule fois le lundi, même si l'alerte est supprimée", async () => {
+  it("alerte du lundi : tout est juste, l'établissement n'est relu qu'une fois ce jour-là, puis le lundi suivant", async () => {
     await db.insert(schema.integrationConnections).values({
-      organizationId: A.org.id,
+      organizationId: A.ctx.organizationId,
       establishmentId: two,
       provider: "meta",
       status: "connected",
       publicConfig: {},
     });
-    vi.useFakeTimers({ now: new Date("2026-12-21T09:00:00Z"), toFake: ["Date"] });
-    try {
-      const first = await runPresenceAlerts(new Date("2026-12-21T09:00:00Z"));
-      expect(first.checked).toBe(1);
-      await db.delete(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id));
-      expect(await runPresenceAlerts(new Date("2026-12-21T09:15:00Z"))).toEqual({ notified: 0, checked: 0 });
-    } finally {
-      vi.useRealTimers();
-    }
+    const at = async (iso: string) => (await runPresenceAlerts(new Date(iso))).checked;
+    expect(await at("2026-12-28T09:00:00Z")).toBe(1);
+    expect(await at("2026-12-28T09:15:00Z")).toBe(0);
+    expect(await at("2026-12-28T17:00:00Z")).toBe(0);
+    expect(await at("2027-01-04T09:00:00Z")).toBe(1);
   });
 });

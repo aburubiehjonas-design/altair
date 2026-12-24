@@ -26,6 +26,8 @@ const session = vi.hoisted(() => ({ ctx: null as unknown as AccessContext }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/web/mail-after", () => ({ deliverAfterResponse: vi.fn() }));
+const cartes = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/web/cartes-after", () => ({ refreshCardsAfterResponse: cartes }));
 vi.mock("@/lib/auth/session", () => ({
   currentSession: async () => ({ ctx: session.ctx }),
   requirePage: async () => ({ ctx: session.ctx }),
@@ -127,7 +129,10 @@ describe("répondre à une réservation", () => {
     let day = (await upcomingReservations(A.ctx, est, TODAY)).days.find((d) => d.day === TODAY)!;
     expect(day).toMatchObject({ covers: 0, rows: [{ status: "no_show" }] }); // visible pour corriger, hors couverts
     await act(v.id, "confirmee");
+    cartes.mockClear();
     await act(v.id, "arrivee");
+    // La carte de fidélité rangée dans le téléphone du client suit sa venue (C04-069).
+    expect(cartes).toHaveBeenCalledWith(A.org.id, (await row(v.id)).customerId);
     day = (await upcomingReservations(A.ctx, est, TODAY)).days.find((d) => d.day === TODAY)!;
     expect(day).toMatchObject({ covers: 2, rows: [{ status: "arrivee" }] });
     expect(await mails("venu@example.com")).toEqual([]);

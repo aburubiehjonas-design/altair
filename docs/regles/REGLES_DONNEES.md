@@ -156,3 +156,12 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 
 - `suite.essayer(quoi, run, restaurant)` : donner le restaurant, sinon vingt documents en échec chez un seul arrêtent tous les autres.
 - Après un échec, attendre avant de refaire la passe : jamais à chaque minute.
+
+## 18. File d'attente automatique commune à plusieurs restaurants (C12-040, C12-041)
+
+- Une limite (`.limit(50)`) compte les éléments vraiment traités, jamais ceux qui attendent un accès ou une personne : sinon
+  cinquante éléments en attente chez un seul restaurant arrêtent tous les autres. Exclure dans la requête ce qui ne peut pas
+  avancer, ou s'arrêter après N envois.
+- Une limite sans `orderBy` prend toujours les mêmes lignes : les autres ne passent jamais.
+- Ce qui a une heure (publication, message) expire : passé 24 h, la personne est prévenue et décide. Relier un compte n'envoie
+  jamais d'un coup ce qui attendait depuis des mois.

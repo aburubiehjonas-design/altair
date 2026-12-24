@@ -8,7 +8,7 @@
  *   (une seule par semaine ; jamais pour une organisation de démonstration).
  * Droits : `marketing.view` (voir), `marketing.manage` (copier). Chaque écriture est auditée.
  */
-import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, like } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -26,8 +26,6 @@ import { GOOGLE_LISTING_PROVIDER } from "./google-review-cleanup";
 import { SeoError } from "./seo";
 
 const META_PROVIDER = "meta";
-/** Relecture du lundi faite pour ce restaurant. */
-const PRESENCE_CHECKED = "presence.monday_check";
 const safe = (e: unknown) => (e instanceof Error && e.message ? e.message.slice(0, 200) : "Lecture impossible.");
 
 /** Rapport de présence d'un établissement (Google et Facebook lus en direct). */
@@ -158,11 +156,15 @@ const parisParts = (now: Date) => {
   return { weekday: g("weekday"), hour: Number(g("hour")), day: `${g("year")}-${g("month")}-${g("day")}` };
 };
 
+/** Établissements déjà relus ce lundi (le planificateur repasse tous les quarts d'heure) : jour fait, ou prochain essai. */
+const mondayRead = new Map<string, { day: string; retryAt: number | null }>();
+const RETRY_MS = 3_600_000;
+
 /**
  * Alerte du lundi (à partir de 9 h, Paris) : pour chaque établissement relié à Google ou Facebook d'une organisation réelle,
  * une notification « N informations à corriger en ligne » aux personnes qui gèrent le Marketing de cet établissement, si
  * des alertes importantes (poids ≥ 2) restent. Une seule par établissement et par semaine (notification déjà créée dans
- * les 20 dernières heures = rien). Lecture seule chez Google et Meta.
+ * les 20 dernières heures = rien) ; tout est juste = une seule lecture ce jour-là, lecture en échec = nouvel essai une heure après. Lecture seule chez Google et Meta.
  */
 export async function runPresenceAlerts(
   now: Date,
@@ -189,20 +191,19 @@ export async function runPresenceAlerts(
     checked = 0;
   for (const r of rows) {
     const est = r.establishmentId!;
+    const seen = mondayRead.get(est);
+    if (seen?.day === t.day && (seen.retryAt === null || now.getTime() < seen.retryAt)) continue;
     const href = `/referencement/presence?e=${est}`;
-    // Relecture notée au journal, pas dans la cloche : une alerte supprimée la faisait repartir toutes les 15 minutes, et un
-    // restaurant sans rien à corriger était relu chez Google et Facebook toute la journée.
-    const L = schema.auditLog;
+    const N = schema.notifications;
     const [already] = await dbx
-      .select({ id: L.id })
-      .from(L)
+      .select({ id: N.id })
+      .from(N)
       .where(
         and(
-          eq(L.organizationId, r.organizationId),
-          eq(L.entityType, "establishment"),
-          eq(L.entityId, est),
-          eq(L.action, PRESENCE_CHECKED),
-          gte(L.createdAt, since),
+          eq(N.organizationId, r.organizationId),
+          eq(N.kind, "presence_a_corriger"),
+          like(N.href, `${href}%`),
+          gte(N.createdAt, since),
         ),
       )
       .limit(1);
@@ -213,20 +214,14 @@ export async function runPresenceAlerts(
     if (!ctx) continue;
     try {
       checked++;
+      mondayRead.set(est, { day: t.day, retryAt: now.getTime() + RETRY_MS });
       const p = await getPresence(ctx, est, t.day, null, dbx, metaFetcher);
+      // Google ou Facebook n'a pas répondu : l'établissement est relu une heure plus tard.
+      if (!p.issues.some((x) => x.code.endsWith(".lecture"))) mondayRead.set(est, { day: t.day, retryAt: null });
       const s = alertSummary(p.issues);
-      await dbx.transaction(async (tx) => {
-        if (s) await notify(tx, r.organizationId, to, { kind: "presence_a_corriger", ...s, href });
-        await writeAudit(tx, {
-          organizationId: r.organizationId,
-          userId: null,
-          action: PRESENCE_CHECKED,
-          entityType: "establishment",
-          entityId: est,
-          after: { day: t.day, alerted: !!s },
-        });
-      });
-      if (s) notified++;
+      if (!s) continue;
+      await notify(dbx, r.organizationId, to, { kind: "presence_a_corriger", title: s.title, body: s.body, href });
+      notified++;
     } catch (e) {
       console.error("[présence] alerte du lundi", est, e);
     }

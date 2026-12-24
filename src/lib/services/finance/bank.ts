@@ -771,7 +771,7 @@ export async function getBankTransaction(ctx: AccessContext, id: string, dbx: DB
     .leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
     .where(and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.organizationId, ctx.organizationId)));
   if (!row) return null;
-  await requireEstablishment(ctx, row.t.establishmentId);
+  await requireEstablishment(ctx, row.t.establishmentId, dbx);
   return row;
 }
 
