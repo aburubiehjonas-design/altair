@@ -1,16 +1,19 @@
 /** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
 import { pluriel } from "@/lib/format/pluriel";
+import { loadImageSafe } from "@/lib/images/safe-image";
 import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
 import { contentChecks } from "./office";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
-import { assertLang, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
+import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
+import { renderPages, type Raster } from "./page-raster";
+import { RULES_DPI, findRules, type Rule, type Rules } from "./ruled";
 import { pageGrid, readAmount, type PlacedWord } from "./tables";
 
 const toCell = (text: string): BookCell | null => {
@@ -41,6 +44,21 @@ export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]):
 export const isOddNegative = (text: string) =>
   /^\(\s?\d[\d\s.]*[.,]\d{2}\s?€?\s?\)$|^\d[\d\s.]*[.,]\d{2}\s?€?\s?[-−]$/.test(text.trim());
 
+/** Traits de la page, dans l'unité de ses mots : points du PDF, ou points de l'image lue pour une page scannée. */
+function rulesFor(
+  words: PlacedWord[],
+  page: Raster | undefined,
+  scan: { width: number; height: number } | undefined,
+  scanned: boolean,
+): Rules | undefined {
+  if (!page || !words.length || (scanned && !scan)) return undefined;
+  const { width, height } = scan ?? { width: (page.width * 72) / RULES_DPI, height: (page.height * 72) / RULES_DPI };
+  const tall = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b)[Math.floor(words.length / 2)]!;
+  const { across, down } = findRules(page, Math.max(8, (tall / height) * page.height));
+  const fit = (r: Rule, thick: number, long: number) => ({ at: r.at * thick, from: r.from * long, to: r.to * long });
+  return { across: across.map((r) => fit(r, height, width)), down: down.map((r) => fit(r, width, height)) };
+}
+
 export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
@@ -55,9 +73,15 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       `${scanned.length} pages scannées à lire, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois : divisez le document.`,
     );
   if (scanned.length) await assertLang(dir, "fra+eng");
+  const scale = new Map<number, { width: number; height: number }>();
   for (const [i, n] of scanned.entries()) {
     reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
-    const { words } = await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n);
+    const { path, turn } = await pageForOcr(dir, p, n);
+    const { words } = await ocrImageFile(dir, path, "fra+eng", n);
+    // Les traits sont cherchés sur la page telle qu'affichée : ceux d'une page remise droite ne correspondraient pas.
+    const { width, height } = await loadImageSafe(await readFile(path));
+    if (!turn) scale.set(n, { width, height });
+    await eraseImages(dir, `ocr-${n}`);
     pages[n - 1] = words.map((w) => ({
       x0: w.box.x,
       y0: w.box.y,
@@ -66,8 +90,15 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       text: w.text,
     }));
   }
+  const grids: ReturnType<typeof pageGrid>[] = [];
+  for (let from = 1; from <= pages.length; from += 20) {
+    reportStep(`Recherche des tableaux, page ${from} sur ${pages.length}`);
+    const part = pages.slice(from - 1, from + 19);
+    const seen = await renderPages(dir, p.viewPath, [[from, from + part.length - 1]], RULES_DPI, true);
+    for (const [i, words] of part.entries())
+      grids.push(pageGrid(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))));
+  }
   reportStep("Écriture du classeur");
-  const grids = pages.map((w) => pageGrid(w));
   if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
   const sheets =
     o.feuilles === "une"
@@ -115,7 +146,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     checks.push({
       label: "Pages scannées",
       status: "attention",
-      detail: `${pluriel(scanned.length, "page")} lues par OCR : vérifiez les chiffres avant de les utiliser.`,
+      detail: `${pluriel(scanned.length, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
     });
   return {
     outputs: [

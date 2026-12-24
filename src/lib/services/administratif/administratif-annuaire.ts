@@ -3,7 +3,7 @@
  * fournisseurs viennent des Achats et la société de dératisation de l'HACCP, lus en direct ; les sociétés déjà citées dans la
  * maintenance ou les documents sont proposées, il ne manque alors que leur numéro.
  */
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -238,12 +238,14 @@ export async function emergencySheet(ctx: AccessContext, establishmentId: string
   };
 }
 
-async function mustContact(ctx: AccessContext, id: string, dbx: DB) {
+async function mustContact(ctx: AccessContext, id: string, dbx: DB, retired = false) {
   const [c] = z.string().uuid().safeParse(id).success
     ? await dbx
         .select()
         .from(C)
-        .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), isNull(C.archivedAt)))
+        .where(
+          and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), (retired ? isNotNull : isNull)(C.archivedAt)),
+        )
     : [];
   if (!c) throw new NotFoundError("Contact introuvable.");
   await requireEstablishment(ctx, c.establishmentId, dbx);
@@ -304,6 +306,39 @@ export async function archiveContact(ctx: AccessContext, id: string, dbx: DB = d
       after: { name: c.name },
     });
   });
+}
+
+/** Contacts retirés, les plus récents d'abord : un retrait par erreur se rattrape sans tout retaper. */
+export async function retiredContacts(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: C.id, name: C.name, phone: C.phone, email: C.email, archivedAt: C.archivedAt })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, est.id), isNotNull(C.archivedAt)))
+    .orderBy(desc(C.archivedAt))
+    .limit(50);
+}
+
+/** Remet un contact retiré dans l'annuaire, tel qu'il était. */
+export async function restoreContact(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const c = await mustContact(ctx, id, dbx, true);
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(C)
+      .set({ archivedAt: null, updatedAt: new Date() })
+      .where(and(eq(C.id, c.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "directory_contact.restore",
+      entityType: "directory_contact",
+      entityId: c.id,
+      after: { name: c.name },
+    });
+  });
+  return { name: c.name };
 }
 
 /** Recherche par nom ou SIRET dans l'annuaire public des entreprises : rien n'est enregistré. */

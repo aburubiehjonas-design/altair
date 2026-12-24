@@ -225,11 +225,11 @@ const QUESTIONS: Record<string, readonly string[]> = {
     "15 % de 2400",
   ],
   ordre: ["supprime la facture 12", "envoie un mail au fournisseur", "paie la facture metro"],
+  meteo: ["météo demain"],
   rien: [
     "qui est le président",
     "donne moi une recette de tarte",
     "écris moi un poème",
-    "météo demain",
     "qui a gagné la coupe du monde",
     "raconte moi une blague",
     "blabla truc",

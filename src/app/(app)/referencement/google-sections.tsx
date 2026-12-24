@@ -10,6 +10,7 @@ import {
   OPEN_STATUS_LABELS,
   SLOTS_PER_DAY,
   TITLE_MAX,
+  fichePart,
   type AttributeDef,
   type AttributeValues,
   type FicheEdit,
@@ -60,7 +61,7 @@ export function GoogleSections({
 }) {
   const form = (section: string, label: string) => ({
     action: saveGoogleSectionAction,
-    hidden: { establishmentId, section },
+    hidden: { establishmentId, section, seen: fichePart(fiche, section) ?? "" },
     submit: `Enregistrer ${label} sur Google`,
   });
   const a = fiche.addressParts;
@@ -223,7 +224,13 @@ export function GoogleSections({
       <section className={box} data-google-section="specialHours">
         <ActionForm
           {...form("specialHours", "les horaires exceptionnels")}
-          hidden={{ establishmentId, section: "specialHours", sh_count: String(special.length) }}
+          hidden={{
+            establishmentId,
+            section: "specialHours",
+            seen: fichePart(fiche, "specialHours") ?? "",
+            sh_count: String(special.length),
+            sh_known: String(fiche.specialHours.length),
+          }}
         >
           <p className="text-sm font-medium">Horaires exceptionnels (jours fériés, vacances, événements)</p>
           <p className="mb-2 text-xs text-muted">

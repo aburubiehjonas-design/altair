@@ -6,15 +6,18 @@
  * 3. À faire de la semaine, tiré des recherches Google qui ont mené à la fiche.
  * Rien n'est lu sur les autres sites (pas d'aspiration) ; rien n'est publié sans geste de l'équipe.
  */
-import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  bookingConflicts,
   compareNap,
   hasHours,
+  hoursLine,
   isNapField,
   NAP_FIELDS,
+  shownHours,
   weekFromServices,
   type FieldCompare,
   type NapRecord,
@@ -26,9 +29,8 @@ import type { WeekHours } from "@/lib/google/fiche-edit";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { siteUrl } from "@/lib/site/url";
 import { withoutTenant } from "@/lib/db/tenant";
-import { getSeo } from "@/lib/services/marketing/seo";
+import { getSeo, googleListingWeek } from "@/lib/services/marketing/seo";
 import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
-import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -61,7 +63,7 @@ export async function getVisibility(
     address,
     phone: i.phone ?? seo.establishment.contactPhone ?? null,
     website: i.website,
-    hours: seo.refWeek ?? (gf?.hasHours ? gf.hours : null),
+    hours: gf?.hasHours ? gf.hours : seo.refWeek,
   };
   const google: { linked: boolean; error: string | null; fields: FieldCompare[] | null } = {
     linked: gg.linked,
@@ -76,6 +78,15 @@ export async function getVisibility(
         })
       : null,
   };
+
+  // Horaires Google contre services de réservation : seulement une vraie contradiction (fermé, ou arrivée hors ouverture).
+  const days = gf?.hasHours && seo.services.length ? bookingConflicts(seo.services, gf.hours) : [];
+  if (days.length)
+    google.fields = google.fields!.map((x) =>
+      x.field === "hours"
+        ? { ...x, state: "different", reference: hoursLine(weekFromServices(openingHours(seo.services))), days }
+        : x,
+    );
 
   // Autres sites où le restaurant est présent (coché ou détecté), Google à part.
   const sites = seo.directories
@@ -123,6 +134,8 @@ export async function getVisibility(
           eq(G.organizationId, ctx.organizationId),
           eq(G.establishmentId, establishmentId),
           gte(G.scheduledFor, new Date(`${addDays(today, -6)}T00:00:00Z`)),
+          // Une actualité prévue dans un mois ne dispense pas d'en publier une cette semaine.
+          lt(G.scheduledFor, new Date(`${addDays(today, 8)}T00:00:00Z`)),
           inArray(G.status, ["planifie", "publishing", "publie"]),
         ),
       ),
@@ -142,6 +155,7 @@ export async function getVisibility(
   const googleMismatch = google.fields?.some((f) => f.state === "different") ? 1 : 0;
   const tasks: WeeklyTask[] = weeklyTasks({
     name: i.name,
+    city: i.city,
     description: i.description,
     keywords: insights?.keywords ?? [],
     hours: reference.hours,
@@ -244,16 +258,28 @@ export async function setPublicPage(
   assertPermission(ctx, "marketing.manage");
   const v = z.object({ establishmentId: z.string().uuid(), enabled: z.boolean() }).parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
+  return dbx.transaction((tx) => writePublicPage(ctx, est, v.enabled, tx));
+}
+
+async function writePublicPage(
+  ctx: AccessContext,
+  est: { id: string; name: string; city: string | null },
+  enabled: boolean,
+  tx: Tx,
+) {
   const sp = schema.seoProfiles;
-  const cur = await profileRow(ctx, v.establishmentId, dbx);
+  await unSeulGeste(tx, `fiche-seo:${est.id}`);
+  const cur = await profileRow(ctx, est.id, tx);
   let slug = cur.publicSlug;
-  if (!slug && v.enabled) {
+  if (!slug && enabled) {
     const base = restaurantSlug(est.name, est.city);
+    // Deux restaurants du même nom mis en ligne au même instant : chacun son adresse.
+    await unSeulGeste(tx, `page-publique:${base}`);
     // Adresse publique unique entre tous les restaurants : lecture hors organisation limitée à la colonne d'adresse.
     const taken = new Set(
       (
         await withoutTenant(() =>
-          dbx
+          tx
             .select({ s: sp.publicSlug })
             .from(sp)
             .where(sql`${sp.publicSlug} LIKE ${`${base}%`}`),
@@ -264,15 +290,15 @@ export async function setPublicPage(
     for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
     if (!SLUG_RE.test(slug)) throw new VisibilityError("Adresse de page invalide.");
   }
-  const [row] = await dbx
+  const [row] = await tx
     .update(sp)
-    .set({ publicEnabled: v.enabled, publicSlug: slug, updatedBy: ctx.userId, updatedAt: new Date() })
+    .set({ publicEnabled: enabled, publicSlug: slug, updatedBy: ctx.userId, updatedAt: new Date() })
     .where(eq(sp.id, cur.id))
     .returning();
-  await writeAudit(dbx, {
+  await writeAudit(tx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
-    action: v.enabled ? "seo.public_page.online" : "seo.public_page.offline",
+    action: enabled ? "seo.public_page.online" : "seo.public_page.offline",
     entityType: "seo_profile",
     entityId: cur.id,
     after: { slug },
@@ -339,9 +365,8 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     est = r.e.id;
   const RS = schema.reservationServices,
     SET = schema.reservationSettings,
-    AP = schema.allergenPages,
-    IC = schema.integrationConnections;
-  const [services, [booking], [allergen], [google]] = await Promise.all([
+    AP = schema.allergenPages;
+  const [services, [booking], [allergen], gw] = await Promise.all([
     dbx
       .select()
       .from(RS)
@@ -354,14 +379,10 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
       .select({ token: AP.token })
       .from(AP)
       .where(and(eq(AP.organizationId, org), eq(AP.establishmentId, est), eq(AP.enabled, true))),
-    dbx
-      .select({ publicConfig: IC.publicConfig })
-      .from(IC)
-      .where(and(eq(IC.organizationId, org), eq(IC.establishmentId, est), eq(IC.provider, GOOGLE_LISTING_PROVIDER))),
+    googleListingWeek(org, est, dbx),
   ]);
-  const sw = weekFromServices(openingHours(services));
-  const gw = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info?.week ?? null;
-  const hours: WeekHours | null = hasHours(sw) ? sw : gw;
+  const shown = weekFromServices(shownHours(gw, openingHours(services)));
+  const hours: WeekHours | null = hasHours(shown) ? shown : null;
   const p = r.p;
   return {
     slug,
