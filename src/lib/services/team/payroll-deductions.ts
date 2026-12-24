@@ -206,6 +206,46 @@ export async function requestAdvance(
   });
 }
 
+/**
+ * Le salarié retire sa demande tant qu'elle attend une réponse (montant ou mois mal choisi) : la ligne disparaît, le
+ * journal la garde. Sans ce geste, la demande erronée bloquait toute nouvelle demande pour le même mois.
+ */
+export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });
+  const T = schema.payrollDeductions;
+  await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .delete(T)
+      .where(
+        and(
+          eq(T.id, id),
+          eq(T.organizationId, ctx.organizationId),
+          eq(T.employeeId, me.id),
+          eq(T.kind, "acompte"),
+          eq(T.status, "demande"),
+          eq(T.requestedByEmployee, true),
+        ),
+      )
+      .returning();
+    if (!r) throw new PayrollDeductionError("Seule une demande en attente peut être retirée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "payroll.acompte.cancel",
+      entityType: "employee",
+      entityId: me.id,
+      establishmentId: r.establishmentId,
+      before: r,
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["acompte_demande"],
+      ...advanceNotice(me, r.amount, r.monthFrom),
+    });
+  });
+}
+
 /** Demandes et acomptes du salarié connecté (les 24 derniers). */
 export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);

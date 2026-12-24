@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { decideAdvance } from "@/lib/services/team/payroll-deductions";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { withTenant } from "@/lib/db/tenant";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -27,6 +28,7 @@ import {
   updateMyContactAction,
 } from "@/app/mon-planning/espace-actions";
 import {
+  cancelMyAdvanceAction,
   declareNoPassAction,
   requestAdvanceAction,
   saveMySignatureAction,
@@ -126,6 +128,55 @@ describe("Mon espace : renvoi après une coupure", () => {
       first: { status: "success", message: "Document envoyé à votre responsable." },
       n: 1,
     });
+  });
+});
+
+describe("Mon espace : corriger une demande déjà envoyée", () => {
+  const month = future(0).slice(0, 7);
+  const ask = (amount: string) => requestAdvanceAction(null as never, form({ month, amount }));
+  const cancel = (id: string) => cancelMyAdvanceAction(null as never, form({ id }));
+  const advances = () =>
+    db.select().from(schema.payrollDeductions).where(eq(schema.payrollDeductions.organizationId, A.org.id));
+
+  it("un acompte mal tapé se retire, puis se redemande au bon montant", async () => {
+    expect(await ask("3000")).toMatchObject({ status: "success" });
+    expect(await ask("300")).toMatchObject({ status: "error", message: /attend déjà une réponse/ });
+    const [wrong] = await advances();
+    expect(await cancel(wrong!.id)).toEqual({ status: "success", message: "Demande retirée." });
+    expect(await cancel(wrong!.id)).toMatchObject({ status: "error", message: /en attente/ });
+    expect(await cancel("abc")).toMatchObject({ status: "error", message: /introuvable/ });
+    expect(await audits("payroll.acompte.cancel")).toBe(1);
+    // L'alerte du responsable n'attend plus.
+    const unread = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.kind, "acompte_demande"), isNull(schema.notifications.readAt)));
+    expect(unread).toHaveLength(0);
+    expect(await ask("300")).toMatchObject({ status: "success" });
+    const [right] = await advances();
+    // Accepté par la direction : le salarié ne peut plus le retirer lui-même.
+    await decideAdvance(A.ctx, right!.id, true);
+    expect(await cancel(right!.id)).toMatchObject({ status: "error", message: /en attente/ });
+    expect((await advances()).map((a) => [a.amount, a.status])).toEqual([[expect.stringMatching(/^300/), "accepte"]]);
+  });
+
+  it("deux demandes d'absence en attente ne se chevauchent pas, sauf matin et après-midi", async () => {
+    const absence = (v: Record<string, string>) =>
+      requestMyAbsenceAction(null as never, form({ kind: "conge_paye", ...v }));
+    expect(await absence({ startDate: future(50), endDate: future(54) })).toMatchObject({ status: "success" });
+    expect(await absence({ startDate: future(52), endDate: future(56) })).toMatchObject({
+      status: "error",
+      message: /couvre déjà ces jours \(Congé payé du .* annulez-la d'abord/,
+    });
+    expect(await absence({ startDate: future(55), endDate: future(56) })).toMatchObject({ status: "success" });
+    expect(await absence({ startDate: future(60), part: "matin" })).toMatchObject({ status: "success" });
+    expect(await absence({ startDate: future(60), part: "apres_midi", kind: "sans_solde" })).toMatchObject({
+      status: "success",
+    });
+    // Annulée, la première libère ses jours.
+    const first = (await requests()).find((r) => r.startDate === future(50))!;
+    await cancelMyRequestAction(null as never, form({ id: first.id }));
+    expect(await absence({ startDate: future(51), endDate: future(54) })).toMatchObject({ status: "success" });
   });
 });
 
