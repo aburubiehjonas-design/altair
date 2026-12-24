@@ -1271,7 +1271,8 @@ function OptionField({ spec, value, onChange }: { spec: OptionSpec; value: strin
           <Input
             id={id}
             type="number"
-            inputMode="numeric"
+            inputMode={spec.step ? "decimal" : "numeric"}
+            step={spec.step}
             min={spec.min}
             max={spec.max}
             value={value}

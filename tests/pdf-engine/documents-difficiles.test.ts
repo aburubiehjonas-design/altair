@@ -7,7 +7,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ocrDocument } from "@/lib/ocr/tesseract";
+import { checkPdf, pageInk } from "@/lib/pdf-engine/qc";
+import { checkStructure } from "@/lib/pdf-engine/structure";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
 import * as C from "./corpus";
@@ -139,4 +142,109 @@ describe("fichiers enregistrés par Excel en français", () => {
     const rows = Array.from({ length: 300 }, (_, i) => `Produit ${i};${i};${i},50`).join("\n");
     expect(await convert("prix.csv", Buffer.from(rows))).toMatch(/299,50/);
   }, 60_000);
+});
+
+describe("réglages saisis à la main", () => {
+  it("une marge à virgule est respectée, une valeur impossible est refusée", async () => {
+    const pdf = await C.textPdf(1);
+    const cut = await PDFDocument.load(await out(await run("recadrer", "a.pdf", pdf, { marge: "2,5" })));
+    expect(595.28 - cut.getPage(0).getCropBox().width).toBeCloseTo((2 * 2.5 * 72) / 25.4, 0);
+    await expect(run("recadrer", "a.pdf", pdf, { marge: "500" })).rejects.toThrow(/entre 1 et 80/);
+    await expect(run("diviser", "a.pdf", await C.textPdf(3), { taille: "1,5" })).rejects.toThrow(/nombre entier/);
+  }, 60_000);
+  it("une page citée deux fois n'est tournée qu'une fois", async () => {
+    const b = await out(await run("pivoter", "a.pdf", await C.textPdf(2), { angle: "90", pages: "1,1" }));
+    expect((await PDFDocument.load(b)).getPages().map((p) => p.getRotation().angle)).toEqual([90, 0]);
+  }, 60_000);
+});
+
+describe("page devenue blanche par erreur", () => {
+  it("est repérée à sa place d'origine, une page déjà blanche ne l'est pas", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pdf-blanche-"));
+    try {
+      const source = join(dir, "source.pdf");
+      const result = join(dir, "sortie.pdf");
+      const doc = await PDFDocument.load(await C.textPdf(3));
+      doc.insertPage(0, [595.28, 841.89]); // page 1 blanche, pages 2 à 4 écrites
+      writeFileSync(source, await doc.save());
+      const made = await PDFDocument.create();
+      made.addPage([595.28, 841.89]);
+      made.addPage([595.28, 841.89]);
+      writeFileSync(result, await made.save());
+      const asked: number[][] = [];
+      const checks = await checkPdf(dir, result, {
+        pages: 2,
+        pageMap: [1, 3],
+        sourceInk: (pages) => {
+          asked.push(pages);
+          return pageInk(dir, source, pages);
+        },
+      });
+      expect(asked).toEqual([[1, 3]]);
+      const blank = checks.find((c) => c.label === "Pages blanches involontaires");
+      expect(blank).toMatchObject({ status: "echec", detail: "Page devenue blanche : 2" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("documents longs et lourds", () => {
+  it("un scan très lourd est vérifié en entier sans recompression : une image abîmée est repérée", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const jpeg = await createCanvas(5200, 4200).encode("jpeg", 60);
+    const scan = async (image: Uint8Array) => {
+      const doc = await PDFDocument.create();
+      doc.addPage([595, 480]).drawImage(await doc.embedJpg(image), { x: 0, y: 0, width: 595, height: 480 });
+      return doc.save();
+    };
+    const cut = Uint8Array.from(jpeg);
+    cut.fill(0, Math.floor(cut.length / 2));
+    const dir = mkdtempSync(join(tmpdir(), "pdf-lourd-"));
+    try {
+      const file = join(dir, "scan.pdf");
+      writeFileSync(file, await scan(jpeg));
+      expect((await checkStructure(dir, file, [])).state).toBe("saine");
+      writeFileSync(file, await scan(cut));
+      expect(await checkStructure(dir, file, [])).toMatchObject({ state: "avertissements" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+  it("PDF vers Word de plus de 300 pages : texte suivi, au lieu d'un échec après cinq minutes", async () => {
+    const r = await run("pdf-vers-word", "long.pdf", await C.textPdf(301));
+    expect(r.notes.join(" ")).toMatch(/Plus de 300 pages : texte modifiable/);
+    expect((await out(r)).subarray(0, 2).toString()).toBe("PK");
+  }, 90_000);
+  it("scan sur papier granuleux : « Caviarder » trouve et masque, sans dépasser le temps permis", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(1240, 1754);
+    const g = c.getContext("2d");
+    const paper = g.createImageData(620, 877);
+    let seed = 7;
+    for (let i = 0; i < paper.data.length; i += 4) {
+      seed = (seed * 48271) % 2147483647;
+      paper.data.set([215 + (seed % 41), 215 + (seed % 41), 205 + (seed % 41), 255], i);
+    }
+    const grain = createCanvas(620, 877);
+    grain.getContext("2d").putImageData(paper, 0, 0);
+    g.drawImage(grain, 0, 0, 1240, 1754);
+    g.fillStyle = "#111";
+    g.font = "32px DejaVu Sans";
+    C.INVOICE_LINES.forEach((l, i) => g.fillText(l, 100, 150 + i * 60));
+    const doc = await PDFDocument.create();
+    const image = await doc.embedJpg(await c.encode("jpeg", 88));
+    doc.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
+    const r = await run("caviarder", "a.pdf", await doc.save(), { termes: "Tomates" });
+    // Relu par la lecture des factures, sur le vrai moteur : la simulation des autres tests est coupée le temps de l'essai.
+    vi.stubEnv("ALTAIR_OCR_TRANSPORT", "");
+    const read = await ocrDocument(await out(r), "application/pdf").finally(() => vi.unstubAllEnvs());
+    expect(read).toMatch(/Beurre/);
+    expect(read).not.toMatch(/Tomates/);
+  }, 90_000);
+  it("une page en PNG porte sa résolution et ses couleurs", async () => {
+    const png = await out(await run("pdf-vers-image", "a.pdf", await C.textPdf(1), { format: "png", dpi: "150" }));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1241, 1754]);
+    expect(png.readUInt32BE(png.indexOf("pHYs") + 4)).toBe(5906);
+  }, 30_000);
 });
