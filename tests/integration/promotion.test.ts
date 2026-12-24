@@ -56,6 +56,14 @@ describe("Faire connaître ALTAIR (administration)", () => {
   it("coche et décoche une action, sans toucher aux comptes ; refuse une action inconnue ou déjà faite", async () => {
     await setActionDone(A.userId, "partenaires", true, { ip: null }, db, "2026-12-21");
     expect((await readPromotion()).done).toEqual({ partenaires: "2026-12-21" });
+    // Recochée d'une page restée ouverte : la date reste, rien au journal (C14-093).
+    const lines = async () =>
+      (await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, A.userId))).length;
+    const before = await lines();
+    await setActionDone(A.userId, "partenaires", true, { ip: null }, db, "2026-12-24");
+    await saveSocials(A.userId, { instagram: "https://instagram.com/altair.paris" });
+    expect((await readPromotion()).done).toEqual({ partenaires: "2026-12-21" });
+    expect(await lines()).toBe(before);
     await setActionDone(A.userId, "partenaires", false);
     const p = await readPromotion();
     expect(p.done).toEqual({});

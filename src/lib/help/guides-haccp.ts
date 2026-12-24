@@ -541,6 +541,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Heures et jours",
     needs: ["haccp.view", "haccp.manage"],
     words: [
+      "fermer pendant les vacances",
       "fermer le 25 décembre",
       "noël",
       "jour de l'an",
@@ -654,6 +655,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "HACCP",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "bloqué sans réseau",
       "relevé sans réseau",
       "saisies en attente d'envoi",
       "plus d'internet",

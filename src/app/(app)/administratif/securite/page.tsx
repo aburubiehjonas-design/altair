@@ -30,6 +30,7 @@ import {
   cancelAccidentAction,
   cancelEntryAction,
   correctAccidentAction,
+  correctEntryAction,
   restoreAccidentAction,
   restoreDeviceAction,
   restoreEntryAction,
@@ -100,9 +101,105 @@ function Restore({ id, action }: { id: string; action: typeof restoreEntryAction
   );
 }
 
-function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie"; est: string; today: string }) {
+type Entry = SafetyRegister["entries"][number];
+
+/** Champs d'une ligne, vides ou repris d'une ligne à corriger. */
+function EntryFields({ kind, today, e }: { kind: "controle" | "exercice_incendie"; today: string; e?: Entry }) {
   const drill = kind === "exercice_incendie";
-  const k = drill ? "ex" : "co";
+  const k = e?.id ?? (drill ? "ex" : "co");
+  const own = e?.topic === "autre" ? e.title : "";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
+        <Select id={`${k}-topic`} name="topic" required defaultValue={e?.topic ?? (drill ? undefined : "")}>
+          {!drill && <option value="">Choisir…</option>}
+          {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
+            <option key={t.code} value={t.code}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`${k}-on`} label="Date" required>
+        <Input
+          id={`${k}-on`}
+          name="performedOn"
+          type="date"
+          required
+          max={today}
+          defaultValue={e?.performedOn ?? today}
+        />
+      </Field>
+      {drill ? (
+        <>
+          <Field id={`${k}-n`} label="Nombre de participants" required>
+            <Input
+              id={`${k}-n`}
+              name="participants"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={10000}
+              required
+              defaultValue={e?.participants ?? undefined}
+            />
+          </Field>
+          <Field id={`${k}-min`} label="Durée en minutes">
+            <Input
+              id={`${k}-min`}
+              name="durationMinutes"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1440}
+              defaultValue={e?.durationMinutes ?? undefined}
+            />
+          </Field>
+        </>
+      ) : (
+        <>
+          <Field id={`${k}-title`} label="Nom, si autre contrôle">
+            <Input
+              id={`${k}-title`}
+              name="title"
+              maxLength={160}
+              defaultValue={own}
+              placeholder="Monte-charge, ascenseur"
+            />
+          </Field>
+          <Field id={`${k}-org`} label="Organisme ou technicien">
+            <Input id={`${k}-org`} name="organism" maxLength={160} defaultValue={e?.organism ?? ""} />
+          </Field>
+          <Field id={`${k}-res`} label="Résultat">
+            <Select id={`${k}-res`} name="result" defaultValue={e?.result ?? ""}>
+              <option value="">Non précisé</option>
+              {RESULTS.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
+      )}
+      <Field id={`${k}-next`} label="Prochaine date (sinon proposée)">
+        <Input id={`${k}-next`} name="nextDueOn" type="date" defaultValue={e?.nextDueOn ?? ""} />
+      </Field>
+      <Field id={`${k}-obs`} label="Observations" wide>
+        <textarea
+          id={`${k}-obs`}
+          name="observations"
+          rows={2}
+          maxLength={2000}
+          defaultValue={e?.observations ?? ""}
+          className={area}
+        />
+      </Field>
+    </div>
+  );
+}
+
+function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie"; est: string; today: string }) {
   return (
     <ActionForm
       action={addEntryAction}
@@ -111,56 +208,7 @@ function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie
       reset
       uneFois
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
-          <Select id={`${k}-topic`} name="topic" required defaultValue={drill ? undefined : ""}>
-            {!drill && <option value="">Choisir…</option>}
-            {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
-              <option key={t.code} value={t.code}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id={`${k}-on`} label="Date" required>
-          <Input id={`${k}-on`} name="performedOn" type="date" required max={today} defaultValue={today} />
-        </Field>
-        {drill ? (
-          <>
-            <Field id="ex-n" label="Nombre de participants" required>
-              <Input id="ex-n" name="participants" type="number" inputMode="numeric" min={0} max={10000} required />
-            </Field>
-            <Field id="ex-min" label="Durée en minutes">
-              <Input id="ex-min" name="durationMinutes" type="number" inputMode="numeric" min={1} max={1440} />
-            </Field>
-          </>
-        ) : (
-          <>
-            <Field id="co-title" label="Nom, si autre contrôle">
-              <Input id="co-title" name="title" maxLength={160} placeholder="Monte-charge, ascenseur" />
-            </Field>
-            <Field id="co-org" label="Organisme ou technicien">
-              <Input id="co-org" name="organism" maxLength={160} />
-            </Field>
-            <Field id="co-res" label="Résultat">
-              <Select id="co-res" name="result" defaultValue="">
-                <option value="">Non précisé</option>
-                {RESULTS.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </>
-        )}
-        <Field id={`${k}-next`} label="Prochaine date (sinon proposée)">
-          <Input id={`${k}-next`} name="nextDueOn" type="date" />
-        </Field>
-        <Field id={`${k}-obs`} label="Observations" wide>
-          <textarea id={`${k}-obs`} name="observations" rows={2} maxLength={2000} className={area} />
-        </Field>
-      </div>
+      <EntryFields kind={kind} today={today} />
     </ActionForm>
   );
 }
@@ -606,6 +654,24 @@ export default async function SafetyPage({
                       >
                         Voir le rapport
                       </a>
+                    )}
+                    {manage && e.typed && !e.cancelledAt && (
+                      <details>
+                        <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8">
+                          Corriger
+                        </summary>
+                        <p className="mb-2 text-xs text-muted">
+                          La ligne juste s&apos;ajoute au registre. L&apos;ancienne y reste, annulée.
+                        </p>
+                        <ActionForm
+                          action={correctEntryAction}
+                          hidden={{ id: e.id }}
+                          submit="Enregistrer la correction"
+                          uneFois
+                        >
+                          <EntryFields kind={e.kind} today={today} e={e} />
+                        </ActionForm>
+                      </details>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">

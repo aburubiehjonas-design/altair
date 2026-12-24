@@ -3,7 +3,7 @@
  * fournisseurs viennent des Achats et la société de dératisation de l'HACCP, lus en direct ; les sociétés déjà citées dans la
  * maintenance ou les documents sont proposées, il ne manque alors que leur numéro.
  */
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -13,6 +13,7 @@ import {
   formatPhone,
   tradeFromApe,
   tradeFromDocument,
+  tradeOf,
   type TradeCode,
 } from "@/lib/administratif/directory";
 import { readableLevels } from "@/lib/business-docs/rules";
@@ -21,7 +22,7 @@ import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
 import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from "@/lib/structure/company-directory";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { NotFoundError } from "@/lib/errors";
+import { DomainError, NotFoundError } from "@/lib/errors";
 
 const opt = (max: number, label: string) =>
   z
@@ -255,6 +256,31 @@ async function mustContact(ctx: AccessContext, id: string, dbx: DB, retired = fa
   return c;
 }
 
+/**
+ * Même société et même numéro (ou même e-mail quand l'un des deux n'a pas de numéro) : déjà dans l'annuaire. Un second numéro de
+ * la même société reste permis. Un enregistrement à la fois par établissement, sinon deux ajouts simultanés passent.
+ */
+async function assertNew(
+  ctx: AccessContext,
+  establishmentId: string,
+  v: { name: string; phone: string | null; email: string | null },
+  id: string | null,
+  tx: DB,
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`annuaire:${establishmentId}`}))`);
+  const key = (name: string) => companyKey(name) || name.trim().toLowerCase();
+  const twin = (await ownContacts(ctx, establishmentId, tx)).find(
+    (c) =>
+      c.id !== id &&
+      key(c.name) === key(v.name) &&
+      (c.phone && v.phone ? c.phone === v.phone : !!c.email && c.email === v.email),
+  );
+  if (twin)
+    throw new DomainError(
+      `« ${twin.name} » est déjà dans l'annuaire avec ${twin.phone && v.phone ? "ce numéro" : "cet e-mail"} (${tradeOf(twin.trade).label}).`,
+    );
+}
+
 /** Ajoute (sans id) ou modifie un contact. */
 export async function saveContact(
   ctx: AccessContext,
@@ -268,6 +294,7 @@ export async function saveContact(
   const before = id ? await mustContact(ctx, id, dbx) : null;
   const { establishmentId: _e, ...data } = v;
   return dbx.transaction(async (tx) => {
+    await assertNew(ctx, before?.establishmentId ?? est.id, v, id, tx);
     const [row] = before
       ? await tx
           .update(C)
@@ -328,6 +355,7 @@ export async function restoreContact(ctx: AccessContext, id: string, dbx: DB = d
   assertPermission(ctx, "compliance.manage");
   const c = await mustContact(ctx, id, dbx, true);
   await dbx.transaction(async (tx) => {
+    await assertNew(ctx, c.establishmentId, c, c.id, tx);
     await tx
       .update(C)
       .set({ archivedAt: null, updatedAt: new Date() })

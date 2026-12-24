@@ -8,7 +8,7 @@
  * Au retour en arrière, tout d'un coup : une liste encore courte empêchait de revenir à la ligne quittée.
  */
 import { startTransition, useEffect, useState } from "react";
-import { estUnRetour } from "@/lib/web/ouvre-en-haut";
+import { estUnRetour } from "@/lib/web/retour-arriere";
 
 export function useStaged(total: number, first = 30, step = 120): number {
   const [shown, setShown] = useState(() => (estUnRetour() ? Math.max(first, total) : first));

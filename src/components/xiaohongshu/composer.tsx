@@ -36,6 +36,7 @@ type Menu = { id: string; subject: Extract<Subject, { kind: "menu" }> };
 type Photo = { id: string; title: string | null; recipeId: string | null; used: boolean };
 export type Initial = {
   id: string;
+  vue: string;
   kind: string;
   label: string;
   title: string;
@@ -79,6 +80,8 @@ export function XhsComposer({
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
+  // Figée à l'ouverture, comme la saisie : la page peut se mettre à jour derrière.
+  const [vue] = useState(initial?.vue);
   const [error, setError] = useState<string | null>(null);
   const tomorrow = addDaysIso(today, 1);
   const nextClosure = facts.closedDays.find((d) => d > today) ?? addDaysIso(today, 7);
@@ -245,6 +248,7 @@ export function XhsComposer({
       try {
         r = await saveXhsPostAction({
           id: initial?.id ?? null,
+          vue: vue ?? null,
           establishmentId,
           kind,
           label: edited && !initial ? `${proposal.label} (texte modifié)` : proposal.label,
