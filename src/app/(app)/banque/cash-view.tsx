@@ -179,6 +179,12 @@ export async function CashView({
                   </span>
                 </li>
               ))}
+              {p.due.length > 60 && (
+                <li className="py-2.5 text-xs text-muted">
+                  Les 60 premières échéances sont affichées ; les {p.due.length - 60} suivantes sont comptées dans le
+                  solde prévu.
+                </li>
+              )}
             </ul>
           ) : (
             <p className="text-sm text-muted">Aucune échéance sur la période.</p>
@@ -326,6 +332,14 @@ export async function CashView({
                   ))}
                 </tbody>
               </table>
+              {p.txs.length > 80 && (
+                <p className="pt-3 text-xs text-muted">
+                  Les 80 plus récentes sont affichées, sur {p.txs.length} lues depuis 90 jours.{" "}
+                  <Link href={`/banque/mouvements?e=${est.id}`} className="font-medium text-accent hover:underline">
+                    Voir tous les mouvements
+                  </Link>
+                </p>
+              )}
             </div>
           ) : (
             <p className="text-sm text-muted">

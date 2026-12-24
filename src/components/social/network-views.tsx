@@ -433,9 +433,10 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
     : "post";
   const reel = kind === "reel";
   const ideaKey = typeof sp.idee === "string" && !reel && kind !== "story" ? sp.idee : null;
-  const [lib, settings, idea] = await Promise.all([
+  const [lib, settings, meta, idea] = await Promise.all([
     socialPhotoLibrary(s.ctx, est.id),
     getSocialSettings(s.ctx, est.id),
+    getMetaStatus(s.ctx, est.id),
     // « Préparer » depuis Idées et horaires : la légende et la photo proposées sont déjà en place, à relire.
     ideaKey
       ? socialInsights(s.ctx, est.id).then((r) => r.ideas.find((i) => i.key === ideaKey) ?? null)
@@ -451,6 +452,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
   return (
     <>
       <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Programmer" actions={filter} />
+      <NotLinked network={network} state={meta.state} />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Type de publication">
         {POST_KINDS.map((k) => (
           <Link

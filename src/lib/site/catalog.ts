@@ -7,8 +7,10 @@
  * économie. Aucun témoignage, aucune statistique d'usage, aucun nom de client.
  */
 import { storesSentence } from "@/lib/site/stores";
+import { frDeep } from "@/lib/site/typo";
 
-export type ModuleSlug = "haccp" | "rh-planning" | "achats" | "marketing" | "finance" | "multi-etablissements";
+export type ModuleSlug =
+  "haccp" | "rh-planning" | "achats" | "marketing" | "finance" | "administratif" | "multi-etablissements";
 
 export interface Shot {
   src: string;
@@ -20,7 +22,7 @@ export interface SiteModule {
   /** Jeton de couleur de la catégorie (globals.css, --mod-*). */
   color: string;
   soft: string;
-  icon: "ShieldCheck" | "CalendarRange" | "PackageSearch" | "Megaphone" | "Wallet" | "Building2";
+  icon: "ShieldCheck" | "CalendarRange" | "PackageSearch" | "Megaphone" | "Wallet" | "BriefcaseBusiness" | "Building2";
   tagline: string;
   /** Balise <title> de la page du module (référencement, v0.341) : le besoin cherché sur Google en tête. */
   seoTitle: string;
@@ -44,7 +46,7 @@ const shot = (name: string, device: "d" | "t" | "m", alt: string): Shot => ({
   alt,
 });
 
-export const MODULES: SiteModule[] = [
+export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
   {
     slug: "haccp",
     name: "HACCP",
@@ -129,7 +131,7 @@ export const MODULES: SiteModule[] = [
     moments: [
       {
         title: "En plein coup de feu",
-        text: "Entre la mise en place et le service, personne n'a le temps d'ouvrir un classeur. Un relevé prend quelques secondes sur la tablette ou le téléphone. Si le réseau coupe pendant la tournée des températures, les relevés restent sur l'appareil et partent dès qu'il revient.",
+        text: "Entre la mise en place et le service, personne n'a le temps d'ouvrir un classeur. Un relevé prend quelques secondes sur la tablette ou le téléphone. Si le réseau coupe pendant la tournée des températures, les relevés restent sur l'appareil et partent dès qu'il revient. Les listes de contrôle aussi.",
       },
       {
         title: "Une équipe qui change",
@@ -182,7 +184,7 @@ export const MODULES: SiteModule[] = [
     features: [
       {
         title: "Grille de la semaine",
-        text: "Glissez un shift pour le déplacer ou le dupliquer. Repos, absences et notes du jour sur la même grille.",
+        text: "Glissez un shift pour le déplacer ou le dupliquer. Repos, absences et notes du jour sur la même grille. Une vue du mois montre les heures et les absences de chacun.",
       },
       {
         title: "Repères de la convention HCR",
@@ -193,12 +195,8 @@ export const MODULES: SiteModule[] = [
         text: "Vous publiez la semaine, chaque salarié la consulte et la signe depuis son téléphone.",
       },
       {
-        title: "Pointeuse avec photo et signature",
-        text: "Sur la tablette de l'établissement, sans code à retenir : une photo, une signature, l'heure est enregistrée.",
-      },
-      {
-        title: "Émargement",
-        text: "La feuille des heures pointées, jour par jour, avec les écarts par rapport au planning.",
+        title: "Pointeuse et émargement",
+        text: "Sur la tablette de l'établissement, sans code à retenir : une signature, et l'heure est enregistrée. La photo de contrôle se règle, et les écarts avec le planning ressortent jour par jour.",
       },
       {
         title: "Fiche salarié et contrats",
@@ -220,7 +218,7 @@ export const MODULES: SiteModule[] = [
         who: "Le dimanche soir",
         text: "Le directeur duplique la semaine type, ajuste trois shifts et publie. L'équipe reçoit son planning.",
       },
-      { who: "À la prise de poste", text: "Le serveur pointe sur la tablette : photo, signature, c'est fait." },
+      { who: "À la prise de poste", text: "Le serveur pointe sur la tablette : il signe, c'est fait." },
       {
         who: "En fin de mois",
         text: "Le gérant télécharge l'export et l'envoie au cabinet comptable, sans recopier une seule heure.",
@@ -245,7 +243,7 @@ export const MODULES: SiteModule[] = [
       "Commandes fournisseurs par e-mail, réceptions contrôlées, inventaires chiffrés et fiches techniques au vrai coût, sur téléphone et tablette.",
     title: "De la commande à l'inventaire, sans ressaisie.",
     intro:
-      "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul. Et parce qu'ALTAIR se construit pour l'entraide, la base de produits est commune à tous les membres.",
+      "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul. Votre catalogue et vos prix restent propres à votre restaurant.",
     shots: {
       desktop: shot("achats_catalogue", "d", "Commander dans ALTAIR : catalogue des produits et panier"),
       tablet: shot("stocks_inventaires", "t", "Inventaires dans ALTAIR sur tablette"),
@@ -360,6 +358,18 @@ export const MODULES: SiteModule[] = [
         title: "Mes fichiers",
         text: "Vos menus, affiches et visuels d'événement finis, déposés en PDF ou en image, rangés et prêts à réimprimer.",
       },
+      {
+        title: "AltairPDF",
+        text: "Fusionner, découper, compresser, corriger, signer ou convertir un PDF, sans envoyer vos fichiers à un autre service.",
+      },
+      {
+        title: "Xiaohongshu",
+        text: "Le réseau des voyageurs chinois : ALTAIR prépare le texte, sa traduction et les photos au bon format. Vous publiez depuis l'application.",
+      },
+      {
+        title: "WhatsApp",
+        text: "Une annonce prête à partager depuis WhatsApp Business : une soirée, un menu, un lien de réservation.",
+      },
     ],
     useCases: [
       { who: "Chaque lundi", text: "Le manager répond aux avis de la semaine depuis un seul écran." },
@@ -400,7 +410,7 @@ export const MODULES: SiteModule[] = [
     features: [
       {
         title: "Mon argent",
-        text: "Chiffre d'affaires, bénéfice avant et après impôt, masse salariale et coût d'achat, comparés à l'an dernier.",
+        text: "Chiffre d'affaires, bénéfice avant et après impôt, masse salariale et coût d'achat, comparés à l'an dernier. Avec plusieurs restaurants, ils s'affichent côte à côte.",
       },
       {
         title: "Factures reliées",
@@ -423,6 +433,86 @@ export const MODULES: SiteModule[] = [
       },
     ],
     benefits: ["Un bénéfice lisible chaque jour", "Aucune facture payée à l'aveugle", "Rien à ressaisir"],
+  },
+  {
+    // Audit 360°, chantier 09 : module en service depuis la v0.797 et ouvert à tous les comptes, absent du site jusque-là.
+    // Chaque phrase décrit un écran vérifié dans l'application (Contrôles, Documents, Affichage, Annuaire, Fiches de poste,
+    // Étapes de vente, Objectif et analyses). Les listes de papiers aident : elles ne remplacent pas un professionnel.
+    slug: "administratif",
+    name: "Administratif",
+    color: "var(--mod-administratif)",
+    soft: "var(--mod-administratif-soft)",
+    icon: "BriefcaseBusiness",
+    tagline: "Un contrôle ? Vos papiers sont prêts.",
+    seoTitle: "Documents et contrôles du restaurant",
+    seoDescription:
+      "Bail, licence, assurances, rapports : les papiers du restaurant avec leurs échéances, et un dossier par contrôle (URSSAF, hygiène) à donner par QR code.",
+    title: "Tous les papiers du restaurant, rangés par contrôle.",
+    intro:
+      "Bail, licence, assurances, rapports de vérification : chaque document a sa place et son échéance. Quand un contrôleur arrive, vous choisissez son contrôle et ALTAIR sort les papiers utiles. Ceux de l'HACCP et de la RH sont lus dans leur module, jamais déposés deux fois.",
+    shots: {
+      desktop: shot("administratif", "d", "Administratif dans ALTAIR : choix du contrôle et documents à compléter"),
+      tablet: shot("administratif_controles", "t", "Dossiers de contrôle dans ALTAIR sur tablette"),
+      phone: shot("administratif", "m", "Administratif dans ALTAIR sur téléphone"),
+      extra: [
+        shot(
+          "administratif_controles",
+          "d",
+          "Un dossier par contrôle : URSSAF, inspection du travail, hygiène, sécurité",
+        ),
+        shot("administratif_affichage", "d", "Affichage obligatoire : ce qui doit être au mur, prêt à imprimer"),
+      ],
+    },
+    problems: [
+      "Une licence ou une assurance qui expire sans prévenir.",
+      "Des papiers cherchés pendant que le contrôleur attend.",
+      "Des affiches obligatoires oubliées ou périmées.",
+    ],
+    features: [
+      {
+        title: "Dossiers de contrôle",
+        text: "URSSAF, inspection du travail, hygiène, commission de sécurité… Chaque contrôle a sa liste, avec ce qui est prêt et ce qui manque.",
+      },
+      {
+        title: "À donner en un geste",
+        text: "Le dossier se montre par QR code, s'envoie par e-mail ou se télécharge. L'accès donné au contrôleur est temporaire.",
+      },
+      {
+        title: "Documents et échéances",
+        text: "Bail, licence, terrasse, assurances, rapports : ce qui manque ou expire bientôt passe en tête de liste, et une notification vous prévient avant l'échéance.",
+      },
+      {
+        title: "Affichage obligatoire",
+        text: "Les affiches se remplissent avec les informations de votre établissement. Vous imprimez, vous notez ce qui est au mur.",
+      },
+      {
+        title: "Annuaire et fiches de poste",
+        text: "Les numéros de vos prestataires au même endroit, et une fiche de poste par métier, à faire signer.",
+      },
+      {
+        title: "Étapes de vente et objectif",
+        text: "Les étapes du service à imprimer, un questionnaire pour l'équipe, et l'objectif du mois suivi jour après jour.",
+      },
+    ],
+    useCases: [
+      {
+        who: "Un contrôleur se présente",
+        text: "Le responsable choisit le contrôle et montre le QR code : le dossier s'ouvre sur l'écran du contrôleur.",
+      },
+      {
+        who: "Le mois d'une échéance",
+        text: "L'assurance arrive à son terme : le document remonte dans la liste à traiter, à remplacer en un dépôt.",
+      },
+      {
+        who: "À l'arrivée d'un serveur",
+        text: "Il signe sa fiche de poste et apprend les étapes de vente de la maison.",
+      },
+    ],
+    benefits: [
+      "Un dossier par contrôle, prêt à montrer",
+      "Des échéances qui se voient à temps",
+      "Aucun papier déposé deux fois",
+    ],
   },
   {
     slug: "multi-etablissements",
@@ -494,7 +584,7 @@ export const MODULES: SiteModule[] = [
       "Une trace de chaque modification",
     ],
   },
-];
+]);
 
 export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slug);
 
@@ -536,7 +626,7 @@ export const APPS: { name: string; text: string; icon: string }[] = [
 // Métiers : fichier à part, lu tel quel par l'explorateur des métiers (composant client) sans le reste du catalogue.
 export { ROLES } from "./roles";
 
-export const FAQ: { q: string; a: string }[] = [
+export const FAQ: { q: string; a: string }[] = frDeep([
   {
     q: "Pourquoi ALTAIR ?",
     a: "ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait au même endroit les outils qui sont d'habitude éparpillés entre plusieurs logiciels : hygiène, équipe, achats, communication et chiffres.",
@@ -547,7 +637,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
-    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques), Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, newsletter) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
+    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques), Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, AltairPDF, newsletter), Administratif (documents, dossiers de contrôle, affichage obligatoire) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
   },
   {
     q: "Que veut dire « Bientôt » ?",
@@ -560,6 +650,10 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "Faut-il installer quelque chose ?",
     a: "Non. ALTAIR fonctionne dans le navigateur, sur ordinateur, tablette et téléphone. Chaque module peut aussi s'installer comme une application, avec sa propre icône sur l'écran d'accueil.",
+  },
+  {
+    q: "Comment apprendre à s'en servir ?",
+    a: "L'aide est dans l'application : sur chaque page, un bouton explique les gestes de cette page, étape par étape, avec le nom exact des boutons. Vous pouvez aussi écrire votre question comme vous parlez, et les mots difficiles sont expliqués en une phrase. Vos salariés ont leur propre aide.",
   },
   {
     q: "Les applications sont-elles sur l'App Store et Google Play ?",
@@ -585,7 +679,29 @@ export const FAQ: { q: string; a: string }[] = [
     q: "Qui est derrière ALTAIR ?",
     a: "ALTAIR est une idée originale de Jonas, restaurateur, depuis 2021, conçue au fil d'années d'expérience sur le terrain.",
   },
-];
+]);
+
+/** Les cinq questions montrées sur l'accueil : celles qui décident un restaurateur (début de la question). */
+const HOME_QUESTIONS = ["Quels modules", "Dois-je utiliser", "ALTAIR remplace", "Faut-il installer", "Mes données"];
+export const HOME_FAQ = HOME_QUESTIONS.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
+
+/**
+ * IA.LTAIR sur l'accueil (v0.948). Des règles et des calculs, aucun service d'intelligence artificielle : le site le dit.
+ * Chaque question ci-dessous a été posée dans l'application et a reçu une réponse.
+ */
+export const IALTAIR = frDeep({
+  shot: shot(
+    "ialtair",
+    "d",
+    "Question posée à IA.LTAIR : le chiffre d'affaires du mois dernier, avec ses comparaisons",
+  ),
+  questions: [
+    "Combien ai-je vendu hier ?",
+    "Qui travaille demain ?",
+    "Quel fournisseur a augmenté ses prix ?",
+    "Quel est mon bénéfice du mois dernier ?",
+  ],
+});
 
 /** Mécanismes réellement en place (SECURITY.md, ADR-180, deploy/backup.sh). Aucune certification revendiquée. */
 export const SECURITY: {

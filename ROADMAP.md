@@ -3,6 +3,9 @@
 **24/12/2026 (v0.951)** : HACCP, audit 360°, lot 2 : un « Non » dans une liste de contrôle ouvre un écart suivi (migration 0313).
 **24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
 **23/12/2026 (v0.935)** : notifications : un même téléphone reçoit les alertes de toutes les sociétés de la personne.
+**24/12/2026 (v0.946)** : Marketing, audit 360° (chantier 04), tour 4 : demandes de groupe des clients dans Groupes, chiffres de fidélité justes.
+
+**23/12/2026 (v0.950)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
@@ -34,6 +37,7 @@
 **23/12/2026 (v0.905)** : Administration ALTAIR (audit 360°) : Comptes, Journal, modules par client, conversion, résiliations, ressources du serveur ; inscriptions et boîte d'envoi de nouveau modifiables.
 **23/12/2026 (v0.906)** : Accueil (audit 360°, chantier 08) : chiffres clés comparés à l'an dernier, « En bref », journée, tâches Finance et Administratif, affichage personnel.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
+**23/12/2026 (v0.943)** : Sécurité (audit 360°) : contrôles de plus d'un an signalés, rappels à l'accueil et dans la cloche, document unique avec son état.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
 **23/12/2026 (v0.880)** : HACCP, tablette sur Wi-Fi sans Internet : tournée, nettoyage, huile et refroidissement gardés sur l'appareil au bout de 15 s (plus de bouton bloqué), envoyés au retour du réseau sans doublon.

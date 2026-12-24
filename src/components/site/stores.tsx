@@ -102,7 +102,7 @@ export function StoreAppsPanel() {
         {STORE_APPS.map((a) => (
           <li
             key={a.code}
-            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3 sm:last:odd:col-span-2"
           >
             <span className="inline-flex items-center gap-3 font-medium">
               <Img

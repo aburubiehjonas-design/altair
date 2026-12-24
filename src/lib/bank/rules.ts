@@ -42,7 +42,11 @@ export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; 
   { keyword: "edf", direction: "out", category: "energie" },
   { keyword: "engie", direction: "out", category: "energie" },
   { keyword: "commission", direction: "out", category: "frais_bancaires" },
-  { keyword: "frais", direction: "out", category: "frais_bancaires" },
+  // « frais » seul rangeait « METRO PRODUITS FRAIS » en frais bancaires (C19-020).
+  { keyword: "frais bancaire", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais de tenue", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais tenue", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais virement", direction: "out", category: "frais_bancaires" },
   { keyword: "salaire", direction: "out", category: "salaires" },
   { keyword: "loyer", direction: "out", category: "loyer" },
   { keyword: "echeance pret", direction: "out", category: "emprunt" },

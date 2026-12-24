@@ -8,6 +8,7 @@ import {
   archiveDuerpRisk,
   archiveDuerpUnit,
   duerpPdf,
+  duerpReminders,
   getDuerp,
   getDuerpVersion,
   loadDuerpTemplate,
@@ -158,6 +159,35 @@ describe("DUERP : versions publiées", () => {
     expect((await getDuerpVersion(A.ctx, paris, "latest"))!.versionNo).toBe(2);
     expect((await getDuerp(A.ctx, paris)).versions.map((v) => v.versionNo)).toEqual([2, 1]);
     expect(await audits("duerp.publish")).toHaveLength(2);
+  });
+
+  it("état : à jour après publication, « à publier » après un changement, « à relire » après un an ; actions en retard", async () => {
+    expect((await getDuerp(A.ctx, paris)).state).toBe("a_jour");
+    expect((await getDuerp(A.ctx, lyon)).state).toBe("jamais");
+    const nextYear = `${Number(T.slice(0, 4)) + 2}-01-15`;
+    expect((await getDuerp(A.ctx, paris, db, nextYear)).state).toBe("a_relire");
+    const r = (await getDuerp(A.ctx, paris)).units[0]!.risks[0]!;
+    const save = (actionDue: string) =>
+      saveDuerpRisk(A.ctx, {
+        id: r.id,
+        unitId: r.unitId,
+        hazard: r.hazard,
+        situation: r.situation,
+        plannedAction: "Changer le tapis",
+        actionDue,
+      });
+    await expect(save("2026-02-30")).rejects.toThrow();
+    await save("2026-01-10");
+    const d = await getDuerp(A.ctx, paris);
+    expect(d.state).toBe("a_publier");
+    expect(d.counts.lateActions).toBe(1);
+    expect(d.units[0]!.risks.find((x) => x.id === r.id)!.late).toBe(true);
+    const mem = await duerpReminders(A.ctx.organizationId, paris, T, db);
+    expect(mem.late.map((x) => x.action)).toEqual(["Changer le tapis"]);
+    expect(mem.old).toBe(false);
+    expect((await duerpReminders(A.ctx.organizationId, paris, nextYear, db)).old).toBe(true);
+    // Une autre organisation ne lit rien.
+    expect(await duerpReminders(B.ctx.organizationId, paris, T, db)).toMatchObject({ publishedOn: null, late: [] });
   });
 
   it("ajout seul en base ; PDF avec la mention « à valider »", async () => {

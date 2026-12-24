@@ -16,7 +16,7 @@ import {
 } from "@/lib/home/figures";
 import { HOME_ITEMS, hiddenItems, mergeHomeItems } from "@/lib/home/prefs";
 import { emptyTodoMessage, fromDueDocuments, type DueDocument } from "@/lib/home/todo";
-import { frDate } from "@/lib/home/dates";
+import { deMois, frDate } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
 
 // Audit 360° du 23/12/2026, chantier 08 (Accueil) : calculs vérifiés à la main, données fictives.
@@ -277,5 +277,17 @@ describe("Accueil › documents et liste vide", () => {
   it("dates en français", () => {
     expect(frDate("2026-12-23", "long")).toBe("mercredi 23 décembre");
     expect(frDate("2026-12-21", "jour")).toBe("lundi 21");
+    // Tour 2 : le premier du mois et les mois à voyelle.
+    expect(frDate("2026-12-01", "court")).toBe("1er déc.");
+    expect(frDate("2026-12-01", "long")).toBe("mardi 1er décembre");
+    expect(frDate("2027-01-01", "jour")).toBe("vendredi 1er");
+    expect(frDate("2026-12-11", "court")).toBe("11 déc.");
+    expect(["avril", "août", "octobre", "mai", "décembre"].map(deMois)).toEqual([
+      "d'avril",
+      "d'août",
+      "d'octobre",
+      "de mai",
+      "de décembre",
+    ]);
   });
 });

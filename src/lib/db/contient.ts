@@ -13,3 +13,11 @@ const SANS =
 
 export const contient = (colonne: SQLWrapper, motif: string): SQL =>
   sql`replace(replace(replace(lower(translate(${colonne}, ${AVEC}, ${SANS})), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss') LIKE ${sansAccent(motif)}`;
+
+/**
+ * Même résultat que `contient`, pour une colonne de codes (numéros de ticket) sur une très grande table : retirer les accents de
+ * chaque ligne prenait 1,4 s sur 1,1 million de ventes. Un code sans lettre accentuée (autant d'octets que de caractères) est
+ * comparé directement ; les autres passent par `contient`.
+ */
+export const contientCode = (colonne: SQLWrapper, motif: string): SQL =>
+  sql`(${colonne} ILIKE ${sansAccent(motif)} OR (octet_length(${colonne}) <> char_length(${colonne}) AND ${contient(colonne, motif)}))`;

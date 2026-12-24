@@ -19,7 +19,7 @@ import {
 } from "@/lib/finance";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { closedDaysPeriod } from "@/lib/web/scope";
-import { frDate } from "@/lib/home/dates";
+import { deMois, frDate } from "@/lib/home/dates";
 import {
   closedWeekdays,
   dayFigure,
@@ -128,7 +128,7 @@ export async function homeFigures(
   const monthName = frDate(period.from, "mois");
   tiles.push({
     key: "ca-mois",
-    label: `Ventes de ${monthName}`,
+    label: `Ventes ${deMois(monthName)}`,
     figure: revenue,
     second: null,
     change: late ? null : tileChange(revenue, card(before, "revenue").amount),

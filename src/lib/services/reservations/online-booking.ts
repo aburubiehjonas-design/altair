@@ -14,11 +14,12 @@ import { z } from "zod";
 import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
-import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
+import { addDays, normalizePhone, parisInstant, toMinutes } from "@/lib/reservations/rules";
 import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
 import { manageLink } from "@/lib/reservations/self-cancel";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { createLead } from "@/lib/services/marketing/commercial";
+import { leadHref } from "@/lib/commercial/rules";
 import { todayParis } from "@/lib/web/scope";
 import { ReservationError, availability, createReservation } from "@/lib/services/reservations/reservations";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -279,7 +280,12 @@ export const publicBookingSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null),
-  phone: z.string().trim().min(6, "Votre téléphone").max(30),
+  phone: z
+    .string()
+    .trim()
+    .min(1, "Indiquez votre téléphone")
+    .max(30)
+    .refine((v) => !v || normalizePhone(v) !== null, "Numéro de téléphone incomplet."),
   email: z
     .string()
     .trim()
@@ -493,6 +499,7 @@ export const publicGroupSchema = z
       .max(30)
       .optional()
       .nullable()
+      .refine((v) => !v || normalizePhone(v) !== null, "Numéro de téléphone incomplet.")
       .transform((v) => v || null),
     email: z
       .string()
@@ -553,7 +560,7 @@ async function throttle(meta: Meta, dbx: DB) {
     throw new PublicBookingError("Trop de demandes depuis cette connexion. Appelez le restaurant.");
 }
 
-/** Crée la demande dans Commercial (étape « Nouveau », source « Site internet », relance aujourd'hui) et prévient l'équipe. */
+/** Crée la demande, lue dans Groupes (étape « Nouveau », source « Site internet », relance aujourd'hui) et prévient l'équipe. */
 export async function publicGroupRequest(
   token: string,
   input: z.input<typeof publicGroupSchema>,
@@ -641,7 +648,7 @@ export async function publicGroupRequest(
     kind: "groupe_en_ligne",
     title: `Demande en ligne : ${kind.toLowerCase()}, ${d.guests} pers.`,
     body: `${d.contactName}${d.company ? ` · ${d.company}` : ""}${d.eventDate ? ` · ${d.eventDate.split("-").reverse().join("/")}` : ""} · ${p.e.name}`,
-    href: `/commercial/${lead.id}`,
+    href: leadHref(p.e.id, lead.id),
   });
   return { leadId: lead.id, organizationId: p.s.organizationId };
 }

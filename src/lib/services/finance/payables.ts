@@ -230,6 +230,8 @@ export async function supplierCredits(
         inArray(R.establishmentId, scope),
         eq(R.kind, "supplier_invoice"),
         inArray(R.paymentStatus, ["unpaid", "partial"]),
+        // Comme les factures : un avoir encore « à traiter » dans Pennylane n'entre pas dans « À payer ».
+        sql`coalesce(${R.raw}->>'payment_status', '') <> ${UNPROCESSED_PAYMENT_STATUS}`,
       ),
     );
   return rows

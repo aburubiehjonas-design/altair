@@ -53,6 +53,7 @@ import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-gu
 import { pool } from "@/lib/db/pool";
 import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
+import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import {
   generateAutoPosts,
   refreshSocialStats,
@@ -426,6 +427,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(
             `durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`,
           );
+      },
+    },
+    // Sécurité (audit 360°, chantier 06) : contrôles de plus d'un an, DUERP, actions dépassées ; une fois par semaine au plus.
+    {
+      name: "rappels de sécurité",
+      module: "administratif",
+      run: async () => {
+        const n = await runSafetyReminders(now, parisHour(now));
+        if (n) info(`rappels de sécurité : ${n} rappel(s) envoyé(s)`);
       },
     },
     {

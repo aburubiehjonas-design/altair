@@ -24,7 +24,7 @@ export default async function DemoPage() {
         }
         lead="Quatre gestes du quotidien, à faire vous-même. Sans compte, sans e-mail, avec des données fictives qui ne quittent pas votre écran."
       />
-      <section className="st-wrap -mt-10 pb-20 sm:pb-28">
+      <section className="st-wrap relative z-10 -mt-10 pb-20 sm:pb-28">
         <div data-reveal="scale">
           <h2 className="sr-only">Essayer ALTAIR</h2>
           <DemoSandbox />

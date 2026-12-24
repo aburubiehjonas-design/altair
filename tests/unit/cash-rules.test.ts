@@ -6,6 +6,7 @@ import {
   vatPeriods,
   type InvoiceCandidate,
 } from "@/lib/bank/cash-rules";
+import { DEFAULT_RULES, categorize } from "@/lib/bank/rules";
 import { mapRecord } from "@/lib/pennylane/client";
 
 const inv = (o: Partial<InvoiceCandidate>): InvoiceCandidate => ({
@@ -40,6 +41,31 @@ describe("trésorerie Pennylane : règles pures", () => {
     });
     // Une catégorie « vente » sur une sortie n'est pas reprise.
     expect(classifyTransaction({ label: "DIVERS", amount: "-3", categories: ["Ventes"] }, rules).category).toBeNull();
+  });
+
+  it.each([
+    ["Fournitures de bureau", null],
+    ["Réseaux sociaux", null],
+    ["Magazines", null],
+    ["Frais de paiement", "frais_bancaires"],
+    ["Paie", "salaires"],
+    ["Salaires et traitements", "salaires"],
+    ["Cotisation foncière des entreprises", "impots_tva"],
+    ["Charges sociales", "charges_sociales"],
+    ["Matières premières", "fournisseurs"],
+    ["Achats de marchandises", "fournisseurs"],
+    ["Locations immobilières", "loyer"],
+    ["Eau", "energie"],
+    ["Prêts bancaires", "emprunt"],
+  ])("catégorie Pennylane « %s » : mots entiers seulement (C19-020)", (label, category) => {
+    expect(classifyTransaction({ label: "PRLV X", amount: "-10", categories: [label] }, []).category).toBe(category);
+  });
+
+  it("règles de départ : des produits frais ne sont pas des frais bancaires", () => {
+    const of = (label: string) => categorize(label, "-10", DEFAULT_RULES);
+    expect(of("PRLV METRO PRODUITS FRAIS")).toBeNull();
+    expect(of("FRAIS BANCAIRES NOVEMBRE")).toBe("frais_bancaires");
+    expect(of("FRAIS DE TENUE DE COMPTE")).toBe("frais_bancaires");
   });
 
   it("rapprochement facture : montant exact, sûr avec le numéro, ambigu = rien", () => {
