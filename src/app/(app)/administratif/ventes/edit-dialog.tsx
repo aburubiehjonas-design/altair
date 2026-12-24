@@ -1,9 +1,10 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { IDLE, type FormState } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { showToast } from "@/components/ui/toast";
@@ -20,6 +21,7 @@ export function EditDialog({
   submit,
   remove,
   onClose,
+  loadedAt,
   children,
 }: {
   title: string;
@@ -28,6 +30,8 @@ export function EditDialog({
   submit: string;
   remove?: { action: Action; label: string; confirm: string };
   onClose: () => void;
+  /** Prévenir si une autre personne l'a modifiée depuis l'arrivée de ces données. */
+  loadedAt?: RefObject<number>;
   children: ReactNode;
 }) {
   const id = useId();
@@ -71,6 +75,7 @@ export function EditDialog({
       <div className="max-h-[75vh] overflow-y-auto px-5 py-4">
         <form onSubmit={onSubmit} className="space-y-4">
           <Hidden values={hidden} />
+          {loadedAt && <OpenedSince loadedAt={loadedAt} />}
           {children}
           <button type="submit" disabled={pending} className={buttonClass("primary", "md") + " h-11 w-full"}>
             {pending ? "Enregistrement…" : submit}

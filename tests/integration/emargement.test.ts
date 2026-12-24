@@ -27,7 +27,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, ana: string, bob: string, cyd: string, dan: string;
+let est: string, autre: string, ana: string, bob: string, cyd: string, dan: string;
 const DAY = "2026-11-24";
 const t = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+01:00`);
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
@@ -50,6 +50,7 @@ beforeAll(async () => {
   B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Emargement SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Emargement Paris" })).id;
+  autre = (await createEstablishment(A.ctx, { companyId: co.id, name: "Emargement Lyon" })).id;
   ana = (
     await createEmployee(A.ctx, {
       establishmentId: est,
@@ -282,6 +283,11 @@ describe("Émargement", () => {
     const illisible = await validateEmargement(A.ctx, [{ shiftId: a.shiftId!, actualStart: "25:99", actualEnd: "x" }]);
     expect(illisible.errors.join()).toMatch(/Heure au format HH:MM/);
     expect(illisible.errors.join()).not.toMatch(/[{\[]/);
+    // C13-055 : responsable d'un autre établissement du groupe, refusé sans apprendre le nom du salarié ni le jour.
+    const ailleurs: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [autre] };
+    const refus = await validateEmargement(ailleurs, [{ shiftId: a.shiftId!, noShow: true }]);
+    expect(refus).toMatchObject({ validated: 0, failed: [a.shiftId] });
+    expect(refus.errors.join()).not.toMatch(/Ana|Exemple|24\/11/i);
     const after = await emargementDay(A.ctx, est, DAY, t("23:30"));
     expect(after.rows.find((x) => x.employee.id === ana)).toMatchObject({
       status: "valide",

@@ -64,6 +64,17 @@ describe("classement des établissements", () => {
     expect(f.get("A")).toBeUndefined();
     expect(f.get("C")).toBe("best");
   });
+  it("ventes en retard : ratio trop haut, ni classé ni « moins bon », et dit dans l'e-mail (C19-124)", () => {
+    const late = { ...withFood("A", "80"), salesLateSince: "2026-12-02" };
+    const rows = [late, withFood("B", "31.5"), withFood("C", "28.0")];
+    expect(rankEstablishments(rows).map((x) => [x.name, x.rank])).toEqual([
+      ["C", 1],
+      ["B", 2],
+      ["A", null],
+    ]);
+    expect(comparisonFlags(rows).foodCost.get("A")).toBeUndefined();
+    expect(comparisonFlags(rows).foodCost.get("B")).toBe("worst");
+  });
   it("écart de stock comparé en valeur absolue", () => {
     const f = comparisonFlags([withFood("A", "30", "-200.00"), withFood("B", "30", "50.00")]);
     expect(f.stockGap.get("B")).toBe("best");

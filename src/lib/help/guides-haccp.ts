@@ -639,4 +639,19 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "internet en cuisine",
     ],
   },
+  {
+    slug: "voir-lhygiene-de-tous-ses-restaurants",
+    area: "haccp",
+    title: "Voir l'hygiène de tous ses restaurants",
+    steps: [
+      "Le restaurant le plus en retard est en haut de la liste.",
+      "Regardez « Relevés du jour » et « Écarts ouverts ».",
+      "Touchez un restaurant pour ouvrir son HACCP.",
+    ],
+    href: "/haccp/groupe",
+    open: "Vue de groupe",
+    needs: ["haccp.view"],
+    words: ["tous les restaurants haccp", "hygiène du groupe", "vue de groupe", "restaurant en retard haccp"],
+    pages: ["/haccp/archives"],
+  },
 ];

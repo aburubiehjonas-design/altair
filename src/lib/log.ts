@@ -17,6 +17,19 @@ const MAX_LINE = 8_000;
  */
 const sansValeurs = (texte: string) => texte.replace(/(Failed query:[\s\S]*?\n\s*params:)[\s\S]*$/, "$1 <masqués>");
 
+/** Borné : une expression sur un texte très long ne doit pas occuper le serveur ; la ligne est coupée plus bas de toute façon. */
+const MAX_TEXTE = 20_000;
+
+/**
+ * Texte écrit au journal sans ce qui désigne une personne ou ouvre un lien (audit 360°, C13-053) : une boîte d'envoi répète
+ * l'adresse du destinataire refusé, une lecture JSON cite le début du texte reçu, une adresse de page porte sa clé.
+ */
+const sansPersonne = (texte: string) =>
+  sansValeurs(texte.slice(0, MAX_TEXTE))
+    .replace(/[^\s@"'<>(),;:=]{1,64}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){1,8}/gi, "<e-mail>")
+    .replace(/([?&#](?:jeton|token|code|cle|key|state)=)[^&#\s"'<>]+/gi, "$1<masqué>")
+    .replace(/(Unexpected [^\n]{1,60}?, )[\s\S]*( is not valid JSON)/, "$1<texte>$2");
+
 /** Ce qui aide à corriger une requête refusée : code et noms du schéma, jamais les valeurs (`detail`, message). */
 function repereBase(cause: unknown): string | undefined {
   if (!cause || typeof cause !== "object") return undefined;
@@ -36,7 +49,7 @@ function describeError(e: Error): { name: string; message: string; db?: string; 
     .slice(0, 5)
     .join(" | ");
   const db = repereBase(e.cause);
-  return { name: e.name, message: sansValeurs(e.message), ...(db ? { db } : {}), ...(stack ? { stack } : {}) };
+  return { name: e.name, message: sansPersonne(e.message), ...(db ? { db } : {}), ...(stack ? { stack } : {}) };
 }
 
 /** Ligne JSON d'un événement ; `[module]` en tête du premier texte devient le champ `scope`. */
@@ -56,7 +69,7 @@ export function formatLogLine(level: LogLevel, args: unknown[], now: Date = new 
     t: now.toISOString(),
     level,
     ...(scope ? { scope } : {}),
-    msg: sansValeurs(format(...others).trim()),
+    msg: sansPersonne(format(...others).trim()),
   };
   if (errors.length) line.err = errors.length === 1 ? describeError(errors[0]!) : errors.map(describeError);
   const json = JSON.stringify(line);

@@ -556,6 +556,9 @@ function Preview({
             ? `Enregistrer : ${selected.length} prix et ${toCreate.length} nouveau${toCreate.length > 1 ? "x" : ""} produit${toCreate.length > 1 ? "s" : ""}`
             : `Appliquer ${selected.length} prix`}
         </Button>
+        {!selected.length && !toCreate.length && (
+          <p className="text-xs text-muted">Cochez au moins une ligne pour continuer.</p>
+        )}
         {r.status === "error" && <Alert tone="danger" title={r.message!} />}
       </div>
     </form>

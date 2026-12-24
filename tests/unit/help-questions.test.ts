@@ -3,6 +3,30 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "comparer-les-salaires-aux-ventes": ["salaires sur ventes"],
+  "preparer-son-bilan": ["bilan de l'année"],
+  "telecharger-le-fec": ["FEC", "grand livre"],
+  "corriger-le-classement-des-factures": ["facture mal rangée"],
+  "prevenir-un-fournisseur-paye": ["prevenir un fournisseur qu'il est payé"],
+  "surveiller-son-budget-publicite": ["budget pub"],
+  "trouver-quoi-publier": ["quoi poster"],
+  "lire-ses-statistiques-instagram": ["statistiques instagram", "combien d'abonnés"],
+  "ranger-les-ventes-par-famille": ["ventes par famille"],
+  "reperer-le-stock-qui-dort": ["stock qui dort", "trop de stock"],
+  "ajouter-les-photos-des-produits": ["photos des produits"],
+  "saisir-une-facture-a-la-main": ["recopier une facture"],
+  "suivre-la-bande-dheures": ["bande d'heures", "heures à recuperer"],
+  "garder-une-fiche-plus-longtemps": ["durée de conservation rgpd"],
+  "reparer-une-connexion": [
+    "compte pennylane ne repond plus",
+    "cashpad deconnecté",
+    "gmail refusé",
+    "la caisse remonte pas",
+    "les ventes ne remontent plus",
+  ],
+  "faire-un-dossier-pour-la-banque": ["dossier pour la banque", "dossier a la carte"],
+  "suivre-les-factures-client": ["facture client payée en partie", "un client n'a pas payé sa facture"],
+  "reprendre-un-ancien-salarie": ["reembaucher", "salarié qui revient"],
   "brancher-une-sonde": ["nouveau jeton sonde"],
   "changer-la-signature-du-gerant": ["changer de gérant", "tampon de la société"],
   "savoir-qui-a-fait-un-changement": ["qui a modifié le planning", "qui a supprimé", "corbeille"],
@@ -216,7 +240,7 @@ const QUESTIONS: Record<string, string[]> = {
   "suivre-la-tresorerie": ["l'argent sur le compte en banque"],
   "relier-pennylane": ["relier ma banque"],
   "prevoir-la-tva": ["tva"],
-  "relier-la-caisse": ["la caisse remonte pas"],
+  "relier-la-caisse": ["relier ma caisse"],
   "importer-les-ventes": ["importer z de caisse"],
   "publier-sur-instagram": ["poster une photo sur insta"],
   "repondre-a-un-groupe": ["privatiser la salle", "anniversaire 30 personnes"],
@@ -271,11 +295,18 @@ describe("aide : questions tapées en plein service", () => {
     ["deces dans la famille", "demander-une-absence"],
     ["je peux pas travailler samedi", "donner-mes-disponibilites"],
     ["combien je gagne", "trouver-ma-fiche-de-paie"],
+    ["attestation employeur", "faire-mon-attestation-employeur"],
+    ["certificat de travail", "faire-mon-attestation-employeur"],
+    ["titre de sejour", "envoyer-un-papier-a-mon-responsable"],
+    ["qui travaille avec moi demain", "voir-qui-travaille-avec-moi"],
+    ["qcm", "repondre-au-qcm"],
+    ["deconnexion", "me-deconnecter"],
   ])("salarié : « %s »", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });
   it("texte trop petit, harcèlement : une vraie réponse", () => {
     expect(searchHelp("texte trop petit", manager).missing).toMatch(/réglages du téléphone/);
+    expect(searchHelp("pause", SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toMatch(/20 minutes/);
     expect(searchHelp("harcelement", SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toMatch(/inspection du travail/);
   });
 });

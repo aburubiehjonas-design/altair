@@ -34,6 +34,7 @@ import {
 import { todayParis } from "@/lib/web/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { withSideRatios } from "@/lib/services/team/my-money";
+import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
@@ -266,6 +267,19 @@ async function foodInvoicesIncomplete(
 }
 
 /**
+ * Dernière vente reçue des restaurants à qui il manque au moins un cinquième des jours clos de la période (C19-124) : leurs
+ * achats face à une partie des ventes donnaient le « moins bon » ratio matière à tort.
+ */
+async function salesLateSince(ctx: AccessContext, ids: string[], period: Period, today: string, dbx: DB) {
+  const end = [period.to, addDaysIso(today, -1)].sort()[0]!;
+  const length = (Date.parse(end) - Date.parse(period.from)) / 86_400_000 + 1;
+  const late = await lateSalesOn(ctx, ids, period, today, dbx);
+  return new Map(late.filter((l) => l.missing * 5 >= length).map((l) => [l.id, l.until] as const));
+}
+const lateWarning = (until: string) =>
+  `Ventes reçues jusqu'au ${until.split("-").reverse().join("/")} seulement : ratio trop haut, non classé.`;
+
+/**
  * Comparatif des établissements accessibles sur une période. Droit « purchases.view » ; chaque bloc selon le droit de son
  * module (ratio matière et CA : « finance.view » ; pertes et écart de stock : « stock.view »). Un bloc sans droit reste
  * « Donnée manquante » avec son motif.
@@ -287,11 +301,12 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
   const asOf = period.to < today ? period.to : today;
   // Audit performance PERF-07 (v0.642) : écarts fournisseurs et avoirs lus une fois pour tous les établissements,
   // résultats et écarts de stock de chaque établissement lus en parallèle (771 requêtes en série auparavant).
-  const [purchases, losses, allGaps, allCredits, perEst] = await Promise.all([
+  const [purchases, losses, allGaps, allCredits, lateSince, perEst] = await Promise.all([
     purchasesByEstablishment(ctx, ids, period, isDemo, dbx),
     canStock ? lossesByEstablishment(ctx, ids, period, isDemo, dbx) : Promise.resolve(new Map<string, Figure>()),
     supplierGaps(ctx, ids, asOf, dbx, COMPARISON_GAP_DAYS),
     listCreditRequests(ctx, ids, { status: "ouvertes" }, dbx),
+    canFinance ? salesLateSince(ctx, ids, period, today, dbx) : new Map<string, string>(),
     Promise.all(
       ests.map(async (e) => {
         const [op, gap] = await Promise.all([
@@ -307,6 +322,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
   const rows: ComparisonRow[] = [];
   for (const [i, e] of ests.entries()) {
     const { op, incomplete, foodCost: ratio } = perEst[i]!;
+    const until = lateSince.get(e.id) ?? null;
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
     // Même pourcentage que Mon argent, Budget et Résultat (C19-099) ; l'alerte « incomplet » garde la part du CA total.
     const foodCost = ratio
@@ -314,8 +330,12 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
           ...ratio,
           key: "compare.food_cost",
           label: "Ratio matière (coût nourriture)",
-          warnings: incomplete ? [INCOMPLETE_WARNING, ...ratio.warnings] : ratio.warnings,
-          reliability: incomplete ? ("low" as const) : ratio.reliability,
+          warnings: [
+            ...(until && ratio.value !== null ? [lateWarning(until)] : []),
+            ...(incomplete ? [INCOMPLETE_WARNING] : []),
+            ...ratio.warnings,
+          ],
+          reliability: ratio.value !== null && (incomplete || until) ? ("low" as const) : ratio.reliability,
         }
       : noRight("compare.food_cost", "Ratio matière (coût nourriture)", "percent", "Finance");
     const loss = canStock ? losses.get(e.id)! : noRight("compare.losses", "Pertes déclarées", "EUR", "Stocks");
@@ -362,6 +382,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
       revenue,
       figures,
       purchasesIncomplete: incomplete,
+      salesLateSince: until,
       stockGapPeriod: gap.period,
     });
   }
@@ -399,13 +420,14 @@ export async function weeklyDigestFor(
   const isDemo = await orgIsDemo(ctx, dbx);
   const canFinance = hasPermission(ctx, "finance.view"),
     canStock = hasPermission(ctx, "stock.view");
-  const [cur, prev, losses, gaps, credits, rises] = await Promise.all([
+  const [cur, prev, losses, gaps, credits, rises, lateSince] = await Promise.all([
     purchasesByEstablishment(ctx, ids, week, isDemo, dbx),
     purchasesByEstablishment(ctx, ids, previousPeriod(week), isDemo, dbx),
     canStock ? lossesByEstablishment(ctx, ids, week, isDemo, dbx) : Promise.resolve(null),
     supplierGaps(ctx, ids, week.to, dbx, 7),
     listCreditRequests(ctx, ids, { status: "ouvertes" }, dbx),
     priceRises(ctx, ids, today, dbx),
+    canFinance ? salesLateSince(ctx, ids, week, today, dbx) : new Map<string, string>(),
   ]);
   const establishments: DigestEstablishment[] = [];
   for (const e of ests) {
@@ -419,6 +441,7 @@ export async function weeklyDigestFor(
       previousPurchases: prev.get(e.id)!,
       foodCost: op ? (await withSideRatios(ctx, [e.id], week, op, dbx)).foodCostRatio : null,
       purchasesIncomplete: op ? await foodInvoicesIncomplete(ctx, e.id, week, op.foodCostRatio.value, dbx) : false,
+      salesLateSince: lateSince.get(e.id) ?? null,
       losses: losses?.get(e.id) ?? null,
       stockGap: fresh?.figure ?? null,
       stockGapPeriod: fresh?.period ?? null,
