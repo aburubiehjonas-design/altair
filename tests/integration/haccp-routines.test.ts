@@ -136,7 +136,7 @@ describe("listes de contrôle", () => {
       /Dites en quelques/,
     );
     await expect(submitChecklist(cook, { templateId: open!.template.id, answers: answers.slice(1) })).rejects.toThrow(
-      /rechargez/,
+      /a changé pendant la saisie/,
     );
     const run = await submitChecklist(cook, {
       templateId: open!.template.id,

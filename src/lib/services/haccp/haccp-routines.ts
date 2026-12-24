@@ -2,6 +2,7 @@
  * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
+import { LISTE_MODIFIEE } from "@/lib/haccp/checklist-draft";
 import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -1099,8 +1100,7 @@ export async function submitChecklist(
   // point. En ligne, on le dit. Gardée sans réseau, la liste a déjà été faite : elle est enregistrée avec les points lus.
   const seen = data.labels ?? t.items.map((x) => x.trim());
   const changed = seen.length !== t.items.length || seen.some((x, i) => x !== t.items[i]!.trim());
-  if (data.answers.length !== seen.length || (changed && !input.offline))
-    throw new HaccpError("La liste de contrôle a changé pendant la saisie : rechargez la page.");
+  if (data.answers.length !== seen.length || (changed && !input.offline)) throw new HaccpError(LISTE_MODIFIEE);
   const items = seen;
   const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
   if (missing >= 0) throw new HaccpError(`« ${items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
