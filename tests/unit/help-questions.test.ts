@@ -3,6 +3,16 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "effacer-les-donnees-dun-client": ["effacer un client", "supprimer une fiche client", "rgpd client"],
+  "rapprocher-une-facture-de-la-banque": [
+    "rapprocher une facture",
+    "facture payée deux fois",
+    "rapprochement bancaire",
+  ],
+  "voir-ses-emprunts": ["emprunt", "combien il reste à rembourser sur le prêt"],
+  "effacer-une-conversation-ialtair": ["supprimer une conversation", "effacer l'historique ia.ltair"],
+  "renvoyer-une-reponse-a-google": ["réponse non partie sur google", "google refuse ma réponse"],
+  "renvoyer-une-invitation": ["invitation expirée", "renvoyer une invitation", "le salarié n'a pas reçu l'invitation"],
   "corriger-un-inventaire-valide": ["corriger un inventaire validé", "je me suis trompé dans l'inventaire"],
   "voir-les-heures-qui-marchent": ["ventes par heure"],
   "retrouver-un-fichier-retire": ["photo supprimée par erreur", "remettre un fichier"],
@@ -102,6 +112,8 @@ const QUESTIONS: Record<string, string[]> = {
   "verifier-un-thermometre": ["thermometre faux"],
   "faire-une-visite-blanche": ["visite blanche"],
   "changer-ou-annuler-une-reservation": [
+    "déplacer une réservation",
+    "confirmer une réservation",
     "annuler une reservation",
     "le client n'est pas venu",
     "un client appelle pour réserver",
@@ -132,6 +144,7 @@ const QUESTIONS: Record<string, string[]> = {
   "repondre-aux-commentaires": ["repondre a un commentaire instagram"],
   "choisir-ses-mots-cles": ["etre premier sur google"],
   "changer-ses-horaires-google": [
+    "ouvrir exceptionnellement un dimanche",
     "ferme le 25 decembre google",
     "modifier horaires google noel",
     "changer les horaires sur google",
@@ -352,6 +365,8 @@ const QUESTIONS: Record<string, string[]> = {
   "voir-les-factures-a-payer": ["payer un fournisseur", "je dois combien"],
   "faire-un-inventaire": ["stock négatif", "compter le stock"],
   "creer-une-fiche-technique": [
+    "fiche technique mauvais coût",
+    "kg au lieu de g",
     "prix faux dans la fiche",
     "ratio matière trop haut",
     "mon plat est trop cher à faire",
