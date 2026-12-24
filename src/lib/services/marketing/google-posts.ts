@@ -1831,6 +1831,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           .map((m) => m.id);
         await notify(dbx, st.organizationId, to, {
           kind: "google_post_a_valider",
+          establishmentId: st.establishmentId,
           title: `${toApprove} actualité${toApprove > 1 ? "s" : ""} Google à valider`,
           body: `${toApprove > 1 ? "Préparées" : "Préparée"} par ALTAIR : relisez, modifiez si besoin, puis validez ou écartez.`,
           href: "/reputation/actualites",
@@ -1856,7 +1857,7 @@ async function alert(
     dbx,
     organizationId,
     people.map((p) => p.id),
-    { kind: "avis_alerte", title, body, href },
+    { kind: "avis_alerte", title, body, href, establishmentId },
   );
 }
 

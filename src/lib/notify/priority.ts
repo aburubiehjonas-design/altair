@@ -1,3 +1,4 @@
+import { withoutTime } from "@/lib/notifications/group";
 import { createHash } from "node:crypto";
 
 /**
@@ -108,9 +109,9 @@ export function nightDeferral(kind: string, now: Date): Date | null {
  * différentes restent affichées toutes les deux. Avant la v0.901, l'étiquette était le sujet : sur Android et dans les
  * navigateurs, une deuxième chambre froide hors plage effaçait la première, sans sonner.
  */
-export function pushTag(category: string, title: string, href: string | null): string {
+export function pushTag(category: string, title: string, href: string | null, body?: string | null): string {
   return `${category}-${createHash("sha256")
-    .update(`${title}\u0000${href ?? ""}`)
+    .update(`${title}\u0000${href ?? ""}\u0000${withoutTime(body)}`)
     .digest("hex")
     .slice(0, 16)}`;
 }

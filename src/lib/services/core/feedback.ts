@@ -409,7 +409,7 @@ export async function notify(
   dbx: DB | Tx,
   organizationId: string,
   userIds: string[],
-  n: { kind: string; title: string; body?: string | null; href?: string | null; email?: NotificationInput["email"] },
+  n: Pick<NotificationInput, "title" | "body" | "href" | "email" | "establishmentId"> & { kind: string },
 ) {
   if (!userIds.length) return;
   await dispatchNotification(dbx, organizationId, userIds, { category: n.kind, ...n });

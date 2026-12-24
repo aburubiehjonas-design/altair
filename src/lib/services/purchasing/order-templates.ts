@@ -383,6 +383,7 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         await dbx.transaction(async (tx) =>
           dispatchNotification(tx, t.organizationId, [t.createdBy], {
             category: "commandes",
+            establishmentId: t.establishmentId,
             kind: "commande_recurrente",
             title: `Commande récurrente prête à relire : ${t.name}`,
             body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
@@ -402,6 +403,7 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         .transaction(async (tx) =>
           dispatchNotification(tx, t.organizationId, [t.createdBy], {
             category: "commandes",
+            establishmentId: t.establishmentId,
             kind: "commande_recurrente",
             title: `Commande récurrente non préparée : ${t.name}`,
             body: `${err instanceof DomainError ? err.message : "Une erreur technique a empêché la préparation du brouillon."} Passez la commande à la main si vous en avez besoin.`,

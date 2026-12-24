@@ -83,6 +83,8 @@ export interface NotificationInput {
   title: string;
   body?: string | null;
   href?: string | null;
+  /** Restaurant concerné, sinon lu dans le lien (« ?e= ») : nommé dans l'alerte quand la société en a plusieurs. */
+  establishmentId?: string | null;
   /** Contenu d'e-mail préparé par le module (sinon : modèle). Un modèle personnalisé par l'organisation l'emporte. */
   /** false : l'e-mail de cette notification part déjà autrement (boîte de l'organisation, liste de destinataires). */
   email?:
@@ -120,6 +122,21 @@ const appUrlFallback = () =>
       ? `https://${process.env.ALTAIR_DOMAIN}`
       : null;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Restaurant à écrire au début de l'alerte : « Chambre froide : 9 °C hors plage » ne disait pas où aller à une personne qui
+ * en suit plusieurs. Rien si la société n'en a qu'un, ou si le texte le nomme déjà.
+ */
+async function placeToName(dbx: DB | Tx, organizationId: string, n: NotificationInput): Promise<string | null> {
+  const id = n.establishmentId ?? new URLSearchParams(n.href?.split(/[?#]/)[1] ?? "").get("e");
+  if (!id || !UUID.test(id)) return null;
+  const E = schema.establishments;
+  const all = await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
+  const name = all.length > 1 ? all.find((e) => e.id === id)?.name : null;
+  return name && !`${n.title} ${n.body ?? ""}`.toLowerCase().includes(name.toLowerCase()) ? name : null;
+}
+
 /**
  * Envoie une notification à des membres de l'organisation (les autres identifiants sont ignorés), dans la transaction
  * de l'action qui la provoque. Ne lève pas d'erreur pour un canal indisponible : l'historique le dit.
@@ -135,7 +152,6 @@ export async function dispatchNotification(
   if (!ids.length) return res;
   const cat = categoryOf(n.category);
   const title = n.title.slice(0, 200),
-    body = (n.body ?? "").slice(0, 500),
     // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
     href = n.href && !pathRemoved(n.href.split(/[?#]/)[0]!) ? n.href : null;
   const people = await dbx
@@ -155,6 +171,8 @@ export async function dispatchNotification(
       ),
     );
   if (!people.length) return res;
+  const place = await placeToName(dbx, organizationId, n);
+  const body = [place, n.body].filter(Boolean).join(" · ").slice(0, 500);
   const [org] = await dbx
     .select({
       name: schema.organizations.name,
@@ -418,6 +436,26 @@ const PUSH_BATCH = 50;
 const PUSH_PARALLEL = 10;
 const PUSH_ROUNDS = 40;
 
+/** Membre actif de la société, ou tablette encore reliée (elle n'a pas d'accès de membre). */
+async function stillReachable(dbx: DB, organizationId: string, userId: string): Promise<boolean> {
+  const M = schema.memberships,
+    U = schema.users,
+    T = schema.tabletDevices;
+  const [member] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .innerJoin(U, eq(U.id, M.userId))
+    .where(and(eq(M.organizationId, organizationId), eq(M.userId, userId), isNull(U.disabledAt)))
+    .limit(1);
+  if (member) return true;
+  const [tablet] = await dbx
+    .select({ id: T.id })
+    .from(T)
+    .where(and(eq(T.organizationId, organizationId), eq(T.serviceUserId, userId), isNull(T.revokedAt)))
+    .limit(1);
+  return !!tablet;
+}
+
 /** Un push réservé : envoi, puis résultat écrit (parti, refusé pour de bon, ou nouvel essai plus tard). */
 async function deliverOnePush(
   dbx: DB,
@@ -441,6 +479,14 @@ async function deliverOnePush(
       .where(eq(D.id, d.id));
     return "echec";
   }
+  // Accès retiré ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
+  if (!(await stillReachable(dbx, d.organizationId, s.userId))) {
+    await dbx
+      .update(D)
+      .set({ status: "echec", error: "Accès retiré avant l'envoi.", payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    return "echec";
+  }
   // Appareil rattaché à plusieurs sociétés : dire laquelle, et y ouvrir la page (la dernière ouverte peut être une autre).
   const [n] = await dbx
     .select({
@@ -455,7 +501,12 @@ async function deliverOnePush(
     title: d.title,
     body: many ? `${n.name}${d.payload.body ? ` · ${d.payload.body}` : ""}` : d.payload.body,
     href: many ? companyHref(s.organizationId, d.payload.href) : d.payload.href,
-    tag: pushTag(d.category, d.title, many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href),
+    tag: pushTag(
+      d.category,
+      d.title,
+      many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href,
+      d.payload.body,
+    ),
     category: d.category,
     level: pushLevel(d.category, d.payload.kind),
   };

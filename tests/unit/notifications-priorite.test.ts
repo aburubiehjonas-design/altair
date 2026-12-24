@@ -44,6 +44,9 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     const a = pushTag("hygiene", "Frigo 1 hors plage", "/haccp");
     expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp")).toBe(a);
     expect(pushTag("hygiene", "Frigo 2 hors plage", "/haccp")).not.toBe(a);
+    // Même titre, autres frigos dans le texte : la première alerte reste affichée. L'heure écrite ne compte pas.
+    expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp", "Bar : 9 °C")).not.toBe(a);
+    expect(pushTag("hygiene", "T", null, "à 01:35")).toBe(pushTag("hygiene", "T", null, "à 01:36"));
     expect(a.length).toBeLessThanOrEqual(64);
   });
 
