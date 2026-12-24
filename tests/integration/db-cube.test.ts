@@ -4,6 +4,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cubeCatalog, domainOfEntity, exportCube, formatMeasure, runCube } from "@/lib/services/platform/db-cube";
+import { writeAudit } from "@/lib/services/core/audit";
 import { DbExplorerError } from "@/lib/services/platform/db-explorer";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -71,6 +72,32 @@ describe("cube de données", () => {
         }
       }
     }
+  });
+
+  it("les totaux sont ceux du journal, écritures et personnes, après réunion des lignes semblables (C12-043)", async () => {
+    const l = schema.auditLog;
+    for (const userId of [client.userId, client.userId, admin.userId])
+      await writeAudit(db, { organizationId: client.org.id, userId, action: "expense.update", entityType: "expense" });
+    const lines = await db
+      .select({ type: l.entityType, who: l.userId })
+      .from(l)
+      .where(eq(l.organizationId, client.org.id));
+    expect(lines.length).toBeGreaterThan(3);
+    const q = { lignes: "type", colonnes: "mois", mois: 1, org: client.org.id };
+    const events = await runCube(admin.userId, q, db, now);
+    const people = await runCube(admin.userId, { ...q, mesure: "personnes" }, db, now);
+    expect(Number(events.total)).toBe(lines.length);
+    expect(Number(people.total)).toBe(new Set(lines.map((x) => x.who).filter(Boolean)).size);
+    for (const type of new Set(lines.map((x) => x.type))) {
+      const same = lines.filter((x) => x.type === type);
+      expect(Number(events.rows.find((r) => r.key === type)!.total)).toBe(same.length);
+      expect(Number(people.rows.find((r) => r.key === type)!.total)).toBe(
+        new Set(same.map((x) => x.who).filter(Boolean)).size,
+      );
+    }
+    // Aucune écriture : zéro, pas une case vide.
+    const none = await runCube(admin.userId, { ...q, org: "00000000-0000-4000-8000-000000000000" }, db, now);
+    expect(none.total).toBe("0");
   });
 
   it("export Excel : tout le cube avec la ligne Total, export inscrit au journal", async () => {

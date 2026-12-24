@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote, releaseQuote } from "@/lib/services/compliance/maintenance-repairs";
 import { reportIssue } from "@/lib/services/compliance/maintenance";
 import { disconnectCashpad, saveCashpadAccess, syncCashpad } from "@/lib/services/finance/cashpad";
 import {
@@ -166,6 +166,15 @@ describe("deux personnes au même moment", () => {
     expect(String(refus[0]!.reason)).toMatch(/déjà/);
     const Q = schema.maintenanceQuotes;
     expect(await db.$count(Q, and(eq(Q.issueId, panne.id), eq(Q.status, "valide")))).toBe(1);
+    // Devis abandonné au moment où la panne est réparée : l'autre devis ne redevient pas à valider (C12-044).
+    const retenu = devis[r.findIndex((x) => x.status === "fulfilled")]!;
+    const P = schema.maintenanceIssues;
+    const abandon = await pendant(
+      (tx) => tx.update(P).set({ status: "resolu", resolvedAt: new Date() }).where(eq(P.id, panne.id)),
+      () => releaseQuote(A.ctx, { id: retenu.id, reason: "Le réparateur ne vient plus" }),
+    );
+    expect(abandon).toMatchObject({ status: "fulfilled", value: { reopened: 0 } });
+    expect(await db.$count(Q, and(eq(Q.issueId, panne.id), eq(Q.status, "a_valider")))).toBe(0);
   });
 
   it("mercuriale vérifiée à deux : chaque ligne quitte la liste, le compte est juste", async () => {
