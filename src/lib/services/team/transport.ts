@@ -77,15 +77,15 @@ export const passInput = z.object({
     .string()
     .trim()
     .transform((v) => typedNumber(v, ""))
-    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix invalide.")),
+    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix illisible (ex. 14,50).")),
   coverStart: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide.")
-    .refine(isCalendarDay, "Date de début invalide."),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de début incomplète : choisissez le jour, le mois et l'année."),
   coverEnd: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide.")
-    .refine(isCalendarDay, "Date de fin invalide."),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de fin incomplète : choisissez le jour, le mois et l'année."),
   employerRatePct: z
     .string()
     .trim()

@@ -47,7 +47,7 @@ export async function planPhotoLotAction(
     if (e instanceof PermissionDeniedError)
       return { ok: false, message: "Vous n'avez pas le droit de modifier les produits." };
     console.error("[photos-en-lot] aperçu", e);
-    return { ok: false, message: "Erreur technique : l'aperçu n'a pas pu être préparé." };
+    return { ok: false, message: "Erreur technique : l'aperçu n'a pas pu être préparé. Réessayez dans un instant." };
   }
 }
 
@@ -98,6 +98,6 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
     if (e instanceof PermissionDeniedError)
       return { ok: false, message: "Vous n'avez pas le droit de modifier les produits." };
     console.error("[photos-en-lot] pose", e);
-    return { ok: false, message: "Erreur technique : les photos n'ont pas été posées." };
+    return { ok: false, message: "Erreur technique : les photos n'ont pas été posées. Réessayez dans un instant." };
   }
 }

@@ -29,8 +29,8 @@ export const payrollBonusSchema = z.object({
   employeeId: z.string().uuid("Salarié obligatoire"),
   date: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-    .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   label: z
     .string()
     .trim()

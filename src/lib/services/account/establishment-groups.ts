@@ -61,7 +61,12 @@ const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const nameSchema = z.string().trim().min(2, "Nom du groupe obligatoire (2 caractères au moins)").max(120);
 export const groupManagerSchema = z.object({
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
-  email: z.string().trim().toLowerCase().email("E-mail invalide").max(200),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+    .max(200),
 });
 
 function parse<T>(s: z.ZodType<T>, v: unknown): T {

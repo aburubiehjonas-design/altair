@@ -39,7 +39,7 @@ async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Pr
       return { status: "error", message: "Cette participation existe déjà." };
     if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[administration]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 

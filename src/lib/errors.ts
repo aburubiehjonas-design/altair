@@ -15,10 +15,17 @@ export type DomainErrorCode =
 
 export type DomainErrorOptions = ErrorOptions & { code?: DomainErrorCode };
 
+/**
+ * « Charge introuvable. » laisse la personne sans suite (audit 360°, Aide, tour 10) : la fiche a été retirée ou changée
+ * depuis l'ouverture de la page. Un message qui explique déjà (deux-points, seconde phrase) reste tel quel.
+ */
+const SEC = /^[^.:]*\bintrouvables?\b[^.:]*\.$/;
+const avecSuite = (m?: string) => (m && SEC.test(m) ? `${m} Rechargez la page : elle a changé entre-temps.` : m);
+
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
   constructor(message?: string, options?: DomainErrorOptions) {
-    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
+    super(avecSuite(message), options?.cause === undefined ? undefined : { cause: options.cause });
     this.code = options?.code ?? "refus";
   }
 }

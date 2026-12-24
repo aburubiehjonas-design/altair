@@ -35,8 +35,8 @@ const optText = (max: number) =>
     .transform((v) => v || null);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export const taskSchema = z
   .object({
@@ -65,7 +65,7 @@ export const taskSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure invalide (HH:MM)"),
+      .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure incomplète : écrivez-la comme 14:30."),
     assigneeUserId: z
       .string()
       .optional()

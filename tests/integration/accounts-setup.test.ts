@@ -211,7 +211,7 @@ describe("comptes à relier", () => {
       finishGoogleConnect(A.ctx, { error: "access_denied", state }, cookie, db, google, now, ENV),
     ).rejects.toThrow(/annulée/);
     await expect(finishGoogleConnect(A.ctx, { code: "bad", state }, cookie, db, google, now, ENV)).rejects.toThrow(
-      /échange/,
+      /pas confirmé la connexion/,
     );
     expect(await gconn(A.ctx.organizationId)).toBeUndefined();
     const r = await finishGoogleConnect(A.ctx, { code: "good", state }, cookie, db, google, now, ENV);

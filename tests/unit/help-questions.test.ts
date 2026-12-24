@@ -3,6 +3,11 @@ import { guidesFor, searchHelp } from "@/lib/help";
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "comprendre-un-message-derreur": ["erreur technique", "rien ne s'enregistre", "introuvable"],
+  "reunir-deux-fiches-client": ["client en double", "fusionner deux clients"],
+  "noter-une-saisie-sur-salaire": ["saisie sur salaire", "arreter une saisie sur salaire"],
+  "verifier-un-thermometre": ["thermometre faux"],
+  "faire-une-visite-blanche": ["visite blanche"],
   "changer-ou-annuler-une-reservation": [
     "annuler une reservation",
     "le client n'est pas venu",
@@ -116,7 +121,7 @@ const QUESTIONS: Record<string, string[]> = {
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
   "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
-  "modifier-un-pdf": ["word en pdf", "fusionner deux pdf"],
+  "modifier-un-pdf": ["pdf en excel", "mot de passe sur un pdf", "word en pdf", "fusionner deux pdf"],
   "faire-signer-un-contrat": ["signer un document"],
   "ranger-les-papiers-du-restaurant": ["licence iv", "reglement interieur", "ou est mon kbis", "ranger le bail"],
   "preparer-un-controle": ["commission de securite", "pompiers"],
@@ -202,7 +207,7 @@ const QUESTIONS: Record<string, string[]> = {
   "imprimer-laffichage-obligatoire": ["affiche licence alcool", "interdit de fumer"],
   "creer-les-fiches-de-poste": ["fiche de poste serveur"],
   "fixer-lobjectif-du-mois": ["objectif du mois"],
-  "trouver-un-numero-utile": ["numero du plombier"],
+  "trouver-un-numero-utile": ["contact supprimé par erreur", "numero du plombier"],
   "faire-une-facture-client": ["faire une facture pour une entreprise"],
   "changer-son-mot-de-passe": ["mot de passe oublié", "j'arrive pas a me connecter"],
   "ajouter-un-restaurant": ["ouvrir un deuxieme restaurant"],

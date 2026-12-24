@@ -34,7 +34,10 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
     } catch (e) {
       if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
       console.error("[mon planning, dépôt]", e);
-      return { status: "error", message: "Erreur technique : le document n'a pas été envoyé." };
+      return {
+        status: "error",
+        message: "Erreur technique : le document n'a pas été envoyé. Réessayez dans un instant.",
+      };
     }
     revalidatePath("/mon-planning/documents");
     return { status: "success", message: "Document envoyé à votre responsable." };
@@ -57,7 +60,10 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
         return { status: "error", message: e.message };
       if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
       console.error("[mon planning, acompte]", e);
-      return { status: "error", message: "Erreur technique : la demande n'a pas été envoyée." };
+      return {
+        status: "error",
+        message: "Erreur technique : la demande n'a pas été envoyée. Réessayez dans un instant.",
+      };
     }
     revalidatePath("/mon-planning/acompte");
     return { status: "success", message: "Demande envoyée à votre responsable." };
@@ -88,7 +94,10 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
       return { status: "error", message: e.message };
     }
     console.error("[mon planning, signature]", e);
-    return { status: "error", message: "Erreur technique : la signature n'a pas été enregistrée." };
+    return {
+      status: "error",
+      message: "Erreur technique : la signature n'a pas été enregistrée. Réessayez dans un instant.",
+    };
   }
   revalidatePath("/mon-planning");
   revalidatePath("/mon-planning/signer");
@@ -109,7 +118,10 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
     if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[mon planning, ma signature]", e);
-    return { status: "error", message: "Erreur technique : la signature n'a pas été enregistrée." };
+    return {
+      status: "error",
+      message: "Erreur technique : la signature n'a pas été enregistrée. Réessayez dans un instant.",
+    };
   }
   revalidatePath("/mon-planning", "layout");
   return { status: "success", message: "Signature et paraphe enregistrés." };
@@ -126,7 +138,7 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
     if (e instanceof SignatureError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[mon planning, signer un document]", e);
-    return { status: "error", message: "Erreur technique : le document n'a pas été signé." };
+    return { status: "error", message: "Erreur technique : le document n'a pas été signé. Réessayez dans un instant." };
   }
   revalidatePath("/mon-planning", "layout");
   return {
@@ -191,7 +203,10 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
       if (e instanceof TransportError || e instanceof PermissionDeniedError)
         return { status: "error", message: e.message };
       console.error("[mon planning, transport]", e);
-      return { status: "error", message: "Erreur technique : le justificatif n'a pas été envoyé." };
+      return {
+        status: "error",
+        message: "Erreur technique : le justificatif n'a pas été envoyé. Réessayez dans un instant.",
+      };
     }
   });
 }
