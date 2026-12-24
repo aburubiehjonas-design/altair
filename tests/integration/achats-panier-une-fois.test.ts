@@ -123,7 +123,9 @@ describe("Panier envoyé une seule fois (ACH100-05)", () => {
     } as ReceptionInput;
     expect(await receptionAlreadySaved(A.ctx, r!.orderId, input)).toBe(false);
     await receiveOrder(A.ctx, r!.orderId, input);
-    await expect(receiveOrder(A.ctx, r!.orderId, input)).rejects.toThrow("déjà été enregistrée, sans doute depuis un autre appareil");
+    await expect(receiveOrder(A.ctx, r!.orderId, input)).rejects.toThrow(
+      "déjà été enregistrée, sans doute depuis un autre appareil",
+    );
     expect(await receptionAlreadySaved(A.ctx, r!.orderId, input)).toBe(true);
     const other = { ...input, lines: [{ ...input.lines[0]!, receivedQuantity: "8" }] };
     expect(await receptionAlreadySaved(A.ctx, r!.orderId, other)).toBe(false);
