@@ -113,7 +113,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
       )}
 
       <Card className="mb-6">
-        <CardTitle hint="Les frais de livraison de la commande unique sont répartis au prorata du montant de chaque établissement.">
+        <CardTitle hint="Les frais de livraison sont partagés entre les établissements, selon le montant de chacun.">
           Bons par établissement
         </CardTitle>
         <div className="overflow-x-auto">
