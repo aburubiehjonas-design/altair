@@ -48,3 +48,18 @@ export function isMalformedId(e: unknown): boolean {
     if ((x as { code?: unknown }).code === "22P02") return true;
   return false;
 }
+
+/**
+ * Raison d'un échec, à montrer telle quelle à l'écran. Un refus dit pourquoi ; une panne (base, réseau, bogue) part au
+ * journal et laisse place à `panne` : son texte contient la requête envoyée à la base et ses valeurs (C13-046).
+ */
+export function raisonLisible(e: unknown, panne: string): string {
+  if (e instanceof DomainError) return e.message;
+  // Reconnue par son nom : ce fichier sert aussi aux pages du navigateur, qui n'ont pas besoin de zod pour cela.
+  if ((e as Error | null)?.name === "ZodError")
+    return (e as { issues?: { message: string }[] }).issues?.[0]?.message ?? panne;
+  // Refus écrits en `new Error("…")` par les lecteurs de saisie (montant, date) : jamais ceux qui en enveloppent une autre.
+  if (e instanceof Error && e.constructor === Error && e.cause === undefined) return e.message;
+  console.error("[panne]", e);
+  return panne;
+}
