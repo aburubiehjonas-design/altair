@@ -29,14 +29,19 @@ const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
 const objet = (phrase: string) => {
   // « Trop chauds » décrit l'appareil, il ne le nomme pas.
-  const texte = phrase.replace(/(?<= |^)(?:trop|assez) (?:chaude?s?|froide?s?)(?= |$)/g, "").trim();
+  const texte = phrase
+    .replace(
+      /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes))(?= |$)/g,
+      "",
+    )
+    .trim();
   const propres = new Set(motsPropres(texte));
   return texte
     .split(" ")
     .filter(
       (w) =>
         (propres.has(w) || APPAREIL.test(w)) &&
-        !/^(?:nettoy\w*|lave\w*|laver|degraiss\w*|desinfect\w*|menage|quand|temperatures?|releve\w*|fois|degres?|appareils?|equipements?|fait|ete)$/.test(
+        !/^(?:nettoy\w*|lave\w*|laver|degraiss\w*|desinfect\w*|menage|quand|temperatures?|releve\w*|monte\w*|fois|degres?|appareils?|equipements?|fait|ete)$/.test(
           w,
         ),
     )
