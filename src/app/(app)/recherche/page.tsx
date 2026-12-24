@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { canSearch } from "@/lib/shell/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { SEARCH_LIMIT, globalSearch, searchFamily } from "@/lib/services/core/search";
 import { searchSuggestion } from "@/lib/services/core/search-suggest";
@@ -28,7 +30,8 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("dashboard.view");
+  const s = await requirePage();
+  if (s.tablet || !canSearch(s.ctx)) redirect("/acces-refuse?permission=dashboard.view");
   const sp = await searchParams;
   const raw = typeof sp.q === "string" ? sp.q : "";
   // « Voir tous » (tour 5) : une seule famille, jusqu'à 100 résultats.

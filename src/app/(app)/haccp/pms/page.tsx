@@ -1,3 +1,5 @@
+import type { PermissionSubject } from "@/lib/auth/permissions";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -19,7 +21,7 @@ const TONE: Record<PmsStatus, "success" | "warning" | "danger"> = {
   manquant: "danger",
 };
 
-function BlockView({ b }: { b: PmsBlock }) {
+function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
   switch (b.kind) {
     case "text":
       return <p className="text-sm leading-relaxed text-fg">{b.text}</p>;
@@ -48,13 +50,15 @@ function BlockView({ b }: { b: PmsBlock }) {
             {b.text}
           </span>
           {/* HX-28 (audit v0.610) : lien vers la section à compléter en vrai bouton de 44 px (il mesurait 20 px au doigt). */}
-          <Link
-            href={b.href}
-            data-pms-fix
-            className="inline-flex min-h-11 items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
-          >
-            {b.action}
-          </Link>
+          {lienOuvrable(ctx, b.href) && (
+            <Link
+              href={b.href}
+              data-pms-fix
+              className="inline-flex min-h-11 items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
+            >
+              {b.action}
+            </Link>
+          )}
         </p>
       );
     case "team":
@@ -114,6 +118,8 @@ export default async function PmsPage({
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const plan = est ? await haccpPms(s.ctx, est.id) : null;
   const versions = est ? await listPmsVersions(s.ctx, est.id) : [];
+  // « Compléter l'établissement » seulement pour un compte qui ouvre la page (C08-081).
+  const todo = (plan?.todo ?? []).filter((t) => lienOuvrable(s.ctx, t.href));
   return (
     <>
       <PageHeader
@@ -183,9 +189,9 @@ export default async function PmsPage({
                 Complétez les sections «&nbsp;Donnée manquante&nbsp;» pour valider.
               </p>
             )}
-            {plan.todo.length > 0 && (
+            {todo.length > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="pms-todo">
-                {plan.todo.map((t, i) => (
+                {todo.map((t, i) => (
                   <Link
                     key={i}
                     href={t.href}
@@ -213,7 +219,7 @@ export default async function PmsPage({
               </summary>
               <div className="space-y-3 border-t border-border px-5 py-4">
                 {sec.blocks.map((b, i) => (
-                  <BlockView key={i} b={b} />
+                  <BlockView key={i} b={b} ctx={s.ctx} />
                 ))}
               </div>
             </details>

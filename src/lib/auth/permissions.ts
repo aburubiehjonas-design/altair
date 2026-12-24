@@ -508,6 +508,8 @@ export function effectivePermissions(
   const known = new Set<string>(PERMISSIONS);
   const set = new Set<Permission>(ROLE_PERMISSIONS[role]);
   for (const p of added) if (known.has(p)) set.add(p as Permission);
+  // Rôle « Finance » donné avant le 24/12/2026 : enregistré sans la lecture des charges, dont ses chiffres ont besoin (C08-080).
+  if (role === "module" && set.has("finance.view")) set.add("expenses.view");
   for (const p of removed) set.delete(p as Permission);
   return set;
 }

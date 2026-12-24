@@ -5,6 +5,8 @@ import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
+import { hasPermission } from "@/lib/auth/permissions";
 import { type Figure, type Period } from "@/lib/finance";
 import { lastMonth, lastWeek, monthOf, periodLabel } from "@/lib/reports/period";
 import { compareEstablishments, digestEmailEnabled } from "@/lib/services/account/establishment-comparison";
@@ -55,7 +57,9 @@ export default async function CompareEstablishmentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("purchases.view");
+  const s = await requirePage("stock.view");
+  // Les achats et le stock sont lus tous les deux : refus expliqué plutôt qu'une page en erreur (audit 360°, C08-081).
+  if (!hasPermission(s.ctx, "purchases.view")) redirect("/acces-refuse?permission=purchases.view");
   const sp = await searchParams;
   const today = todayParis();
   const preset = PERIODS.find((p) => p.code === sp.p) ?? PERIODS[1];

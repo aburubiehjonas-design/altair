@@ -1,3 +1,5 @@
+import { hasPermission } from "@/lib/auth/permissions";
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
@@ -35,6 +37,7 @@ export default async function PurchaseDashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
+  const canProduct = hasPermission(s.ctx, "stock.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const d = await purchaseDashboard(s.ctx, scope.establishmentIds, todayParis());
   const maxMonth = d.months.reduce((m, x) => (x.ht && x.ht.compare(m) > 0 ? x.ht : m), Money.zero());
@@ -178,9 +181,12 @@ export default async function PurchaseDashboardPage({
                 <li key={t.itemId} className="flex items-start gap-3 py-3">
                   <span className="num w-5 shrink-0 text-sm text-muted">{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <Link href={`/stocks/produits/${t.itemId}`} className="block font-medium hover:text-accent">
+                    <LienOuTexte
+                      href={canProduct ? `/stocks/produits/${t.itemId}` : null}
+                      className="block font-medium hover:text-accent"
+                    >
                       {t.name}
-                    </Link>
+                    </LienOuTexte>
                     <span className="block text-xs text-muted">
                       {unitCount(t.quantity.toDecimalPlaces(2), t.unit)} · {t.supplierNames.join(", ")}
                     </span>
@@ -211,9 +217,12 @@ export default async function PurchaseDashboardPage({
                     <tr key={t.itemId}>
                       <td className="num text-muted">{i + 1}</td>
                       <td>
-                        <Link href={`/stocks/produits/${t.itemId}`} className="font-medium hover:text-accent">
+                        <LienOuTexte
+                          href={canProduct ? `/stocks/produits/${t.itemId}` : null}
+                          className="font-medium hover:text-accent"
+                        >
                           {t.name}
-                        </Link>
+                        </LienOuTexte>
                       </td>
                       <td className="text-sm text-muted">{t.supplierNames.join(", ")}</td>
                       <td className="num text-right">{unitCount(t.quantity.toDecimalPlaces(2), t.unit)}</td>
