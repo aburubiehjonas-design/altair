@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1252)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
+
 **24/12/2026 (v0.1238)** : Google : la fiche Google reliée complète le référencement (téléphone, site, description), fausses différences retirées, copie entre restaurants sans effacement.
 
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
