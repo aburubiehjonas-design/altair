@@ -45,10 +45,13 @@ export function CategoriesEditor({
   rows,
   icons,
   suggestions = [],
+  canDelete = true,
 }: {
   rows: Row[];
   icons: readonly string[];
   suggestions?: { family: string; visual: string }[];
+  /** Faux pour une personne limitée à un établissement : la catégorie sert à tous. */
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const [order, setOrder] = useState(rows);
@@ -297,17 +300,19 @@ export function CategoriesEditor({
                   <RotateCcw className="h-4 w-4" />
                 </button>
               )}
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => askRemove(r)}
-                aria-label={`Supprimer ${r.family}`}
-                title="Supprimer"
-                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-danger/10 hover:text-danger touch-manipulation"
-                data-delete-category
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => askRemove(r)}
+                  aria-label={`Supprimer ${r.family}`}
+                  title="Supprimer"
+                  className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-danger/10 hover:text-danger touch-manipulation"
+                  data-delete-category
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
             </div>
             {removing === r.family && (
               <form

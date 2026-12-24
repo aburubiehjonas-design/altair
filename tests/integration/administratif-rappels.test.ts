@@ -1,5 +1,5 @@
 /** v0.897 (audit 360°, chantier 05) : rappels, préavis gardé, modification, archives, versions, lecture, recherche. Données fictives. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -27,6 +27,8 @@ import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { unzipSync, strFromU8 } from "fflate";
 import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { PACKS, viewOf } from "@/lib/modules/packs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
@@ -330,6 +332,23 @@ describe("recherche dans le contenu", () => {
     const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     return new Uint8Array([...png, ...new TextEncoder().encode(`ALTAIR-OCR:${text}`)]);
   };
+  it("un caractère nul dans le texte lu ne bloque ni ce document ni les suivants", async () => {
+    vi.stubEnv("ALTAIR_OCR_TRANSPORT", "mock");
+    try {
+      const site = await place(A, "Caractère nul");
+      const { id } = await depositPiece(
+        A.ctx,
+        { establishmentId: site, piece: "autre", title: "Mal encodé" },
+        { fileName: "n.png", bytes: image("Assurance\u0000flotte") },
+      );
+      while (await indexDocumentContents()) {
+        // Jusqu'au dernier.
+      }
+      expect([...(await documentsContaining(A.ctx, site, ["assurance", "flotte"]))]).toEqual([id]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("PDF et photo lus une fois, droits et établissement respectés, relus après remplacement", async () => {
     const before = process.env.ALTAIR_OCR_TRANSPORT;
     process.env.ALTAIR_OCR_TRANSPORT = "mock";
@@ -363,6 +382,24 @@ describe("recherche dans le contenu", () => {
       await expect(documentsContaining(B.ctx, site, ["ramonage"])).rejects.toThrow();
       expect((await globalSearch(A.ctx, "ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
         two.id,
+      );
+      // IA.LTAIR trouve le même document, dit où, et ne montre rien à qui n'a pas accès aux documents.
+      const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: true };
+      const demande = async (q: string, ctx: AccessContext = A.ctx) =>
+        (await repondre(ctx, `${q} à Contenu Rappels`, vue, null, NOW)).blocs[0]!;
+      const b = await demande("quel document parle de ramonage");
+      expect(b.tableau!.lignes).toEqual([["Papier deux", "Contenu", "—"]]);
+      expect(b.liens![0]!.href).toBe(`/administratif/documents?e=${site}&q=ramonage`);
+      expect((await demande("cherche papier deux dans mes documents")).tableau!.lignes[0]).toEqual([
+        "Papier deux",
+        "Nom",
+        "—",
+      ]);
+      expect((await demande("quel contrat mentionne une piscine")).texte).toBe(
+        "Aucun document lu ne porte « piscine ».",
+      );
+      expect(JSON.stringify(await demande("quel document parle de ramonage", as("staff")))).not.toContain(
+        "Papier deux",
       );
       // Déjà lu : rien à refaire. Devenu « restreint », ou fichier remplacé pas encore relu : ne répond plus.
       expect(await indexDocumentContents()).toBe(0);

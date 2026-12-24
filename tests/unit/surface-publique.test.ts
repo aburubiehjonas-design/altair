@@ -21,6 +21,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/haccp/etiquettes/brother/[token]/etiquette.pdf/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/mesures/route.ts":
     "mesures de vitesse anonymes des navigateurs : 16 Ko au plus, 120 par minute et par IP, aucune donnée lue en retour (204)",
+  "api/notifications/ouvrir/route.ts":
+    "alerte touchée ou lien d'e-mail : lit la session (`openCompany`), société changée pour un membre seulement, page interne",
   "api/health/route.ts": "état du service, sans donnée",
   "api/session/route.ts":
     "session du navigateur : rend seulement les identifiants de son propre compte et de sa société, null sans session",

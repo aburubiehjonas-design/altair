@@ -28,7 +28,7 @@ import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
-import { cashPosition } from "@/lib/services/finance/cash-position";
+import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
@@ -621,7 +621,12 @@ export const charges: Reponseur = async (d) => {
 
 export const tresorerie: Reponseur = async (d) => {
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
-  const lus = await Promise.all(d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, 30) })));
+  // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
+  const visee = d.periode && d.periode.entiere.to > d.today ? d.periode.entiere.to : null;
+  const horizon = CASH_HORIZONS.find((h) => !visee || addDaysIso(d.today, h - 1) >= visee) ?? 90;
+  const lus = await Promise.all(
+    d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
+  );
   const connus = lus.filter(({ t }) => t.figures.balance.value !== null);
   if (!connus.length)
     return blocChiffres("tresorerie", d, null, {
@@ -650,11 +655,13 @@ export const tresorerie: Reponseur = async (d) => {
           warnings: connus.flatMap((x) => x.t.figures[cle].warnings.map((w) => `${x.s.name} : ${w}`)),
         });
   const solde = somme("balance", "Solde bancaire"),
-    fin = somme("end", "Solde prévu dans 30 jours");
+    fin = somme("end", `Solde prévu dans ${horizon} jours`);
+  const ceJour = connus.map((x) => x.t.series.find((j) => j.date === visee)?.balance ?? null);
+  const prevu = visee && ceJour.every((b) => b !== null) ? Money.sum(ceJour.map((b) => Money.of(b!))) : null;
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
   return blocChiffres("tresorerie", d, null, {
-    texte: `${valeur(solde)} en banque. Solde prévu dans 30 jours : ${valeur(fin)}.`,
+    texte: `${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}. ` : ""}Solde prévu dans ${horizon} jours : ${valeur(fin)}.`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -663,6 +670,10 @@ export const tresorerie: Reponseur = async (d) => {
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
       ...(manquants ? [`${pluriel(manquants, "établissement")} sans solde bancaire connu.`] : []),
+      ...(visee && !prevu
+        ? [`Je ne prévois pas le solde au-delà de 90 jours : pas de chiffre pour le ${frDate(visee)}.`]
+        : []),
+      ...(d.periode && d.periode.entiere.to < d.today ? ["C'est le solde actuel, pas celui d'une date passée."] : []),
       ...solde.warnings.slice(0, 2),
       "La prévision compte les factures à payer et à encaisser, les mouvements prévus, la TVA estimée, les ventes attendues et les sorties habituelles.",
       ...fin.warnings.slice(0, 2),

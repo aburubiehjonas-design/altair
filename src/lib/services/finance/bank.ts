@@ -30,7 +30,7 @@ import {
 import { parseStatement } from "@/lib/bank/statement";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -251,7 +251,7 @@ export async function addRule(
   return dbx.transaction(async (tx) => {
     const r = schema.bankRules;
     const [existing] = await tx
-      .select({ id: r.id })
+      .select({ id: r.id, category: r.category })
       .from(r)
       .where(
         and(
@@ -260,6 +260,8 @@ export async function addRule(
           eq(r.direction, d.direction),
         ),
       );
+    // Ajouter une règle est permis à tous ; changer le classement d'une règle qui existe touche les autres restaurants.
+    if (existing && existing.category !== d.category) await requireAllEstablishments(ctx, tx as unknown as DB);
     const [row] = existing
       ? await tx.update(r).set({ category: d.category }).where(eq(r.id, existing.id)).returning()
       : await tx
@@ -300,6 +302,7 @@ export async function addRule(
 export async function removeRule(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
   if (!isUuid(id)) throw new BankError("Règle introuvable.", { code: "introuvable" });
+  await requireAllEstablishments(ctx, dbx);
   await dbx.transaction(async (tx) => {
     const [r] = await tx
       .delete(schema.bankRules)

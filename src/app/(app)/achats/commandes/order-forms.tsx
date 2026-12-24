@@ -374,7 +374,7 @@ export function OrderEditor({
       {rows.length > 0 && (
         <div className="rounded-xl border border-border">
           <div
-            className={`${GRID} hidden rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted xl:grid`}
+            className={`${GRID} hidden gap-x-3 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted xl:grid`}
             aria-hidden
           >
             <span>Produit</span>

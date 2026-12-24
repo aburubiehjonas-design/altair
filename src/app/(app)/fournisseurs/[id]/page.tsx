@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { FileSpreadsheet, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { getSupplier, listInvoices, listSupplierFamilies } from "@/lib/services/purchasing/purchases";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { listOffers } from "@/lib/services/purchasing/supplier-offers";
@@ -66,6 +67,7 @@ export default async function SupplierPage({
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canChangeShared = canManage && (await coversAllEstablishments(s.ctx));
   const families = canManage ? await listSupplierFamilies(s.ctx) : [];
   const central = isCentralPurchasing(s.user);
   const customerRefs = await supplierCustomerRefs(s.ctx, id);
@@ -87,7 +89,7 @@ export default async function SupplierPage({
             <th className="text-right">Contenu</th>
             <th className="text-right">Prix normalisé</th>
             <th>Date</th>
-            {canManage && <th className="sr-only">Actions</th>}
+            {canChangeShared && <th className="sr-only">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -120,7 +122,7 @@ export default async function SupplierPage({
                 <td className="num text-xs" data-label="Date">
                   {offer.priceDate ? day(offer.priceDate) : "—"}
                 </td>
-                {canManage && (
+                {canChangeShared && (
                   <td className="text-right" data-supplier-product-delete>
                     <ActionForm
                       action={deleteProductAction}
@@ -338,7 +340,7 @@ export default async function SupplierPage({
               <dd className="whitespace-pre-line">{sup.notes ?? "—"}</dd>
             </dl>
           )}
-          {canManage && !sup.deletedAt && (
+          {canChangeShared && !sup.deletedAt && (
             <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
               <FormPending />
               <input type="hidden" name="id" value={sup.id} />
@@ -353,7 +355,7 @@ export default async function SupplierPage({
           <CardTitle
             hint="Prix normalisé au kg, au litre ou à l'unité de stock (FIN-PURCH-006)"
             action={
-              canManage && offers.length > 0 ? (
+              canChangeShared && offers.length > 0 ? (
                 <div data-supplier-mercuriale-delete>
                   <ActionForm
                     action={archiveSupplierOffersAction}

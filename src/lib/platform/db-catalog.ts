@@ -44,7 +44,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "HACCP et hygiène",
     hint: "Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance",
     match: [
-      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|alimconfiance_|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|posting_records|task_)/,
+      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|alimconfiance_|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|safety_devices|accident_records|posting_records|task_)/,
     ],
   },
   {

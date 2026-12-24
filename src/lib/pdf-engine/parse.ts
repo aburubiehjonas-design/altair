@@ -91,12 +91,15 @@ export function scanActiveContent(objectsJson: string): ActiveContent {
 export const hasActiveContent = (a: ActiveContent) =>
   a.javascript || a.openAction || a.launch || a.embeddedFiles || a.xfa || a.richMedia || a.submitForm;
 
+/** Tirets longs, courts ou moins typographique, posés par les claviers de téléphone, ramenés au tiret simple. */
+export const plainDashes = (s: string) => s.replace(/[\u2010-\u2015\u2212]/g, "-");
+
 /**
  * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné.
  * Rend une erreur lisible si une page n'existe pas.
  */
 export function parsePageRanges(input: string, total: number): { pages: number[] } | { error: string } {
-  const src = input.trim().toLowerCase();
+  const src = plainDashes(input).trim().toLowerCase();
   if (!src) return { pages: Array.from({ length: total }, (_, i) => i + 1) };
   const pages: number[] = [];
   for (const raw of src.split(/[,;]/)) {

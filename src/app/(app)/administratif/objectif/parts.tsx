@@ -204,7 +204,7 @@ export function BarList({ rows }: { rows: { label: string; value: string | null;
         <li
           key={r.label}
           title={`${r.label} : ${r.text}`}
-          className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3"
+          className="grid grid-cols-[minmax(0,6.5rem)_minmax(1.5rem,1fr)_auto] items-center gap-3"
         >
           <span className="min-w-0 break-words text-sm leading-tight">{r.label}</span>
           <span className="block h-5">

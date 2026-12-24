@@ -283,6 +283,12 @@ describe("coûts de maintenance", () => {
     await expect(maintenanceCostReport(B.ctx, est, 2026, now)).rejects.toThrow();
     const r = await maintenanceCostReport(cook, est, 2026, now);
     expect(r.finance).toBeNull(); // le commis ne voit pas le chiffre d'affaires
+    // Audit 360° (chantier 06) : l'équipe suit la panne et son étape, sans les devis, factures ni montants.
+    const [q] = await db.select().from(schema.maintenanceQuotes).limit(1);
+    const seen = await issueRepairs(cook, q!.issueId);
+    expect(seen).toMatchObject({ costs: false, quotes: [], invoices: [], validated: null, suggestions: [] });
+    expect(seen.stage).toBe((await issueRepairs(A.ctx, q!.issueId)).stage);
+    await expect(readRepairFile(cook, "devis", q!.id)).rejects.toThrow(PermissionDeniedError);
     await expect(attachInvoice(cook, { equipmentId: oven, amountHt: "1" }, null, now)).rejects.toThrow(
       PermissionDeniedError,
     );

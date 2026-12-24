@@ -54,7 +54,12 @@ export default async function HaccpGroupPage() {
                       </Link>
                     </td>
                     <td data-label="État">
-                      <Badge tone={LEVEL[x.level].tone}>{LEVEL[x.level].label}</Badge>
+                      {/* C01-053 : sans équipement suivi, rien n'est contrôlé ; « À jour » en vert serait faux. */}
+                      {x.level === "vert" && !x.readings.expected ? (
+                        <Badge>À configurer</Badge>
+                      ) : (
+                        <Badge tone={LEVEL[x.level].tone}>{LEVEL[x.level].label}</Badge>
+                      )}
                     </td>
                     <td data-label="Écarts ouverts" className="text-sm">
                       {x.openActions ? (

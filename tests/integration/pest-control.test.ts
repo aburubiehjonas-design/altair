@@ -199,6 +199,15 @@ describe("nuisibles", () => {
       startsOn: "2025-01-01",
       endsOn: "2026-06-30",
     });
+    // C01-055 : prévenu dans les 30 jours avant la fin du contrat, ni avant ni une fois échu.
+    const at = async (d: string) => {
+      const o = await pestOverview(B.ctx, estB, new Date(`${d}T10:00:00Z`));
+      return [o.contractEndsSoon, o.contractExpired];
+    };
+    expect(await at("2026-05-30")).toEqual([false, false]);
+    expect(await at("2026-05-31")).toEqual([true, false]);
+    expect(await at("2026-06-30")).toEqual([true, false]);
+    expect(await at("2026-07-01")).toEqual([false, true]);
     const r = await runPestReminders(now);
     expect(r.opened).toBe(2);
     expect((await runPestReminders(new Date(now.getTime() + 86_400_000))).opened).toBe(0);

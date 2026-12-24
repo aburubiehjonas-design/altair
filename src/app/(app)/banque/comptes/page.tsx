@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
 import { listAccounts, listRules } from "@/lib/services/finance/bank";
@@ -107,6 +108,7 @@ export default async function AccountsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const manage = hasPermission(s.ctx, "bank.manage");
+  const manageShared = manage && (await coversAllEstablishments(s.ctx));
   const today = todayParis();
   const removed = count(sp.supprime),
     reopened = count(sp.factures) ?? 0;
@@ -209,7 +211,7 @@ export default async function AccountsPage({
                     « {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> →{" "}
                     {bankCategoryLabel(r.category)}
                   </span>
-                  {manage && (
+                  {manageShared && (
                     <ActionForm
                       action={removeRuleAction}
                       hidden={{ id: r.id }}

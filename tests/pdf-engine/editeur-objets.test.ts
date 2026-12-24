@@ -4,7 +4,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  PDFDict,
   PDFDocument,
+  PDFName,
+  PDFString,
   StandardFonts,
   clip,
   degrees,
@@ -139,6 +142,53 @@ describe("images du document", () => {
     expect(await colorAt(b, 0.3, 0.2)).toBe("blanc");
     expect(await colorAt(b, 0.3, 0.2, 2)).toBe("rouge");
   });
+  it("retirer, liste de ressources commune aux pages ou héritée : l'image part ; utilisée ailleurs, elle reste et c'est dit", async () => {
+    for (const mode of ["commune", "heritee", "utilisee", "bloc"] as const) {
+      const d = await PDFDocument.create();
+      const red = await d.embedPng(await square("#f00"));
+      const [a, b] = [d.addPage([400, 600]), d.addPage([400, 600])];
+      a.drawImage(red, { x: 50, y: 200, width: 150, height: 100 });
+      const res = a.node.Resources()!;
+      const R = PDFName.of("Resources");
+      if (mode === "heritee") {
+        a.node.Parent()!.set(R, d.context.register(res));
+        a.node.delete(R);
+        b.node.delete(R);
+      } else {
+        const ref = d.context.register(res);
+        a.node.set(R, ref);
+        b.node.set(R, ref);
+      }
+      const name = res.lookup(PDFName.of("XObject"), PDFDict).keys()[0]!;
+      const draw = `q 80 0 0 80 60 60 cm ${name.toString()} Do Q`;
+      if (mode === "utilisee") b.node.set(PDFName.of("Contents"), d.context.register(d.context.stream(draw)));
+      if (mode === "bloc") {
+        // Bloc sans ressources propres : il emprunte l'image à la page qui le pose.
+        const form = d.context.stream(draw, { Type: "XObject", Subtype: "Form", BBox: [0, 0, 400, 600] });
+        res.lookup(PDFName.of("XObject"), PDFDict).set(PDFName.of("Bloc"), d.context.register(form));
+        b.node.set(PDFName.of("Contents"), d.context.register(d.context.stream("/Bloc Do")));
+      }
+      const pdf = await d.save();
+      const gone = { t: "image-doc", p: 1, k: 0, x: 0, y: 0, w: 0.1, h: 0.1, d: true };
+      const r = await runPdfTool(owner, "modifier", [f("a.pdf", pdf)], { modifs: JSON.stringify([gone]) });
+      const out = (await readResult(owner, r.token!, 0))!.data;
+      const stays = mode === "utilisee" || mode === "bloc";
+      expect([mode, imagesIn(out)]).toEqual([mode, stays ? 1 : 0]);
+      expect(r.notes.join(" ")).toMatch(stays ? /reste dans le fichier/ : /ont quitté le fichier/);
+      expect(await colorAt(out, 0.3, 0.55)).toBe("blanc");
+      if (stays) expect(await colorAt(out, 0.3, 0.83, 2)).toBe("rouge");
+    }
+  });
+  it("image rangée dans un bloc du document : dite, pas proposée", async () => {
+    const d = await PDFDocument.create();
+    const page = d.addPage([400, 600]);
+    const [bloc] = await d.embedPdf(await album(), [0]);
+    page.drawPage(bloc!, { x: 0, y: 0, width: 200, height: 400 });
+    const r = await renderPage(f("a.pdf", await d.save()), 1);
+    expect(r.images).toEqual([]);
+    expect(r.blockImages).toBe(true);
+    expect((await renderPage(f("a.pdf", await album()), 1)).blockImages).toBe(false);
+  });
   it("remplacer : droite et sans déformation, même sur une page tournée", async () => {
     for (const rot of [0, 90, 270]) {
       const pdf = await album(rot);
@@ -201,6 +251,46 @@ describe("champs et notes", () => {
     expect(again.getDropdown("poste").getSelected()).toEqual(["Cuisine"]);
     await expect(edit(pdf, [{ t: "champ", p: 1, n: "poste", v: "Plonge" }])).rejects.toThrow(/Plonge/);
     await expect(edit(pdf, [{ t: "champ", p: 1, n: "absent", v: "x" }])).rejects.toThrow(/absent/);
+  });
+  it("plusieurs lignes en taille automatique : tout le texte est écrit, à une taille normale", async () => {
+    const d = await PDFDocument.create();
+    const area = d.getForm().createTextField("obs");
+    area.enableMultiline();
+    area.addToPage(d.addPage([400, 600]), { x: 40, y: 300, width: 300, height: 90 });
+    d.getForm().updateFieldAppearances();
+    // Taille 0 = automatique (pdf-lib vient d'y figer la sienne).
+    const auto = PDFString.of("/Helv 0 Tf 0 g");
+    for (const h of [area.acroField, ...area.acroField.getWidgets()]) h.dict.set(PDFName.of("DA"), auto);
+    const pdf = await d.save();
+    const lines = "Livraison à 8 h\nSonner deux fois\nDemander Zoé";
+    const b = await edit(pdf, [{ t: "champ", p: 1, n: "obs", v: lines }]);
+    const shown = inDir((dir) => {
+      writeFileSync(join(dir, "a.pdf"), b);
+      return execFileSync("pdftotext", ["-bbox", join(dir, "a.pdf"), "-"], { encoding: "utf8" });
+    });
+    const word = (w: string) => shown.match(new RegExp(`yMin="([\\d.]+)"[^>]*yMax="([\\d.]+)">${w}<`))!;
+    for (const w of ["Livraison", "Sonner", "Demander"]) {
+      const [, top, bottom] = word(w).map(Number);
+      expect(bottom! - top!).toBeLessThan(18);
+      expect(bottom!).toBeLessThan(301); // dans le cadre, qui finit à 300 points du haut
+    }
+    // Le champ reste en taille automatique pour qui le remplira ensuite.
+    const again = (await PDFDocument.load(b)).getForm().getTextField("obs");
+    expect(again.getText()).toBe(lines);
+    expect(again.acroField.getDefaultAppearance()).toBe("/Helv 0 Tf 0 g");
+    // Trop long même en tout petit : c'est dit, le contrôle ne s'affiche pas « réussi ».
+    const r = await runPdfTool(owner, "modifier", [f("a.pdf", pdf)], {
+      modifs: JSON.stringify([{ t: "champ", p: 1, n: "obs", v: "mot ".repeat(490) + "\n".repeat(30) }]),
+    });
+    expect(r.verdict).toBe("attention");
+  });
+  it("champ verrouillé par l'auteur : jamais réécrit", async () => {
+    const d = await PDFDocument.create();
+    const x = d.getForm().createTextField("ref");
+    x.setText("A-12");
+    x.addToPage(d.addPage([400, 400]), { x: 40, y: 300, width: 200, height: 24 });
+    x.enableReadOnly();
+    await expect(edit(await d.save(), [{ t: "champ", p: 1, n: "ref", v: "B" }])).rejects.toThrow(/verrouillé/);
   });
   it("note : annotation standard, avec son texte accentué", async () => {
     for (const rot of [0, 90, 180, 270]) {

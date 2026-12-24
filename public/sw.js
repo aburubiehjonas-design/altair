@@ -225,12 +225,15 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const href = (event.notification.data && event.notification.data.href) || "/notifications";
   const url = new URL(href, self.location.origin).href;
+  // Personne de plusieurs sociétés : l'adresse passe par « ouvrir », la page à retrouver est dans « vers ».
+  const via = new URL(url).pathname === "/api/notifications/ouvrir";
+  const page = via ? new URL(new URL(url).searchParams.get("vers") || "/notifications", self.location.origin).pathname : new URL(url).pathname;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const mine = all.filter((c) => new URL(c.url).origin === self.location.origin && "focus" in c);
     // Page déjà ouverte : on y revient. Sinon une nouvelle fenêtre, pour ne pas effacer une saisie en cours ailleurs.
-    const same = mine.find((c) => new URL(c.url).pathname === new URL(url).pathname);
-    if (same) { await same.focus(); if ((same.url !== url || LIVE_PAGES.has(new URL(url).pathname)) && "navigate" in same) await same.navigate(url); return; }
+    const same = mine.find((c) => new URL(c.url).pathname === page);
+    if (same) { await same.focus(); if ((same.url !== url || LIVE_PAGES.has(page)) && "navigate" in same) await same.navigate(url); return; }
     try { if (await self.clients.openWindow(url)) return; } catch { /* ouverture refusée : la fenêtre déjà ouverte */ }
     if (mine[0]) { await mine[0].focus(); if ("navigate" in mine[0]) await mine[0].navigate(url); }
   })());

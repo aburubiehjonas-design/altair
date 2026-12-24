@@ -47,7 +47,7 @@ import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./ann
 import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfArgFile, reportStep, runEngine, withWorkDir } from "./exec";
-import { addNote, changeImages, fillFields, type ImageChange } from "./page-objects";
+import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
 import {
   PDF_MIME,
@@ -72,7 +72,7 @@ import {
 import { caviarder } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import { OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES, TARGET_SIZE_MAX_ATTEMPTS, frBytes } from "./limits";
-import { hasActiveContent, parsePageRanges, splitPages } from "./parse";
+import { hasActiveContent, parsePageRanges, plainDashes, splitPages } from "./parse";
 import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, samplePages, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
@@ -220,7 +220,7 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
 
 /** Découpe en morceaux choisis : « 1-3 ; 4-8 ; 9-fin » donne trois fichiers. */
 async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promise<ToolRun> {
-  const parts = plages
+  const parts = plainDashes(plages)
     .split(/[;\n]/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -229,6 +229,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
   if (parts.length > SEPARATE_FILES_MAX) throw new PdfEngineError(`${SEPARATE_FILES_MAX} morceaux au plus.`);
   const outputs: Produced[] = [];
   const used = new Set<number>();
+  const names = new Set<string>();
   for (const [i, part] of parts.entries()) {
     reportStep(`Morceau ${i + 1} sur ${parts.length}`);
     const pages = pagesOrThrow(part, p.info.pages);
@@ -236,13 +237,19 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
     const out = join(dir, `morceau-${i + 1}.pdf`);
     await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
     const label = part.replace(/\s+/g, "").replace(/[^\w,-]/g, "_");
-    outputs.push(await pdfOut(dir, out, `${stem(p.name)}-p${label}.pdf`, p, { pages: pages.length, pageMap: pages }));
+    let name = `${stem(p.name)}-p${label}`;
+    if (names.has(name)) name += `-morceau${i + 1}`;
+    names.add(name);
+    outputs.push(await pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages }));
   }
   const left = p.info.pages - used.size;
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-morceaux.zip`),
     notes: [
       `${pluriel(parts.length, "fichier")}.`,
+      ...(parts.length === 1 && parts[0]!.includes(",")
+        ? ["La virgule réunit des pages dans un même fichier ; pour plusieurs fichiers, séparez par un point-virgule."]
+        : []),
       ...(left ? [`${pluriel(left, "page")} du document ${left > 1 ? "ne sont" : "n'est"} dans aucun morceau.`] : []),
     ],
     engines: ["qpdf"],
@@ -421,7 +428,7 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
   const replaced = edits.filter((e) => e.t === "remplacer").length;
-  const { out, fontNotes, removed } = await applyEdits(dir, p, edits, inputs.slice(1));
+  const { out, fontNotes, removed, tight, kept } = await applyEdits(dir, p, edits, inputs.slice(1));
   const covered = replaced - removed.length;
   const gone = edits.filter((e) => e.t === "image-doc" && (e.d || e.i !== undefined)).length;
   const count = (t: string) => edits.filter((e) => e.t === t).length;
@@ -440,17 +447,30 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     .map(([t, one, many]) => (count(t!) ? pluriel(count(t!), one!, many) : ""))
     .filter(Boolean)
     .join(", ");
+  const output = await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, {
+    pages: p.info.pages,
+    minRetention: 0.95,
+    removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
+  });
+  if (tight.length)
+    output.checks.push({
+      label: "Champs du formulaire",
+      status: "attention",
+      detail: `texte plus grand que son cadre, une partie ne se voit pas : ${tight
+        .slice(0, 5)
+        .map((n) => `« ${n} »`)
+        .join(", ")}`,
+    });
   return {
-    outputs: [
-      await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, {
-        pages: p.info.pages,
-        minRetention: 0.95,
-        removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
-      }),
-    ],
+    outputs: [output],
     notes: [
       `Modifications : ${parts}.`,
-      ...(gone ? ["Les images retirées ou remplacées ont quitté le fichier, sauf si une autre page les utilise."] : []),
+      ...(gone && !kept ? ["Les images retirées ou remplacées ont quitté le fichier."] : []),
+      ...(kept
+        ? [
+            `${pluriel(kept, "image retirée ou remplacée reste", "images retirées ou remplacées restent")} dans le fichier, car une autre partie du document s'en sert.`,
+          ]
+        : []),
       ...fontNotes,
       ...(replaced > covered ? ["L'ancien texte des lignes réécrites a quitté le fichier."] : []),
       ...(covered
@@ -477,14 +497,16 @@ async function applyContentEdits(
   p: PreparedPdf,
   edits: Edit[],
   images: InputFile[],
-): Promise<PreparedPdf> {
+): Promise<{ p: PreparedPdf; tight: string[]; kept: number }> {
   const pics = edits.filter(
     (e): e is Extract<Edit, { t: "image" | "image-doc" }> => e.t === "image" || e.t === "image-doc",
   );
   const fields = edits.filter((e): e is Extract<Edit, { t: "champ" }> => e.t === "champ");
-  if (!pics.length && !fields.length) return p;
+  let tight: string[] = [];
+  let kept = 0;
+  if (!pics.length && !fields.length) return { p, tight, kept };
   const edited = await withPdfLib(dir, p, async (doc) => {
-    if (fields.length) fillFields(doc, fields);
+    if (fields.length) tight = fillFields(doc, fields);
     const embedded = new Map<number, PDFImage>();
     const pageOf = new Map<number, ImageChange[]>();
     for (const e of pics) {
@@ -498,24 +520,33 @@ async function applyContentEdits(
       const change = { x: e.x, y: e.y, w: e.w, h: e.h, k: e.t === "image" ? null : e.k, image };
       pageOf.set(e.p, [...(pageOf.get(e.p) ?? []), { ...change, remove: e.t === "image-doc" && !!e.d }]);
     }
-    for (const [n, changes] of pageOf) changeImages(doc.getPage(n - 1), changes);
+    const gone = [...pageOf].flatMap(([n, changes]) => changeImages(doc.getPage(n - 1), changes));
+    kept = dropImages(doc, gone);
   });
   // Réécriture : les images retirées ne restent pas dans le fichier.
   const path = await rewriteClean(dir, edited);
-  return { ...p, path, viewPath: path };
+  return { p: { ...p, path, viewPath: path }, tight, kept };
 }
 
 /**
- * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier et les polices
- * de remplacement utilisées.
+ * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier, les polices de
+ * remplacement, les champs trop pleins (`tight`) et le nombre d'images retirées qui restent dans le fichier (`kept`).
  */
 export async function applyEdits(
   dir: string,
   p: PreparedPdf,
   edits: Edit[],
   images: InputFile[] = [],
-): Promise<{ out: string; fontNotes: string[]; removed: Extract<Edit, { t: "remplacer" }>[] }> {
-  p = await applyContentEdits(dir, p, edits, images);
+): Promise<{
+  out: string;
+  fontNotes: string[];
+  removed: Extract<Edit, { t: "remplacer" }>[];
+  tight: string[];
+  kept: number;
+}> {
+  const content = await applyContentEdits(dir, p, edits, images);
+  const { tight, kept } = content;
+  p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
   const { path, removed } = await removeLines(dir, p, replaced);
   p = { ...p, path };
@@ -668,7 +699,7 @@ export async function applyEdits(
     }
   });
   // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
-  return { out: removed.size ? await rewriteClean(dir, out) : out, fontNotes, removed: [...removed] };
+  return { out: removed.size ? await rewriteClean(dir, out) : out, fontNotes, removed: [...removed], tight, kept };
 }
 
 /**

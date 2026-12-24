@@ -9,7 +9,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { serviceDayIs, serviceDayOf } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayOf } from "@/lib/db/service-day";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -18,28 +18,47 @@ const CA = schema.haccpCorrectiveActions;
 export const FALSE_GAP_TEXT =
   "Écart ouvert à tort par ALTAIR : tous les relevés attendus ce jour-là étaient déjà au registre. Aucune mesure à prendre.";
 
-const dayOfKey = sql`split_part(a.dedup_key, ':', 3)::date`;
-
-/** Écarts encore ouverts dont tous les relevés étaient faits à l'ouverture. */
+/**
+ * Écarts encore ouverts dont tous les relevés étaient faits à l'ouverture. Deux lectures : les écarts d'abord (le plus souvent
+ * aucun), puis les relevés de leurs seules journées, comptés en une fois. Un compte par écart relisait tout l'historique.
+ */
 async function findFalseGaps(dbx: DB, organizationId: string, establishmentId: string): Promise<string[]> {
+  const gaps = await dbx
+    .select({ id: CA.id, day: sql<string>`split_part(${CA.dedupKey}, ':', 3)` })
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, organizationId),
+        eq(CA.establishmentId, establishmentId),
+        eq(CA.source, "releves_manquants"),
+        isNull(CA.closedAt),
+        sql`${CA.dedupKey} ~ '^releves_manquants:[^:]+:[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
+      ),
+    );
+  if (!gaps.length) return [];
+  const days = gaps.map((g) => g.day).sort();
   const r = await dbx.execute<{ id: string }>(sql`
-    SELECT a.id FROM haccp_corrective_actions a
-    CROSS JOIN LATERAL (
-      SELECT count(*)::int AS tracked, count(*) FILTER (WHERE c.n >= e.readings_per_day)::int AS complete
-      FROM equipment e
-      CROSS JOIN LATERAL (
-        SELECT count(*)::int AS n FROM temperature_readings r
-        WHERE r.equipment_id = e.id AND r.cancelled_at IS NULL AND r.created_at <= a.detected_at
-          AND ${serviceDayIs(sql`r.read_at`, dayOfKey)} AND ${countsAsRound("r")}
-      ) c
-      WHERE e.establishment_id = a.establishment_id AND e.temp_tracked
-        AND ${serviceDayOf(sql`e.created_at`)} < ${dayOfKey}
-        AND (e.archived_at IS NULL OR e.archived_at > a.detected_at)
-    ) t
-    WHERE a.organization_id = ${organizationId} AND a.establishment_id = ${establishmentId}
-      AND a.source = 'releves_manquants' AND a.closed_at IS NULL
-      AND a.dedup_key ~ '^releves_manquants:[^:]+:[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-      AND t.tracked > 0 AND t.complete = t.tracked`);
+    WITH a AS (
+      SELECT id, detected_at, split_part(dedup_key, ':', 3)::date AS day FROM haccp_corrective_actions
+      WHERE organization_id = ${organizationId} AND id IN (${sql.join(
+        gaps.map((g) => sql`${g.id}::uuid`),
+        sql`, `,
+      )})
+    ), faits AS MATERIALIZED (
+      SELECT r.equipment_id, ${serviceDayOf(sql`r.read_at`)} AS day, r.created_at FROM temperature_readings r
+      WHERE r.organization_id = ${organizationId} AND r.establishment_id = ${establishmentId} AND r.cancelled_at IS NULL
+        AND ${serviceDayBetween(sql`r.read_at`, days[0], days.at(-1))} AND ${countsAsRound("r")}
+    ), comptes AS (
+      SELECT a.id, f.equipment_id, count(*)::int AS n
+      FROM a JOIN faits f ON f.day = a.day AND f.created_at <= a.detected_at GROUP BY 1, 2
+    )
+    SELECT a.id FROM a
+    JOIN equipment e ON e.organization_id = ${organizationId} AND e.establishment_id = ${establishmentId}
+      AND e.temp_tracked AND ${serviceDayOf(sql`e.created_at`)} < a.day
+      AND (e.archived_at IS NULL OR e.archived_at > a.detected_at)
+    LEFT JOIN comptes c ON c.id = a.id AND c.equipment_id = e.id
+    GROUP BY a.id
+    HAVING bool_and(coalesce(c.n, 0) >= e.readings_per_day)`);
   return r.rows.map((x) => x.id);
 }
 

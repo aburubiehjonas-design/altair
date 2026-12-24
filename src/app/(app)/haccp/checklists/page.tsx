@@ -170,7 +170,7 @@ export default async function ChecklistsPage({
                             </Link>
                             {r.cancelledAt && (
                               <p className="text-xs">
-                                <Badge>annulée</Badge> {r.cancelReason}
+                                <Badge>Annulée</Badge> {r.cancelReason}
                               </p>
                             )}
                           </td>
