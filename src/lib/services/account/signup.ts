@@ -22,6 +22,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -780,44 +781,48 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
         isNull(schema.users.lastLoginAt),
       ),
     );
+  const suite = chacun("inscriptions non confirmées");
   let n = 0;
   for (const s of stale) {
-    await dbx.transaction(async (tx) => {
-      // Garde-fou : l'organisation ne compte que ce compte (personne d'autre n'y a été ajouté).
-      const [members] = await tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(schema.memberships)
-        .where(eq(schema.memberships.organizationId, s.organizationId));
-      if ((members?.n ?? 0) !== 1) return;
-      await tx
-        .update(schema.users)
-        .set({
-          email: `inscription-expiree-${s.userId}@invalid.altair`,
-          displayName: "Inscription non confirmée",
-          passwordHash: `effacé:${randomBytes(16).toString("hex")}`,
-          disabledAt: now,
-        })
-        .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)));
-      await tx
-        .update(schema.accountInvites)
-        .set({ usedAt: now })
-        .where(and(eq(schema.accountInvites.userId, s.userId), isNull(schema.accountInvites.usedAt)));
-      await tx.delete(schema.sessions).where(eq(schema.sessions.userId, s.userId));
-      await tx
-        .update(schema.organizations)
-        .set({ name: PURGED_SIGNUP_NAME })
-        .where(eq(schema.organizations.id, s.organizationId));
-      await writeAudit(tx, {
-        organizationId: s.organizationId,
-        userId: null,
-        action: "auth.signup_purged",
-        entityType: "user",
-        entityId: s.userId,
-        after: { reason: "adresse e-mail jamais confirmée" },
+    await suite.essayer(`compte ${s.userId}`, async () => {
+      await dbx.transaction(async (tx) => {
+        // Garde-fou : l'organisation ne compte que ce compte (personne d'autre n'y a été ajouté).
+        const [members] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(schema.memberships)
+          .where(eq(schema.memberships.organizationId, s.organizationId));
+        if ((members?.n ?? 0) !== 1) return;
+        await tx
+          .update(schema.users)
+          .set({
+            email: `inscription-expiree-${s.userId}@invalid.altair`,
+            displayName: "Inscription non confirmée",
+            passwordHash: `effacé:${randomBytes(16).toString("hex")}`,
+            disabledAt: now,
+          })
+          .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)));
+        await tx
+          .update(schema.accountInvites)
+          .set({ usedAt: now })
+          .where(and(eq(schema.accountInvites.userId, s.userId), isNull(schema.accountInvites.usedAt)));
+        await tx.delete(schema.sessions).where(eq(schema.sessions.userId, s.userId));
+        await tx
+          .update(schema.organizations)
+          .set({ name: PURGED_SIGNUP_NAME })
+          .where(eq(schema.organizations.id, s.organizationId));
+        await writeAudit(tx, {
+          organizationId: s.organizationId,
+          userId: null,
+          action: "auth.signup_purged",
+          entityType: "user",
+          entityId: s.userId,
+          after: { reason: "adresse e-mail jamais confirmée" },
+        });
+        n++;
       });
-      n++;
     });
   }
+  suite.conclure();
   return n;
 }
 

@@ -61,11 +61,15 @@ export default async function SignPage({
                 </p>
                 <ul className="mb-3 divide-y divide-border rounded-xl border border-border text-sm">
                   {p.days.map((d) => (
-                    <li key={d.date} className="flex gap-3 px-3 py-1.5">
+                    <li key={d.date} className="flex flex-wrap gap-x-3 px-3 py-1.5">
                       <span className="w-20 shrink-0 text-muted">
                         {dayName(d.date)} {shortDate(d.date)}
                       </span>
-                      <span className={cn("num", d.text === "Repos" ? "text-muted" : "text-fg")}>{d.text}</span>
+                      <span
+                        className={cn("num min-w-0 whitespace-normal", d.text === "Repos" ? "text-muted" : "text-fg")}
+                      >
+                        {d.text}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -81,7 +85,7 @@ export default async function SignPage({
                     Signé le {at(p.signedAt!)}
                   </p>
                 ) : (
-                  <SignPeriodForm period={p.period} start={p.start} onFile={onFile?.dataUrl ?? null} />
+                  <SignPeriodForm period={p.period} start={p.start} hash={p.hash} onFile={onFile?.dataUrl ?? null} />
                 )}
               </section>
             );

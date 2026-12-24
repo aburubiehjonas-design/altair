@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import { punch } from "@/lib/services/team/clock";
+import { punch, setPhoneSettings } from "@/lib/services/team/clock";
 import { matchingShifts, validateMatching } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { completeMyFile, myMissingFields, quickHire } from "@/lib/services/account/onboarding";
@@ -144,6 +144,13 @@ describe("Oubli de pointage signalé (R-18)", () => {
     });
     // Trop tôt (11 h 10) : rien.
     expect((await runMissedClockAlerts(at(DAY, "11:10"))).sent).toBe(0);
+    // Panne simulée pendant l'envoi : le shift n'est pas marqué prévenu, le rappel part à la passe suivante (C12-027).
+    await db.execute(sql`ALTER TABLE notifications ADD CONSTRAINT zz_panne CHECK (kind <> 'oubli_pointage') NOT VALID`);
+    try {
+      await expect(runMissedClockAlerts(at(DAY, "11:20"))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT zz_panne`);
+    }
     expect(await runMissedClockAlerts(at(DAY, "11:20"))).toEqual({ sent: 1, establishments: 1 });
     expect((await runMissedClockAlerts(at(DAY, "11:40"))).sent).toBe(0);
     const notes = await db
@@ -162,6 +169,45 @@ describe("Oubli de pointage signalé (R-18)", () => {
       .from(schema.shifts)
       .where(and(eq(schema.shifts.employeeId, ana), eq(schema.shifts.date, DAY)));
     expect(s!.missedClockAlertAt).not.toBeNull();
+  });
+
+  it("le rappel du salarié ouvre l'écran « Pointer » quand le pointage au téléphone est activé, sinon son planning", async () => {
+    const cydUser = (await makeTenant("Cyd2")).ctx.userId;
+    await db.insert(schema.memberships).values({
+      organizationId: A.ctx.organizationId,
+      userId: cydUser,
+      role: "staff",
+    });
+    await db.update(schema.employees).set({ userId: cydUser }).where(eq(schema.employees.id, cyd));
+    const mine = () =>
+      db
+        .select()
+        .from(schema.notifications)
+        .where(and(eq(schema.notifications.userId, cydUser), eq(schema.notifications.kind, "oubli_pointage")));
+    const late = async (startTime: string, endTime: string, hhmm: string) => {
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: cyd,
+        date: DAY,
+        startTime,
+        endTime,
+        breakMinutes: 0,
+      });
+      expect((await runMissedClockAlerts(at(DAY, hhmm))).sent).toBe(1);
+    };
+    await late("12:00", "14:00", "12:20");
+    expect(await mine()).toEqual([expect.objectContaining({ href: "/mon-planning" })]);
+    await setPhoneSettings(A.ctx, est, {
+      phoneEnabled: true,
+      lat: null,
+      lng: null,
+      radiusM: null,
+      autoApply: false,
+    });
+    await late("18:00", "22:00", "18:20");
+    const phone = (await mine()).find((n) => n.title.includes("18 h 00"));
+    expect(phone).toMatchObject({ href: "/mon-planning/pointer" });
+    expect(phone!.body).toContain("Pointez avec votre téléphone");
   });
 });
 

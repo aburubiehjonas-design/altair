@@ -420,7 +420,12 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
   if (!isUuid(id)) throw new MaintenanceError("Panne introuvable.", { code: "introuvable" });
   const p = schema.maintenanceIssues;
   const [r] = await dbx
-    .select({ ...issueCols, equipmentName: schema.equipment.name, by: schema.users.displayName })
+    .select({
+      ...issueCols,
+      reportedBy: p.reportedBy,
+      equipmentName: schema.equipment.name,
+      by: schema.users.displayName,
+    })
     .from(p)
     .innerJoin(schema.equipment, eq(schema.equipment.id, p.equipmentId))
     .innerJoin(schema.users, eq(schema.users.id, p.reportedBy))
@@ -486,6 +491,71 @@ async function markRepaired(
     });
 }
 
+/** La personne qui a signalé avait reçu « Panne réparée » : elle apprend aussi que la panne est revenue (C06-044). */
+async function tellReopened(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: { id: string; equipmentName: string; reportedBy: string },
+  body: string,
+) {
+  if (issue.reportedBy === ctx.userId) return;
+  await dispatchNotification(tx, ctx.organizationId, [issue.reportedBy], {
+    category: "maintenance",
+    kind: "panne_rouverte",
+    title: `Panne rouverte : ${issue.equipmentName}`,
+    body,
+    href: `/maintenance/pannes/${issue.id}`,
+  });
+}
+
+/**
+ * Réparation saisie par erreur puis annulée : la panne qu'elle avait close repasse « prise en charge ». Elle reste réparée si
+ * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention sur cette panne compte toujours.
+ */
+async function reopenIfRepairedBy(tx: Tx, ctx: AccessContext, interventionId: string, issueId: string, why: string) {
+  const p = schema.maintenanceIssues,
+    i = schema.maintenanceInterventions,
+    J = schema.auditLog;
+  const [last] = await tx
+    .select({ after: J.after })
+    .from(J)
+    .where(
+      and(
+        eq(J.organizationId, ctx.organizationId),
+        eq(J.entityType, "maintenance_issue"),
+        eq(J.entityId, issueId),
+        eq(J.action, "maintenance_issue.status"),
+      ),
+    )
+    .orderBy(desc(J.createdAt))
+    .limit(1);
+  if ((last?.after as { interventionId?: string } | null)?.interventionId !== interventionId) return false;
+  const [other] = await tx
+    .select({ id: i.id })
+    .from(i)
+    .where(and(eq(i.issueId, issueId), eq(i.organizationId, ctx.organizationId), isNull(i.cancelledAt)))
+    .limit(1);
+  if (other) return false;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "en_cours", resolution: null, resolvedAt: null, resolvedBy: null })
+    .where(and(eq(p.id, issueId), eq(p.organizationId, ctx.organizationId), eq(p.status, "resolu")))
+    .returning({ id: p.id, reportedBy: p.reportedBy, equipmentId: p.equipmentId });
+  if (!row) return false;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "resolu" },
+    after: { status: "en_cours", resolution: null, cancelledInterventionId: interventionId },
+  });
+  const e = await loadEquipment(ctx, row.equipmentId, tx);
+  await tellReopened(tx, ctx, { ...row, equipmentName: e.name }, `La réparation notée a été annulée : ${why}`);
+  return true;
+}
+
 /** Suivi d'une panne : prise en charge, réparée (avec ce qui a été fait), ou réouverte. */
 export async function setIssueStatus(
   ctx: AccessContext,
@@ -518,6 +588,7 @@ export async function setIssueStatus(
       before: { status: before.status },
       after: { status, resolution: null },
     });
+    if (before.status === "resolu") await tellReopened(tx, ctx, before, before.title);
     return row!;
   });
 }
@@ -607,12 +678,12 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
   if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
   const i = schema.maintenanceInterventions;
   const [r] = await dbx
-    .select({ establishmentId: i.establishmentId })
+    .select({ establishmentId: i.establishmentId, issueId: i.issueId })
     .from(i)
     .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
   if (!r) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(i)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why })
@@ -627,6 +698,7 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
       entityId: id,
       after: { reason: why },
     });
+    return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, id, r.issueId, why) : false };
   });
 }
 
