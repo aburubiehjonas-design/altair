@@ -13,6 +13,7 @@
 
 **24/12/2026 (v0.1209.1)** : Sécurité (audit 360°, chantier 13, tour 15) : salarié prévenu quand son RIB change, mot de passe redemandé avant de supprimer un restaurant ou une société, textes et fichiers anormaux sans effet sur la vitesse.
 
+**24/12/2026 (v0.1225)** : Achats (audit 360°, tour 12) : commande groupée (date, confirmation, commentaires, prix à 0 €), réception et températures, quantités habituelles et note du fournisseur plus justes.
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
 **24/12/2026 (v0.1186)** : Sécurité (audit 360°, chantier 13, tour 14) : photos et signatures de pointage plus gardées par le navigateur, journal du serveur sans adresse e-mail, refus sans nom d'un autre restaurant.

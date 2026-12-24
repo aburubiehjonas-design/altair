@@ -550,6 +550,7 @@ const EXACT: Record<string, string> = {
   "purchase_order.cancel": "Commande annulée",
   "purchase_order.create": "Commande créée",
   "purchase_order.validate": "Commande validée",
+  "purchase_order_group.date": "Date de livraison de la commande groupée changée",
   "employee.create": "Salarié ajouté",
   "employee.update": "Fiche salarié modifiée",
   "employee.archive": "Salarié archivé (départ)",
