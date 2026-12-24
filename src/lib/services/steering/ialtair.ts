@@ -28,10 +28,13 @@ import {
 import { achatDemande, chezQui, produitDeSuite, stockDemande } from "@/lib/ialtair/filtres";
 import { peutDemander } from "@/lib/ialtair/droits";
 import {
+  demandeHeures,
+  demandeRepos,
   documentDemande,
   canalDemande,
   heuresDUnePersonne,
   lieuDemande,
+  motDePasseDemande,
   nonPrisEnCompte,
   produitsVendus,
   quantiteVendue,
@@ -51,6 +54,7 @@ import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
 import { documentsQuiParlent, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as presence from "@/lib/services/steering/ialtair-presence";
 import { anomalies, compteRendu, rentabilite, type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
 
 export class IaltairError extends DomainError {}
@@ -68,7 +72,7 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   meilleures_ventes: finance.meilleuresVentes,
   tva: finance.tva,
   paiements: finance.paiements,
-  personnel: finance.personnel,
+  personnel: (d) => (demandeHeures(d.texte) ? presence.heuresTravail(d) : finance.personnel(d)),
   matiere: finance.matiere,
   prime_cost: finance.primeCost,
   marge: finance.marge,
@@ -86,8 +90,10 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   avoirs: terrain.avoirs,
   stock: terrain.stock,
   plats: terrain.plats,
-  equipe_jour: terrain.equipeJour,
-  absences: terrain.absences,
+  equipe_jour: (d) => (demandeRepos(d.texte) ? presence.repos(d) : terrain.equipeJour(d)),
+  absences: (d) => (demandeRepos(d.texte) ? presence.repos(d) : terrain.absences(d)),
+  retards: presence.retards,
+  reservations: presence.reservations,
   planning_propose: terrain.planningPropose,
   haccp: terrain.haccp,
   avis: terrain.avis,
@@ -131,6 +137,8 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   plats: ["Quels sont les produits les plus vendus ?", "Quel est mon coût matière ?"],
   equipe_jour: ["Qui travaille demain ?", "Qui est absent ce mois-ci ?"],
   absences: ["Qui travaille demain ?"],
+  retards: ["Qui travaille demain ?", "Et le mois dernier ?"],
+  reservations: ["Et demain ?", "Qui travaille demain ?"],
   planning_propose: ["Quel CA est prévu la semaine prochaine ?", "Analyse ma masse salariale du mois"],
   haccp: ["Et la semaine dernière ?", "Quels documents administratifs sont à renouveler ?"],
   avis: ["Quels sont les produits les plus vendus ?"],
@@ -328,7 +336,8 @@ const CHEZ_UN_FOURNISSEUR = new Set<IntentionId>(["achats", "a_payer", "livraiso
 /** La question vise un produit, un endroit, un service, un canal ou un fournisseur, et non le total. */
 const precise = (texte: string): boolean =>
   [lieuDemande, serviceDemande, canalDemande, achatDemande, stockDemande, chezQui].some((f) => f(texte) !== null) ||
-  produitsVendus(texte).length > 0;
+  produitsVendus(texte).length > 0 ||
+  demandeHeures(texte);
 /** Le chiffre donné est un total : la réponse écrit ce qu'elle n'a pas su séparer. */
 const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
   b.certitude === "absente"
@@ -394,7 +403,33 @@ export async function repondre(
     );
   const def = definir(l.texte);
   if (def) return fin([blocDefinition(def, vue.view)], []);
-  const regle = regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
+  if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
+    return fin(
+      [
+        bloc({
+          sujet: "page",
+          titre: "Votre mot de passe",
+          texte:
+            "Vous le changez dans votre profil. Si vous l'avez oublié, touchez « Mot de passe oublié » sur la page de connexion.",
+          certitude: "sure",
+          liens: [{ href: "/profil", label: "Ouvrir mon profil" }],
+        }),
+      ],
+      [],
+    );
+  if (motDePasseDemande(l.texte))
+    return fin(
+      [
+        bloc({
+          sujet: "refus",
+          titre: "Mots de passe et codes",
+          texte:
+            "Je ne connais et ne donne aucun mot de passe ni aucun code. Chacun change le sien depuis la page de connexion, avec « Mot de passe oublié ».",
+        }),
+      ],
+      [],
+    );
+  const regle = demandeRepos(l.texte) ? null : regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
   if (regle) {
     const b = blocDefinition(regle, vue.view);
     // « Les heures sup d'Alex » : la règle est donnée, mais ce n'est pas le compte de cette personne.
@@ -403,7 +438,7 @@ export async function repondre(
         heuresDUnePersonne(l.texte)
           ? {
               ...b,
-              texte: `Je ne compte pas les heures d'une seule personne : elles sont dans sa fiche. Voici la règle générale. ${b.texte}`,
+              texte: `Je ne compte pas les heures supplémentaires d'une seule personne : elles sont dans sa fiche. Voici la règle générale. ${b.texte}`,
               certitude: "partielle",
             }
           : b,
@@ -479,6 +514,17 @@ export async function repondre(
       ],
       sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
     );
+  if (/(?<= |^)pourboires?(?= |$)/.test(l.texte))
+    return fin(
+      [
+        bloc({
+          sujet: "incompris",
+          titre: "Pourboires",
+          texte: "ALTAIR ne suit pas les pourboires : je n'ai aucun chiffre à vous donner.",
+        }),
+      ],
+      sujetPermis(ctx, vue.view, "paiements") === "oui" ? [INTENTION.paiements.exemples[0]!] : [],
+    );
   const impossible = periodeImpossible(l.texte, today);
   if (impossible) return fin([bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible })], []);
 
@@ -487,9 +533,11 @@ export async function repondre(
   const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets: IntentionId[] = dansDocuments
     ? ["documents"]
-    : !l.intentions.length && quantiteVendue(l.texte)
-      ? ["ca"]
-      : l.intentions;
+    : heuresDUnePersonne(l.texte)
+      ? ["personnel"]
+      : !l.intentions.length && quantiteVendue(l.texte)
+        ? ["ca"]
+        : l.intentions;
   const reprend = !!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0);
   if (!sujets.length && reprend) sujets = avant!.sujets;
   const face = contre ? lirePeriode(contre, today) : null;
@@ -543,13 +591,20 @@ export async function repondre(
     const lue = lirePeriode(texte, today, INTENTION[sujet].sens === "futur");
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
     const passee =
-      lue && sujet === "tresorerie" && lue.entiere.from > addDaysIso(today, 183) ? lirePeriode(texte, today) : null;
+      lue && (sujet === "tresorerie" || INTENTION[sujet].sens === "futur") && lue.entiere.from > addDaysIso(today, 183)
+        ? lirePeriode(texte, today)
+        : null;
     return passee ?? (lue && deduite ? { ...lue, parDefaut: true } : lue);
   };
   const blocs = await Promise.all(
     sujets.map(async (id): Promise<Bloc[]> => {
       const i = INTENTION[id];
-      const permis = sujetPermis(ctx, vue.view, id);
+      // Les heures se lisent avec le droit de l'équipe ; leur coût demande celui des salaires.
+      const permis = sujetPermis(
+        ctx,
+        vue.view,
+        id === "personnel" && demandeHeures(garde ? `${l.texte} ${garde}` : l.texte) ? "absences" : id,
+      );
       if (permis === "module")
         return [
           bloc({

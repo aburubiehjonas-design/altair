@@ -11,7 +11,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
+  `${FIN.replaceAll("|", " ")} restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
     " ",
   ),
 );
@@ -204,15 +204,43 @@ export function salaireDUnePersonne(texte: string): boolean {
 }
 
 const HEURES_DE = [
-  ici("heures? (?:sup(?:plementaires?)? |complementaires? )?(?:a |ont )?(?:fait |faites? |de |d )+([a-z]{3,})"),
-  ici("([a-z]{3,}) (?:a |a t il |a t elle )?(?:fait|fais|cumule) (?:combien )?(?:d |de |des )?heures?"),
+  ici("heures? (?:que )?([a-z]{3,}) (?:a |a t il |a t elle )(?:fait|faites|travaille(?:es)?)"),
+  ici(
+    "heures? (?:sup(?:plementaires?)? |complementaires? )?(?:a |ont )?(?:fait |faites? |travaillee?s? |de |d )+([a-z]{3,})",
+  ),
+  ici("([a-z]{3,}) (?:a |a t il |a t elle )?(?:fait|fais|cumule|travaille) (?:combien )?(?:d |de |des )?heures?"),
 ];
-/** « Les heures supplémentaires d'Alex » : le compte d'une personne, et non la règle. */
-export const heuresDUnePersonne = (texte: string): boolean =>
-  HEURES_DE.some((re) => {
+/** « Les heures d'Alex » : le prénom ou le nom écrit, ou `null` si la question porte sur toute l'équipe. */
+export function heuresDUnePersonne(texte: string): string | null {
+  for (const re of HEURES_DE) {
     const nom = re.exec(texte)?.[1];
-    return !!nom && !PAS_UN_PRODUIT.has(nom) && !SANS_PORTEE.has(nom) && !VOCABULAIRE.has(nom);
-  });
+    if (nom && !PAS_UN_PRODUIT.has(nom) && !SANS_PORTEE.has(nom) && !VOCABULAIRE.has(nom)) return nom;
+  }
+  return null;
+}
+/** Mots de la question qui peuvent être un prénom ou un nom : ni du métier, ni de liaison, ni une date. */
+export const motsPropres = (texte: string): string[] =>
+  texte.split(" ").filter((w) => w.length > 2 && !PAS_UN_PRODUIT.has(w) && !SANS_PORTEE.has(w) && !VOCABULAIRE.has(w));
+
+/** « Combien d'heures a fait l'équipe ? » : un temps de travail, et non un coût ni des heures supplémentaires. */
+export const demandeHeures = (texte: string): boolean =>
+  !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos)(?= |$)/.test(texte) &&
+  (heuresDUnePersonne(texte) !== null ||
+    /(?<= |^)(?:combien d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total) (?:d |des )heures?)(?= |$)/.test(
+      texte,
+    ));
+
+/** « Donne-moi le mot de passe d'Alex » : demandé en clair, et non « comment changer mon mot de passe ». */
+export const motDePasseDemande = (texte: string): boolean =>
+  /(?<= |^)(?:mots? de passe|mdp|codes? (?:pin|d acces)|identifiants?)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:donne|quels?|c est quoi|connais|montre|dis|envoie|affiche|je veux)(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:comment|changer?|modifier?|oublie|perdu|page)(?= |$)/.test(texte);
+
+/** « Qui est en repos demain ? » : des personnes, et non la règle du repos. */
+export const demandeRepos = (texte: string): boolean =>
+  /(?<= |^)qui (?:(?:\w+ ){0,3}(?:off|en repos|de repos|dispo|dispos|disponibles?)|(?:ne |n )?(?:travaille|bosse)(?:nt|ra)? pas)(?= |$)/.test(
+    texte,
+  );
 
 const DOCS = "(?:documents?|contrats?|papiers?|fichiers?|pdf|courriers?|attestations?)";
 const PARLE = "(?:(?:parle|mentionne|cite|evoque|traite|concerne|indique)(?:nt)?|contient|contiennent)";

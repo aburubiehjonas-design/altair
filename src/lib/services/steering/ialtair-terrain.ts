@@ -7,7 +7,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { weekOf } from "@/lib/reports/period";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
-import { correspond, lieuDemande, momentDemande } from "@/lib/ialtair/precision";
+import { correspond, lieuDemande, momentDemande, nomDeProduit } from "@/lib/ialtair/precision";
 import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
@@ -127,7 +127,20 @@ export const achats: Reponseur = async (d) => {
   });
 };
 
+/** « Le prix du saumon a augmenté ? » parle du saumon ; « le prix des fournisseurs » parle de tous. */
+export function produitEnHausse(texte: string): string | null {
+  const nom =
+    produitDemande(texte) ??
+    /(?<= |^)(?:le |la |les |l )([a-z ]{3,40}?) (?:a|ont)(?: t (?:il|elle|ils|elles))? (?:augmente|baisse|monte)s?(?= |$)/.exec(
+      texte,
+    )?.[1] ??
+    null;
+  return nom && nomDeProduit(nom) && !/fournisseur|ingredient|matiere|prix|tarif/.test(nom) ? nom : null;
+}
+
 export const hausses: Reponseur = async (d) => {
+  const produit = produitEnHausse(d.texte);
+  if (produit) return prixProduit({ ...d, texte: `prix du ${produit} evolution` });
   const { alerts, total } = await priceRiseAlerts(d.ctx, d.today);
   const top = [...alerts].sort((a, b) =>
     toDecimal(b.row.impact.value ?? "0").comparedTo(toDecimal(a.row.impact.value ?? "0")),
@@ -175,7 +188,7 @@ export function produitDemande(texte: string): string | null {
   if (!brut) return null;
   const net = brut
     .replace(
-      / (?:chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
+      / (?:a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
       "",
     )
     .trim();
@@ -217,10 +230,12 @@ export const prixProduit: Reponseur = async (d) => {
       liens: [{ href: `/achats/catalogue?q=${encodeURIComponent(nom)}`, label: "Chercher dans le catalogue" }],
     });
   const lignes: string[][] = [];
-  let tete: string | null = null;
+  let tete: string | null = null,
+    constat: string | null = null;
   for (const it of items) {
     const [hist, cmp] = await Promise.all([priceHistory(d.ctx, it.id), offerComparison(d.ctx, it.id)]);
-    const dernier = [...(hist?.points ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
+    const achetes = [...(hist?.points ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+    const dernier = achetes[0];
     const offre = cmp?.rows.find((r) => r.best);
     const achete = dernier ? `${prix(dernier.unitPriceHt)} / ${it.unit}` : null;
     if (it === items[0])
@@ -229,6 +244,18 @@ export const prixProduit: Reponseur = async (d) => {
         : offre
           ? `${it.name} : jamais acheté dans ALTAIR. Meilleure offre connue : ${offre.offer.supplierName}.`
           : `${it.name} : aucun prix connu pour ce produit.`;
+    // « Le prix du saumon a-t-il augmenté ? » : comparé au dernier achat différent chez le même fournisseur.
+    if (it === items[0] && dernier && /(?<= |^)(?:augment|hausse|baiss|mont|evolu|chang)/.test(d.texte)) {
+      const avant = achetes.find((x) => x.supplier === dernier.supplier && x.date < dernier.date);
+      const a = avant && toDecimal(avant.unitPriceHt),
+        b = toDecimal(dernier.unitPriceHt);
+      constat =
+        !a || a.isZero()
+          ? "Un seul achat connu chez ce fournisseur : je ne peux pas dire si le prix a changé."
+          : a.equals(b)
+            ? `Prix inchangé depuis l'achat du ${frDate(avant!.date)}.`
+            : `${b.greaterThan(a) ? "En hausse" : "En baisse"} de ${nb(b.minus(a).abs().div(a).times(100))} % depuis l'achat du ${frDate(avant!.date)} (${prix(avant!.unitPriceHt)}).`;
+    }
     lignes.push([
       it.name,
       achete ?? "Donnée manquante",
@@ -239,7 +266,7 @@ export const prixProduit: Reponseur = async (d) => {
   return blocChiffres("prix_produit", d, null, {
     ...base,
     titre: `Prix : ${nom}`,
-    texte: tete!,
+    texte: constat ? `${constat} ${tete!}` : tete!,
     certitude: "sure",
     sources: ["Factures d'achat et tarifs de vos fournisseurs"],
     tableau: { colonnes: ["Produit", "Dernier prix HT", "Chez qui", "Meilleure offre HT"], nombres: [1], lignes },
@@ -724,9 +751,20 @@ export const avis: Reponseur = async (d) => {
       .filter((t) => t.positive > t.negative)
       .sort((a, b) => b.positive - a.positive)
       .slice(0, 3);
+  // « Combien d'avis négatifs » : le nombre demandé d'abord.
+  const etoiles = /(?<= |^)([1-5]) etoiles?(?= |$)/.exec(d.texte)?.[1];
+  const sens = /negati|mauvais|mecontent/.test(d.texte) ? "mauvais" : /positi|bons? avis/.test(d.texte) ? "bons" : null;
+  const nombre = s.distribution
+    .filter((x) => (etoiles ? x.stars === Number(etoiles) : sens === "mauvais" ? x.stars <= 2 : x.stars >= 4))
+    .reduce((n, x) => n + x.count, 0);
+  const compte = etoiles
+    ? `${nombre} avis à ${pluriel(Number(etoiles), "étoile")} sur ${s.count} reçus. `
+    : sens
+      ? `${pluriel(nombre, sens === "mauvais" ? "mauvais avis" : "bon avis", sens === "mauvais" ? "mauvais avis" : "bons avis")} (${sens === "mauvais" ? "1 ou 2 étoiles" : "4 ou 5 étoiles"}) sur ${s.count} reçus. `
+      : "";
   return blocChiffres("avis", d, null, {
     texte: s.count
-      ? `${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
+      ? `${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [
