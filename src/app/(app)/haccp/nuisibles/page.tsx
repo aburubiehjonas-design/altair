@@ -135,7 +135,7 @@ export default async function PestPage({
               </EmptyState>
             ) : (
               o.visits.map((v) => (
-                <Card key={v.id} className={v.cancelledAt ? "opacity-60" : ""}>
+                <Card key={v.id} className={v.cancelledAt ? "ligne-annulee" : ""}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-fg">
