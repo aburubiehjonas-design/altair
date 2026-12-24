@@ -312,8 +312,9 @@ export async function recallOverview(
         eq(CA.source, "rappel_produit"),
       ),
     )
-    .orderBy(desc(CA.detectedAt))
-    .limit(200);
+    // Les rappels à traiter d'abord : au-delà de 200, un rappel ancien jamais traité disparaissait de la page (C01-070).
+    .orderBy(sql`${CA.closedAt} IS NOT NULL`, desc(CA.detectedAt))
+    .limit(2000);
   const ids = [...new Set(actions.map((a) => a.sourceId).filter((x): x is string => !!x))];
   const concerned = ids.length ? await dbx.select().from(RC).where(inArray(RC.id, ids)) : [];
   const byId = new Map(concerned.map((r) => [r.id, r]));

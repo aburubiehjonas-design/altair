@@ -65,6 +65,12 @@ export default async function MyAbsences() {
                   </dl>
                 </>
               )}
+              {leave.cp.toConfirm && (
+                <p className="mt-2 text-xs text-warning" data-solde-a-confirmer>
+                  Solde à confirmer avec votre responsable : des congés pris avant l&apos;arrivée dans ALTAIR peuvent
+                  manquer.
+                </p>
+              )}
               {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
                 <p className="mt-2 flex justify-between text-sm">
                   <span>Repos compensateur</span>

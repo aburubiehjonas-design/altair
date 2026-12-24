@@ -12,6 +12,7 @@
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -187,6 +188,7 @@ async function computeHourBank(
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, ids),
+            expectedShift(),
             gte(schema.shifts.date, yearStart),
             lte(schema.shifts.date, yearEnd),
           ),

@@ -14,6 +14,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
@@ -177,7 +178,13 @@ export async function presenceSheet(
       .select()
       .from(S)
       .where(
-        and(eq(S.organizationId, org), eq(S.establishmentId, establishmentId), gte(S.date, start), lte(S.date, end)),
+        and(
+          eq(S.organizationId, org),
+          eq(S.establishmentId, establishmentId),
+          gte(S.date, start),
+          lte(S.date, end),
+          expectedShift(),
+        ),
       )
       .orderBy(asc(S.date), asc(S.startTime)),
     dbx

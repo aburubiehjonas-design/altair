@@ -1,13 +1,21 @@
 /** Audit RH du 23/12 (tour 3) : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { payrollMonth } from "@/lib/services/team/payroll";
-import { createShift, monthPlanningData, setWeekPublished, validateShift } from "@/lib/services/team/planning";
+import {
+  createShift,
+  cumulativeBalances,
+  monthPlanningData,
+  setAbsence,
+  setWeekPublished,
+  validateDay,
+  validateShift,
+} from "@/lib/services/team/planning";
 import { presenceSheet } from "@/lib/services/team/presence-sheet";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -107,5 +115,58 @@ describe("mêmes heures partout", () => {
     const sheet = await presenceSheet(A.ctx, est, "mois", "2026-10-24");
     expect(pay.workedMin).toBe(9 * 60);
     expect(sheet.rows[0]!.workedMin).toBe(pay.workedMin);
+  });
+
+  it("absent toute la journée : le service resté au planning ne compte pour rien, sauf s'il est venu quand même", async () => {
+    const shift = (date: string) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: emp,
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        team: "Salle",
+      });
+    const totals = async () => {
+      const pay = (await payrollMonth(A.ctx, est, "2026-07")).rows.find((r) => r.employee.id === emp)!;
+      const grid = (await monthPlanningData(A.ctx, est, "2026-07")).groups[0]!.rows[0]!;
+      const sheet = (await presenceSheet(A.ctx, est, "mois", "2026-07-01")).rows[0]!;
+      const cumul = [...(await cumulativeBalances(A.ctx, est, "2026-07-13")).entries()].find(([id]) => id === emp);
+      return { pay: pay.workedMin, grid: grid.hours, planned: sheet.plannedMin, cumul: JSON.stringify(cumul) };
+    };
+    await shift("2026-07-06");
+    await shift("2026-07-07");
+    const before = await totals();
+    expect(before).toMatchObject({ pay: 600, planned: 600 });
+    await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-07", kind: "maladie" });
+    const after = await totals();
+    expect(after).toMatchObject({ pay: 300, grid: "5h", planned: 300 });
+    // Le cumul de l'année, gardé en mémoire, voit l'absence tout de suite.
+    expect(after.cumul).not.toBe(before.cumul);
+
+    // « Valider la journée » n'en fait pas des heures travaillées.
+    const validated = async (date: string) =>
+      (
+        await db
+          .select({ at: schema.shifts.validatedAt })
+          .from(schema.shifts)
+          .where(and(eq(schema.shifts.employeeId, emp), eq(schema.shifts.date, date)))
+      ).map((r) => r.at !== null);
+    await validateDay(A.ctx, est, "2026-07-07");
+    expect(await validated("2026-07-07")).toEqual([false]);
+    await validateDay(A.ctx, est, "2026-07-06");
+    expect(await validated("2026-07-06")).toEqual([true]);
+
+    // Absence d'une demi-journée, ou repos posé d'avance : le service reste attendu.
+    await shift("2026-07-08");
+    await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-08", kind: "maladie", part: "matin" });
+    await shift("2026-07-09");
+    await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-09", kind: "repos_hebdo" });
+    expect((await totals()).pay).toBe(900);
+
+    // Venu quand même : ses heures pointées comptent.
+    await punch("2026-07-07", "in", "10:00");
+    await punch("2026-07-07", "out", "14:00");
+    expect((await totals()).pay).toBe(900 + 240);
   });
 });
