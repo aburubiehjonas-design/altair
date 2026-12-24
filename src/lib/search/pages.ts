@@ -90,7 +90,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
   "/administratif/securite": ["registre", "incendie", "extincteur", "evacuation", "accident", "alarme"],
-  "/administratif/pannes": ["panne", "maintenance", "entretien", "reparation", "devis"],
+  "/administratif/pannes": ["panne", "maintenance", "entretien", "reparation", "devis", "cout des reparations"],
   "/administratif/affichage": ["affiches", "affichage"],
   "/administratif/annuaire": [
     "prestataire",

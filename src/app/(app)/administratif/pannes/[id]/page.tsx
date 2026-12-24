@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { OpenedSince } from "@/components/ui/opened-since";
+import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../../scope-data";
 import { DetachInvoiceForm, InterventionForm, InvoiceForm } from "../../../maintenance/forms";
@@ -233,8 +234,16 @@ export default async function EquipmentPage({
                   {sheet.underWarranty ? `Jusqu'au ${fr(e.warrantyUntil)}` : `Terminée le ${fr(e.warrantyUntil)}`}
                 </Line>
               )}
-              {costs && sheet.cost12Ht && (
-                <Line label="Frais sur 12 mois">{formatEUR(Money.of(sheet.cost12Ht))} HT</Line>
+              {costs && sheet.interventions12 > 0 && (
+                <Line label="Frais sur 12 mois">
+                  {sheet.cost12Ht ? `${formatEUR(Money.of(sheet.cost12Ht))} HT` : "Donnée manquante"}
+                  {sheet.interventions12 > sheet.priced12 && (
+                    <span className="block text-xs text-muted" data-unpriced>
+                      {pluriel(sheet.interventions12 - sheet.priced12, "passage ou facture", "passages ou factures")}{" "}
+                      sans montant HT, non comptés
+                    </span>
+                  )}
+                </Line>
               )}
             </dl>
             {manage && (

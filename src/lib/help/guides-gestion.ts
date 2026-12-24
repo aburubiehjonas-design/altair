@@ -673,6 +673,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/administratif/pannes/*"],
   },
   {
+    slug: "voir-ce-que-coutent-les-reparations",
+    area: "administratif",
+    title: "Voir ce que coûtent les réparations",
+    steps: [
+      "Choisissez l'année en haut de la page : le total est comparé à l'année d'avant.",
+      "Regardez les montants par mois, par équipement et par réparateur.",
+      "Touchez un équipement pour ouvrir sa fiche et ses factures.",
+    ],
+    tip: "Une facture sans montant hors taxes est signalée à part. L'équipe ne voit pas cette page.",
+    href: "/administratif/pannes/couts",
+    open: "Coûts de réparation",
+    needs: ["maintenance.view", "maintenance.manage"],
+    words: ["combien coûtent les réparations", "coût d'une réparation", "dépenses d'entretien", "frais de réparation"],
+    pages: ["/administratif/pannes/couts"],
+  },
+  {
     slug: "imprimer-laffichage-obligatoire",
     area: "administratif",
     title: "Imprimer l'affichage obligatoire",
