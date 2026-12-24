@@ -202,6 +202,13 @@ export default async function AccountantPage({
                   </tbody>
                 </PhoneTable>
               </div>
+              {v.sharedBooks > 0 && (
+                <p className="mt-2 text-sm" data-shared-books>
+                  La comptabilité lue comprend aussi {pluriel(v.sharedBooks, "autre restaurant", "autres restaurants")}{" "}
+                  de la même société, absent{v.sharedBooks > 1 ? "s" : ""} de la colonne ALTAIR : une partie de
+                  l&apos;écart vient de là.
+                </p>
+              )}
               {v.compare
                 .filter((c) => c.diff !== null && !Money.of(c.diff).isZero())
                 .slice(0, 2)

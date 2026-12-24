@@ -1,5 +1,8 @@
 # Feuille de route
 
+**24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
+**24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
+**24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
 **24/12/2026 (v0.1036)** : Achats (audit 360°, tour 7) : « Compter en litres » convertit prix, seuils, recettes et cartons.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
@@ -14,10 +17,16 @@
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.1032)** : appli Planning (Mon espace) : planning d'un salarié prêté à un autre restaurant, sans jour annoncé libre à tort.
 **24/12/2026 (v0.1034)** : Pannes et entretien (audit 360°, chantier 06, tour 5) : l'accueil et la cloche rappellent les pannes bloquantes, les devis à valider et les entretiens en retard.
+**24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
+**24/12/2026 (v0.1051)** : notifications : chacun ne règle que les sujets qui le concernent, et les pannes peuvent se couper.
+**24/12/2026 (v0.1050)** : notifications : un seul résumé au matin au lieu de plusieurs sonneries, liens ouverts sur le bon restaurant.
+**24/12/2026 (v0.1049)** : notifications : chaque alerte dit de quel restaurant il s'agit, et deux alertes différentes ne se cachent plus.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
+**24/12/2026 (v0.1040)** : cybersécurité, tour 5 : le lien d'un contrat signé se ferme 14 jours après la signature, et le planning ne transporte plus les données personnelles vers les rôles qui n'y ont pas droit.
+
 **24/12/2026 (v0.994)** : cybersécurité, tour 3 : le reste des réglages communs est réservé aux personnes qui gèrent tous les restaurants, et le motif d'annulation d'un accident est chiffré.
 **24/12/2026 (v0.997)** : AltairPDF : pages courtes, affiches et images TIFF acceptées, « Diviser » et « PDF vers image » trois fois plus rapides.
 **24/12/2026 (v0.999)** : notifications : cloche lisible avec beaucoup d'alertes, réglages qui commencent par votre téléphone.

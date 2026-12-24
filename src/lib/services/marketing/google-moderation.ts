@@ -112,7 +112,7 @@ export async function recheckPublished(
       dbx,
       organizationId,
       people.map((p) => p.id),
-      { kind: "avis_alerte", title, body, href },
+      { kind: "avis_alerte", title, body, href, establishmentId },
     );
   };
 

@@ -361,6 +361,7 @@ export async function scanDeliveryNote(
             " ",
           ),
         body: gapSummary(control.match),
+        establishmentId: o.establishmentId,
         href: `/achats/commandes/${o.id}`,
       },
     );
