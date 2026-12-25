@@ -16,6 +16,8 @@
 - [x] Audit 360°, chantier 13, tour 59 : copie de ses données et réponses d'IA.LTAIR (C13-155). v0.2193.0
 - [x] v0.2129.0 Administration ALTAIR, suppression définitive immédiate d'un client (demande de Jonas) et tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
 - [x] Audit 360°, chantier 08, tour 42 (v0.2174) : urgent avant la mise en place, détails de tâches coupés proprement, questions dans la recherche rapide (C08-143 à C08-150).
+- [x] Audit 360°, chantier 08, tour 43 (v0.2197) : chiffres expliqués en une phrase, urgent rangé par la santé, modules en haut de page (C08-151 à C08-156).
+- [x] Audit 360°, chantier 08, tour 42 (v0.2700) : urgent avant la mise en place, détails de tâches coupés proprement, questions dans la recherche rapide (C08-143 à C08-150).
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2188.0 : audit 360° Sécurité, tour 50 (C06-165).
 - [x] v0.2196.0 : audit 360° Sécurité, tour 51 (C06-166, C06-167).
