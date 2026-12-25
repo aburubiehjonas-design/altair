@@ -3,7 +3,7 @@
  * Droits : `reviews.view` (voir, télécharger), `reviews.manage` (modifier, logo).
  * Rien n'est envoyé : le PDF est seulement téléchargé ; le chat est compris par des règles (`applyCardMessage`).
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -41,10 +41,16 @@ async function defaultsFor(
   ctx: AccessContext,
   establishmentId: string,
   dbx: DB,
-): Promise<CardDefaults & { studioLogo: boolean }> {
+): Promise<CardDefaults & { studioLogo: string | null }> {
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const [b] = await dbx
-    .select({ name: B.displayName, background: B.background, primary: B.primary, text: B.text, logoMime: B.logoMime })
+    .select({
+      name: B.displayName,
+      background: B.background,
+      primary: B.primary,
+      text: B.text,
+      logo: sql<string | null>`md5(${B.logo})`,
+    })
     .from(B)
     .where(and(eq(B.establishmentId, e.id), eq(B.organizationId, ctx.organizationId)));
   const adresse = [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
@@ -63,7 +69,7 @@ async function defaultsFor(
     site: contact.website ?? "",
     reseau: insta ? `@${insta}` : "",
     brand: b ? { fond: b.background, texte: b.text, accent: b.primary } : null,
-    studioLogo: !!b?.logoMime,
+    studioLogo: b?.logo ?? null,
   };
 }
 
@@ -77,7 +83,7 @@ export async function getReviewCard(
   assertPermission(ctx, "reviews.view");
   const d = await defaultsFor(ctx, establishmentId, dbx);
   const [s] = await dbx
-    .select({ card: S.reviewCard, reviewUrl: S.reviewUrl, logoMime: S.cardLogoMime })
+    .select({ card: S.reviewCard, reviewUrl: S.reviewUrl, logo: sql<string | null>`md5(${S.cardLogo})` })
     .from(S)
     .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
   const { studioLogo, ...defaults } = d;
@@ -94,7 +100,9 @@ export async function getReviewCard(
       googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ??
       s?.reviewUrl ??
       null,
-    logo: s?.logoMime ? ("carte" as const) : studioLogo ? ("studio" as const) : null,
+    logo: s?.logo ? ("carte" as const) : studioLogo ? ("studio" as const) : null,
+    /** Change avec l'image : un logo remplacé s'affiche aussitôt, au lieu de l'ancien gardé par le téléphone. */
+    logoVersion: s?.logo ?? studioLogo,
   };
 }
 
