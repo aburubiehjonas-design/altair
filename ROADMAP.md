@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1900)** : Marketing, tour 32 : choix du restaurant clair avec un groupe, alertes Google réunies, réservations et grand texte au téléphone.
+**25/12/2026 (v0.1571)** : Marketing, tour 32 : choix du restaurant clair avec un groupe, alertes Google réunies, réservations et grand texte au téléphone.
 
 **25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
 
