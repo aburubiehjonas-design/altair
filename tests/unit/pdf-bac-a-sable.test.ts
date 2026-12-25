@@ -98,10 +98,12 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
   it("un lot de PDF longs à lire laisse passer un autre restaurant avant sa fin", async () => {
     const [bomb, page] = [bombPdf(1_500_000_000), await small()];
     const order: string[] = [];
-    const lot = withTenant(A, () => readPdfsSandboxed(Array(8).fill(bomb), { merged: true })).then((r) => {
-      order.push("lot");
-      return r;
-    });
+    const lot = withTenant(A, () => readPdfsSandboxed(Array(8).fill(bomb), { merged: true }, { turnMs: 0 })).then(
+      (r) => {
+        order.push("lot");
+        return r;
+      },
+    );
     await new Promise((r) => setTimeout(r, 100));
     await withTenant(B, () => readPdfSandboxed(page, { merged: true })).then(() => order.push("voisin"));
     expect(await lot).toEqual(Array(8).fill(null));
@@ -110,7 +112,7 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
 
   it("un lot dépasse son temps de lecture : la suite est illisible, le début est gardé", async () => {
     const [bomb, page] = [bombPdf(1_500_000_000), await small()];
-    const r = await readPdfsSandboxed([page, ...Array(12).fill(bomb), page], { merged: true }, 1_000);
+    const r = await readPdfsSandboxed([page, ...Array(12).fill(bomb), page], { merged: true }, { lotMs: 1, turnMs: 0 });
     expect(r).toHaveLength(14);
     expect(r[0]).toMatchObject({ numPages: 1 });
     expect(r[13]).toBeNull();
