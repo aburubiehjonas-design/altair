@@ -11,6 +11,7 @@
  *
  * Une source injoignable garde les données précédentes et note l'erreur (context_sources) ; rien n'est inventé.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -293,7 +294,7 @@ export async function runPublicDataSync(
   };
   if (process.env.ALTAIR_PUBLIC_DATA_SYNC === "off" || (process.env.NODE_ENV === "test" && !opts.fetchImpl)) return out;
   if (opts.hour !== undefined && opts.hour < 6) return out;
-  const fetchImpl = opts.fetchImpl ?? fetch;
+  const fetchImpl = opts.fetchImpl ?? appelExterne;
   const attempt = async (source: string, everyMs: number, run: () => Promise<number>) => {
     if (!(await due(dbx, source, everyMs, now))) return null;
     try {

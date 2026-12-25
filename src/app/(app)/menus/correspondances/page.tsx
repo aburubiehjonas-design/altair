@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { addDays, formatEUR, formatQuantity, type Period } from "@/lib/finance";
+import { addDays, formatEUR, formatQuantity, readableQuantity, type Period } from "@/lib/finance";
 import { listProductMappings, listSoldProducts, type SoldProductRow } from "@/lib/services/purchasing/sales-recipes";
 import { COURSES, listRecipes } from "@/lib/services/purchasing/recipes";
 import { todayParis } from "@/lib/web/scope";
@@ -317,7 +317,7 @@ export default async function MappingsPage({
                       <tr key={r.key} data-unmapped={r.label}>
                         <td className="min-w-40 font-medium">{r.label}</td>
                         <td className="text-muted">{r.code ?? "—"}</td>
-                        <td className="num text-right">{formatQuantity(r.quantity)}</td>
+                        <td className="num text-right">{readableQuantity(r.quantity)}</td>
                         <td className="num text-right text-muted">{r.lines}</td>
                         <td className="text-muted">{day(r.lastSale)}</td>
                         {sold.showAmounts && (

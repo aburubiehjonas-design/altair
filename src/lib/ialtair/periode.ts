@@ -792,6 +792,8 @@ export const seulementPeriode = (texte: string): boolean =>
  */
 export function periodeRelative(texte: string, base: PeriodeLue): string | null {
   // « Et le samedi d'avant ? » : le samedi juste avant (ou après) le jour de la réponse.
+  // « Et la suivante ? » : celle qui suit, dans la même unité que la période d'avant.
+  texte = texte.replace(/^(?:et )?(?:pour )?l[ae] (suivante?|precedente?)$/, "celle $1");
   const nomme = new RegExp(`(?<= |^)(${JOURS.join("|")}) (d avant|precedent|d apres|suivant)(?= |$)`).exec(texte);
   if (nomme) {
     const jour = /apres|suivant/.test(nomme[2]!)

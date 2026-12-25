@@ -152,7 +152,7 @@ export async function NetworkAuto({
                 value="non"
                 on={!a.requireApproval}
                 label="Partir sans validation"
-                hint="Préparée deux jours avant : vous pouvez encore la corriger ou l'écarter dans Publications."
+                hint="Préparée deux jours avant : vous pouvez encore la corriger ou l'écarter dans Publications. Un vin, une bière ou un cocktail attend toujours votre accord."
               />
               <Choice
                 type="radio"
