@@ -98,6 +98,7 @@
 - [x] Audit 360°, chantier 13, tour 40 (v0.1526) : coût du planning et aides d'un collègue masqués sans droit de paie (C13-112, C13-113).
 - [x] Audit 360°, chantier 13, tour 41 (v0.1544) : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 - [x] Audit 360°, chantier 13, tour 42 (v0.1551) : adresses e-mail réservées aux comptes techniques (C13-117).
+- [x] Audit 360°, chantier 13, tour 43 : pages géantes et notes répétées dans ALTAIR PDF (v0.1557.0)
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
