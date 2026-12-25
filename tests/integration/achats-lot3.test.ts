@@ -105,6 +105,17 @@ describe("Notifications de livraison", () => {
     expect(n[0]!.href).toBe(`/achats/commandes/${id}`);
   });
 
+  it("société suspendue : la livraison n'est pas notée comme annoncée, elle l'est à la réouverture (C16-126)", async () => {
+    const id = await sent("2026-12-21");
+    const pause = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, chef.organizationId));
+    await pause(new Date());
+    expect(await runDeliveryAlerts(new Date("2026-12-22T07:00:00Z"))).toEqual({ due: 0, late: 0 });
+    await pause(null);
+    expect(await runDeliveryAlerts(new Date("2026-12-22T08:00:00Z"))).toEqual({ due: 0, late: 1 });
+    await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, id));
+  });
+
   it("une vieille commande (plus de 3 jours) ne déclenche rien ; une commande reçue non plus", async () => {
     await sent("2026-12-10");
     expect(await runDeliveryAlerts(new Date("2026-12-23T08:00:00Z"))).toEqual({ due: 0, late: 0 });

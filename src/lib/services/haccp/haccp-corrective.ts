@@ -22,6 +22,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
@@ -992,6 +993,8 @@ export async function runCorrectiveReminders(
     .where(
       and(
         isNull(CA.closedAt),
+        // Société suspendue (C16-126) : la relance partira à sa réouverture au lieu d'être notée sans être partie.
+        organisationOuverte(CA.organizationId),
         gte(CA.detectedAt, since),
         lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
       ),

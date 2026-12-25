@@ -15,6 +15,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 
@@ -81,6 +82,8 @@ export async function runDeliveryAlerts(
     .where(
       and(
         eq(schema.organizations.isDemo, false),
+        // Société suspendue (C16-126) : rien ne part, la livraison n'est donc pas notée comme annoncée.
+        organisationOuverte(O.organizationId),
         inArray(O.status, ["sent", "confirmed"]),
         gte(O.expectedDate, shiftDay(today, -LATE_WINDOW_DAYS)),
         lt(O.expectedDate, shiftDay(today, 1)),
