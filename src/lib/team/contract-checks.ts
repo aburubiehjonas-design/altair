@@ -42,6 +42,13 @@ export function afterMonths(iso: string, n: number): string {
 }
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
+/**
+ * Nom proposé pour un document généré, lu aussi par le salarié. Pour un document à compléter, le détail est une consigne au
+ * responsable (« retard, vol ou autre manquement ») : il ne va pas dans le nom (C02-157).
+ */
+export const suggestedDocTitle = (m: { label: string; detail: string; needsInput: boolean }) =>
+  (m.needsInput ? m.label : `${m.label} · ${m.detail}`).slice(0, 120);
+
 export const CDI_TRIAL_MONTHS: Record<string, number> = { employe: 2, agent_maitrise: 3, cadre: 4 };
 
 export function contractWarnings(c: CheckedContract): string[] {

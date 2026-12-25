@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractWarnings, type CheckedContract } from "@/lib/team/contract-checks";
+import { suggestedDocTitle, contractWarnings, type CheckedContract } from "@/lib/team/contract-checks";
 
 /** Audit RH RHP-08 (v0.597) : alertes de contrat non bloquantes. */
 const base: CheckedContract = {
@@ -47,6 +47,13 @@ describe("contrôles de contrat (RHP-08)", () => {
     const cdi = { ...base, kind: "cdi", category: "employe", startDate: "2026-12-31" };
     expect(contractWarnings({ ...cdi, trialEndDate: "2027-02-28" })).toEqual([]);
     expect(contractWarnings({ ...cdi, trialEndDate: "2027-03-01" })[0]).toMatch(/plus de 2 mois/);
+  });
+  it("nom proposé : la consigne au responsable n'y entre pas (C02-157)", () => {
+    const m = { label: "Avertissement", detail: "retard, vol ou autre manquement", needsInput: true };
+    expect(suggestedDocTitle(m)).toBe("Avertissement");
+    expect(suggestedDocTitle({ label: "Contrat de travail", detail: "CDI du 05/01/2026", needsInput: false })).toBe(
+      "Contrat de travail · CDI du 05/01/2026",
+    );
   });
   it("temps partiel sous 24 h, sauf extra et stage", () => {
     expect(contractWarnings({ ...base, weeklyHours: "20" })[0]).toMatch(/24 h/);
