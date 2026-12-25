@@ -778,6 +778,18 @@ export async function consumptionBetween(
     throw new StockError("Les deux inventaires doivent concerner le même établissement.");
   if (a.inv.countDate >= b.inv.countDate)
     throw new StockError("L'inventaire initial doit précéder l'inventaire final.");
+  // CA19-02 : une marchandise entre en stock le jour de la livraison, pas le jour de sa facture. La facture d'une commande
+  // livrée compte donc à la date de réception (à son prix), et l'avoir d'un produit jamais arrivé avec elle : une livraison du
+  // 29 facturée le 3 du mois suivant disparaissait du premier inventaire et gonflait le suivant. Les autres avoirs (produit
+  // rendu, erreur de prix) gardent leur date.
+  const neverDelivered = sql`(${schema.purchaseInvoices.kind} = 'credit_note' AND coalesce((
+    SELECT bool_and(cl.reason IN ('manquant', 'erreur_quantite')) FROM credit_request_lines cl
+    WHERE cl.request_id = ${schema.purchaseInvoices.creditRequestId}
+      AND (cl.item_id = ${schema.purchaseInvoiceLines.itemId}
+        OR lower(trim(cl.label)) = lower(trim(${schema.purchaseInvoiceLines.label})))), false))`;
+  const stockDate = sql`CASE WHEN ${schema.purchaseInvoices.kind} = 'invoice' OR ${neverDelivered}
+    THEN coalesce(${schema.purchaseOrders.receivedDate}, ${schema.purchaseInvoices.invoiceDate})
+    ELSE ${schema.purchaseInvoices.invoiceDate} END`;
   const purchases = await dbx
     .select({
       kind: schema.purchaseInvoices.kind,
@@ -786,23 +798,25 @@ export async function consumptionBetween(
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .leftJoin(
+      schema.purchaseOrders,
+      and(
+        eq(schema.purchaseOrders.id, schema.purchaseInvoices.purchaseOrderId),
+        eq(schema.purchaseOrders.status, "received"),
+      ),
+    )
     .where(
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
         eq(schema.purchaseInvoices.establishmentId, a.inv.establishmentId),
-        gt(schema.purchaseInvoices.invoiceDate, a.inv.countDate),
-        lte(schema.purchaseInvoices.invoiceDate, b.inv.countDate),
+        sql`${stockDate} > ${a.inv.countDate}::date`,
+        sql`${stockDate} <= ${b.inv.countDate}::date`,
         isNull(schema.purchaseInvoices.cancelledAt),
         // C19-212 : avoir d'un produit jamais livré (ou facturé en trop), sur une commande sans facture saisie. La réception ne
         // compte que ce qui est arrivé : déduire aussi cet avoir retirerait la même marchandise deux fois.
-        sql`NOT (${schema.purchaseInvoices.kind} = 'credit_note' AND ${schema.purchaseInvoices.creditRequestId} IS NOT NULL
-          AND ${schema.purchaseInvoices.purchaseOrderId} IS NOT NULL
+        sql`NOT (${neverDelivered} AND ${schema.purchaseInvoices.purchaseOrderId} IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM purchase_invoices f WHERE f.purchase_order_id = ${schema.purchaseInvoices.purchaseOrderId}
-            AND f.cancelled_at IS NULL AND f.kind = 'invoice')
-          AND coalesce((SELECT bool_and(cl.reason IN ('manquant', 'erreur_quantite')) FROM credit_request_lines cl
-            WHERE cl.request_id = ${schema.purchaseInvoices.creditRequestId}
-              AND (cl.item_id = ${schema.purchaseInvoiceLines.itemId}
-                OR lower(trim(cl.label)) = lower(trim(${schema.purchaseInvoiceLines.label})))), false))`,
+            AND f.cancelled_at IS NULL AND f.kind = 'invoice'))`,
       ),
     );
   const cats = new Map<string, { opening: Money; purchases: Money; transfers: Money; closing: Money }>();
