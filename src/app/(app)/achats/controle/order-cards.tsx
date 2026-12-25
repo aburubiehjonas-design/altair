@@ -18,7 +18,8 @@ export interface OrderControlView {
   orderId: string;
   status: Status;
   label: string;
-  title: string;
+  supplier: string;
+  order: string;
   /** « Livraison du 03/12 · Établissement ». */
   sub: string;
   /** Écart total mis en forme, ou null si aucun. */
@@ -116,7 +117,10 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
             // Au doigt, le lien fait au moins 44 px de haut (remarque du fil Achats, 21/12).
             className="inline-flex items-center font-semibold text-accent hover:underline pointer-coarse:min-h-11"
           >
-            {r.title}
+            {/* Le numéro de commande reste entier : il se coupait à un tiret au téléphone (tour 87). */}
+            <span>
+              {r.supplier} · <span className="whitespace-nowrap">{r.order}</span>
+            </span>
           </Link>
         </div>
         {/* L'état sur la ligne de la date : une ligne de moins par commande au téléphone. */}

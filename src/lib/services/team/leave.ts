@@ -30,6 +30,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { restRules } from "@/lib/services/team/rest-settings";
 import { myEmployee } from "@/lib/services/team/employee-space";
@@ -192,7 +193,13 @@ async function computeFor(
         part: schema.planningAbsences.part,
       })
       .from(schema.planningAbsences)
-      .where(and(eq(schema.planningAbsences.organizationId, org), inArray(schema.planningAbsences.employeeId, ids))),
+      .where(
+        and(
+          eq(schema.planningAbsences.organizationId, org),
+          inArray(schema.planningAbsences.employeeId, ids),
+          absenceWhileEmployed(),
+        ),
+      ),
     dbx
       .select()
       .from(schema.leaveAdjustments)
@@ -556,7 +563,13 @@ export async function adoptPayslipBalance(
     const absences = await tx
       .select()
       .from(schema.planningAbsences)
-      .where(and(eq(schema.planningAbsences.organizationId, own.org), eq(schema.planningAbsences.employeeId, own.id)));
+      .where(
+        and(
+          eq(schema.planningAbsences.organizationId, own.org),
+          eq(schema.planningAbsences.employeeId, own.id),
+          absenceWhileEmployed(),
+        ),
+      );
     const adjustments = await tx
       .select()
       .from(schema.leaveAdjustments)

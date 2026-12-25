@@ -211,7 +211,7 @@ export default async function RhMonthClosePage({
               action={validateMatchingAction}
               submit={`Tout valider (${matching.length})`}
               pending="Validation…"
-              className="shrink-0"
+              className="shrink-0 space-y-0"
               hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }}
             />
           </div>
@@ -228,16 +228,16 @@ export default async function RhMonthClosePage({
                 <li
                   key={c.key}
                   data-check={c.key}
-                  className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
+                  className={cn("flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
                 >
                   <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-56">
                     <b>{c.title}</b> · {c.detail}
                   </span>
                   {href && (
                     <Link
                       href={href}
-                      className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+                      className="ml-auto shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
                     >
                       {href === c.href ? c.action : "Voir"}
                     </Link>

@@ -144,6 +144,22 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     "effet de la pluie sur mes ventes",
   ],
   [
+    /^(?:(?:on |je )(?:fait|fais) (?:quoi|combien)(?: comme (?:chiffre|ca|ventes))?|(?:quel |le |mon )*(?:ca|chiffre)(?: d affaires)?|mes ventes|combien (?:je |on )(?:fais|fait)) (?:un |les |par |en |quand )?(?:jours? (?:de |avec de la )?|temps de |il y a de la |il )?(?:pluie|pleut|pluvieux)$/,
+    "effet de la pluie sur mes ventes",
+  ],
+  [
+    /^(?:est ce que |est ce qu )?(?:tout le monde|toute l equipe|l equipe|chacun) (?:a|ont) (?:bien )?(?:recu|eu|vu) (?:son|le|leur) planning(?: de la semaine(?: prochaine)?)?$/,
+    "le planning est il envoye",
+  ],
+  [
+    /^(?:est ce que )?(?:la |ma )?caisse (?:d hier|du jour|de ce (?:soir|midi)|de samedi) (?:est (?:elle )?(?:bien )?)?(?:juste|bonne|exacte|equilibree?)$|^(?:est ce que )?(?:le |les |mes )?comptes? (?:est|sont) (?:il |ils )?bons? (?:entre|avec|dans) (?:la |ma )?(?:caisse|banque)(?: et (?:la |ma )?(?:caisse|banque))?$/,
+    "ma caisse est juste",
+  ],
+  [
+    /^(?:quels?|combien de|mes|les) (?:plats?|desserts?|boissons?) (?:\w+ ){0,2}(?:en rupture|manquent|epuises?|epuisees?)$/,
+    "quels produits sont en rupture",
+  ],
+  [
     /^(?:quand (?:etait|a eu lieu|est) )?(?:le |mon |notre )?dernier (?:controle haccp|releve(?: haccp| de temperature)?)(?: (?:c etait|date de|remonte a|etait|a eu lieu)(?: de)? quand)?$/,
     "dernier releve de temperature",
   ],
@@ -215,10 +231,39 @@ function relireQuotidien(texte: string): string | null {
   if (passage) return `quand est le prochain entretien de ${passage}`;
   if (HEURES_PREVUES.test(texte)) return texte.replace(HEURES_PREVUES, "combien d heures au planning");
   const heuresDuJour =
-    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?$/.exec(
+    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?|^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:de |du |d )((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s? (?:par heures?|heure par heure)$/.exec(
+      texte,
+    );
+  // « Quelle est la température du frigo 1 maintenant ? »
+  const aLInstant = /^(.*(?<= |^)temperatures?(?= |$).*) (?:la )?(?:maintenant|en ce moment|actuellement)$/.exec(
+    texte,
+  )?.[1];
+  if (aLInstant) return aLInstant;
+  if (
+    /^(?:quels? |que |qu est ce que )(?:produits? )?(?:je dois|dois je|il faut|faut il|on doit) (?:utiliser|consommer|passer|sortir) (?:en premier|d abord|vite|rapidement)$/.test(
+      texte,
+    )
+  )
+    return "quels produits periment bientot";
+  if (
+    /^(?:mon |le )?(?:ca|chiffre(?: d affaires)?) (?:de |d |a la fin de |en fin d )?(?:l annee|annee|cette annee) (?:sera|va etre|finira|devrait etre) (?:de |a )?(?:combien|quel)$/.test(
+      texte,
+    )
+  )
+    return "prevision du ca de l annee";
+  // « Mes heures d'hier ? » : les heures de l'équipe, et non leur coût.
+  const heuresHier =
+    /^(?:combien d |les |mes |nos )heures (?:de travail )?(?:d |de )?(hier|la semaine derniere|cette semaine|ce mois ci|avant hier)$/.exec(
       texte,
     )?.[1];
-  if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour}`;
+  if (heuresHier) return `heures travaillees ${heuresHier}`;
+  // « Mon beurre coûte combien au kilo ? »
+  const prixAu =
+    /^(?:mon |ma |mes |le |la |les |l )([a-z]{3,}(?: [a-z]{4,})?) (?:me )?coute(?:nt)? combien (?:au |le |du |la |a la |a l )(?:kilo|kg|litre|piece|unite|bouteille)$/.exec(
+      texte,
+    )?.[1];
+  if (prixAu) return `prix du ${prixAu}`;
+  if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour[1] ?? heuresDuJour[2]}`;
   const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
   if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
   // « La dernière livraison de Metro » : une enseigne se lit comme « chez Metro », même absente de la liste.
@@ -671,6 +716,30 @@ function relireQuotidien(texte: string): string | null {
     );
   if (passe) return `${passe[1]} ${passe[2]} dernier${passe[3] ? ` au ${passe[3].trim().replace("au ", "")}` : ""}`;
 
+  // « Combien Lou a travaillé la semaine dernière ? » : ses heures.
+  const heuresDe =
+    /^combien (?:de temps |d heures )?(?:est ce que )?(?!(?:je|on|nous|vous|ils?|elles?|ca|tu|equipe|qui|de|les|des|mes|mon|nos|notre|ma|chaque|jours?|heures?|tout|toute|sup\w*|creuses?|reelles?|perdues?)(?= ))([a-z]{3,}(?: [a-z]{2,}){0,2}) (?:a|ont) (?:travaille|bosse|fait d heures)(?: d heures)?( .+)?$/.exec(
+      // « Combien d'heures Marie Martin a fait hier ? » : le même verbe, une fois les heures nommées.
+      texte.replace(/^(combien d heures .* (?:a|ont)) (?:fait|faites?|effectue)(?= |$)/, "$1 travaille"),
+    );
+  if (heuresDe) return `combien d heures a fait ${heuresDe[1]}${heuresDe[2] ?? ""}`;
+
+  // « Quel plat pour un intolérant au gluten ? », « client allergique aux arachides, quels plats éviter ? » : les fiches.
+  const allergene =
+    /(?<= )(gluten|lactose|lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?|lupin)(?= |$)/.exec(
+      texte,
+    )?.[1] ?? (/(?<= |^)c(?:o)?eliaques?(?= |$)/.test(texte) ? "gluten" : null);
+  if (
+    allergene &&
+    /(?<= |^)(?:allergi\w*|intoleran\w*|coeliaques?|celiaques?|supporte\w* pas|digere\w* pas)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:plats?|desserts?|entrees?|menus?|carte|manger|mange|(?:proposer|servir|sers|propose|donner|conseiller) quoi|quoi (?:proposer|servir|donner|conseiller))(?= |$)/.test(
+      texte,
+    )
+  )
+    return /(?<= |^)(?:evit\w*|contien\w*|interdits?|pas (?:servir|proposer|donner))(?= |$)/.test(texte)
+      ? `quels plats contiennent ${allergene}`
+      : `quels plats sans ${allergene}`;
+
   // « Est-ce que Lou peut travailler dimanche ? » : ce qui est prévu pour Lou ce jour-là.
   const dispo =
     /^(?:est ce que )?(?!(?:je|on|nous|tu|il|elle|un|une|mineur|apprenti|stagiaire|salarie|quelqu|qui)(?= ))([a-z]{3,}) (?:peut|pourrait)(?: il| elle)? (?:venir )?travailler ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|ce soir|aujourd hui)(?: (?:midi|soir|matin))?)$/.exec(
@@ -1018,7 +1087,13 @@ const MOIS_CONTRE_MOIS = new RegExp(
 );
 
 export function relireFamille(ecrit: string): string {
-  const texte = ecrit.replace(POLITESSE, "");
+  const texte = ecrit
+    .replace(POLITESSE, "")
+    // « Un client demande si le tiramisu contient des noix » : la question du client est celle à lire.
+    .replace(
+      /^(?:j ai |il y a )?(?:un|une|des|mon|ma) clien(?:ts?|tes?) (?:qui )?(?:me |nous )?demande(?:nt)? (?=(?:si|s|quels?|quelles?) )(?:si |s )?/,
+      "",
+    );
   const mois = MOIS_CONTRE_MOIS.exec(texte);
   if (mois) return `compare ${mois[1]} et ${mois[2]}`;
   const quotidien = relireQuotidien(texte);

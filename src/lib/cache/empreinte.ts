@@ -133,6 +133,21 @@ export async function empreintesPar(dbx: DB, org: string, tables: readonly Table
   return new Map(rows.map((r) => [r.scope!, r.print]));
 }
 
+/** Fiche et contrats de chaque salarié : un départ écarte ses services restés au planning (`expectedShift`, C02-179). */
+async function fichesPar(dbx: DB, org: string, ids: readonly string[]) {
+  const e = schema.employees,
+    k = schema.employeeContracts;
+  const rows = await dbx
+    .select({
+      id: e.id,
+      print: sql<string>`${e}.xmin::text || ':' || (select count(*) || ':' || coalesce(sum(k.xmin::text::bigint), 0)
+        from ${k} k where k.employee_id = ${e}.id)`,
+    })
+    .from(e)
+    .where(and(eq(e.organizationId, org), anyUuid(e.id, [...ids])));
+  return new Map(rows.map((r) => [r.id, r.print]));
+}
+
 /**
  * Un résultat par salarié (ou par établissement), gardé tant qu'aucun témoin de ses tables n'a bougé : seuls ceux dont une
  * ligne a changé sont relus. `load` doit rendre une valeur pour CHAQUE identifiant demandé.
@@ -142,6 +157,8 @@ export class LectureParPortee<V> {
   constructor(
     private readonly tables: readonly TableSuivie[],
     private readonly max: number,
+    /** Vrai quand la lecture écarte les services d'un salarié parti (`expectedShift`) : sa fiche et ses contrats comptent. */
+    private readonly fiches = false,
   ) {}
 
   async lire(
@@ -156,12 +173,16 @@ export class LectureParPortee<V> {
     if (dbx !== db || !ids.length) return new Map(await load([...ids]));
     // Lue AVANT les données : un changement entre les deux sera vu à la demande suivante.
     const at = Date.now();
-    const prints = await empreintesPar(dbx, org, this.tables, ids);
+    const [marks, people] = await Promise.all([
+      empreintesPar(dbx, org, this.tables, ids),
+      this.fiches ? fichesPar(dbx, org, ids) : undefined,
+    ]);
+    const prints = new Map(ids.map((id) => [id, `${marks.get(id) ?? "-"}|${people?.get(id) ?? "-"}`]));
     const out = new Map<string, V>(),
       stale: string[] = [];
     for (const id of ids) {
       const hit = this.map.get(`${org}|${filtre}|${id}`);
-      if (hit && hit.print === (prints.get(id) ?? "-") && at - hit.at < MAX_AGE_MS) out.set(id, hit.value);
+      if (hit && hit.print === prints.get(id) && at - hit.at < MAX_AGE_MS) out.set(id, hit.value);
       else stale.push(id);
     }
     if (!stale.length) return out;
@@ -169,7 +190,7 @@ export class LectureParPortee<V> {
     if (this.map.size + stale.length > this.max) this.map.clear();
     for (const id of stale) {
       const value = figer(fresh.get(id)!);
-      this.map.set(`${org}|${filtre}|${id}`, { print: prints.get(id) ?? "-", value, at });
+      this.map.set(`${org}|${filtre}|${id}`, { print: prints.get(id)!, value, at });
       out.set(id, value);
     }
     return out;
