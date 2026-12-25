@@ -315,10 +315,10 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
   });
-  it("v0.689 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
-    // Ni « gratuit », ni « jamais payant », ni « 0 € » : ALTAIR pourra un jour devenir payant ; rien n'est facturé pour autant.
+  it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
+    // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =
-      /gratuit|jamais payant|payée? chaque mois|sans limite ni supplément|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
+      /jamais payant|sans limite ni supplément|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans rien payer|rien à payer|à vie\b/i;
     const files = [
       ...SITE_FILES.filter((f) => /\.(tsx?|md)$/.test(f)),
       "src/app/llms.txt/route.ts",
@@ -349,9 +349,21 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     });
     expect(split).toEqual([]);
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
-    expect(cgu).toContain("aucune facturation");
-    expect(cgu).toMatch(/y compris pour les\s+comptes déjà ouverts/);
-    expect(cgu).toMatch(/exporter ses données et\s+fermer son compte/);
+    // Prix, durées et délais viennent du code qui les applique : le contrat ne peut pas dire autre chose.
+    for (const name of [
+      "monthQuote",
+      "COMMITMENT_MONTHS",
+      "LAUNCH_PLACES",
+      "TRIAL_MONTHS",
+      "GRACE_DAYS",
+      "NOTICE_DAYS",
+    ])
+      expect(cgu).toContain(name);
+    // Prix : jamais pendant un engagement, et annoncé avant la reprise.
+    expect(cgu).toMatch(/ne change pas un engagement en cours/);
+    expect(cgu).toMatch(/au moins 30 jours avant/);
+    // Un seul mot pour le restaurant inscrit : « membre » (décision du porteur du 21/12).
+    expect(cgu.slice(cgu.indexOf("export default"))).not.toMatch(/\b(le|du|au|par)\s+client\b/i);
   });
   it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
     const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");

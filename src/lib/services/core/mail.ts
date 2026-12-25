@@ -163,13 +163,17 @@ const isSuspended = async (organizationId: string, dbx: DB | Tx) => (await sendi
 /** Ce qui retient les e-mails d'une organisation : démonstration, suspension, ou rien. */
 async function sendingBlock(organizationId: string, dbx: DB | Tx): Promise<"demo" | "suspendue" | null> {
   const [o] = await dbx
-    .select({ suspendedAt: schema.organizations.suspendedAt, isDemo: schema.organizations.isDemo })
+    .select({
+      suspendedAt: schema.organizations.suspendedAt,
+      serviceStoppedAt: schema.organizations.serviceStoppedAt,
+      isDemo: schema.organizations.isDemo,
+    })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId))
     .limit(1);
   // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
   if (o?.isDemo && !logTransport()) return "demo";
-  return o?.suspendedAt ? "suspendue" : null;
+  return o?.suspendedAt || o?.serviceStoppedAt ? "suspendue" : null;
 }
 
 export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {

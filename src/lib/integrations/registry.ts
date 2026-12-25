@@ -410,9 +410,9 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     officialApi: "API Stripe.",
     verification: "documented_unverified",
     verificationNote:
-      "Choix du prestataire de paiement à valider (frais, acomptes, empreintes). Aucune dépense engagée.",
+      "Acomptes et empreintes des réservations : prestataire à choisir (frais). L'abonnement à ALTAIR n'en a pas besoin : prélèvement SEPA fait par l'éditeur avec sa banque.",
     source: "Aucun prestataire choisi ni compte ouvert (aucune dépense engagée).",
-    checkedOn: "2026-11-29",
+    checkedOn: "2026-12-25",
     auth: "Clés secrètes serveur",
     dataScope: "Paiements, acomptes, liens de paiement.",
     fallback: null,

@@ -30,7 +30,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     assert.equal(await burger.isVisible(), false, "le bouton ☰ ne doit pas s'afficher quand la barre tient");
     await p.waitForLoadState("networkidle");
     // Par le style : un texte ajouté à la main était remis à l'origine quand React finissait de démarrer juste après.
-    await p.addStyleTag({ content: 'header nav[aria-label="Navigation principale"] > a { letter-spacing: 0.6em }' });
+    await p.addStyleTag({ content: 'header nav[aria-label="Navigation principale"] > a { letter-spacing: 1em }' });
     await burger.waitFor({ state: "visible" });
     assert.equal(await nav.isVisible(), false, "la barre trop large doit laisser la place au bouton ☰");
     await burger.click();
