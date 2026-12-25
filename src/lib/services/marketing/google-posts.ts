@@ -552,10 +552,12 @@ export async function removeFromGoogle(
     throw new GooglePostError(safeError(e));
   }
   await dbx.transaction(async (tx) => {
-    await tx
+    const done = await tx
       .update(P)
       .set({ status: "retire", updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
+      .returning({ id: P.id });
+    if (!done.length) return; // Retirée au même moment par un double appui : une seule trace au journal.
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
