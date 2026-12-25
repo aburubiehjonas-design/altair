@@ -23,8 +23,8 @@ const heures = (d: D) => {
   return `${dit(minutes.minus(reste).div(60))} h${reste.isZero() ? "" : ` ${reste.toString().padStart(2, "0")}`}`;
 };
 const eur = (d: D) => formatEUR(Money.of(d.toFixed(4)).round());
-const FIN =
-  "(?: (?:ca |cela )?(?:fait|donne|represente|coute|font)(?: combien| quoi)?(?: en tout| au total)?| combien| en tout| au total)*$";
+/** Chaque suite de mots ne se lit que d'une façon : deux lectures possibles, répétées, bloquaient le calcul sans fin. */
+const FIN = "(?: (?:(?:ca |cela )?(?:fait|donne|represente|coute|font)|combien|quoi|en tout|au total))*$";
 const DEBUT =
   "^(?:et |si |combien (?:font |fait |coutent |coute )?|j ai vendu |je vends |on vend |on a vendu |calcule )*";
 

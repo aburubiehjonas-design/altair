@@ -102,7 +102,8 @@ async function audience(
   const reach =
     channel === "email"
       ? and(eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`)
-      : and(eq(c.consentSms, true), sql`coalesce(${c.phone}, '') <> ''`);
+      : // Un fixe français (01 à 05, 08, 09) ou un numéro incomplet ne reçoit pas de SMS : l'envoi serait payé pour rien.
+        and(eq(c.consentSms, true), sql`${c.phone} ~ '^[+](33[67][0-9]{8}|(?!33)[1-9][0-9]{7,14})$'`);
   const rows = await dbx
     .select({
       id: c.id,

@@ -1,0 +1,228 @@
+/**
+ * Administratif › Registre de sécurité (audit 360°, chantier 06, tour 44) : secouristes et formations à la sécurité. La table
+ * existait et des formations SST ou incendie pouvaient y dormir, sans aucune page depuis le retrait des modules masqués
+ * (v0.747). Ce sont les formations du salarié (employee_trainings), comme celle à l'hygiène tenue dans HACCP. Les noms sont
+ * réservés à la gestion de la conformité ; les rappels et le registre en PDF ne donnent que des nombres.
+ */
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { SAFETY_TRAININGS, safetyTrainingLabel, trainingRenewal, type SafetyTraining } from "@/lib/admin/safety";
+import { REGISTER_REMINDER_DAYS } from "@/lib/admin/registers";
+import { dueState } from "@/lib/business-docs/rules";
+import { DomainError, NotFoundError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+
+const T = schema.employeeTrainings,
+  E = schema.employees;
+const CODES = SAFETY_TRAININGS.map((t) => t.code) as [SafetyTraining, ...SafetyTraining[]];
+const uuid = z.string().uuid();
+
+/** Une formation en remplace une autre de même nature ; seules les « autres » se distinguent par leur nom. */
+const sameAs = (r: { employeeId: string; category: string; title: string }) =>
+  `${r.employeeId}|${r.category}${r.category === "securite" ? `|${r.title.trim().toLocaleLowerCase("fr")}` : ""}`;
+
+async function rowsOf(organizationId: string, establishmentId: string, dbx: DB) {
+  return dbx
+    .select({
+      id: T.id,
+      employeeId: T.employeeId,
+      firstName: E.firstName,
+      lastName: E.lastName,
+      category: T.category,
+      title: T.title,
+      provider: T.provider,
+      status: T.status,
+      doneOn: T.doneOn,
+      validUntil: T.validUntil,
+    })
+    .from(T)
+    .innerJoin(E, eq(E.id, T.employeeId))
+    .where(
+      and(
+        eq(T.organizationId, organizationId),
+        eq(E.establishmentId, establishmentId),
+        isNull(E.archivedAt),
+        inArray(T.category, CODES),
+        inArray(T.status, ["realisee", "annulee"]),
+      ),
+    )
+    .orderBy(desc(T.doneOn), desc(T.createdAt), asc(T.id));
+}
+
+/** Formations encore valables de référence : la plus récente de chaque nature, par salarié. */
+function latest<R extends { employeeId: string; category: string; title: string; status: string }>(rows: readonly R[]) {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    if (r.status !== "realisee" || seen.has(sameAs(r))) return false;
+    seen.add(sameAs(r));
+    return true;
+  });
+}
+
+/** Formations de l'équipe actuelle, la plus récente d'abord ; les annulées en fin de liste. */
+export async function safetyTrainings(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await rowsOf(ctx.organizationId, establishmentId, dbx);
+  const current = new Set(latest(rows).map((r) => r.id));
+  return rows
+    .map(({ firstName, lastName, status, ...r }) => ({
+      ...r,
+      employeeName: `${firstName} ${lastName}`,
+      cancelled: status === "annulee",
+      /** Remplacée par une plus récente : sa date de fin ne compte plus. */
+      replaced: status === "realisee" && !current.has(r.id),
+      state: current.has(r.id) ? dueState(r.validUntil, REGISTER_REMINDER_DAYS, today).state : ("none" as const),
+    }))
+    .sort((a, b) => Number(a.cancelled) - Number(b.cancelled));
+}
+export type SafetyTrainingRow = Awaited<ReturnType<typeof safetyTrainings>>[number];
+
+/** Dates de renouvellement dépassées ou proches, sans aucun nom. L'appelant a vérifié les droits. */
+export async function trainingsDue(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  within: number = REGISTER_REMINDER_DAYS,
+): Promise<string[]> {
+  return latest(await rowsOf(organizationId, establishmentId, dbx))
+    .flatMap((r) => (r.validUntil ? [r.validUntil] : []))
+    .filter((on) => dueState(on, within, today).days! <= within)
+    .sort();
+}
+
+/** Pour le registre en PDF : nombre de personnes formées à ce jour et date de la dernière formation, par nature. */
+export async function trainingsDigest(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const valid = latest(await rowsOf(organizationId, establishmentId, dbx)).filter(
+    (r) => !r.validUntil || r.validUntil >= today,
+  );
+  const by = new Map<string, { label: string; people: Set<string>; last: string }>();
+  for (const r of valid) {
+    const label = safetyTrainingLabel(r.category, r.title);
+    const g = by.get(label) ?? { label, people: new Set<string>(), last: r.doneOn! };
+    g.people.add(r.employeeId);
+    if (r.doneOn! > g.last) g.last = r.doneOn!;
+    by.set(label, g);
+  }
+  return [...by.values()].map((g) => ({ label: g.label, people: g.people.size, last: g.last }));
+}
+
+const day = (label: string) =>
+  z.string().refine(isCalendarDay, `${label} incomplète : choisissez le jour, le mois et l'année.`);
+const text = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} : ${max} caractères au plus.`)
+    .nullish()
+    .transform((v) => v || null);
+const schemaIn = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  employeeId: z.string().uuid("Choisissez le salarié."),
+  category: z.enum(CODES, { error: "Choisissez la formation." }),
+  title: text(160, "Nom"),
+  provider: text(160, "Organisme"),
+  doneOn: day("Date de la formation"),
+  validUntil: z
+    .string()
+    .nullish()
+    .transform((v) => v || null)
+    .refine((v) => v === null || isCalendarDay(v), "Date de renouvellement incomplète."),
+});
+
+export async function addSafetyTraining(
+  ctx: AccessContext,
+  input: z.input<typeof schemaIn>,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  const d = schemaIn.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  if (d.doneOn > today) throw new DomainError("La date de la formation ne peut pas être dans le futur.");
+  // Un nom écrit sous une formation de la liste serait perdu sans rien dire, comme pour les contrôles (C06-074).
+  if (d.category !== "securite" && d.title)
+    throw new DomainError("Le nom ne s'écrit que pour « Autre formation à la sécurité ».");
+  if (d.category === "securite" && !d.title) throw new DomainError("Écrivez le nom de la formation.");
+  const validUntil = d.validUntil ?? trainingRenewal(d.category, d.doneOn);
+  if (validUntil && validUntil <= d.doneOn)
+    throw new DomainError("La date de renouvellement doit suivre la date de la formation.");
+  const [person] = await dbx
+    .select({ id: E.id })
+    .from(E)
+    .where(
+      and(
+        eq(E.id, d.employeeId),
+        eq(E.organizationId, ctx.organizationId),
+        eq(E.establishmentId, d.establishmentId),
+        isNull(E.archivedAt),
+      ),
+    );
+  if (!person) throw new NotFoundError("Salarié introuvable dans cet établissement.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(T)
+      .values({
+        organizationId: ctx.organizationId,
+        employeeId: person.id,
+        category: d.category,
+        title: d.title ?? safetyTrainingLabel(d.category),
+        provider: d.provider,
+        status: "realisee",
+        doneOn: d.doneOn,
+        validUntil,
+        createdBy: ctx.userId,
+      })
+      .returning({ id: T.id, validUntil: T.validUntil });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "safety_training.add",
+      entityType: "employee_training",
+      entityId: row!.id,
+      establishmentId: d.establishmentId,
+      after: { employeeId: person.id, category: d.category, doneOn: d.doneOn, validUntil },
+    });
+    return row!;
+  });
+}
+
+/** Annule une formation notée par erreur, ou la remet : la ligne n'est jamais effacée. */
+export async function setSafetyTrainingCancelled(
+  ctx: AccessContext,
+  id: string,
+  cancelled: boolean,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!uuid.safeParse(id).success) throw new NotFoundError("Formation introuvable.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ status: T.status, establishmentId: E.establishmentId })
+      .from(T)
+      .innerJoin(E, eq(E.id, T.employeeId))
+      .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId), inArray(T.category, CODES)))
+      .for("no key update", { of: T });
+    if (!row) throw new NotFoundError("Formation introuvable.");
+    await requireEstablishment(ctx, row.establishmentId, tx);
+    const [from, to] = cancelled ? ["realisee", "annulee"] : ["annulee", "realisee"];
+    if (row.status !== from)
+      throw new DomainError(cancelled ? "Cette formation est déjà annulée." : "Cette formation est déjà au registre.");
+    await tx.update(T).set({ status: to, updatedAt: new Date() }).where(eq(T.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: cancelled ? "safety_training.cancel" : "safety_training.restore",
+      entityType: "employee_training",
+      entityId: id,
+      establishmentId: row.establishmentId,
+      before: { status: from },
+      after: { status: to },
+    });
+  });
+}

@@ -93,3 +93,10 @@ export function uninvoicedWarning(
   const list = names.slice(0, 3).join(", ") + (names.length > 3 ? ` et ${pluriel(names.length - 3, "autre")}` : "");
   return `${pluriel(alone.length, "livraison reçue", "livraisons reçues")} sans facture (${total.round().toFixed().replace(".", ",")} € HT : ${list}) : ${alone.length > 1 ? "elles ne sont pas comptées" : "elle n'est pas comptée"} dans les charges, le résultat est donc surestimé. Enregistrez la facture dans Achats, ou attendez qu'elle arrive de Pennylane.`;
 }
+
+/**
+ * Retrouve cet avertissement parmi ceux d'un chiffre (C19-218) : les pages l'affichent en clair, il restait sinon dans le détail
+ * replié « D'où vient ce chiffre ? ».
+ */
+export const findUninvoicedWarning = (warnings: readonly string[]): string | null =>
+  warnings.find((w) => /^\d+\s?livraisons? reçues? sans facture \(/.test(w)) ?? null;

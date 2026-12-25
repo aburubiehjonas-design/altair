@@ -95,7 +95,7 @@ describe("objectif annuel (C19-013)", () => {
 });
 
 describe("export de Mon argent (C19-015)", () => {
-  const f = (value: string | null) => ({ value }) as Figure;
+  const f = (value: string | null) => ({ value, warnings: [] }) as unknown as Figure;
   const line = (ca: string | null, achats: string | null, paie: string | null, autres: string, profit: string | null) =>
     ({
       revenueHt: f(ca),
@@ -175,6 +175,20 @@ describe("export de Mon argent (C19-015)", () => {
     // C19-138 : ventes en retard, sauf chiffre d'affaires repris au comptable.
     const salesNote = "Ventes pas toutes reçues : test.";
     expect(buildMoneyExport(data, { ...opts, salesNote })!.note).toContain(salesNote);
+    // C19-220 : livraison sans facture, dite sur la page, dite aussi dans le fichier.
+    const livraison = "1 livraison reçue sans facture (396,00 € HT : Metro) : elle n'est pas comptée dans les charges.";
+    const total = data.breakdown!.total;
+    const uninvoiced = {
+      ...data,
+      breakdown: {
+        ...data.breakdown!,
+        total: {
+          ...total,
+          line: { ...total.line, profitBeforeTax: { ...total.line.profitBeforeTax, warnings: ["Autre.", livraison] } },
+        },
+      },
+    } as unknown as MyMoney;
+    expect(buildMoneyExport(uninvoiced, opts)!.note).toBe(livraison);
     const books = { ...data, years: [{ ...data.years[0]!, revenueFromBooks: true }] } as unknown as MyMoney;
     expect(buildMoneyExport(books, { ...opts, salesNote })!.note).toBeNull();
   });

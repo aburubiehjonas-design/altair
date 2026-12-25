@@ -2,6 +2,7 @@
  * Outils communs aux réponses d'IA.LTAIR (v0.907). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
+import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -216,6 +217,9 @@ export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }):
 };
 export const achatsIncomplets = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
   partMarchandises(r)?.lt(MARCHANDISES_PLANCHER) ?? false;
+
+/** Livraisons reçues sans facture (C19-220) : la même phrase que la page Résultat, `null` s'il n'y en a pas. */
+export const sansFacture = (r: { operatingResult: Figure }) => findUninvoicedWarning(r.operatingResult.warnings);
 
 /** « 14,7 % », une décimale. */
 export const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;

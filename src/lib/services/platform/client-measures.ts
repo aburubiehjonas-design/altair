@@ -1,6 +1,7 @@
 import { lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { PREFIXES_A_JETON, masquerEcran } from "@/lib/monitoring/masquer";
 import { signalerErreurNavigateur } from "@/lib/monitoring/sentry";
 
 /**
@@ -15,9 +16,10 @@ export const CLIENT_MEASURE_MAX_BATCH = 30;
 export const CLIENT_METRICS = ["LCP", "INP", "CLS", "FCP", "TTFB", "error"] as const;
 export type ClientMetric = (typeof CLIENT_METRICS)[number];
 
-/** Chemin d'un écran sans identifiants : `/rh/salaries/3f2a…` → `/rh/salaries/:id`. Sans « ?… » ni « #… ». */
+/** Chemin d'un écran sans identifiants : `/rh/salaries/3f2a…` → `/rh/salaries/:id`. Sans « ?… » ni « #… ». Sur une page publique,
+ * ce qui désigne un restaurant ou un client est retiré : `/carte/AB12CD34EF` ouvre la carte de fidélité d'une personne (C14-137). */
 export function normalizeRoute(path: string): string {
-  const bare = (path.replaceAll("\0", "").split(/[?#]/)[0] || "/").slice(0, 400);
+  const bare = masquerEcran(path.replaceAll("\0", "")).slice(0, 400);
   const segs = bare.split("/").map((s) => {
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return ":id";
     if (/^\d+$/.test(s)) return ":n";
@@ -177,6 +179,9 @@ export const PEU_DE_MESURES = 10;
 export const verdict = (v: Pick<ClientMeasureRow, "metric" | "n" | "p75">): "neutral" | "success" | "warning" =>
   v.n < PEU_DE_MESURES ? "neutral" : v.p75 <= GOOD_P75[v.metric] ? "success" : "warning";
 
+/** Écran d'une ligne, masqué aussi à la lecture : les mesures reçues avant C14-137 gardaient le code (effacées à 30 jours). */
+const shownRoute = sql<string>`regexp_replace(client_measures.route, ${sql.raw(`'^/(${PREFIXES_A_JETON.join("|")})/[^/]+'`)}, '/\\1/:jeton')`;
+
 /** 75e centile par écran, plateforme et mesure sur `days` jours, et erreurs les plus fréquentes. */
 export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx: DB = defaultDb) {
   const since = new Date(now.getTime() - days * 86_400_000);
@@ -184,7 +189,7 @@ export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx
   const [vitals, errors, totals] = await Promise.all([
     dbx
       .select({
-        route: C.route,
+        route: shownRoute,
         platform: C.platform,
         metric: C.metric,
         n: sql<number>`count(*)::int`,
@@ -192,11 +197,11 @@ export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx
       })
       .from(C)
       .where(sql`${C.createdAt} >= ${since} AND ${C.metric} <> 'error'`)
-      .groupBy(C.route, C.platform, C.metric),
+      .groupBy(shownRoute, C.platform, C.metric),
     dbx
       .select({
         message: C.message,
-        route: C.route,
+        route: shownRoute,
         platform: C.platform,
         // Celle de la dernière erreur : comparée comme du texte, « 1.9 » passait devant « 1.10 » (C14-115).
         appVersion: sql<string | null>`(array_agg(${C.appVersion} ORDER BY ${C.createdAt} DESC))[1]`,
@@ -205,7 +210,7 @@ export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx
       })
       .from(C)
       .where(sql`${C.createdAt} >= ${since} AND ${C.metric} = 'error'`)
-      .groupBy(C.message, C.route, C.platform)
+      .groupBy(C.message, shownRoute, C.platform)
       .orderBy(sql`count(*) DESC`)
       .limit(30),
     dbx

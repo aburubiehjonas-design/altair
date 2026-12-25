@@ -22,6 +22,7 @@ import {
   bankCategoryLabel,
   categorize,
   isBankCategory,
+  invoicesByAmount,
   matchScore,
   occurrences,
   projectBalance,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/bank/rules";
 import { parseStatement } from "@/lib/bank/statement";
 import { addDays } from "@/lib/reservations/rules";
+import { souffleur } from "@/lib/web/souffleur";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -436,16 +438,26 @@ export async function importStatement(
     });
     // Factures lues puis tenues ici : payée, rapprochée ou annulée pendant l'import, elle n'est plus proposée (C12-072).
     const open = await openInvoices(tx as unknown as DB, ctx, account.establishmentId);
-    const likely = open.filter((inv) => fresh.some((r) => matchScore(r, inv) >= 80)).map((inv) => inv.id);
+    const souffle = souffleur();
+    const openFor = invoicesByAmount(open);
+    const found = new Set<string>();
+    for (const r of fresh) {
+      for (const inv of openFor(r.amount)) if (!found.has(inv.id) && matchScore(r, inv) >= 80) found.add(inv.id);
+      await souffle();
+    }
+    const likely = [...found];
     const I = schema.purchaseInvoices;
     if (likely.length)
       await tx.select({ id: I.id }).from(I).where(inArray(I.id, likely)).orderBy(I.id).for("no key update");
     const invoices = likely.length ? await openInvoices(tx as unknown as DB, ctx, account.establishmentId) : [];
-    const values = fresh.map((r) => {
+    const invoicesFor = invoicesByAmount(invoices);
+    const values: (typeof schema.bankTransactions.$inferInsert)[] = [];
+    for (const r of fresh) {
+      await souffle();
       let category = categorize(r.label, r.amount, rules);
       let source: string | null = category ? "rule" : null;
       // Rapprochement automatique : un seul candidat au montant exact avec le nom du fournisseur dans le libellé.
-      const cands = invoices
+      const cands = invoicesFor(r.amount)
         .filter((inv) => !used.has(inv.id))
         .map((inv) => ({ inv, s: matchScore(r, inv) }))
         .filter((c) => c.s >= 80);
@@ -455,7 +467,7 @@ export async function importStatement(
         category = "fournisseurs";
         source = "match";
       }
-      return {
+      values.push({
         organizationId: ctx.organizationId,
         establishmentId: account.establishmentId,
         accountId: account.id,
@@ -469,8 +481,8 @@ export async function importStatement(
         categorySource: source,
         purchaseInvoiceId: invoiceId,
         rowHash: r.rowHash,
-      };
-    });
+      });
+    }
     const inserted: { id: string; purchaseInvoiceId: string | null; bookingDate: string; category: string | null }[] =
       [];
     for (let i = 0; i < values.length; i += 500) {

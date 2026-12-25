@@ -2,7 +2,9 @@
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import Link from "next/link";
+import { Camera, Check, OctagonX, TriangleAlert, Wrench } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { CHOICE_MANY, equipmentChoices } from "@/lib/maintenance/choice";
 import {
   addQuoteAction,
   attachInvoiceAction,
@@ -29,6 +31,68 @@ const Msg = ({ s }: { s: FormState }) => (
     {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
   </div>
 );
+
+/** Choix de l'équipement : tous à l'écran quand il y en a peu, sinon les premiers et une recherche par nom ou emplacement. */
+function EquipmentPicker({
+  equipment,
+  value,
+  onPick,
+}: {
+  equipment: { id: string; name: string; location: string | null }[];
+  value: string;
+  onPick: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [all, setAll] = useState(false);
+  const many = equipment.length > CHOICE_MANY;
+  const { shown, cut } = equipmentChoices(equipment, { query: q, showAll: all, chosen: value });
+  return (
+    <>
+      {many && (
+        <Input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          aria-label="Chercher un équipement"
+          placeholder={`Chercher parmi ${equipment.length} équipements`}
+          className={`mb-2 ${big}`}
+        />
+      )}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2" data-equipment-choice>
+        {shown.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            aria-pressed={value === e.id}
+            onClick={() => onPick(e.id)}
+            className={`flex min-h-14 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm ${value === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+          >
+            <span className="min-w-0 break-words">
+              <span className="block font-semibold text-fg">{e.name}</span>
+              {e.location && <span className="block text-xs text-muted">{e.location}</span>}
+            </span>
+            {value === e.id && <Check className="h-4 w-4 shrink-0 text-accent" aria-hidden />}
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="text-sm text-muted">
+        {!shown.length && <span className="block pt-2">Aucun équipement à ce nom. Essayez un mot plus court.</span>}
+      </p>
+      {cut && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="mt-1 min-h-11 text-sm font-semibold text-accent hover:underline"
+        >
+          Voir les {equipment.length} équipements
+        </button>
+      )}
+    </>
+  );
+}
+
+const SEVERITY_ICON: Record<string, typeof Wrench> = { bloquant: OctagonX, genant: TriangleAlert, mineur: Wrench };
 
 /** Signaler une panne au téléphone : équipement, gravité, ce qui ne va pas, photo. */
 export function IssueForm({
@@ -71,125 +135,126 @@ export function IssueForm({
   };
   const onSubmit = useKeptSubmit(s, submit);
   return (
-    <form action={submit} onSubmit={onSubmit} className="space-y-4">
+    <form
+      action={submit}
+      onSubmit={onSubmit}
+      className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2"
+      data-report-issue
+    >
       <input type="hidden" name="equipmentId" value={eq} />
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="severity" value={sev} />
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg">Équipement ou locaux</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {equipment.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              aria-pressed={eq === e.id}
-              onClick={() => setEq(e.id)}
-              className={`min-h-12 rounded-xl border px-3 py-2 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
-            >
-              <span className="block font-semibold text-fg">{e.name}</span>
-              {e.location && <span className="block text-xs text-muted">{e.location}</span>}
-            </button>
-          ))}
+      <div className="min-w-0 space-y-4">
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-meta font-medium text-fg">Équipement ou locaux</legend>
+          <EquipmentPicker equipment={equipment} value={eq} onPick={setEq} />
+        </fieldset>
+        <div aria-live="polite">
+          {already.length > 0 && (
+            <Alert tone="info" title="Déjà signalé pour cet équipement">
+              <ul data-known-issues>
+                {already.slice(0, 3).map((k) => (
+                  <li key={k.id}>
+                    <Link
+                      href={`/maintenance/pannes/${k.id}`}
+                      className="inline-flex min-h-11 items-center break-words text-accent hover:underline lg:min-h-8"
+                    >
+                      {k.title}, le {k.reported}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              Continuez seulement si c&apos;est une autre panne.
+            </Alert>
+          )}
         </div>
-      </fieldset>
-      <div aria-live="polite">
-        {already.length > 0 && (
-          <Alert tone="info" title="Déjà signalé pour cet équipement">
-            <ul data-known-issues>
-              {already.slice(0, 3).map((k) => (
-                <li key={k.id}>
-                  <Link
-                    href={`/maintenance/pannes/${k.id}`}
-                    className="inline-flex min-h-11 items-center break-words text-accent hover:underline lg:min-h-8"
-                  >
-                    {k.title}, le {k.reported}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            Continuez seulement si c&apos;est une autre panne.
-          </Alert>
-        )}
       </div>
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg">Gravité</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {severities.map((x) => (
-            <button
-              key={x.code}
-              type="button"
-              aria-pressed={sev === x.code}
-              onClick={() => setSev(x.code)}
-              className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <div>
-        <Label htmlFor="is-t" required>
-          Ce qui ne va pas
-        </Label>
-        <Input
-          id="is-t"
-          name="title"
-          required
-          minLength={3}
-          maxLength={160}
-          defaultValue={subject}
-          className={big}
-          placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal"
-        />
-      </div>
-      <div>
-        <Label htmlFor="is-d">Détails</Label>
-        <textarea
-          id="is-d"
-          name="description"
-          maxLength={2000}
-          rows={3}
-          className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs"
-        />
-      </div>
-      <div>
-        <input
-          id="is-photo"
-          name="photoInput"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          onChange={(e) => onFile(e.target.files?.[0])}
-        />
-        {preview ? (
-          <div className="flex items-center gap-3">
-            <Img
-              src={preview}
-              alt="Photo de la panne"
-              className="h-20 w-20 rounded-xl border border-border object-cover"
-            />
-            <label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">
-              Reprendre la photo
-            </label>
+      <div className="min-w-0 space-y-4">
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-meta font-medium text-fg">Gravité</legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {severities.map((x) => {
+              const Icon = SEVERITY_ICON[x.code] ?? Wrench;
+              return (
+                <button
+                  key={x.code}
+                  type="button"
+                  aria-pressed={sev === x.code}
+                  onClick={() => setSev(x.code)}
+                  className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                  {x.label}
+                </button>
+              );
+            })}
           </div>
-        ) : (
-          <label
-            htmlFor="is-photo"
-            className="flex h-14 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation"
-          >
-            Ajouter une photo (facultatif)
-          </label>
-        )}
+        </fieldset>
+        <div>
+          <Label htmlFor="is-t" required>
+            Ce qui ne va pas
+          </Label>
+          <Input
+            id="is-t"
+            name="title"
+            required
+            minLength={3}
+            maxLength={160}
+            defaultValue={subject}
+            className={big}
+            placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal"
+          />
+        </div>
+        <div>
+          <Label htmlFor="is-d">Détails</Label>
+          <textarea
+            id="is-d"
+            name="description"
+            maxLength={2000}
+            rows={3}
+            className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs"
+          />
+        </div>
+        <div>
+          <input
+            id="is-photo"
+            name="photoInput"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => onFile(e.target.files?.[0])}
+          />
+          {preview ? (
+            <div className="flex items-center gap-3">
+              <Img
+                src={preview}
+                alt="Photo de la panne"
+                className="h-20 w-20 rounded-xl border border-border object-cover"
+              />
+              <label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">
+                Reprendre la photo
+              </label>
+            </div>
+          ) : (
+            <label
+              htmlFor="is-photo"
+              className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation"
+            >
+              <Camera className="h-4 w-4" aria-hidden />
+              Ajouter une photo (facultatif)
+            </label>
+          )}
+        </div>
+        <Msg s={s} />
+        <button
+          type="submit"
+          disabled={pending || !eq}
+          className="h-14 w-full rounded-btn bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+        >
+          {pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}
+        </button>
       </div>
-      <Msg s={s} />
-      <button
-        type="submit"
-        disabled={pending || !eq}
-        className="h-14 w-full rounded-btn bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-      >
-        {pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}
-      </button>
     </form>
   );
 }
