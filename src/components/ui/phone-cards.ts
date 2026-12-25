@@ -13,7 +13,7 @@ export const PHONE_ROWS = "lignes-tel";
 export const PHONE_CARDS_TROIS = "cartes-tel cartes-tel-trois";
 
 /** Les mêmes, gardées sur une tablette, droite ou couchée (moins de 1280 px) : tableaux de huit colonnes ou plus. */
-export const CARDS_TROIS_TABLETTE = `${PHONE_CARDS_TROIS} cartes-tablette`;
+export const PHONE_CARDS_TABLETTE = `${PHONE_CARDS_TROIS} cartes-tablette`;
 
 /**
  * Case à passer au téléphone : vide (« — »), ou qui répète un manque déjà dit sur la même carte (C03-163). Une donnée

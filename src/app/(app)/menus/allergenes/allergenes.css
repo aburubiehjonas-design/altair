@@ -1,0 +1,34 @@
+/*
+ * Matrice des allergènes à l'écran (tour 90). L'impression garde sa mise en page.
+ * Lupin et mollusques sortaient de l'écran : une réponse à un client allergique ne doit jamais dépendre d'un glissement.
+ */
+.allergenes-mots {
+  display: none;
+}
+@media screen and (min-width: 48rem) {
+  .matrice-allergenes {
+    /* Place du dernier titre incliné, qui dépasse à droite de sa colonne. */
+    width: calc(100% - 2rem);
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .matrice-allergenes thead th:first-child {
+    width: 24%;
+  }
+}
+/* Au téléphone : les allergènes écrits en toutes lettres sous chaque plat, sans colonnes. */
+@media screen and (max-width: 47.98rem) {
+  .matrice-allergenes {
+    min-width: 0;
+  }
+  .matrice-allergenes thead,
+  .matrice-allergenes td {
+    display: none;
+  }
+  .allergenes-mots {
+    display: block;
+  }
+  .allergenes-legende {
+    display: none;
+  }
+}
