@@ -464,7 +464,7 @@
 **25/12/2026 (v0.2092)** : site public (audit 360°, chantier 09, tour 32) : comparaison des restaurants présentée en service, fonctions HACCP ajoutées.
 **25/12/2026 (v0.2134)** : site public (audit 360°, chantier 09, tours 34 à 36) : durées de confidentialité exactes, questions par thème, inscription et mentions légales plus soignées.
 **25/12/2026 (v0.2186)** : site public (audit 360°, chantier 09, tour 37) : comparaison des restaurants et journal montrés à l'écran, accès direct à chaque module, conseils datés.
-**25/12/2026 (v0.3030)** : site public (audit 360°, chantier 09, tour 38) : captures de l'accueil, HACCP, pointeuse, Administratif et RH refaites sur un restaurant fictif bien tenu.
+**25/12/2026 (v0.2219)** : site public (audit 360°, chantier 09, tour 38) : captures de l'accueil, HACCP, pointeuse, Administratif et RH refaites sur un restaurant fictif bien tenu.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
