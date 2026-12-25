@@ -40,6 +40,7 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
         toApprove: [{ id: "p1" }, { id: "p2" }],
         groups: 1,
         broken: 2,
+        stuckNews: [{ id: "n1" }],
         xhs: 1,
       },
       { id: "e1", name: "Café fictif" },
@@ -48,11 +49,23 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
       ["Groupe à valider sous 48 h", "urgent", "/groupes?e=e1"],
       ["2 réponses publiées à corriger", "semaine", "/reputation/reponses?e=e1"],
       ["Publication en échec", "semaine", "/reseaux-sociaux/p9"],
+      ["Actualité Google non partie", "semaine", "/reputation/actualites/n1"],
       ["2 publications à valider", "semaine", "/reseaux-sociaux/p1"],
       ["Publication Xiaohongshu à valider", "semaine", "/xiaohongshu?e=e1"],
     ]);
+    const two = fromMarketingWaiting(
+      { failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [{ id: "n1" }, { id: "n2" }], xhs: 2 },
+      place,
+    );
+    // Au pluriel, les noms propres gardent leur majuscule (C08-174).
+    expect(two.map((x) => x.title)).toEqual([
+      "2 actualités Google non parties",
+      "2 publications Xiaohongshu à valider",
+    ]);
     expect(r[0]).toMatchObject({ detail: "à confirmer sur le site du Club · Café fictif", place: "Café fictif" });
-    expect(fromMarketingWaiting({ failed: null, toApprove: [], groups: 0, broken: 0, xhs: 0 }, place)).toEqual([]);
+    expect(
+      fromMarketingWaiting({ failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 }, place),
+    ).toEqual([]);
   });
 
   it("commande récurrente préparée : urgente si la livraison est pour demain, sinon cette semaine", () => {

@@ -162,3 +162,24 @@ export function frenchVatFromSiren(raw: string | null | undefined): string | nul
   const key = (12 + 3 * (Number(siren) % 97)) % 97;
   return `FR${String(key).padStart(2, "0")}${siren}`;
 }
+
+/**
+ * Numéro de TVA français mal recopié (audit 360° C07-108) : la clé et le SIREN qu'il contient sont contrôlés. Il s'imprime
+ * sur les bons de commande. null = rien à redire (vide, numéro d'un autre pays, ancienne clé avec une lettre).
+ */
+export function vatError(raw: string | null | undefined): string | null {
+  const v = (raw ?? "").replace(/\s/g, "").toUpperCase();
+  if (!v.startsWith("FR")) return null;
+  if (!/^FR[0-9A-Z]{2}\d{9}$/.test(v))
+    return "Numéro de TVA invalide : FR, deux caractères, puis les 9 chiffres du SIREN.";
+  const wrong = /^FR\d{11}$/.test(v) ? frenchVatFromSiren(v.slice(4)) !== v : !isValidSiren(v.slice(4));
+  return wrong ? "Numéro de TVA invalide : la clé de contrôle ne correspond pas (vérifiez une faute de frappe)." : null;
+}
+
+/** Le numéro de TVA porte un autre SIREN que la société. Possible (groupe de TVA) : à signaler, jamais à refuser. */
+export const vatHorsSiren = (vat: string | null | undefined, siren: string | null | undefined): boolean =>
+  !!siren && /^FR[0-9A-Z]{2}\d{9}$/.test(vat ?? "") && vat!.slice(4) !== siren;
+
+/** Le SIRET d'un restaurant commence par le SIREN de sa société. Un écart (location-gérance) se signale sans être refusé. */
+export const siretHorsSiren = (siret: string | null | undefined, siren: string | null | undefined): boolean =>
+  !!siret && !!siren && !siret.startsWith(siren);

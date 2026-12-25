@@ -10,6 +10,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
+import { CHAMPS_RESTAURANT } from "@/lib/team/mentions-restaurant";
 import { AddressField } from "../address-field";
 
 type V = Partial<
@@ -78,7 +79,7 @@ const AIDES: Partial<Record<keyof V, string>> = {
   healthInsurer: "La mutuelle d'entreprise proposée à vos salariés.",
   occupationalHealth: "Le centre qui fait les visites médicales de vos salariés.",
 };
-const OWN_FIELDS = new Set<keyof V>(["siret", "apeCode", "addressLine", "postalCode", "city"]);
+const OWN_FIELDS = new Set<keyof V>(["siret", "apeCode", "addressLine", "postalCode", "city", ...CHAMPS_RESTAURANT]);
 
 /** `compact` (v0.286, Réglages › Mes restaurants) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({
@@ -132,7 +133,6 @@ export function EmployerForm({
         <>
           <SharedCompanyNote />
           <input type="hidden" name="representativeCivility" value={values.representativeCivility ?? ""} />
-          <input type="hidden" name="videoSurveillance" value={values.videoSurveillance ?? ""} />
         </>
       )}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
@@ -206,10 +206,10 @@ export function EmployerForm({
       <PhoneFold label="Organismes, codes DPAE et caméras" open={organismesOpen}>
         <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
           <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
-            Organismes
+            Pour ce restaurant
           </legend>
-          <p className="col-span-full text-xs text-muted">
-            Repris dans les contrats. URSSAF obligatoire ; retraite complémentaire obligatoire pour les CDD.
+          <p className="col-span-full text-xs text-muted" data-own-mentions>
+            Repris dans ses contrats et ses DPAE. Un autre restaurant de la société a les siens.
           </p>
           {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
           {f(
@@ -218,9 +218,6 @@ export function EmployerForm({
             { placeholder: "Sur vos courriers ou votre compte URSSAF" },
             true,
           )}
-          {f("pensionFund", "Caisse de retraite complémentaire", { placeholder: "Nom et adresse" })}
-          {f("welfareFund", "Prévoyance", { placeholder: "Nom et adresse" })}
-          {f("healthInsurer", "Complémentaire santé (mutuelle)")}
           <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
           {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
           {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", {
@@ -233,7 +230,6 @@ export function EmployerForm({
             <KeptSelect
               id="em-videoSurveillance"
               name="videoSurveillance"
-              disabled={locked}
               defaultValue={values.videoSurveillance ?? ""}
               className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
             >
@@ -249,12 +245,19 @@ export function EmployerForm({
             })}
           </div>
         </fieldset>
+        <fieldset className="mt-8 grid gap-4 border-0 p-0 sm:grid-cols-2">
+          <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
+            Organismes de la société
+          </legend>
+          <p className="col-span-full text-xs text-muted">Retraite complémentaire obligatoire pour les CDD.</p>
+          {f("pensionFund", "Caisse de retraite complémentaire", { placeholder: "Nom et adresse" })}
+          {f("welfareFund", "Prévoyance", { placeholder: "Nom et adresse" })}
+          {f("healthInsurer", "Complémentaire santé (mutuelle)")}
+        </fieldset>
       </PhoneFold>
-      {!(locked && compact) && (
-        <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
-          {p ? "Enregistrement…" : "Enregistrer"}
-        </Button>
-      )}
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer"}
+      </Button>
       <div aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>

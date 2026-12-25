@@ -151,6 +151,20 @@ async function waiting(t: Tenant, establishmentId: string) {
     origin: "pdf",
     pax: 40,
   });
+  // Deux actualités Google arrêtées, une troisième qu'ALTAIR relancera seul (C08-173).
+  const news = (n: number, status: string, nextAttemptAt: Date | null = null) => ({
+    ...own,
+    source: "manuel",
+    generator: "ia",
+    summary: `Actualité fictive ${n}`,
+    scheduledFor: new Date(now.getTime() - day),
+    status,
+    nextAttemptAt,
+    publicToken: `actu-fictive-${establishmentId}-${n}`,
+  });
+  await db
+    .insert(schema.googlePosts)
+    .values([news(1, "echec"), news(2, "bloque"), news(3, "echec", new Date(now.getTime() + day))]);
   await db
     .insert(schema.haccpThermometers)
     .values({ ...own, name: "Sonde fictive", createdAt: new Date("2026-11-01") });
@@ -171,7 +185,13 @@ afterAll(async () => {
   await pool.end();
 });
 
-const KEYS = ["haccp-thermometre-", "marketing-groupes-", "marketing-echecs-", "marketing-a-valider-"];
+const KEYS = [
+  "haccp-thermometre-",
+  "marketing-groupes-",
+  "marketing-echecs-",
+  "marketing-a-valider-",
+  "marketing-actualites-",
+];
 const mine = async (ctx: AccessContext) =>
   (await homeTodo(ctx, ["haccp", "marketing"], now)).tasks.filter((t) => KEYS.some((k) => t.key.startsWith(k)));
 
@@ -183,6 +203,7 @@ describe("« À faire » : thermomètres et Marketing", () => {
     expect(Object.fromEntries(tasks.map((t) => [t.title, t.href]))).toEqual({
       "Thermomètre à vérifier": `/haccp/thermometres?e=${est}`,
       "Groupe à valider sous 48 h": `/groupes?e=${est}`,
+      "2 actualités Google non parties": `/reputation/actualites?e=${est}#en-echec`,
       "Publication en échec": `/reseaux-sociaux/${ids[3]}`,
       // La plus proche s'ouvre d'abord ; celle de 90 jours n'est pas comptée.
       "2 publications à valider": `/reseaux-sociaux/${ids[1]}`,
