@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
+
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
 
 **25/12/2026 (v0.2247)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
