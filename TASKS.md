@@ -14,6 +14,7 @@
 - [x] Audit 360°, chantier 13, tour 54 : bibliothèques d'e-mail (C13-144, K-807), expéditeur des mercuriales (C13-145, C13-146). v0.2146.0
 - [x] Demande du 25/12 : publications automatiques sur Instagram, Facebook et Xiaohongshu (v0.2150).
 - [x] Audit 360°, chantier 04 Marketing, tour 34 (v0.2505) : pages plus lisibles, regardées à l'œil en 430 et 1366 (C04-207 à C04-210).
+- [x] v0.3005.0 : audit 360° Sécurité, tour 53, lien du rappel d’accident (C06-169).
 - [x] v0.2995.0 : audit 360° Sécurité, tour 52, rappel d'accident lu au planning (C06-168).
 - [x] v0.2156.0 : audit 360° Sécurité, tour 48 (C06-159 à C06-161).
 - [x] v0.2520.0 : audit 360° Sécurité, tour 47 (C06-157, C06-158).
