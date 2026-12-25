@@ -426,5 +426,28 @@ describe("sans validation et jours choisis (v0.2510)", () => {
     expect(p).toMatchObject({ status: "prete", source: "photo" });
     expect(p!.scheduledAt.toISOString()).toBe("2026-12-23T18:00:00.000Z");
     expect(p!.remindAt).toEqual(p!.scheduledAt);
+    // Fermé ce jour-là depuis la préparation : le téléphone prévient de ne pas publier (C04-211).
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: A.org.id,
+      establishmentId: other.id,
+      day: "2026-12-23",
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
+    const before = (await bells("xiaohongshu_publier")).length;
+    await runXhsReminders(p!.scheduledAt);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(before);
+    expect((await bells("xiaohongshu_a_valider")).some((b) => /fermé aujourd'hui/.test(b.body ?? ""))).toBe(true);
+    expect((await getXhsPost(A.ctx, p!.id)).status).toBe("a_valider");
+    // De nouveau ouvert, mais la photo a été retirée depuis : pas de « C'est l'heure de publier » non plus (C04-216).
+    await db.delete(schema.reservationExceptions).where(eq(schema.reservationExceptions.establishmentId, other.id));
+    await db.update(schema.mediaAssets).set({ archivedAt: NOW }).where(eq(schema.mediaAssets.id, p!.mediaIds[0]!));
+    await db
+      .update(schema.xiaohongshuPosts)
+      .set({ status: "prete", remindAt: p!.scheduledAt })
+      .where(eq(schema.xiaohongshuPosts.id, p!.id));
+    await runXhsReminders(p!.scheduledAt);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(before);
+    expect((await bells("xiaohongshu_a_valider")).some((b) => /photo a été retirée/.test(b.body ?? ""))).toBe(true);
   });
 });
