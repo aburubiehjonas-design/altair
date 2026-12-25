@@ -146,9 +146,9 @@ export function SignaturePad({
         onPointerLeave={up}
         className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`}
       />
-      <div className="mt-1 flex items-center justify-between text-xs text-muted">
+      <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">
         <span>{empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}</span>
-        <button type="button" onClick={clear} className="-mb-5 -mr-2 px-2 pb-5 pt-2 underline hover:text-fg">
+        <button type="button" onClick={clear} className="-mb-5 -mr-2 shrink-0 px-2 pb-5 pt-2 underline hover:text-fg">
           Effacer
         </button>
       </div>
