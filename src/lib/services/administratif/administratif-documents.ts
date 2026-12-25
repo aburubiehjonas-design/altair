@@ -24,7 +24,7 @@ import { todayParis } from "@/lib/web/scope";
 
 export interface DepositInput {
   establishmentId: string;
-  /** Code du catalogue, ou « autre » pour un document libre. */
+  /** Code du catalogue, « autre » pour un document libre, « doc:<id> » pour renouveler un document libre déjà déposé. */
   piece: string;
   /** Intitulé d'un document libre. */
   title?: string | null;
@@ -81,6 +81,42 @@ async function heldByModule(ctx: AccessContext, def: PieceDef, dbx: DB): Promise
   return viewOf(org ?? { modulePacks: null }).packs.includes(def.source);
 }
 
+/** Range le nouveau fichier et ses dates sur un document déjà là ; l'ancien fichier rejoint ses anciennes versions. */
+async function renew(
+  ctx: AccessContext,
+  establishmentId: string,
+  id: string,
+  fits: (d: Awaited<ReturnType<typeof getDocument>>) => boolean,
+  dates: { issuedOn: string | null; expiresOn: string | null },
+  file: DocFile,
+  tx: DB,
+) {
+  const d = await getDocument(ctx, id, todayParis(), tx);
+  // Archivé ou changé de pièce pendant la saisie : on ne range jamais le fichier sur un autre papier que celui choisi.
+  if (d.archivedAt || d.establishmentId !== establishmentId || !fits(d))
+    throw new DocError("Le document à remplacer n'est plus là : rechargez la page, puis choisissez à nouveau.");
+  await updateDocumentDetailed(
+    ctx,
+    id,
+    {
+      establishmentId,
+      category: d.category,
+      title: d.title,
+      party: d.party,
+      reference: d.reference,
+      reminderDays: d.reminderDays,
+      annualCost: cost(d.annualCost),
+      notes: d.notes,
+      sensitivity: d.sensitivity as "normal",
+      ...dates,
+      noticeOn: keptNotice(d.noticeOn, dates.expiresOn),
+    },
+    file,
+    tx,
+  );
+  return { id, duplicate: null };
+}
+
 export async function depositPiece(ctx: AccessContext, input: DepositInput, file: DocFile, dbx: DB = defaultDb) {
   assertPermission(ctx, "documents.manage");
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
@@ -96,6 +132,8 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
       dbx,
     );
   }
+  if (input.piece.startsWith("doc:"))
+    return dbx.transaction((tx) => renew(ctx, est.id, input.piece.slice(4), () => true, dates, file, tx));
   const def = pieceByCode(input.piece);
   if (!def) throw new DocError("Choisissez le document.");
   if (await heldByModule(ctx, def, dbx))
@@ -114,32 +152,8 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
     }
     const mode = input.mode ?? (def.many ? "ajouter" : "remplacer");
     if (mode === "remplacer" && input.replaceId) current = input.replaceId;
-    if (current && mode === "remplacer") {
-      const d = await getDocument(ctx, current, todayParis(), tx);
-      // Archivé ou changé de pièce pendant la saisie : on ne range jamais le fichier sur un autre papier que celui choisi.
-      if (d.archivedAt || d.establishmentId !== est.id || !def.slots.includes(baseCode(d.checklistCode) ?? ""))
-        throw new DocError("Le document à remplacer n'est plus là : rechargez la page, puis choisissez à nouveau.");
-      const { id } = await updateDocumentDetailed(
-        ctx,
-        current,
-        {
-          establishmentId: est.id,
-          category: d.category,
-          title: d.title,
-          party: d.party,
-          reference: d.reference,
-          reminderDays: d.reminderDays,
-          annualCost: cost(d.annualCost),
-          notes: d.notes,
-          sensitivity: d.sensitivity as "normal",
-          ...dates,
-          noticeOn: keptNotice(d.noticeOn, dates.expiresOn),
-        },
-        file,
-        tx,
-      );
-      return { id, duplicate: null };
-    }
+    if (current && mode === "remplacer")
+      return renew(ctx, est.id, current, (d) => def.slots.includes(baseCode(d.checklistCode) ?? ""), dates, file, tx);
     const code = free && (!current || mode === "ajouter") ? free : `${SERIES_PREFIX}${def.slots[0]!}`;
     const slot = checklistSlot(code)!;
     return addDocumentDetailed(

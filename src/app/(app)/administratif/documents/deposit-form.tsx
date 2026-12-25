@@ -15,6 +15,8 @@ type Piece = {
   code: string;
   label: string;
   many: boolean;
+  /** Document à remplacer, déjà choisi (venu par « Renouveler »). */
+  replace?: string;
   docs: { id: string; label: string }[];
 };
 const isPhoto = (f: File) => f.type.startsWith("image/");
@@ -336,7 +338,12 @@ export function DepositForm({
                 <Input id="d-title" name="title" maxLength={120} placeholder="Contrat d'entretien, courrier…" />
               </div>
             )}
-            {chosen?.docs.length === 1 && (
+            {chosen?.code.startsWith("doc:") && chosen.docs.length > 0 && (
+              <p className="text-meta text-muted sm:col-span-2">
+                Le fichier précédent est gardé dans les anciennes versions.
+              </p>
+            )}
+            {chosen?.docs.length === 1 && !chosen.code.startsWith("doc:") && (
               <fieldset key={chosen.code} className="text-sm sm:col-span-2">
                 <legend className="mb-1.5 text-meta font-medium">Un fichier existe déjà</legend>
                 <div className="flex flex-wrap gap-4">
@@ -349,7 +356,7 @@ export function DepositForm({
                         type="radio"
                         name="mode"
                         value={o.v}
-                        defaultChecked={chosen.many === (o.v === "ajouter")}
+                        defaultChecked={(chosen.many && !chosen.replace) === (o.v === "ajouter")}
                       />
                       {o.l}
                     </label>
@@ -361,7 +368,12 @@ export function DepositForm({
               // Rien n'est remplacé sans avoir dit lequel : la responsabilité civile prenait la place de la multirisque.
               <div className="sm:col-span-2">
                 <Label htmlFor="d-mode">{chosen.docs.length} fichiers existent déjà</Label>
-                <Select key={chosen.code} id="d-mode" name="mode" defaultValue="ajouter">
+                <Select
+                  key={chosen.code}
+                  id="d-mode"
+                  name="mode"
+                  defaultValue={chosen.replace ? `remplacer:${chosen.replace}` : "ajouter"}
+                >
                   <option value="ajouter">Ajouter à côté</option>
                   {chosen.docs.map((d) => (
                     <option key={d.id} value={`remplacer:${d.id}`}>

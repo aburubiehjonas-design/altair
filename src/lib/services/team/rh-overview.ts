@@ -16,6 +16,7 @@ import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import {
   SICKNESS_KINDS,
@@ -253,6 +254,7 @@ export async function rhWatch(
         () => hourBankEnabled(ctx, establishmentId, dbx),
       ] as const)
     : [[], [], [], [], [], "ouvrables" as LeaveUnit, false];
+  const told = seesAbsenceReason(ctx) ? await sickReturnsTold(ctx, ids, dbx) : null;
   const bank = bankOn ? await hourBankBalances(ctx, establishmentId, today, { includePlanned: true }, dbx) : [];
 
   const gone = await archivedContracts(ctx, establishmentId, monthStart, monthEnd, dbx);
@@ -303,6 +305,7 @@ export async function rhWatch(
       today,
     });
     const b = bank.find((x) => x.id === e.id);
+    const back = cp.eligible && told ? sickReturnOf(ownAbs, today) : null;
     // L'embauche déjà faite passe avant la prochaine : c'est elle qui est en retard.
     const undeclared =
       !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)
@@ -337,7 +340,8 @@ export async function rhWatch(
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
-      sickReturn: cp.eligible && seesAbsenceReason(ctx) ? sickReturnOf(ownAbs, today) : null,
+      // Information déjà donnée pour ce retour : plus rien à faire.
+      sickReturn: back && told?.get(e.id)?.returnOn !== back.returnOn ? back : null,
     });
   }
   // Upcoming contracts (embauche à venir) : DPAE à faire avant le premier jour.

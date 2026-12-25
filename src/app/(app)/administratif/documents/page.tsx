@@ -11,6 +11,7 @@ import { documentExtras, type DocumentExtra } from "@/lib/services/administratif
 import { listDocuments } from "@/lib/services/finance/business-docs";
 import { plain } from "@/lib/administratif/read-document";
 import { cents } from "@/lib/administratif/objectives";
+import { remindersOf } from "@/lib/administratif/echeances";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, Input, buttonClass } from "@/components/ui/primitives";
@@ -244,10 +245,12 @@ function Piece({
             ) : (
               !held &&
               manage &&
-              p.state !== "reserve" &&
-              def && (
-                <Link href={p.href} className={linkButton()}>
-                  {!p.docs.length ? "Déposer" : def.many ? "Ajouter un fichier" : "Remplacer"}
+              p.state !== "reserve" && (
+                <Link
+                  href={def ? p.href : `/administratif/documents?e=${est}&piece=${p.code}#deposer`}
+                  className={linkButton()}
+                >
+                  {!p.docs.length ? "Déposer" : def?.many ? "Ajouter un fichier" : "Remplacer"}
                 </Link>
               )
             )}
@@ -359,6 +362,11 @@ export default async function DocumentsPage({
   // Lien direct vers un document (recherche générale, notification) : sa pièce s'affiche seule, ouverte.
   const wanted = String(sp.doc ?? "");
   const target = wanted ? all.find((x) => x.docs.some((d) => d.id === wanted)) : undefined;
+  // « Renouveler » : le dépôt vise déjà le papier échu ou bientôt échu, sans avoir à le rechercher dans la liste.
+  const today = todayParis();
+  const due = target?.docs.find((d) => d.id === wanted && remindersOf(d, today).length > 0);
+  const free = b.others.find((x) => x.code === sp.piece) ?? (due && !pieceByCode(target!.code) ? target : undefined);
+  const initial = String(sp.piece ?? (due ? target!.code : ""));
   const archives =
     sees && (sp.voir === "archives" || (wanted && !target) || q)
       ? (await listDocuments(s.ctx, { selection: est.id, archived: true }, todayParis())).rows
@@ -416,23 +424,41 @@ export default async function DocumentsPage({
     >
       {manage ? (
         <DepositForm
-          key={`${est.id}-${String(sp.piece ?? "")}`}
+          key={`${est.id}-${initial}-${due?.id ?? ""}`}
           establishmentId={est.id}
-          initial={String(sp.piece ?? "")}
-          families={FAMILIES.map((f) => ({
-            label: f.label,
-            pieces: b.pieces
-              .filter((x) => x.family === f.code && (x.source === "document" || x.source === "registre"))
-              .map((x) => ({
-                code: x.code,
-                label: x.label,
-                many: !!pieceByCode(x.code)?.many,
-                docs: x.docs.map((d) => ({
-                  id: d.id,
-                  label: `${d.fileName ?? d.title}, ${d.expiresOn ? `échéance ${fr(d.expiresOn)}` : `du ${fr(d.issuedOn ?? d.createdOn)}`}`,
+          initial={initial}
+          families={[
+            ...(free
+              ? [
+                  {
+                    label: "À renouveler",
+                    pieces: [
+                      {
+                        code: free.code,
+                        label: free.label,
+                        many: false,
+                        docs: free.docs.filter((d) => d.fileName).map((d) => ({ id: d.id, label: d.title })),
+                      },
+                    ],
+                  },
+                ]
+              : []),
+            ...FAMILIES.map((f) => ({
+              label: f.label,
+              pieces: b.pieces
+                .filter((x) => x.family === f.code && (x.source === "document" || x.source === "registre"))
+                .map((x) => ({
+                  code: x.code,
+                  label: x.label,
+                  many: !!pieceByCode(x.code)?.many,
+                  replace: x.docs.some((d) => d.id === due?.id) ? due?.id : undefined,
+                  docs: x.docs.map((d) => ({
+                    id: d.id,
+                    label: `${d.fileName ?? d.title}, ${d.expiresOn ? `échéance ${fr(d.expiresOn)}` : `du ${fr(d.issuedOn ?? d.createdOn)}`}`,
+                  })),
                 })),
-              })),
-          })).filter((f) => f.pieces.length)}
+            })).filter((f) => f.pieces.length),
+          ]}
         />
       ) : (
         <div className="mb-4">
