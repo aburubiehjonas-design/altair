@@ -68,10 +68,15 @@ export default async function ReportIssuePage({
             key={est.id}
             establishmentId={est.id}
             equipment={[
-              ...reg.map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location })),
-              ...(reg.some((r) => isPremises(r.equipment))
-                ? []
-                : [{ id: PREMISES, name: PREMISES_NAME, location: null }]),
+              // En tête : après trente équipements, personne n'irait le chercher.
+              {
+                id: reg.find((r) => isPremises(r.equipment))?.equipment.id ?? PREMISES,
+                name: PREMISES_NAME,
+                location: null,
+              },
+              ...reg
+                .filter((r) => !isPremises(r.equipment))
+                .map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location })),
             ]}
             known={open.map((i) => ({
               id: i.id,
