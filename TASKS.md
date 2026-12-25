@@ -33,6 +33,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tour 22 (v0.1421) : 6 défauts de la fidélité, de la newsletter et des campagnes de groupe (C04-156 à C04-161).
 - [x] Audit 360°, chantier 08, tours 30 et 31 (v0.1470) : une lecture de l'en-tête en panne ne bloque plus les pages, papiers obligatoires jamais déposés dans « À faire » (C08-107, C08-108).
 - [x] Audit 360°, chantier 08, tours 27 et 28 (v0.1415) : relevés de banque importés dans la recherche, « facture n° », mots courts, jours comparés dits (C08-100, C08-101, CA08-01, CA08-02).
+- [x] Audit 360°, chantier 08, tour 32 (v0.1485) : recherche rapide sur réseau lent, choix gardé au clavier, session terminée dite, « Réessayer » (C08-109 à C08-111).
 - [x] Audit 360°, chantier 08, tour 29 (v0.1452) : ventes arrêtées dites avec leur date, DPAE d'un salarié déjà en poste, dates au changement de mois et de nuit, « Administratif » entier, périodes dans la recherche (C08-102 à C08-106).
 - [x] Audit 360°, chantier 08, tours 25 et 26 (v0.1385) : recherche avec une période, mots courants ajoutés, liens du jour triés selon la phrase, Administratif dans « Mes modules » (C08-096 à C08-099).
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
