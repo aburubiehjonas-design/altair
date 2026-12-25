@@ -14,6 +14,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   CREDIT_STATUS_LABELS,
+  claimsNotBilled,
   creditReasonLabel,
   creditRequestEmailText,
   getCreditRequest,
@@ -64,6 +65,7 @@ export default async function CreditRequestPage({
   // Avoir partiel reçu (audit Achats du 20/12/2026, AV-01) : la demande reste ouverte tant que le reste n'est pas récupéré.
   const open = status === "open" || status === "sent" || status === "partial";
   const doubles = receipts.filter((x) => x.alsoOn.length);
+  const notBilled = canManage ? await claimsNotBilled(s.ctx, data) : null;
   const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);
   const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
@@ -96,6 +98,19 @@ export default async function CreditRequestPage({
       />
       {haccp === "erreur" && <HaccpReceptionAlert />}
       <AnswerOnTop answer={ok} />
+      {notBilled && (
+        <div className="mb-4" data-credit-not-billed>
+          <Alert
+            tone="warning"
+            title={`La facture ne compte pas ${formatEUR(notBilled.amountHt)} HT de cette demande.`}
+          >
+            {notBilled.labels.join(", ")} : rien n&apos;a été payé en trop.{" "}
+            {notBilled.all
+              ? "Vérifiez la facture, puis annulez la demande."
+              : `Attendez un avoir de ${formatEUR(remainingHt.sub(notBilled.amountHt))} HT seulement.`}
+          </Alert>
+        </div>
+      )}
       {ok === "auto" && <AlreadyCounted on={compte} />}
       {ok === "auto" && (
         <div className="mb-4">
