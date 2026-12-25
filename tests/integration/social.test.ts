@@ -371,6 +371,14 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(live).toEqual(["media_publish", "photos"]);
     const p = await getPost(A.ctx, id);
     expect(p).toMatchObject({ status: "partiel", attempts: 1 });
+    // Statistiques : comptée seulement sur le réseau où elle est parue (C04-195).
+    const paru = Object.keys(p.external).filter((n) => n === "instagram" || n === "facebook");
+    expect(paru).toHaveLength(1);
+    const absent = paru[0] === "instagram" ? "facebook" : "instagram";
+    const jour = [parisDay(p.scheduledAt), parisDay(p.scheduledAt)] as const;
+    const st = await socialStats(A.ctx, [est], ...jour, "all");
+    expect(st.posts.find((x) => x.id === id)?.networks).toEqual(paru);
+    expect((await socialStats(A.ctx, [est], ...jour, absent)).posts.some((x) => x.id === id)).toBe(false);
     expect(p.lastError).toMatch(/peut-être déjà en ligne/);
     const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "social_echec"));
     expect(told.filter((x) => x.href === `/reseaux-sociaux/${id}`).length).toBeGreaterThan(0);
