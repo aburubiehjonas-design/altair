@@ -72,6 +72,7 @@ describe("pointage par QR code", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.qr_settings")));
     expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ before: { enabled: false }, after: { enabled: true } });
   });
 
   it("le code change toutes les 30 s et n'est accepté que 2 minutes", async () => {

@@ -169,6 +169,8 @@ export async function rhWatch(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  /** Échéances des salariés seulement, sans les alertes du planning ni les heures à confirmer (rappels du matin). */
+  opts: { staffOnly?: boolean } = {},
 ): Promise<{ items: WatchItem[]; kpis: RhKpis; hourBank: boolean }> {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -176,7 +178,7 @@ export async function rhWatch(
   // Audit vitesse du 21/12 : alertes du planning et heures du mois lues en même temps que le reste (indépendantes),
   // au lieu d'attendre la fin de tout le calcul ; l'erreur éventuelle remonte au même endroit qu'avant (await plus bas).
   // Dans une transaction (une seule connexion), tout reste lu à la suite, comme allFor.
-  const early = isTransaction(dbx) ? null : planningAndHoursItems(ctx, establishmentId, today, dbx);
+  const early = isTransaction(dbx) || opts.staffOnly ? null : planningAndHoursItems(ctx, establishmentId, today, dbx);
   // Pas d'échec avalé (ARC-11) : ce gestionnaire évite seulement « rejet non géré » pendant l'attente ; le même
   // échec est relancé par l'await de `early` plus bas.
   early?.catch(handledByAwaitBelow);
@@ -364,7 +366,7 @@ export async function rhWatch(
   const items = watchItems(list, today, { sensitive, yearEndBank: bankOn && hourBankYearEndAlert(today) });
   // Audit RH du 21/12 (RH-08) : « À faire » disait « Rien à surveiller » pendant que le planning avait des alertes légales
   // et que la fin de mois montrait des heures non confirmées. Elles sont reprises ici ; rien n'est bloqué.
-  items.push(...(await (early ?? planningAndHoursItems(ctx, establishmentId, today, dbx))));
+  if (!opts.staffOnly) items.push(...(await (early ?? planningAndHoursItems(ctx, establishmentId, today, dbx))));
   sortWatchItems(items);
   return {
     items,

@@ -93,7 +93,7 @@ describe("Scanner une carte", () => {
   };
   beforeEach(() => {
     vi.resetModules();
-    requirePage.mockResolvedValue({ ctx: { organizationId: "org-1" } });
+    requirePage.mockResolvedValue({ ctx: { organizationId: "org-1", establishmentIds: ["est-1"] } });
     vi.doMock("@/lib/auth/session", () => ({ requirePage }));
     vi.doMock("next/navigation", () => ({
       redirect: (u: string) => {
@@ -113,9 +113,22 @@ describe("Scanner une carte", () => {
     expect((await ouvrir("K7QD-M2XP-9A")).message).toMatch(/Aucune carte/);
     publicCard.mockResolvedValueOnce({ organizationId: "org-2" });
     expect((await ouvrir("K7QD-M2XP-9A")).message).toMatch(/autre restaurant/);
-    publicCard.mockResolvedValueOnce({ organizationId: "org-1" });
+    publicCard.mockResolvedValueOnce({ organizationId: "org-1", establishmentId: "est-1" });
     await expect(ouvrir("k7qd-m2xp-9a")).rejects.toThrow("vers /carte/K7QDM2XP9A");
     expect((await ouvrir("K7")).message).toMatch(/incomplet/);
+  });
+
+  // C11-073 : la carte s'ouvrait avec « Ajouter un tampon », refusé ensuite (« Accès refusé à cet établissement. »).
+  it("carte d'un restaurant de la société que le membre ne gère pas : dit avant, pas après le tampon", async () => {
+    publicCard.mockResolvedValueOnce({
+      organizationId: "org-1",
+      establishmentId: "est-2",
+      establishment: "Brasserie Démo",
+    });
+    expect((await ouvrir("K7QD-M2XP-9A")).message).toMatch(/celle de Brasserie Démo.*pas accès/);
+    const page = readFileSync("src/app/carte/[code]/page.tsx", "utf8");
+    expect(page).toMatch(/allowed = staff && canAccessEstablishment/);
+    expect(page).toMatch(/\{allowed && card\.active && \(\s*<section/);
   });
 });
 
