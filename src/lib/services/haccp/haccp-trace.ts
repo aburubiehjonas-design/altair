@@ -9,6 +9,7 @@ import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
+import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -314,10 +315,10 @@ export async function listTraces(
         eq(t.organizationId, ctx.organizationId),
         inArray(t.establishmentId, establishmentIds),
         serviceDayBetween(t.takenAt, period.from, period.to),
-        like
+        q && like
           ? or(
               contient(t.productLabel, like),
-              contient(t.lotNumber, like),
+              lotContient(t.lotNumber, q),
               contient(t.brand, like),
               contient(t.supplierName, like),
               contient(t.productionName, like),
