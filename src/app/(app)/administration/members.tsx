@@ -402,7 +402,7 @@ export function MembersCard({
               {(m.customizable || m.editable) && (
                 <Link
                   href={`/administration/membres/${m.id}`}
-                  className="shrink-0 no-underline max-sm:text-muted max-sm:-mr-3 max-sm:grid max-sm:size-11 max-sm:place-items-center max-sm:after:absolute max-sm:after:inset-0 sm:inline-flex sm:h-10 sm:items-center sm:rounded-btn sm:border sm:border-border sm:bg-surface sm:px-4 sm:pointer-coarse:h-11 sm:text-sm sm:font-semibold sm:text-fg sm:shadow-xs sm:hover:border-border-strong sm:hover:bg-surface-2"
+                  className="flex h-11 w-11 shrink-0 items-center justify-end no-underline pointer-coarse:min-h-11 max-sm:text-muted max-sm:after:absolute max-sm:after:inset-0 sm:inline-flex sm:h-10 sm:w-auto sm:rounded-btn sm:border sm:border-border sm:bg-surface sm:px-4 sm:text-sm sm:font-semibold sm:text-fg sm:shadow-xs sm:hover:border-border-strong sm:hover:bg-surface-2"
                   data-manage-access
                 >
                   {/* Au téléphone, toute la ligne s'ouvre : la flèche remplace le bouton, le texte prend la largeur. */}
