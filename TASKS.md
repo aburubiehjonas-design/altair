@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] **25/12/2026 (v0.1630)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
 - [x] **25/12/2026 (v0.1585)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 - [x] Audit 360°, chantier 14, tours 31 et 32 (v0.1441) : mesures de vitesse perdues, adresses abîmées, note de qualité datée, textes collés et noms retapés (C14-113 à C14-119).
 - [x] Audit 360°, chantier 06 Sécurité, tour 30 (v0.1444) : qui appeler sur une panne, annuaire relié aux équipements et au registre (C06-130 à C06-132).

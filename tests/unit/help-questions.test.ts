@@ -3,6 +3,16 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "archiver-un-fournisseur": ["archiver un fournisseur", "supprimer un fournisseur"],
+  "controler-les-bulletins": ["vérifier un bulletin de paie", "contrôle des bulletins", "bulletin non reconnu"],
+  "imprimer-le-registre-des-accidents": [
+    "imprimer le registre des accidents",
+    "exporter les accidents",
+    "registre des accidents export",
+  ],
+  "remettre-un-pdf-a-lendroit": ["tourner une page pdf", "pages pdf à l'envers"],
+  "delier-facebook-et-instagram": ["délier facebook", "déconnecter instagram"],
+  "preparer-xiaohongshu": ["xiaohongshu pas encore publiée", "traduction xiaohongshu"],
   "savoir-quoi-reimprimer": ["affiche à réimprimer", "quand réimprimer une affiche", "affiche déjà posée"],
   "regler-le-son-des-alertes-android": [
     "changer le son des alertes",
@@ -190,6 +200,8 @@ const QUESTIONS: Record<string, string[]> = {
     "le frigo est a 9 degres je fais quoi",
   ],
   "suivre-une-panne": [
+    "qui appeler pour une panne",
+    "numéro du dépanneur",
     "facture de réparation montant faux",
     "détacher une facture",
     "panne du four",
@@ -281,6 +293,9 @@ const QUESTIONS: Record<string, string[]> = {
   "ajouter-des-photos": ["changer la photo du restaurant"],
   "automatiser-les-reponses-aux-avis": ["repondre aux avis tout seul"],
   "repondre-a-un-avis": [
+    "avis en anglais",
+    "répondre à un avis en anglais",
+    "traduire un avis",
     "un client a baissé sa note",
     "note d'avis modifiée",
     "je m'en occupe avis",
@@ -404,7 +419,7 @@ const QUESTIONS: Record<string, string[]> = {
   "annuler-une-commande": ["j'ai trop commandé"],
   "comparer-les-prix": ["fournisseur trop cher"],
   "importer-une-mercuriale": ["mercuriale par e-mail", "prix du saumon"],
-  "voir-les-factures-a-payer": ["payer un fournisseur", "je dois combien"],
+  "voir-les-factures-a-payer": ["est-ce que j'ai payé metro", "payer un fournisseur", "je dois combien"],
   "faire-un-inventaire": ["stock négatif", "compter le stock"],
   "creer-une-fiche-technique": [
     "fiche technique mauvais coût",
@@ -420,6 +435,8 @@ const QUESTIONS: Record<string, string[]> = {
   "montrer-les-allergenes": ["menu allergenes", "gluten"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
+    "qu'est-ce qui se vend le mieux le soir",
+    "quel produit me coûte le plus cher",
     "combien je perds si je ferme une semaine",
     "quel jour me rapporte le plus",
     "quel jour férié marche le mieux",
@@ -436,7 +453,7 @@ const QUESTIONS: Record<string, string[]> = {
   "suivre-la-tresorerie": ["relevé bancaire", "découvert", "l'argent sur le compte en banque"],
   "relier-pennylane": ["relier ma banque"],
   "prevoir-la-tva": ["déclarer la tva", "tva"],
-  "relier-la-caisse": ["relier ma caisse"],
+  "relier-la-caisse": ["la caisse n'envoie plus", "relier ma caisse"],
   "importer-les-ventes": ["ventes manquantes", "importer z de caisse"],
   "publier-sur-instagram": ["hashtags", "programmer un post", "poster sur instagram", "poster une photo sur insta"],
   "repondre-a-un-groupe": [
@@ -500,6 +517,9 @@ describe("aide : questions tapées en plein service", () => {
     ["je travaille pour deux restaurants", "passer-a-mon-autre-employeur"],
     ["changer de société dans mon espace", "passer-a-mon-autre-employeur"],
     ["deux employeurs même compte", "passer-a-mon-autre-employeur"],
+    ["période d'essai", "voir-mon-contrat"],
+    ["date de fin de contrat", "voir-mon-contrat"],
+    ["je me suis marié", "changer-mes-coordonnees"],
     ["pointer sans réseau", "pointer-avec-mon-telephone"],
     ["oublié de pointer", "prevenir-dun-retard"],
     ["deces dans la famille", "demander-une-absence"],
@@ -518,5 +538,15 @@ describe("aide : questions tapées en plein service", () => {
     expect(searchHelp("texte trop petit", manager).missing).toMatch(/réglages du téléphone/);
     expect(searchHelp("pause", SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toMatch(/20 minutes/);
     expect(searchHelp("harcelement", SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toMatch(/inspection du travail/);
+  });
+
+  it("ce qu'ALTAIR ne fait pas : la bonne réponse, et seulement pour cette question (tour 34)", () => {
+    const missing = (q: string) => searchHelp(q, manager).missing;
+    expect(missing("altair en anglais")).toMatch(/navigateur peut traduire/);
+    expect(missing("mon équipe parle bengali")).toMatch(/navigateur peut traduire/);
+    expect(missing("répondre à un avis en anglais")).toBeNull();
+    expect(missing("accepter les tickets restaurant")).toMatch(/Référencement/);
+    expect(missing("combien coûte altair")).toMatch(/Écrire à ALTAIR/);
+    expect(missing("combien coûte une bouteille")).toBeNull();
   });
 });

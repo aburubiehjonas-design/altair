@@ -54,7 +54,7 @@ export default async function ModulesPage() {
     const mine = menuCategories(s0).filter((c) => c.code !== "reglages" && c.code !== "espace");
     return (
       <>
-        <PageHeader title="Mes modules" meta="Les modules de votre abonnement. Touchez un module pour l'ouvrir." />
+        <PageHeader title="Mes modules" meta="Les modules affichés pour vous. Touchez un module pour l'ouvrir." />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-modules-client>
           {mine.map((c) => (
             <li key={c.code}>
