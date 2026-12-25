@@ -4,6 +4,7 @@
  * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
  * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
  */
+import { drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { souffleur } from "@/lib/web/souffleur";
 import { pluriel } from "@/lib/format/pluriel";
@@ -99,6 +100,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
   doc.setAuthor("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, p, reg, bold);
   const clean = cleaner(reg);
   const W = 595.28,
     H = 841.89,
@@ -115,9 +117,9 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       font = o.font ?? reg;
     let s = clean(t);
     if (o.width) s = fit(s, font, size, o.width);
-    const w = font.widthOfTextAtSize(s, size);
+    const w = textWidth(font, s, size);
     const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
-    pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
+    drawText(pg, s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
   // PERF-13 (audit performance du 19/12/2026) : une même image (signature du planning répétée sur chaque ligne de la
   // semaine, signature identique) n'est décodée et compressée qu'une fois ; c'était l'essentiel des 4,6 s du PDF du mois.

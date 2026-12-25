@@ -356,11 +356,6 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
     // Une inscription jamais confirmée puis effacée n'a jamais été un client (C14-004) : comptée dans le parcours seulement.
     const accountsOnly = sql`o.is_demo = false AND o.is_test = false`;
     const real = sql`${accountsOnly} AND o.name <> ${PURGED_SIGNUP_NAME}`;
-    // Actions qui comptent comme usage réel, pour les comptes réels.
-    const activity = sql`
-      SELECT l.organization_id AS org, ${personOf("l")} AS person, l.action, l.created_at AS at
-      FROM audit_log l JOIN organizations o ON o.id = l.organization_id ${tabletPeopleJoin("l")}
-      WHERE ${real} AND ${usageReel("l")}`;
     const t = (d: number) => new Date(now.getTime() - d * 86_400_000);
 
     const [acc] = await rows(
@@ -379,54 +374,69 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
             AND u3.disabled_at IS NULL) AS people
       FROM organizations o WHERE ${real}`,
     );
-    const [act] = await rows(
-      dbx,
-      sql`SELECT
-        count(DISTINCT org) FILTER (WHERE at > ${t(7)})::int AS orgs7,
-        count(DISTINCT org)::int AS orgs30,
-        count(DISTINCT person) FILTER (WHERE at > ${t(7)})::int AS people7,
-        count(DISTINCT person)::int AS people30
-      FROM (${activity} AND l.created_at > ${t(30)}) a`,
-    );
-    const weeklyRows = await rows(
-      dbx,
-      sql`SELECT to_char(date_trunc('week', at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD') AS week,
-        count(DISTINCT org)::int AS orgs, count(DISTINCT person)::int AS people, count(*)::int AS actions
-      FROM (${activity} AND l.created_at > ${t(7 * 13)}) a GROUP BY 1 ORDER BY 1`,
-    );
+    // Le journal est lu une seule fois (cinq auparavant) et d'abord réduit : un nombre par restaurant, compte, action et origine
+    // dans chaque tranche entre deux bornes (mois et semaines de Paris, 7 et 30 derniers jours). Tout le reste se compte sur ces
+    // quelques milliers de lignes : 2 s avec quatre millions de lignes au journal avant (C12-012).
+    const usage = sql`
+      WITH b AS (
+        SELECT array_agg(DISTINCT x ORDER BY x) AS starts FROM (
+          SELECT (date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Europe/Paris') - make_interval(months => i)) AT TIME ZONE 'Europe/Paris' AS x
+          FROM generate_series(-1, 12) i
+          UNION ALL SELECT (date_trunc('week', ${now}::timestamptz AT TIME ZONE 'Europe/Paris') - make_interval(weeks => i)) AT TIME ZONE 'Europe/Paris'
+          FROM generate_series(-1, 13) i
+          UNION ALL SELECT ${t(7)}::timestamptz UNION ALL SELECT ${t(30)}::timestamptz) s
+      ), l AS (
+        SELECT g.*, b.starts[g.k] AS at
+        FROM (SELECT organization_id, user_id, action, source, width_bucket(created_at, b.starts) AS k, count(*) AS n
+          FROM audit_log, b WHERE created_at >= b.starts[1] GROUP BY 1, 2, 3, 4, 5) g, b
+      ), a AS MATERIALIZED (
+        SELECT l.organization_id AS org, ${personOf("l")} AS person, l.action, l.at, l.n
+        FROM l JOIN organizations o ON o.id = l.organization_id ${tabletPeopleJoin("l")}
+        WHERE ${real} AND ${usageReel("l")}
+      )`;
+    const read = await dbx.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL work_mem = '64MB'`);
+      const [r] = (
+        await tx.execute(sql`${usage}
+        SELECT
+          (SELECT to_json(x) FROM (SELECT
+            count(DISTINCT org) FILTER (WHERE at >= ${t(7)})::int AS orgs7,
+            count(DISTINCT org)::int AS orgs30,
+            count(DISTINCT person) FILTER (WHERE at >= ${t(7)})::int AS people7,
+            count(DISTINCT person)::int AS people30
+          FROM a WHERE at >= ${t(30)}) x) AS act,
+          (SELECT json_agg(x) FROM (SELECT to_char(date_trunc('week', at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD') AS week,
+            count(DISTINCT org)::int AS orgs, count(DISTINCT person)::int AS people, sum(n)::int AS actions
+          FROM a WHERE at >= ${t(7 * 13)} GROUP BY 1) x) AS weekly,
+          (SELECT json_agg(x) FROM (SELECT DISTINCT to_char(at AT TIME ZONE 'Europe/Paris', 'YYYY-MM') AS month, org FROM a) x) AS monthly,
+          (SELECT json_agg(x) FROM (SELECT action, org, sum(n)::int AS actions FROM a WHERE at >= ${t(30)} GROUP BY 1, 2) x) AS modules,
+          (SELECT to_json(x) FROM (SELECT count(*)::int AS signups,
+            count(*) FILTER (WHERE confirmed)::int AS confirmed,
+            count(*) FILTER (WHERE confirmed AND chosen)::int AS chosen,
+            count(*) FILTER (WHERE confirmed AND chosen AND used)::int AS used,
+            count(*) FILTER (WHERE confirmed AND chosen AND used AND recent)::int AS recent
+          FROM (
+            SELECT o.name <> ${PURGED_SIGNUP_NAME} AND NOT EXISTS (
+                SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+                WHERE m.organization_id = o.id AND m.role = 'owner' AND u.email_verification_pending) AS confirmed,
+              o.modules_chosen_at IS NOT NULL AS chosen,
+              EXISTS (SELECT 1 FROM a WHERE a.org = o.id) AS used,
+              EXISTS (SELECT 1 FROM a WHERE a.org = o.id AND a.at >= ${t(7)}) AS recent
+            FROM organizations o WHERE ${accountsOnly} AND o.created_via = 'inscription' AND o.created_at > ${t(90)}
+          ) s) x) AS fun`)
+      ).rows as { act: Row; weekly: Row[] | null; monthly: Row[] | null; modules: Row[] | null; fun: Row }[];
+      return r!;
+    });
+    const act = read.act,
+      fun = read.fun,
+      weeklyRows = read.weekly ?? [],
+      monthlyActive = read.monthly ?? [],
+      moduleRows = read.modules ?? [];
     const signupRows = await rows(
       dbx,
       sql`SELECT to_char(date_trunc('month', o.created_at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM') AS month,
         count(*)::int AS n, array_agg(o.id::text) AS ids
       FROM organizations o WHERE ${real} GROUP BY 1 ORDER BY 1`,
-    );
-    const monthlyActive = await rows(
-      dbx,
-      sql`SELECT DISTINCT to_char(date_trunc('month', at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM') AS month, org::text AS org
-      FROM (${activity} AND l.created_at >= date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris' - interval '12 months') a`,
-    );
-    const moduleRows = await rows(
-      dbx,
-      sql`SELECT action, org::text AS org, count(*)::int AS actions
-      FROM (${activity} AND l.created_at > ${t(30)}) a GROUP BY 1, 2`,
-    );
-
-    const [fun] = await rows(
-      dbx,
-      sql`SELECT count(*)::int AS signups,
-        count(*) FILTER (WHERE confirmed)::int AS confirmed,
-        count(*) FILTER (WHERE confirmed AND chosen)::int AS chosen,
-        count(*) FILTER (WHERE confirmed AND chosen AND used)::int AS used,
-        count(*) FILTER (WHERE confirmed AND chosen AND used AND recent)::int AS recent
-      FROM (
-        SELECT o.name <> ${PURGED_SIGNUP_NAME} AND NOT EXISTS (
-            SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
-            WHERE m.organization_id = o.id AND m.role = 'owner' AND u.email_verification_pending) AS confirmed,
-          o.modules_chosen_at IS NOT NULL AS chosen,
-          EXISTS (SELECT 1 FROM (${activity}) a WHERE a.org = o.id) AS used,
-          EXISTS (SELECT 1 FROM (${activity} AND l.created_at > ${t(7)}) a WHERE a.org = o.id) AS recent
-        FROM organizations o WHERE ${accountsOnly} AND o.created_via = 'inscription' AND o.created_at > ${t(90)}
-      ) s`,
     );
     const lifeRows = await rows(
       dbx,

@@ -704,8 +704,8 @@ export default async function ResultPage({
                     </PhoneTable>
                     {sales.paymentSingleMethodLimit && (
                       <p className="mt-2 text-xs text-muted">
-                        Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format v1
-                        (un mode par ligne) : importez au format ALTAIR v2 avec des lignes de paiement.
+                        Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format
+                        simple (un mode par ligne) : importez au format détaillé avec des lignes de paiement.
                       </p>
                     )}
                   </div>

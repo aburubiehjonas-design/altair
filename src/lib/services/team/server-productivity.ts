@@ -12,7 +12,7 @@ import { listSales } from "@/lib/services/finance/sales";
 import { toLine } from "@/lib/services/finance/sales-detail";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { getOrganization } from "@/lib/services/account/structure";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { lastSalesImport } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
@@ -147,6 +147,8 @@ export async function setServerLink(
   const label = input.serverLabel.trim().slice(0, 120);
   const key = normalizeLabelKey(label);
   if (!key) throw new ServerLinkError("Nom de serveur vide.");
+  if (input.employeeId !== null && input.employeeId !== "auto" && !isUuid(input.employeeId))
+    throw new ServerLinkError("Salarié introuvable.", { code: "introuvable" });
   if (input.employeeId && input.employeeId !== "auto") {
     const E = schema.employees,
       S = schema.shifts,

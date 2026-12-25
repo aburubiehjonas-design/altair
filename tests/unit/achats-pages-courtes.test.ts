@@ -19,4 +19,24 @@ describe("Achats au téléphone : pages plus courtes", () => {
     expect(s).toContain('<span className="ml-2 text-xs text-muted md:hidden">en {r.unit}</span>');
     expect(s.match(/compact \? "" : "max-md:hidden"/g)).toHaveLength(2);
   });
+  it("comparatif : un fournisseur jamais comparé n'affiche pas « 0 € » d'économies (C03-224)", () => {
+    const s = read("src/app/(app)/achats/comparatif/page.tsx");
+    expect(s).toMatch(/: r\.compared \? \(\s*<span className="text-success">0 €<\/span>\s*\) : \(\s*"—"/);
+  });
+  it("formulaires repliés au téléphone seulement, le filtre reste ouvert quand il sert (C03-225)", () => {
+    expect(read("src/app/(app)/achats/reglages/page.tsx").match(/<PhoneFold /g)).toHaveLength(2);
+    expect(read("src/app/(app)/achats/controle/page.tsx")).toContain(
+      "open={!scope.defaulted || !!supplierId || !!scope.error}",
+    );
+  });
+  it("catégories des fiches : ordre et suppression derrière un bouton au téléphone, toujours là ailleurs (C03-225)", () => {
+    const s = read("src/app/(app)/menus/categories/category-editor.tsx");
+    expect(s).toContain('!ranger && "max-sm:hidden"');
+    expect(s).toContain("data-categories-ranger");
+  });
+  it("fiche produit : formulaires repliés au téléphone, la fiche s'ouvre d'elle-même quand le prix manque (C03-226)", () => {
+    const s = read("src/app/(app)/stocks/produits/[id]/page.tsx");
+    expect(s).toContain('label="Voir et modifier la fiche" open={!item.catalogPriceHt && !r?.price}');
+    expect(s).toContain('<PhoneFold label="Remplir la déclaration">');
+  });
 });

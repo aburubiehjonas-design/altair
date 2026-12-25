@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { Check, ChevronLeft } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
-import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
+import { SettingsPage } from "@/components/ui/settings-list";
+import { cn } from "@/components/ui/cn";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { CLOSURE_DAYS, closureDate } from "@/lib/services/account/account-closure";
@@ -16,6 +20,53 @@ const fr = (d: Date | null) =>
   d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null;
 const day = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+
+const panel = "rounded-[var(--radius-card)] border border-border bg-surface p-5";
+
+const Back = ({ href }: { href: string }) => (
+  <p className="mt-4 text-sm">
+    <Link
+      href={href}
+      className="inline-flex min-h-6 items-center gap-1 font-medium text-muted hover:text-fg pointer-coarse:min-h-11"
+    >
+      <ChevronLeft aria-hidden className="h-4 w-4" /> Retour
+    </Link>
+  </p>
+);
+
+/** Étape numérotée : cochée une fois faite, en gris tant que la précédente manque. */
+function Step({
+  n,
+  title,
+  done,
+  waiting,
+  children,
+  ...data
+}: { n: number; title: string; done?: boolean; waiting?: boolean; children: ReactNode } & Record<
+  `data-${string}`,
+  boolean | undefined
+>) {
+  return (
+    <li className={cn("flex gap-4 p-5", waiting && "bg-surface-2/60")} {...data}>
+      <span
+        aria-hidden
+        className={cn(
+          "grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold",
+          done ? "bg-success text-white" : waiting ? "bg-surface-2 text-muted" : "bg-accent text-white",
+        )}
+      >
+        {done ? <Check className="h-4 w-4" /> : n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className={cn("mb-2 text-lead font-semibold", waiting ? "text-muted" : "text-fg")}>
+          <span className="sr-only">Étape {n} : </span>
+          {title}
+        </h2>
+        {children}
+      </div>
+    </li>
+  );
+}
 
 /** Fermeture du compte par le propriétaire (AUTONOMIE-004) : archive, nom retapé, effacement 30 jours plus tard (annulable). */
 export default async function CloseAccountPage() {
@@ -33,37 +84,30 @@ export default async function CloseAccountPage() {
               : "Seul le propriétaire du compte peut le fermer."
           }
         />
-        <p className="mt-4 text-sm">
-          <Link
-            href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"}
-            className="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11"
-          >
-            Retour
-          </Link>
-        </p>
+        <Back href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} />
       </>
     );
   }
-  const journal = hasPermission(s.ctx, "audit.view");
-  const retour = (
-    <Link href={journal ? "/administration/journal" : "/"} className={buttonClass("secondary", "sm")}>
-      ← {journal ? "Journal et données" : "Accueil"}
-    </Link>
-  );
   if (s.org.closureRequestedAt) {
     return (
       <>
-        <PageHeader eyebrow="Réglages" title="Fermer mon compte" actions={retour} />
-        <Card data-closure-pending>
-          <CardTitle>Fermeture prévue le {day(closureDate(s.org.closureRequestedAt))}</CardTitle>
-          <p className="mb-3 text-sm text-muted">
-            Tout fonctionne jusque-là. Ensuite, toutes les données sont effacées.
-          </p>
-          <div className="space-y-4">
-            <ArchiveStep archivedAt={fr(await recentExportAt(s.org.id))} />
+        <PageHeader eyebrow="Réglages" title="Fermer mon compte" />
+        <SettingsPage>
+          <section className={panel} data-closure-pending>
+            <h2 className="text-lead font-semibold text-fg">
+              Fermeture prévue le {day(closureDate(s.org.closureRequestedAt))}
+            </h2>
+            <p className="mb-4 mt-1 text-sm text-muted">
+              Tout fonctionne jusque-là. Ensuite, toutes les données sont effacées.
+            </p>
             <ActionForm action={cancelClosureAction} submit="Annuler la fermeture" pending="Annulation…" />
-          </div>
-        </Card>
+          </section>
+          <section className={panel}>
+            <h2 className="mb-2 text-lead font-semibold text-fg">Votre archive</h2>
+            <ArchiveStep archivedAt={fr(await recentExportAt(s.org.id))} />
+          </section>
+          <Back href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} />
+        </SettingsPage>
       </>
     );
   }
@@ -74,37 +118,57 @@ export default async function CloseAccountPage() {
         eyebrow="Réglages"
         title="Fermer mon compte"
         description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
-        actions={retour}
       />
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <Card data-archive-card>
-          <CardTitle>1. Gardez une archive</CardTitle>
-          <ArchiveStep archivedAt={fr(archivedAt)} />
-        </Card>
-        <Card data-closure-confirm>
-          <CardTitle>2. Confirmer</CardTitle>
-          {archivedAt ? (
-            <ActionForm
-              action={requestClosureAction}
-              submit={`Fermer dans ${CLOSURE_DAYS} jours`}
-              pending="Enregistrement…"
-              buttonClass="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
-              confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}
-            >
-              <div>
-                <Label htmlFor="close-name" required>
-                  Retapez le nom du compte : « {s.org.name} »
-                </Label>
-                <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required />
+      <SettingsPage>
+        <section className={panel} aria-labelledby="ce-qui-se-passe">
+          <h2 id="ce-qui-se-passe" className="mb-3 text-lead font-semibold text-fg">
+            Ce qui se passe
+          </h2>
+          <dl className="space-y-3 text-sm">
+            {[
+              ["Aujourd'hui", "Rien ne change : l'équipe continue de travailler dans ALTAIR."],
+              [`Pendant ${CLOSURE_DAYS} jours`, "Vous pouvez annuler d'un bouton, sur cette page."],
+              [
+                `Le ${day(closureDate(new Date()))}`,
+                "Restaurants, équipe, HACCP, achats et documents sont effacés, sans retour possible.",
+              ],
+            ].map(([when, what]) => (
+              <div key={when} className="grid gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <dt className="font-semibold text-fg">{when}</dt>
+                <dd className="text-muted">{what}</dd>
               </div>
-            </ActionForm>
-          ) : (
-            <p className="text-sm text-muted" data-archive-needed>
-              Téléchargez d&apos;abord l&apos;archive (étape 1).
-            </p>
-          )}
-        </Card>
-      </div>
+            ))}
+          </dl>
+        </section>
+        <ol className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+          <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
+            <ArchiveStep archivedAt={fr(archivedAt)} />
+          </Step>
+          <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt} data-closure-confirm>
+            {archivedAt ? (
+              <ActionForm
+                action={requestClosureAction}
+                submit={`Fermer dans ${CLOSURE_DAYS} jours`}
+                pending="Enregistrement…"
+                buttonClass="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+                confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}
+              >
+                <div>
+                  <Label htmlFor="close-name" required>
+                    Retapez le nom du compte : « {s.org.name} »
+                  </Label>
+                  <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required />
+                </div>
+              </ActionForm>
+            ) : (
+              <p className="text-sm text-muted" data-archive-needed>
+                Téléchargez d&apos;abord l&apos;archive (étape 1).
+              </p>
+            )}
+          </Step>
+        </ol>
+        <Back href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} />
+      </SettingsPage>
     </>
   );
 }

@@ -7,14 +7,25 @@ import { Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PasswordInput } from "@/components/ui/password-input";
 
+/**
+ * Navigateur réglé sur « Bloquer tous les cookies » : la connexion semblait réussir, puis chaque clic ramenait ici sans rien
+ * dire (chantier 11, tour 41). Le mot de passe n'est pas envoyé, la personne sait quoi régler.
+ */
+const COOKIES_BLOQUES =
+  "Votre navigateur bloque les cookies : ALTAIR en a besoin pour vous garder connecté. Autorisez-les dans les réglages du navigateur, puis réessayez.";
+export const connexion = async (st: LoginState, f: FormData): Promise<LoginState> =>
+  navigator.cookieEnabled === false
+    ? { error: COOKIES_BLOQUES, email: String(f.get("email") ?? "") }
+    : loginAction(st, f);
+
 /** Connexion (refonte du 20/12/2026) : deux champs de 44 px, « Oublié ? » à côté du libellé, l'erreur sous les champs. */
 export function LoginForm({ suite }: { suite?: string | null }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(
-    sansCoupureErreur(loginAction, (st, f) => ({ ...st, email: String(f.get("email") ?? "") })),
+    sansCoupureErreur(connexion, (st, f) => ({ ...st, email: String(f.get("email") ?? "") })),
     { error: null, email: "" },
   );
   const submit = useKeptSubmit(state, action);
-  const refused = !!state.error && !estMessageCoupure(state.error);
+  const refused = !!state.error && state.error !== COOKIES_BLOQUES && !estMessageCoupure(state.error);
   return (
     <form action={action} onSubmit={submit} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}

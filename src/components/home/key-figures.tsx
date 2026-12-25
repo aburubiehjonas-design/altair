@@ -45,6 +45,8 @@ function Tile({ t }: { t: HomeTile }) {
             {t.second.unit === "percent" && " des ventes"}
           </span>
         )}
+        {/* Le point sépare la part des ventes de la remarque : « 41,1 % des ventes · ventes incomplètes ». */}
+        {t.note && t.second && t.second.value !== null && <span aria-hidden>·</span>}
         {t.note && <span className={cn(t.alert && "font-semibold text-danger")}>{t.note}</span>}
       </span>
     </Link>

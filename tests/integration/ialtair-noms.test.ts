@@ -137,7 +137,9 @@ describe("les personnes", () => {
   it("de deux noms, celui qui manque n'est pas passé sous silence", async () => {
     const b = await un("planning de Yanis et Kevin samedi");
     expect(b.titre).toBe("Horaires : Yanis Fictif");
-    expect(b.aSavoir).toContain("Je ne trouve personne du nom de « Kevin » dans votre équipe.");
+    // Dit d'abord, et la réponse n'est plus « sûre » (C15-283).
+    expect(b.texte).toMatch(/^Je ne trouve personne du nom de « Kevin » dans votre équipe\. /);
+    expect(b.certitude).toBe("partielle");
   });
   it("le prénom et le nom désignent une seule personne", async () => {
     expect((await un("est-ce que Yanis Fictif travaille samedi")).titre).toBe("Horaires : Yanis Fictif");

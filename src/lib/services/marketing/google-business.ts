@@ -39,6 +39,7 @@ import { automationState } from "@/lib/services/steering/automations";
 import { applyReviewRules } from "@/lib/services/marketing/reputation";
 import {
   publishDueReplies,
+  releaseLanguageHolds,
   scheduleAutoReplies,
   type NewGoogleReview,
 } from "@/lib/services/marketing/review-autopublish";
@@ -626,7 +627,7 @@ export async function syncGoogleReviews(
           { actorId: null },
         );
       const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
-      result.scheduled = sch.scheduled;
+      result.scheduled = sch.scheduled + (await releaseLanguageHolds(tx, ctx, establishmentId, now));
       result.blocked = sch.blocked;
       // « Mes notes partout » (v0.396) : relevé du jour de la note Google, pour la tendance.
       if (rating) await recordGoogleRating(tx, ctx.organizationId, establishmentId, rating, now);

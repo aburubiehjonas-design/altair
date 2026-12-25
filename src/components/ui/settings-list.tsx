@@ -170,11 +170,21 @@ export function SettingsDisclosure({
 } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
     <details id={id} className="group scroll-mt-24" open={open} {...data}>
-      <summary className={cn(rowClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
-        <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
-        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="border-t border-border bg-surface-2/40 px-4 py-4">{children}</div>
+      <SettingsSummary icon={icon} tone={tone} label={label} hint={hint} value={value} />
+      <div className={settingsOpenClass}>{children}</div>
     </details>
+  );
+}
+
+/** Contenu ouvert d'une ligne dépliable. */
+export const settingsOpenClass = "border-t border-border bg-surface-2/40 px-4 py-4";
+
+/** Ligne à toucher d'un `details` (classe `group`) : seule, pour un `details` ouvert ou fermé par du code. */
+export function SettingsSummary(props: Parameters<typeof RowBody>[0]) {
+  return (
+    <summary className={cn(rowClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
+      <RowBody {...props} />
+      <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+    </summary>
   );
 }
