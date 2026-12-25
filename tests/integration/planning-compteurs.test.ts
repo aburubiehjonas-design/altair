@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { cumulativeBalances } from "@/lib/services/team/planning";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { dstWeekendDays, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

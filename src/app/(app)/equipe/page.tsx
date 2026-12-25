@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Download, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission, type Role } from "@/lib/auth/permissions";
-import { listEmployees, teamAccounts } from "@/lib/services/team/team";
+import { listEmployees, teamAccounts } from "@/lib/services/team/team-lecture";
 import { CONTRACT_KINDS } from "@/lib/team/hr";
 import { Alert, Badge, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";

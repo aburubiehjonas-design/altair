@@ -4,7 +4,7 @@ import { ABSENCE_KINDS, CONTRACT_EXEMPT_ABSENCE_KINDS } from "@/lib/team/plannin
 import { GRID_CODES, gridSummary } from "@/lib/team/planning-month-pdf";
 import { PAY_RULES, payRule } from "@/lib/team/absence-rules";
 import { HCR_POSITIONS, hcrPosition } from "@/lib/team/hr";
-import { contractSchema } from "@/lib/services/team/team";
+import { contractSchema } from "@/lib/services/team/team-commun";
 
 describe("codes d'absence de l'export comptable", () => {
   it("chaque type d'absence a un code, une couleur et une règle de paie", () => {

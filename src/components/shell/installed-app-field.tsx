@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { oublierFichiers } from "@/lib/web/oublier-fichiers";
 import { isInstalledApp, useClientValue } from "@/lib/react/use-client-value";
 
 /** Copies de pages gardées par `public/sw.js` pour les zones sans réseau. */
@@ -12,7 +13,7 @@ async function forgetKeptPages() {
  * Champ caché d'un formulaire de déconnexion (v0.309) : « 1 » quand la page tourne dans une application installée
  * (icône sur l'écran d'accueil), pour revenir à la connexion du module plutôt qu'au site public.
  * À l'envoi, les pages gardées hors réseau sont effacées de l'appareil (v0.866) : `sw.js` ne le faisait qu'en passant par
- * /login, alors que la déconnexion sur le web revient au site public.
+ * /login, alors que la déconnexion sur le web revient au site public. Les photos et documents aussi (C13-148).
  */
 export function InstalledAppField() {
   const installed = useClientValue(isInstalledApp, false);
@@ -20,7 +21,10 @@ export function InstalledAppField() {
   useEffect(() => {
     const form = field.current?.form;
     if (!form) return;
-    const forget = () => void forgetKeptPages().catch(() => {});
+    const forget = () => {
+      void forgetKeptPages().catch(() => {});
+      oublierFichiers();
+    };
     form.addEventListener("submit", forget);
     return () => form.removeEventListener("submit", forget);
   }, []);

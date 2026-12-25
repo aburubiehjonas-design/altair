@@ -33,6 +33,9 @@ import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
 import { familyOf } from "@/lib/purchasing/mercuriale-export";
 import { OfferBulkSelection, OfferCheckCell, OfferCheckHead } from "@/components/purchasing/offer-bulk";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
+import { productsWithoutVat } from "@/lib/services/purchasing/product-vat-fill";
+import { FillVat } from "./fill-vat";
+import { PRODUCT_VAT_OPTIONS, vatLabel } from "@/lib/purchasing/product-vat";
 import { param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Mercuriales" };
@@ -50,6 +53,7 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date 
 const PHONE_ROWS =
   "max-md:block max-md:[&_thead]:block max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-start";
 
+const vatText = (rate: string | null) => (rate === null ? vatLabel(null) : `TVA ${vatLabel(rate)}`);
 /** Nom touchable au téléphone : 44 px de haut au moins, pris sur les marges de la ligne, sans allonger la liste. */
 const PHONE_TAP = "block max-md:relative max-md:-my-3 max-md:py-3";
 
@@ -66,19 +70,21 @@ export default async function MercurialesPage({
     fournisseur?: string;
     famille?: string;
     page?: string;
+    tva?: string;
   };
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim();
-  const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([
+  const canImport = hasPermission(s.ctx, "stock.manage");
+  const [offers, suppliers, logos, own, familyIcons, familySettings, noVat] = await Promise.all([
     listAllOffers(s.ctx),
     listSuppliers(s.ctx),
     suppliersWithLogo(s.ctx),
     itemDisplayPhotos(s.ctx),
     listFamilyIcons(),
     listFamilySettings(s.ctx),
+    canImport ? productsWithoutVat(s.ctx) : null,
   ]);
   const per = (label: string) => label.replace(/^par /, "/ ");
-  const canImport = hasPermission(s.ctx, "stock.manage");
   const canProduct = hasPermission(s.ctx, "stock.view");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
   // Toute la mercuriale, ou un produit chez tous ses fournisseurs : ce que tous les établissements utilisent (C13-015).
@@ -87,9 +93,11 @@ export default async function MercurialesPage({
   const canEditCategories = canImport || canDelete;
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
+  const blankOnly = sp.tva === "aucune";
   const matching = offers
     .filter(
       (o) =>
+        (!blankOnly || o.vatRate === null) &&
         (!sp.fournisseur || o.offer.supplierId === sp.fournisseur) &&
         (!q ||
           searchRank(
@@ -153,6 +161,7 @@ export default async function MercurialesPage({
     if (v === "references") u.set("vue", "references");
     if (sp.fournisseur) u.set("fournisseur", sp.fournisseur);
     if (sp.q) u.set("q", sp.q);
+    if (blankOnly) u.set("tva", "aucune");
     const f = o.famille === undefined ? famille : o.famille;
     if (f) u.set("famille", f);
     if (o.page === "tout" || (o.page && o.page > 1)) u.set("page", String(o.page));
@@ -243,8 +252,16 @@ export default async function MercurialesPage({
           { key: "references", label: "Références fournisseurs", count: rows.length, href: href("references") },
         ]}
       />
+      {noVat && (
+        <FillVat
+          {...noVat}
+          toChoose={offers.filter((o) => o.vatRate === null).length}
+          listed={blankOnly && view === "references"}
+        />
+      )}
       <MercurialeFiltersForm>
         {view === "references" && <input type="hidden" name="vue" value="references" />}
+        {blankOnly && <input type="hidden" name="tva" value="aucune" />}
         {famille && <input type="hidden" name="famille" value={famille} />}
         <Select
           name="fournisseur"
@@ -364,6 +381,7 @@ export default async function MercurialesPage({
           canHide={canDelete}
           canRemove={canDeleteShared}
           canClassify={canEditCategories}
+          vatOptions={canImport ? PRODUCT_VAT_OPTIONS : []}
         >
           <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
             {/* Vue Produits au téléphone : fournisseur et nombre d'offres sous le nom, le prix reste à l'écran (audit Achats
@@ -505,7 +523,7 @@ export default async function MercurialesPage({
                                     : "Donnée manquante"}
                                 </span>
                                 {` · ${formatEUR(Money.of(r.offer.priceHt))} / ${unitCount(r.offer.contentQuantity, r.offer.contentUnit)}`}
-                                {` · ${r.supplierName} · ${day(r.offer.priceDate)}`}
+                                {` · ${r.supplierName} · ${day(r.offer.priceDate)} · ${vatText(r.vatRate)}`}
                               </p>
                               {r.offer.hiddenAt && (
                                 <p className="md:hidden">
@@ -538,6 +556,7 @@ export default async function MercurialesPage({
                         </td>
                         <td className="num px-3 py-3 text-xs max-md:hidden">
                           1 conditionnement = {unitCount(r.offer.contentQuantity, r.offer.contentUnit)}
+                          <span className="block text-muted">{vatText(r.vatRate)}</span>
                         </td>
                         <td className="px-3 py-3 text-xs text-muted max-md:hidden">
                           {day(r.offer.priceDate)}

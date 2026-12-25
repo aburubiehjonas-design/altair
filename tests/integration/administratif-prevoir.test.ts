@@ -145,6 +145,16 @@ describe("ce qui n'était jamais rappelé", () => {
     // La cloche regarde aussi un restaurant qui n'a encore que des moyens de secours.
     await runSafetyReminders(now, 11);
     expect((await bell("securite_a_jour")).some((n) => n.title.startsWith(e.name))).toBe(true);
+    // Semaine suivante, toujours pas lue : la nouvelle liste remplace l'ancienne (C16-141).
+    const first = (await bell("securite_a_jour")).filter((n) => n.title.startsWith(e.name));
+    await db
+      .update(schema.notificationDeliveries)
+      .set({ createdAt: at(-8) })
+      .where(eq(schema.notificationDeliveries.title, first[0]!.title));
+    await runSafetyReminders(now, 11);
+    const both = (await bell("securite_a_jour")).filter((n) => n.title.startsWith(e.name));
+    expect(both).toHaveLength(2 * first.length);
+    expect(both.filter((n) => !n.readAt)).toHaveLength(first.length);
     await addRegisterEntry(
       A.ctx,
       { establishmentId: e.id, kind: "controle", topic: "extincteurs", performedOn: day(-5), result: "conforme" },
@@ -152,7 +162,7 @@ describe("ce qui n'était jamais rappelé", () => {
     );
     expect(await todo(e)).toEqual([]);
     const mine = async () => (await bell("securite_a_jour")).filter((n) => n.title.startsWith(e.name));
-    expect((await mine()).every((n) => !n.readAt)).toBe(true);
+    expect((await mine()).some((n) => !n.readAt)).toBe(true);
     await runSafetyReminders(now, 12);
     expect((await mine()).every((n) => n.readAt)).toBe(true);
   });

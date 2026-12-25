@@ -14,14 +14,14 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 export const metadata: Metadata = { title: "Visite blanche HACCP" };
 
 const LEVEL_TONE: Record<VisiteLevel, { bar: string; box: string; text: string }> = {
-  tres_satisfaisant: { bar: "bg-success", box: "border-success/40 bg-success/[0.07]", text: "text-success" },
-  satisfaisant: { bar: "bg-success/60", box: "border-success/30 bg-success/[0.05]", text: "text-success" },
-  a_ameliorer: { bar: "bg-warning", box: "border-warning/40 bg-warning/[0.07]", text: "text-warning" },
-  a_corriger_urgence: { bar: "bg-danger", box: "border-danger/40 bg-danger/[0.07]", text: "text-danger" },
+  tres_satisfaisant: { bar: "bg-success", box: "border-success/40 bg-success/7", text: "text-success" },
+  satisfaisant: { bar: "bg-success/60", box: "border-success/30 bg-success/5", text: "text-success" },
+  a_ameliorer: { bar: "bg-warning", box: "border-warning/40 bg-warning/7", text: "text-warning" },
+  a_corriger_urgence: { bar: "bg-danger", box: "border-danger/40 bg-danger/7", text: "text-danger" },
 };
 const SEVERITY_TONE: Record<GapSeverity, string> = {
-  urgent: "border-danger/40 bg-danger/[0.05]",
-  majeur: "border-warning/40 bg-warning/[0.05]",
+  urgent: "border-danger/40 bg-danger/5",
+  majeur: "border-warning/40 bg-warning/5",
   mineur: "border-border bg-surface",
   conseil: "border-border bg-surface-2/50",
 };

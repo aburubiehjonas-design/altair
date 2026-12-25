@@ -1,6 +1,6 @@
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
-import type { upcomingExceptions } from "@/lib/services/reservations/reservations";
+import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 import { closeDaysAction, reopenDayAction } from "./actions";
 
 const day = (iso: string) =>

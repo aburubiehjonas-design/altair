@@ -33,7 +33,7 @@ export function RecallBanner({
       data-recall-banner
       className={cn(
         "rounded-2xl border-2 p-4 shadow-xs",
-        sure ? "border-danger bg-danger/[0.08]" : "border-warning bg-warning/[0.10]",
+        sure ? "border-danger bg-danger/8" : "border-warning bg-warning/10",
       )}
     >
       <div className="flex items-start gap-3">
@@ -108,7 +108,7 @@ export function SanitaryAlertBanner({
       role="alert"
       aria-label="Alertes sanitaires en cours"
       data-sanitary-banner
-      className="rounded-2xl border-2 border-danger bg-danger/[0.08] p-4 shadow-xs"
+      className="rounded-2xl border-2 border-danger bg-danger/8 p-4 shadow-xs"
     >
       <div className="flex items-start gap-3">
         <ShieldAlert className={cn("shrink-0 text-danger", large ? "h-8 w-8" : "h-6 w-6")} aria-hidden />

@@ -3,7 +3,7 @@ import type { GlossaryTerm, HelpGuide } from "@/lib/help/types";
 
 /** « Enregistrer » dans une étape devient une pastille qui ressemble au bouton à chercher sur l'écran. */
 export function StepText({ text }: { text: string }) {
-  return text.split(/(«\s*[^»]+?\s*»)/).map((part, i) =>
+  return text.split(/(«[^»]+»)/).map((part, i) =>
     part.startsWith("«") ? (
       <strong key={i} className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-semibold text-fg">
         {part.slice(1, -1).trim()}

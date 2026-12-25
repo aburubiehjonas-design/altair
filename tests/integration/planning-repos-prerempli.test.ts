@@ -5,17 +5,16 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { saveAvailability } from "@/lib/services/team/employee-file";
+import { addShiftFromTemplate, saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import {
-  addShiftFromTemplate,
   createShift,
   moveAbsences,
-  monthPlanningData,
   planningFavoriteAbsences,
   prefillWeeklyRest,
   removeAbsence,
-  saveShiftTemplate,
   setPlanningFavoriteAbsence,
 } from "@/lib/services/team/planning";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
