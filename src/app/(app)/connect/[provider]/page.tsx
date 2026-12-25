@@ -47,9 +47,8 @@ const when = (x: Date | null) =>
 const smallBase =
   "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10 lg:text-meta";
 const small = `${smallBase} hover:border-border-strong`;
-/** Source de la vérification sans adresse web brute : le lien est dans « Détails techniques ». */
-const sourceText = (s: string) =>
-  s.replace(/\s*[;,(]?\s*https?:\/\/[^\s;)]+\)?/g, "").trim() || "documentation officielle";
+/** Source de la vérification : le nom du site suffit, l'adresse complète est dans « Détails techniques ». */
+const sourceText = (s: string) => s.replace(/https?:\/\/([^\s/;,)]+)[^\s;)]*/g, "$1");
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
 
@@ -276,6 +275,8 @@ export default async function ConnectorPage({
                 <dd>{def.officialApi}</dd>
                 <dt className="text-muted">Accès</dt>
                 <dd>{def.auth}</dd>
+                <dt className="text-muted">Source</dt>
+                <dd>{def.source}</dd>
               </dl>
               {def.docsUrl && (
                 <a

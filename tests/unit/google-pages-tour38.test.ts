@@ -9,6 +9,7 @@ describe("pages Google, tour 38", () => {
     const src = page("connect/[provider]");
     expect(src).toMatch(/provider === "google_account"\s*\? "ALTAIR n'écrit sur Google que ce que vous avez validé/);
     const google = CONNECTORS.find((x) => x.provider === "google_account")!;
+    expect(src).toContain('s.replace(/https?:\\/\\/([^\\s/;,)]+)[^\\s;)]*/g, "$1")');
     expect(google.dataScope).not.toMatch(/v\d+\.\d+/);
   });
 
