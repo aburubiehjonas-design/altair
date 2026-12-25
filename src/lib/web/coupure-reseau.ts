@@ -8,17 +8,24 @@ import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
 export const MESSAGE_COUPURE = "Pas de connexion : votre saisie est gardée. Vérifiez le réseau, puis réessayez.";
 
 /** Le réseau marche, mais ALTAIR redémarre (mise en ligne) : vérifier le Wi-Fi ne servirait à rien. */
-export const MESSAGE_MUET = "ALTAIR n'a pas répondu : votre saisie est gardée. Réessayez dans une minute.";
+const versionMuette = (texte: string) =>
+  texte
+    .replace(/^Pas de connexion/, "ALTAIR n'a pas répondu")
+    .replace(/Vérifiez le réseau, puis .*$/, "Réessayez dans une minute.");
+export const MESSAGE_MUET = versionMuette(MESSAGE_COUPURE);
 
 /**
  * Page d'attente du serveur (502, 504) reçue à la place de la réponse, le temps d'une mise en ligne. La saisie finissait sur
  * un écran d'erreur, perdue (appli HACCP, tour 13). Une vraie erreur d'ALTAIR porte un `digest` : elle n'est pas concernée.
  */
-const serveurMuet = (e: unknown): boolean =>
+export const serveurMuet = (e: unknown): boolean =>
   e instanceof Error && !("digest" in e) && /^An unexpected response was received from the server\.?$/i.test(e.message);
-/** L'envoi n'a pas atteint ALTAIR : la page peut tout garder, y compris le mot de passe tapé. */
-export const estMessageCoupure = (m: string | null | undefined) => m === MESSAGE_COUPURE || m === MESSAGE_MUET;
-const messageCoupure = (e: unknown) => (serveurMuet(e) ? MESSAGE_MUET : MESSAGE_COUPURE);
+/** Le bon texte pour cette erreur : `texte` (« Pas de connexion… ») tel quel, ou sa version « ALTAIR n'a pas répondu ». */
+export const selonPanne = (e: unknown, texte: string) => (serveurMuet(e) ? versionMuette(texte) : texte);
+
+/** Envoi perdu par une page sans message à elle (bouton seul) : même distinction entre le réseau et ALTAIR qui redémarre. */
+export const ENVOI_COUPURE = "Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.";
+export const ENVOI_MUET = versionMuette(ENVOI_COUPURE);
 
 /** Événement : le serveur a répondu à un formulaire qui porte `<OpenedSince />` ; `detail` est la durée envoyée. */
 export const REPONSE_RECUE = "altair:reponse-recue";
@@ -74,7 +81,7 @@ export const sansCoupure =
     } catch (e) {
       if (estCoupureReseau(e)) {
         if (cle) finEnvoi(cle, true);
-        return garder({ ...s, status: "error", message: messageCoupure(e) });
+        return garder({ ...s, status: "error", message: selonPanne(e, MESSAGE_COUPURE) });
       }
       if (cle) finEnvoi(cle, false);
       throw e;
@@ -135,20 +142,28 @@ export function avecDelai<R>(envoi: Promise<R>, ms: number): Promise<R> {
 
 /** Même garde pour un geste sans formulaire (glisser un shift, valider des heures) : rien n'a changé, il suffit de refaire. */
 export const GESTE_COUPURE = "Pas de connexion : rien n'a été changé. Vérifiez le réseau, puis recommencez.";
+export const GESTE_MUET = versionMuette(GESTE_COUPURE);
+/** L'envoi n'a pas atteint ALTAIR, réseau ou redémarrage : la page peut tout garder (mot de passe, photo, lignes cochées). */
+export const estMessageCoupure = (m: string | null | undefined) =>
+  m === MESSAGE_COUPURE || m === MESSAGE_MUET || m === GESTE_COUPURE || m === GESTE_MUET;
 export const gesteSansCoupure = <R extends { ok: boolean }>(envoi: Promise<R>) =>
   envoi.catch((e: unknown): { ok: false; message: string } => {
-    if (estCoupureReseau(e)) return { ok: false, message: GESTE_COUPURE };
+    if (estCoupureReseau(e)) return { ok: false, message: selonPanne(e, GESTE_COUPURE) };
     throw e;
   });
 
 /**
  * Même garde pour une action qui renvoie son propre type d'erreur (`{ ok: false, error }`, `{ status: "error" }`…) :
- * une coupure rend `siCoupure`, la saisie reste à l'écran (audit Achats du 23/12, signalé par le chantier RH).
+ * une coupure rend `siCoupure`, la saisie reste à l'écran (audit Achats du 23/12, signalé par le chantier RH). Ses textes
+ * « Pas de connexion… » deviennent « ALTAIR n'a pas répondu… » quand c'est ALTAIR qui redémarre (tour 38).
  */
 export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R): Promise<R> =>
   envoi.catch((e: unknown) => {
-    if (estCoupureReseau(e)) return siCoupure;
-    throw e;
+    if (!estCoupureReseau(e)) throw e;
+    if (!serveurMuet(e) || !siCoupure || typeof siCoupure !== "object" || Array.isArray(siCoupure)) return siCoupure;
+    return Object.fromEntries(
+      Object.entries(siCoupure).map(([k, v]) => [k, typeof v === "string" ? selonPanne(e, v) : v]),
+    ) as R;
   });
 
 /**
@@ -163,7 +178,7 @@ export const sansCoupureErreur =
     try {
       return await action(s, f);
     } catch (e) {
-      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: messageCoupure(e) };
+      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: selonPanne(e, MESSAGE_COUPURE) };
       throw e;
     }
   };

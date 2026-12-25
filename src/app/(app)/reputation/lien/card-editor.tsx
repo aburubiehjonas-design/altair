@@ -23,7 +23,7 @@ import {
   type ReviewCard,
 } from "@/lib/reputation/review-card";
 import { saveReviewCardAction } from "./actions";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 
 type Msg = { from: "moi" | "altair"; text: string; undo?: { avant: ReviewCard; apres: ReviewCard } };
 
@@ -152,7 +152,9 @@ export function CardEditor({
       } catch (e) {
         // Coupure de réseau : la carte modifiée reste à l'écran, à renvoyer une fois le réseau revenu.
         if (estCoupureReseau(e))
-          return setError("Pas de connexion : ce changement n'est pas enregistré. Vérifiez le réseau, puis réessayez.");
+          return setError(
+            selonPanne(e, "Pas de connexion : ce changement n'est pas enregistré. Vérifiez le réseau, puis réessayez."),
+          );
         throw e;
       } finally {
         done();
