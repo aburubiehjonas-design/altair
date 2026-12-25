@@ -357,7 +357,7 @@ function readProductLine(
 function cleanLabel(raw: string): string {
   return raw
     .replace(/(?:[-:;*•.]+|\s[x×])\s*$/i, "")
-    .replace(/(?:\t[\d.,\s]*)+$/, "")
+    .replace(/\t[\d.,\s]*$/, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 300);
@@ -424,7 +424,8 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     .filter(Boolean);
   let number: string | null = null,
     date: string | null = null;
-  for (const r of rows.slice(0, 40)) {
+  for (const row of rows.slice(0, 40)) {
+    const r = row.replace(/\s+/g, " ");
     const n = normalizeLabel(r);
     if (!number) {
       const m =

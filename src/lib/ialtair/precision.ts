@@ -640,7 +640,8 @@ export const demandeRepos = (texte: string): boolean =>
 
 const DOCS = "(?:documents?|contrats?|papiers?|fichiers?|pdf|courriers?|attestations?)";
 const PARLE = "(?:(?:parle|mentionne|cite|evoque|traite|concerne|indique)(?:nt)?|contient|contiennent)";
-const LIAISON = "(?:(?:d un|d une|de la|de l|du|des|de|d|la|le|les|l|un|une|mon|ma|mes|mot|sur) )*";
+// Un mot à la fois : « d un » écrit aussi en un seul choix donnait deux lectures, et le calcul doublait à chaque répétition.
+const LIAISON = "(?:(?:du|des|de|d|la|le|les|l|un|une|mon|ma|mes|mot|sur) )*";
 const CONTENU = [
   ici(
     `dans (?:quels?|lesquels) ${DOCS} (?:est ce qu |qu )?(?:on |il |je )?(?:${PARLE}|est|figure|trouve)(?: t on| t il| on)? (?:ecrit |question )?${LIAISON}(.+)`,
