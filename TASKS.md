@@ -347,13 +347,13 @@
 - [x] Audit 360°, chantier 09, site vitrine, tours 34 à 36 (v0.2134) : durées de confidentialité exactes, questions par thème, inscription et mentions légales plus soignées.
 - [x] Audit 360°, chantier 09, site vitrine, tour 37 (v0.2186) : comparaison des restaurants, journal, accès direct aux modules, motifs du journal en français.
 - [x] Audit 360°, chantier 09, site vitrine, tour 38 (v0.2219) : captures de l'accueil, HACCP, pointeuse, Administratif et RH refaites sur un restaurant fictif bien tenu.
-- [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Images d'un objet groupé, photos HEIC et TIFF : faits (v0.1064, v0.997, v0.2350).
+- [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Images d'un objet groupé, photos HEIC et TIFF : faits (v0.1064, v0.997, v0.2245).
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
 - [x] AltairPDF, factures en tableau et comparaison (v0.1360) : lecture rangée par rangée, lignes décalées ignorées.
 - [x] Audit 360°, chantier 20, tour 34 (v0.2076) : photos en PowerPoint, images JPEG 2000 en PNG, commentaires restants annoncés par « Assainir » (CA20-51 à CA20-53).
-- [x] Audit 360°, chantier 20, tours 35 et 36 (v0.2350) : « PDF en Excel » comparé case par case, photos HEIC converties par le serveur, TIFF à fond transparent refusé, menu des outils de l'éditeur sur téléphone, nom manuscrit lu à une lettre près noirci (CA20-54 à CA20-58).
+- [x] Audit 360°, chantier 20, tours 35 et 36 (v0.2245) : « PDF en Excel » comparé case par case, photos HEIC converties par le serveur, TIFF à fond transparent refusé, menu des outils de l'éditeur sur téléphone, nom manuscrit lu à une lettre près noirci (CA20-54 à CA20-58).
 - [x] Audit 360°, chantier 20, tour 32 (v0.1553) : scan posé de travers redressé avant lecture, dans « Rendre un scan cherchable », « Lire le texte », « Caviarder », Word et Excel ; mots au bord d'une ombre masqués et comptés (CA20-49, CA20-50).
 - [x] Audit 360°, chantier 20, tours 30 et 31 (v0.1520) : signatures horodatées ou à clé récente jugées juste, pages changées nommées, pièces jointes et images extraites sans oubli ni doublon ; « Assainir » et PDF recadrés (CA20-43 à CA20-48).
 - [x] Audit 360°, chantier 20, tour 29 (v0.1481) : « Modifier » retire vraiment l'ancien texte, garde l'espacement et écrit les noms étrangers (CA20-38 à CA20-42).
