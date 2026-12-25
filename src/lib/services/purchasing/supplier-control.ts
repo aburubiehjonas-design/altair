@@ -32,7 +32,7 @@ import {
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
 import { OcrError, ocrReadings, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { mergeReadings, parseDeliveryNoteText, readQuality, withoutLostComma } from "@/lib/ocr/delivery-note-text";
+import { mergeReadings, parseDeliveryNoteText, readEnough, withoutLostComma } from "@/lib/ocr/delivery-note-text";
 import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -41,6 +41,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/steering/ai-budget";
 import { notify } from "@/lib/services/core/feedback";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
@@ -298,14 +299,9 @@ export async function scanDeliveryNote(
     const names = expected.flatMap((e) => [e.name, ...(e.aliases ?? [])]);
     // Une seule lecture perd des virgules ou des lignes entières (cases tracées, colonnes écartées) : le bon est relu autrement
     // tant que tous les produits commandés ne sont pas retrouvés, et les lectures se complètent (C03-156).
-    const notes = (texts: readonly string[]) =>
-      mergeReadings(
-        texts.map((t) => parseDeliveryNoteText(t, names)),
-        names,
-      );
-    const note = notes(
-      await ocrReadings(bytes, mime, (texts) => readQuality(notes(texts), names) >= 2 * expected.length),
-    );
+    const notes = (texts: readonly string[]) => texts.map((t) => parseDeliveryNoteText(t, names));
+    const texts = await ocrReadings(bytes, mime, (all) => readEnough(notes(all), names, expected.length));
+    const note = mergeReadings(notes(texts), names);
     return { ...withoutLostComma(note, expected), engine: "ocr" as const };
   };
   try {
@@ -396,6 +392,8 @@ export async function scanDeliveryNote(
   });
   const control = status === "lu" ? await deliveryNoteControlUnchecked(ctx, o, dbx) : null;
   if (control?.match) await learnReferencesUnchecked(ctx, o, scan.id, control.match, dbx);
+  // Nouvelle page ou photo reprise : l'alerte précédente, pas encore lue, annonçait des manquants qui n'en sont plus.
+  if (status === "lu") await settleGapAlerts(ctx, o.id, dbx);
   // Écart à la lecture : notification immédiate aux personnes qui gèrent les achats de l'établissement.
   if (control?.match && control.match.status === "ecart") {
     const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter(
@@ -424,6 +422,13 @@ export async function scanDeliveryNote(
   }
   return { scanId: scan.id, status, error, control };
 }
+
+/** Alertes d'écart encore non lues d'une commande : réglées, leur texte ne vaut plus. */
+const settleGapAlerts = (ctx: AccessContext, orderId: string, dbx: Parameters<typeof settleNotifications>[0]) =>
+  settleNotifications(dbx, ctx.organizationId, {
+    kinds: ["ecart_fournisseur"],
+    href: `/achats/commandes/${orderId}`,
+  });
 
 type NotePage = NonNullable<Scan["extracted"]>;
 /**
@@ -472,6 +477,7 @@ export async function removeDeliveryNoteScan(ctx: AccessContext, orderId: string
       entityId: o.id,
       before: { scanId, status: r[0]!.status },
     });
+    await settleGapAlerts(ctx, o.id, tx);
   });
 }
 
@@ -1090,6 +1096,7 @@ export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: strin
       before: { ackAt: o.supplierGapsAckAt },
       after: { invoice: ackInvoice },
     });
+    await settleGapAlerts(ctx, o.id, tx);
   });
 }
 

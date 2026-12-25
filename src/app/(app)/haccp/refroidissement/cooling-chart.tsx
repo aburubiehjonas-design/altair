@@ -7,27 +7,50 @@ import { degText } from "@/lib/haccp/cooling-text";
  * Bande de la zone de danger (cible → 63 °C), ligne du délai (2 h par défaut). Aucun point inventé entre deux mesures.
  * Les nombres servent seulement au dessin (pixels), jamais à un calcul de conformité : celui-ci est fait par le serveur.
  */
-export function CoolingChart({
-  curve,
-  targetTemp,
-  maxMinutes,
-  nowMinutes,
-  compact = false,
-  label,
-}: {
+interface ChartProps {
   curve: CurvePoint[];
   targetTemp: string;
   maxMinutes: number;
   nowMinutes?: number | null;
   compact?: boolean;
   label: string;
-}) {
-  if (!curve.length) return null;
+}
+
+/**
+ * C01-236 : au téléphone, la grande courbe a son propre dessin. Réduite de moitié, celle de l'ordinateur s'écrivait en 6 px.
+ */
+export function CoolingChart(p: ChartProps) {
+  if (!p.curve.length) return null;
+  if (p.compact) return <Dessin {...p} W={320} H={120} />;
+  return (
+    <>
+      <Dessin {...p} W={340} H={230} className="sm:hidden" />
+      <Dessin {...p} W={640} H={260} className="max-sm:hidden" />
+    </>
+  );
+}
+
+/** Au plus 6 repères d'heure : un suivi laissé ouvert deux jours en écrivait une centaine les uns sur les autres. */
+export function graduations(xMax: number): number[] {
+  let step = 30;
+  while (xMax / step > 6) step *= 2;
+  return Array.from({ length: Math.floor(xMax / step) + 1 }, (_, i) => i * step);
+}
+
+function Dessin({
+  curve,
+  targetTemp,
+  maxMinutes,
+  nowMinutes,
+  compact = false,
+  label,
+  W,
+  H,
+  className,
+}: ChartProps & { W: number; H: number; className?: string }) {
   const t0 = curve[0]!.at.getTime();
   const pts = curve.map((p) => ({ ...p, m: (p.at.getTime() - t0) / 60_000, v: Number(p.temp) }));
   const target = Number(targetTemp);
-  const W = compact ? 320 : 640,
-    H = compact ? 120 : 260;
   const pad = compact ? { l: 30, r: 10, t: 8, b: 18 } : { l: 40, r: 16, t: 14, b: 30 };
   const xMax = Math.max(maxMinutes + 10, ...pts.map((p) => p.m + 5), (nowMinutes ?? 0) + 5);
   const yMax = Math.max(75, ...pts.map((p) => p.v + 5));
@@ -36,12 +59,14 @@ export function CoolingChart({
   const y = (v: number) => pad.t + ((yMax - v) / (yMax - yMin)) * (H - pad.t - pad.b);
   const exit = pts.find((p) => p.kind !== "debut" && p.v < target);
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.m).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const xTicks = Array.from({ length: Math.floor(xMax / 30) + 1 }, (_, i) => i * 30).filter((m) => m <= xMax);
+  const xTicks = graduations(xMax);
   const yTicks = [0, target, 63].filter((v, i, a) => a.indexOf(v) === i);
+  // Délai collé au bord gauche (suivi resté ouvert longtemps) : son nom passe à droite du trait au lieu d'être coupé.
+  const delaiSerre = x(maxMinutes) - pad.l < 40;
   const last = pts[pts.length - 1]!;
   const tl = (m: number) => (m % 60 === 0 ? `${m / 60} h` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60}`);
   return (
-    <figure className="m-0 min-w-0">
+    <figure className={`m-0 min-w-0 ${className ?? ""}`}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-auto w-full" data-cooling-chart>
         {/* Zone de danger : de la T° cible à 63 °C */}
         <rect
@@ -53,7 +78,13 @@ export function CoolingChart({
           opacity={0.08}
         />
         {!compact && (
-          <text x={W - pad.r - 4} y={y(63) + 12} textAnchor="end" fontSize={12} fill="var(--text-muted)">
+          <text
+            x={x(maxMinutes) - pad.l > 170 ? x(maxMinutes) - 6 : W - pad.r - 4}
+            y={y(63) + 14}
+            textAnchor="end"
+            fontSize={12}
+            fill="var(--text-muted)"
+          >
             zone de danger ({degText(targetTemp)} à 63&nbsp;°C)
           </text>
         )}
@@ -67,7 +98,7 @@ export function CoolingChart({
               stroke="var(--border)"
               strokeDasharray={v === target ? "4 3" : undefined}
             />
-            <text x={pad.l - 4} y={y(v) + 3} textAnchor="end" fontSize={compact ? 9 : 10} fill="var(--text-muted)">
+            <text x={pad.l - 4} y={y(v) + 3} textAnchor="end" fontSize={compact ? 10 : 12} fill="var(--text-muted)">
               {String(v).replace(".", ",")}°
             </text>
           </g>
@@ -82,7 +113,13 @@ export function CoolingChart({
           strokeDasharray="4 3"
           opacity={0.6}
         />
-        <text x={x(maxMinutes) - 3} y={pad.t + 9} textAnchor="end" fontSize={compact ? 9 : 10} fill="var(--danger)">
+        <text
+          x={delaiSerre ? x(maxMinutes) + 5 : x(maxMinutes) - 4}
+          y={pad.t + 9}
+          textAnchor={delaiSerre ? "start" : "end"}
+          fontSize={compact ? 10 : 12}
+          fill="var(--danger)"
+        >
           {tl(maxMinutes)}
         </text>
         {!compact &&

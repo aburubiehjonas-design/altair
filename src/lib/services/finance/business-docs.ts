@@ -36,6 +36,7 @@ import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class DocError extends DomainError {}
 export const MAX_DOC_BYTES = Math.floor(4.5 * 1024 * 1024);
@@ -745,7 +746,7 @@ export async function readDocumentFile(
     await dbx.transaction(async (tx) => {
       await tx.insert(schema.fileDownloads).values({
         organizationId: ctx.organizationId,
-        userId: ctx.userId,
+        userId: lecteurReel(ctx),
         source: file.source,
         entityId: file.entityId,
         fileName: file.fileName,
@@ -995,7 +996,7 @@ export async function* streamVault(
     .filter((e) => mustLogDownload(ok.get(e.docId)!.sensitivity))
     .map((e) => ({
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "vault_zip",
       entityId: e.versionId ?? e.docId,
       fileName: e.path.slice(-200),

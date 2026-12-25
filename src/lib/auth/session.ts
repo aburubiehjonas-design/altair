@@ -250,7 +250,7 @@ export const currentSession = cache(async () => {
     const a = await assistanceAdmin(s.session.impersonatorUserId);
     if (!a) return null;
     assistance = { ...a, expiresAt: s.session.expiresAt };
-    markAssistanceRequest();
+    markAssistanceRequest(a.adminId);
   }
   // Assistance : liée à la société ouverte par l'administrateur, jamais aux autres sociétés du membre
   // (audit ChatGPT SEC-02, v0.563). Une autre société demande une nouvelle ouverture, journalisée.

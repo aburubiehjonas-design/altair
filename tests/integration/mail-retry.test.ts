@@ -149,6 +149,39 @@ describe("renvoi des e-mails en échec", () => {
     expect(await seen()).not.toContain("654321");
   });
 
+  it("une alerte passe devant la newsletter ; son nouvel essai a une heure (C16-139, C16-140)", async () => {
+    const E = schema.emailOutbox;
+    const mails = Array.from({ length: 60 }, (_, i) => ({
+      organizationId: B.org.id,
+      kind: "campagne",
+      toEmail: `client${i}@test.local`,
+      subject: "Newsletter",
+      text: "t",
+      createdAt: at(-30),
+    }));
+    await saveMailSettings(
+      B.ctx,
+      { address: "voisin@gmail.com", senderName: "Voisin", appPassword: "abcdabcdabcdabcd" },
+      "https://altair.test",
+    );
+    await db.insert(E).values(mails);
+    for (const to of ["chef@test.local", "adjoint@refus-temporaire.invalid"])
+      await enqueueMail(db, B.org.id, { kind: "notification", to, subject: "Chambre froide", text: "t" });
+    expect(await nextMailRetryMs(B.org.id)).toBeNull();
+    expect(await deliverOutbox(B.org.id)).toEqual({ sent: 49, failed: 1 });
+    const [chef] = await db
+      .select()
+      .from(E)
+      .where(and(eq(E.organizationId, B.org.id), eq(E.toEmail, "chef@test.local")));
+    expect(chef!.status).toBe("envoye");
+    const wait = (await nextMailRetryMs(B.org.id))!;
+    expect(wait).toBeGreaterThan(4 * 60_000);
+    expect(wait).toBeLessThan(6 * 60_000);
+    // Le reste de la newsletter part au paquet suivant ; rien n'est gardé pour les tests d'après.
+    expect(await deliverOutbox(B.org.id)).toEqual({ sent: 12, failed: 0 });
+    await disconnectMail(B.ctx);
+  });
+
   it("codes de signature et e-mails de plus de 7 jours ne sont pas renvoyés ; boîte coupée : refusé", async () => {
     const [code] = await db
       .insert(schema.emailOutbox)

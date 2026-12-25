@@ -1,8 +1,7 @@
 /**
  * Réseaux sociaux : publication planifiée sur Instagram et Facebook à partir des visuels du Studio.
  * - Calendrier des publications (programmées à la main ou générées automatiquement), validation, annulation, nouvel essai.
- * - Génération automatique (désactivée par défaut, par établissement) : menu du jour enregistré dans le Studio, nouveaux
- *   visuels Événement, fermetures exceptionnelles du calendrier des réservations, beaux avis clients.
+ * - Publications automatiques : `social-auto.ts`.
  * - Publication par l'API Graph de Meta, seulement si la connexion de l'établissement est vérifiée. Sans accès Meta
  *   (cas actuel), rien n'est publié : la publication reste « planifiée, en attente d'accès » pendant 24 h, puis passe en
  *   échec : elle ne part jamais avec des jours de retard.
@@ -15,7 +14,7 @@ import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, gt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, gt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -29,7 +28,6 @@ import {
   isTemplate,
   formatOf,
   type Brand,
-  type StudioContent,
   type StudioTemplate,
 } from "@/lib/studio/rules";
 import {
@@ -44,17 +42,13 @@ import {
   isPostableFormat,
   isRenderFormat,
   mediaCountProblem,
-  nextSlot,
   parisDay,
   parisInstant,
   parisTime,
-  parseHashtags,
   pngSize,
   statFigures,
-  withHashtags,
   type PostKind,
   type SocialNetwork,
-  type SocialSource,
   type SocialStatus,
 } from "@/lib/social/rules";
 import {
@@ -90,6 +84,7 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
+import { automationState } from "@/lib/services/steering/automations";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { publicPhoto } from "@/lib/images/public-photo";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -726,7 +721,7 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
 /** Délai entre deux recherches du compte Instagram quand la page n'en avait pas encore. */
 const IG_RECHECK_MS = 5 * 60_000;
 
-async function activeConnection(
+export async function activeConnection(
   organizationId: string,
   establishmentId: string,
   dbx: DB,
@@ -1337,6 +1332,7 @@ export async function draftCampaignSocialPost(
   dbx: DB | Tx = defaultDb,
 ): Promise<string> {
   assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, input.establishmentId, dbx as DB);
   const [m] = await dbx
     .select({ id: M.id })
     .from(M)
@@ -1469,6 +1465,10 @@ export async function updatePost(
         attempts: before.status === "echec" ? 0 : before.attempts,
         ...(before.status === "echec" ? { external: SANS_DOUTE } : {}),
         lastError: null,
+        // Corrigée par une personne : elle l'a relue, les réglages automatiques ne la reprennent plus.
+        ...(before.status === "planifie"
+          ? { approvedBy: sql`coalesce(${P.approvedBy}, ${ctx.userId})`, approvedAt: new Date() }
+          : {}),
         updatedAt: new Date(),
       })
       .where(
@@ -1871,8 +1871,6 @@ export async function socialStats(
   return { figures: statFigures(rows, { from, to }, network, now), posts: rows };
 }
 
-/* ──────────────── Génération automatique ──────────────── */
-
 export async function loadBrand(organizationId: string, establishmentId: string, dbx: DB): Promise<Brand> {
   const B = schema.studioBrands;
   const [e] = await dbx
@@ -1901,186 +1899,13 @@ export async function loadBrand(organizationId: string, establishmentId: string,
   };
 }
 
-type Settings = typeof S.$inferSelect;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-
-/** Crée la publication automatique (et au besoin son visuel) ; rien si la même origine a déjà une publication. */
-async function createAutoPost(
-  dbx: DB,
-  st: Settings,
-  o: {
-    source: SocialSource;
-    sourceKey: string;
-    at: Date;
-    notAfter?: Date;
-    visualId?: string;
-    newVisual?: StudioContent;
-    format: "carre" | "portrait" | "facebook" | null;
-    caption: string;
-    mediaIds?: string[];
-  },
-): Promise<boolean> {
-  return dbx.transaction(async (tx: Tx) => {
-    const [exists] = await tx
-      .select({ id: P.id })
-      .from(P)
-      .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, o.source), eq(P.sourceKey, o.sourceKey)));
-    if (exists) return false;
-    // Anti-répétition (v0.164) : au-delà du nombre de publications par jour réglé, la publication glisse au jour suivant
-    // (même heure, 7 jours au plus). Le menu du jour n'a de sens que le jour même : il n'est jamais déplacé.
-    if (o.source !== "menu_du_jour") {
-      for (let i = 0; i < 7; i++) {
-        const day = parisDay(o.at);
-        const [n] = await tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(P)
-          .where(
-            and(
-              eq(P.establishmentId, st.establishmentId),
-              ne(P.status, "annule"),
-              gte(P.scheduledAt, parisInstant(day, "00:00")),
-              lt(P.scheduledAt, parisInstant(addDaysIso(day, 1), "00:00")),
-            ),
-          );
-        if ((n?.n ?? 0) < st.maxPostsPerDay) break;
-        const next = new Date(o.at.getTime() + 86_400_000);
-        if (o.notAfter && next.getTime() >= o.notAfter.getTime()) break; // une annonce de fermeture reste avant la fermeture
-        o = { ...o, at: next };
-      }
-    }
-    let visualId = o.visualId ?? null;
-    if (o.newVisual) {
-      const [v] = await tx
-        .insert(V)
-        .values({
-          organizationId: st.organizationId,
-          establishmentId: st.establishmentId,
-          template: o.newVisual.template,
-          format: o.format ?? "carre",
-          title:
-            o.newVisual.template === "evenement"
-              ? `${o.newVisual.data.title ?? "Événement"} · ${o.newVisual.data.when ?? ""}`.slice(0, 120)
-              : (o.newVisual.template === "avis"
-                  ? `Avis ${o.newVisual.data.rating} ★${o.newVisual.data.author ? ` de ${o.newVisual.data.author}` : ""}`
-                  : "Visuel"
-                ).slice(0, 120),
-          content: o.newVisual.data as Record<string, unknown>,
-          caption: o.caption,
-          createdBy: st.updatedBy!,
-        })
-        .returning({ id: V.id });
-      visualId = v!.id;
-    }
-    // Un avis client repris sur les réseaux est toujours relu par une personne (audit Marketing MK-06).
-    const status: SocialStatus = st.requireApproval || o.source === "avis" ? "a_valider" : "planifie";
-    const [p] = await tx
-      .insert(P)
-      .values({
-        organizationId: st.organizationId,
-        establishmentId: st.establishmentId,
-        visualId,
-        source: o.source,
-        sourceKey: o.sourceKey,
-        networks: st.networks,
-        caption: withHashtags(o.caption, parseHashtags(st.hashtags)),
-        scheduledAt: o.at,
-        status,
-        imageFormat: o.format,
-        publicToken: newToken(),
-        mediaIds: o.mediaIds ?? [],
-        ...(status === "planifie" ? { approvedAt: new Date() } : {}),
-      })
-      .onConflictDoNothing()
-      .returning({ id: P.id });
-    if (!p) return false;
-    await writeAudit(tx, {
-      organizationId: st.organizationId,
-      userId: null,
-      action: "social.post_auto",
-      entityType: "social_post",
-      entityId: p.id,
-      after: { source: o.source, sourceKey: o.sourceKey, scheduledAt: o.at.toISOString(), status },
-    });
-    return true;
-  });
-}
-
-/**
- * Une passe de génération pour les établissements dont « Publier seul » (Mes photos) est actif (organisations ni de
- * démonstration ni suspendues). Rend le nombre de publications créées. Seule origine depuis la v0.582 : la photothèque.
- * Menu du jour, événements, fermetures et beaux avis automatiques sont retirés (demande de Jonas du 18/12 : « ça sert à
- * rien », on publie depuis l'écran Programmer) ; d'anciens réglages restés cochés en base sont ignorés.
- */
-export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
-  const O = schema.organizations;
-  const list = await dbx
-    .select({ s: S })
-    .from(S)
-    .innerJoin(O, eq(O.id, S.organizationId))
-    .where(and(eq(O.isDemo, false), isNull(O.suspendedAt), isNotNull(S.updatedBy), eq(S.autoPhotos, true)));
-  let created = 0;
-  for (const { s: st } of list) {
-    const before = created;
-    try {
-      if (st.autoPhotos) {
-        // Ma photothèque : une photo tous les 7 / N jours, la moins récemment publiée d'abord (jamais deux fois avant d'avoir tout publié).
-        const gap = Math.max(1, Math.floor(7 / st.photosPerWeek));
-        const [last] = await dbx
-          .select({ at: P.scheduledAt })
-          .from(P)
-          .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "photo"), ne(P.status, "annule")))
-          .orderBy(desc(P.scheduledAt))
-          .limit(1);
-        const at = nextSlot(now, st.photoTime);
-        if (!last || parisDay(last.at) <= addDaysIso(parisDay(at), -gap)) {
-          for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
-            const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
-            if (!m || !(await toJpeg(m.data, m.mime))) continue; // photo illisible : la suivante
-            const subject = photoSubject(ph.title);
-            const caption = subject ? `${subject}. À très vite !` : "À très vite chez nous !";
-            if (
-              await createAutoPost(dbx, st, {
-                source: "photo",
-                sourceKey: `${ph.id}:${parisDay(at)}`,
-                at,
-                format: null,
-                caption,
-                mediaIds: [ph.id],
-              })
-            )
-              created++;
-            break;
-          }
-        }
-      }
-    } catch (e) {
-      console.error("[réseaux sociaux] génération", st.establishmentId, e);
-    }
-    // Cloche : les personnes qui peuvent valider sont prévenues des publications préparées (une notification par passe).
-    if (created > before && st.requireApproval) {
-      try {
-        const to = await marketingManagers(st.organizationId, st.establishmentId, dbx);
-        const n = created - before;
-        await notify(dbx, st.organizationId, to, {
-          kind: "social_a_valider",
-          establishmentId: st.establishmentId,
-          title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
-          body: `${n > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
-          href: "/instagram",
-        });
-      } catch (e) {
-        console.error("[réseaux sociaux] notification", e);
-      }
-    }
-  }
-  return created;
-}
 
 /**
  * Photos de la photothèque pour Instagram et Facebook (même base que Google, sans les photos de produits) : d'abord celles
  * jamais publiées sur les réseaux pour cet établissement, puis celles dont la dernière publication est la plus ancienne.
  */
-async function socialPhotoQueue(organizationId: string, establishmentId: string, dbx: DB, limit: number) {
+export async function socialPhotoQueue(organizationId: string, establishmentId: string, dbx: DB, limit: number) {
   // Dernière publication de chaque photo, calculée une fois pour toutes (et non photo par photo).
   const uses = sql`(SELECT u.media_id, max(sp.scheduled_at) AS last_use FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS u(media_id) WHERE sp.organization_id = ${organizationId} AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule' GROUP BY u.media_id) AS uses`;
   const lastUse = sql<Date | null>`uses.last_use`;
@@ -2100,9 +1925,6 @@ async function socialPhotoQueue(organizationId: string, establishmentId: string,
     .orderBy(sql`${lastUse} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id))
     .limit(limit);
 }
-
-/** Photos essayées pour une publication automatique : dix fichiers illisibles en tête arrêtaient tout (C12-093). */
-const PHOTOS_ESSAYEES = 60;
 
 /** Page « Mes photos » d'Instagram et Facebook : photos dans l'ordre où ALTAIR les prendra, et dernière publication. */
 export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -2124,7 +1946,7 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
 
 /** Personnes à prévenir : celles qui gèrent le marketing de cet établissement (droits personnels compris). */
-const marketingManagers = async (organizationId: string, establishmentId: string, dbx: DB | Tx) =>
+export const marketingManagers = async (organizationId: string, establishmentId: string, dbx: DB | Tx) =>
   (await membersWithAccess(dbx, organizationId, establishmentId))
     .filter((m) => m.access && hasPermission(m.subject, "marketing.manage"))
     .map((m) => m.id);
@@ -2240,6 +2062,8 @@ export async function runSocialPublisher(
         caption: P.caption,
         publicToken: P.publicToken,
         kind: P.kind,
+        source: P.source,
+        approvedBy: P.approvedBy,
         mediaIds: P.mediaIds,
         videoToken: sql<
           string | null
@@ -2260,6 +2084,11 @@ export async function runSocialPublisher(
       if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(planifiee);
       out.waiting++;
     };
+    // Partie de personne : l'arrêt d'urgence des automatisations la retient, comme les actualités Google.
+    if (p.source !== "manuel" && !p.approvedBy && (await automationState(p.organizationId, dbx)).paused) {
+      await wait("Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure.");
+      return;
+    }
     if (!conn) {
       await wait(AWAITING_ACCESS);
       return;

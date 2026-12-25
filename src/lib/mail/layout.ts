@@ -41,12 +41,25 @@ function inline(line: string): string {
   return out + esc(line.slice(last));
 }
 
+/** Pages du compte : le bouton dit le geste, au lieu de « Ouvrir le lien » (audit 360°, chantier 18, tour 4). */
+const BUTTONS: readonly (readonly [string, string])[] = [
+  ["/reinitialiser", "Choisir mon mot de passe"],
+  ["/mot-de-passe-oublie", "Changer mon mot de passe"],
+  ["/bienvenue", "Créer mon accès"],
+  ["/inscription/confirmer", "Confirmer mon adresse"],
+  ["/profil", "Ouvrir Mon compte"],
+];
+function buttonLabel(url: string): string {
+  const path = /^https?:\/\/[^/?#]+([^?#]*)/.exec(url)?.[1]?.replace(/\/$/, "");
+  return BUTTONS.find(([p]) => p === path)?.[1] ?? "Ouvrir le lien";
+}
+
 /** Lien seul sur sa ligne : bouton bien visible, avec l'adresse en petit dessous (on voit toujours où mène le lien). */
 function button(url: string): string {
   const u = esc(url);
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td style="border-radius:10px;background:${NAVY}">` +
-    `<a href="${u}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:15px;color:#ffffff;text-decoration:none;border-radius:10px">Ouvrir le lien</a>` +
+    `<a href="${u}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:15px;color:#ffffff;text-decoration:none;border-radius:10px">${buttonLabel(url)}</a>` +
     `</td></tr></table><div style="font-size:12px;color:${MUTED};word-break:break-all;margin:0 0 14px">${u}</div>`
   );
 }

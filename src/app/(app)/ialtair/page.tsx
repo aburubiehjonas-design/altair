@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MessageSquarePlus, Trash2 } from "lucide-react";
@@ -10,6 +11,7 @@ import { frDate } from "@/lib/format/date-heure";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { QUESTION_MAX, majuscule } from "@/lib/ialtair/texte";
 import { viewOf } from "@/lib/modules/packs";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { exemples, lireConversation, listerConversations } from "@/lib/services/steering/ialtair";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
@@ -37,6 +39,7 @@ export default async function IaltairPage({
   if (s.tablet || isPlanningOnly(s.ctx) || !peutDemander(s.ctx))
     redirect(depuis ? `/idees?${new URLSearchParams({ depuis })}` : "/idees");
   const view = viewOf(s.org);
+  const appli = storeAppFromUserAgent((await headers()).get("user-agent"));
   const id = texte("c");
   const [conversations, ouverte] = await Promise.all([
     listerConversations(s.ctx),
@@ -85,7 +88,11 @@ export default async function IaltairPage({
           </p>
           <p className="mt-2 max-w-lg text-meta leading-relaxed text-muted">{HONNETE}</p>
         </Sky>
-        <Saisie exemples={exemples(s.ctx, view, 9)} debut={texte("q").slice(0, QUESTION_MAX)} max={QUESTION_MAX} />
+        <Saisie
+          exemples={exemples(s.ctx, view, 9, appli?.code)}
+          debut={texte("q").slice(0, QUESTION_MAX)}
+          max={QUESTION_MAX}
+        />
         {historique && (
           <section>
             <h2 className="mb-2 text-lead font-semibold text-fg">Vos conversations</h2>
@@ -134,7 +141,7 @@ export default async function IaltairPage({
             ) : (
               <li key={m.id}>
                 {m.reponse ? (
-                  <ReponseVue r={m.reponse} />
+                  <ReponseVue r={m.reponse} appli={appli} />
                 ) : (
                   <p className="text-sm text-muted">Cette ancienne réponse ne peut plus être affichée.</p>
                 )}

@@ -520,6 +520,15 @@ describe("droits et isolation", () => {
     );
   });
 
+  it("dans une application, les exemples de son module viennent d'abord, sans ouvrir de droit", () => {
+    const tous = exemples(A.ctx, vue.view, 30);
+    const haccp = exemples(A.ctx, vue.view, 30, "haccp");
+    expect(haccp[0]).toEqual(tous.find((e) => /hygiène|HACCP|relev/i.test(e.sujet + e.question)));
+    expect(haccp.map((e) => e.question).sort()).toEqual(tous.map((e) => e.question).sort());
+    const caisse = seul(["sales.view"]);
+    expect(exemples(caisse, vue.view, 30, "haccp").length).toBe(exemples(caisse, vue.view, 30).length);
+  });
+
   it("un responsable limité à un établissement ne voit que le sien", async () => {
     const chef: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [comptoir] };
     const r = (await poser("CA d'hier", chef)).blocs[0]!;
