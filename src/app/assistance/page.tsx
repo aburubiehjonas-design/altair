@@ -82,13 +82,13 @@ export default function AssistancePage() {
       </section>
       <section data-support-faq>
         <h2>Questions fréquentes</h2>
-        <h3>Comment me connecter ?</h3>
+        <h3 className="mt-4 mb-1 font-semibold">Comment me connecter ?</h3>
         <p>
           Avec l&apos;e-mail (ou le nom d&apos;utilisateur) et le mot de passe de votre compte ALTAIR. Salarié : votre
           responsable vous donne vos identifiants, ou un code pour appairer l&apos;appareil du restaurant (HACCP,
           Pointeuse, Commande).
         </p>
-        <h3>J&apos;ai oublié mon mot de passe</h3>
+        <h3 className="mt-4 mb-1 font-semibold">J&apos;ai oublié mon mot de passe</h3>
         <p>
           Demandez un lien sur la page{" "}
           <Link href="/mot-de-passe-oublie" className="text-accent hover:underline">
@@ -97,17 +97,19 @@ export default function AssistancePage() {
           : il arrive par e-mail et reste valable une heure. Rien reçu ? Regardez les indésirables, ou demandez un lien
           à votre responsable : il le crée depuis Équipe et accès.
         </p>
-        <h3>L&apos;application affiche « Pas de connexion »</h3>
+        <h3 className="mt-4 mb-1 font-semibold">L&apos;application affiche « Pas de connexion »</h3>
         <p>
           Vérifiez le Wi-Fi ou les données mobiles : la page revient dès que la connexion est rétablie. Les relevés
           HACCP et les pointages faits sans réseau restent sur l&apos;appareil, puis partent tout seuls.
         </p>
-        <h3>Je ne vois pas un module</h3>
+        <h3 className="mt-4 mb-1 font-semibold">Je ne vois pas un module</h3>
         <p>
           Chaque application n&apos;ouvre que son module, et seulement si votre responsable vous en a donné
           l&apos;accès.
         </p>
-        <h3 id="supprimer-mon-compte">Supprimer mon compte et mes données</h3>
+        <h3 id="supprimer-mon-compte" className="mt-4 mb-1 font-semibold">
+          Supprimer mon compte et mes données
+        </h3>
         <ul>
           <li>
             Salarié : ouvrez Mon compte, puis « Supprimer mon compte » tout en bas. Votre accès s&apos;arrête aussitôt.

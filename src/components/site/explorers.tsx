@@ -128,7 +128,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
           {/* Téléphone : la page captée sur téléphone, lisible ; la capture d'ordinateur y tombait à 340 px de large. */}
           <div className="st-coupe sm:hidden">
             <figure className="st-phone mx-auto w-[68%] max-w-[280px]">
-              <div className="grid aspect-[560/1212]" style={{ background: m.soft }}>
+              <div className="grid" style={{ background: m.soft, aspectRatio: "560 / 1212" }}>
                 {MODULES.map((mod, k) => {
                   if (!vus.includes(k)) return null;
                   const src = phoneVariant(mod.shots.desktop.src) ?? mod.shots.desktop.src;
