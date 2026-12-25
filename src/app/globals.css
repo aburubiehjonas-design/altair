@@ -733,3 +733,18 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 .overflow-x-auto:has(details[data-annuler][open]) {
   padding-bottom: 12rem;
 }
+/*
+ * iPad et iPhone d'avant iOS 16.2 (appli HACCP, tour 55) : sans `color-mix`, « bg-success/12 » devenait la couleur pleine, et son
+ * texte de la même couleur disparaissait (« Conforme », « À traiter », alertes). Teinte claire écrite en dur pour eux seulement.
+ * « hover:bg-… » n'est pas visé : son nom de classe ne commence pas par « bg- ».
+ */
+@supports not (color: color-mix(in lab, red, red)) {
+  :is([class^="bg-success/"], [class*=" bg-success/"]) { background-color: rgb(25 97 58 / 0.12); }
+  :is([class^="bg-warning/"], [class*=" bg-warning/"]) { background-color: rgb(138 82 0 / 0.12); }
+  :is([class^="bg-danger/"], [class*=" bg-danger/"]) { background-color: rgb(168 51 10 / 0.1); }
+  :is([class^="bg-info/"], [class*=" bg-info/"]) { background-color: rgb(27 95 168 / 0.1); }
+  :is([class^="bg-demo/"], [class*=" bg-demo/"]) { background-color: rgb(116 41 201 / 0.1); }
+  :is(.bg-accent\/5, .bg-accent\/8, .bg-accent\/10) { background-color: rgb(12 57 116 / 0.08); }
+  .bg-fg\/10 { background-color: rgb(15 28 54 / 0.1); }
+  dialog::backdrop { background-color: rgb(15 28 54 / 0.3); }
+}

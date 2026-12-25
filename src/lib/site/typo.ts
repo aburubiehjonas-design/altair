@@ -27,7 +27,10 @@ export function frDeep<T>(v: T): T {
  */
 const WJ = "\u2060";
 export const frShown = (s: string): string =>
-  fr(s).replace(/(?<![\p{L}-])\p{L}{1,6}(?:-\p{L}{1,5}){1,2}(?![\p{L}-])/gu, (w) => w.replaceAll("-", `${WJ}-${WJ}`));
+  fr(s).replace(
+    /(^|[^\p{L}-])(\p{L}{1,6}(?:-\p{L}{1,5}){1,2})(?![\p{L}-])/gu,
+    (_, avant: string, w: string) => avant + w.replaceAll("-", `${WJ}-${WJ}`),
+  );
 
 /** Même règle dans un texte écrit en JSX. `regle` : `fr` pour un texte juridique, où une adresse doit rester copiable. */
 export function frNode(node: ReactNode, regle: (s: string) => string = frShown): ReactNode {
