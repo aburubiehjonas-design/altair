@@ -36,6 +36,13 @@ export function stillCurrent<T extends DatedDoc>(docs: readonly T[]): T[] {
   );
 }
 
+/**
+ * Renouvellement déposé en avance : fichiers encore valables dont l'échéance est avant la nouvelle. En remplacer un
+ * laisserait au contrôleur un papier qui ne vaut peut-être pas encore (C05-105).
+ */
+export const stillValid = <T extends { until?: string }>(docs: readonly T[], expiresOn: string): T[] =>
+  docs.filter((d) => d.until && d.until < expiresOn);
+
 export type ReminderStage = "rappel" | "j30" | "j7" | "passe";
 const stageOf = (days: number, reminderDays: number): ReminderStage | null =>
   days < 0 ? "passe" : days > reminderDays ? null : days <= 7 ? "j7" : days <= 30 ? "j30" : "rappel";
