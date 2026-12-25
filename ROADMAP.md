@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2295.0)** : Aide, audit 360°, tour 56. Guide des objectifs de coûts, installation d'une appli en un bouton, écran d'erreur et guide introuvable plus clairs.
+**25/12/2026 (v0.3460.0)** : Aide, audit 360°, tour 55. Les cinq détails du contre-audit de la v0.2243 sont corrigés, « En clair » n'explique que les mots demandés.
 **25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
 **25/12/2026 (v0.2278)** : AltairPDF, audit 360°, tour 37 : page photographiée de côté ou gondolée remise à plat avant lecture, passages non lus annoncés.
 
