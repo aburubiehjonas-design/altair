@@ -5,14 +5,14 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-322 tables, 4289 colonnes, 1445 clés étrangères, 1529 index, 592 contrôles, 168 déclencheurs.
+323 tables, 4301 colonnes, 1446 clés étrangères, 1532 index, 592 contrôles, 170 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 22 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 59 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [HACCP et hygiène](#haccp) | 60 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
@@ -2566,6 +2566,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [haccp_late_alerts](#t-haccp_late_alerts) | Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). | 7 | RLS par organisation |
 | [haccp_pms_profiles](#t-haccp_pms_profiles) | Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets) et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan… | 17 | RLS par organisation |
 | [haccp_pms_versions](#t-haccp_pms_versions) | HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa version (copie figée du plan + empreinte). | 10 | RLS par organisation |
+| [haccp_sealed_archives](#t-haccp_sealed_archives) | C01-265 : empreintes des dossiers scellés d'un établissement supprimé (ajout seul). | 12 | RLS par organisation |
 | [haccp_sealed_exports](#t-haccp_sealed_exports) | Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF). | 11 | RLS par organisation |
 | [haccp_thermometers](#t-haccp_thermometers) | Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). | 9 | RLS par organisation |
 | [incidents](#t-incidents) | Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… | 18 | RLS par organisation |
@@ -3331,6 +3332,33 @@ Clés étrangères : `establishment_id` → establishments(id), suppression refu
 Index : `haccp_pms_versions_org_idx` `btree (organization_id, establishment_id)` ; `haccp_pms_versions_pkey` (clé primaire) `btree (id)` ; `haccp_pms_versions_uq` (unique) `btree (establishment_id, version)` ; `haccp_pms_versions_validated_by_fkx` `btree (validated_by)`.
 
 Déclencheurs : `haccp_pms_versions_append_only`, `haccp_pms_versions_no_truncate`.
+
+<a id="t-haccp_sealed_archives"></a>
+
+### haccp_sealed_archives
+
+C01-265 : empreintes des dossiers scellés d'un établissement supprimé (ajout seul).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `source_establishment_id` | uuid | non |  |  |
+| `establishment_name` | text | non |  |  |
+| `kind` | text | non |  |  |
+| `period_from` | date | non |  |  |
+| `period_to` | date | non |  |  |
+| `verify_token` | text | non |  | secret |
+| `sha256` | text | non |  |  |
+| `bytes` | integer | oui |  |  |
+| `sealed_at` | timestamptz | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `haccp_sealed_archives_org_idx` `btree (organization_id)` ; `haccp_sealed_archives_pkey` (clé primaire) `btree (id)` ; `haccp_sealed_archives_token_uq` (unique) `btree (verify_token)`.
+
+Déclencheurs : `haccp_sealed_archives_append_only`, `haccp_sealed_archives_no_truncate`.
 
 <a id="t-haccp_sealed_exports"></a>
 
