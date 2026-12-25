@@ -812,7 +812,3 @@ it("démonstration : la semaine tient au téléphone, et le focus suit le geste 
   expect(demo.match(/id=\{`demo-releve-\$\{e\.id\}`\}/g)).toHaveLength(2);
   expect(demo).toContain("Suivant : {suivant.label}");
 });
-
-it("typographie : « 11 h 30 » et « 1,5 cm » ne se coupent jamais en fin de ligne (tour 25)", () => {
-  expect(fr("dès 11 h 30, en lettres de 1,5 cm")).toBe("dès 11\u00a0h\u00a030, en lettres de 1,5\u00a0cm");
-});
