@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1457)** : Marketing (audit 360°, chantier 04, tour 25) : refus anciens respectés sur une fiche en double, journal des accords lisible, liste d'attente à l'heure, QR code d'avis toujours utile.
+**24/12/2026 (v0.1418)** : Marketing (audit 360°, chantier 04, tour 25) : refus anciens respectés sur une fiche en double, journal des accords lisible, liste d'attente à l'heure, QR code d'avis toujours utile.
 
 **24/12/2026 (v0.1456)** : Marketing (audit 360°, chantier 04, tour 24) : accord retiré sur toutes les fiches d'une même personne, conseils de référencement justes, campagnes de groupe complètes.
 
