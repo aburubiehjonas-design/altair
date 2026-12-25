@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { changedSettings } from "@/lib/stock/changed-settings";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -72,7 +73,7 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
       );
       if (other) return { status: "error", message: other };
       saved = id
-        ? (await updateProduct(s.ctx, id, productInput(f), undefined, str(f, "uniteVue"))).id
+        ? (await updateProduct(s.ctx, id, productInput(f), undefined, str(f, "uniteVue"), champsInchanges(f))).id
         : (await createProduct(s.ctx, productInput(f))).id;
     } catch (e) {
       return toError(e, "produits");

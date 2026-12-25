@@ -199,3 +199,32 @@ describe("Colis changé sur la fiche (appli Commande, tour 58)", () => {
     expect(await amount()).toBe("2.0000");
   });
 });
+
+describe("Fiche produit restée ouverte pendant une mercuriale (appli Commande, tour 63)", () => {
+  it("la zone corrigée est enregistrée, le nouveau prix reste et n'est pas daté d'aujourd'hui", async () => {
+    const fiche = { name: "Farine", unit: "kg" as const, category: "food" as const, catalogPriceHt: "1" };
+    const id = (await createProduct(A.ctx, fiche)).id;
+    const prix = { catalogPriceHt: "1.250000", catalogPriceDate: "2026-11-02", supplierRef: "F-12" };
+    await db.update(schema.purchaseItems).set(prix).where(eq(schema.purchaseItems.id, id));
+    // La page montrait encore 1 € et aucune référence ; seule la zone a été changée.
+    const row = await updateProduct(
+      A.ctx,
+      id,
+      { ...fiche, supplierRef: "", storageZone: "Réserve" },
+      undefined,
+      "kg",
+      new Set(["name", "category", "supplierRef", "catalogPriceHt"]),
+    );
+    expect(row).toMatchObject({ ...prix, storageZone: "Réserve" });
+    // Prix vraiment tapé : il remplace.
+    const tape = await updateProduct(
+      A.ctx,
+      id,
+      { ...fiche, catalogPriceHt: "1,4" },
+      undefined,
+      "kg",
+      new Set(["name"]),
+    );
+    expect(Number(tape.catalogPriceHt)).toBe(1.4);
+  });
+});
