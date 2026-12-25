@@ -84,6 +84,11 @@ describe("sélecteur « Aider un restaurant » (AD-19)", () => {
     expect(r[0]!.options.map((o) => o.id)).toEqual(["me"]);
     expect(r[1]!.options.map((o) => o.id)).toEqual(["b"]);
   });
+  it("apostrophe du clavier et espaces doublés : le restaurant est trouvé (C14-124)", () => {
+    const g: SwitchGroup[] = [{ label: HELP_GROUP, options: [{ id: "x", label: "L’Atelier d’Essai" }] }];
+    for (const tape of ["l'atelier", "L’atelier", "atelier  d'essai"])
+      expect(filterSwitchGroups(g, tape, "me")[0]?.options.map((o) => o.id)).toEqual(["x"]);
+  });
   it("aucun résultat : le groupe disparaît", () => {
     expect(filterSwitchGroups(groups, "zzz", "me").map((g) => g.label)).toEqual(["Mon compte"]);
   });
