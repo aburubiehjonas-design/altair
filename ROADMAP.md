@@ -1,6 +1,6 @@
 # Feuille de route
 
-- v0.2310.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 46. Chinois, arabe et cyrillique écrits dans les PDF (C06-156).
+- v0.2114.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 46. Chinois, arabe et cyrillique écrits dans les PDF (C06-156).
 **25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
 **25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
 
