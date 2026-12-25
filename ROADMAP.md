@@ -20,8 +20,6 @@
 **25/12/2026 (v0.2230.0)** : audit 360°, chantier 21 (Google), tour 40 : avis dans une langue rare, réponse en anglais ; textes de Présence plus courts (C21-143 et C21-144).
 **25/12/2026 (v0.2236.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
 **25/12/2026 (v0.2238.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
-**25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
-**25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
 **25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
