@@ -12,8 +12,9 @@
  * Caractères invisibles ramenés par un copier-coller (audit du 23/12, tour 32) : Contacts d'Apple et WhatsApp entourent un
  * numéro de marques de sens de lecture, une page web glisse des espaces de largeur nulle dans une adresse. À l'écran tout paraît
  * juste, mais l'adresse est refusée et le client n'est plus retrouvé. Les liants des emojis et du persan (U+200C, U+200D) restent.
+ * Le caractère nul (U+0000, texte copié d'un PDF) part aussi : la base le refuse, et tout l'enregistrement échouait.
  */
-const INVISIBLE = /[\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+const INVISIBLE = /[\u0000\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 /** Le mot de passe d'une personne se compare au signe près : jamais retouché (celui d'une application, copié-collé, l'est). */
 const SECRET = /^(?!appPassword$).*pass/i;
 

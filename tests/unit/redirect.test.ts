@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { proxyRedirectTo, redirectTo } from "@/lib/http/redirect";
-import { foreignActionOrigin, proxy, unreadablePath } from "@/proxy";
+import { foreignActionOrigin, proxy, searchWithoutNul, unreadablePath } from "@/proxy";
 
 describe("redirections internes (v0.467)", () => {
   it("donne un en-tête Location relatif, jamais l'adresse d'écoute du serveur", () => {
@@ -59,6 +59,18 @@ describe("adresse illisible", () => {
     expect(unreadablePath("/avis/%E0%A4%A")).toBe(true);
     expect(unreadablePath("/avis/caf%C3%A9")).toBe(false);
     expect(unreadablePath("/")).toBe(false);
+  });
+
+  it("un caractère nul dans la recherche est retiré par une redirection, au lieu d'une page en erreur", () => {
+    expect(searchWithoutNul("?q=a%00b&p=2")).toBe("?q=ab&p=2");
+    expect(searchWithoutNul("?q=caf%C3%A9")).toBeNull();
+    const r = proxy(new NextRequest("https://altair.paris/haccp/etiquettes?q=a%00b&p=2"));
+    expect(r.status).toBe(307);
+    const u = new URL(r.headers.get("location")!, "https://altair.paris");
+    expect(u.pathname + u.search).toBe("/haccp/etiquettes?q=ab&p=2");
+    // « //site » n'est jamais renvoyé : le navigateur y lirait une autre adresse.
+    const doubled = proxy(new NextRequest("https://altair.paris//exemple.test?q=%00"));
+    expect(doubled.headers.get("location") ?? "").not.toContain("exemple.test?q=");
   });
   it("route /api illisible (%C0%AF) : 400 en texte, jamais une erreur serveur ; une route lisible passe (v0.878)", () => {
     const bad = proxy(new NextRequest("https://altair.paris/api/social/image/%C0%AF"));
