@@ -45,6 +45,13 @@ const fits = cache(async (s: Ready): Promise<(g: HelpGuide) => boolean> => {
     (g.when !== "equipe-dans-haccp" || team);
 });
 
+/** Gestes de Mon espace d'un responsable qui a aussi sa fiche salarié : pour lui, à côté des gestes de l'équipe. */
+export async function myOwnGuides(s: Ready): Promise<HelpGuide[]> {
+  if (s.tablet || !hasPermission(s.ctx, "team.view")) return [];
+  const mine = guidesFor({ can: (p) => hasPermission(s.ctx, p), open: await opener(s) }, SALARIE_GUIDES);
+  return mine.filter(await fits(s));
+}
+
 /**
  * Question sans réponse parce que le geste existe mais pas pour ce compte : le dire, au lieu de « Rien trouvé ». Seulement
  * faute de droit : le geste d'un module masqué a sa propre réponse (`otherModuleGuide`).
