@@ -5,7 +5,7 @@ import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
-import { requestPath, requirePage } from "@/lib/auth/session";
+import { requestPath, requestPathAndSearch, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
@@ -105,7 +105,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (s.tablet) {
     // Après minuit, l'équipe du soir est encore là : ses prénoms restent en premier jusqu'à 4 h (tour 21).
     const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, serviceDay(new Date())) : [];
-    const back = await requestPath();
+    // Tour 60 : prénom touché avant la fin du chargement, la page revenait sans le lot ni les dates demandés.
+    const back = await requestPathAndSearch();
     // HX-10 (v0.618.2) : prénom obligatoire sur la tablette HACCP dès que l'établissement a des salariés.
     const needPerson = people.length > 0 && !s.tablet.operator?.employeeId;
     // Tour 14 : l'écran qui attend un prénom dit aussi ce qui est en retard.
