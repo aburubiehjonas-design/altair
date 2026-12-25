@@ -701,7 +701,8 @@ export function pennylaneChargeLines(input: {
       const plain: string[] = [];
       // Même ordre des dates que ci-dessus : on remonte depuis la fin et on s'arrête au bord de la fenêtre.
       for (let i = bounds.length - 1; i >= 0 && bounds[i]!.date >= lo && plain.length < 5; i--)
-        if (bounds[i]!.date < inv.date && sameSupplier(bounds[i]!.supplier, inv.thirdParty)) plain.push(bounds[i]!.date);
+        if (bounds[i]!.date < inv.date && sameSupplier(bounds[i]!.supplier, inv.thirdParty))
+          plain.push(bounds[i]!.date);
       // Un relevé couvre au moins deux livraisons : en dessous, aucun ensemble ne peut correspondre.
       const deliveries =
         window.length < 2

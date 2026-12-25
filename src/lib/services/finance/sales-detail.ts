@@ -1,3 +1,4 @@
+import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { and, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -90,11 +91,16 @@ export async function getSalesDetail(
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
   ]);
+  // Des dizaines de milliers de lignes de caisse : entre deux étapes, le serveur répond aux autres personnes (C12-115).
+  await auTourSuivant();
+  const lines = sales.map(toLine),
+    previousLines = previous ? previous.map(toLine) : null;
+  await auTourSuivant();
   return computeSalesDetail({
     period,
     previousPeriod: opts.compare ?? null,
-    lines: sales.map(toLine),
-    previousLines: previous ? previous.map(toLine) : null,
+    lines,
+    previousLines,
     filters: safeFilters(ctx, opts.filters ?? {}),
     servicePeriods,
     withServerDetail,
@@ -118,12 +124,16 @@ export async function listTickets(
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     getOrganization(ctx, dbx),
   ]);
+  await auTourSuivant();
   const lines = sales.map(toLine);
+  await auTourSuivant();
   const tickets = buildTickets(lines, payments.map(toPayment), servicePeriods);
+  await auTourSuivant();
   const withServerDetail = hasPermission(ctx, "team.view");
   const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
   const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T =>
     withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
+  await auTourSuivant();
   return {
     ...res,
     rows: res.rows.map(strip),
