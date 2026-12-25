@@ -50,14 +50,15 @@ export const motsTapes = (tape: string): string[] =>
  */
 export const motsCherches = (tape: string): string[] => [...new Set(motsTapes(tape).map(motSingulier))];
 
-/** Fin d'un mot au singulier, en expression régulière : « poires » trouve « Poire », pas « Poireau ». */
-export const finDeMot = (singulier: string): string => `${sansAccent(singulier)}([^a-z]|$)`;
+/** Un pluriel tapé, en expression régulière : tel quel, ou au singulier en fin de mot (« poires » trouve « Poire », pas « Poireau »). */
+export const finDeMot = (pluriel: string): string => {
+  const mot = sansAccent(pluriel);
+  return `${mot.slice(0, -1)}(${mot.slice(-1)}|[^a-z]|$)`;
+};
 
 /** Un mot tapé est dans `texte` ; un pluriel est un mot fini (« congés » ne trouve pas « Congélateur »). */
-const trouveMot = (texte: string | null | undefined, mot: string): boolean => {
-  const singulier = motSingulier(mot);
-  return trouve(texte, mot) || (singulier !== mot && new RegExp(finDeMot(singulier)).test(sansAccent(texte ?? "")));
-};
+const trouveMot = (texte: string | null | undefined, mot: string): boolean =>
+  motSingulier(mot) === mot ? trouve(texte, mot) : new RegExp(finDeMot(mot)).test(sansAccent(texte ?? ""));
 
 /** Chiffres d'un numéro de téléphone tapé, sans le début national (« 06 12 », « +33 6 12 », « +33 (0)6 12 ») ; vide pour un autre texte. */
 export const chiffresTelephone = (tape: string): string => {
