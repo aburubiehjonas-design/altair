@@ -9,6 +9,7 @@
  * jours d'ouverture du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364). Un jour de fermeture (habituel ou
  * noté) n'attend aucune vente : il ne prend rien de la semaine ni du mois (C19-198).
  */
+import { cache } from "react";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, eq, gte, inArray, isNotNull, lt, lte, desc, sql } from "drizzle-orm";
@@ -82,7 +83,7 @@ export async function planningCostStrip(
 }
 
 async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
-  const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
+  const b = await stripBase(ctx, establishmentId, anyDate, dbx);
   const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
   const shut = await closedDays(ctx, establishmentId, monday, sunday, dbx);
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
@@ -144,7 +145,7 @@ async function fullRealStrip(
   opts: { today: string; clocked: ReadonlyMap<string, { minutes: number | null }> | null },
   dbx: DB,
 ) {
-  const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
+  const b = await stripBase(ctx, establishmentId, anyDate, dbx);
   const { days, org, canSales, monday, sunday } = b;
   const se = schema.salesEntries;
   const sales = canSales
@@ -224,6 +225,9 @@ async function fullRealStrip(
     days: days.map((d) => ({ ...(r.days.find((x) => x.date === d) ?? { ...empty, date: d }), future: d > opts.today })),
   };
 }
+
+/** Lue une seule fois par page : le prévu et le réel partent des mêmes lignes (C10-053). */
+const stripBase = cache(loadStripBase);
 
 async function loadStripBase(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   assertPermission(ctx, "team.view");

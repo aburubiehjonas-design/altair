@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import {
@@ -10,7 +11,7 @@ import {
   publishedWeek,
 } from "@/lib/services/team/employee-space";
 import { runPlanningNotices, sendWeekNotice } from "@/lib/services/team/planning-notices";
-import { myCounters, myMonthHours } from "@/lib/services/team/my-counters";
+import { myCounters, myMonthHours, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { setHourBank } from "@/lib/services/team/hour-bank";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -359,5 +360,28 @@ describe("Alertes de planning qui se remplacent (audit 360°, chantier 16)", () 
     expect((await unread()).map((n) => n.title)).toEqual([expect.stringMatching(/^Planning publié : semaine du /)]);
     await setWeekPublished(A.ctx, est, mon, false);
     await db.update(schema.employees).set({ email: "eva.h@test.local" }).where(eq(schema.employees.id, ids.eva!));
+  });
+
+  it("total de la semaine : une absence constatée n'est pas comptée, comme dans Mes heures (tour 59)", async () => {
+    const eva = await ctxOf(ids.eva!);
+    const past = addDays(mondayOf(today), -28);
+    const add = (n: number) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: ids.eva!,
+        date: addDays(past, n),
+        startTime: "10:00",
+        endTime: "14:00",
+        team: "Salle",
+      });
+    const absent = await add(0);
+    await add(1);
+    await setWeekPublished(A.ctx, est, past, true);
+    await validateShift(A.ctx, absent.id, { noShow: true });
+    expect((await myPlanningWeek(eva, past)).minutes).toBe(480);
+    expect(await myWeekMinutes(eva, past)).toBe(240);
+    // Mois déjà lu par la page : même réponse ; semaine à venir : seul le planning compte.
+    expect(await myWeekMinutes(eva, past, { month: await myMonthHours(eva, past.slice(0, 7)) })).toBe(240);
+    expect(await myWeekMinutes(eva, addDays(MON, 70))).toBeNull();
   });
 });

@@ -4,6 +4,7 @@
  * contrôle de chaque établissement. Les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client).
  * Règles FIN-FORECAST-001 à 004 (docs/regles/FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
 import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -52,8 +53,34 @@ export async function dailyActuals(
 ): Promise<DailyActual[]> {
   await checkScope(ctx, establishmentIds, dbx);
   if (!establishmentIds.length) return [];
+  const read = () => dailyRows(ctx.organizationId, establishmentIds, period, dbx);
+  const rows =
+    dbx === defaultDb
+      ? await KEPT_DAILY.lire(
+          `${ctx.organizationId}|${[...establishmentIds].sort().join(",")}|${period.from}|${period.to}`,
+          () =>
+            empreinteDe(dbx, [
+              { suivie: "sales_entries", org: ctx.organizationId, scopes: establishmentIds, jours: period },
+            ]),
+          read,
+        )
+      : await read();
+  const statusRank = ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"];
+  return rows.map((r) => ({
+    establishmentId: r.establishmentId,
+    date: String(r.date),
+    amountHt: r.amountHt,
+    covers: r.missingCovers !== "0" || r.covers === null ? null : Number(r.covers),
+    status: ([...r.statuses].sort((a, b) => statusRank.indexOf(b) - statusRank.indexOf(a))[0] ??
+      "missing") as DataStatus,
+  }));
+}
+
+/** Ventes additionnées par jour : relues seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
+const KEPT_DAILY = new LectureGardee<Awaited<ReturnType<typeof dailyRows>>>((v) => v.length, 60_000);
+async function dailyRows(org: string, establishmentIds: string[], period: Period, dbx: DB) {
   const s = schema.salesEntries;
-  const rows = await dbx
+  return dbx
     .select({
       establishmentId: s.establishmentId,
       date: s.businessDate,
@@ -65,21 +92,13 @@ export async function dailyActuals(
     .from(s)
     .where(
       and(
-        eq(s.organizationId, ctx.organizationId),
+        eq(s.organizationId, org),
         inArray(s.establishmentId, establishmentIds),
         gte(s.businessDate, period.from),
         lte(s.businessDate, period.to),
       ),
     )
     .groupBy(s.establishmentId, s.businessDate);
-  const statusRank = ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"];
-  return rows.map((r) => ({
-    establishmentId: r.establishmentId,
-    date: String(r.date),
-    amountHt: r.amountHt,
-    covers: r.missingCovers !== "0" || r.covers === null ? null : Number(r.covers),
-    status: (r.statuses.sort((a, b) => statusRank.indexOf(b) - statusRank.indexOf(a))[0] ?? "missing") as DataStatus,
-  }));
 }
 
 /** Fenêtre lue pour trouver la dernière vente et les jours de fermeture habituels. */

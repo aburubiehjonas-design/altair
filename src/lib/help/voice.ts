@@ -66,7 +66,7 @@ export function voiceOf(v: Voice, question: string): Float64Array | null {
   const asked = weigh(v, question);
   if (!asked.length) return null;
   const width = v.ids.size;
-  return Float64Array.from({ length: v.classes }, (_, c) =>
-    asked.reduce((n, [id, x]) => n + x * v.odds[c * width + id]!, 0),
-  );
+  const out = new Float64Array(v.classes);
+  for (const [id, x] of asked) for (let c = 0; c < v.classes; c++) out[c]! += x * v.odds[c * width + id]!;
+  return out;
 }

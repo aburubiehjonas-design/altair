@@ -27,6 +27,8 @@ import {
   reopenPeriod,
 } from "@/lib/services/finance/period-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -255,6 +257,53 @@ describe("Ventes pas toutes reçues avant la clôture (C19-137)", () => {
     expect(gap("2026-10")).toBeNull();
     expect(gap("2026-08")).toBe("Aucune vente du 10/08/2026 au 14/08/2026, 5 jours d'ouverture.");
     expect(gap("2026-07")).toBeNull();
+  });
+});
+
+describe("Factures d'achat pas toutes arrivées avant la clôture (C19-233)", () => {
+  it("le mois sans ses achats est signalé, pas les mois habituels ; même alerte que Mon argent sur Résultat", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Achats en retard SAS" });
+    const id = (await createEstablishment(A.ctx, { companyId: co.id, name: "Achats en retard" })).id;
+    const none = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sans achats" })).id;
+    const months = ["2025-11", "2026-08", "2026-09", "2026-10", "2026-11"];
+    for (const e of [id, none])
+      await importSalesFile(A.ctx, {
+        establishmentId: e,
+        fileName: "ventes.csv",
+        content: [
+          "date;reference;categorie;montant_ttc;taux_tva;couverts",
+          ...months.map((m) => `${m}-10;T${m};Cuisine;1100,00;10;5`),
+        ].join("\n"),
+        today: TODAY,
+      });
+    // 300 € d'achats pour 1 000 € de ventes, sauf novembre 2026 : 20 €. Octobre n'en a aucun.
+    for (const [m, amountHt] of [
+      ["2025-11", "300"],
+      ["2026-08", "300"],
+      ["2026-09", "300"],
+      ["2026-11", "20"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: id,
+        category: "food",
+        label: "Marchandises",
+        periodStart: `${m}-10`,
+        periodEnd: `${m}-10`,
+        amountHt,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    const o = await periodCloseOverview(A.ctx, [id, none], TODAY);
+    const short = o.open.filter((x) => x.purchasesShort);
+    expect(short).toEqual([
+      expect.objectContaining({ establishmentId: id, month: "2026-11" }),
+      expect.objectContaining({ establishmentId: id, month: "2026-10" }),
+    ]);
+    const nov = { from: "2026-11-01", to: "2026-11-30" };
+    const gap = await yearPurchasesGap(A.ctx, [id], nov, await getOperatingResult(A.ctx, [id], nov));
+    expect(gap).toEqual({ currentPct: "2.0", usualPct: "30.0", missingHt: "280.00" });
+    const sep = { from: "2026-09-01", to: "2026-09-30" };
+    expect(await yearPurchasesGap(A.ctx, [id], sep, await getOperatingResult(A.ctx, [id], sep))).toBeNull();
   });
 });
 

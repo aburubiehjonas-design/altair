@@ -54,8 +54,13 @@ export class NotFoundError extends DomainError {
  * requête (code 22P02). Rien ne peut correspondre, c'est une ressource introuvable, pas une panne.
  */
 export function isMalformedId(e: unknown): boolean {
+  return hasPgCode(e, ["22P02"]);
+}
+
+/** L'erreur vient-elle de PostgreSQL avec l'un de ces codes, même enveloppée ? */
+export function hasPgCode(e: unknown, codes: readonly string[]): boolean {
   for (let x: unknown = e, i = 0; x && typeof x === "object" && i < 4; x = (x as { cause?: unknown }).cause, i++)
-    if ((x as { code?: unknown }).code === "22P02") return true;
+    if (codes.includes(String((x as { code?: unknown }).code))) return true;
   return false;
 }
 

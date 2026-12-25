@@ -1345,7 +1345,9 @@ export const avis: Reponseur = async (d) => {
           points.length ? `Cités dans les bons avis : ${points.map((t) => minuscule(t.label)).join(", ")}.` : null,
           critiques.length
             ? `Cités dans les mauvais avis : ${critiques.map((t) => minuscule(t.label)).join(", ")}.`
-            : null,
+            : sens === "mauvais" && nombre
+              ? "Je n'ai reconnu aucun sujet dans les mauvais avis : lisez leur texte dans Réputation."
+              : null,
         ].filter((x) => x !== null)
       : [],
     chiffres: [],

@@ -6,9 +6,10 @@
  *   (nom, quartier), photos partagées seulement.
  * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
  */
-import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { logged } from "@/lib/fallback";
@@ -160,6 +161,31 @@ export async function listRecentComments(
   };
 }
 
+const DEJA_REPONDU = "Ce commentaire a déjà une réponse de votre page : rechargez la page.";
+
+/**
+ * Réponse partie d'ALTAIR à l'instant : Meta peut mettre un moment à la rendre dans la liste des réponses. Passé dix minutes,
+ * seule la liste de Meta compte (réponse supprimée là-bas : on peut en écrire une autre).
+ */
+async function vientDeRepondre(organizationId: string, postId: string, commentId: string, dbx: DB): Promise<boolean> {
+  const A = schema.auditLog;
+  const [r] = await dbx
+    .select({ id: A.id })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "social_post"),
+        eq(A.entityId, postId),
+        eq(A.action, "social.comment_reply"),
+        gte(A.createdAt, sql`now() - interval '10 minutes'`),
+        sql`${A.after}->>'commentId' = ${commentId}`,
+      ),
+    )
+    .limit(1);
+  return !!r;
+}
+
 /** Réponse publique à un commentaire d'une publication de l'établissement, écrite par la personne connectée. */
 export async function replyToPostComment(
   ctx: AccessContext,
@@ -186,13 +212,14 @@ export async function replyToPostComment(
   await requireEstablishment(ctx, p.establishmentId, dbx);
   const c = await engagementConnection(ctx.organizationId, p.establishmentId, dbx, fetcher);
   if (!c) throw new SocialError("Reliez d'abord Facebook et Instagram (Réglages › Connexions).");
-  try {
+  const repondre = async () => {
     // Le commentaire doit bien être sous cette publication (jamais une réponse ailleurs avec le jeton de la page).
     const list = await listComments(c.conn, network, p.external[network]!.id, c.igUsername, fetcher);
     const target = list.find((x) => x.id === input.commentId);
     if (!target) throw new SocialError("Commentaire introuvable sous cette publication (supprimé ?).");
     // Deux clics, deux onglets ou deux personnes : jamais deux réponses de la page au même commentaire (tour 6 Marketing).
-    if (target.answered) throw new SocialError("Ce commentaire a déjà une réponse de votre page : rechargez la page.");
+    if (target.answered || (await vientDeRepondre(ctx.organizationId, p.id, target.id, dbx)))
+      throw new SocialError(DEJA_REPONDU);
     const id = await replyToComment(c.conn, network, target.id, message, fetcher);
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
@@ -203,6 +230,12 @@ export async function replyToPostComment(
       after: { network, commentId: target.id, replyId: id, message },
     });
     return id;
+  };
+  try {
+    // Lire puis répondre prend une seconde chez Meta : deux téléphones au même instant lisaient tous deux « sans réponse ».
+    const r = await siLibre(`commentaire:${p.id}:${network}:${input.commentId}`, repondre);
+    if (!r.pris) throw new SocialError("Une réponse à ce commentaire est déjà en train de partir : rechargez la page.");
+    return r.valeur;
   } catch (err) {
     if (missingPermission(err)) throw new SocialError(RELINK);
     throw metaMessage(err);

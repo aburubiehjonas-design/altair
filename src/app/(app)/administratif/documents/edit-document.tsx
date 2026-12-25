@@ -20,12 +20,16 @@ interface EditableDocument {
 }
 
 /** « Modifier » : le formulaire n'est créé qu'à l'ouverture, la page reste légère avec des centaines de documents. */
-export function EditDocument({ d, est }: { d: EditableDocument; est: string }) {
-  const [opened, setOpened] = useState(false);
+export function EditDocument({ d, est, start = false }: { d: EditableDocument; est: string; start?: boolean }) {
+  const [opened, setOpened] = useState(start);
   const loadedAt = useLoadedAt(d);
   const field = (name: string) => `${name}-${d.id}`;
   return (
-    <details className="open:basis-full" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
+    <details
+      className="open:basis-full"
+      open={start || undefined}
+      onToggle={(e) => e.currentTarget.open && setOpened(true)}
+    >
       <summary className={summaryLink}>Modifier</summary>
       {opened && (
         <ActionForm

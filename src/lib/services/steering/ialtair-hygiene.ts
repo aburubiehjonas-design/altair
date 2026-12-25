@@ -46,7 +46,7 @@ const objet = (phrase: string) => {
     .filter(
       (w) =>
         (propres.has(w) || APPAREIL.test(w)) &&
-        !/^(?:nettoy\w*|lave\w*|laver|degraiss\w*|desinfect\w*|menage|quand|temperatures?|releve\w*|monte\w*|fois|degres?|appareils?|equipements?|fait|ete)$/.test(
+        !/^(?:nettoy\w*|lave\w*|laver|degraiss\w*|desinfect\w*|menage|quand|temperatures?|releve\w*|monte\w*|fois|degres?|appareils?|equipements?|fait|ete|week|end|derniere?)$/.test(
           w,
         ),
     )

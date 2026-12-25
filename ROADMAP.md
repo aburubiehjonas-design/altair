@@ -6,6 +6,19 @@
 
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
+- v0.2188.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 50. Coréen et thaï écrits dans les PDF (C06-165).
+**25/12/2026 (v0.2189)** : Aide, tour 46 : recherche deux fois plus rapide, guides rejoués sur la version 0.2148.
+**25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
+**25/12/2026 (v0.2192)** : Mon compte, audit 360°, chantier 18, tour 8 : données et suppression du compte ouvertes à une personne dont l'accès est fermé (C18-047).
+**25/12/2026 (v0.2193.0)** : audit 360°, chantier 13 (cybersécurité), tour 59 : la copie de ses données suit les accès du jour pour les réponses d'IA.LTAIR.
+
+- v0.2194.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 49. Équipements remis et formations corrigés sans annuler (C06-162 à C06-164).
+**25/12/2026 (v0.2195.0)** : audit 360°, chantier 21 (Google), tour 39 : réponses aux avis étrangers fidèles à la note, langue des avis courts mieux lue, calendrier des actualités plus court (C21-140 à C21-142).
+- v0.2196.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 51. Envoi du document unique noté, photo d’une panne modifiable (C06-166, C06-167).
+**25/12/2026 (v0.2200.0)** : HACCP, audit 360°, tour 36 : étiquettes de cuisine en chinois, arabe et cyrillique, libellés visibles sur tablette, page publique des allergènes (C01-261 à C01-264).
+
+**25/12/2026 (v0.2208)** : Aide, tour 48 : une piste au lieu de « Rien trouvé » quand la recherche doute, et une centaine de synonymes.
+**25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
@@ -19,6 +32,8 @@
 - v0.2186.1 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 52. Le rappel « accident à déclarer » lit les arrêts notés au planning (C06-168).
 - v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
+**25/12/2026 (v0.2204)** : Achats (audit 360°, tour 36) : listes plus courtes au téléphone, comparaisons et doublons de commande corrigés.
+
 **25/12/2026 (v0.2162)** : Achats (audit 360°, tour 35) : TVA mise toute seule à l'import des mercuriales, conditionnements mieux lus.
 **25/12/2026 (v0.2163.0)** : audit 360°, chantier 13 (cybersécurité), tour 56 : recherche automatique des lectures de texte trop lentes dans tout le code.
 
@@ -26,7 +41,6 @@
 **25/12/2026 (v0.2167.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
 
 **25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
-**25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
 **25/12/2026 (v0.2171.0)** : audit 360°, chantier 13 (cybersécurité), tour 57 : un export complet part seulement d'un bouton d'ALTAIR ; un fichier illisible ne coupe plus une archive.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.

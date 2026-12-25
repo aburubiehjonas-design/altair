@@ -17,6 +17,9 @@ export const DUERP_DISCLAIMER =
 /** Rythme de mise à jour et conservation (service-public, fiche F35360, vérifiée le 22/07/2026). */
 export const DUERP_UPDATE_RULE =
   "À mettre à jour à chaque changement important des conditions de travail et, à partir de 11 salariés, au moins une fois par an. Chaque version se garde 40 ans.";
+/** Envoi au service de santé au travail (même fiche, relue le 25/12/2026) : ALTAIR n'envoie rien, il garde la date. */
+export const DUERP_SEND_RULE =
+  "À partir de 11 salariés, chaque mise à jour s'envoie aussi à votre service de santé au travail.";
 export const DUERP_REVIEW_DAYS = 366;
 
 export type DuerpState = "jamais" | "a_publier" | "a_relire" | "a_jour";

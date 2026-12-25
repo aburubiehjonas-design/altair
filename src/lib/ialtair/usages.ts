@@ -6,14 +6,142 @@ import type { Definition } from "./savoir";
 
 const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
+const CONSERVATION = {
+  label: "Service-Public Entreprendre, durées de conservation",
+  url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10029",
+};
+/** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
+const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
+
+/** Un client qui dit avoir été malade, avec ses mots. */
+const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
+const CONTROLE_HYGIENE: Definition = {
+  titre: "Lors d'un contrôle d'hygiène",
+  texte:
+    "Montrez le plan de maîtrise sanitaire, les relevés de température, la traçabilité des produits, le plan de nettoyage signé, les contrôles d'huile, l'attestation de formation à l'hygiène et la liste des allergènes. ALTAIR les réunit dans un seul dossier.",
+  page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+};
+
 const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
   {
     si: [
-      mots("clients?|clientes?|personnes?|table"),
-      mots("malades?|intoxi\\w*|intoxication|tiac|vomi\\w*"),
-      mots("quoi|que faire|comment|dois|grave"),
+      ...GARDER,
+      mots("(?:bulletins?|fiches?)(?: de)? (?:paies?|salaires?)|contrats? de travail|registre du personnel"),
     ],
-    sauf: mots("equipe|salarie\\w*|arrets?|combien|maladie"),
+    dit: {
+      titre: "Garder les papiers de l'équipe",
+      texte:
+        "5 ans pour le double des bulletins de paie, les contrats de travail et le registre du personnel, comptés après le départ pour le registre. Un bulletin remis en version électronique doit rester accessible 50 ans, ou jusqu'aux 75 ans du salarié. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [...GARDER, mots("plannings?|horaires?|pointages?|emargements?|heures")],
+    dit: {
+      titre: "Garder les heures de l'équipe",
+      texte:
+        "1 an au moins pour les heures de travail, 3 ans pour un salarié au forfait en jours. Beaucoup gardent 3 ans, car un salarié peut réclamer des heures pendant ce temps. Source pour les durées de 1 et 3 ans : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [
+      ...GARDER,
+      mots(
+        "factures?|compta\\w*|livres? (?:de caisse|comptables?)|tickets? z|tickets? de caisse|releves? (?:de banque|bancaires?)",
+      ),
+    ],
+    dit: {
+      titre: "Garder les factures",
+      texte:
+        "10 ans après la fin de l'exercice pour les factures d'achat et de vente et les livres comptables. 5 ans pour les relevés de banque et les contrats commerciaux. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [...GARDER, mots("releves?|temperatures?|haccp|tracabilite|bons? de livraison|etiquettes?")],
+    sauf: mots("a quelle|quelle temperature|banque|bancaires?"),
+    dit: {
+      titre: "Garder les relevés d'hygiène",
+      texte:
+        "Suivez la durée écrite dans votre plan de maîtrise sanitaire : je ne connais pas de durée unique fixée pour tous. En cas de doute, demandez à la DDPP de votre département avant de jeter.",
+      page: { href: "/haccp/historique", label: "Voir l'historique HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("periodes? d essai"),
+      mots(
+        "c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
+      ),
+    ],
+    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand"),
+    dit: {
+      titre: "Durée de la période d'essai",
+      texte:
+        "En CDI, 2 mois au plus pour un employé (serveur, cuisinier, plongeur), 3 mois pour un agent de maîtrise, 4 mois pour un cadre. Elle se renouvelle une fois si le contrat le prévoit, par écrit avant la fin ; pas pour une embauche au niveau I, échelon 1. En CDD, 1 jour par semaine de contrat, dans la limite de 2 semaines, ou 1 mois si le contrat dépasse 6 mois. Sources : Code du travail, L1221-19, et fiche du syndicat GHR.",
+      source: {
+        label: "GHR, la période d'essai",
+        url: "https://www.ghr.fr/social/les-obligations-liees-a-l-embauche/le-contrat-de-travail/la-periode-d-essai",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cameras?|video ?surveill\\w*|filmer|filme"),
+      mots("droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle"),
+    ],
+    sauf: mots("prix|coute\\w*|combien"),
+    dit: {
+      titre: "Caméras et équipe",
+      texte:
+        "Oui pour la sécurité, jamais pour surveiller l'équipe en continu. Pas de caméra sur un poste de travail, sauf la caisse, ni dans les pauses et les toilettes. Prévenez l'équipe et les clients par un panneau, consultez le comité social s'il existe, et gardez les images un mois au plus. Source : CNIL.",
+      source: {
+        label: "CNIL, les caméras au travail",
+        url: "https://cnil.fr/fr/la-videosurveillance-videoprotection-au-travail",
+      },
+    },
+  },
+  {
+    si: [
+      mots("chiens?|animal|animaux|chats?"),
+      mots("refuser|interdire|accepter|droit|peux|peut|autorise\\w*|obligatoire|oblige"),
+    ],
+    dit: {
+      titre: "Un chien au restaurant",
+      texte:
+        "C'est vous qui décidez : vous pouvez accepter ou refuser, et l'afficher à l'entrée. Exception : un chien guide ou d'assistance entre toujours, le refuser est puni d'une amende. Aucun animal en cuisine ni en réserve.",
+    },
+  },
+  {
+    si: [mots("clients?|table|personnes?"), mots("(?:sans|pas|refuse de) (?:payer|paye|regler)|parti\\w* sans")],
+    sauf: mots("combien|factures?|traiteur|equipe|salarie\\w*"),
+    dit: {
+      titre: "Un client part sans payer",
+      texte:
+        "Gardez la note, l'heure, la table, les témoins et les images s'il y en a. Ne retenez pas la personne de force. C'est un délit, la filouterie : jusqu'à 6 mois de prison et 7 500 € d'amende. Vous avez 6 ans pour porter plainte au commissariat, à la gendarmerie, ou en ligne si vous ne connaissez pas la personne. Source : Service-Public.",
+      source: {
+        label: "Service-Public, client parti sans payer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1521",
+      },
+    },
+  },
+  {
+    si: [mots("pourboires?"), mots("impos\\w*|impots?|declar\\w*|cotis\\w*|taxe\\w*|charges?|exoner\\w*")],
+    dit: {
+      titre: "Impôt sur les pourboires",
+      texte:
+        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC : 2 916,85 € brut par mois en 2026. Au-dessus, ils sont imposables. Source : Service-Public Entreprendre, loi de finances pour 2026.",
+      source: {
+        label: "Service-Public Entreprendre, pourboires",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18726",
+      },
+    },
+  },
+  {
+    // Sans exiger « que faire ? » : la phrase seule suffit (CA15-57).
+    si: [mots("clients?|clientes?|personnes?|tables?|intoxi\\w*|tiac"), mots(SYMPTOMES)],
+    sauf: mots("equipe|salarie\\w*|serveu\\w*|cuisini\\w*|arrets?|combien|quels?|maladie|qui"),
     dit: {
       titre: "Un client a été malade",
       texte:
@@ -22,13 +150,52 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
+    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|s etouffe|etouffement|brulee?s?|blessee?s?")],
+    sauf: mots("combien|quels?"),
     dit: {
-      titre: "Lors d'un contrôle d'hygiène",
+      titre: "Un client fait un malaise ou se blesse",
       texte:
-        "Montrez le plan de maîtrise sanitaire, les relevés de température, la traçabilité des produits, le plan de nettoyage signé, les contrôles d'huile, l'attestation de formation à l'hygiène et la liste des allergènes. ALTAIR les réunit dans un seul dossier.",
-      page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+        "Appelez le 15 ou le 112 si vous avez un doute, et restez avec la personne. Suivez ce que dit le secours au téléphone. Ensuite, notez l'heure, la table, les témoins et ce qui a été fait, puis prévenez votre assurance.",
     },
+  },
+  {
+    si: [mots("clients?|clientes?"), mots("allergiques?|allergies?"), mots("quoi|que faire|comment|dois|est|a")],
+    sauf: mots("combien|quels?"),
+    dit: {
+      titre: "Un client allergique",
+      texte:
+        "Montrez-lui la liste écrite des allergènes de vos plats : elle est obligatoire. Prévenez la cuisine, qui prépare le plat avec des ustensiles propres. Si vous n'êtes pas sûr d'un ingrédient, dites-le et proposez un autre plat. S'il réagit, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
+  {
+    si: [
+      mots("inspect(?:eur|rice|ion)s?|ddpp|services? veterinaires?|controles? (?:d hygiene|sanitaires?)"),
+      mots(
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)",
+      ),
+    ],
+    sauf: mots("travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter"),
+    dit: CONTROLE_HYGIENE,
+  },
+  {
+    si: [
+      mots("inspect\\w+ du travail|controle (?:de l )?(?:urssaf|inspection du travail)|urssaf"),
+      mots(
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici)|controle|surprise|quoi|que faire|montrer|presenter|preparer",
+      ),
+    ],
+    sauf: mots("combien|quand|dpae|declar\\w*|payer|cotis\\w*|du montant"),
+    dit: {
+      titre: "Contrôle du travail",
+      texte:
+        "Préparez le registre du personnel, les contrats, les déclarations d'embauche, les bulletins de paie, les horaires et les heures faites, et le document unique des risques. La page Contrôle de RH dit, pour chaque salarié, ce qui est prêt et ce qui manque.",
+      page: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
+    },
+  },
+  {
+    si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
+    dit: CONTROLE_HYGIENE,
   },
   {
     si: [mots("extras?"), mots("payer|paye|regler|declarer|declare"), mots("comment")],
@@ -75,6 +242,16 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       texte:
         "Non : un produit décongelé ne se recongèle jamais. Il se garde au froid et s'utilise vite, selon la durée prévue par votre plan de maîtrise sanitaire.",
       page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+    },
+  },
+  {
+    si: [mots("difference"), mots("marges?"), mots("benefices?|resultat")],
+    sauf: mots("\\d+|janvier|hier|mois|semaine"),
+    dit: {
+      titre: "Marge et bénéfice",
+      texte:
+        "La marge est ce qui reste d'une vente une fois les marchandises payées. Le bénéfice est ce qui reste après tout le reste : équipe, loyer, énergie, impôts. On peut donc avoir une bonne marge et aucun bénéfice.",
+      formule: "bénéfice = marge − salaires − loyer − autres charges",
     },
   },
   {
@@ -196,6 +373,324 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
         label: "Code du travail, article L3123-31",
         url: "https://code.travail.gouv.fr/code-du-travail/l3123-31",
       },
+    },
+  },
+  {
+    si: [mots("etudiante?s?"), mots("combien|max\\w*|limite|droit|peut|peuvent|heures?")],
+    sauf: mots("repas|menus?|reduction|tarifs?|clients?|ventes?"),
+    dit: {
+      titre: "Heures d'un étudiant",
+      texte:
+        "Un étudiant français ou européen suit les mêmes limites que les autres salariés. Un étudiant non européen avec un titre de séjour étudiant peut travailler 964 heures par an au plus, et vous le déclarez à la préfecture au moins 2 jours ouvrables avant l'embauche. Un étudiant algérien a ses propres règles : autorisation de travail avant l'embauche. Source : Service-Public.",
+      source: {
+        label: "Service-Public, travail d'un étudiant non européen",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2713",
+      },
+    },
+  },
+  // Tour 40, relu à la source le 25/12/2026.
+  {
+    si: [mots("apprentie?s?"), mots("dimanches?")],
+    sauf: mots("combien|qui|liste|heures"),
+    dit: {
+      titre: "Un apprenti le dimanche",
+      texte:
+        "Oui, en restauration. S'il a moins de 18 ans, il doit avoir deux jours de repos qui se suivent dans la semaine. Source : Service-Public et Code du travail, R3164-1.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      source: {
+        label: "Service-Public, durée du travail avant 18 ans",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2216",
+      },
+    },
+  },
+  {
+    si: [
+      mots("pay\\w*|pai\\w*|remuner\\w*|compt\\w*"),
+      mots("formations?"),
+      mots("heures?|temps|jours?|journees?|dois|obligat\\w*"),
+    ],
+    sauf: mots("combien|qui|liste|total|cout\\w*"),
+    dit: {
+      titre: "Payer les heures de formation",
+      texte:
+        "Oui, le temps de formation décidé par le restaurant se paie comme du travail. Une formation qui n'est pas obligatoire pour le poste peut se faire en partie hors du temps de travail, avec l'accord écrit du salarié et dans la limite de 30 heures par an, sauf accord d'entreprise ou de branche. Source : Code du travail, L6321-6.",
+      source: {
+        label: "Code du travail, article L6321-6",
+        url: "https://code.travail.gouv.fr/code-du-travail/l6321-6",
+      },
+    },
+  },
+  {
+    si: [
+      mots("(?:refuse\\w*|ne veu(?:t|lent) pas|veu(?:t|lent) pas) (?:de )?signer"),
+      mots("contrats?|avenants?|cdd|cdi"),
+    ],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Un salarié qui refuse de signer",
+      texte:
+        "Demandez-lui pourquoi, puis gardez la preuve que le contrat lui a été remis (e-mail, lettre recommandée). Un CDD se remet au plus tard deux jours ouvrables après l'embauche. Sans signature, un juge peut le transformer en CDI, sauf si le salarié refuse de mauvaise foi. Prenez conseil avant de le laisser travailler sans contrat signé.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Éditions Tissot, CDD sans signature",
+        url: "https://www.editions-tissot.fr/actualite/droit-du-travail/contrat-a-duree-determinee-labsence-de-signature-entraine-sa-requalification-sauf-mauvaise-foi-du-salarie",
+      },
+    },
+  },
+  {
+    si: [mots("(?:ai|a|avons) (?:une reservation|un groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?")],
+    sauf: mots("combien|qui|liste|quand"),
+    dit: {
+      titre: "Un groupe à recevoir",
+      texte:
+        "Gardez le nom, le téléphone et l'heure, demandez les allergies et proposez un menu choisi à l'avance. Regardez ensuite si l'équipe prévue ce jour-là suffit, et ajoutez les produits à la prochaine commande.",
+      page: { href: "/planning", label: "Voir l'équipe prévue" },
+    },
+  },
+  {
+    si: [mots("obliger?|imposer|forcer|refuse\\w*|faire travailler|droit de"), mots("jours? feries?|feries?")],
+    sauf: mots("combien|premier mai|1er mai"),
+    dit: {
+      titre: "Travailler un jour férié",
+      texte:
+        "Seul le 1er mai est chômé d'office. Les autres jours fériés se travaillent, sauf si votre convention ou un accord les donne chômés. La convention des hôtels, cafés et restaurants prévoit une contrepartie : lisez-la avant de fixer le planning. Source : Service-Public.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      source: {
+        label: "Service-Public, jours fériés dans le privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2405",
+      },
+    },
+  },
+  {
+    si: [
+      mots("demande\\w*|reclame\\w*|veut|besoin|donner|faire"),
+      mots("(?:attestation|certificat) (?:de travail|employeur|d emploi|de salaire)"),
+    ],
+    sauf: mots("combien|qui|quand"),
+    dit: {
+      titre: "Attestation de travail",
+      texte:
+        "Le salarié peut la créer lui-même dans son espace, à la page Documents : « Attestation employeur », puis « Générer ». Le papier est daté du jour. Le certificat de travail, lui, se remet à son départ.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:je|on) (?:pars?|part|m absente|s absente|serai? absente?) .*|avant (?:de partir|mes vacances|mon depart)",
+      ),
+      mots("vacances|conges?|absente?|partir|depart|m absente"),
+      mots("prepar\\w*|penser|prevoir|verifier|faire|oublier"),
+    ],
+    sauf: mots("combien|qui|quand|commander"),
+    dit: {
+      titre: "Préparer votre absence",
+      texte:
+        "Publiez le planning de toute la période. Donnez à une personne les droits pour les commandes et les contrôles d'hygiène. Payez les factures qui tombent pendant l'absence, passez les commandes régulières, et laissez les numéros utiles en cas de panne. Demandez-moi ensuite « Qu'est-ce que j'ai à faire ? » pour ne rien oublier.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?)|s etouffe)",
+      ),
+    ],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Un client blessé",
+      texte:
+        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
+    },
+  },
+  // Tour 39 : ce qui arrive dans l'équipe. Règles relues à la source le 25/12/2026.
+  {
+    si: [
+      mots(
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+      ),
+    ],
+    sauf: mots("delais?|combien|quels?|quelles?|liste|qui|nombre|dernier"),
+    dit: {
+      titre: "Accident au travail",
+      texte:
+        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      source: {
+        label: "Assurance Maladie, accident du travail : les démarches de l'employeur",
+        url: "https://www.ameli.fr/entreprise/vos-salaries/accident-travail-trajet/demarches",
+      },
+    },
+  },
+  {
+    si: [
+      mots("associee?|comptable|managers?|directeur|directrice|salariee?s?|equipe|serveu\\w+|employee?s?|quelqu un"),
+      mots("voir|voit|voient|acceder|consulter|lire|regarder"),
+      mots("(?:mes|mon|les|le) (?:chiffres?|ca|ventes|comptes?|resultats?|salaires?|marges?)"),
+    ],
+    sauf: mots("je|combien|comment"),
+    dit: {
+      titre: "Qui voit vos chiffres",
+      texte:
+        "Seulement les membres dont le rôle ouvre ces pages, et dans leurs restaurants à eux. Un salarié avec l'accès « Mon planning » ne voit que ses horaires. Ouvrez « Équipe et accès » pour vérifier ou changer ce que chacun peut lire.",
+      page: { href: "/administration/membres", label: "Équipe et accès" },
+    },
+  },
+  {
+    si: [mots("sauvegarde\\w*"), mots("donnees|chiffres|altair|tout")],
+    sauf: mots("comment|faire une|telecharger|exporter"),
+    dit: {
+      titre: "Sauvegarde de vos données",
+      texte:
+        "Oui. La base est sauvegardée chaque nuit et avant chaque mise à jour, et chaque sauvegarde est relue pour vérifier qu'elle est lisible. Celles des sept derniers jours sont gardées. Vous pouvez aussi télécharger vos données vous-même.",
+      page: { href: "/confidentialite", label: "Lire la page Confidentialité" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste"),
+    dit: {
+      titre: "Un vol au restaurant",
+      texte:
+        "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, et il est court pour un vol. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
+      page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
+    },
+  },
+  {
+    si: [mots("enceintes?|grossesse")],
+    sauf: mots("combien|clientes?|table|planning"),
+    dit: {
+      titre: "Une salariée enceinte",
+      texte:
+        "Elle peut s'absenter pour ses examens médicaux obligatoires, sans perte de salaire. Elle est protégée contre le licenciement, totalement pendant le congé de maternité. Demandez au médecin du travail si son poste doit changer (charges lourdes, station debout). Quand elle vous donne ses dates, notez le congé au planning. Source : Code du travail numérique.",
+      page: { href: "/equipe/conges", label: "Noter le congé" },
+      source: {
+        label: "Code du travail numérique, absences liées à la grossesse",
+        url: "https://code.travail.gouv.fr/fiche-service-public/une-salariee-a-t-elle-droit-a-des-absences-liees-a-sa-grossesse",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "sans nouvelles?|abandon(?:ne)? (?:de |son )?poste|ne (?:vient|donne) plus (?:venir|travailler|signe de vie|de nouvelles?)|ne vient plus",
+      ),
+    ],
+    sauf: mots("combien|clients?|fournisseurs?"),
+    dit: {
+      titre: "Un salarié absent sans nouvelles",
+      texte:
+        "Essayez d'abord de le joindre : il peut être malade ou accidenté. Notez l'absence au planning. S'il ne répond pas, une mise en demeure lui demande de justifier son absence et de revenir ; elle laisse au moins 15 jours. Sans réponse, il est présumé démissionnaire. Faites relire le courrier par votre cabinet de paie ou un avocat. Source : Code du travail, L1237-1-1 et R1237-13.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      source: {
+        label: "Code du travail, article R1237-13",
+        url: "https://code.travail.gouv.fr/code-du-travail/r1237-13",
+      },
+    },
+  },
+  {
+    si: [
+      mots("(?:pre ?avis|prevenance|prevenir|delais?|arreter|rompre|terminer|finir|mettre fin|fin|rupture)"),
+      mots("(?:periodes? d |l )?essai"),
+    ],
+    sauf: mots("quand|qui|se termine\\w*|finit|finissent|dates?"),
+    dit: {
+      titre: "Arrêter une période d'essai",
+      texte:
+        "Si vous l'arrêtez, prévenez au moins 24 heures avant s'il est là depuis moins de 8 jours, 48 heures jusqu'à un mois, 2 semaines après un mois, 1 mois après trois mois. Si c'est lui qui part : 48 heures, ou 24 heures avant 8 jours de présence. Le contrat peut prévoir mieux. Source : Code du travail, L1221-25 et L1221-26.",
+      source: {
+        label: "Code du travail, article L1221-25",
+        url: "https://code.travail.gouv.fr/code-du-travail/l1221-25",
+      },
+    },
+  },
+  {
+    si: [
+      mots("delais?|combien de (?:temps|jours)|quand|jusqu a quand"),
+      mots("pay\\w*|regl\\w*|paiement"),
+      mots("(?:un|une facture|les) fournisseurs?|fournisseurs? .*(?:legal\\w*|la loi|maximum)"),
+    ],
+    sauf: mots("mes factures|cette semaine|ce mois(?: ci)?|a venir|prochaine?|demain|moyen|en moyenne|je mets|on met"),
+    dit: {
+      titre: "Délai pour payer un fournisseur",
+      texte:
+        "Le délai écrit sur la facture, et 30 jours après la livraison si rien n'est prévu. La loi fixe des maximums : 20 jours pour la viande fraîche, 30 jours pour les produits périssables, surgelés et plats cuisinés, 30 jours fin de mois pour les alcools forts, 60 jours pour le reste. Un retard coûte 40 € par facture, plus des pénalités. Source : Service-Public Entreprendre, vérifié le 07/08/2026.",
+      source: {
+        label: "Service-Public Entreprendre, délais de paiement",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23211",
+      },
+    },
+  },
+  {
+    si: [mots("ruptures? conventionnelles?")],
+    sauf: mots("combien (?:coute|ca)|cout|calcul\\w*|indemnites?"),
+    dit: {
+      titre: "Rupture conventionnelle",
+      texte:
+        "Un accord entre vous et un salarié en CDI pour finir le contrat. Personne ne peut l'imposer. Après la signature, chacun a 15 jours pour changer d'avis, puis l'administration a 15 jours ouvrables pour vérifier. Le salarié touche au moins l'indemnité de licenciement. Faites-vous accompagner par votre cabinet de paie. Source : Service-Public Entreprendre, vérifié le 07/12/2026.",
+      source: {
+        label: "Service-Public Entreprendre, rupture conventionnelle",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F19030",
+      },
+    },
+  },
+  {
+    si: [mots("retraite"), mots("part|partir|veut|prend|depart|quitte|que faire|comment")],
+    sauf: mots("qui|combien|quand|quels?|bientot|age"),
+    dit: {
+      titre: "Un départ à la retraite",
+      texte:
+        "Demandez une lettre datée au salarié, avec son dernier jour. Prévenez votre cabinet de paie : il calcule le préavis, l'indemnité et le solde. Dans sa fiche, onglet « Contrats », touchez « Terminer le contrat » et indiquez le dernier jour travaillé.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("payer|paye|paie|regler|verser"),
+      mots("extras?|salariee?s?|salaires?|serveu\\w+|equipe|heures?"),
+      mots("(?:en |du )?(?:liquide|especes|cash)|au noir|black"),
+    ],
+    sauf: mots("combien|clients?|factures?"),
+    dit: {
+      titre: "Payer un salaire en espèces",
+      texte:
+        "C'est possible seulement si le salarié le demande, et jusqu'à 1 500 € par mois. Au-dessus, c'est un virement ou un chèque barré. Dans tous les cas, l'embauche est déclarée avant (DPAE) et le salarié reçoit un bulletin de paie. Sources : Code du travail, L3241-1, et Service-Public.",
+      source: {
+        label: "Code du travail, article L3241-1",
+        url: "https://code.travail.gouv.fr/code-du-travail/l3241-1",
+      },
+    },
+  },
+  {
+    si: [
+      mots("papiers?|documents?|pieces?|justificatifs?"),
+      mots("demander?|faut|fournir|reclamer|besoin"),
+      mots("nouveaux?|nouvel(?:le)?|embauch\\w*|recrut\\w*|arrivant"),
+    ],
+    sauf: mots("fournisseurs?|clients?|manque\\w*"),
+    dit: {
+      titre: "Papiers d'un nouveau salarié",
+      texte:
+        "Une pièce d'identité ou un titre de séjour valable, le numéro de Sécurité sociale, l'adresse et un RIB. Un titre de séjour se fait vérifier par la préfecture avant l'embauche. Déclarez l'embauche (DPAE) avant le premier jour, puis faites signer le contrat.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("(?:trouve|cheveux?|insecte|verre|plastique|corps etranger|cafard|mouche)"),
+      mots("clients?|clientes?"),
+      mots("plats?|assiettes?|salades?|soupe|repas|dessert"),
+    ],
+    sauf: mots("combien|quels?"),
+    dit: {
+      titre: "Un client a trouvé quelque chose dans son plat",
+      texte:
+        "Excusez-vous, reprenez l'assiette et proposez un autre plat ou un geste. Gardez ce qui a été trouvé si c'est du verre, du plastique ou un insecte, avec l'étiquette du produit. Cherchez d'où cela vient (coiffe, bac, livraison), retirez le lot si besoin et notez ce que vous avez corrigé.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
     },
   },
 ];

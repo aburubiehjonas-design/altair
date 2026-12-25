@@ -32,7 +32,7 @@ export type Mesure =
 
 /** Un horaire de travail, un relevé, une réservation : ces heures-là ne sont pas celles des ventes. */
 const PAS_DES_VENTES = ici(
-  "plannings?|equipe|personnel|qui|salarie\\w*|serveu\\w*|cuisini\\w*|travaill\\w*|bosse\\w*|heures? sup\\w*|absences?|conges?|repos|reserv\\w*|tables?|livr\\w*|commande\\w*|fournisseurs?|releves?|temperatures?|haccp|retards?|pointage\\w*|meteo|temps|achats?|ferme\\w*|ouvr\\w*|couverts?|clients?|monde|ticket|avis",
+  "menages?|nettoyages?|controles?|plannings?|equipe|personnel|qui|salarie\\w*|serveu\\w*|cuisini\\w*|travaill\\w*|bosse\\w*|heures? sup\\w*|absences?|conges?|repos|reserv\\w*|tables?|livr\\w*|commande\\w*|fournisseurs?|releves?|temperatures?|haccp|retards?|pointage\\w*|meteo|temps|achats?|ferme\\w*|ouvr\\w*|couverts?|clients?|monde|ticket|avis",
 );
 const VENTES = ici("ca|chiffres?|ventes?|vendu\\w*|recettes?|encaisse\\w*|fait|faisons|fais|combien");
 const H = "(\\d{1,2})(?: ?(?:h|heures?) ?(\\d{2})?|(?= (?:et|a) ))";

@@ -18,7 +18,7 @@ import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
-import { eraseOrganization } from "@/lib/services/platform/platform-admin";
+import { eraseOrganization, purgeLeftovers } from "@/lib/services/platform/platform-admin";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { DomainError } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
@@ -262,6 +262,8 @@ export async function closeDueAccounts(info: (line: string) => void, now = new D
   if (reminded) info(`rappels de fermeture : ${reminded}`);
   const r = await runAccountClosures(now, dbx);
   if (r.closed) info(`comptes fermés : ${r.closed}`);
+  const leftovers = await purgeLeftovers(now, dbx);
+  if (leftovers) info(`lignes écrites pendant un effacement, retirées : ${leftovers}`);
   if (r.failed) throw new Error(`${pluriel(r.failed, "compte")} à effacer, effacement impossible`);
   return r;
 }

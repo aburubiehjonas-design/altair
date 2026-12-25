@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import {
   FamilySettingsError,
   createFamily,
@@ -35,6 +36,13 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Bistrot");
   B = await makeTenant("Brasserie");
+  const [co] = await db
+    .insert(schema.companies)
+    .values({ organizationId: A.org.id, legalName: "Société fictive" })
+    .returning({ id: schema.companies.id });
+  await db
+    .insert(schema.establishments)
+    .values({ organizationId: A.org.id, companyId: co!.id, name: "Bistrot du port" });
   const items: [string, string][] = [
     ["Eau gazeuse", "Boissons"],
     ["Jus de pomme", "Boissons"],
@@ -92,6 +100,11 @@ describe("catégories des produits par restaurant (v0.356)", () => {
   });
 
   it("renommer vers une catégorie existante regroupe les produits", async () => {
+    // C03-238 : regrouper supprime une catégorie pour tous les restaurants ; refusé à qui n'en gère qu'une partie.
+    await expect(
+      renameFamily({ ...A.ctx, establishmentIds: [] }, { from: "Boulangerie", to: "Boissons" }),
+    ).rejects.toBeInstanceOf(SharedSettingError);
+    expect((await familiesOf(A.org.id))["Baguette"]).toBe("Boulangerie");
     const r = await renameFamily(A.ctx, { from: "Boulangerie", to: "Boissons" });
     expect(r).toMatchObject({ merged: true, products: 1 });
     expect((await familiesOf(A.org.id))["Baguette"]).toBe("Boissons");

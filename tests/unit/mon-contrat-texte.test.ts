@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyContractText } from "@/app/mon-planning/documents/contract-text";
+import { emptyContractText, noCurrentContractText } from "@/app/mon-planning/documents/contract-text";
 
 const c = { kind: "cdi", weeklyHours: "39.00", startDate: "2026-06-06", endDate: null as string | null };
 describe("Mes documents : contrat sans document déposé", () => {
@@ -12,5 +12,15 @@ describe("Mes documents : contrat sans document déposé", () => {
     expect(emptyContractText({ ...c, endDate: "2026-12-24" }, "2026-12-24")).toMatch(/jusqu'au 24\/12\/2026/);
     expect(emptyContractText({ ...c, startDate: "2027-01-04" }, "2026-12-24")).toMatch(/à partir du 04\/01\/2027/);
     expect(emptyContractText(null, "2026-12-24")).toMatch(/Pas encore de contrat/);
+  });
+
+  it("onglet Moi, sans contrat en cours : contrat à venir, terminé ou absent (tour 60)", () => {
+    expect(noCurrentContractText({ ...c, startDate: "2027-01-04" }, "2026-12-24")).toMatch(
+      /39 h\) commence le 04\/01\/2027\./,
+    );
+    expect(noCurrentContractText({ ...c, endDate: "2026-12-20" }, "2026-12-24")).toMatch(
+      /a pris fin le 20\/12\/2026\./,
+    );
+    expect(noCurrentContractText(null, "2026-12-24")).toBe("Aucun contrat en cours.");
   });
 });

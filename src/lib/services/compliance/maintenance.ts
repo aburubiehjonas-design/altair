@@ -441,6 +441,14 @@ async function premisesOf(ctx: AccessContext, establishmentId: string, tx: Tx) {
   return row!;
 }
 
+function photoMime(photo: Uint8Array): string {
+  if (photo.length > MAX_PHOTO) throw new MaintenanceError("Photo trop lourde : 5 Mo au maximum.");
+  const mime = sniffMime(photo);
+  if (!mime || !mime.startsWith("image/"))
+    throw new MaintenanceError("La photo doit être une image JPEG, PNG ou WebP.");
+  return mime;
+}
+
 export async function reportIssue(
   ctx: AccessContext,
   input: z.input<typeof issueSchema>,
@@ -455,13 +463,7 @@ export async function reportIssue(
     if (!establishmentId) throw new MaintenanceError("Choisissez l'établissement.");
     await requireEstablishment(ctx, establishmentId, dbx);
   }
-  let mime: string | null = null;
-  if (photo && photo.length) {
-    if (photo.length > MAX_PHOTO) throw new MaintenanceError("Photo trop lourde : 5 Mo au maximum.");
-    mime = sniffMime(photo);
-    if (!mime || !mime.startsWith("image/"))
-      throw new MaintenanceError("La photo doit être une image JPEG, PNG ou WebP.");
-  }
+  const mime = photo?.length ? photoMime(photo) : null;
   return dbx.transaction(async (tx) => {
     const e = known ?? (await premisesOf(ctx, establishmentId!, tx));
     const saisie = {
@@ -574,8 +576,11 @@ export async function correctIssue(
   id: string,
   input: z.input<typeof issueSchema>,
   dbx: DB = defaultDb,
+  /** Nouvelle photo ; `null` la retire pour de bon (mauvaise photo, visage) ; absent : elle ne change pas. */
+  photo?: Uint8Array | null,
 ) {
   const d = issueSchema.parse(input);
+  const mime = photo?.length ? photoMime(photo) : null;
   const before = await getIssue(ctx, id, dbx);
   if (before.status === "resolu") throw new MaintenanceError("Cette panne est réparée : rouvrez-la pour la corriger.");
   if (!canCorrectIssue(ctx, before)) {
@@ -597,7 +602,13 @@ export async function correctIssue(
       );
     const [row] = await tx
       .update(p)
-      .set({ equipmentId: e.id, title: d.title, description: d.description, severity: d.severity })
+      .set({
+        equipmentId: e.id,
+        title: d.title,
+        description: d.description,
+        severity: d.severity,
+        ...(photo !== undefined && { photo: mime ? Buffer.from(photo!) : null, photoMime: mime }),
+      })
       .where(and(eq(p.id, before.id), eq(p.status, before.status)))
       .returning({ id: p.id });
     if (!row) throw new MaintenanceError("Le suivi de cette panne vient de changer : rechargez la page.");
@@ -612,8 +623,9 @@ export async function correctIssue(
         title: before.title,
         description: before.description,
         severity: before.severity,
+        photo: before.hasPhoto,
       },
-      after: d,
+      after: { ...d, photo: photo === undefined ? before.hasPhoto : !!mime, photoChanged: photo !== undefined },
     });
     const rank = (s: string) => ISSUE_SEVERITIES.findIndex((x) => x.code === s);
     if (moved || rank(d.severity) < rank(before.severity)) {

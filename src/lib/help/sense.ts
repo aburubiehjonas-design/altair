@@ -6,14 +6,7 @@ import path from "node:path";
  * Un fichier de 2 Mo lu une fois, aucun service extérieur, aucune IA payante. Fabriqué par `scripts/aide-vecteurs.py`.
  * Sans ce fichier, la recherche continue avec les mots seuls.
  */
-type Table = {
-  ids: Map<string, number>;
-  rows: Uint16Array;
-  weights: Uint8Array;
-  dims: number;
-  vectors: Int8Array;
-  norms: Float64Array;
-};
+type Table = { ids: Map<string, number>; rows: Uint16Array; weights: Uint8Array; dims: number; vectors: Int8Array };
 
 let table: Table | null | undefined;
 function load(): Table | null {
@@ -33,7 +26,6 @@ function load(): Table | null {
       weights: new Uint8Array(data, at + 2 * words, words),
       dims,
       vectors: new Int8Array(data, at + 3 * words, rows * dims),
-      norms: new Float64Array(rows),
     };
   } catch (e) {
     console.error("[aide] sens des mots illisible, recherche par les mots seuls", e);
@@ -47,26 +39,12 @@ export const isWord = (w: string) => load()?.ids.has(w) ?? false;
 
 /** Ressemblance de deux mots, de 0 (sans rapport) à 1 (le même). En dessous de 0,2, c'est du bruit. */
 const FLOOR = 0.2;
-/** Longueur au carré d'une ligne, gardée après le premier calcul. */
-const norm = (t: Table, row: number): number => {
-  if (!t.norms[row]) {
-    let sum = 0;
-    for (const v of t.vectors.subarray(row * t.dims, (row + 1) * t.dims)) sum += v * v;
-    t.norms[row] = sum;
-  }
-  return t.norms[row]!;
+/** Longueur du vecteur d'un mot. */
+const sizeOf = (t: Table, at: number) => {
+  let n = 0;
+  for (let k = 0; k < t.dims; k++) n += t.vectors[at + k]! ** 2;
+  return n;
 };
-function alike(t: Table, a: string, b: string): number {
-  if (a === b) return 1;
-  const i = t.ids.get(a);
-  const j = t.ids.get(b);
-  if (i === undefined || j === undefined) return 0;
-  const x = t.rows[i]! * t.dims;
-  const y = t.rows[j]! * t.dims;
-  let dot = 0;
-  for (let k = 0; k < t.dims; k++) dot += t.vectors[x + k]! * t.vectors[y + k]!;
-  return Math.max(0, (dot / Math.sqrt(norm(t, t.rows[i]!) * norm(t, t.rows[j]!)) - FLOOR) / (1 - FLOOR));
-}
 
 /** Un mot très courant (« prendre ») dit moins de choses qu'un mot rare (« grippe »). */
 const weight = (t: Table, w: string) => {
@@ -74,27 +52,73 @@ const weight = (t: Table, w: string) => {
   return i === undefined ? 1 : t.weights[i]! / 255;
 };
 
-/** Mots d'une phrase, avec leur poids. Préparés une seule fois par guide. */
-type Phrase = { words: string[]; ids: number[]; weights: number[]; total: number };
-/** Numéro de chaque mot des guides : la comparaison lit un tableau, au lieu de chercher le mot des milliers de fois. */
+/** Chaque mot des guides a un numéro : comparer des nombres est bien plus rapide que chercher du texte (tour 46). */
 const NUMBERS = new Map<string, number>();
-const numberOf = (w: string) => {
-  const n = NUMBERS.get(w) ?? NUMBERS.size;
-  NUMBERS.set(w, n);
+/** Par numéro : où commence le vecteur du mot (-1 : mot inconnu du dictionnaire), et sa longueur. */
+const PLACES: number[] = [];
+const SIZES: number[] = [];
+const numberOf = (t: Table, w: string) => {
+  let n = NUMBERS.get(w);
+  if (n === undefined) {
+    NUMBERS.set(w, (n = PLACES.length));
+    const i = t.ids.get(w);
+    const at = i === undefined ? -1 : t.rows[i]! * t.dims;
+    PLACES.push(at);
+    SIZES.push(at < 0 ? 0 : sizeOf(t, at));
+  }
   return n;
 };
-const READY = new WeakMap<object, Phrase[]>();
-const ready = (t: Table, phrases: readonly (readonly string[])[]): Phrase[] => {
+
+/** Phrases d'un guide mises bout à bout : `starts` dit où chacune commence. Préparées une seule fois. */
+type Phrases = { words: Int32Array; weights: Float64Array; starts: number[]; totals: number[]; all: Set<string> };
+const READY = new WeakMap<object, Phrases>();
+const ready = (t: Table, phrases: readonly (readonly string[])[]): Phrases => {
   let l = READY.get(phrases);
   if (!l) {
-    l = phrases.map((words) => {
-      const weights = words.map((w) => weight(t, w));
-      return { words: [...words], ids: words.map(numberOf), weights, total: weights.reduce((n, w) => n + w, 0) };
-    });
+    const flat = phrases.flat();
+    const starts = [0];
+    for (const p of phrases) starts.push(starts.at(-1)! + p.length);
+    l = {
+      words: Int32Array.from(flat, (w) => numberOf(t, w)),
+      weights: Float64Array.from(flat, (w) => weight(t, w)),
+      starts,
+      totals: phrases.map((p) => p.reduce((n, w) => n + weight(t, w), 0)),
+      all: new Set(flat),
+    };
     READY.set(phrases, l);
   }
   return l;
 };
+
+/**
+ * Un mot de la question comparé à tous les mots des guides. Les derniers sont gardés : une question se tape lettre à
+ * lettre, et « facture » ou « salarié » reviennent dans presque toutes.
+ */
+const NEARNESS = new Map<string, Float64Array>();
+const KEPT = 200;
+function nearnessOf(t: Table, w: string): Float64Array {
+  let l = NEARNESS.get(w);
+  if (l?.length !== PLACES.length) {
+    l = new Float64Array(PLACES.length);
+    const i = t.ids.get(w);
+    if (i !== undefined) {
+      const x = t.rows[i]! * t.dims;
+      const size = sizeOf(t, x);
+      for (let j = 0; j < l.length; j++) {
+        const y = PLACES[j]!;
+        if (y < 0) continue;
+        let dot = 0;
+        for (let k = 0; k < t.dims; k++) dot += t.vectors[x + k]! * t.vectors[y + k]!;
+        l[j] = Math.max(0, (dot / Math.sqrt(size * SIZES[j]!) - FLOOR) / (1 - FLOOR));
+      }
+    }
+    const same = NUMBERS.get(w);
+    if (same !== undefined) l[same] = 1;
+    if (NEARNESS.size >= KEPT) NEARNESS.delete(NEARNESS.keys().next().value!);
+    NEARNESS.set(w, l);
+  }
+  return l;
+}
 
 /**
  * Pour chaque groupe de phrases (un guide), la ressemblance de sa phrase la plus proche de la question. `null` sans le
@@ -104,38 +128,30 @@ export function senseOf(question: readonly string[], groups: readonly (readonly 
   const t = load();
   if (!t) return null;
   const lists = groups.map((g) => ready(t, g));
-  const unique = [...new Set(question)];
-  const strange = unique.filter((w) => !t.ids.has(w));
-  const asked = unique.filter(
-    (w) => !strange.includes(w) || lists.some((l) => l.some((phrase) => phrase.words.includes(w))),
-  );
+  const asked = [...new Set(question)].filter((w) => t.ids.has(w) || lists.some((l) => l.all.has(w)));
   if (!asked.length) return null;
   const weights = asked.map((a) => weight(t, a));
   const all = weights.reduce((n, w) => n + w, 0);
-  /** Pour un mot des guides : sa ressemblance avec chaque mot de la question, puis la meilleure. */
-  const close: number[][] = new Array(NUMBERS.size);
-  const compare = (id: number, w: string) => {
-    const s = asked.map((a) => alike(t, a, w));
-    s.push(Math.max(...s));
-    return (close[id] = s);
-  };
-  const mine = new Float64Array(asked.length);
-  return lists.map((phrases) => {
+  const near = asked.map((w) => nearnessOf(t, w));
+  const n = asked.length;
+  const mine = new Float64Array(n);
+  return lists.map(({ words, weights: own, starts, totals }) => {
     let best = 0;
-    for (const { words, ids, weights: own, total } of phrases) {
-      mine.fill(0);
+    for (let p = 0; p < totals.length; p++) {
+      for (let i = 0; i < n; i++) mine[i] = 0;
       let sum = 0;
-      for (let k = 0; k < words.length; k++) {
-        const s = close[ids[k]!] ?? compare(ids[k]!, words[k]!);
-        // Sans rapport avec la question : rien à ajouter, c'est le cas de presque tous les mots.
-        const top = s[asked.length]!;
-        if (!top) continue;
+      for (let k = starts[p]!; k < starts[p + 1]!; k++) {
+        const word = words[k]!;
+        let top = 0;
+        for (let i = 0; i < n; i++) {
+          const x = near[i]![word]!;
+          if (x > top) top = x;
+          if (x > mine[i]!) mine[i] = x;
+        }
         sum += own[k]! * top;
-        for (let i = 0; i < asked.length; i++) if (s[i]! > mine[i]!) mine[i] = s[i]!;
       }
-      if (!sum) continue;
-      for (let i = 0; i < asked.length; i++) sum += mine[i]! * weights[i]!;
-      const score = sum / (all + total);
+      for (let i = 0; i < n; i++) sum += mine[i]! * weights[i]!;
+      const score = sum / (all + totals[p]!);
       if (score > best) best = score;
     }
     return best;

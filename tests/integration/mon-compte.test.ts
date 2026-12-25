@@ -229,6 +229,17 @@ describe("Supprimer mon compte", () => {
   });
 });
 
+it("accès retiré partout : la personne copie encore ses données et supprime son compte, avec une trace (C18-047)", async () => {
+  const staff = await makeTenant("Ancienne", "manager");
+  await db.delete(schema.memberships).where(eq(schema.memberships.userId, staff.userId));
+  expect((await accountOverview(staff.userId)).deletion).toBe("possible");
+  expect((await exportMyAccount(staff.userId, meta)).rows[1]![1]).toBe("E-mail");
+  await deleteMyAccount(staff.userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+  expect((await userRow(staff.userId)).email).toMatch(/@altair\.invalid$/);
+  const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, staff.userId));
+  expect(logs.filter((l) => l.action === "account.deleted")).toMatchObject([{ organizationId: null }]);
+});
+
 it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel accès ouvert par l'employeur", async () => {
   const boss = await makeTenant("Employeur");
   const co = await createCompany(boss.ctx, { legalName: "Société fictive" });
@@ -264,7 +275,7 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
   await db
     .insert(schema.aiMessages)
     .values([
-      message("assistant", "r".repeat(40_000), "2026-12-25T10:01:00Z"),
+      message("user", "r".repeat(40_000), "2026-12-25T10:01:00Z"),
       message("user", "Quand suis-je en congé ?", "2026-12-25T10:00:00Z"),
     ]);
   expect((await accountOverview(userId)).employee).toBe(true);
@@ -275,11 +286,11 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
     expect.arrayContaining([
       ["Conversation vide", undefined],
       ["Ma question", "Vous : Quand suis-je en congé ?"],
-      ["Ma question", `IA.LTAIR : ${"r".repeat(21)}`],
+      ["Ma question", `Vous : ${"r".repeat(25)}`],
     ]),
   );
-  expect(copie.findIndex((r) => r[2]?.startsWith("Vous"))).toBeLessThan(
-    copie.findIndex((r) => r[2]?.startsWith("IA.LTAIR")),
+  expect(copie.findIndex((r) => r[2]?.startsWith("Vous : Quand"))).toBeLessThan(
+    copie.findIndex((r) => r[2]?.startsWith("Vous : rrr")),
   );
   expect(Math.max(...copie.map((r) => r[2]?.length ?? 0))).toBeLessThan(32_767);
 
