@@ -2,6 +2,11 @@
 
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
+**25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
+
+**25/12/2026 (v0.1526)** : Achats (audit 360°, tour 25) : une commande groupée interrompue garde les bons frais et ses bons déjà envoyés.
+
+**25/12/2026 (v0.1525)** : Achats (audit 360°, tour 24) : un reliquat garde les frais de livraison si rien n'est arrivé, et n'est plus créé en retard.
 
 **24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
 **25/12/2026 (v0.1414)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
