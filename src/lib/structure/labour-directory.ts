@@ -13,6 +13,7 @@
  * - Le service trouvé est celui du département : la section exacte et le nom de l'inspecteur restent à vérifier.
  * - Résultats gardés en mémoire 7 jours (échec : 1 heure) pour ne pas solliciter l'annuaire à chaque affichage.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 
 export const ANNUAIRE_URL =
   "https://api-lannuaire.service-public.gouv.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records";
@@ -71,7 +72,7 @@ const TTL_OK = 7 * 24 * 3600_000,
   TTL_FAIL = 3600_000;
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
-  const r = await fetch(url, {
+  const r = await appelExterne(url, {
     headers: { Accept: "application/json", "User-Agent": "ALTAIR (logiciel de gestion de restaurant)" },
     signal: AbortSignal.timeout(5000),
     cache: "no-store",

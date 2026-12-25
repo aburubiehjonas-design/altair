@@ -4,6 +4,7 @@
  * tampons : API REST walletobjects (PATCH de l'objet). Documentation : developers.google.com/wallet/retail/loyalty-cards
  * (vérifiée le 18/12/2026).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { createSign } from "node:crypto";
 import type { GoogleWalletConfig } from "./config";
 import { stampsLabel, type WalletCard } from "./card";
@@ -65,7 +66,7 @@ export function saveUrl(card: WalletCard, cfg: GoogleWalletConfig, origin: strin
 }
 
 /** 8 s au plus : la carte se met à jour pendant qu'une personne attend son tampon. */
-const walletFetch: typeof fetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(8_000) });
+const walletFetch: typeof fetch = (url, init) => appelExterne(url, { ...init, signal: AbortSignal.timeout(8_000) });
 
 /** Jeton d'accès OAuth du compte de service (portée wallet_object.issuer). */
 async function accessToken(cfg: GoogleWalletConfig, fetchFn: typeof fetch): Promise<string> {
