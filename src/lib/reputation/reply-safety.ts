@@ -8,6 +8,8 @@
  * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, blessure, discrimination, gestes déplacés,
  *   menace juridique) : à relire.
  * - Avis 1 à 3 ★ dont un mot sort des reproches ordinaires (attente, prix, bruit, goût) : à relire (tours 29 et 31).
+ * - Avis 4 et 5 ★ : à relire s'il raconte un sujet grave, s'il contient un mot inhabituel dans une réserve (« mais… »), ou s'il
+ *   ne contient aucun compliment (tour 36, CA21-06).
  * - Avis écrit dans une autre langue que la réponse : à relire (ou réponse ALTAIR écrite dans la langue de l'avis).
  */
 
@@ -380,6 +382,43 @@ export function draftLanguage(original: string | null, hasTemplate: boolean, fal
   return fallback;
 }
 
+/** Sujets cités en bien dans un avis à 4 ou 5 ★ : jamais retenus pour eux seuls. « Malgré mon handicap, accueil parfait ». */
+const OFTEN_PRAISED = /\benceintes?\b|\bfauteuils? roulants?\b|\bhandicap\w*|\bwheelchair\b|\bpregnant\b/g;
+/** Un compliment, dans une des langues courantes : sans lui, un texte à 4 ou 5 ★ peut être une plainte mal notée. */
+const PRAISE =
+  /\b(?:bon|bonne|bons|bonnes|bien(?!venu)|super|top|parfait|excellen|delici|genial|merci|recommand|ador|aime|regal|agreabl|sympa|gentil|accueillant|chaleureu|souriant|magnifi|superbe|sublime|belle|beau|joli|charmant|formidabl|exceptionnel|incroyabl|impeccabl|savour|ravi|enchant|bravo|incontournabl|fabuleu|merveill|cool|rapide|attentionn|professionnel|copieu|frais|fraich|great|good|nice|lovely|amazing|awesome|love|best|perfect|tast|friendly|wonderful|fantastic|recommend|beautiful|enjoy|fresh|thank|happy|helpful|yum|worth|gem\b|spot on|die for|petits soins|meilleur|remarquabl|exquis|divin|soigne|imbattabl|fete|sans hesit|valide|vacances|tomber par terre|typique|folle ambiance|ambiance folle|etoiles?|vaut le|bueno|buena|rico|gracias|recomend|buon|ottim|grazie|consigli|lecker|gut|schon|danke|empfehl)/;
+/** Mots de compliment que la liste des reproches ordinaires ne connaît pas : retirés avant de chercher un mot inhabituel. */
+const CHEERFUL =
+  /\b(?:regal\w*|meilleure?s?|remarquables?|extraordinaires?|exquise?s?|divine?s?|soignee?s?|imbattables?|typiquement|chichis?|sans hesit\w*|n'hesitez|yeux fermes|pensez a|petits soins|every penny|save room|spot on|hidden gem|to die for|petite police|police (?:du menu|de la carte|d'ecriture))\b/g;
+/** Réserve au milieu des compliments : ce qui suit se lit comme un reproche. « mais aussi », « mais quel régal » n'en sont pas. */
+const RESERVE =
+  /\b(?:mais(?! (?:aussi|surtout|quel|egalement)\b)|dommage|sauf|hormis|cependant|toutefois|par contre|en revanche|malheureusement|seul bemol|but(?! also\b)|however|except|unfortunately|although|pity|shame)\b/;
+/** « Un verre cassé dans la salade, sinon parfait » : ici le reproche est avant. */
+const RESERVE_EITHER = /\b(?:sinon|a part ca|a part cela|otherwise|apart from that|other than that)\b/;
+
+const cheerless = (text: string) => norm(text).replace(CHEERFUL, " ");
+
+/**
+ * Mots inhabituels de la partie d'un avis à 4 ou 5 ★ qui se lit comme un reproche : la réserve après « mais », ou tout le
+ * texte quand il ne contient aucun compliment. Les plats et les prénoms cités dans les compliments ne comptent pas.
+ */
+function unusualInPraise(text: string): string[] {
+  if (text.trim().split(/\s+/).length >= 4 && !PRAISE.test(norm(text))) return unusualWords(cheerless(text));
+  const out = new Set<string>();
+  // Accents retirés phrase par phrase : la recherche se fait sur le texte simplifié, les mots cités viennent de lui.
+  for (const phrase of text.split(/[.!?;\n]+/)) {
+    const t = cheerless(phrase);
+    // « Sinon » annonce ou suit le reproche : toute la phrase est lue.
+    const at = RESERVE_EITHER.test(t) ? 0 : t.search(RESERVE);
+    if (at >= 0) for (const w of unusualWords(t.slice(at))) out.add(w);
+  }
+  return [...out];
+}
+
+/** Sujets graves d'un avis à 4 ou 5 ★ : l'allergie, la grossesse et le handicap y sont le plus souvent un compliment. */
+const gravesInPraise = (text: string) =>
+  sensitiveTopics(cheerless(text).replace(OFTEN_PRAISED, " ")).filter((t) => t.code !== "allergie");
+
 export interface AutoReplyCheck {
   /** Raisons de ne pas publier sans relecture (vide : publiable). */
   hold: string[];
@@ -397,12 +436,14 @@ export function checkAutoReply(
 ): AutoReplyCheck {
   const markers = leftoverMarkers(reply);
   const wrongRatings = ratingMismatch(reply, review.rating);
-  // Un avis positif qui parle d'allergie bien gérée n'a pas besoin d'être retenu : seuls les avis 1 à 3 ★ le sont.
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
-  const topics =
-    review.rating <= 3 ? sensitiveTopics(`${review.text ?? ""}\n${review.translation ?? ""}`).map((t) => t.label) : [];
-  // Avis négatif ou mitigé : une liste de sujets graves est toujours incomplète, un seul mot inhabituel suffit à demander une relecture.
-  const unusual = review.rating <= 3 && !topics.length ? unusualWords(review.translation || review.text) : [];
+  const whole = `${review.text ?? ""}\n${review.translation ?? ""}`;
+  const low = review.rating <= 3;
+  // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
+  const topics = (low ? sensitiveTopics(whole) : gravesInPraise(whole)).map((t) => t.label);
+  // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
+  const read = review.translation || review.text;
+  const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
   const language = reviewLanguage(review.text);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
@@ -413,7 +454,7 @@ export function checkAutoReply(
   if (topics.length) hold.push(`avis sensible (${topics.join(", ")}) : à relire`);
   if (unusual.length)
     hold.push(
-      `avis ${review.rating === 3 ? "mitigé" : "négatif"} avec des mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
+      `${low ? `avis ${review.rating === 3 ? "mitigé" : "négatif"}` : "avis positif qui contient peut-être un reproche"}, mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
     );
   if (language && language !== replyLanguage)
     hold.push(

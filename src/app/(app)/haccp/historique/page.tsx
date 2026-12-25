@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -143,35 +144,38 @@ export default async function HaccpHistoryPage({
             {/* Téléphone (v0.680) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
             <PhoneMore count={shown.length} tablet partout>
               <ul className="divide-y divide-border sm:hidden" data-history-list>
-                {shown.map((r) => (
-                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="min-w-0 font-medium text-fg">{r.item}</p>
-                      <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
-                    </div>
-                    {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                      <span className="num">
-                        {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
-                      </span>
-                      {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
-                      {r.by && <span>· {r.by}</span>}
-                      {r.imported && <Badge tone="info">Importé</Badge>}
-                      {r.conform === null ? null : r.conform ? (
-                        <Badge tone="success">Conforme</Badge>
-                      ) : (
-                        <Badge tone="danger">Non conforme</Badge>
-                      )}
-                    </p>
-                    {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
-                    {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
-                    {r.cancelledAt && (
-                      <p className="mt-1 text-xs">
-                        <Badge>Annulé</Badge> {r.cancelReason}
+                <StagedRows
+                  first={20}
+                  rows={shown.map((r) => (
+                    <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="min-w-0 font-medium text-fg">{r.item}</p>
+                        <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
+                      </div>
+                      {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                        <span className="num">
+                          {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
+                        </span>
+                        {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
+                        {r.by && <span>· {r.by}</span>}
+                        {r.imported && <Badge tone="info">Importé</Badge>}
+                        {r.conform === null ? null : r.conform ? (
+                          <Badge tone="success">Conforme</Badge>
+                        ) : (
+                          <Badge tone="danger">Non conforme</Badge>
+                        )}
                       </p>
-                    )}
-                  </li>
-                ))}
+                      {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
+                      {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                      {r.cancelledAt && (
+                        <p className="mt-1 text-xs">
+                          <Badge>Annulé</Badge> {r.cancelReason}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                />
               </ul>
               <div className="hidden overflow-x-auto sm:block">
                 <table className={tableClass}>
@@ -185,45 +189,48 @@ export default async function HaccpHistoryPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((r) => (
-                      <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
-                        <td className="num whitespace-nowrap">
-                          {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
-                          {scope.establishments.length > 1 && (
-                            <p className="text-xs text-muted">{r.establishmentName}</p>
-                          )}
-                        </td>
-                        <td>
-                          {r.item}
-                          {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                        </td>
-                        <td className="num whitespace-nowrap">{r.value || "—"}</td>
-                        <td>
-                          {r.conform === null ? (
-                            <span className="text-xs text-muted">—</span>
-                          ) : r.conform ? (
-                            <Badge tone="success">Conforme</Badge>
-                          ) : (
-                            <Badge tone="danger">Non conforme</Badge>
-                          )}
-                          {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
-                          {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                          {r.cancelledAt && (
-                            <p className="mt-1 text-xs">
-                              <Badge>Annulé</Badge> {r.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">
-                          {r.by}
-                          {r.imported && (
-                            <p className="mt-1">
-                              <Badge tone="info">Importé</Badge>
-                            </p>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    <StagedRows
+                      first={20}
+                      rows={shown.map((r) => (
+                        <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
+                          <td className="num whitespace-nowrap">
+                            {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
+                            {scope.establishments.length > 1 && (
+                              <p className="text-xs text-muted">{r.establishmentName}</p>
+                            )}
+                          </td>
+                          <td>
+                            {r.item}
+                            {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                          </td>
+                          <td className="num whitespace-nowrap">{r.value || "—"}</td>
+                          <td>
+                            {r.conform === null ? (
+                              <span className="text-xs text-muted">—</span>
+                            ) : r.conform ? (
+                              <Badge tone="success">Conforme</Badge>
+                            ) : (
+                              <Badge tone="danger">Non conforme</Badge>
+                            )}
+                            {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
+                            {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                            {r.cancelledAt && (
+                              <p className="mt-1 text-xs">
+                                <Badge>Annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td className="text-xs">
+                            {r.by}
+                            {r.imported && (
+                              <p className="mt-1">
+                                <Badge tone="info">Importé</Badge>
+                              </p>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    />
                   </tbody>
                 </table>
               </div>

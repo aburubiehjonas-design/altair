@@ -211,6 +211,19 @@ describe("contrôle des bulletins", () => {
     expect(lu("Heures complémentaires 10 % 13,3430 4,50 60,04").heuresComp?.total).toBe("4.50");
   });
 
+  it("taux puis nombre et montant collés par l'espace des milliers (CA02-18)", () => {
+    const lu = (ligne: string) =>
+      readPayslip(`${BULLETIN.replace(/^.*([Hh]eures|[Rr]epas|nourriture).*$/gm, "")}\n${ligne}`).found;
+    expect(lu("Heures supplémentaires 25 % 15,63750 12 187,65").heuresSup?.total).toBe("12.00");
+    expect(lu("Heures supplémentaires 25 % 15,6375 12 187,65").heuresSup?.total).toBe("12.00");
+    expect(lu("Heures supplémentaires 25 % 15,63750 12,00 187,65").heuresSup?.total).toBe("12.00");
+    expect(lu("Avantages repas 4,22 45 189,90").repas?.total).toBe("45.00");
+    // Un vrai montant de plus de mille euros reste entier.
+    expect(lu("Heures supplémentaires 25 % 80,00 15,6375 1 251,00").heuresSup?.total).toBe("80.00");
+    // Taux et montant sans les heures : non reconnu, jamais 15,64 heures.
+    expect(lu("Heures supplémentaires 25 % 15,63750 187,65").heuresSup).toBeUndefined();
+  });
+
   it("bulletin scanné : illisible, rien n'est deviné", () => {
     expect(comparePayslip(readPayslip("   \n "), SENT)).toEqual({ verdict: "illisible", items: [] });
   });

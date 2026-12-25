@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { heure } from "@/lib/haccp/now";
@@ -171,40 +172,43 @@ export default async function ChecklistsPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {runs.map(({ run: r, by }) => (
-                        <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
-                          <td className="num whitespace-nowrap">
-                            {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
-                            <Link
-                              href={`/haccp/checklists/resultats/${r.id}`}
-                              className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
-                            >
-                              {fmtDateTime(r.doneAt)}
-                            </Link>
-                          </td>
-                          <td data-label="Liste de contrôle">
-                            <Link
-                              href={`/haccp/checklists/resultats/${r.id}`}
-                              className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
-                            >
-                              {r.templateName}
-                            </Link>
-                            {r.cancelledAt && (
-                              <p className="text-xs">
-                                <Badge>Annulée</Badge> {r.cancelReason}
-                              </p>
-                            )}
-                          </td>
-                          <td data-label="Résumé" className="text-xs">
-                            <span className="text-success">{r.yesCount} oui</span> ·{" "}
-                            <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
-                            {pluriel(r.naCount, "non évalué", "non évalués")}
-                          </td>
-                          <td data-label="Fait par" className="text-xs">
-                            {by}
-                          </td>
-                        </tr>
-                      ))}
+                      <StagedRows
+                        first={30}
+                        rows={runs.map(({ run: r, by }) => (
+                          <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
+                            <td className="num whitespace-nowrap">
+                              {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
+                              <Link
+                                href={`/haccp/checklists/resultats/${r.id}`}
+                                className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                              >
+                                {fmtDateTime(r.doneAt)}
+                              </Link>
+                            </td>
+                            <td data-label="Liste de contrôle">
+                              <Link
+                                href={`/haccp/checklists/resultats/${r.id}`}
+                                className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                              >
+                                {r.templateName}
+                              </Link>
+                              {r.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>Annulée</Badge> {r.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td data-label="Résumé" className="text-xs">
+                              <span className="text-success">{r.yesCount} oui</span> ·{" "}
+                              <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
+                              {pluriel(r.naCount, "non évalué", "non évalués")}
+                            </td>
+                            <td data-label="Fait par" className="text-xs">
+                              {by}
+                            </td>
+                          </tr>
+                        ))}
+                      />
                     </tbody>
                   </table>
                 </div>

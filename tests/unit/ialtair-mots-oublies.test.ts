@@ -158,6 +158,26 @@ describe("tour 32 : pertes, paiements, métiers et sens d'une évolution (CA15-4
     for (const q of ["ca de novembre", "pourquoi mes ventes baissent", "si mes ventes baissent de 5 %"])
       expect(direTendance(q, [ca("+4,0")]), q).toEqual([ca("+4,0")]);
   });
+  it("« mieux que d'habitude ? » : le sens, d'après le sujet de la réponse", () => {
+    expect(direTendance("c est mieux que d habitude", [ca("+4,0")])[0]!.texte).toMatch(
+      /^Vos ventes sont en hausse : \+4,0 %/,
+    );
+  });
+  it("la nuit n'est pas le relevé de la veille au soir", () => {
+    const releve = dit("haccp", "Températures : chambre", "2,5 °C, relevé hier à 18:48. C'est dans les limites.");
+    expect(motsOublies("la chambre froide a tenu cette nuit", [releve])).toEqual(["cette nuit"]);
+    expect(motsOublies("la chambre froide a tenu hier", [releve])).toEqual([]);
+  });
+  it("un montant ou un taux écrit doit se retrouver dans la réponse", () => {
+    const paie = dit("personnel", "Masse salariale", "Le personnel a coûté 64 485,43 €, soit 34,2 % du CA.");
+    expect(motsOublies("un salarie a 2000 € ca coute combien", [paie])).toEqual(["2000 €"]);
+    expect(motsOublies("mes salaires depassent 35 %", [paie])).toEqual(["35 %"]);
+    const seuil = dit("seuil", "Ventes pour financer 2 000,00 €", "Il faut environ 3 199,49 € de ventes.");
+    expect(motsOublies("combien vendre pour payer 2000 €", [seuil])).toEqual([]);
+    expect(motsOublies("combien coute le gaz par jour", [dit("charges", "Charges", "Gaz : 600 €.")])).toEqual([
+      "par jour",
+    ]);
+  });
   it("un métier que la réponse ne sépare pas est dit", () => {
     const tous = dit("personnel", "Masse salariale", "Le personnel a coûté 1 000 €.");
     expect(motsOublies("combien me coutent les serveurs", [tous])).toEqual(["serveurs"]);

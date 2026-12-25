@@ -8,6 +8,7 @@
  */
 import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
+import { wrap } from "@/lib/compliance/posting-pdf";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -206,14 +207,17 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   };
   header();
   d.lines.forEach((l, i) => {
-    const h = l.ref ? 30 : 22;
+    // Nom entier : coupé à 38 lettres, « Huile d'olive vierge extra bio… » ne disait plus quel bidon livrer (C03-215).
+    const name = wrap(clean(l.name), bold, 9, c.qty - M.x - 34);
+    const h = (l.ref ? 30 : 22) + (name.length - 1) * 11;
     if (y - h < M.bottom + 30) {
       newPage();
       header();
     }
     if (i % 2 === 1) page.drawRectangle({ x: M.x, y: y - h + 12, width: W, height: h, color: SOFT });
-    text(fit(l.name, bold, 9, c.qty - M.x - 34), M.x + 8, y, 9, bold);
-    if (l.ref) text(fit(`Réf. ${l.ref}`, reg, 7.5, c.qty - M.x - 40), M.x + 8, y - 12, 7.5, reg, MUTED);
+    name.forEach((t, k) => text(t, M.x + 8, y - k * 11, 9, bold));
+    if (l.ref)
+      text(fit(`Réf. ${l.ref}`, reg, 7.5, c.qty - M.x - 40), M.x + 8, y - 12 - (name.length - 1) * 11, 7.5, reg, MUTED);
     const ym = l.ref ? y - 5 : y;
     right(qty(l.quantity), c.qty, ym, 9, bold);
     text(fit(l.packaging ?? "-", reg, 7.5, c.billed - c.pack - 40), c.pack, ym, 8, reg, MUTED);
@@ -253,11 +257,13 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
     if (y < M.bottom + 40) newPage();
     text("COMMENTAIRE", M.x, y, 7.5, bold, NAVY);
     y -= 14;
-    for (const raw of d.comment.trim().split("\n").slice(0, 12)) {
-      if (y < M.bottom) newPage();
-      text(fit(raw, reg, 9, W), M.x, y, 9, reg, INK);
-      y -= 12.5;
-    }
+    // La consigne de livraison en entier, sur autant de lignes qu'il faut : le fournisseur n'en lisait que le début.
+    for (const raw of d.comment.trim().split(/\r?\n/))
+      for (const l of raw.trim() ? wrap(clean(raw), reg, 9, W) : [""]) {
+        if (y < M.bottom) newPage();
+        text(l, M.x, y, 9, reg, INK);
+        y -= 12.5;
+      }
   }
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: M.x, y: 40 }, end: { x: A4.w - M.x, y: 40 }, thickness: 0.5, color: RULE });
