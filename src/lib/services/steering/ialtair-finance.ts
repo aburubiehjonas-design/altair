@@ -69,6 +69,7 @@ import {
   dernieresVentes,
   LIGNES_MAX,
   achatsIncomplets,
+  sansFacture,
   aVenir,
   absent,
   blocChiffres,
@@ -1077,8 +1078,10 @@ const manque = (r: OperatingResult) => [
       ]
     : []),
   ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
+  ...[sansFacture(r)].filter((x) => x !== null),
 ];
-const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
+const douteux = (r: OperatingResult) =>
+  r.missingCategories.length > 0 || achatsIncomplets(r) || sansFacture(r) !== null;
 
 /**
  * « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155).
