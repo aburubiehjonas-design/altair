@@ -3,6 +3,7 @@
  * pire ? » après le meilleur jour, « ticket moyen » après des couverts, « il me restera combien ? » après les sorties
  * d'argent. Lue seule, elle partait vers un autre sujet ou perdait la période.
  */
+import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
 
 export type Avant = {
@@ -13,6 +14,8 @@ export type Avant = {
   quand: string;
   /** Le produit de la question d'avant, quand elle en nommait un. */
   produit: string | null;
+  /** La question d'avant nommait un jour de la semaine ou une date. */
+  nommeUnJour?: boolean;
 };
 
 type Suite = {
@@ -35,6 +38,12 @@ const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "s
 const jourDeLaDate = (quand: string) => {
   const m = /^le (\d{2})\/(\d{2})\/(\d{4})$/.exec(quand);
   return m ? JOURS[new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00Z`).getUTCDay()] : undefined;
+};
+
+/** « le 17/12/2026 » : « le 10/12/2026 ». */
+const septJoursAvant = (quand: string) => {
+  const m = /^le (\d{2})\/(\d{2})\/(\d{4})$/.exec(quand);
+  return m ? `le ${addDaysIso(`${m[3]}-${m[2]}-${m[1]}`, -7).split("-").reverse().join("/")}` : null;
 };
 
 const MOIS =
@@ -163,6 +172,15 @@ const SUITES: readonly Suite[] = [
   },
   // « Meilleure semaine de l'année », puis « la pire ? » : la même réponse donne les deux.
   { mots: ENVERS, apres: VENTES, dite: /semaine par semaine|semaine(?= |$)/, question: pareil },
+  // « Heures de Lou en décembre », puis « ça m'a coûté combien ? » : son salaire ne se dit pas ici (CA15-35).
+  {
+    mots: seule(
+      "(?:ca |cela |il |elle )?(?:m |me |nous |on )?(?:a |ont )?coute(?:nt)? combien|combien (?:ca |cela |il |elle )?(?:m |me |nous )?(?:a |ont )?coute",
+    ),
+    apres: ["absences", "personnel", "equipe_jour"],
+    dite: /(?<= |^)heures? (?:de |d )(?!travail|service|cuisine|salle|l |la |mes |ouverture)[a-z]{3,}/,
+    question: (a) => `salaire de ${/(?<= |^)heures? (?:de |d )([a-z]{3,})/.exec(a.question)![1]}`,
+  },
   // « Combien d'heures samedi ? », puis « ça coûte combien ? ».
   {
     mots: seule("(?:ca |cela )?(?:me |nous )?coute combien|combien (?:ca |cela )?(?:me |nous )?coute"),
@@ -339,6 +357,30 @@ const SUITES: readonly Suite[] = [
     apres: ["haccp"],
     dite: /(?<= |^)temperatures?(?= |$)/,
     question: (a, m) => `${a.question.replace(a.quand, "").trim()} ${m[1]}`,
+  },
+  // « Jeudi 17 au soir », puis « et le même soir la semaine d'avant ? » ; « samedi dernier », puis « et celui d'avant ? ».
+  {
+    mots: seule(
+      "(?:(?:le |la )?meme (?:jour|soir|midi|service) )?(?:de )?la semaine (?:d avant|precedente|derniere)|(?:celui|celle) d avant|(?:le |la )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) d avant",
+    ),
+    apres: ["ca", "couverts", "resultat", "meilleures_ventes", "paiements"],
+    dite: /(?<= |^)le \d{2}\/\d{2}\/\d{4}/,
+    question: (a) => {
+      const avant = septJoursAvant(a.quand);
+      return avant && (a.nommeUnJour ? a.question.replace(a.quand, avant) : null);
+    },
+  },
+  // « Top 5 des plats », puis « en quantité ? ».
+  {
+    mots: seule("(?:en |par )(?:quantites?|nombre|volume|unites?)"),
+    apres: ["meilleures_ventes"],
+    question: avec("produits les plus vendus en quantite"),
+  },
+  // « Ventes de tiramisu », puis « ça fait combien en euros ? » : la même réponse, même si le produit est introuvable.
+  {
+    mots: seule("(?:(?:ca|cela) (?:fait|represente) )?combien en (?:euros|argent)|en euros"),
+    apres: VENTES,
+    question: pareil,
   },
   // « Température des frigos », puis « un problème ? ».
   {

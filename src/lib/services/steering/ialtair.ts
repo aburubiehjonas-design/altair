@@ -601,6 +601,12 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
   },
   {
+    mots: /(?<= |^)(?:clients?|couverts?|tables?) (?:par|pour (?:un|une|chaque)) (?:serveu(?:r|se)s?|personne en salle)(?= |$)/,
+    titre: "Clients par serveur",
+    texte:
+      "Je ne sais pas qui a servi quelle table. Je peux donner les ventes par personne et par heure de travail : demandez « Quelle est ma productivité ? ».",
+  },
+  {
     mots: /(?<= |^)(?:que|a|aux|contre) (?:ceux des |celui des |celle des |les |des )?autres (?:restaurants?|restos?|brasseries?|bistrots?|cafes?)(?: (?:du quartier|de paris|autour|en france|a cote))?$/,
     titre: "Comparer aux autres restaurants",
     texte:
@@ -857,7 +863,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:apprenti\w*|alternante?|stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
+    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|(?<= |^)coute(?:rait|ra)? (?:un |une )\w+(?: \w+)? au smic(?= |$)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:apprenti\w*|alternante?|stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
     titre: "Simuler une embauche",
     texte:
       "Il me faut le salaire. Demandez par exemple « Combien de ventes pour payer un salarié à 2 000 € ? ». La page Simulations fait le calcul complet, avec les heures.",
@@ -1323,6 +1329,16 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const service = blocs[0]?.titre.startsWith("Ventes : ") ? serviceDemande(d.texte) : null;
   if (service && !blocs[0]!.texte.toLowerCase().includes(service))
     return blocs.map((b, i) => (i ? b : sansPrecision(b, [service])));
+  // « Est-ce que je peux embaucher ? » : la réponse dit ce qui manque, au lieu de laisser deviner (CA15-36).
+  if (id === "personnel" && /(?<= |^)(?:embaucher|recruter)(?= |$)/.test(d.texte) && blocs[0])
+    return blocs.map((b, i) =>
+      i
+        ? b
+        : {
+            ...b,
+            texte: `Je ne peux pas dire oui ou non sans le salaire : demandez « Combien de ventes pour payer un salarié à 2 000 € ? ». ${b.texte}`,
+          },
+    );
   return jour && blocs[0] && !JSON.stringify(blocs[0]).toLowerCase().includes(jour.replace(" ", "-"))
     ? blocs.map((b, i) => (i ? b : sansPrecision(b, [jour])))
     : blocs;
@@ -1699,6 +1715,8 @@ function avantLu(avant: Contexte, today: string): Avant {
     quand,
     question: !quand || sien === quand ? dit : sien ? dit.replace(sien, quand) : `${dit} ${quand}`.trim(),
     produit: avant.sujets[0] === "stock" ? stockDemande(dit) : produitVendu(dit),
+    // « Hier » n'est pas un jeudi que l'on compare au jeudi d'avant ; « samedi dernier » l'est.
+    nommeUnJour: date && !/(?<= |^)(?:hier|aujourd hui|demain|veille)(?= |$)/.test(dit),
   };
 }
 
@@ -2222,7 +2240,10 @@ export async function repondre(
     );
   }
   // Lue aussi telle qu'elle est écrite : « exporter les ventes » a pu être corrigé en « emporter ».
-  const limite = compte ? undefined : LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
+  const limite =
+    compte || l.texte.startsWith("prevision fermeture")
+      ? undefined
+      : LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
   if (limite) {
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
     return refuser(bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien }), []);
