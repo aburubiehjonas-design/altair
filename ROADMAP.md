@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2555.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
+**25/12/2026 (v0.2167.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
