@@ -146,6 +146,21 @@ describe("C07-059 : page d'accès restée ouverte pendant qu'un autre responsabl
   });
 });
 
+describe("C07-070 : le réglage fin d'une page restée ouverte ne rend pas un droit retiré", () => {
+  it("même rôle, droits baissés entre-temps : refusé, puis accepté sur la page rechargée", async () => {
+    const m = await invite("fin-ouvert@test.local");
+    const role0 = (await listMembers(A.ctx)).find((x) => x.id === m.id)!.role;
+    const vue = await empreinte(m.id);
+    const tout = ROLE_PERMISSIONS[role0];
+    await setMemberPermissions(A.ctx, m.id, tout.slice(1));
+    const save = (shown: string) => setMemberPermissions(A.ctx, m.id, tout, undefined, undefined, role0, shown);
+    await expect(save(vue)).rejects.toThrow(/rechargez/);
+    const [apres] = await db.select().from(schema.memberships).where(eq(schema.memberships.id, m.id));
+    expect(apres!.permissionsRemoved).toEqual([tout[0]]);
+    expect(await save(await empreinte(m.id))).toEqual({ added: [], removed: [] });
+  });
+});
+
 describe("C07-060 : la personne sait que son accès a changé", () => {
   it("un avis au changement de rôle, aucun quand rien ne change, aucun à la première invitation", async () => {
     const m = await invite("avisee@test.local");

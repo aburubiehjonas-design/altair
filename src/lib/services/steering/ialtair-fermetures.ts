@@ -1,0 +1,151 @@
+/** Réponses d'IA.LTAIR sur les jours particuliers : une fermeture à chiffrer, les ventes des jours fériés. Lecture seule. */
+import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import { publicHolidays } from "@/lib/forecast/calendar";
+import { pluriel } from "@/lib/format/pluriel";
+import type { Mesure } from "@/lib/ialtair/mesures";
+import { nbJours, nomJour, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import { valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { addDaysIso } from "@/lib/reports/period";
+import { profitability } from "@/lib/services/finance/forecast";
+import {
+  absent,
+  blocChiffres,
+  douzeMois,
+  lienPeriode,
+  moisFini,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
+import { ventes } from "@/lib/services/steering/ialtair-finance";
+
+const frDate = (d: string) => d.split("-").reverse().join("/");
+/** Les mêmes jours de la semaine, un an avant. */
+const UN_AN = 364;
+
+/** « Si je ferme une semaine en août, je perds combien ? » : les ventes de ces jours-là la dernière fois, moins les achats évités. */
+export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>): Promise<Bloc> {
+  const titre = "Si vous fermez";
+  if (!d.periode)
+    return blocChiffres("resultat", d, null, {
+      titre,
+      texte: "Quels jours voulez-vous fermer ? Écrivez par exemple « si je ferme une semaine en août ».",
+      chiffres: [],
+      certitude: "absente",
+    });
+  const { from, to } = d.periode.entiere;
+  // Des jours pas encore finis n'ont pas toutes leurs ventes : les mêmes, un an avant, servent de repère.
+  const avant = to >= d.today;
+  // Un jour férié se compare au même férié : Noël à Noël, et non au vendredi d'après.
+  const ferie = from === to && publicHolidays(Number(from.slice(0, 4))).find((x) => x.date === from);
+  const memeFerie = ferie && publicHolidays(Number(from.slice(0, 4)) - 1).find((x) => x.label === ferie.label)?.date;
+  const lu: Period = !avant
+    ? { from, to }
+    : memeFerie
+      ? { from: memeFerie, to: memeFerie }
+      : { from: addDaysIso(from, -UN_AN), to: addDaysIso(to, -UN_AN) };
+  const p: PeriodeLue = { ...d.periode, period: lu, entiere: lu, enCours: false, parDefaut: false };
+  const base = moisFini(d);
+  const [v, { breakEven }] = await Promise.all([ventes(d, lu), profitability(d.ctx, d.ids, base.period, {})]);
+  const total = absent(v.ca) ? null : Money.of(v.ca.value!);
+  const part = c.jours && c.jours < nbJours(lu) ? c.jours : null;
+  const perdu = total && part ? total.mul(part).div(nbJours(lu)).round() : total;
+  const taux = breakEven.contributionMarginRate;
+  // Aucun achat connu : la marge vaudrait 100 % des ventes, ce qui n'est jamais vrai dans un restaurant.
+  const achatsConnus = !absent(breakEven.variableCharges) && !toDecimal(breakEven.variableCharges.value!).isZero();
+  const reste =
+    perdu && achatsConnus && !absent(taux)
+      ? perdu
+          .mul(toDecimal(taux.value!))
+          .div(taux.unit === "percent" ? 100 : 1)
+          .round()
+      : null;
+  const dates = periodeTexte(lu);
+  return blocChiffres("resultat", d, p, {
+    titre,
+    texte: !perdu
+      ? `Aucune vente n'est importée pour ces jours-là (${dates}) : je ne peux pas chiffrer cette fermeture.`
+      : `Environ ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, "jour")}, d'après la moyenne de la période` : ""}. ${
+          reste
+            ? `Une fois retirées les marchandises que vous n'achetez pas, il manquerait environ ${formatEUR(reste)} pour payer les salaires et les charges.`
+            : "Je ne connais pas assez vos achats pour dire ce qu'il manquerait après les économies de marchandises."
+        }`,
+    points: perdu
+      ? [
+          `Repère : ${formatEUR(total!)} HT vendus (${dates})${avant ? (memeFerie ? `, ${ferie.label} un an avant` : from === to ? ", le même jour de la semaine un an avant" : ", les mêmes jours de la semaine un an avant") : ""}.`,
+          ...(reste
+            ? [`Sur 100 € vendus en ${base.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
+            : []),
+        ]
+      : [],
+    chiffres: [],
+    certitude: perdu ? "partielle" : "absente",
+    sources: [...new Set([...v.ca.sources, ...(reste ? taux.sources : [])])],
+    aSavoir: perdu
+      ? [
+          "C'est un calcul, pas une prévision : des clients peuvent venir un autre jour, et des congés posés pendant la fermeture en réduisent le coût.",
+        ]
+      : [],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Quel jour férié marche le mieux ? » : les ventes de chaque jour férié passé, face au même jour des semaines voisines. */
+export async function joursFeries(d: Demande): Promise<Bloc> {
+  const p = d.periode && nbJours(d.periode.period) >= 28 ? d.periode : douzeMois(d);
+  const { from, to } = p.period;
+  const large = await ventes(d, { from: addDaysIso(from, -7), to });
+  const annees = [...new Set([from.slice(0, 4), to.slice(0, 4)])];
+  const feries = annees
+    .flatMap((a) => publicHolidays(Number(a)))
+    .filter((x) => x.date >= from && x.date <= to && x.date < d.today);
+  const lus = feries.map((x) => {
+    const ht = large.parJour.get(x.date) ?? null;
+    const semaine = large.parJour.get(addDaysIso(x.date, -7)) ?? null;
+    return { ...x, ht, semaine };
+  });
+  const vendus = lus.flatMap((x) => (x.ht && x.ht.amount.gt(0) ? [{ ...x, ht: x.ht }] : []));
+  vendus.sort((a, b) => b.ht.compare(a.ht));
+  const haut = vendus[0],
+    bas = vendus.at(-1);
+  const ecart = (ht: Money, avant: Money | null) => {
+    if (!avant?.amount.gt(0)) return "—";
+    const e = ht.amount.div(avant.amount).minus(1).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP);
+    return `${e.gte(0) ? "+" : "−"}${e.abs().toString()} %`;
+  };
+  return blocChiffres("ca", d, p, {
+    titre: "Ventes des jours fériés",
+    texte: !haut
+      ? "Aucune vente n'est importée un jour férié sur cette période."
+      : `Le plus fort : ${haut.label}, le ${nomJour(haut.date)} ${frDate(haut.date)}, ${formatEUR(haut.ht)} HT.${
+          vendus.length > 1
+            ? ` Le plus faible : ${bas!.label}, le ${nomJour(bas!.date)} ${frDate(bas!.date)}, ${formatEUR(bas!.ht)} HT.`
+            : ""
+        }`,
+    chiffres: [],
+    certitude: haut ? "sure" : "absente",
+    sources: large.ca.sources,
+    ...(haut
+      ? {
+          tableau: {
+            colonnes: ["Jour férié", "Date", "CA HT", "7 jours avant"],
+            nombres: [2, 3],
+            lignes: vendus.map((x) => [
+              x.label,
+              `${nomJour(x.date).slice(0, 3)}. ${frDate(x.date).slice(0, 6)}${x.date.slice(2, 4)}`,
+              formatEUR(x.ht),
+              ecart(x.ht, x.semaine),
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(haut ? ["La dernière colonne compare au même jour de la semaine, sept jours plus tôt."] : []),
+      ...(lus.length > vendus.length
+        ? [
+            `${pluriel(lus.length - vendus.length, "jour férié", "jours fériés")} sans vente : le restaurant était peut-être fermé.`,
+          ]
+        : []),
+      "Jours fériés de métropole.",
+    ],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}

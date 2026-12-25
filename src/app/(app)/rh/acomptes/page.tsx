@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { deleteDeductionAction } from "../../pointeuse/paie/deductions-actions";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { decideAdvanceRhAction, markAdvancePaidAction } from "../actions";
 
@@ -156,21 +157,30 @@ export default async function RhAdvancesPage({
                           </ActionForm>
                         </div>
                       ) : d.status === "accepte" && !d.paidOn ? (
-                        <ActionForm
-                          action={markAdvancePaidAction}
-                          hidden={{ id: d.id }}
-                          submit="Marquer versé"
-                          buttonClass={`${btn} bg-accent text-white`}
-                          className="flex items-center justify-end gap-1.5"
-                        >
-                          <Input
-                            name="paidOn"
-                            type="date"
-                            defaultValue={today}
-                            className="h-8 w-36 text-xs"
-                            aria-label="Date du versement"
+                        <div className="flex flex-col items-end gap-1.5">
+                          <ActionForm
+                            action={markAdvancePaidAction}
+                            hidden={{ id: d.id }}
+                            submit="Marquer versé"
+                            buttonClass={`${btn} bg-accent text-white`}
+                            className="flex items-center justify-end gap-1.5"
+                          >
+                            <Input
+                              name="paidOn"
+                              type="date"
+                              defaultValue={today}
+                              className="h-8 w-36 text-xs"
+                              aria-label="Date du versement"
+                            />
+                          </ActionForm>
+                          <ActionForm
+                            action={deleteDeductionAction}
+                            hidden={{ id: d.id }}
+                            submit="Supprimer"
+                            confirm="Supprimer cet acompte ? Il n'a pas été versé : il ne sera plus déduit de la paie du mois."
+                            buttonClass={`${btn} text-danger`}
                           />
-                        </ActionForm>
+                        </div>
                       ) : d.status === "accepte" ? (
                         <span className="inline-flex items-center gap-2">
                           <a

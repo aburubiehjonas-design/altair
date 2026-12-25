@@ -84,7 +84,9 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           <p className="mt-3 text-xs text-muted">
             Les photos et documents enregistrés pour cet établissement sont effacés avec lui.
             {p.accessesRemoved > 0
-              ? ` ${pluriel(p.accessesRemoved, "membre")} perdront l'accès à cet établissement ; leurs comptes restent actifs.`
+              ? p.accessesRemoved === 1
+                ? " 1 membre perdra l'accès à cet établissement ; son compte reste actif."
+                : ` ${pluriel(p.accessesRemoved, "membre")} perdront l'accès à cet établissement ; leurs comptes restent actifs.`
               : " Les comptes des membres restent actifs."}{" "}
             Le journal d&apos;audit est conservé.
           </p>

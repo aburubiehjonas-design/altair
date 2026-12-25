@@ -201,7 +201,9 @@ describe("les établissements", () => {
       "compare le café et la brasserie hier",
       "café martin ou brasserie martin, lequel marche le mieux hier",
     ])
-      expect((await un(q)).texte, q).toMatch(/Brasserie Martin vend le plus : 750,00 € HT, contre 250,00 € HT/);
+      expect((await un(q)).texte, q).toMatch(
+        /Brasserie Martin vend le plus : 750,00 € HT, soit 75 % du total, contre 250,00 € HT/,
+      );
   });
   it("« par restaurant » répond pour chacun, et non par un total", async () => {
     const b = await blocs(["ventes de vin hier par restaurant"]);
