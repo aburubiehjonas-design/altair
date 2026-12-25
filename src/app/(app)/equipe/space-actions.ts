@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError } from "@/lib/services/team/planning";
+import { PlanningError } from "@/lib/services/team/planning-commun";
 import {
   EMPLOYEE_ACCESS_KINDS,
   SpaceError,

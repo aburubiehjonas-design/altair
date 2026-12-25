@@ -8,7 +8,8 @@ import {
   employeeDeletionBlockers,
   setEmployeePlanningHidden,
 } from "@/lib/services/team/team";
-import { createShift, getWeek } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

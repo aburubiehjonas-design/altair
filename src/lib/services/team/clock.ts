@@ -36,7 +36,7 @@ import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { validateShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import { sniffMime } from "@/lib/services/team/employee-space";

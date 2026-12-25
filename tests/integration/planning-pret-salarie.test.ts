@@ -4,7 +4,8 @@ import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, getWeek } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let a1: string, a2: string, b1: string;

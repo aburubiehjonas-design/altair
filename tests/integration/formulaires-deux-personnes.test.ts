@@ -15,7 +15,7 @@ import { saveChecklistTemplate, saveCleaningTask, saveZone } from "@/lib/service
 import { listCoolingMethods, saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
 import { saveContract } from "@/lib/services/haccp/pest-control";
 import { saveLabContract } from "@/lib/services/haccp/lab-sampling";
-import { saveShiftTemplate } from "@/lib/services/team/planning";
+import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { createEmployee } from "@/lib/services/team/team";
 import { startReviewNow } from "@/lib/services/team/team-development";
 import { saveProgram } from "@/lib/services/marketing/loyalty";
