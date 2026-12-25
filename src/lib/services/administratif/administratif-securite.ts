@@ -18,6 +18,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
+import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { todayParis } from "@/lib/web/scope";
 import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
@@ -72,12 +73,13 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, trainings] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
     o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
     o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
+    o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
@@ -113,6 +115,7 @@ async function remindersOf(
       "attestations de vigilance à redemander",
     ],
     ["equipements", due?.gear ?? [], "équipement de protection à remplacer", "équipements de protection à remplacer"],
+    ["formations", trainings, "formation à la sécurité à renouveler", "formations à la sécurité à renouveler"],
   ] as const)
     if (dates.length)
       out.push({
@@ -276,6 +279,9 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         has(sql`select 1 from ${B} where ${and(eq(B.establishmentId, E.id), isNull(B.archivedAt))}`),
         has(sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt))}`),
         has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
+        has(
+          sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee' and t.valid_until is not null`,
+        ),
         has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
         has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
       ),
