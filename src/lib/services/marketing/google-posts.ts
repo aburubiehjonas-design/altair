@@ -1199,10 +1199,22 @@ export async function removeFromGoogle(
 }
 
 /** Nouvelle proposition (IA, sinon modèle) pour un brouillon préparé par ALTAIR. */
-export async function regenerateSuggestion(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
+export async function regenerateSuggestion(
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  /** Empreinte de l'actualité affichée : le texte qu'un collègue vient d'écrire n'est pas effacé sans être lu. */
+  vue = "",
+) {
   assertPermission(ctx, "reviews.manage");
   const p = await getPostRow(ctx, id, dbx);
   if (!["brouillon", "bloque"].includes(p.status)) throw new GooglePostError("Seul un brouillon peut être régénéré.");
+  if (vue && vue !== versionActualite(p))
+    throw new GooglePostError(
+      "Cette actualité a changé entre-temps : rechargez la page avant de demander un autre texte.",
+      { code: "conflit" },
+    );
   const facts = p.facts as PostFacts | null;
   if (!facts || p.source === "manuel")
     throw new GooglePostError("Actualité saisie à la main : aucun fait à partir duquel proposer un autre texte.");

@@ -110,7 +110,8 @@ export default async function GooglePostPage({
               {(p.status === "brouillon" || p.status === "bloque") && p.source !== "manuel" && (
                 <ActionForm
                   action={regenerateGooglePostAction}
-                  hidden={{ id: p.id }}
+                  hidden={{ id: p.id, vue: versionActualite(p) }}
+                  confirm="Proposer un autre texte ? Celui qui est affiché sera remplacé, avec vos corrections."
                   submit="Régénérer le texte"
                   pending="Rédaction…"
                   buttonClass={small}
