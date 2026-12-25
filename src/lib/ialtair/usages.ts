@@ -547,12 +547,14 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   {
     // Le client mineur passe devant le salarié mineur : « à un mineur » désigne celui qu'on sert.
     si: [
-      mots("alcools?|vins?|bieres?|cocktails?|aperitifs?"),
       mots(
-        "(?:servir|sert|serve|vendre|vend|donner|offrir) (?:\\w+ ){0,5}(?:a|aux) (?:\\w+ ){0,2}(?:mineure?s?|1\\d ans|enfants?|ados?|jeunes?)|mineure?s? (?:\\w+ ){0,2}accompagnee?s?|clients? mineure?s?|mineure?s? (?:\\w+ ){0,3}(?:boire|commander?|acheter|avec ses parents)",
+        "alcools?|vins?|bieres?|pintes?|cocktails?|aperitifs?|aperos?|mojitos?|spritz|champagnes?|kirs?|whiskys?|vodkas?|rhums?|pastis|digestifs?|shots?|cidres?",
+      ),
+      mots(
+        "(?:clients?|clientes?|filles?|garcons?|gamine?s?|jeunes?|enfants?|table) (?:\\w+ ){0,3}1[0-7] ans|(?:pour|a|aux?) (?:une?|des|mes|les?|la|l)? ?(?:ados?|adolescente?s?|mineure?s?|enfants?|gamine?s?)|(?:ados?|adolescente?s?|gamine?s?|enfants?|mineure?s?) (?:\\w+ ){0,2}(?:veut|veulent|demande\\w*|commande\\w*|boit|boivent|boire)|(?:servir|sert|serve|vendre|vend|donner|offrir) (?:\\w+ ){0,5}(?:a|aux) (?:\\w+ ){0,2}(?:mineure?s?|1[0-7] ans|enfants?|ados?|jeunes?)|mineure?s? (?:\\w+ ){0,2}accompagnee?s?|clients? mineure?s?|mineure?s? (?:\\w+ ){0,3}(?:boire|commander?|acheter|avec ses parents)",
       ),
     ],
-    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*"),
+    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*|sans alcool"),
     dit: {
       titre: "Alcool et client mineur",
       texte:

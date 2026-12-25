@@ -183,7 +183,7 @@ const ENTIERE =
   /(?<= |^)(?:steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|lieu|bar|dorades?|daurades?)(?= |$)/;
 /** Une viande ou un poisson nommé : un degré annoncé à son sujet parle de cuisson, jamais du seul service. */
 const PROTEINE =
-  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?)(?= |$)/;
+  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|nuggets?|tenders?|brochettes?|escalopes?|cotelettes?|jambons?|andouillettes?|boudins?|kebabs?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?)(?= |$)/;
 const BLANCHE =
   /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|lapins?|porcs?|cochons?|echine|travers|saucisses?|merguez|poissons?|saumons?|cabillauds?|thons?)(?= |$)/;
 /** Le froid ou l'arrivée : le degré annoncé n'est pas une cuisson. */
@@ -206,9 +206,14 @@ const PLAT_CHAUD =
 const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
 const HAUT = 63;
 
-/** « 60 degrés », « 60 °C », « 60 à cœur » : la mesure annoncée, ou null. */
+/** « 60 degrés », « 60 à cœur », « 58 au centre » : la mesure annoncée, ou null. */
 const mesureDite = (texte: string) =>
-  /(?<= )(\d{1,3}(?:,\d)?) ?(?:°c?|degres?|c|a coeur)(?= |$)/.exec(texte)?.[1] ?? null;
+  /(?<= )(\d{1,3}(?:,\d)?) ?(?:°c?|degres?|c|(?:a|au) coeur|au (?:centre|milieu))(?= |$)/.exec(texte)?.[1] ??
+  // « Mon gratin sort du bain-marie à 65, je sers ? » : le mot « degrés » est sous-entendu entre 40 et 99.
+  /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$))/.exec(
+    texte,
+  )?.[1] ??
+  null;
 
 const SAIGNANT = /(?<= |^)(?:saignante?s?|bleue?s?|rosee?s?)(?= |$)/;
 const MONTER =
@@ -245,7 +250,8 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
 function plutotChaud(texte: string): Definition | null | undefined {
   const rechauffer = RECHAUFFER.test(texte);
   const viande = PROTEINE.test(texte);
-  const cuisson = CUISSON.test(texte);
+  const cuisson =
+    CUISSON.test(texte) || /(?<= )\d+(?: ?(?:°c?|degres?|c))? au (?:coeur|centre|milieu)(?= |$)/.test(texte);
   if (/(?<= |^)(?:prix|coute\w*|vendu\w*|four|panne|marge|commande\w*)(?= |$)/.test(texte)) return undefined;
   const lu = mesureDite(texte);
   const t = lu ? toDecimal(lu.replace(",", ".")) : null;

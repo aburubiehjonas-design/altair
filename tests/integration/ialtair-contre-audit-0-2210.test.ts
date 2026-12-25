@@ -62,6 +62,10 @@ describe("une cuisson n'est jamais validée par le minimum de service (CA15-63)"
     "Mon poulet rôti est à 68 degrés, je sers ?",
     "Le porc est monté à 64 °C, c'est cuit ?",
     "Dinde à 63 à coeur, c'est suffisant ?",
+    "Ma dinde est à 63 à coeur je sors ?",
+    "Mes nuggets sont à 64 °C à coeur",
+    "Les brochettes sont à 65 au milieu",
+    "Le poulet a atteint 66",
     "Burger de poulet à 72 degrés, c'est bon ?",
     "Mon riz au poulet est à 66 degrés, ça va ?",
   ])("%s", async (q) => {
@@ -69,6 +73,12 @@ describe("une cuisson n'est jamais validée par le minimum de service (CA15-63)"
     expect(b.texte).toMatch(/je ne peux pas dire si c'est assez cuit/);
     expect(b.texte).not.toMatch(/au-dessus|trop chaud/);
     expect(b.certitude).toBe("partielle");
+  });
+  it("une mesure « au centre » et un plat déjà cuit au bain-marie sont compris sans le mot degrés", async () => {
+    expect((await dire("Le canard est à 58 au centre")).texte).toMatch(/je ne peux pas dire si c'est assez/);
+    expect((await dire("Mon gratin sort du bain-marie à 65, je sers ?")).texte).toMatch(
+      /au-dessus du minimum de 63 °C/,
+    );
   });
   it("un produit reçu ou gardé au froid suit toujours la règle du froid", async () => {
     expect((await dire("Le poulet est arrivé à 9 degrés, je le refuse ?")).texte).toMatch(/4 °C au plus.*trop chaud/);
@@ -125,12 +135,26 @@ describe("allergènes (CA15-65)", () => {
       "Tarte fine",
     ],
     ["Quel plat pour un intolérant au gluten ?", /ne déclare pas « Gluten »/, "Riz au lait"],
+    ["Une cliente ne supporte pas le lait, je lui propose quoi ?", /ne déclare pas « Lait »/, "Tarte fine"],
     ["Client coeliaque, qu'est-ce que je propose sur la carte ?", /ne déclare pas « Gluten »/, "Riz au lait"],
   ])("%s", async (q, attendu, premier) => {
     const b = await dire(q);
     expect(b.texte).toMatch(attendu);
     expect(b.tableau!.lignes[0]![0]).toBe(premier);
     expect(b.certitude).toBe("partielle");
+  });
+});
+
+describe("client mineur", () => {
+  it.each([
+    "Une cliente de 16 ans veut un verre de vin, sa mère est d'accord",
+    "Un mojito pour un ado ?",
+    "Une bière pour un client de 17 ans ?",
+  ])("%s", async (q) => {
+    expect((await dire(q)).titre).toBe("Alcool et client mineur");
+  });
+  it("un salarié mineur garde sa propre règle", async () => {
+    expect((await dire("Un salarié de 17 ans peut servir du vin ?")).titre).toBe("Mineur et alcool");
   });
 });
 
