@@ -163,7 +163,8 @@ export async function publicSeal(token: string, dbx: DB = defaultDb) {
     .from(S)
     .innerJoin(schema.establishments, eq(schema.establishments.id, S.establishmentId))
     .where(eq(S.verifyToken, token));
-  if (!row?.s.sha256) return null;
+  if (!row) return archivedSeal(token, dbx);
+  if (!row.s.sha256) return null;
   return {
     establishmentName: row.est,
     kind: row.s.kind,
@@ -172,6 +173,24 @@ export async function publicSeal(token: string, dbx: DB = defaultDb) {
     createdAt: row.s.createdAt,
     sha256: row.s.sha256,
     bytes: row.s.bytes,
+    closed: false,
+  };
+}
+
+/** C01-265 : dossier d'un restaurant supprimé depuis ; son empreinte est gardée, le PDF remis reste vérifiable. */
+async function archivedSeal(token: string, dbx: DB) {
+  const A = schema.haccpSealedArchives;
+  const [a] = await dbx.select().from(A).where(eq(A.verifyToken, token));
+  if (!a) return null;
+  return {
+    establishmentName: a.establishmentName,
+    kind: a.kind,
+    periodFrom: a.periodFrom,
+    periodTo: a.periodTo,
+    createdAt: a.sealedAt,
+    sha256: a.sha256,
+    bytes: a.bytes,
+    closed: true,
   };
 }
 
