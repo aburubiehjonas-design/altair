@@ -33,7 +33,15 @@ export function LinkedRights({ links, children }: { links: RightLink[]; children
   return (
     <div ref={root} onChange={follow}>
       <div className="grid gap-4 lg:grid-cols-2">{children}</div>
-      <p role="status" className={note ? "mt-3 text-sm text-warning" : "sr-only"} data-linked-rights>
+      <p
+        role="status"
+        className={
+          note
+            ? "sticky bottom-24 z-10 mt-3 rounded-xl border border-border bg-surface p-3 text-sm text-warning shadow-xs lg:bottom-4"
+            : "sr-only"
+        }
+        data-linked-rights
+      >
         {note}
       </p>
     </div>
