@@ -142,6 +142,15 @@ export function nextSlot(now: Date, hhmm: string, minDay?: string): Date {
   return at.getTime() >= now.getTime() ? at : parisInstant(addDaysIso(day, 1), hhmm);
 }
 
+/** Semaine qui commence ce lundi : « du 21 au 27 décembre 2026 », « du 28 décembre 2026 au 3 janvier 2027 ». */
+export function semaineEnMots(monday: string): string {
+  const jour = (d: string) => frLongDay(d).split(" ").slice(1);
+  const de = jour(monday),
+    a = jour(addDaysIso(monday, 6));
+  const debut = de[2] !== a[2] ? de : de[1] !== a[1] ? de.slice(0, 2) : de.slice(0, 1);
+  return `du ${debut.join(" ")} au ${a.join(" ")}`;
+}
+
 /** « samedi 6 décembre », « vendredi 1er janvier » (avec l'année si elle diffère de celle de référence). */
 export function frLongDay(day: string, refDay?: string): string {
   const d = new Date(`${day}T12:00:00Z`);

@@ -346,7 +346,7 @@ export function checkPost(p: {
       "mots",
       !!abs,
       `Mot excessif : « ${abs} » peut freiner la publication`,
-      "Aucun mot excessif (« meilleur », « numéro 1 »)",
+      "Aucun mot excessif (« meilleur », « numéro 1 »)",
       true,
     ),
     c(

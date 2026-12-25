@@ -653,6 +653,13 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     display: none;
   }
 }
+/* `partout` avec un pas de 10, hors HACCP (analyse des clients) : sans cette règle, le bouton « Afficher les suivantes »
+   s'affichait à l'ordinateur sous une liste déjà entière (C04-207). Imprimé, tout sort. */
+@media screen {
+  [data-phone-more="closed"][data-more-partout][data-step="10"] ul > li:nth-child(n + 11) {
+    display: none;
+  }
+}
 
 /*
  * Tableau en cartes (composant PhoneTable) : posé par une requête de conteneur, donc selon la place réelle du tableau.
