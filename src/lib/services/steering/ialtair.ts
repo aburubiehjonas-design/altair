@@ -65,6 +65,8 @@ import {
   demandeFactures,
   demandeHeures,
   demandeHeuresSup,
+  demandeJoursDeCouverts,
+  demandeCouvertsParJour,
   demandeHuile,
   motifAbsence,
   compteDeCaisse,
@@ -1730,6 +1732,15 @@ function avantLu(avant: Contexte, today: string): Avant {
   };
 }
 
+/** « Résume-moi la semaine en 3 lignes » : le compte rendu seul, sans les cinq autres sujets. */
+const enBref = (question: string, blocs: Bloc[]): Bloc[] =>
+  blocs[0]?.sujet === "compte_rendu" &&
+  /(?<= |^)(?:en (?:\d|une|deux|trois|quatre|cinq|quelques) (?:lignes?|phrases?|mots)|en bref|en resume|vite fait|rapidement)(?= |$)/.test(
+    question,
+  )
+    ? blocs.slice(0, 1)
+    : blocs;
+
 const COUTE =
   /^(?:et )?(?:combien (?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute|(?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute combien|ca coute)$/;
 
@@ -1755,17 +1766,24 @@ export async function repondre(
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
   const pronom =
     /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera|a ete|etait) (?:souvent |encore |toujours )?(?:la|present|absent|en (?:conge|repos|retard))|a pointe|travaille|bosse|commence|finit|arrive|vient)/;
+  // « Heures de Yanis », puis « son contrat finit quand ? », « combien de repos ? » : toujours de lui.
+  const sien =
+    /^(?:et |quand finit |quand se termine )*(?:son |sa |ses |combien de (?:jours de )?)(contrat|planning|horaires|heures|retards|absences|conges|repos|visite medicale)( (?:finit|se termine|commence) quand| cette semaine| ce mois(?: ci)?| la semaine (?:derniere|prochaine))?$/.exec(
+      normaliser(brut),
+    );
   const surQui = avant?.precision ?? avant?.question;
   if (
     surQui &&
     avant!.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
-    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)))
+    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien)
   ) {
     const d = { ctx, ids: tousSites.map((s) => s.id), today };
     const cites = (await presence.personnesDites(d, normaliser(surQui), true))?.cites ?? [];
     // « Combien ça me coûte ? » après ses heures : sa rémunération, qui reste dans sa fiche.
     if (cites.length === 1 && COUTE.test(normaliser(brut)))
       brut = `combien coute ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
+    else if (cites.length === 1 && sien)
+      brut = `${sien[1]} de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;
     else if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
   }
   // « Factures de Metro », puis « la plus grosse » ou « et celles en retard ? » : toujours les siennes.
@@ -1867,6 +1885,13 @@ export async function repondre(
     if (sans?.intentions.length && !sans.devine && !["ca", "objectif"].includes(sans.intentions[0]!))
       l = { ...l, intentions: sans.intentions, autres: sans.autres };
   }
+  // « Quel jour j'ai le plus de couverts ? », « couverts par jour » : des couverts, sans les ventes en plus.
+  if (
+    (demandeJoursDeCouverts(l.texte) || demandeCouvertsParJour(l.texte)) &&
+    l.intentions.some((x) => x === "couverts" || x === "ventes_detail" || x === "ca") &&
+    l.intentions.every((x) => ["couverts", "ventes_detail", "ca"].includes(x))
+  )
+    l = { ...l, intentions: ["couverts"], autres: [], devine: false };
   // « Combien je fais en moyenne les jours de semaine » : le CA, tant qu'aucun client n'est nommé.
   if (
     l.intentions[0] === "couverts" &&
@@ -2667,7 +2692,7 @@ export async function repondre(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
-  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, blocs.flat().map(sansRedite)));
+  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)));
   return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,

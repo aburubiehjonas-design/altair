@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { relireRaccourci } from "@/lib/ialtair/calculs";
 import type { IntentionId } from "@/lib/ialtair/intentions";
 import { vacancesScolaires } from "@/lib/ialtair/savoir";
+import { demandeJoursDeCouverts } from "@/lib/ialtair/precision";
 import { relireSuite } from "@/lib/ialtair/suites";
+import { normaliser } from "@/lib/ialtair/texte";
 import {
   posteRetire,
   QUEL_JOUR_SERA,
@@ -26,8 +28,10 @@ describe("relireSuite (C15-231)", () => {
     expect(apres("ventes_detail", "meilleur jour de novembre")("et le pire")).toBe("pire jour de novembre");
     expect(apres("ventes_detail", "pire jour de novembre")("le meilleur")).toBe("meilleur jour de novembre");
     expect(apres("ca", "ca moyen par jour novembre")("le meilleur")).toBe("meilleur jour de novembre");
-    // Un plat n'est pas un jour.
-    expect(apres("meilleures_ventes", "quel plat marche le mieux")("et le pire")).toBeNull();
+    // Un plat n'est pas un jour : les produits qui se vendent le moins.
+    expect(apres("meilleures_ventes", "quel plat marche le mieux")("et le pire")).toBe(
+      "produits les moins vendus novembre",
+    );
   });
   it("les heures et le coût d'un planning", () => {
     const t = apres("equipe_jour", "qui travaille samedi prochain", "samedi prochain");
@@ -130,5 +134,40 @@ describe("réécritures (tour 27)", () => {
     expect(de("vacances scolaires de fevrier")).toMatch(/^Vacances d'hiver : /);
     expect(de("quand sont les vacances de paques")).toMatch(/^Vacances de printemps : /);
     expect(de("les vacances de noel")).toBeUndefined();
+  });
+});
+
+describe("suites et écriture au son (tour 33)", () => {
+  it("les couverts gardent leur sujet et leur mois", () => {
+    const suite = apres("couverts", "mes couverts de novembre");
+    expect(suite("par jour")).toBe("couverts moyens par jour novembre");
+    expect(suite("et le meilleur jour")).toBe("quel jour j ai eu le plus de couverts en novembre");
+    expect(suite("et le pire jour")).toBe("quel jour j ai eu le moins de couverts en novembre");
+  });
+  it("une baisse des ventes après la trésorerie : combien de temps elle tient", () => {
+    expect(apres("tresorerie", "ma tresorerie", "")("et si je perds 10 % de mes ventes")).toBe(
+      "si mes ventes baissent de 10 % je tiens combien de temps",
+    );
+    expect(apres("ca", "ca de novembre")("et si je perds 10 % de mes ventes")).toBeNull();
+    expect(relireRaccourci("si je perds 10 % de mes ventes")).toMatch(/^si je vends 10 % de moins/);
+  });
+  it.each([
+    ["conbien de couver hier", "combien de couverts hier"],
+    ["mon benefisse de novanbre", "mon benefice de novembre"],
+    ["les fraix de samdi", "les frais de samedi"],
+    ["pri du beur", "prix du beurre"],
+    ["combien jdoi au fournisseur", "combien je dois au fournisseur"],
+  ])("« %s »", (ecrit, lu) => {
+    expect(normaliser(ecrit)).toBe(lu);
+  });
+  it.each([
+    ["quel jour il y a le plus de monde", true],
+    ["record de couverts en novembre", true],
+    ["quel jour sera le plus fort en couverts", false],
+    ["quel jour j ai le plus de reservations et de clients", false],
+    ["meilleur jour en ca", false],
+    ["couverts de novembre", false],
+  ])("jours comptés en couverts : « %s » %s", (q, oui) => {
+    expect(demandeJoursDeCouverts(q)).toBe(oui);
   });
 });

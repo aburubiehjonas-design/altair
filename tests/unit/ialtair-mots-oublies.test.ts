@@ -158,6 +158,11 @@ describe("tour 32 : pertes, paiements, métiers et sens d'une évolution (CA15-4
     for (const q of ["ca de novembre", "pourquoi mes ventes baissent", "si mes ventes baissent de 5 %"])
       expect(direTendance(q, [ca("+4,0")]), q).toEqual([ca("+4,0")]);
   });
+  it("« mieux que d'habitude ? » : le sens, d'après le sujet de la réponse", () => {
+    expect(direTendance("c est mieux que d habitude", [ca("+4,0")])[0]!.texte).toMatch(
+      /^Vos ventes sont en hausse : \+4,0 %/,
+    );
+  });
   it("un métier que la réponse ne sépare pas est dit", () => {
     const tous = dit("personnel", "Masse salariale", "Le personnel a coûté 1 000 €.");
     expect(motsOublies("combien me coutent les serveurs", [tous])).toEqual(["serveurs"]);

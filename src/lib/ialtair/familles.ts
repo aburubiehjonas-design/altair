@@ -117,6 +117,60 @@ function relireQuotidien(texte: string): string | null {
   if (droits && !/^(?:elle|equipe|personne|salarie|salariee)$/.test(droits))
     return `combien de jours de conges reste a ${droits}`;
 
+  // « Et si je paie 10 000 € de travaux » : ce qu'il resterait en banque, et non les salaires.
+  const depense =
+    /^(?:et )?si (?:je |on |nous )(?:paie|paye|depense|investis|investit|achete|sors)s? (?:pour )?(\d{3,7}) (?:€|euros?) (?:de |d |en |pour )(?:des |les |la |le |un |une )?(?!plus|moins)(\w+(?: \w+)?)$/.exec(
+      texte,
+    );
+  if (depense) return `est ce que je peux acheter ${depense[2]} a ${depense[1]} euros`;
+
+  // « Le plat du soir rapporte combien par semaine », « combien rapporte le vin par semaine » : ce produit seul.
+  const rapporte =
+    new RegExp(
+      `^(?:le |la |les |l )?(${PRODUIT}) (?:me |nous )?(?:rapporte(?:nt)?|fait|font) combien par (jour|semaine|mois)$`,
+    ).exec(texte) ??
+    new RegExp(
+      `^combien (?:me |nous )?(?:rapporte(?:nt)?|fait|font) (?:le |la |les |l )?(${PRODUIT}) par (jour|semaine|mois)$`,
+    ).exec(texte);
+  if (rapporte) return `ventes de ${rapporte[1]} par ${rapporte[2]}`;
+
+  // « Montre-moi les avis négatifs »
+  if (
+    /^(?:montre|donne|affiche|lis)(?: moi)? (?:les |mes |des )?(?:avis (?:negatifs?|mauvais)|mauvais avis)$/.test(texte)
+  )
+    return "les derniers mauvais avis";
+
+  // « Combien d'heures on ouvre par semaine » : vos horaires, et non la durée légale du travail.
+  if (
+    /^combien d heures? (?:est ce qu )?(?:on|je|nous) (?:est |sommes |suis )?(?:ouvre|ouvert|ouvrons|ouverts?)(?: par (?:jour|semaine|mois))?$/.test(
+      texte,
+    )
+  )
+    return "nos horaires d ouverture";
+
+  // « Quel est mon produit phare »
+  if (
+    /^(?:quel(?:le)? est |c est quoi )?(?:mon |ma |le |la |notre )?(?:produit|plat|vente) (?:phare|vedette|star|numero (?:1|un))$/.test(
+      texte,
+    )
+  )
+    return "produit le plus vendu";
+
+  // « D'où tu sors ce chiffre », « tes sources ? » : l'explication du calcul.
+  if (
+    /^(?:d ou (?:tu )?(?:sors|sort|prends|tiens|viennent|vient|tires)(?: tu)? (?:ce|ces|tes|les|ca)(?: chiffres?| montants?)?|(?:quelles sont )?(?:tes|vos|les) sources|c est quoi (?:tes|la|ta) sources?)$/.test(
+      texte,
+    )
+  )
+    return "d ou vient ce chiffre";
+
+  // « Et si je perds 10 % de mes ventes »
+  const perte =
+    /^(?:et )?si (?:je |on |nous )(perds?|perd|gagne) (\d{1,2}(?:,\d+)? ?(?:%|pour ?cents?)) (?:de |d )(?:mes |mon )?(?:ventes?|clients?|ca|chiffre(?: d affaires)?|couverts?)$/.exec(
+      texte,
+    );
+  if (perte) return `si je vends ${perte[2]} de ${perte[1]!.startsWith("perd") ? "moins" : "plus"}`;
+
   // « Commande en attente de livraison » : une liste demandée, et non l'ordre de commander.
   if (
     /^(?:mes |les |quelles? )?(?:commandes?|livraisons?) (?:sont )?(?:en attente|en cours|attendues?|pas arrivees?)(?: de livraison| de reception)?$/.test(

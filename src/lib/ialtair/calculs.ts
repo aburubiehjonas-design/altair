@@ -1086,6 +1086,7 @@ export function phraseDuCalcul(c: Calcul): string {
     case "fermer":
     case "feries":
     case "battre":
+    case "rythme_vise":
       return phraseDeLaMesure(c);
     case "hors":
       return `ventes hors ${c.quoi}`;
