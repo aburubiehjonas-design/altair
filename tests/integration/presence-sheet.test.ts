@@ -193,6 +193,15 @@ describe("Feuille de présence", () => {
         punches: [{ id: "x", kind: "in", time: "10:00", source: "telephone", photo: false, signature: false }],
       }),
     ).toBe("pointe");
+    // C02-192 : arrivé après avoir été noté « pas venu ».
+    expect(
+      dayProof({
+        ...base,
+        noShow: true,
+        validated: true,
+        punches: [{ id: "x", kind: "in", time: "10:40", source: "borne", photo: true, signature: true }],
+      }),
+    ).toBe("a_trancher");
     expect(dayProof({ ...base, planned: 0, absences: ["maladie"] })).toBe("absence");
     // C02-116 : un repos ou un férié chômé n'est pas écrit « Absence » sur la feuille.
     expect(dayProof({ ...base, planned: 0, absences: ["repos_hebdo"] })).toBe("repos");
