@@ -531,8 +531,8 @@ export async function ContratsTab({
                       {t.label || transportLabel(t.kind)}
                       {t.label && <span className="block text-xs text-muted">{transportLabel(t.kind)}</span>}
                     </td>
-                    <td className="num">
-                      {eur(t.monthlyAmount) ?? <span className="text-muted">Réservé à la paie</span>}
+                    <td className={t.monthlyAmount ? "num" : "text-xs text-muted"}>
+                      {eur(t.monthlyAmount) ?? "Réservé à la paie"}
                     </td>
                     <td className="text-xs">
                       du {day(t.startDate)}

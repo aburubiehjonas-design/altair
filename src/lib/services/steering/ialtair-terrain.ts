@@ -1165,7 +1165,7 @@ async function avisQuiParlent(d: Demande, mot: string): Promise<Bloc> {
               const t = x.texte!.replace(/\s+/g, " ").trim();
               return [`${x.note} sur 5`, frDate(x.le), t.length > 220 ? `${t.slice(0, 219).trimEnd()}…` : t];
             }),
-            ...(cites.length > 5 ? { reste: `${cites.length - 5} autres avis.` } : {}),
+            ...(cites.length > 5 ? { reste: `${pluriel(cites.length - 5, "autre avis", "autres avis")}.` } : {}),
           },
         }
       : {}),

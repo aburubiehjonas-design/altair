@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
-import { SMIC_REFERENCE, belowSmic, smicOn, weightedWeeklyHours } from "@/lib/team/minimum-wage";
+import { SMIC_REFERENCE, belowMinimum, belowSmic, smicOn, weightedWeeklyHours } from "@/lib/team/minimum-wage";
 import { hcrMinimumOn, minimumHourlyOn } from "@/lib/team/minimum-wage";
 
 const c = (o: Partial<Parameters<typeof belowSmic>[0]>) => ({
@@ -94,5 +94,31 @@ describe("bouton SMIC : SMIC ou minimum HCR, le plus élevé, à la date de déb
       source: "smic",
     });
     expect(minimumHourlyOn(null, null, "2020-01-01")).toBeNull();
+  });
+});
+
+describe("contrôle du minimum : SMIC ou grille HCR, le plus élevé (C02-135)", () => {
+  const h = (o: Record<string, unknown>) => ({ ...c({}), hourlyRateGross: "12.60", level: "II", step: "3", ...o });
+  const on = "2026-12-05";
+  it("au-dessus du SMIC mais sous le minimum du niveau : signalé avec le montant à atteindre", () => {
+    expect(belowMinimum(h({}), null, on)).toEqual({ rate: "12.60", minimum: "13.43", source: "hcr", level: "II-3" });
+    expect(belowMinimum(h({ hourlyRateGross: "13.43" }), null, on)).toBeNull();
+  });
+  it("salaire mensuel de 39 h : comparé majorations comprises", () => {
+    expect(
+      belowMinimum(h({ hourlyRateGross: null, monthlyGross: "2200.00", weeklyHours: "39" }), null, on),
+    ).toMatchObject({ rate: "12.89", source: "hcr" });
+    expect(belowMinimum(h({ hourlyRateGross: null, monthlyGross: "2300.00", weeklyHours: "39" }), null, on)).toBeNull();
+  });
+  it("niveau I, sans niveau, mineur ou forfait en jours : le SMIC seul", () => {
+    expect(belowMinimum(h({ level: "I", hourlyRateGross: "12.40" }), null, on)).toEqual({
+      rate: "12.40",
+      minimum: "12.51",
+      source: "smic",
+    });
+    expect(belowMinimum(h({ level: null, step: null }), null, on)).toBeNull();
+    expect(belowMinimum(h({}), "2009-06-01", on)).toBeNull();
+    expect(belowMinimum(h({ level: "V", timeMeasure: "jours" }), null, on)).toBeNull();
+    expect(belowMinimum(h({ kind: "apprentissage", hourlyRateGross: "5" }), null, on)).toBeNull();
   });
 });

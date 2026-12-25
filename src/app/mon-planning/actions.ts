@@ -5,7 +5,13 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SpaceError, uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
-import { PayrollDeductionError, cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
+import {
+  PayrollDeductionError,
+  cancelMyAdvance,
+  fmtAmount,
+  requestAdvance,
+} from "@/lib/services/team/payroll-deductions";
+import { monthLabel } from "@/lib/services/finance/period-guard";
 import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
 import { TransportError, declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";
@@ -67,8 +73,9 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("self.view");
   return uneSeuleFois(f, s.ctx.userId, async () => {
+    let sent: Awaited<ReturnType<typeof requestAdvance>>;
     try {
-      await requestAdvance(s.ctx, {
+      sent = await requestAdvance(s.ctx, {
         month: String(f.get("month") ?? ""),
         amount: String(f.get("amount") ?? ""),
         note: String(f.get("note") ?? ""),
@@ -84,7 +91,11 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
       };
     }
     revalidatePath("/mon-planning/acompte");
-    return { status: "success", message: "Demande envoyée à votre responsable." };
+    // Le montant relu : « 3000 » tapé pour « 300 » se voit tout de suite, la demande peut encore être retirée (tour 45).
+    return {
+      status: "success",
+      message: `Demande envoyée à votre responsable. Vous demandez ${fmtAmount(sent.amount)} pour ${monthLabel(sent.monthFrom).toLowerCase()}.`,
+    };
   });
 }
 

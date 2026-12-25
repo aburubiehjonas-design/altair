@@ -469,7 +469,10 @@ export async function reviewPass(
       amount: decision.changes?.amount ?? p.amount.replace(/0+$/, "").replace(/\.$/, ""),
       coverStart: decision.changes?.coverStart ?? p.coverStart,
       coverEnd: decision.changes?.coverEnd ?? p.coverEnd,
-      employerRatePct: decision.changes?.employerRatePct ?? p.employerRatePct.replace(/\.00$/, ""),
+      // Le taux enregistré n'est montré qu'avec team.sensitive : un rôle qui ne le voit pas ne le remplace pas (C02-136).
+      employerRatePct:
+        (hasPermission(ctx, "team.sensitive") ? decision.changes?.employerRatePct : undefined) ??
+        p.employerRatePct.replace(/\.00$/, ""),
     });
     await tx
       .update(P)

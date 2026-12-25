@@ -7,7 +7,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { listEstablishments } from "@/lib/services/account/structure";
 
-import { belowSmicEmployees } from "@/lib/services/team/team";
+import { belowMinimumEmployees } from "@/lib/services/team/team";
 import { hrComplianceAlerts } from "@/lib/services/compliance/compliance";
 import { closedDaysPeriod } from "@/lib/web/scope";
 import { getOperatingResult, ratioAlertPeriod } from "@/lib/services/steering/reporting";
@@ -75,14 +75,14 @@ export async function listAlerts(
   if (can("purchases.view")) await purchaseOrderAlerts(scope, out);
 
   if (can("recipes.view")) await recipeMarginAlerts(scope, out);
-  // Équipe : contrat en cours payé sous le SMIC horaire brut.
+  // Équipe : contrat en cours payé sous le SMIC ou sous le minimum HCR de son niveau.
   if (can("team.manage")) {
-    for (const x of await belowSmicEmployees(ctx, establishmentIds, today, dbx))
+    for (const x of await belowMinimumEmployees(ctx, establishmentIds, today, dbx))
       out.push({
         kind: "equipe",
         severity: "danger",
-        title: `${x.name} : taux horaire sous le SMIC`,
-        detail: `${x.rate.replace(".", ",")} € brut de l'heure pour un SMIC à ${x.smic.replace(".", ",")} € : à vérifier avec l'expert-comptable.`,
+        title: `${x.name} : taux horaire sous le ${x.source === "hcr" ? "minimum HCR" : "SMIC"}`,
+        detail: `${x.rate.replace(".", ",")} € brut de l'heure pour ${x.source === "hcr" ? `un minimum HCR (niveau ${x.level})` : "un SMIC"} à ${x.minimum.replace(".", ",")} € : à vérifier avec l'expert-comptable.`,
         href: `/equipe/${x.id}?onglet=contrats`,
         date: null,
       });
