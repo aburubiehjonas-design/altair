@@ -27,6 +27,7 @@ import {
   TIME_CHOICES,
   emptyTodoMessage,
   fitInTime,
+  laterText,
   offersTimeChoice,
   formatMinutes,
   plural,
@@ -166,7 +167,7 @@ export function PacksHome({
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
     (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
   );
-  const { shown, hidden: later } = fitInTime(todo.tasks, time);
+  const { shown, hidden: later, hiddenUrgent } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);
   const urgent = todo.tasks.some((t) => t.level === "urgent");
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
@@ -193,6 +194,75 @@ export function PacksHome({
         </div>
       </div>
       {displayOpen && display}
+      {/* Ouvert en haut, comme « Personnaliser » : tout en bas de la page, personne ne le trouvait (C08-156). */}
+      {canManage && manageOpen && (
+        <Card className="mb-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
+          <CardTitle
+            hint="Cochez les modules à afficher."
+            action={
+              <Link
+                href="/"
+                className="inline-flex min-h-11 items-center text-meta font-semibold text-accent sm:min-h-8"
+              >
+                Fermer
+              </Link>
+            }
+          >
+            Modules de votre compte
+          </CardTitle>
+          <ActionForm
+            action={saveModulePacksAction}
+            hidden={{ packsVus: packs.join(",") }}
+            submit="Enregistrer les modules"
+            buttonClass={buttonClass("primary", "md")}
+            className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full"
+          >
+            <div className="grid w-full basis-full gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              {PACK_CODES.map((c) => {
+                const p = PACKS.find((x) => x.code === c)!;
+                const I = PACK_ICON[c];
+                return (
+                  <label
+                    key={c}
+                    style={toneStyle(c)}
+                    className="group/opt flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3 transition-colors hover:border-[var(--tone)] has-[:checked]:border-[var(--tone)] has-[:checked]:bg-[var(--tone-soft)]/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--tone)] has-[:focus-visible]:ring-offset-2"
+                  >
+                    <input
+                      type="checkbox"
+                      name="packs"
+                      value={c}
+                      defaultChecked={packs.includes(c)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"
+                    >
+                      <I className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-fg">{p.label}</span>
+                      <span className="block text-xs text-muted group-has-[:checked]/opt:hidden">Masqué</span>
+                      <span className="hidden text-xs font-medium text-[var(--tone)] group-has-[:checked]/opt:block">
+                        Affiché
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-border text-white peer-checked:border-[var(--tone)] peer-checked:bg-[var(--tone)]"
+                    >
+                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">
+              Un module retiré garde ses données.
+            </p>
+          </ActionForm>
+        </Card>
+      )}
       {hiddenNotice && (
         <div className="mb-6">
           <Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">
@@ -317,7 +387,7 @@ export function PacksHome({
                   className="block rounded-2xl bg-surface-2 p-3.5 text-center text-meta text-muted hover:text-fg"
                   data-home-todo-more
                 >
-                  {later > 1 ? `${later} autres tâches` : "1 autre tâche"} quand vous aurez plus de temps
+                  {laterText(later, hiddenUrgent)}
                 </Link>
               )}
             </div>
@@ -431,62 +501,6 @@ export function PacksHome({
           )}
         </div>
       </div>
-      {canManage && manageOpen && (
-        <Card className="mt-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
-          <CardTitle hint="Cochez les modules à afficher.">Modules de votre compte</CardTitle>
-          <ActionForm
-            action={saveModulePacksAction}
-            hidden={{ packsVus: packs.join(",") }}
-            submit="Enregistrer les modules"
-            buttonClass={buttonClass("primary", "md")}
-            className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full"
-          >
-            <div className="grid w-full basis-full gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {PACK_CODES.map((c) => {
-                const p = PACKS.find((x) => x.code === c)!;
-                const I = PACK_ICON[c];
-                return (
-                  <label
-                    key={c}
-                    style={toneStyle(c)}
-                    className="group/opt flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3 transition-colors hover:border-[var(--tone)] has-[:checked]:border-[var(--tone)] has-[:checked]:bg-[var(--tone-soft)]/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--tone)] has-[:focus-visible]:ring-offset-2"
-                  >
-                    <input
-                      type="checkbox"
-                      name="packs"
-                      value={c}
-                      defaultChecked={packs.includes(c)}
-                      className="peer sr-only"
-                    />
-                    <span
-                      aria-hidden
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"
-                    >
-                      <I className="h-[18px] w-[18px]" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-fg">{p.label}</span>
-                      <span className="block text-xs text-muted group-has-[:checked]/opt:hidden">Masqué</span>
-                      <span className="hidden text-xs font-medium text-[var(--tone)] group-has-[:checked]/opt:block">
-                        Affiché
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden
-                      className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-border text-white peer-checked:border-[var(--tone)] peer-checked:bg-[var(--tone)]"
-                    >
-                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">
-              Un module retiré garde ses données.
-            </p>
-          </ActionForm>
-        </Card>
-      )}
     </>
   );
 }
