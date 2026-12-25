@@ -156,15 +156,16 @@ export default async function MyPlanningApp({
             data-my-counters
             aria-label="Voir mes heures et compteurs"
           >
+            {/* 320 px : « 195h55 » passait à la ligne au milieu du nombre. */}
             {tiles.map((t) => (
               <span
                 key={t.label}
-                className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2 shadow-xs hover:border-border-strong"
+                className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2 @max-[20rem]:px-2 shadow-xs hover:border-border-strong"
               >
                 <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
                 <span
                   className={cn(
-                    "num block text-lg font-bold leading-tight tracking-[-0.02em]",
+                    "num block whitespace-nowrap text-lg font-bold leading-tight tracking-[-0.02em] @max-[20rem]:text-base",
                     t.tone === "danger" ? "text-danger" : "text-fg",
                   )}
                 >

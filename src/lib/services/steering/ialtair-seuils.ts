@@ -9,7 +9,12 @@ import { valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { planningCostStrip } from "@/lib/services/team/planning-strip";
-import { salesByDayAndService, salesGrouped, salesGroupedByDay } from "@/lib/services/finance/sales";
+import {
+  salesByDayAndService,
+  salesGrouped,
+  salesGroupedByDay,
+  salesProductsByService,
+} from "@/lib/services/finance/sales";
 import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { purchasesByDay } from "@/lib/services/purchasing/purchases";
@@ -196,18 +201,25 @@ interface Service {
   /** Une vente du service n'a pas ses couverts. */
   sansCouverts: boolean;
 }
-/** Chaque midi (ou soir) de la période, avec ce que la caisse ne permet pas de ranger. */
-async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir", rangs?: readonly number[]) {
-  const [rows, horaires] = await Promise.all([
-    salesByDayAndService(d.ctx, d.ids, p.period),
-    listServicePeriods(d.ctx, d.ids),
-  ]);
+/** Le service écrit sur la vente, sinon celui que son heure désigne d'après les horaires réglés. */
+function lecteurDeService(horaires: Awaited<ReturnType<typeof listServicePeriods>>) {
   const parSite = new Map<string, { name: string; start: string; end: string }[]>();
   for (const h of horaires)
     parSite.set(h.establishmentId, [
       ...(parSite.get(h.establishmentId) ?? []),
       { name: h.name, start: h.startTime, end: h.endTime },
     ]);
+  return (r: { service: string | null; soldTime: string | null; establishmentId: string }) =>
+    r.service ?? (r.soldTime ? serviceAt(parSite.get(r.establishmentId) ?? [], r.soldTime) : null);
+}
+
+/** Chaque midi (ou soir) de la période, avec ce que la caisse ne permet pas de ranger. */
+async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir", rangs?: readonly number[]) {
+  const [rows, horaires] = await Promise.all([
+    salesByDayAndService(d.ctx, d.ids, p.period),
+    listServicePeriods(d.ctx, d.ids),
+  ]);
+  const nomDuService = lecteurDeService(horaires);
   const jours = new Map<string, Service>();
   for (const r of rows) {
     if (rangs && !rangs.includes(rangJour(r.businessDate))) continue;
@@ -220,7 +232,7 @@ async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir",
       couvertsFlous: 0,
       sansCouverts: false,
     };
-    const nom = r.service ?? (r.soldTime ? serviceAt(parSite.get(r.establishmentId) ?? [], r.soldTime) : null);
+    const nom = nomDuService(r);
     const range = nom !== null;
     if (range && DU_SERVICE[service].test(normaliser(nom))) {
       x.ht = x.ht.add(Money.of(r.amountHt));
@@ -667,12 +679,11 @@ export async function coutDuPlanning(d: Demande): Promise<Bloc> {
   });
 }
 
-/** « Ce qui se vend le mieux le dimanche » : les dimanches des huit dernières semaines, ou de la période écrite. */
-export async function ventesDuJour(d: Demande, c: De<"ventes_du_jour">): Promise<Bloc> {
-  const p = d.periode && nbJours(d.periode.period) > 7 ? d.periode : huitSemaines(d);
-  const rows = (await salesGroupedByDay(d.ctx, d.ids, p.period)).filter(
-    (r) => r.nom?.trim() && c.rangs.includes(rangJour(r.jour)),
-  );
+/** Les produits additionnés par nom, classés par chiffre d'affaires. */
+function classer(
+  rows: readonly { nom: string | null; quantity: string | null; amountHt: string }[],
+  sens: "haut" | "bas",
+) {
   const parNom = new Map<string, { nom: string; ht: Money; q: D | null }>();
   for (const r of rows) {
     const cle = normaliser(r.nom!);
@@ -683,7 +694,65 @@ export async function ventesDuJour(d: Demande, c: De<"ventes_du_jour">): Promise
       q: x.q && r.quantity !== null ? x.q.plus(toDecimal(r.quantity)) : null,
     });
   }
-  const xs = [...parNom.values()].sort((a, b) => (c.sens === "haut" ? b.ht.compare(a.ht) : a.ht.compare(b.ht)));
+  return [...parNom.values()].sort((a, b) => (sens === "haut" ? b.ht.compare(a.ht) : a.ht.compare(b.ht)));
+}
+
+/** « Qu'est-ce qui se vend le mieux le soir ? » : les ventes dont la caisse donne le service ou l'heure, et rien d'autre. */
+export async function ventesDuMoment(d: Demande, c: De<"ventes_du_service">): Promise<Bloc> {
+  const p = !c.rangs
+    ? periodeDe(d, "meilleures_ventes")
+    : d.periode && nbJours(d.periode.period) > 7
+      ? d.periode
+      : huitSemaines(d);
+  const [toutes, horaires] = await Promise.all([
+    salesProductsByService(d.ctx, d.ids, p.period),
+    listServicePeriods(d.ctx, d.ids),
+  ]);
+  const nomDuService = lecteurDeService(horaires);
+  const lues = toutes
+    .filter((r) => !c.rangs || c.rangs.includes(r.isoDay - 1))
+    .map((r) => ({ nom: r.product, quantity: r.quantity, amountHt: r.amountHt, service: nomDuService(r) }));
+  const ranges = lues.filter((r) => r.service !== null && DU_SERVICE[c.service].test(normaliser(r.service)));
+  const nommes = classer(
+    ranges.filter((r) => r.nom?.trim()),
+    c.sens,
+  );
+  // Un café offert vend zéro euro par nature : il n'est pas un produit qui se vend mal.
+  const payes = nommes.filter((x) => !x.ht.isZero());
+  const xs = payes.length ? payes : nommes;
+  const flou = Money.sum(
+    lues.filter((r) => r.service === null || (ranges.includes(r) && !r.nom?.trim())).map((r) => Money.of(r.amountHt)),
+  );
+  const quand = c.rangs ? (c.rangs.length > 1 ? "le week-end, " : `le ${JOURS_NOMS[c.rangs[0]!]} `) : "le ";
+  const dit = c.rangs && c.rangs.length > 1 ? `${quand}le ${c.service}` : `${quand}${c.service}`;
+  return blocChiffres("meilleures_ventes", d, p, {
+    titre: `Produits les ${c.sens === "haut" ? "plus" : "moins"} vendus ${dit}`,
+    texte: xs[0]
+      ? `${c.sens === "haut" ? "En tête" : "En bas de la liste"} ${dit} : ${xs[0].nom}, ${formatEUR(xs[0].ht)} HT.${flou.isZero() ? "" : ` ${formatEUR(flou)} HT de ventes n'ont pas d'heure ou pas de nom de produit : je ne les compte pas.`}`
+      : lues.length
+        ? `Vos ventes de cette période ne donnent pas leur heure pour ${dit} : je ne peux pas les classer.`
+        : "Aucun produit vendu n'est connu sur cette période.",
+    chiffres: [],
+    certitude: !xs.length ? "absente" : flou.isZero() ? "sure" : "partielle",
+    sources: SOURCE_VENTES,
+    ...(xs.length ? { tableau: tableauDesVentes(xs) } : {}),
+    aSavoir: ["Classement par chiffre d'affaires HT."],
+    liens: lienVentes(d, p),
+  });
+}
+const tableauDesVentes = (xs: ReturnType<typeof classer>) => ({
+  colonnes: ["Produit", "Quantité", "CA HT"],
+  nombres: [1, 2],
+  lignes: xs.slice(0, 5).map((x) => [x.nom, x.q ? nombreFr(x.q) : "Donnée manquante", formatEUR(x.ht)]),
+});
+
+/** « Ce qui se vend le mieux le dimanche » : les dimanches des huit dernières semaines, ou de la période écrite. */
+export async function ventesDuJour(d: Demande, c: De<"ventes_du_jour">): Promise<Bloc> {
+  const p = d.periode && nbJours(d.periode.period) > 7 ? d.periode : huitSemaines(d);
+  const rows = (await salesGroupedByDay(d.ctx, d.ids, p.period)).filter(
+    (r) => r.nom?.trim() && c.rangs.includes(rangJour(r.jour)),
+  );
+  const xs = classer(rows, c.sens);
   const jours = new Set(rows.map((r) => r.jour)).size;
   const dit = c.rangs.length > 1 ? "le week-end" : `le ${JOURS_NOMS[c.rangs[0]!]}`;
   return blocChiffres("meilleures_ventes", d, p, {
@@ -694,15 +763,7 @@ export async function ventesDuJour(d: Demande, c: De<"ventes_du_jour">): Promise
     chiffres: [],
     certitude: xs.length ? "sure" : "absente",
     sources: SOURCE_VENTES,
-    ...(xs.length
-      ? {
-          tableau: {
-            colonnes: ["Produit", "Quantité", "CA HT"],
-            nombres: [1, 2],
-            lignes: xs.slice(0, 5).map((x) => [x.nom, x.q ? nombreFr(x.q) : "Donnée manquante", formatEUR(x.ht)]),
-          },
-        }
-      : {}),
+    ...(xs.length ? { tableau: tableauDesVentes(xs) } : {}),
     aSavoir: ["Classement par chiffre d'affaires HT."],
     liens: lienVentes(d, p),
   });

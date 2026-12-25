@@ -301,6 +301,11 @@ export async function rhWatch(
       today,
     });
     const b = bank.find((x) => x.id === e.id);
+    // L'embauche déjà faite passe avant la prochaine : c'est elle qui est en retard.
+    const undeclared =
+      !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)
+        ? root
+        : nextHireWithoutDpae(own, today);
     const followed = !!cur.endDate && !!currentOf(own, addDays(cur.endDate, 1));
     list.push({
       id: e.id,
@@ -314,9 +319,8 @@ export async function rhWatch(
         trialEndDate: root.trialEndDate ?? cur.trialEndDate,
       },
       hiredOn: root.startDate,
-      dpaeMissing:
-        (!root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)) ||
-        nextHireWithoutDpae(own, today) !== null,
+      dpaeMissing: undeclared !== null,
+      dpaeHireDate: undeclared?.startDate ?? null,
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
@@ -347,6 +351,7 @@ export async function rhWatch(
         contract: null,
         hiredOn: null,
         dpaeMissing: true,
+        dpaeHireDate: next.startDate,
         workPermitExpiry: null,
         medicalVisitDate: null,
         medicalVisitNextDue: null,

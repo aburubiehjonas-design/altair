@@ -126,7 +126,7 @@ export async function orderPlan(
     // C19-134 : un congé noté dans HACCP ferme aussi ces jours, sinon on commandait pour un restaurant fermé.
     enteredClosuresUnchecked(ctx, [establishmentId], { from: today, to: dayAdd(today, 28) }, dbx),
     dbx
-      .select({ itemId: L.itemId, quantity: L.quantity })
+      .select({ itemId: L.itemId, quantity: L.quantity, expectedDate: O.expectedDate })
       .from(L)
       .innerJoin(O, eq(O.id, L.orderId))
       .where(
@@ -178,6 +178,11 @@ export async function orderPlan(
     const deliveryDays = normalizeDays(s.deliveryDays);
     const plan = orderDayPlan(today, time, { deliveryDays, cutoff: s.orderCutoff, leadTimeDays: s.leadTimeDays });
     const coverage = coverageDays(today, plan);
+    // Livraisons déjà commandées qui arrivent pendant les jours couverts : les seules à déduire de la prévision (C03-191).
+    const inTime = new Map<string, D>();
+    for (const r of open)
+      if (String(r.expectedDate) <= coverage.at(-1)!)
+        inTime.set(r.itemId, (inTime.get(r.itemId) ?? new D(0)).plus(r.quantity));
     const lines: PlanLine[] = rows
       .map((r) => {
         const used = byItem?.get(r.item.id) ?? null;
@@ -192,6 +197,7 @@ export async function orderPlan(
           consumption,
           stock: r.levelQuantity,
           incoming: inc,
+          incomingInTime: inTime.get(r.item.id) ?? new D(0),
           minStock: r.minStock,
           targetStock: r.targetStock,
           packSize,

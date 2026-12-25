@@ -5,7 +5,7 @@
  * en scannant le QR de la carte avec son téléphone connecté. Aucun montant : des tampons et un libellé de récompense.
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
+import { EMAIL_POUR_NOUVELLES, contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -156,7 +156,9 @@ export const signupSchema = z
     /** Champ piège invisible : rempli seulement par les robots. */
     website: z.string().optional().nullable(),
   })
-  .refine((d) => d.email || d.phone, { message: "Indiquez votre e-mail ou votre téléphone." });
+  .refine((d) => d.email || d.phone, { message: "Indiquez votre e-mail ou votre téléphone." })
+  // Case cochée sans adresse : l'accord était perdu sans le dire au client (C04-183).
+  .refine((d) => !d.consentEmail || d.email, { message: EMAIL_POUR_NOUVELLES });
 
 /**
  * Inscription d'un client depuis le QR du restaurant : retrouve sa fiche (même e-mail ou même téléphone) ou la crée, puis

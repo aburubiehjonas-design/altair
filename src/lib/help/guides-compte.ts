@@ -600,7 +600,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     tip: "Ce choix est pour vous seulement. « À faire » reste toujours affiché.",
     href: "/",
     open: "Accueil",
-    needs: [],
+    needs: ["dashboard.view"],
     words: ["personnaliser l'accueil", "masquer mise en place", "cacher un bloc", "enlever de l'accueil", "accueil"],
   },
   {
@@ -610,9 +610,9 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Laissez allumé « Pendant mes congés, seulement les urgences ».",
       "Votre congé doit être noté au planning.",
-      "Pour tout recevoir quand même, éteignez ce réglage.",
+      "Une alerte n'est retenue que si un collègue présent la reçoit. Pour tout recevoir quand même, éteignez ce réglage.",
     ],
-    tip: "Rien n'est perdu : toutes les alertes restent dans la cloche. Ce réglage n'agit que si un collègue présent est prévenu.",
+    tip: "Rien n'est perdu : toutes les alertes restent dans la cloche. Le réglage n'apparaît que si votre compte est relié à votre fiche d'équipe.",
     href: "/notifications/preferences",
     open: "Mes notifications",
     needs: [],
@@ -661,6 +661,30 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "invitation perdue",
     ],
     pages: ["/administration/membres/*"],
+  },
+  {
+    slug: "afficher-ou-masquer-un-module",
+    area: "reglages",
+    title: "Afficher ou masquer un module",
+    steps: [
+      "Sur l'accueil, à côté de « Mes modules », touchez « Gérer mes modules ».",
+      "Touchez les modules que vous voulez voir : HACCP, planning, achats, marketing ou finance.",
+      "Touchez « Enregistrer les modules » : le menu change tout de suite.",
+    ],
+    tip: "Un module masqué garde ses données. Vous pouvez l'afficher de nouveau quand vous voulez.",
+    href: "/",
+    open: "Accueil",
+    needs: ["dashboard.view", "structure.manage"],
+    words: [
+      "gérer mes modules",
+      "ajouter un module",
+      "enlever un module",
+      "afficher un module",
+      "masquer un module",
+      "module manquant",
+      "je ne vois pas le module",
+    ],
+    pages: ["/modules"],
   },
 ];
 

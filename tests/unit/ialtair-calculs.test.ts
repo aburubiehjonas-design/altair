@@ -98,6 +98,10 @@ const CALCULS: Calcul[] = [
   { genre: "prix_achat", quoi: "saumon", pct: "10", sens: 1 },
   { genre: "prix_achat", quoi: "electricite", pct: "2.5", sens: -1 },
   { genre: "autonomie" },
+  { genre: "tenir_baisse", pct: "12.5" },
+  { genre: "produits_achetes" },
+  { genre: "ventes_du_service", service: "soir", sens: "haut" },
+  { genre: "ventes_du_service", service: "midi", rangs: [5], sens: "bas" },
 ];
 
 describe("calculs", () => {

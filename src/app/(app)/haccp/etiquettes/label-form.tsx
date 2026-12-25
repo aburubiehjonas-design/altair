@@ -385,7 +385,9 @@ export function LabelForm({
                 data-label-choice={c.name}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-between gap-2 rounded-2xl border border-border bg-surface p-3 text-left shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 active:bg-accent-soft"
               >
-                <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{c.name}</span>
+                <span className="line-clamp-2 min-w-0 max-w-full wrap-anywhere text-body font-semibold leading-snug text-fg">
+                  {c.name}
+                </span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">
                   {c.days !== null ? (
                     <span className="rounded-full bg-success/15 px-2 py-0.5 font-semibold text-success">
@@ -518,7 +520,7 @@ function CheckSheet({
   const onSubmit = useKeptSubmit(state, print);
 
   return (
-    <form action={print} onSubmit={onSubmit} data-label-sheet>
+    <form action={print} onSubmit={onSubmit} data-label-sheet className="flex max-h-[calc(100dvh-2.5rem)] flex-col">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
       {choice.id && <input type="hidden" name={fromItems(kind) ? "itemId" : "recipeId"} value={choice.id} />}
@@ -526,13 +528,15 @@ function CheckSheet({
       <input type="hidden" name="copies" value={copies} />
       <input type="hidden" name="format" value={format} />
       {kind === "temoin" && <input type="hidden" name="service" value={service} />}
-      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      {/* Appli HACCP, tour 47 : la fiche tient dans l'écran, seul le milieu défile. Avec une hauteur fixe au milieu, le bouton du bas
+          était coupé sur un petit téléphone ou un téléphone couché. */}
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4 [@media(max-height:480px)]:py-2">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
             {KITCHEN_LABEL_KINDS.find((k) => k.code === kind)!.label}
           </p>
           {choice.id ? (
-            <h2 className="text-xl font-bold leading-tight">{choice.name}</h2>
+            <h2 className="wrap-anywhere text-xl font-bold leading-tight">{choice.name}</h2>
           ) : (
             <Input
               name="productLabel"
@@ -557,7 +561,7 @@ function CheckSheet({
         </button>
       </div>
 
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
         <div
           className={cn("rounded-2xl border-2 p-4", preview ? "border-fg/80" : "border-warning/60 bg-warning/[0.06]")}
           aria-live="polite"
@@ -886,7 +890,7 @@ function CheckSheet({
         {error && <Alert tone="danger" title={error} />}
       </div>
 
-      <div className="border-t border-border px-5 py-4">
+      <div className="shrink-0 border-t border-border px-5 py-4 [@media(max-height:480px)]:py-2">
         <button
           type="submit"
           disabled={pending || !preview || needPreparer || needAllergens || (originPassed && dateKind === "dlc")}
@@ -896,13 +900,17 @@ function CheckSheet({
           <Printer className="h-6 w-6" aria-hidden />
           {pending
             ? "Impression…"
-            : needPreparer
-              ? "Touchez le préparateur"
-              : needAllergens
-                ? "Cochez les allergènes"
-                : copies > 1
-                  ? `Imprimer ${copies} étiquettes`
-                  : "Imprimer"}
+            : originPassed && dateKind === "dlc"
+              ? "DLC passée"
+              : !preview
+                ? "Indiquez la durée"
+                : needPreparer
+                  ? "Touchez le préparateur"
+                  : needAllergens
+                    ? "Cochez les allergènes"
+                    : copies > 1
+                      ? `Imprimer ${copies} étiquettes`
+                      : "Imprimer"}
         </button>
       </div>
     </form>

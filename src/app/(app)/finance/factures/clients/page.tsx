@@ -136,6 +136,7 @@ export default async function SalesInvoicesPage({
                     )}
                     {write &&
                       saleState(r) !== "brouillon" &&
+                      saleState(r) !== "annulee" &&
                       raw.email_status !== "sent" &&
                       raw.email_status !== "opened" && (
                         <ConfirmForm

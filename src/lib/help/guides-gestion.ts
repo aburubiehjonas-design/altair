@@ -1339,7 +1339,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "Pennylane doit être relié : c'est lui qui prépare le fichier.",
     href: "/finance/comptable/exports",
     open: "Exports",
-    needs: ["finance.view", "accounting.view"],
+    needs: ["finance.view", "accounting.view", "documents.sensitive"],
     words: ["FEC", "grand livre", "contrôle fiscal", "export comptable", "écritures comptables"],
     pages: ["/finance/comptable/ecritures"],
   },

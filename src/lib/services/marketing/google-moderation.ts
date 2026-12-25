@@ -16,6 +16,7 @@ import {
   REPLY_GONE,
   REVIEW_GONE,
   isGone,
+  isPostDeleted,
   isRejected,
   isReviewDeleted,
   rejectedReplyMessage,
@@ -203,7 +204,7 @@ export async function recheckPublished(
       state = g.state ?? state;
       searchUrl = g.searchUrl ?? searchUrl;
     } catch (e) {
-      if (isGone(e)) state = "DELETED";
+      if (isGone(e) && (await isPostDeleted(token, p.googleName!, f))) state = "DELETED";
       else console.error("[actualités Google] relecture", p.id, safeError(e));
     }
     const rejected = state === "REJECTED",

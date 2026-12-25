@@ -425,7 +425,11 @@ export async function getSeo(
     jsonLd: restaurantJsonLd(d.input),
     plain: plainProfile(d.input),
     suggestions: {
-      keywords: suggestKeywords(d.input.city, d.input.cuisines).filter((k) => !d.input.keywords.includes(k)),
+      keywords: suggestKeywords(
+        d.input.city,
+        d.input.cuisines,
+        d.input.hours.length > 0 && !d.input.hours.some((h) => h.day === 7),
+      ).filter((k) => !d.input.keywords.includes(k)),
       description: d.input.description ? null : draftDescription(d.input),
     },
   };

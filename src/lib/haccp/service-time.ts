@@ -18,6 +18,15 @@ export function serviceHHMM(at: Date): string {
   return h < HACCP_DAY_CUTOFF_HOUR ? `${h + 24}${t.slice(2)}` : t;
 }
 
+/**
+ * Repas du personnel proposé à l'ouverture de la page (C01-207) : à 0 h 30, l'équipe qui ferme note le repas du soir, pas
+ * celui du lendemain midi.
+ */
+export const repasDuMoment = (at: Date): { day: string; service: "midi" | "soir" } => ({
+  day: serviceDay(at),
+  service: serviceHHMM(at) < "16:00" ? "midi" : "soir",
+});
+
 /** Durée lisible : « 45 min », « 18 h 27 », « 38 jours » à partir de deux jours. */
 export const dureeMinutes = (m: number): string =>
   m >= 2 * 1440

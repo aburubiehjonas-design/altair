@@ -130,6 +130,10 @@ async function mealValueOn(ctx: AccessContext, establishmentId: string, day: str
   return mealValueFor(day, p?.v ?? null);
 }
 
+/** Salarié au planning de cet établissement ce jour-là, même s'il dépend d'un autre restaurant de la société. */
+const plannedHere = (organizationId: string, establishmentId: string, day: string) =>
+  sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = ${organizationId} AND s.establishment_id = ${establishmentId} AND s.date = ${day}::date)`;
+
 /** Enregistre un repas par bénéficiaire (un salarié = une ligne). */
 export async function recordStaffMeals(
   ctx: AccessContext,
@@ -157,7 +161,13 @@ export async function recordStaffMeals(
           eq(E.organizationId, ctx.organizationId),
           inArray(E.id, employeeIds),
           // Un responsable limité à ses établissements n'ajoute pas un avantage en nature à un salarié d'un autre.
-          ctx.establishmentIds === null ? undefined : inArray(E.establishmentId, [...ctx.establishmentIds]),
+          // Exception (C01-203) : un salarié prêté, au planning ici ce jour-là, est proposé à la saisie et donc accepté.
+          ctx.establishmentIds === null
+            ? undefined
+            : or(
+                inArray(E.establishmentId, [...ctx.establishmentIds]),
+                plannedHere(ctx.organizationId, d.establishmentId, d.mealDate),
+              ),
         ),
       );
     if (found.length !== employeeIds.length) throw new StaffMealError("Salarié introuvable.", { code: "introuvable" });
@@ -389,6 +399,16 @@ export async function staffMealRecap(ctx: AccessContext, establishmentId: string
   return { month, period: { from, to }, people, totals, topDishes };
 }
 
+/** Choix prêts à afficher dans le formulaire. */
+export async function mealPeople(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
+  return (await mealBeneficiaryChoices(ctx, establishmentId, day, dbx)).map((p) => ({
+    id: p.id,
+    name: `${p.firstName} ${p.lastName}`,
+    team: p.team,
+    working: p.working,
+  }));
+}
+
 /**
  * Salariés proposés à la saisie : actifs de l'établissement, plus ceux d'un autre restaurant de la société au planning ici
  * ce jour-là (C01-165). Ceux qui ont un shift en premier.
@@ -413,9 +433,7 @@ export async function mealBeneficiaryChoices(
           eq(E.organizationId, ctx.organizationId),
           or(
             eq(E.establishmentId, establishmentId),
-            isDay
-              ? sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = ${ctx.organizationId} AND s.establishment_id = ${establishmentId} AND s.date = ${day}::date)`
-              : undefined,
+            isDay ? plannedHere(ctx.organizationId, establishmentId, day) : undefined,
           ),
           isNull(E.archivedAt),
         ),

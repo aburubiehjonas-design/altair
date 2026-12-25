@@ -73,6 +73,17 @@ describe("documents : sensibilité (v0.87)", () => {
     expect(managerCanReadFile("manager", "identite")).toBe(false);
     expect(managerCanReadFile("manager", "attestation")).toBe(true);
     expect(managerCanReadFile("accountant", "bulletin")).toBe(true);
+    // C02-125 : un compte rendu d'entretien et un avertissement signé (rangé dans « autre ») ne sont pas lus par le chef.
+    for (const c of ["entretien", "autre"]) {
+      expect(FILE_SENSITIVITY[c]).toBe("confidentiel");
+      expect(managerCanReadFile("chef", c)).toBe(false);
+      expect(managerCanReadFile("viewer", c)).toBe(false);
+      expect(managerCanReadFile("controller", c)).toBe(false);
+      expect(managerCanReadFile("manager", c)).toBe(true);
+      expect(managerCanReadFile("rh", c)).toBe(true);
+    }
+    expect(managerCanReadFile("accountant", "entretien")).toBe(false);
+    expect(managerCanReadFile("chef", "attestation")).toBe(true);
   });
 });
 

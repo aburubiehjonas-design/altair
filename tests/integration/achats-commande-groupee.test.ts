@@ -7,9 +7,17 @@ import { acceptInvite } from "@/lib/services/team/employee-space";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { cancelOrder, getOrder, orderEmailText, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import {
+  cancelOrder,
+  deleteDraftOrder,
+  getOrder,
+  orderEmailText,
+  saveOrderDraft,
+  sendOrder,
+} from "@/lib/services/purchasing/orders";
 import {
   addGroupEstablishment,
+  cancelOrderGroup,
   confirmOrderGroup,
   canOpenOrderGroup,
   createOrderGroup,
@@ -257,6 +265,44 @@ describe("Commande groupée, tour 12", () => {
   });
 });
 
+describe("Commande groupée, envoi interrompu (tour 25)", () => {
+  /** Trois établissements à 50 €, 10 € de livraison en tout ; le bon du premier est parti, puis l'envoi s'est arrêté. */
+  const interrupted = async () => {
+    const { id } = await createOrderGroup(A.ctx, {
+      supplierId: second,
+      expectedDate: DAY,
+      establishmentIds: [e1, e2, e3],
+      prefill: false,
+    });
+    const orders = (await getOrderGroup(A.ctx, id)).orders;
+    for (const o of orders) await fill(o.order.id, "10");
+    await sendOrder(A.ctx, orders[0]!.order.id, db, { fromGroup: true });
+    return { id, orders };
+  };
+
+  it("les frais de la livraison unique ne sont pas comptés deux fois", async () => {
+    const { id, orders } = await interrupted();
+    await fill(orders[1]!.order.id, "20");
+    expect((await getOrderGroup(A.ctx, id)).totals.feeHt.toFixed()).toBe("10.00");
+    await deleteDraftOrder(A.ctx, orders[2]!.order.id);
+    await sendOrderGroup(A.ctx, id, DAY);
+    const g = await getOrderGroup(A.ctx, id);
+    expect([g.status, g.orders.length, g.totals.feeHt.toFixed()]).toEqual(["sent", 2, "10.00"]);
+  });
+
+  it("annuler le reste garde le bon déjà envoyé : la commande n'est pas dite annulée, sa date ne change plus", async () => {
+    const { id, orders } = await interrupted();
+    await expect(setOrderGroupDate(A.ctx, id, "2027-01-20")).rejects.toThrow(/déjà envoyé/);
+    expect(await cancelOrderGroup(A.ctx, id, DAY)).toBe(1);
+    const g = await getOrderGroup(A.ctx, id);
+    expect([g.status, g.group.number !== null, g.orders.map((o) => o.order.id)]).toEqual([
+      "sent",
+      true,
+      [orders[0]!.order.id],
+    ]);
+  });
+});
+
 describe("Commande récurrente", () => {
   it("double tap sur « Préparer » : un seul brouillon", async () => {
     const { id } = await saveOrderTemplate(A.ctx, null, {
@@ -333,5 +379,61 @@ describe("Commande récurrente", () => {
     expect(await told()).toEqual([A.userId, rita].sort());
     const [n] = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, rita));
     expect(n!.title).toMatch(/prête à relire/);
+  });
+});
+
+describe("Arrêt au milieu (tour 23)", () => {
+  const piege = async (table: string, quand: string, corps: string, geste: () => Promise<void>) => {
+    await pool.query(
+      `CREATE FUNCTION essai_arret() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${corps} RETURN NEW; END $$`,
+    );
+    await pool.query(
+      `CREATE TRIGGER essai_arret BEFORE ${quand} ON ${table} FOR EACH ROW EXECUTE FUNCTION essai_arret()`,
+    );
+    try {
+      await geste();
+    } finally {
+      await pool.query(`DROP TRIGGER essai_arret ON ${table}; DROP FUNCTION essai_arret()`);
+    }
+  };
+
+  it("commande groupée interrompue : aucun bon orphelin, aucun groupe incomplet (C12-085)", async () => {
+    const compte = async () => [
+      await db.$count(schema.purchaseOrders, eq(schema.purchaseOrders.supplierId, second)),
+      await db.$count(schema.purchaseOrderGroups),
+    ];
+    const avant = await compte();
+    await piege(
+      "purchase_orders",
+      "UPDATE",
+      `IF NEW.establishment_id = '${e2}' THEN RAISE EXCEPTION 'arrêt simulé'; END IF;`,
+      async () => {
+        await expect(
+          createOrderGroup(A.ctx, {
+            supplierId: second,
+            expectedDate: DAY,
+            establishmentIds: [e1, e2],
+            prefill: false,
+          }),
+        ).rejects.toThrow();
+      },
+    );
+    expect(await compte()).toEqual(avant);
+  });
+
+  it("commande récurrente préparée mais alerte impossible : pas de « non préparée » (C12-087)", async () => {
+    await setSupplierArchived(A.ctx, habituel, false);
+    await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.supplierId, habituel));
+    await db.update(schema.orderTemplates).set({ lastPreparedOn: null });
+    await db.delete(schema.notifications);
+    await piege(
+      "notifications",
+      "INSERT",
+      "IF NEW.title LIKE 'Commande récurrente prête%' THEN RAISE EXCEPTION 'arrêt simulé'; END IF;",
+      async () => {
+        expect((await runOrderTemplates()).prepared).toBe(1);
+      },
+    );
+    expect(await db.select().from(schema.notifications)).toEqual([]);
   });
 });

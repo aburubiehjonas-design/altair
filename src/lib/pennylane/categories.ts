@@ -324,14 +324,20 @@ const closeAmountPct = (a: string, b: string, pct: string) => {
   return x.isNegative() === y.isNegative() && !y.isZero() && x.minus(y).abs().lte(y.abs().times(pct));
 };
 
+/** Pièce que Pennylane dit être un avoir (champs v2 tolérants). */
+const flaggedCreditNote = (raw: Record<string, unknown>) =>
+  raw.is_credit_note === true ||
+  raw.credit_note === true ||
+  /credit/i.test(String(raw.document_type ?? raw.invoice_type ?? raw.type ?? ""));
+
+/** Avoir, fournisseur ou client : dit par Pennylane, ou montant négatif. */
+export const isCreditNote = (raw: Record<string, unknown>, amount: string) =>
+  flaggedCreditNote(raw) || new D(amount).isNegative();
+
 /** Avoir Pennylane : HT signé négativement pour le rapprochement (champs v2 tolérants). */
 export function signedSupplierHt(raw: Record<string, unknown>, ht: string): string {
-  const flag =
-    raw.is_credit_note === true ||
-    raw.credit_note === true ||
-    /credit/i.test(String(raw.document_type ?? raw.invoice_type ?? raw.type ?? ""));
   const v = new D(ht);
-  return flag && v.isPositive() ? v.negated().toFixed(2) : ht;
+  return flaggedCreditNote(raw) && v.isPositive() ? v.negated().toFixed(2) : ht;
 }
 
 type InvRef = { establishmentId: string; date: string; number: string | null; thirdParty: string | null };
