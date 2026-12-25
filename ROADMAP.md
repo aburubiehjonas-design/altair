@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1537)** : Marketing, tour 27 : une newsletter dit ce qui reste à envoyer et ce qui n'est pas remis, un désabonnement arrête aussi les e-mails déjà en file.
+**25/12/2026 (v0.1461)** : Marketing, tour 27 : une newsletter dit ce qui reste à envoyer et ce qui n'est pas remis, un désabonnement arrête aussi les e-mails déjà en file.
 
 **25/12/2026 (v0.1536)** : Marketing (audit 360°, chantier 04, tour 26) : modération Google sans fausse alerte, accords e-mail jamais perdus en silence sur les pages publiques.
 
