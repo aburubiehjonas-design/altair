@@ -395,6 +395,14 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       href: pay.href,
       text: `Masse salariale à ${tileValue(pay.figure)} des ventes, au-dessus de votre seuil.`,
     });
+  const buys = tile("achats");
+  if (buys?.alert && buys.note)
+    out.push({
+      key: "achats",
+      tone: "warning",
+      href: buys.href,
+      text: `Achats au-dessus de votre objectif : ${buys.note}.`,
+    });
   if (i.away)
     out.push({
       key: "absents",

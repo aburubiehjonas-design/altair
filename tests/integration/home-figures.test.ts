@@ -3,6 +3,7 @@ import { groupPapers } from "@/lib/services/administratif/administratif-ensemble
 import { and, eq, lt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
@@ -188,6 +189,49 @@ describe("Accueil › chiffres clés", () => {
     expect(tile("resultat")).toMatchObject({ note: "ventes incomplètes", alert: false });
     const both = await tiles([cafe, bistrot]);
     expect(both.tile("ca-mois").note).toBe("ventes en retard pour 1 restaurant sur 2");
+  });
+
+  it("coût nourriture au-dessus de l'objectif du mois : dit sur la case Achats, pas la première semaine (C08-166)", async () => {
+    const C = await makeTenant("Objectif");
+    const co = await createCompany(C.ctx, { legalName: "Objectif SAS" });
+    const est = (await createEstablishment(C.ctx, { companyId: co.id, name: "Objectif" })).id;
+    await sales(C, est, "2026-12-01", "2026-12-22", "1000.00");
+    const buy = (day: string, amountHt: string, category: "food" | "payroll" = "food") =>
+      createExpense(C.ctx, {
+        establishmentId: est,
+        category,
+        label: "Charge fictive",
+        amountHt,
+        periodStart: day,
+        periodEnd: day,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    await buy("2026-12-03", "2000");
+    const achats = async (today: string) =>
+      (await homeFigures(C.ctx, FINANCE, [est], today))!.tiles.find((t) => t.key === "achats")!;
+    // Sans objectif : rien à comparer.
+    expect(await achats(TODAY)).toMatchObject({ note: null, alert: false });
+    await db.insert(schema.monthlyBudgets).values({
+      organizationId: C.org.id,
+      establishmentId: est,
+      month: "2026-12-01",
+      foodCostPct: "28",
+    });
+    // Le 4 décembre : 2 000 € pour 3 000 € de ventes, trop tôt pour conclure.
+    expect(await achats("2026-12-04")).toMatchObject({ note: null, alert: false });
+    // 2 000 / 22 000 = 9,1 % : objectif tenu, la case n'ajoute rien.
+    expect(await achats(TODAY)).toMatchObject({ note: null, alert: false });
+    // (2 000 + 5 700) / 22 000 = 35 %.
+    await buy("2026-12-10", "5700");
+    const over = await achats(TODAY);
+    expect(over.alert).toBe(true);
+    expect(plain(over.note)).toBe("nourriture 35,0 %, objectif 28,0 %");
+    // Deux jours de ventes pas reçus : aucun dépassement affirmé, et « Coûts principaux » le dit aussi (C08-167).
+    expect(await achats("2026-12-25")).toMatchObject({ note: "ventes incomplètes", alert: false });
+    await buy("2026-12-10", "4400", "payroll");
+    const late = (await homeFigures(C.ctx, FINANCE, [est], "2026-12-25"))!;
+    expect(late.tiles.find((t) => t.key === "prime")!.note).toBe("ventes incomplètes");
   });
 
   it("aucune vente : une seule invitation à relier la caisse", async () => {
