@@ -15,7 +15,11 @@ import { readDeposit } from "@/lib/services/administratif/administratif-lecture"
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { renderPdf } from "@/lib/documents/pdf";
-import { documentsContaining, indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
+import {
+  documentsContaining,
+  indexDocumentContents,
+  wordsInDocuments,
+} from "@/lib/services/administratif/administratif-contenu";
 import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
 import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import { controlByCode } from "@/lib/administratif/catalogue";
@@ -447,6 +451,18 @@ describe("recherche dans le contenu", () => {
       expect(await ids(["ramonage"])).toEqual([two.id]);
       expect(await ids(["ramonage", "negative"])).toEqual([]);
       expect(await ids(["100%"])).toEqual([]);
+      // « papier » est dans le nom, « ramonage » dans le fichier : la page réunit les deux (C05-081).
+      const has = await wordsInDocuments(A.ctx, site, ["papier", "ramonage"]);
+      expect([...has].map(([id, w]) => [id, [...w]])).toEqual([[two.id, ["ramonage"]]]);
+      const mixed = (await globalSearch(A.ctx, "deux ramonage", T)).groups.flatMap((g) => g.items);
+      expect(mixed.find((x) => x.id === two.id)?.detail).toContain("trouvé dans le texte du document");
+      expect(
+        (await globalSearch(A.ctx, "piscine ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id)),
+      ).not.toContain(two.id);
+      await editDocument(A.ctx, two.id, { title: "Papier deux", reminderDays: 30, notes: "Rangé chez Martin" });
+      expect((await globalSearch(A.ctx, "martin", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
+        two.id,
+      );
       expect(await ids(["ramonage"], as("staff"))).toEqual([]);
       await expect(documentsContaining(B.ctx, site, ["ramonage"])).rejects.toThrow();
       expect((await globalSearch(A.ctx, "ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
