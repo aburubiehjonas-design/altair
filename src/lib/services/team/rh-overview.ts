@@ -580,7 +580,8 @@ export async function cpMonthly(
       month,
     });
     const h = ref.weeklyHours ? `${String(Number(ref.weeklyHours)).replace(".", ",")} h` : "";
-    lines.push({ id: e.id, name: fullName(e), subtitle: [ref.position, h].filter(Boolean).join(" · "), row });
+    const gone = e.archivedAt && ref.endDate ? `parti le ${ref.endDate.slice(8)}/${ref.endDate.slice(5, 7)}` : "";
+    lines.push({ id: e.id, name: fullName(e), subtitle: [ref.position, h, gone].filter(Boolean).join(" · "), row });
   }
   return { unit, lines: lines.sort((a, b) => a.name.localeCompare(b.name, "fr")) };
 }

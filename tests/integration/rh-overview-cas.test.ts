@@ -175,6 +175,8 @@ describe("salarié parti depuis (C02-188)", () => {
     await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, omar));
     expect(await seen("2026-11")).toEqual(before);
     expect(await seen("2026-12")).toEqual({ absences: { conge_paye: 2 }, cp: "1.00" });
+    const line = (await cpMonthly(A.ctx, est, "2026-12", TODAY)).lines.find((l) => l.id === omar);
+    expect(line?.subtitle).toContain("parti le 08/12");
     expect(await seen("2027-01")).toEqual({ absences: undefined, cp: undefined });
     await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, omar));
   });
