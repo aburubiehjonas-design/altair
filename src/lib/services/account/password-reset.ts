@@ -85,18 +85,20 @@ async function releasePendingSignup(
     return false;
   const now = new Date();
   for (const o of outside) {
-    await dbx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
-    await dbx
-      .update(schema.organizations)
-      .set({ name: PURGED_SIGNUP_NAME })
-      .where(eq(schema.organizations.id, o.orgId));
-    await writeAudit(dbx, {
-      organizationId: o.orgId,
-      userId: null,
-      action: "auth.signup_released",
-      entityType: "user",
-      entityId: user.id,
-      after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId },
+    await dbx.transaction(async (tx) => {
+      await tx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
+      await tx
+        .update(schema.organizations)
+        .set({ name: PURGED_SIGNUP_NAME })
+        .where(eq(schema.organizations.id, o.orgId));
+      await writeAudit(tx, {
+        organizationId: o.orgId,
+        userId: null,
+        action: "auth.signup_released",
+        entityType: "user",
+        entityId: user.id,
+        after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId },
+      });
     });
   }
   await dbx

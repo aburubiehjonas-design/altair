@@ -1313,27 +1313,31 @@ async function linkReceptionLots(
       out.push(null);
       continue;
     }
-    const [lot] = await dbx
-      .insert(L)
-      .values({
+    const { itemId, dlc, quantity } = l;
+    const lot = await dbx.transaction(async (tx) => {
+      const [lot] = await tx
+        .insert(L)
+        .values({
+          organizationId: ctx.organizationId,
+          establishmentId,
+          itemId,
+          kind: "dlc",
+          expiresOn: dlc,
+          receivedOn: day,
+          quantity,
+          lotNumber: l.lotNumber,
+          createdBy: ctx.userId,
+        })
+        .returning();
+      await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        establishmentId,
-        itemId: l.itemId,
-        kind: "dlc",
-        expiresOn: l.dlc,
-        receivedOn: day,
-        quantity: l.quantity,
-        lotNumber: l.lotNumber,
-        createdBy: ctx.userId,
-      })
-      .returning();
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "stock.expiry_lot.create",
-      entityType: "stock_expiry_lot",
-      entityId: lot!.id,
-      after: { ...lot, origin: "controle_reception_haccp" },
+        userId: ctx.userId,
+        action: "stock.expiry_lot.create",
+        entityType: "stock_expiry_lot",
+        entityId: lot!.id,
+        after: { ...lot, origin: "controle_reception_haccp" },
+      });
+      return lot;
     });
     out.push(lot!.id);
   }
