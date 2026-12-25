@@ -16,6 +16,7 @@ import {
   acknowledgeSupplierGaps,
   deliveryNoteControl,
   pennylaneInvoiceControl,
+  deliveryNotePages,
   readDeliveryNoteFile,
   scanDeliveryNote,
   removeDeliveryNoteScan,
@@ -232,6 +233,10 @@ describe("Bon de livraison photographié", () => {
     ).toHaveLength(0);
     expect((await readDeliveryNoteFile(V.ctx, po, r.scanId))!.mime).toBe("image/png");
     expect(await readDeliveryNoteFile(B.ctx, po, r.scanId).catch(() => null)).toBeNull();
+    // Photos montrées dans la commande (Jonas, 25/12) : jamais celles d'une autre société.
+    const shown = { id: r.scanId, orderId: po, extracted: null };
+    expect(await deliveryNotePages(V.ctx, shown)).toEqual([{ id: r.scanId, pdf: false }]);
+    expect(await deliveryNotePages(B.ctx, shown).catch(() => [])).toEqual([]);
     expect(Number(await aiMonthSpend(A.ctx.organizationId, new Date(), db))).toBeGreaterThan(0);
     const audit = await db
       .select()

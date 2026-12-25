@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { bankCategoryLabel } from "@/lib/bank/rules";
-import { categoryBreakdown, treasury } from "@/lib/services/finance/bank";
+import { categoryBreakdown, treasury } from "@/lib/services/finance/bank-tresorerie";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";

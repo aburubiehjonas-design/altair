@@ -29,7 +29,8 @@ import {
   type Fetcher,
 } from "@/lib/cashpad/client";
 import { archiveToCsv, cashpadRef, parisDateTime, ticketKey } from "@/lib/cashpad/convert";
-import { parseSalesImport } from "@/lib/imports/sales-format";
+import { parEtapes } from "@/lib/imports/par-etapes";
+import { etapesSalesImport } from "@/lib/imports/sales-format";
 import { nextSyncAfter, pannePassagere } from "@/lib/integrations/health";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -444,7 +445,7 @@ async function readClosure(
       result = "refused";
       notes.unshift(why);
     };
-    const parsed = parseSalesImport(conv.csv, { today: at.today, format: "v2" });
+    const parsed = await parEtapes(etapesSalesImport(conv.csv, { today: at.today, format: "v2" }));
     if (parsed.errors.length) refuse(`Contrôle des ventes : ${parsed.errors[0]!.message}`);
     else {
       try {

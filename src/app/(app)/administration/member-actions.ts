@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { AccountError, confirmOwnPassword } from "@/lib/services/account/account";
 import {
   MemberError,
   transferOwnership,
@@ -30,7 +31,8 @@ import { asForm } from "@/lib/web/action-args";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-  if (e instanceof MemberError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof MemberError || e instanceof AccountError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[administration, membres]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
@@ -142,6 +144,8 @@ export async function transferOwnershipAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
+    // Un ordinateur laissé ouvert ne doit pas suffire à prendre le compte du restaurant (C18-048).
+    await confirmOwnPassword(s.user.id, str(f, "password").slice(0, 256));
     await transferOwnership(s.ctx, str(f, "id"));
   } catch (e) {
     return fail(e);

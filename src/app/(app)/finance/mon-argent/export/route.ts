@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const maille = q.get("maille") ?? undefined;
   const granularity = isProfitGranularity(maille) ? maille : "day";
   try {
-    const scope = await loadScope(s.ctx, Object.fromEntries(q));
+    const scope = await loadScope(s.ctx, Object.fromEntries(q), { closedDays: true });
     if (scope.error) return new Response(scope.error, { status: 400 });
     const data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate: q.get("jour") });
     const arrivals = await salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis());

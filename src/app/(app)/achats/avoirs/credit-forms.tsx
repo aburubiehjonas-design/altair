@@ -21,6 +21,8 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { Stepper } from "@/components/ui/stepper";
 import { D } from "@/lib/finance/decimal";
 import { Money, formatEUR } from "@/lib/finance/money";
+import { DraftFound, clearingDraft, useKeptDraft } from "@/components/ui/kept-draft";
+import { parseCreditDraft, type CreditDraft } from "@/lib/purchasing/form-drafts";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: CreditState = { status: "idle", message: null };
@@ -87,6 +89,7 @@ export function CreditRequestForm({
   reference,
   canAdjustStock,
   mercuriale = {},
+  draftKey,
 }: {
   establishments: { id: string; name: string }[];
   suppliers: { id: string; name: string }[];
@@ -105,8 +108,11 @@ export function CreditRequestForm({
   canAdjustStock: boolean;
   /** Prix mercuriale du fournisseur par produit (prix par unité de stock), pour préremplir une erreur de prix. */
   mercuriale?: Record<string, string>;
+  /** Saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  draftKey: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createCreditRequestAction, { uneFois: true }), idle);
+  const send = useMemo(() => clearingDraft(draftKey, createCreditRequestAction), [draftKey]);
+  const [s, a, p] = useActionState(sansCoupure(send, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const locked = !!(defaults.purchaseOrderId || defaults.invoiceId);
   const [head, setHead] = useState({
@@ -115,6 +121,8 @@ export function CreditRequestForm({
     requestDate: defaults.requestDate,
     comment: "",
   });
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(defaults.establishmentId)) setHead({ ...head, establishmentId: defaults.establishmentId });
   const [removeFromStock, setRemoveFromStock] = useState(false);
   const blank = (): CreditLineInit => ({
     itemId: null,
@@ -129,6 +137,23 @@ export function CreditRequestForm({
   const [lines, setLines] = useState<Line[]>(() =>
     (initialLines.length ? initialLines : locked ? [] : [blank()]).map(withKey),
   );
+  const current: CreditDraft = {
+    head,
+    removeFromStock,
+    lines: lines.map(({ key: _k, ...l }) => ({
+      itemId: l.itemId,
+      label: l.label,
+      unit: l.unit,
+      category: l.category,
+      reason: l.reason,
+      quantity: l.quantity,
+      unitPriceHt: l.unitPriceHt,
+      note: l.note,
+      expectedUnitPriceHt: l.expectedUnitPriceHt ?? "",
+      deliveredUnitPriceHt: l.deliveredUnitPriceHt ?? "",
+    })),
+  };
+  const draft = useKeptDraft(draftKey, JSON.stringify(initialLines), current, parseCreditDraft);
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   // Prix mercuriale du fournisseur choisi à l'ouverture seulement (un autre fournisseur : prix à saisir).
@@ -189,7 +214,19 @@ export function CreditRequestForm({
   });
 
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-5">
+    <form data-brouillon="" action={a} onSubmit={aSubmit} className="space-y-5">
+      {draft.found && (
+        <DraftFound
+          title="Une demande commencée a été retrouvée sur cet appareil"
+          onTake={() => {
+            const f = draft.found!;
+            setHead(locked ? { ...head, requestDate: f.head.requestDate, comment: f.head.comment } : f.head);
+            setRemoveFromStock(f.removeFromStock);
+            setLines(f.lines.map((l) => ({ ...l, key: seq++ })));
+          }}
+          onDrop={draft.drop}
+        />
+      )}
       <input type="hidden" name="payload" value={payload} />
       <datalist id="cr-items">
         {items.map((i) => (

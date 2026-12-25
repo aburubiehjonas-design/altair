@@ -1,3 +1,4 @@
+import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -149,6 +150,12 @@ export default async function NewCreditRequestPage({
             reference={reference}
             canAdjustStock={hasPermission(s.ctx, "stock.manage")}
             mercuriale={mercuriale}
+            draftKey={listDraftKey(
+              "avoir",
+              s.ctx.organizationId,
+              s.ctx.userId,
+              purchaseOrderId ?? invoiceId ?? "libre",
+            )}
           />
         )}
       </Card>

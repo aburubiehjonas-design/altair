@@ -10,7 +10,9 @@ import {
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { recipeItemOptions } from "@/lib/services/purchasing/recipes";
-import { createProduct, productMovements, stockLevels } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import {
   cancelTransfer,

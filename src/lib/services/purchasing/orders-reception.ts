@@ -9,7 +9,7 @@ import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { receptionExpirySchema, insertReceptionLotsUnchecked } from "@/lib/services/haccp/stock-expiry";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
-import { countCovering } from "@/lib/services/purchasing/products";
+import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import {
   isoDate,

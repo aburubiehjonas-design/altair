@@ -10,7 +10,7 @@ import {
   qrOtherCompany,
   qrPunchInfo,
   setQrEnabled,
-} from "@/lib/services/team/clock";
+} from "@/lib/services/team/clock-qr";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";

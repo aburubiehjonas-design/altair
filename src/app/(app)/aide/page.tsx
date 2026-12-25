@@ -164,7 +164,13 @@ export default async function AidePage({
           <Card>
             <CardTitle>Comment faire</CardTitle>
             {!other && !locked && <UnknownWords words={hits.unknown} />}
-            <GuideList guides={hits.guides} />
+            <GuideList guides={hits.guides.slice(0, hits.sure)} />
+            {hits.sure !== undefined && hits.sure < hits.guides.length && (
+              <div className="mt-4 border-t border-border pt-4" data-help-also>
+                <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
+                <GuideList guides={hits.guides.slice(hits.sure)} />
+              </div>
+            )}
           </Card>
         )}
         {maybe.length > 0 && (

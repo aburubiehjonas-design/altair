@@ -1,17 +1,27 @@
 # Feuille de route
 
+**25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
+
+**25/12/2026 (v0.2247)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
+**25/12/2026 (v0.2251.0)** : HACCP, audit 360°, tour 38 : message d'une livraison sans contrôle HACCP avec le bon lien, état des accès contrôleur à côté du nom (C01-269, C01-270).
+
+**25/12/2026 (v0.2255.0)** : Aide, audit 360°, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
+**25/12/2026 (v0.3260.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
+**25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
+**25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
+**25/12/2026 (v0.2267.0)** : Aide, audit 360°, tour 54. La recherche sépare les bonnes réponses des guides voisins, trois guides suivent les dernières nouveautés.
+**25/12/2026 (v0.3340.0)** : Aide, audit 360°, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
 **25/12/2026 (v0.2224.0)** : audit 360°, chantier 13 (cybersécurité), tour 61 : la réponse d'un service extérieur a une taille maximale.
+**25/12/2026 (v0.2244.0)** : Sécurité, audit 360°, chantier 13, tour 63 : droits vérifiés fonction par fonction, contrôle automatique avant chaque mise en ligne (C13-158).
 **25/12/2026 (v0.2211.1)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
 
 **25/12/2026 (v0.2226.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 **25/12/2026 (v0.2230.0)** : audit 360°, chantier 21 (Google), tour 40 : avis dans une langue rare, réponse en anglais ; textes de Présence plus courts (C21-143 et C21-144).
 **25/12/2026 (v0.2236.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
 **25/12/2026 (v0.2238.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
-**25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
-**25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
 **25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
@@ -45,6 +55,7 @@
 - v0.2216.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
 - v0.2234.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 55. Chaque rappel ouvre le bon formulaire (C06-170, C06-171).
 - v0.3005.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
+- v0.2262.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 56. Une seule liste « À faire » et des boutons lisibles au lecteur d'écran (C06-172 à C06-175).
 - v0.2186.1 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 52. Le rappel « accident à déclarer » lit les arrêts notés au planning (C06-168).
 - v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
@@ -497,6 +508,8 @@
 **25/12/2026 (v0.2134)** : site public (audit 360°, chantier 09, tours 34 à 36) : durées de confidentialité exactes, questions par thème, inscription et mentions légales plus soignées.
 **25/12/2026 (v0.2186)** : site public (audit 360°, chantier 09, tour 37) : comparaison des restaurants et journal montrés à l'écran, accès direct à chaque module, conseils datés.
 **25/12/2026 (v0.2219)** : site public (audit 360°, chantier 09, tour 38) : captures de l'accueil, HACCP, pointeuse, Administratif et RH refaites sur un restaurant fictif bien tenu.
+**25/12/2026 (v0.3310)** : site public (audit 360°, chantier 09, tour 39) : l'essentiel en tête des textes juridiques, écrans de l'équipe, du planning et de l'affichage refaits.
+**25/12/2026 (v0.2249)** : site public (audit 360°, chantier 09, tour 40) : fonctions récentes ajoutées (bon de livraison en photo, publications automatiques, départ d'un salarié), neuf questions de plus pour IA.LTAIR.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

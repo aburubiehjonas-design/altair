@@ -3,13 +3,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCanvas } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  approvePost,
-  cancelPost,
-  runSocialPublisher,
-  saveMetaConnection,
-  updatePost,
-} from "@/lib/services/marketing/social";
+import { approvePost, cancelPost, updatePost } from "@/lib/services/marketing/social";
+import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import {
   generateAutoPosts,
   getSocialAuto,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { Alert, Input, Label } from "@/components/ui/primitives";
+import { Alert, Input, Label, buttonClass } from "@/components/ui/primitives";
 import type { employerSignatureInfo } from "@/lib/services/team/hr-documents";
 import {
   deleteEmployerSignatureAction,
@@ -15,6 +15,9 @@ import { StampInput } from "./stamp-input";
 
 const small =
   "rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger";
+
+/** Titre d'une partie. Un seul bouton plein (la signature) ; paraphe et tampon ont un bouton discret (C07-106). */
+const titre = "mb-1 text-sm font-semibold text-fg";
 
 /**
  * Signataire de l'établissement (v0.286, maquette validée le 08/12) : président ou gérant qui signe, signature tracée une fois,
@@ -45,7 +48,7 @@ export function EmployerSignatory({
   return (
     <div className="space-y-5" data-employer-signatory>
       <div>
-        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Président / gérant qui signe</p>
+        <p className={titre}>Président ou gérant qui signe</p>
         {who ? (
           <p className="text-sm font-semibold text-fg">
             {who}
@@ -61,8 +64,8 @@ export function EmployerSignatory({
           </p>
         )}
       </div>
-      <div>
-        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Signature (tracée une fois)</p>
+      <div className="border-t border-border pt-5">
+        <p className={titre}>Signature (tracée une fois)</p>
         {info.replacedSigner && (
           <div className="mb-3" data-signer-replaced>
             <Alert tone="warning" title={`Ancien signataire : ${info.replacedSigner}`}>
@@ -101,7 +104,8 @@ export function EmployerSignatory({
         action={saveEmployerInitialsAction}
         hidden={{ establishmentId }}
         submit="Enregistrer le paraphe"
-        className="space-y-2"
+        className="space-y-2 border-t border-border pt-5"
+        buttonClass={buttonClass("secondary", "sm")}
       >
         <Label htmlFor={`ini-${establishmentId}`}>Paraphe (automatique : initiales)</Label>
         <div className="flex items-center gap-3">
@@ -117,16 +121,15 @@ export function EmployerSignatory({
           <span className="text-xs text-muted">modifiable · laissé vide : {info.initials || "initiales du nom"}</span>
         </div>
       </ActionForm>
-      <div>
-        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">
-          Tampon de la société (image PNG ou JPEG)
-        </p>
+      <div className="border-t border-border pt-5">
+        <p className={titre}>Tampon de la société (image PNG ou JPEG)</p>
         <ActionForm
           key={`stamp-${establishmentId}`}
           action={saveEmployerStampAction}
           hidden={{ establishmentId }}
           submit="Enregistrer le tampon"
           className="space-y-2"
+          buttonClass={buttonClass("secondary", "sm")}
         >
           <StampInput key={info.stampDataUrl?.slice(-48) ?? "vide"} name="stamp" initial={info.stampDataUrl} />
         </ActionForm>

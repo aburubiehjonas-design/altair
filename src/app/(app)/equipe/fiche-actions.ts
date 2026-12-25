@@ -230,7 +230,10 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
       return fail(e);
     }
     // À l'embauche, la fiche du poste part à signer avec le contrat (v0.801) ; sans fiche, rien ne change.
-    if (kind === "contrat") await sendSheetWithContract(s.ctx, id).catch(logged("fiche-de-poste-embauche", null));
+    if (kind === "contrat")
+      await sendSheetWithContract(s.ctx, id, undefined, modelContract || null).catch(
+        logged("fiche-de-poste-embauche", null),
+      );
     deliverAfterResponse(s.ctx.organizationId);
     revalidatePath(`/equipe/${id}`);
     redirect(back(id, "documents", "&signature=envoyee#signatures"));

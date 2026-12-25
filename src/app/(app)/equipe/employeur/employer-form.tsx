@@ -18,6 +18,7 @@ type V = Partial<
     | "rcsCity"
     | "urssafNumber"
     | "mobilityArea"
+    | "mobilityDefault"
     | "representativeName"
     | "representativeTitle"
     | "siret"
@@ -205,8 +206,11 @@ export function EmployerForm({
       <PhoneFold label="Organismes, codes DPAE et caméras" open={organismesOpen}>
         <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
           <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
-            Organismes (repris dans les contrats ; URSSAF obligatoire, retraite complémentaire obligatoire pour les CDD)
+            Organismes
           </legend>
+          <p className="col-span-full text-xs text-muted">
+            Repris dans les contrats. URSSAF obligatoire ; retraite complémentaire obligatoire pour les CDD.
+          </p>
           {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
           {f(
             "urssafNumber",
@@ -214,8 +218,8 @@ export function EmployerForm({
             { placeholder: "Sur vos courriers ou votre compte URSSAF" },
             true,
           )}
-          {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
-          {f("welfareFund", "Prévoyance (nom et adresse)")}
+          {f("pensionFund", "Caisse de retraite complémentaire", { placeholder: "Nom et adresse" })}
+          {f("welfareFund", "Prévoyance", { placeholder: "Nom et adresse" })}
           {f("healthInsurer", "Complémentaire santé (mutuelle)")}
           <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
           {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
@@ -241,13 +245,13 @@ export function EmployerForm({
           </div>
           <div className="sm:col-span-2">
             {f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", {
-              placeholder: "Par défaut : la commune de Paris et la petite couronne",
+              placeholder: values.mobilityDefault ? `Par défaut : ${values.mobilityDefault}` : undefined,
             })}
           </div>
         </fieldset>
       </PhoneFold>
       {!(locked && compact) && (
-        <Button type="submit" size="sm" disabled={p}>
+        <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
           {p ? "Enregistrement…" : "Enregistrer"}
         </Button>
       )}

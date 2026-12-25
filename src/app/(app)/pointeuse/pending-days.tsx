@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { frDate } from "@/lib/home/dates";
 import { pluriel } from "@/lib/format/pluriel";
-import { pendingPunchDays } from "@/lib/services/team/clock";
+import { pendingPunchDays } from "@/lib/services/team/clock-validation";
 import { Alert } from "@/components/ui/primitives";
 
 const SHOWN = 8;

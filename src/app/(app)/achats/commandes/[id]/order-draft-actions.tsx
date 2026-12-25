@@ -18,7 +18,23 @@ import type { OrderView } from "./view-data";
 
 /** Actions du brouillon et de la commande envoyée (saisie, envoi, réception). */
 export function OrderDraftActions({ v }: { v: OrderView }) {
-  const { s, id, data, status, canManage, catalog, others, bl, pl, receiving, o, supplier, lines, groupOpen } = v;
+  const {
+    s,
+    id,
+    data,
+    status,
+    canManage,
+    catalog,
+    others,
+    bl,
+    notePages,
+    pl,
+    receiving,
+    o,
+    supplier,
+    lines,
+    groupOpen,
+  } = v;
   // Colis d'aujourd'hui chez ce fournisseur (catalogue, puis autres produits) : la quantité du brouillon y est ramenée.
   const packOf = new Map<string, string | null>([
     ...others.map((i): [string, string | null] => [i[0], i[6]]),
@@ -124,6 +140,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
             canManage={canManage}
             canScan={canManage}
             bl={bl}
+            notePages={notePages}
             pl={pl}
             order={o}
             connectLink={!s.tablet}

@@ -5,10 +5,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { decodeImage, photoPages } from "./helpers";
 import { RENDER_MAX_PAGES } from "./limits";
 import { openPdf } from "./open-pdf";
 import { listFields, listImages, type PageField, type PageImage } from "./page-objects";
 import { preparePdf, type InputFile, type PreparedPdf } from "./prepare";
+import { sniffFormat } from "./sniff";
 import { readTextLines, type TextLine } from "./text-edit";
 
 export interface PagePreview {
@@ -155,4 +157,34 @@ export function jpegSize(b: Uint8Array): { width: number; height: number } {
     i += 2 + len;
   }
   throw new PdfEngineError("Cette page n'a pas pu être affichée.");
+}
+
+export interface PhotoPreview {
+  /** Image JPEG, 1 600 px de côté au plus. */
+  image: string;
+  /** Taille de la vraie photo, à l'endroit. */
+  w: number;
+  h: number;
+}
+
+/** Photo que le navigateur ne sait pas afficher (HEIC d'un iPhone, TIFF), montrée avant d'être posée sur une page. */
+export async function previewPhoto(f: InputFile): Promise<PhotoPreview> {
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const [photo] = await photoPages(dir, 0, f);
+        const format = sniffFormat(photo!.bytes.subarray(0, 2048));
+        const img = await decodeImage(photo!.bytes, f.name, format);
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const { createCanvas } = await import("@napi-rs/canvas");
+        const canvas = createCanvas(Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
+        const g = canvas.getContext("2d");
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, canvas.width, canvas.height);
+        g.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const jpeg = await canvas.encode("jpeg", 85);
+        return { image: `data:image/jpeg;base64,${jpeg.toString("base64")}`, w: img.width, h: img.height };
+      }),
+    "court",
+  );
 }

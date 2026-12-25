@@ -7,7 +7,8 @@ import { seal } from "@/lib/auth/secret-box";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, recordLoss } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { setPreference } from "@/lib/services/core/notification-center";
 import {
   compareEstablishments,
