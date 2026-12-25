@@ -141,7 +141,13 @@ const DEFINITIONS: readonly Entree[] = [
 
 /** Règles du travail HCR : la phrase et la source officielle de l'aide, jamais reformulées. */
 const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: string }[] = [
-  { mots: mots("(?:heures?|duree) (?:\\w+ ){0,4}par jour"), code: "jour_max", titre: "Durée maximale par jour" },
+  {
+    mots: mots(
+      "(?:heures?|duree) (?:\\w+ ){0,4}par jour|(?:duree|temps) max\\w* (?:de travail )?(?:d une |de la |par |d un )(?:journee|jour)(?: de travail)?",
+    ),
+    code: "jour_max",
+    titre: "Durée maximale par jour",
+  },
   {
     mots: mots(
       "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?)(?! (?:\\w+ )?(?:par|dans (?:une|la)) jour\\w*)(?= |$)|(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
@@ -206,7 +212,7 @@ const CONGES: Definition = {
 
 /** « C'est quoi le SMIC ? », « combien est le SMIC horaire » ; « combien de salariés au SMIC » demande autre chose. */
 export const demandeSmic = (texte: string): boolean =>
-  /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
+  /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|hotelier|hcr|en restauration|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
     texte,
   );
 /** « Salaire minimum pour 35 heures », « SMIC 24 h » : les heures par semaine demandées. */
@@ -261,6 +267,8 @@ export function jourFerie(texte: string): Definition | null {
     };
   // « Combien me coûte un dimanche ? » : le coût d'une journée, et non la paie du dimanche.
   if (/(?<= |^)coute(?:nt)? (?:un|une|le|mes|les) (?:journee|dimanches?)(?= |$)(?! travaille)/.test(texte)) return null;
+  if (/(?<= |^)(?:a|ont) coute (?:l |le |la |mon |mes )?(?:equipe|personnel|salaries|staff)(?= |$)/.test(texte))
+    return null;
   if (!FERIE_PAYE.test(texte) || /(?<= |^)(?:factures?|fournisseurs?|tva|urssaf|ca|chiffre|ventes?)(?= |$)/.test(texte))
     return null;
   if (/(?<= |^)dimanches?(?= |$)/.test(texte))
@@ -298,7 +306,11 @@ export function tauxTva(texte: string): Definition | null {
     /\d|(?<= |^)(?:encaisse\w*|collecte\w*|payer?|dois|doit|declar\w*|mois|semaine|annee|hier|trimestre|montant|mes|ma|mon)(?= |$)/.test(
       texte,
     ) ||
-    !/(?<= |^)(?:taux|quelle?|c est combien|combien|a combien)(?= |$)/.test(texte)
+    !(
+      /(?<= |^)(?:taux|quelle?|c est combien|combien|a combien)(?= |$)/.test(texte) ||
+      // « TVA sur un café à emporter ? » : un produit, donc un taux. « TVA sur les ventes » reste un montant.
+      /^(?:la )?tva (?:sur|d|de|du|pour) (?:un|une|le|la|l|du|de la|des) (?!vente|achat|charge|loyer)/.test(texte)
+    )
   )
     return null;
   const quoi = /(?<= |^)(?:alcools?|vins?|bieres?|champagnes?|cocktails?)(?= |$)/.test(texte)
@@ -317,7 +329,9 @@ export function tauxTva(texte: string): Definition | null {
 export function regleDuTravail(texte: string, sujets = 0): Definition | null {
   if (CONGES_DROIT.test(texte)) return CONGES;
   if (
-    /(?<= |^)accidents? (?:du|de) travail(?= |$)/.test(texte) &&
+    /(?<= |^)accidents? (?:du|de|au) travail(?= |$)|(?<= |^)declar\w* (?:un |l |une? |cet )?accidents?(?! (?:de (?:voiture|la route|scooter)|du vehicule))(?= |$)/.test(
+      texte,
+    ) &&
     /(?<= |^)(?:delais?|declar\w*|combien de (?:temps|jours|heures)|quand|que faire|quoi faire|comment)(?= |$)/.test(
       texte,
     )

@@ -7,7 +7,7 @@ const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 const FROID = mot("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|chaine du froid|(?:de |du )froid");
 /** Un autre sujet qui cite un frigo : la panne, l'achat, le ménage, la règle, un contrôle à faire. */
 const PAS_LES_DEGRES = mot(
-  "releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*",
+  "releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*|(?:a |de )?moins \\d+|(?:est|affiche|indique|monte)(?: a)? \\d+",
 );
 
 /** « Combien de fois un frigo a dépassé la limite » : encore les degrés relevés. */
@@ -33,9 +33,11 @@ const appareil = (texte: string) => {
 const jours = (texte: string) =>
   /(?<= |^)(?:ces|les) derniers jours(?= |$)/.test(texte)
     ? "des 7 derniers jours"
-    : (/(?<= |^)(?:hier|avant hier|(?:lun|mar|mercre|jeu|vendre|same)di(?: dernier)?|dimanche(?: dernier)?)(?= |$)/.exec(
-        texte,
-      )?.[0] ?? "");
+    : /(?<= |^)(?:ce|le) week end(?: dernier| passe)?(?= |$)(?! prochain)/.test(texte)
+      ? "le week end dernier"
+      : (/(?<= |^)(?:hier|avant hier|(?:lun|mar|mercre|jeu|vendre|same)di(?: dernier)?|dimanche(?: dernier)?)(?= |$)/.exec(
+          texte,
+        )?.[0] ?? "");
 /** « Samedi soir », « ce soir », « demain midi ». */
 const JOUR_DIT =
   "(?:(?:ce|demain|aujourd hui|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|le 31|le \\d{1,2})(?: prochain)?(?: (?:soir|midi|matin))?)";
@@ -69,7 +71,14 @@ function relireFroid(texte: string): string | null {
   return `${/^(?:frigo|refrig)/.test(lu[1]!) ? "temperatures des frigos" : `temperature ${lu[1]!.startsWith("cong") ? "du" : "de la"} ${lu[1]}`}${dit}`;
 }
 
+const LIVREE_PAR =
+  /(?<= |^)(livraisons?|receptions?|commandes?) (?:de|d|du) (metro|transgourmet|promocash|pomona|passionfroid|terreazur|episaveurs|sysco|brake|davigel|france boissons|carniato|rungis)(?= |$)/;
+
 const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
+  [
+    /^(?:c est )?quand (?:est ce que |est ce qu )?(?:je |on |nous )?(?:dois |doit |devons )?(?:paie|paye|payer|payons|regle|regler|declare|declarer) (?:la |ma )?tva$/,
+    "prochaine echeance de tva",
+  ],
   [
     /^(?:est ce qu |est ce que )?(?:il y a |y a t il |j ai |on a |quels? sont )?(?:un |des |les )?(?:paiements?|depenses?|operations?|prelevements?|mouvements?) (?:qui (?:n est|n etait|ne sont|sont) pas |pas |qui (?:est|sont) )?(?:normale?s?|normaux|anormale?s?|anormaux|bizarres?|suspecte?s?|etranges?|louches?)$/,
     "y a t il des anomalies",
@@ -138,7 +147,46 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     /^(?:quand (?:etait|a eu lieu|est) )?(?:le |mon |notre )?dernier (?:controle haccp|releve(?: haccp| de temperature)?)(?: (?:c etait|date de|remonte a|etait|a eu lieu)(?: de)? quand)?$/,
     "dernier releve de temperature",
   ],
+  [
+    /^qui (?:a oublie|oublie|n a pas) (?:de |d )?(?:badger|badge|pointer|pointe)(?=(?: .*)?$)(?: (?:en (?:sortant|partant|arrivant)|sa (?:sortie|fin)|son (?:arrivee|entree|depart)|(?:a|de) la sortie))*$/,
+    "pointages manquants",
+  ],
+  [
+    /^(?:c est )?quel(?:le)? (?:jour|journee) (?:est ce qu )?(?:on a|j ai|nous avons|a t on) (?:fait|vendu|encaisse) le moins(?= |$)(?! (?:de|d) )/,
+    "le jour le plus faible du mois",
+  ],
+  [
+    /^(?:c est )?quel(?:le)? (?:jour|journee) (?:est ce qu )?(?:on a|j ai|nous avons|a t on) (?:fait|vendu|encaisse) le (?:plus|mieux)(?= |$)(?! (?:de|d) )/,
+    "le meilleur jour du mois",
+  ],
+  [
+    /^qui (?:est|sont|a ete|ont ete|vient d etre) (?:arrivee?s?|embauchee?s?|recrutee?s?|entree?s?|nouveaux?)(?: dans l equipe)?(?= |$)(?! (?:en retard|a l heure|le premier|avant|apres|hier|aujourd))/,
+    "nouveaux salaries",
+  ],
+  [
+    /^(?:est ce que )?(?:le |mon )?(?:menage|nettoyage) (?:de |d )?(?:ce matin|du matin) (?:est|a ete|a t il ete) (?:fait|termine|fini)$/,
+    "le menage a ete fait ce matin",
+  ],
+  [
+    /^combien (?:d |de )(?:electricite|courant)(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)/,
+    "combien coute l electricite",
+  ],
+  [/^combien (?:d |de )gaz(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)/, "combien coute le gaz"],
+  [
+    /^(?:est ce que )?(?:je|on|nous|mon equipe|l equipe|les salaries|mes salaries|ils) (?:respecte(?:nt)?|respectons|suit|suivent) (?:bien )?(?:le |les |leurs? )(?:planning|horaires?)$/,
+    "qui est en retard",
+  ],
+  [
+    /^combien (?:il )?(?:me |nous )?(?:il )?reste (?:t il )?(?:apres (?:avoir paye )?|une fois )(?:les |mes )?(?:salaires|paies|charges)(?: payee?s| versee?s)?$/,
+    "resultat",
+  ],
 ];
+/** « Quand passe le technicien pour la hotte ? » : la date d'entretien de cet appareil. */
+const TECHNICIEN =
+  /^(?:c est )?quand (?:est ce que |est ce qu il )?(?:passe|vient|revient|doit (?:passer|venir)|repasse) (?:le |la |l |un )?(?:technicien\w*|entreprise|societe|prestataire|reparateur|ramoneur|frigoriste)(?: (?:pour|de|du) (?:(?:la |le |les |l |mon |ma )?))(.+)$/;
+/** « Combien d'heures sont prévues la semaine prochaine ? » : celles du planning, et non les ventes. */
+const HEURES_PREVUES =
+  /^(?:est ce que )?combien (?:d |de )heures? (?:sont |est |il y a de |on a )?(?:de )?(?:prevues?|planifiees?|posees?|programmees?)(?: (?:de travail|au planning|pour l equipe))?(?= |$)/;
 
 /** « Combien j'ai jeté », « commande en attente », « combien coûte la plonge », « le loyer est payé ? » : CA15-42 à CA15-45. */
 function relireQuotidien(texte: string): string | null {
@@ -163,6 +211,24 @@ function relireQuotidien(texte: string): string | null {
     return `gaspillage ${jours(texte) || quand(texte)}`.trim();
 
   // Tournures de tous les jours (C15-325) : chacune a déjà sa réponse, sous un autre nom.
+  const passage = TECHNICIEN.exec(texte)?.[1];
+  if (passage) return `quand est le prochain entretien de ${passage}`;
+  if (HEURES_PREVUES.test(texte)) return texte.replace(HEURES_PREVUES, "combien d heures au planning");
+  const heuresDuJour =
+    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?$/.exec(
+      texte,
+    )?.[1];
+  if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour}`;
+  const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
+  if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
+  // « La dernière livraison de Metro » : une enseigne se lit comme « chez Metro », même absente de la liste.
+  if (LIVREE_PAR.test(texte)) return texte.replace(LIVREE_PAR, "$1 chez $2");
+  // « Chez qui le saumon est le moins cher ? »
+  const chezQui =
+    /^(?:chez (?:qui|quel fournisseur)|ou) (?:est ce que )?(?:le |la |les |l )(.+) (?:est|sont) (?:le |la |les )?moins cher(?:e?s?)$/.exec(
+      texte,
+    )?.[1];
+  if (chezQui) return `prix du ${chezQui}`;
   const connue = AUTREMENT_DIT.find(([dit]) => dit.test(texte));
   if (connue) return avec(connue[1], texte);
   const paieDe = new RegExp(
@@ -449,7 +515,8 @@ function relireQuotidien(texte: string): string | null {
   if (
     /(?<= |^)(?:inspect\w*|ddpp|controle (?:d |de l )?(?:hygiene|sanitaire))(?= |$)/.test(texte) &&
     /(?<= |^)(?:montrer?|presenter?|preparer?|sortir|sors|documents?|papiers?)(?= |$)/.test(texte) &&
-    !/(?<= |^)(?:quand|note|resultat)(?= |$)/.test(texte)
+    // Le travail, l'URSSAF, la commission de sécurité demandent d'autres papiers.
+    !/(?<= |^)(?:quand|note|resultat|travail|urssaf|commission|securite|fisc\w*|impots?|douanes?)(?= |$)/.test(texte)
   )
     return "que faut il montrer a l inspecteur";
 
@@ -930,7 +997,30 @@ export function chargePayee(texte: string): string | null {
   );
 }
 
-export function relireFamille(texte: string): string {
+/** « Je vends plus de vin que de bière ? », « compare le vin et la bière » : les deux produits, chacun avec ses ventes. */
+export function deuxProduits(texte: string): [string, string, string] | null {
+  const m =
+    new RegExp(
+      `^(?:est ce que |est ce qu )?(?:je |on |nous )(?:vends?|vendons|fais|fait|sers|sert) (?:plus|moins|autant) (?:de |d )?(${PRODUIT}) (?:que|qu|ou) (?:de |d |les? |la |des )?(${PRODUIT})(?= |$)`,
+    ).exec(texte) ??
+    new RegExp(
+      `^(?:compare|comparer|comparaison|difference)(?: moi)?(?: (?:entre|ventes?|de|des|d))* (?:le |la |les |l )?(${PRODUIT}) (?:et|avec|a|contre|ou) (?:de |d |le |la |les |l |des )?(${PRODUIT})(?= |$)`,
+    ).exec(texte);
+  return m && m[1] !== m[2] ? [m[1]!, m[2]!, quand(texte)] : null;
+}
+
+/** « Je voudrais savoir si… », « dis-moi si… » : la question vient après. */
+const POLITESSE =
+  /^(?:(?:je|on) (?:voudrais|voudrait|veux|voulais|aimerais|aimerait|souhaite) savoir|dis moi|tu peux me dire|peux tu me dire|j aimerais bien savoir) (?:si |s )(?=\w)/;
+/** « Décembre est meilleur que novembre ? » : les ventes des deux mois. */
+const MOIS_CONTRE_MOIS = new RegExp(
+  `^(?:est ce que )?(?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?) (?:est|a ete|etait|marche|a marche|fait|a fait)(?: t)?(?: il)? (?:meilleur|mieux|plus fort|moins bon|pire|plus calme|moins fort) (?:que|qu) (?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?)$`,
+);
+
+export function relireFamille(ecrit: string): string {
+  const texte = ecrit.replace(POLITESSE, "");
+  const mois = MOIS_CONTRE_MOIS.exec(texte);
+  if (mois) return `compare ${mois[1]} et ${mois[2]}`;
   const quotidien = relireQuotidien(texte);
   if (quotidien) return quotidien;
 
@@ -1029,6 +1119,59 @@ export function relireFamille(texte: string): string {
       .replace(
         /^(?:est ce qu |est ce que )?(?:quelles?|combien de|il y a (?:des|une)|y a t il (?:des|une)|j ai (?:des|une)) pannes?(?: (?:sont|est|reste\w*|encore|toujours|ouvertes?|en cours|non reparees?|actuellement|en ce moment))*$/,
         "materiel en panne",
+      )
+      // « Quel plat me rapporte le plus d'argent ? » : la marge des plats, et non l'argent en banque.
+      .replace(
+        /^(?:quels? (?:est le |sont les )?|le |les )plats? (?:qui )?(?:me |nous )?rapporte(?:nt)? le plus(?: d argent)?$/,
+        "quel plat rapporte le plus",
+      )
+      // « Les ventes de décembre par semaine »
+      .replace(
+        new RegExp(`^(?:les |mes |nos )?(?:ventes?|ca|chiffre d affaires) (?:de |d |en )(${MOIS}) par semaine$`),
+        "ventes par semaine en $1",
+      )
+      .replace(
+        /^(?:a partir de|a) quelle heure (?:est ce que )?(?:je suis|on est|je deviens|on devient) rentable(?: (?:le|la|dans la) (?:jour|journee))?$/,
+        "seuil de rentabilite par jour",
+      )
+      // « Je n'arrive pas à me connecter à ma caisse » : la liaison de la caisse, et non le mot de passe.
+      .replace(
+        /^(?:je n arrive (?:pas|plus) a |impossible de |on n arrive (?:pas|plus) a )(?:me |se )?(?:connecter|relier|brancher) (?:a |avec )?(?:ma |la |notre )caisse$/,
+        "ma caisse est bien reliee",
+      )
+      .replace(
+        /^quand (?:a eu lieu|a ete|etait|est arrivee?|date) (?:la |ma )?derniere livraison(?= |$)/,
+        "derniere livraison",
+      )
+      // « Combien de couverts je dois prévoir le 31 ? » : ceux à venir, et non ceux du mois passé.
+      .replace(
+        /^(?:(?:je|on) (?:dois|doit) prevoir )?combien de (?:couverts|clients) (?:est ce que )?(?:(?:je|on) (?:dois|doit|peux|peut) |dois je |faut il |il faut )?(?:prevoir|attendre) /,
+        "combien de couverts prevus ",
+      )
+      .replace(
+        /^(?:je|on) (?:dois|doit) (?:prevoir|attendre) combien de (?:couverts|clients) /,
+        "combien de couverts prevus ",
+      )
+      .replace(
+        /^(?:la |une )?(?:prevision|estimation) (?:du nombre )?de (?:couverts|clients) /,
+        "combien de couverts prevus ",
+      )
+      // « Combien de jours de vacances reste-t-il à Marie ? » : ses congés.
+      .replace(
+        /^(combien (?:de jours )?de|solde de) vacances (?=(?:est ce qu il |il )?(?:me |lui )?(?:reste|restants?)(?= |$))/,
+        "$1 conges ",
+      )
+      // « Combien de repas offerts ? » : ce que la caisse a compté en offerts, et non tous les couverts.
+      .replace(
+        /^combien (?:de |d )(?:repas|plats?|cafes?|boissons?|desserts?|verres?|articles?|produits?|tables?) offerts?(?= |$)/,
+        "remises et offerts",
+      )
+      // « Badger » est le mot de beaucoup de restaurants pour « pointer ».
+      .replace(/(?<= |^)badg(e|er|es|ent)(?= |$)(?<!(?:mon|ma|mes|le|la|les|un|son|ses|des|de) badges?)/g, "point$1")
+      // « Quel frigo est en retard de relevé ? » : les contrôles à faire, et non les retards de l'équipe.
+      .replace(
+        /^(?=.*(?<= |^)(?:frigos?|congelateurs?|releves?|temperatures?)(?= |$))(?=.*(?<= )en retard(?= |$))(?!.*(?<= |^)(?:salarie\w*|equipe|serveu\w*|livraison|facture)(?= |$)).*$/,
+        "quels controles haccp restent a faire",
       )
       // « Un cuisinier au smic me coûte combien ? »
       .replace(
