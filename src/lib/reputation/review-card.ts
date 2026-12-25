@@ -20,6 +20,7 @@ import {
   type PosterFont,
 } from "@/lib/typo/rules";
 import { CUSTOM_FONTS } from "@/lib/typo/fonts";
+import { connu } from "@/lib/format/dictionnaire";
 
 /* ──────────────── Formats ──────────────── */
 
@@ -899,7 +900,7 @@ function applyClause(
 }
 
 const fontLabel = (f: PosterFont) =>
-  f in CUSTOM_FONTS ? CUSTOM_FONTS[f as keyof typeof CUSTOM_FONTS].label : f === "moderne" ? "Moderne" : "Classique";
+  connu(CUSTOM_FONTS, f) ? CUSTOM_FONTS[f].label : f === "moderne" ? "Moderne" : "Classique";
 const COLOR_LABELS: Record<string, string> = {
   "#e8b931": "doré",
   "#f6efe3": "crème",

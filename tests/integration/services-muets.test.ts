@@ -155,6 +155,20 @@ describe("service public en panne", () => {
     expect(c.detail).not.toContain("Alim");
   });
 
+  it("C14-126 : un seul restaurant toujours en échec ne rend pas la source muette quand les autres sont lus chaque semaine", async () => {
+    const t = schema.contextSources;
+    await db.delete(t);
+    await db.insert(t).values([
+      { source: "alimconfiance:1", lastAttemptAt: ilYA(1), lastSuccessAt: null, lastError: "HTTP 500" },
+      { source: "alimconfiance:2", lastAttemptAt: ilYA(24 * 4), lastSuccessAt: ilYA(24 * 4), lastError: null },
+    ]);
+    expect(await publicSourcesCheck(db, NOW)).toMatchObject({ status: "ok" });
+    // Plus aucune réussite depuis dix jours : signalée, avec la vraie date de dernière lecture.
+    await db.update(t).set({ lastSuccessAt: ilYA(24 * 10) });
+    expect((await publicSourcesCheck(db, NOW)).detail).toContain("dernière lecture le 15 décembre");
+    await db.delete(t);
+  });
+
   it("prévisions météo : signalées quand aucun lieu n'a été relu depuis plusieurs jours", async () => {
     const wp = schema.weatherPlaces;
     await db.update(wp).set({ lastAttemptAt: ilYA(1), lastError: "HTTP 503", forecastExpiresAt: ilYA(24 * 5) });

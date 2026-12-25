@@ -27,6 +27,14 @@ describe("relance : une question courte lue avec la réponse d'avant", () => {
       expect(relance(q, ["ca"])).toBeNull();
     },
   );
+  it("comprend les suites du tour 22", () => {
+    expect(relance("et les pires", ["meilleures_ventes"])).toMatchObject({ question: "produits les moins vendus" });
+    expect(relance("quelles charges", ["resultat"])).toMatchObject({ sujets: ["charges"] });
+    expect(relance("sans les salaires", ["charges"])).toMatchObject({ sujets: ["charges"] });
+    expect(relance("le plus gros", ["achats"])).toEqual({ genre: "meme" });
+    expect(relance("les boissons", ["matiere"])).toEqual({ genre: "meme" });
+    expect(relance("les boissons", ["ca"])).toBeNull();
+  });
   it("sans réponse avant, aucune relance", () => {
     expect(relance("pourquoi", [])).toBeNull();
   });

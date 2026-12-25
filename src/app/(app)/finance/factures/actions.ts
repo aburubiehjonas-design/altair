@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { isDisputeReason, setEInvoiceStatus, type EInvoiceAction } from "@/lib/services/finance/pennylane-write";
 import { asForm } from "@/lib/web/action-args";
+import { connu, valeurDe } from "@/lib/format/dictionnaire";
 
 const ACTIONS: Record<EInvoiceAction, string> = {
   dispute: "contestee",
@@ -22,9 +23,9 @@ export async function disputeAction(f: FormData): Promise<void> {
   const back = String(f.get("back") ?? "/finance/factures");
   const action = String(f.get("action") ?? "dispute") as EInvoiceAction;
   const reason = f.get("reason");
-  let msg = ACTIONS[action] ?? "erreur";
+  let msg = valeurDe<string>(ACTIONS, action) ?? "erreur";
   try {
-    if (!(action in ACTIONS) || f.get("confirm") !== "1") throw new PennylaneError("Geste non confirmé.");
+    if (!connu(ACTIONS, action) || f.get("confirm") !== "1") throw new PennylaneError("Geste non confirmé.");
     if (action === "dispute" && !isDisputeReason(reason)) throw new PennylaneError("Motif inconnu.");
     await setEInvoiceStatus(
       s.ctx,

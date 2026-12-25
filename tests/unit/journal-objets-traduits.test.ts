@@ -24,7 +24,7 @@ describe("journal des actions : tout est en français", () => {
 
   it("chaque action écrite dans le code a un libellé, jamais « autre action »", () => {
     // Toute la ligne, pour voir aussi les deux branches de `x ? "a.enable" : "a.disable"`.
-    const actions = [...codesEcrits(SRC, /\baction: .*/g, /"([a-z_]+(?:\.[a-z_]+)+)"/g)];
+    const actions = [...codesEcrits(SRC, /\b(?:action:|\w*ACTION =) .*/g, /"([a-z_]+(?:\.[a-z_]+)+)"/g)];
     expect(actions.length).toBeGreaterThan(700);
     expect(actions.filter((a) => !describeAction(a).known)).toEqual([]);
   });

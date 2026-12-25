@@ -7,6 +7,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import {
   EDITABLE_STATUSES,
   SOCIAL_NETWORKS,
+  LATE_APPROVAL_CONFIRM,
   SOCIAL_STATUSES,
   frLongDay,
   networkLabel,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/services/marketing/social";
 import { formatOf } from "@/lib/studio/rules";
 import { todayParis } from "@/lib/web/scope";
+import { requestNow } from "@/lib/request-now";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { approvePostAction, cancelPostAction, retryPostAction, updatePostAction } from "../actions";
@@ -83,6 +85,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const pending =
     editable && !p.hasImage ? (await postsNeedingImage(s.ctx, [p.establishmentId])).filter((x) => x.id === p.id) : [];
   const today = todayParis();
+  // Heure déjà passée : validée, la publication part tout de suite (C04-192).
+  const late = p.scheduledAt.getTime() < requestNow().getTime();
   const story = p.kind === "story";
   const photo = p.mediaIds.length > 0;
   // Réseaux où la publication est visible (« external » garde aussi la préparation d'un reel chez Instagram).
@@ -107,8 +111,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 <ActionForm
                   action={approvePostAction}
                   hidden={{ id: p.id, vue: versionPublication(p) }}
-                  submit="Valider"
+                  submit={late ? "Valider et publier maintenant" : "Valider"}
                   pending="Validation…"
+                  confirm={late ? LATE_APPROVAL_CONFIRM : undefined}
                   buttonClass={small}
                   className="space-y-0"
                 />
