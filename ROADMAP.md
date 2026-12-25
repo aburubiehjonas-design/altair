@@ -4,11 +4,8 @@
 **25/12/2026 (v0.1570.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
 **25/12/2026 (v0.1579)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.
 
-**25/12/2026 (v0.1960)** : Aide, audit 360°, tours 36 et 37 : aide relue pour 12 métiers, gestes sans le droit expliqués, mots de chaque page revus ; aide des tablettes et des cinq applications, six guides (277).
-
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 
-**25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 **25/12/2026 (v0.1556)** : Achats (audit 360°, tour 30) : mercuriales reçues par e-mail toutes lues, échecs signalés, fournisseur à choisir sur place.
 **25/12/2026 (v0.1564)** : Aide, audit 360°, tours 36 et 37 : aide relue pour 12 métiers, gestes sans le droit expliqués, mots de chaque page revus ; aide des tablettes et des cinq applications, six guides (277).
 
