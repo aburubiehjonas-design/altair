@@ -86,7 +86,7 @@ export function OilForm({
               type="button"
               aria-pressed={fryer === f.id}
               onClick={() => setFryer(f.id)}
-              className={`h-12 rounded-btn border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}
+              className={`min-h-12 rounded-btn border px-2 py-1 text-sm [overflow-wrap:anywhere] font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}
             >
               {f.name}
             </button>

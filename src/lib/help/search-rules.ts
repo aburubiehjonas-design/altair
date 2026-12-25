@@ -50,6 +50,10 @@ const ache = / a (?:tre )?mal (?:au|a la|a l|aux|a son|a sa) /;
 const trip = / accident .*(?:allant|venant|rentrant|trajet|boulot|travail|chemin) /;
 /** « Les pompiers l'ont emmené », pas « les pompiers passent jeudi ». */
 const taken = / (?:pompier|samu|ambulance) .*(?:emmene|cherche|embarque|transporte|pour (?:un|une|mon|ma|le|la)) ?/;
+/** « Accident d'un employé », « mon commis a eu un accident » ; « le registre des accidents » ne nomme personne. */
+const accident = new RegExp(
+  ` accident (?:grave )?(?:(?:d|de|du|chez|pour) )?(?:(?:un|une|mon|ma|le|la|notre) )?${SOMEONE.replace(/il\|elle\|je\|/, "")} | (?:a|ai) (?:eu|fait) un (?:grave )?accident | accident (?:en|dans? la|dans? le) (?:cuisine|salle|cave|bar|escalier) `,
+);
 const fall = new RegExp(` ${FALL} `);
 const someone = new RegExp(` ${SOMEONE} `);
 /** Un client blessé n'est pas un accident du travail, et ces mots-là parlent d'autre chose. */
@@ -78,6 +82,7 @@ export function someoneHurt(asked: string): "petit" | "oui" | null {
       !/ (?:en panne|malade|enceinte|shift|planning|horaire|photo|fichier) /.test(asked)) ||
     hurtMe.test(asked) ||
     trip.test(asked) ||
+    accident.test(asked) ||
     (ache.test(asked) && someone.test(asked) && body.test(asked)) ||
     ((hurtBy.test(asked) || wound.test(asked) || itself.test(asked)) && body.test(asked.replace(" a la main ", " ")));
   return hurt ? (SMALL.test(asked) ? "petit" : "oui") : null;
@@ -86,9 +91,9 @@ export function someoneHurt(asked: string): "petit" | "oui" | null {
 /** La déclaration a 48 heures : pour une blessure, elle sort toujours, avec le registre des petites blessures à côté. */
 export const HURT_GUIDES = ["declarer-un-accident-du-travail", "tenir-le-registre-de-securite"] as const;
 
-const ERASE = / (?:supprim|effac|resili|clotur|detrui)\w* /;
+const ERASE = / (?:supprim|effac|resili|clotur|detrui|ferm)\w* /;
 const MY_ACCOUNT =
-  / (?:mon|notre|le|ce|tout mon) compte(?: altair| client altair)?(?: (?:definitivement|pour toujour|maintenant|entierement|completement))* $/;
+  / (?:mon|notre|le|ce|tout mon) (?:compte|profil)(?: altair| client altair| (?:du|de mon|de notre|de ce|d un) (?:restaurant|resto|etablissement|entreprise|societe))?(?: (?:definitivement|pour toujour|maintenant|entierement|completement))* $/;
 
 /** « Supprimer définitivement mon compte » : le compte ALTAIR, pas un restaurant ni le compte d'un réseau. */
 export const erasesAccount = (asked: string): boolean => ERASE.test(asked) && MY_ACCOUNT.test(asked);

@@ -40,6 +40,8 @@ const seule = (re: string) => new RegExp(`^(?:(?:et|ok|oui|mais|donc|alors) )*(?
 const duMois = (quand: string) => (/^(?:ce|cette|la|le|l|du|de|des|en|\d+) |^$/.test(quand) ? quand : `de ${quand}`);
 const avec = (question: string) => (a: Avant) => `${question} ${a.quand}`.trim();
 const pareil = (a: Avant) => a.question;
+/** « Depuis l'an passé », puis « laquelle a le plus monté ? » : la même comparaison, donc les mêmes écarts (CA15-73). */
+const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 /** « le 19/12/2026 » : samedi. */
@@ -64,6 +66,7 @@ const CA_COUTE = seule(
 const HEURES_DE =
   /(?<= |^)(?:heures? (?:de |d )|(?:a|aura) (?:travaille|bosse) |horaires? (?:de |d ))(?!travail|service|cuisine|salle|l |la |le |les |mes |mon |ouverture|combien|hier|cette|ce |en |plus|moins|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)([a-z]{3,})|^([a-z]{3,}) (?<!(?:qui|equipe|personne|salarie|serveur) )a (?:travaille|bosse) combien/;
 
+const MOIS_ECRIT = "janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre";
 const VENTES: readonly IntentionId[] = ["ca", "meilleures_ventes", "ventes_detail"];
 const JOUR_CLASSE = /(?<= |^)(meilleure?|pire|plus (?:grosse?|forte?|faible|calme)) (jour|journee|semaine|mois)(?= |$)/;
 const ENVERS = seule(
@@ -163,7 +166,7 @@ const SUITES: readonly Suite[] = [
       "(?:laquelle|lesquelles|qu est ce qui|quoi) (?:a|ont|est ce qui a) (?:le plus )?(augmente|baisse|monte|diminue)e?s?",
     ),
     apres: ["charges"],
-    question: (a, m) => `quelles charges ont ${m[1]} ${a.quand}`.trim(),
+    question: (a, m) => `quelles charges ont ${m[1]} ${a.quand}`.trim() + memeContre(a),
   },
   // « Et le loyer », puis « combien par mois ? » ou « chaque mois ? ».
   {
@@ -217,10 +220,24 @@ const SUITES: readonly Suite[] = [
     dite: /^(?:et )?si \D*\d+(?:,\d+)?\D*$/,
     question: (a, m) => a.question.replace(/\d+(?:,\d+)?/, m[1]!),
   },
+  // « Le ticket moyen du soir ? », puis « et celui du midi ? ».
+  {
+    mots: seule("(?:celui |celle |ceux )?(?:du |le |au |pour le )?(midi|soir)"),
+    apres: ["couverts"],
+    dite: /(?<= |^)(?:ticket|panier)(?: moyen)?(?= |$).*(?<= )(?:midi|soir)(?= |$)/,
+    question: (a, m) => `ticket moyen le ${m[1]} ${a.quand}`.trim(),
+  },
+  // « Des contrats se terminent bientôt ? », puis « lesquels en janvier ? » : les contrats de l'équipe, et non les documents.
+  {
+    mots: seule(`(?:lesquels |quels contrats |ceux )?(?:en |de |d )(${MOIS_ECRIT})`),
+    apres: ["equipe_jour", "documents"],
+    dite: /(?<= |^)contrats?(?= |$).*(?<= )(?:termin\w*|fini\w*|fin|expir\w*)(?= |$)/,
+    question: (_, m) => `quels contrats se terminent en ${m[1]}`,
+  },
   // « Qui était en salle samedi soir ? », puis « et en cuisine ? ».
   {
     mots: seule("(?:en |au |a la )(salle|cuisine|bar|plonge)"),
-    apres: ["equipe_jour"],
+    apres: ["equipe_jour", "personnel"],
     dite: /(?<= |^)(?:en (?:salle|cuisine)|au bar)(?= |$)/,
     question: (a, m) =>
       a.question.replace(/(?<= |^)(?:en (?:salle|cuisine)|au bar)(?= |$)/, m[1] === "bar" ? "au bar" : `en ${m[1]}`),
@@ -292,7 +309,7 @@ const SUITES: readonly Suite[] = [
   // « Objectif du mois », puis « on y est ? ».
   {
     mots: seule(
-      "(?:est ce qu )?(?:on y est|j y suis|on y arrive|j y arrive|je vais y arriver|on va y arriver|c est bon|c est atteint)(?: presque| deja)?",
+      "(?:est ce qu )?(?:on y est|j y suis|on y arrive|j y arrive|je vais y arriver|on va y arriver|c est bon|c est atteint|(?:je |on |il )?l (?:ai|a|est) (?:deja )?atteint|atteint)(?: presque| deja)?(?: ce mois ci| ou pas)?",
     ),
     apres: ["objectif", "seuil"],
     question: pareil,
@@ -432,7 +449,9 @@ const SUITES: readonly Suite[] = [
   },
   // « Combien j'ai vendu de formules midi en octobre ? », puis « ça fait combien d'euros ? », « et par jour ? ».
   {
-    mots: seule("(?:(?:ca|cela) (?:fait|represente) )?combien d (?:euros|argent)(?: (?:ca|cela) (?:fait|represente))?"),
+    mots: seule(
+      "(?:(?:ca|cela) (?:fait|represente) |c est )?combien d (?:euros|argent)(?: (?:ca|cela) (?:fait|represente))?",
+    ),
     apres: VENTES,
     question: pareil,
   },
@@ -723,7 +742,7 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:lesquelles|laquelle|quoi)(?: (?:surtout|le plus|en particulier|principalement))?"),
     apres: ["charges"],
     dite: /(?<= |^)(?:augment|mont|hauss)\w*(?= |$)/,
-    question: avec("quelle charge a le plus augmente"),
+    question: (a) => `quelle charge a le plus augmente ${a.quand}`.trim() + memeContre(a),
   },
   // « Dernier avis reçu ? », puis « je réponds quoi ? ».
   {

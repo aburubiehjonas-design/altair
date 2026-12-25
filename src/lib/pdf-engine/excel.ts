@@ -15,6 +15,7 @@ import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
+import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { uprightText } from "./upright";
 import { pageGrid, readAmount, readPercent, type PlacedWord } from "./tables";
@@ -78,15 +79,17 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     );
   if (scanned.length) await assertLang(dir, "fra+eng");
   const scale = new Map<number, { width: number; height: number }>();
+  const unread = new Map<number, Box[]>();
   for (const [i, n] of scanned.entries()) {
     reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
     const { path, turn, tilt } = await pageForOcr(dir, p, n);
-    const { words } = await ocrImageFile(dir, path, "fra+eng", n);
+    const { words, level } = await ocrImageFile(dir, path, "fra+eng", n);
     // Les traits sont cherchés sur la page telle qu'affichée : ceux d'une page remise droite ne correspondraient pas.
     const { width, height } = await loadImageSafe(await readFile(path));
-    if (!turn && !tilt) scale.set(n, { width, height });
+    if (!turn && !tilt && !level) scale.set(n, { width, height });
+    unread.set(n, await unreadAfter(path, words));
     await eraseImages(dir, `ocr-${n}`);
-    pages[n - 1] = words.map((w) => ({
+    pages[n - 1] = (level ?? words).map((w) => ({
       x0: w.box.x,
       y0: w.box.y,
       x1: w.box.x + w.box.w,
@@ -152,6 +155,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       status: "attention",
       detail: `${pluriel(scanned.length, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
     });
+  checks.push(...unreadCheck(unread));
   return {
     outputs: [
       {

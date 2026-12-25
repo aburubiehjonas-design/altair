@@ -28,7 +28,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { signupVerifyMail } from "@/lib/mail/messages";
 import { PACK_CODES } from "@/lib/modules/packs";
-import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
+import { apeField, isValidIdcc, siretField, vatError } from "@/lib/structure/identifiers";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
 import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
@@ -128,7 +128,8 @@ export const signupSchema = z.object({
     .refine(
       (v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v),
       "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)",
-    ),
+    )
+    .refine((v) => !vatError(v), "Numéro de TVA invalide : vérifiez une faute de frappe, ou laissez vide."),
   registeredAddress: opt(200),
   representativeName: opt(120),
   representativeTitle: opt(80),

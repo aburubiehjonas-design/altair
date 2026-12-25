@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { EmailInput } from "@/components/ui/email-input";
 import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
@@ -149,30 +150,33 @@ export function SignupForm({ stamp }: { stamp: string }) {
     max: number,
     extra: Record<string, string | boolean> = {},
     help?: ReactNode,
-  ) => (
-    <div>
-      <Label htmlFor={id} required={!!extra.required}>
-        {label}
-        {auto.has(id) && <Auto />}
-      </Label>
-      <Input
-        id={id}
-        name={id}
-        maxLength={max}
-        {...extra}
-        className={auto.has(id) ? "border-success/50 bg-success/6" : undefined}
-        onInput={() =>
-          auto.has(id) &&
-          setAuto((s) => {
-            const n = new Set(s);
-            n.delete(id);
-            return n;
-          })
-        }
-      />
-      {help && <p className="mt-1 text-xs text-muted">{help}</p>}
-    </div>
-  );
+  ) => {
+    const Champ = extra.type === "email" ? EmailInput : Input;
+    return (
+      <div>
+        <Label htmlFor={id} required={!!extra.required}>
+          {label}
+          {auto.has(id) && <Auto />}
+        </Label>
+        <Champ
+          id={id}
+          name={id}
+          maxLength={max}
+          {...extra}
+          className={auto.has(id) ? "border-success/50 bg-success/6" : undefined}
+          onInput={() =>
+            auto.has(id) &&
+            setAuto((s) => {
+              const n = new Set(s);
+              n.delete(id);
+              return n;
+            })
+          }
+        />
+        {help && <p className="mt-1 text-xs text-muted">{help}</p>}
+      </div>
+    );
+  };
   const legend = (n: number, t: string) => (
     <legend className="mb-3 flex items-center gap-2 text-base font-semibold text-fg">
       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs text-accent">

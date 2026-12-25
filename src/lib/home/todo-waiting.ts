@@ -88,6 +88,8 @@ export function fromMarketingWaiting(
     toApprove: readonly { id: string }[];
     groups: number;
     broken: number;
+    /** Actualités Google arrêtées : personne ne les relancera, et elles expirent. */
+    stuckNews: readonly { id: string }[];
     /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
     xhs: number;
   },
@@ -133,6 +135,26 @@ export function fromMarketingWaiting(
         href: w.failed.href,
         action: "Corriger",
       }),
+    );
+  if (w.stuckNews.length)
+    out.push(
+      line(
+        "marketing-actualites",
+        w.stuckNews.length,
+        { one: "Actualité Google non partie", many: "Actualités Google non parties", end: "" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 5 * w.stuckNews.length,
+          detail: "à corriger ou à relancer",
+          href:
+            w.stuckNews.length === 1
+              ? `/reputation/actualites/${w.stuckNews[0]!.id}`
+              : `/reputation/actualites?e=${place.id}#en-echec`,
+          action: "Corriger",
+        },
+      ),
     );
   if (w.toApprove.length)
     out.push(

@@ -104,7 +104,7 @@ export async function requestAccountClosure(
     await noticeOwners(tx, org.id, {
       kind: "fermeture_demandee",
       title: `Fermeture du compte prévue le ${closureDay(now)}`,
-      body: `Toutes les données de « ${org.name} » seront effacées ce jour-là. Si ce n'est pas voulu, annulez dans Mon compte › Fermer mon compte et changez votre mot de passe.`,
+      body: `Toutes les données de « ${org.name} » seront effacées ce jour-là. Si ce n'est pas voulu, annulez dans Mon compte › Fermer le compte du restaurant et changez votre mot de passe.`,
       href: "/administration/fermer",
     });
   });
@@ -242,7 +242,7 @@ export async function remindAccountClosures(now = new Date(), dbx: DB = defaultD
           await noticeOwners(tx, org.id, {
             kind: "fermeture_rappel",
             title: `Votre compte sera effacé le ${closureDay(org.closureRequestedAt)}`,
-            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer mon compte.`,
+            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer le compte du restaurant.`,
             href: "/administration/fermer",
           });
           sent++;
