@@ -141,4 +141,25 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
       [null, "10.20"],
     ]);
   });
+
+  it("C19-240 : fichier sans unité, la contenance du nom donne le prix au kilo ; « Prix au kg » n'est pas divisé", async () => {
+    const [connu, nouveau, portion] = await previewPriceList(
+      A.ctx,
+      sup,
+      csv(
+        "Réf;Désignation;Prix HT\nB05;Beurre doux 5kg;41,00\n;Tomates grappe 5kg;12,50\n;Pavé de saumon 150g;24,90\n",
+      ),
+      "unit",
+    );
+    expect([connu!.item?.name, connu!.newPrice, connu!.status]).toEqual(["Beurre doux", "8.2", "hausse"]);
+    expect(nouveau!.proposal).toMatchObject({ unit: "kg", priceHt: "2.5" });
+    expect(portion!.proposal).toMatchObject({ unit: "kg", priceHt: "24.9" });
+    const [auKilo] = await previewPriceList(
+      A.ctx,
+      sup,
+      csv("Réf;Désignation;Unité;Prix au kg\nB05;Beurre doux;Carton 5 kg;8,10\n"),
+      "unit",
+    );
+    expect(auKilo).toMatchObject({ newPrice: "8.1", status: "hausse" });
+  });
 });
