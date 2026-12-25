@@ -5,7 +5,7 @@ import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SearchHits } from "@/components/purchasing/search-hits";
-import { recordStaffMealAction } from "./actions";
+import { mealPeopleAction, recordStaffMealAction } from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
@@ -31,8 +31,9 @@ export interface MealPerson {
 export function MealForm({
   establishmentId,
   recipes,
-  people,
+  people: initialPeople,
   today,
+  day,
   defaultService,
   mealValue,
   initialRecipeId = "",
@@ -41,6 +42,8 @@ export function MealForm({
   recipes: MealRecipe[];
   people: MealPerson[];
   today: string;
+  /** Journée en cours (avant 4 h, la veille). */
+  day: string;
   defaultService: "midi" | "soir";
   /** Valeur du repas en vigueur (texte affiché) ; null = non renseignée dans les paramètres de masse salariale. */
   mealValue: string | null;
@@ -51,8 +54,10 @@ export function MealForm({
   const ref = useRef<HTMLFormElement>(null);
   const [recipeId, setRecipeId] = useState(initialRecipeId);
   const [pricing, setPricing] = useState<string>("offert");
+  const [people, setPeople] = useState(initialPeople);
   const [picked, setPicked] = useState<string[]>([]);
   if (useChanged(s) && s.status === "success") {
+    setPeople(initialPeople);
     setPicked([]);
     setRecipeId("");
     setPricing("offert");
@@ -62,6 +67,17 @@ export function MealForm({
       ref.current?.reset();
     }
   }, [s]);
+  // « Au planning » et le salarié prêté dépendent du jour du repas, pas du jour où l'on saisit (C01-208).
+  const changeDay = async (d: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today) return;
+    const next = await mealPeopleAction(establishmentId, d).catch(() => null);
+    // La date a encore changé pendant la lecture : seule la dernière compte.
+    if (!ref.current || new FormData(ref.current).get("mealDate") !== d) return;
+    // Sans réseau, plus personne n'est dit « au planning » : mieux vaut cocher à la main qu'une mauvaise équipe.
+    const list = next ?? initialPeople.map((x) => ({ ...x, working: false }));
+    setPeople(list);
+    setPicked((xs) => xs.filter((id) => list.some((x) => x.id === id)));
+  };
   const recipe = recipes.find((r) => r.id === recipeId) ?? null;
   // Une carte de cent plats : quelques lettres, puis toucher le bon. Une fois choisi, la liste ne garde que lui.
   const long = recipes.length > 15;
@@ -109,7 +125,15 @@ export function MealForm({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="sm-date">Date</Label>
-          <Input id="sm-date" name="mealDate" type="date" defaultValue={today} max={today} className={big} />
+          <Input
+            id="sm-date"
+            name="mealDate"
+            type="date"
+            defaultValue={day}
+            max={today}
+            onChange={(e) => void changeDay(e.target.value)}
+            className={big}
+          />
         </div>
         <div>
           <Label htmlFor="sm-service">Service</Label>
