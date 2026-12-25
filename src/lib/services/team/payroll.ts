@@ -30,6 +30,7 @@ import {
   addSplits,
   mondaysOfMonth,
   paidLeaveThresholdMinutes,
+  contractualWeekSplit,
   splitWeek,
   splitBeyondContract,
   splitWeekAcross,
@@ -449,12 +450,11 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         const sunday = addDays(monday, 6);
         const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
         const lastMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
-        const mixed = mixedWeekMinutes(
-          weekDates(monday).map((d) => {
-            const k = own.filter((x) => isActiveOn(x, d)).at(-1);
-            return k && k.kind !== "extra" && k.weeklyHours ? Math.round(Number(k.weeklyHours) * 60) : null;
-          }),
-        );
+        const daily = weekDates(monday).map((d) => {
+          const k = own.filter((x) => isActiveOn(x, d)).at(-1);
+          return k && k.kind !== "extra" && k.weeklyHours ? Math.round(Number(k.weeklyHours) * 60) : null;
+        });
+        const mixed = mixedWeekMinutes(daily);
         const contractMin = mixed ?? lastMin;
         const comp = row.split.complementary;
         let week = 0;
@@ -536,7 +536,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             .reduce((t, x) => t + x.minutes, 0);
           const here = week > elsewhere || (week === elsewhere && staff.homeAt(p, monthLast) === establishmentId);
           if (here) {
-            const s = splitWeek(contractMin, contractMin);
+            const s = contractualWeekSplit(daily);
             row.split = addSplits(row.split, s);
             row.contractOt = addSplits(row.contractOt, { ...s, complementary: 0, comp10: 0, comp25: 0 });
           }
