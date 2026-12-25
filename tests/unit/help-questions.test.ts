@@ -566,7 +566,8 @@ describe("aide : questions tapées en plein service", () => {
         .filter((q) => !searchHelp(q, manager, 3).guides.includes(g));
     });
     expect(lost).toEqual([]);
-  });
+    // Trois recherches par guide : 7 s sur un poste libre, plus de 20 s sur une machine de CI chargée.
+  }, 60_000);
   it("« cmbien je dois » est lu « combien je dois »", () => {
     expect(searchHelp("cmbien je dois", manager).guides[0]?.slug).toBe("voir-les-factures-a-payer");
   });
