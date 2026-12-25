@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3380)** : Marketing, tours 37 et 38 : rappel du message de santé quand une publication parle d'alcool, analyse de la clientèle plus courte au téléphone.
+**25/12/2026 (v0.2269)** : Marketing, tours 37 et 38 : rappel du message de santé quand une publication parle d'alcool, analyse de la clientèle plus courte au téléphone.
 
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
