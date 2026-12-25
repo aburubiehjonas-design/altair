@@ -145,7 +145,7 @@ export default async function PmsPage({
       {!est || !plan ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="grid max-w-4xl grid-cols-1 gap-4 xl:max-w-none xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:items-start">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:items-start">
           <div className="min-w-0 space-y-4">
             <Card data-testid="pms-status">
               <div className="flex flex-wrap items-center justify-between gap-3">

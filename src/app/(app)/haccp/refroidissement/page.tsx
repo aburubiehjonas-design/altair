@@ -225,8 +225,8 @@ export default async function CoolingPage({
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-6 lg:max-w-2xl xl:max-w-none">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6 lg:max-w-2xl">
             {encours.length > 0 && (
               <Card className="min-w-0 border-warning/50">
                 <CardTitle hint="mesurez entre deux envois">En cours ({encours.length})</CardTitle>

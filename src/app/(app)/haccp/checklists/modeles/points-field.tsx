@@ -10,7 +10,7 @@ export function PointsField({ initial }: { initial: string }) {
   const [texte, setTexte] = useState(initial);
   const points = lirePoints(texte);
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-6">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div>
         <Label htmlFor="cl-items" required>
           Points de contrôle (un par ligne)
