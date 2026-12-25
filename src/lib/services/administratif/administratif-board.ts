@@ -277,11 +277,13 @@ export function postingsVerdict(list: Postings): Verdict {
   const fill = due.filter((p) => p.missing.length).length,
     wall = due.filter((p) => !p.missing.length && !p.onWall).length;
   if (!fill && !wall) return v("pret", due.length > 1 ? `${due.length} affiches au mur` : "Affichée");
+  // Une affiche incomplète porte « À compléter » : elle ne part jamais dans un dossier remis (C05-104).
+  const ready = due.length - fill;
   const parts = [
-    fill ? `${pluriel(fill, "affiche")} à compléter` : "",
+    fill ? `${pluriel(fill, "affiche")} à compléter${ready ? ` (non ${fill > 1 ? "jointes" : "jointe"})` : ""}` : "",
     wall ? `${fill ? wall : pluriel(wall, "affiche")} à mettre au mur` : "",
   ].filter(Boolean);
-  return v("verifier", parts.join(", "));
+  return v("verifier", parts.join(", "), ready > 0);
 }
 
 /* ── Tableau complet ───────────────────────────────────────────────── */

@@ -26,7 +26,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Politique de confidentialité d'ALTAIR"
       essentials={[
-        "Vos données sont hébergées en France.",
+        "Le site et la base sont hébergés en France. Leur copie de secours est chiffrée et reste dans l'Union européenne.",
         "Les données sensibles, comme le numéro de sécurité sociale et l'IBAN, sont chiffrées.",
         "Aucune question posée à IA.LTAIR n'est transmise à un service d'intelligence artificielle.",
         "Vous pouvez demander l'accès, la correction ou la suppression de vos données. Réponse sous un mois.",

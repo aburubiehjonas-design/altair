@@ -239,7 +239,7 @@ export default async function ModulePage({ params }: Props) {
               <li key={g.slug}>
                 <Link
                   href={g.href}
-                  className="st-link rounded-full border border-border bg-surface px-5 py-3 font-semibold shadow-xs"
+                  className="st-link rounded-full border border-border bg-surface px-5 py-3 text-center font-semibold shadow-xs"
                 >
                   {g.label}
                   <ArrowRight className="h-4 w-4" aria-hidden />
