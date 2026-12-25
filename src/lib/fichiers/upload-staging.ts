@@ -6,8 +6,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { dossierPartage } from "@/lib/files/dossier-partage";
 import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
 
 export class FileUploadError extends Error {}
@@ -17,7 +17,7 @@ type Meta = Owner & { size: number; chunks: number; fileName: string; createdAt:
 
 const TTL_MS = 60 * 60 * 1000;
 const ID_RE = /^[0-9a-f-]{36}$/;
-const root = () => join(process.env.ALTAIR_UPLOAD_STAGING_DIR || tmpdir(), "altair-fichiers");
+const root = () => join(dossierPartage(process.env.ALTAIR_UPLOAD_STAGING_DIR), "altair-fichiers");
 const dirOf = (id: string) => join(root(), id);
 
 /** Efface les dépôts de plus d'une heure (appelé aussi toutes les 5 minutes par le nettoyage d'ALTAÏR PDF). */
