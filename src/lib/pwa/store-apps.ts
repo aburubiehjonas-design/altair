@@ -51,8 +51,11 @@ export const STORE_APPS: readonly StoreAppDef[] = data.apps.map((a) => ({
   ...a,
   summary: RESUMES[a.code] ?? a.summary,
 }));
-/** Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. */
-export const STORE_COMMON_PATHS: readonly string[] = data.common;
+/**
+ * Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. IA.LTAIR (audit
+ * 360°, tour 36) est ajouté ici et pas dans le JSON, qui relancerait la fabrication des applications natives.
+ */
+export const STORE_COMMON_PATHS: readonly string[] = [...data.common, "/ialtair"];
 
 /**
  * Version la plus ancienne encore acceptée sans message (AP-07, v0.592). `null` : aucun message. À régler sur la version
@@ -108,6 +111,10 @@ export function storeAppDesktopOnly(app: Pick<StoreAppDef, "desktop">, path: str
   const p = path.split(/[?#]/)[0] || "/";
   return (app.desktop ?? []).some((x) => under(p, x));
 }
+
+/** Page d'ALTAIR que l'application n'ouvre pas chez elle : elle s'ouvre dans le navigateur du téléphone. */
+export const storeAppElsewhere = (app: StoreAppDef | null, path: string): boolean =>
+  !!app && path.startsWith("/") && path !== "/" && !storeAppDesktopOnly(app, path) && !storeAppAllows(app, path);
 
 /** Adresse de la page « À faire sur ordinateur » pour une page donnée. */
 export const desktopPageUrl = (path: string) => `/sur-ordinateur?${new URLSearchParams({ page: path })}`;

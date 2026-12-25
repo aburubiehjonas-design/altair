@@ -450,8 +450,22 @@ const ORDRE_EXEMPLES: readonly IntentionId[] = [
   "planning_propose",
   "absences",
 ];
-export function exemples(ctx: AccessContext, view: ModuleView, n = 8): { sujet: string; question: string }[] {
-  return ORDRE_EXEMPLES.filter((id) => sujetPermis(ctx, view, id) === "oui")
+/** Dans une application des stores, les exemples de son module passent devant les autres. */
+const EXEMPLES_APPLI: Partial<Record<string, readonly IntentionId[]>> = {
+  haccp: ["haccp", "a_faire", "documents"],
+  planning: ["equipe_jour", "personnel", "absences", "planning_propose"],
+  pointeuse: ["equipe_jour", "absences", "personnel"],
+  commande: ["livraisons", "stock", "hausses", "achats"],
+  marketing: ["avis", "a_faire"],
+};
+export function exemples(
+  ctx: AccessContext,
+  view: ModuleView,
+  n = 8,
+  appli = "",
+): { sujet: string; question: string }[] {
+  return [...new Set([...(EXEMPLES_APPLI[appli] ?? []), ...ORDRE_EXEMPLES])]
+    .filter((id) => sujetPermis(ctx, view, id) === "oui")
     .slice(0, n)
     .map((id) => ({ sujet: INTENTION[id].label, question: INTENTION[id].exemples[0]! }));
 }
