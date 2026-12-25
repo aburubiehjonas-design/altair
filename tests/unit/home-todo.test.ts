@@ -10,6 +10,7 @@ import {
   sortedByMoment,
   formatMinutes,
   fromHaccpNow,
+  fromHygieneTraining,
   foldTasks,
   fromWatchItem,
   parisHourOf,
@@ -496,5 +497,43 @@ describe("accueil « Aujourd'hui » : réservations", () => {
     expect(tile({ count: 0, covers: 0 })).toMatchObject({ value: "Aucune ce jour", detail: "rien de réservé" });
     expect(tile({ count: 2, covers: 7 })).toMatchObject({ value: "7 couverts", detail: "2 réservations" });
     expect(tile(null)).toMatchObject({ value: "Donnée manquante", detail: null });
+  });
+});
+
+describe("accueil « À faire » : obligations", () => {
+  const o = { establishmentId: "e1", place: null };
+  const renewal = (name: string, validUntil: string, state: "rappel_depasse" | "a_renouveler") => ({
+    employeeId: name,
+    name,
+    validUntil,
+    state,
+  });
+  it("personne de formé à l'hygiène : dit dès qu'il y a une équipe, jamais pour un restaurant sans salarié (C08-162)", () => {
+    expect(fromHygieneTraining({ staff: 0, trained: 0, renewals: [] }, o)).toEqual([]);
+    expect(fromHygieneTraining({ staff: 4, trained: 1, renewals: [] }, o)).toEqual([]);
+    expect(fromHygieneTraining({ staff: 4, trained: 0, renewals: [] }, o)[0]).toMatchObject({
+      title: "Personne n'est formé à l'hygiène",
+      level: "semaine",
+      href: "/haccp/personnel?e=e1",
+    });
+  });
+  it("recyclage : à la date choisie, pas avant", () => {
+    const s = (renewals: ReturnType<typeof renewal>[]) => ({ staff: 4, trained: 2, renewals });
+    expect(fromHygieneTraining(s([renewal("Ana", "2027-02-01", "a_renouveler")]), o)).toEqual([]);
+    expect(
+      fromHygieneTraining(
+        s([renewal("Bob", "2026-12-02", "rappel_depasse"), renewal("Ana", "2026-12-01", "rappel_depasse")]),
+        o,
+      )[0],
+    ).toMatchObject({ title: "Formation à l'hygiène à renouveler", detail: "Bob, Ana", date: "2026-12-01" });
+  });
+  it("un accident à déclarer sous 48 h passe après un produit rappelé et avant les nettoyages en retard (C08-161)", () => {
+    const list = [
+      t({ key: "nettoyages", module: "haccp", level: "urgent" }),
+      t({ key: "accident", module: "administratif", level: "urgent", first: true }),
+      t({ key: "rappel", module: "haccp", level: "urgent", first: true }),
+    ];
+    for (const h of [8, 12, 16, 2])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["rappel", "accident", "nettoyages"]);
   });
 });

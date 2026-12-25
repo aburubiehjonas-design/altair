@@ -14,6 +14,7 @@ import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 import { strengthOfTitle } from "@/lib/haccp/recalls";
 import { pluriel } from "@/lib/format/pluriel";
+import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
 export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
@@ -50,7 +51,7 @@ export interface TodoTask {
   action: string;
   /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
   place?: string;
-  /** Danger pour un client : passe avant toute autre tâche urgente, quel que soit le moment de la journée. */
+  /** Danger pour un client ou délai légal compté en heures : avant toute autre tâche urgente, à tout moment de la journée. */
   first?: boolean;
   /** Titre qui porte un nombre (« 5 nettoyages ») : la même tâche ailleurs s'y ajoute, au lieu de garder le premier nombre. */
   tally?: { key: string; n: number; one: string; many: string; end: string };
@@ -173,6 +174,40 @@ export const sortedByMoment = (tasks: readonly TodoTask[]) => {
   const rest = tasks.filter((t) => t.level !== "urgent");
   return rest.some((t) => rest.some((o) => o.level === t.level && o.module !== t.module));
 };
+
+/**
+ * Formation à l'hygiène (C08-162) : une personne formée par restaurant est obligatoire. HACCP l'affichait en rouge, l'accueil
+ * n'en disait rien. Un recyclage n'a pas de durée légale : il se rappelle à la date choisie par le restaurant.
+ */
+export function fromHygieneTraining(
+  s: Pick<PersonnelStatus, "staff" | "trained" | "renewals">,
+  o: { establishmentId: string; place: string | null },
+): TodoTask[] {
+  const past = s.renewals.filter((r) => r.state === "rappel_depasse");
+  const missing = s.staff > 0 && !trainingObligationMet(s);
+  if (!missing && !past.length) return [];
+  const what = missing
+    ? "obligatoire : une personne formée par restaurant"
+    : past
+        .slice(0, 2)
+        .map((r) => r.name)
+        .join(", ") + (past.length > 2 ? "…" : "");
+  return [
+    {
+      key: `haccp-formation-${o.establishmentId}`,
+      module: "haccp",
+      level: "semaine",
+      title: missing ? "Personne n'est formé à l'hygiène" : "Formation à l'hygiène à renouveler",
+      detail: [what, o.place].filter(Boolean).join(" · "),
+      date: missing ? null : past.map((r) => r.validUntil).sort()[0]!,
+      amount: null,
+      minutes: 10,
+      href: `/haccp/personnel?e=${o.establishmentId}`,
+      action: missing ? "Régler" : "Prévoir",
+      ...(o.place ? { place: o.place } : {}),
+    },
+  ];
+}
 
 /** Choix « J'ai … » de l'accueil, en minutes ; null = tout afficher. */
 export const TIME_CHOICES: readonly { minutes: number | null; label: string }[] = [

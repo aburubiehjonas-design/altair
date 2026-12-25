@@ -255,6 +255,8 @@ export async function safetyTodos(
     minutes: 10,
     href: r.href,
     action: r.action,
+    // Le seul délai qui se compte en heures : il passait après quatorze nettoyages en retard (C08-161).
+    ...(r.key === "declarer" ? { first: true } : {}),
     ...(o.multi ? { place: establishment.name } : {}),
   });
   if (list.length <= 4) return list.map(task);
