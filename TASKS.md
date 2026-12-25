@@ -102,7 +102,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 31 et 32 (v0.2103) : bouton « Gérer l'accès » à 44 px au téléphone (C07-096), caractère nul dans une recherche ou un texte collé (C07-097).
 - [x] Audit 360°, chantier 07, Réglages, tours 33 à 35 (v0.2154) : nouvel affichage du journal, des suppressions, de l'accès d'un membre et de « Mes modules » ; liens vers une page masquée (C07-098, C07-099) ; « À compléter » ouvre le bon onglet (C07-100) ; un compte à relier s'ouvre tout seul (C07-101).
 - [x] Audit 360°, chantier 07, Réglages, tours 36 et 37 (v0.2201) : un refus nomme le champ à corriger dans tout le logiciel (C07-102), Mon compte et Connexions n'annoncent que ce qui existe (C07-103, C07-104).
-- [x] Audit 360°, chantier 07, Réglages, tour 38 (v0.3150) : nouvel affichage de Mes restaurants, de la fiche restaurant, d'Équipe et accès, de Connexions et des durées de conservation.
+- [x] Audit 360°, chantier 07, Réglages, tour 38 (v0.2231) : nouvel affichage de Mes restaurants, de la fiche restaurant, d'Équipe et accès, de Connexions et des durées de conservation.
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
