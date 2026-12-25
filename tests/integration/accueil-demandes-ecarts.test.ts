@@ -90,6 +90,8 @@ describe("« À faire » reprend ce que les modules attendent", () => {
       href: "/equipe/demandes",
     });
     expect(by("rh-acomptes")).toMatchObject({ title: "Demande d'acompte", href: expect.stringContaining(est) });
+    // Une salariée, personne de formé : l'obligation est dite ici comme dans HACCP › Personnel (C08-162).
+    expect(by("haccp-formation")).toMatchObject({ level: "semaine", href: `/haccp/personnel?e=${est}` });
     // Ni le motif de l'absence, ni le montant demandé, ni les données du voisin.
     // Textes affichés seulement : un identifiant tiré au hasard peut contenir « 150 ».
     expect(tasks.map((t) => `${t.title} ${t.detail}`).join("\n")).not.toMatch(/maladie|150|voisin/i);
@@ -105,6 +107,26 @@ describe("« À faire » reprend ce que les modules attendent", () => {
     // La comptabilité ne lit de l'équipe que les acomptes : on ne lui dit pas que « RH est à jour ».
     const accountant = await homeTodo({ ...A.ctx, role: "accountant" }, ["rh"], now);
     expect(accountant.covered).not.toContain("rh");
+  });
+
+  it("un accident avec arrêt se déclare sous 48 h : juste après le produit rappelé, sans le nom (C08-161)", async () => {
+    const [p] = await db.select().from(schema.employees).where(eq(schema.employees.establishmentId, est));
+    const at = new Date();
+    const today = at.toISOString().slice(0, 10);
+    await db.insert(schema.planningAbsences).values({
+      organizationId: A.ctx.organizationId,
+      employeeId: p!.id,
+      date: today,
+      kind: "accident_travail",
+      createdBy: A.ctx.userId,
+    });
+    const { tasks, failed } = await homeTodo(A.ctx, ["haccp", "rh"], at);
+    expect(failed).toEqual([]);
+    expect(tasks.slice(0, 2).map((t) => t.title)).toEqual([
+      "Produit rappelé : ne pas servir",
+      "Accident avec arrêt : à déclarer sous 48 h",
+    ]);
+    expect(`${tasks[1]!.title} ${tasks[1]!.detail}`).not.toMatch(/Lina|Exemple/);
   });
 
   it("isole les organisations et exige les droits de chaque module", async () => {

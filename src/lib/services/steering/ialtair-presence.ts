@@ -71,6 +71,9 @@ export const supDe = (texte: string): boolean => {
 /** « Est-ce que Kevin travaille lundi ? », « quand Kevin est en repos ? » : le mot avant le verbe, sans article, est un nom. */
 const NOM_SUJET =
   /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|est (?:bien )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
+/** « Les heures de Lou Martin », « combien Lou Martin a travaillé ? » : un prénom suivi d'un nom. */
+const NOM_COMPLET =
+  /(?<= |^)(?:heures?|plannings?|horaires?|conges?|absences?|retards?) (?:a fait|de|d|pour) ([a-z]{3,}) ([a-z]{3,})(?= |$)|^(?:combien )?(?:de temps |d heures )?([a-z]{3,}) ([a-z]{3,}) (?:a|ont) (?:travaille|bosse|fait)(?= |$)/;
 export interface Personnes {
   texte: string;
   lus: NomLu[];
@@ -103,9 +106,11 @@ export async function personnesDites(
   // « Planning d'Alex et Kevin » : le nom qui n'est pas trouvé est dit, et non passé sous silence.
   const absents = !cites.length
     ? []
-    : [...relu.matchAll(/(?<= )et (?:de |d )?([a-z]{3,})(?= |$)/g)]
-        .map((m) => m[1]!)
-        .filter((w) => motsPropres(w).length && !nommees(equipe, w).length && !lirePeriode(w, d.today));
+    : [
+        ...[...relu.matchAll(/(?<= )et (?:de |d )?([a-z]{3,})(?= |$)/g)].map((m) => m[1]!),
+        // « Les heures de Lou Martin », et aucune Lou Martin dans l'équipe : le nom qui ne correspond pas est dit aussi.
+        ...(NOM_COMPLET.exec(relu)?.slice(1).filter(Boolean) ?? []),
+      ].filter((w) => motsPropres(w).length && !nommees(equipe, w).length && !lirePeriode(w, d.today));
   return { texte: relu, lus, cites, inconnu, absents } satisfies Personnes;
 }
 

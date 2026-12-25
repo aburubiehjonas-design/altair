@@ -5,6 +5,7 @@
  * en garde une copie, et les compare à ses propres factures d'achat. Rien n'est jamais écrit dans Pennylane :
  * Pennylane reste la comptabilité officielle.
  */
+import { isPublicHost } from "@/lib/purchasing/supplier-logo-fetch";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
@@ -171,7 +172,7 @@ export function defaultFileFetcher(): FileFetcher {
     let next: string | null = url;
     let r: Response | null = null;
     for (let hop = 0; hop < 4 && next; hop++) {
-      if (!safeFileUrl(next)) return null;
+      if (!safeFileUrl(next) || !(await isPublicHost(new URL(next).hostname))) return null;
       r = await fetch(next, { signal: AbortSignal.timeout(20_000), cache: "no-store", redirect: "manual" });
       const loc: string | null = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
       next = loc ? new URL(loc, next).toString() : null;

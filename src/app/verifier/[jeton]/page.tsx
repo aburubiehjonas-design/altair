@@ -21,7 +21,8 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
           className="mt-4 rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm leading-relaxed text-fg"
           role="alert"
         >
-          Numéro de vérification inconnu. Ce document n&apos;a pas été édité par ALTAIR, ou le numéro a été mal recopié.
+          Numéro de vérification inconnu. Vérifiez d&apos;abord qu&apos;il est bien recopié. S&apos;il est exact, ALTAIR
+          ne peut pas confirmer ce document : il n&apos;a pas été édité ici, ou le compte du restaurant a été supprimé.
         </div>
       ) : (
         <>
@@ -50,6 +51,12 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
             <dt className="text-muted">Empreinte</dt>
             <dd className="font-mono text-xs break-all">{seal.sha256}</dd>
           </dl>
+          {seal.closed && (
+            <p className="mt-4 text-sm leading-relaxed text-muted">
+              Cet établissement a depuis été retiré d&apos;ALTAIR. L&apos;empreinte de ses dossiers est gardée : le
+              fichier remis reste vérifiable.
+            </p>
+          )}
           <FileCheck sha256={seal.sha256} />
           <p className="mt-6 text-xs leading-relaxed text-muted">
             Le fichier est vérifié dans votre navigateur : il n&apos;est pas envoyé. Seule l&apos;empreinte du document

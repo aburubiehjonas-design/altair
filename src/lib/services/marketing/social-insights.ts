@@ -7,6 +7,7 @@
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { anonymizeReviewExcerpt, seasonalMoments } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
@@ -247,10 +248,12 @@ export async function socialInsights(
       .groupBy(E.product)
       .orderBy(desc(sql`sum(coalesce(${E.quantity}, 1))`))
       .limit(30);
-    const recipes = await dbx
+    const carte = await dbx
       .select({ id: R.id, name: R.name, course: R.course, createdAt: R.createdAt })
       .from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt), ne(R.course, "preparation")));
+    // Jamais d'alcool proposé de lui-même (C04-217).
+    const recipes = carte.filter((r) => !mentionsAlcohol(r.name));
     const byName = new Map(recipes.map((r) => [repeatKey(r.name), r]));
     const photos = await recipePhotos(
       ctx,

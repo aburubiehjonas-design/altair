@@ -15,6 +15,7 @@
  * Retrait chez Google (déconnexion ou remplacement) : seulement si aucune autre organisation n'utilise ce compte, car Google retire
  * alors l'accès partout où le compte est relié à ALTAIR (guide « web-server », section Revoking a token, relu le 24/12/2026).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -68,7 +69,7 @@ export type HttpFetcher = (
   init?: { method?: string; headers?: Record<string, string>; body?: string },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 const defaultFetcher: HttpFetcher = async (url, init) => {
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000), cache: "no-store" });
+  const r = await appelExterne(url, { ...init, signal: AbortSignal.timeout(10_000), cache: "no-store" });
   return { ok: r.ok, status: r.status, json: () => r.json() };
 };
 

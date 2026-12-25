@@ -8,29 +8,21 @@ import { rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
  * bouton sans effet. Les écrans d'erreur (ModuleError, global-error) font de même pour les erreurs qu'ils reçoivent.
  */
 export function MiseAJourAuto() {
-  const [Bulle, setBulle] = useState<ComponentType | null>(null);
+  const [Veilles, setVeilles] = useState<ComponentType | null>(null);
   useEffect(() => {
     const onError = (e: ErrorEvent) => void rechargerSiNouvelleVersion(e.error ?? e.message);
     const onRejection = (e: PromiseRejectionEvent) => void rechargerSiNouvelleVersion(e.reason);
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
-    let arreter = () => {};
-    let fini = false;
     // Chargé après l'écran : aucune page ne porte ce poids à l'ouverture.
-    import("@/lib/web/apres-ecran").then(
-      (m) => {
-        if (fini) return;
-        arreter = m.apresEcran();
-        setBulle(() => m.ExplicationAuDoigt);
-      },
+    import("./apres-ecran").then(
+      (m) => setVeilles(() => m.ApresEcran),
       () => {},
     );
     return () => {
-      fini = true;
-      arreter();
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
     };
   }, []);
-  return Bulle && <Bulle />;
+  return Veilles && <Veilles />;
 }
