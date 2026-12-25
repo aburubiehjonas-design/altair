@@ -186,6 +186,66 @@ function relireQuotidien(texte: string): string | null {
     return "d ou vient ce chiffre";
 
   // « La chambre froide est restée au froid cette semaine ? » : ses relevés, et non le bilan de tous les contrôles.
+  // « Je suis trop staffé demain midi ? » : le planning, et non les ventes prévues.
+  const trop =
+    /^(?:est ce qu(?:e)? )?(?:je |on |nous )?(?:suis|est|sommes)(?: je| on| nous)? (?:(?:trop |sur |sous |assez |bien )?staffe\w*|en (?:sur|sous) ?effectif|en surnombre|trop nombreux)((?: \w+)*)$/.exec(
+      texte,
+    );
+  if (trop) return `est ce que j ai ${/sous|assez|bien/.test(texte) ? "assez" : "trop"} de monde au planning${trop[1]}`;
+
+  // « Qu'est-ce qui m'a coûté le plus cher en novembre ? » : vos charges, et non les hausses de prix.
+  const coute =
+    /^(?:qu est ce qui |ce qui )(?:m |me |nous )?(?:a |ont )?coute(?:nt)? le plus(?: cher)?((?: (?:en|ce|cette|le|la|l|sur|hier|depuis) ?.*)?)$/.exec(
+      texte,
+    );
+  if (coute) return `plus grosses charges${coute[1]}`;
+
+  // « Dates limites dans le frigo » : ce qui va périmer, et non la température.
+  if (/^(?:les |mes |quelles )?(?:dates? limites?|dlc|ddm)(?: (?:dans|du|de|au|des|a) .*)?$/.test(texte))
+    return "quels produits periment bientot";
+
+  if (
+    /^(?:quand est |c est quand |date (?:de |du ))?(?:mon |le |ma |la )?prochaine? (?:controle|inspection|visite) (?:d |de |des |de l )?(?:hygiene|sanitaires?|ddpp|services? veterinaires?|inspecteur)$/.test(
+      texte,
+    )
+  )
+    return "quand passe l inspecteur";
+
+  // « Gagner 1 000 € de plus », « rembourser un four à 8 000 € » : les ventes en plus qu'il faut.
+  const viser =
+    /^(?:de combien |combien )(?:est ce que )?(?:je |on |il )?(?:dois |doit |faut )?(?:je )?(?:augmenter|monter|vendre|faire)? ?(?:de |mes |mon |le |les |en )*(?:ventes?|ca|chiffre(?: d affaires)?|plus)? ?(?:de plus )?pour gagner (\d{2,6}) ?(?:€|euros?)(?: de plus| en plus)?$/.exec(
+      texte,
+    );
+  if (viser) return `combien de ventes pour payer une depense de ${viser[1]} euros`;
+  const rembourse =
+    /^(?:en )?combien de (?:temps|mois) pour (?:rembourser|amortir|rentabiliser) (?!.*(?<= )(?:prets?|emprunts?|credits?|dettes?)(?= ))(?:un |une |mon |ma |le |la )?(\w+(?: \w+)?) (?:a|de) (\d{2,6}) ?(?:€|euros?)$/.exec(
+      texte,
+    );
+  if (rembourse) return `combien de ventes pour payer un ${rembourse[1]} a ${rembourse[2]} euros`;
+
+  // « Qui était en salle samedi soir ? » : samedi passé, et non le prochain.
+  const passe =
+    /^(qui (?:etait|etaient|travaillait|travaillaient|bossait|bossaient)(?: \w+){0,3}?) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?! dernier)((?: au)? (?:midi|soir|matin))?$/.exec(
+      texte,
+    );
+  if (passe) return `${passe[1]} ${passe[2]} dernier${passe[3] ? ` au ${passe[3].trim().replace("au ", "")}` : ""}`;
+
+  // « Est-ce que Lou peut travailler dimanche ? » : ce qui est prévu pour Lou ce jour-là.
+  const dispo =
+    /^(?:est ce que )?(?!(?:je|on|nous|tu|il|elle|un|une|mineur|apprenti|stagiaire|salarie|quelqu|qui)(?= ))([a-z]{3,}) (?:peut|pourrait)(?: il| elle)? (?:venir )?travailler ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|ce soir|aujourd hui)(?: (?:midi|soir|matin))?)$/.exec(
+      texte,
+    );
+  if (dispo) return `planning de ${dispo[1]} ${dispo[2]}`;
+
+  if (/^(?:combien (?:de |d ))?(?:jours? de )?repos (?:sont )?obligatoires? par semaine$/.test(texte))
+    return "repos hebdomadaire obligatoire";
+  if (/^combien de (?:temps|heures?|repos|pause) entre (?:deux|2) (?:services|shifts)$/.test(texte))
+    return "coupure entre deux services";
+
+  // « Après avoir tout payé » : le verbe, et non un avoir de fournisseur.
+  if (/(?<= )apres avoir (?:tout )?(?:paye|regle)(?= |$)/.test(texte))
+    return texte.replace(/apres avoir (?:tout )?(?:paye|regle)/, "une fois tout paye");
+
   const froid = relireFroid(texte);
   if (froid) return froid;
 

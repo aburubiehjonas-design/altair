@@ -28,6 +28,11 @@ const NOTIONS: readonly Notion[] = [
   },
   // Le dernier relevé date souvent de la veille au soir : il ne dit rien de la nuit.
   { mots: /(?<= |^)(?:frigos?|froide?s?|congelateurs?|temperatures?) .*?(cette nuit)(?= |$)/, repris: /(?<= |^)nuit/ },
+  // « L'électricité par jour » : la charge du mois n'est pas un montant par jour.
+  {
+    mots: /(?<= |^)(?:electricite|energie|gaz|loyer|assurances?|charges?|frais) (?:\w+ ){0,3}?(par (?:jour|couvert|client|semaine))(?= |$)/,
+    repris: /par (?:jour|couvert|client|semaine)|en moyenne/,
+  },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
   {
@@ -90,6 +95,13 @@ const ecrit = (b: Bloc, tableau: boolean) =>
 
 const MUETS = new Set<Bloc["sujet"]>(["refus", "module", "incompris", "erreur", "politesse", "capacites", "page"]);
 
+/** 1 200,50 et 1200,5 : le même nombre. */
+const net = (n: string) => (n.includes(",") ? n.replace(/,?0+$/, "") : n).replace(/^0+(?=\d)/, "");
+const nombresDits = (b: Bloc) =>
+  [b.titre, b.texte, ...(b.points ?? []), ...(b.aSavoir ?? [])]
+    .join(" ")
+    .replace(/(\d)[\s\u202f\u00a0.](?=\d{3})/g, "$1");
+
 /** Mots de la question que la réponse ne reprend pas ; `noms` : personnes ou produits reconnus, à retrouver tels quels. */
 export function motsOublies(question: string, blocs: readonly Bloc[], noms: readonly string[] = []): string[] {
   if (!blocs.length || blocs.some((b) => MUETS.has(b.sujet) || b.certitude === "absente")) return [];
@@ -102,7 +114,21 @@ export function motsOublies(question: string, blocs: readonly Bloc[], noms: read
     const m = n.mots.exec(voulu);
     return m && !n.repris.test(n.dit ? tete : n.sansTableau ? seul : tout) ? [m[1] ?? m[0]] : [];
   });
-  return [...new Set([...notions, ...noms.filter((n) => !tout.includes(normaliser(n).replace(/s$/, "")))])];
+  // « Un salarié à 2 000 € net » : un montant ou un taux écrit doit se retrouver dans la réponse.
+  const lus = new Set(
+    (
+      blocs
+        .map(nombresDits)
+        .join(" ")
+        .match(/\d+(?:,\d+)?/g) ?? []
+    ).map(net),
+  );
+  const montants = [...voulu.matchAll(/(?<= |^)(\d+(?:,\d+)?) ?(€|euros?|%)(?= |$)/g)]
+    .filter((m) => !lus.has(net(m[1]!)))
+    .map((m) => `${m[1]} ${m[2] === "%" ? "%" : "€"}`);
+  return [
+    ...new Set([...notions, ...montants, ...noms.filter((n) => !tout.includes(normaliser(n).replace(/s$/, "")))]),
+  ];
 }
 
 /** La même réponse, qui dit ce qu'elle n'a pas utilisé et perd son « sûr ». */

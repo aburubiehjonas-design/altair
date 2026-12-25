@@ -6,6 +6,7 @@
  * - Droits : chaque sujet exige ses droits et son module ouvert, revérifiés par les services et à la relecture de l'historique.
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
+import { calculette } from "@/lib/ialtair/calculette";
 import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
@@ -122,6 +123,7 @@ import {
   jourFerie,
   regleDuTravail,
   heuresDuSmic,
+  memeCalcul,
   smicDuJour,
   type Definition,
 } from "@/lib/ialtair/savoir";
@@ -730,6 +732,20 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte:
       "Je n'écris pas les recettes ici. Les ingrédients et les quantités de vos plats sont dans leur fiche technique.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement)(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
+    titre: "Fin de contrat",
+    texte:
+      "Je ne conseille pas sur un licenciement ou un préavis : cela dépend du contrat, de l'ancienneté et du motif, et une erreur coûte cher. Demandez à votre comptable ou à un avocat avant d'agir.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /^(?!.*(?<= |^)(?:ventes?|vendre|(?:de|mon) ca|chiffre|financer|embauch\w*|recrut\w*|prends|prendre|marge|smic|facture\w*)(?= |$)).*(?<= |^)\d{3,5}(?: ?(?:€|euros?))? (?:net|brut)(?= |$).*(?<= )(?:combien|net|brut|patron|employeur|charge)(?= |$)/,
+    titre: "Net, brut et coût total",
+    texte:
+      "Je ne convertis pas un salaire entre net, brut et coût pour l'entreprise : cela dépend des cotisations, des repas et des réductions du mois. Le simulateur officiel de l'Urssaf le fait, sur mon-entreprise.urssaf.fr.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
     mots: /(?<= |^)combien (?:de |d )(?:portions?|assiettes?) (?:\w+ ){0,5}(?:avec|dans|pour|a partir) (?:\w+ ){0,2}\d/,
@@ -1808,6 +1824,7 @@ export async function repondre(
       normaliser(brut),
     )?.[1];
   if (decoupage && ordinal) brut = `et le ${ordinal} ${decoupage}`;
+  if (avant?.calcul) brut = memeCalcul(avant.calcul, normaliser(brut)) ?? brut;
   const personnes = await presence.personnesDites(
     { ctx, ids: tousSites.map((s) => s.id), today },
     sansSites(normaliser(brut), tousSites),
@@ -2109,11 +2126,21 @@ export async function repondre(
       ],
       propose(),
     );
-  const calcul = calculer(l.texte);
+  const calcul = calculette(ditBrut) ?? calculer(l.texte);
   if (calcul)
     return fin(
       [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],
       [],
+      /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC))/.test(calcul.titre)
+        ? {
+            sujets: avant?.sujets ?? [],
+            periode: avant?.periode ?? null,
+            precision: avant?.precision,
+            question: avant?.question,
+            etablissement: avant?.etablissement ?? null,
+            calcul: l.texte,
+          }
+        : avant,
     );
   const def =
     compte?.genre === "feries" || compte?.genre === "fermer"

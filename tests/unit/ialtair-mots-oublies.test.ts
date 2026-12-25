@@ -168,6 +168,16 @@ describe("tour 32 : pertes, paiements, métiers et sens d'une évolution (CA15-4
     expect(motsOublies("la chambre froide a tenu cette nuit", [releve])).toEqual(["cette nuit"]);
     expect(motsOublies("la chambre froide a tenu hier", [releve])).toEqual([]);
   });
+  it("un montant ou un taux écrit doit se retrouver dans la réponse", () => {
+    const paie = dit("personnel", "Masse salariale", "Le personnel a coûté 64 485,43 €, soit 34,2 % du CA.");
+    expect(motsOublies("un salarie a 2000 € ca coute combien", [paie])).toEqual(["2000 €"]);
+    expect(motsOublies("mes salaires depassent 35 %", [paie])).toEqual(["35 %"]);
+    const seuil = dit("seuil", "Ventes pour financer 2 000,00 €", "Il faut environ 3 199,49 € de ventes.");
+    expect(motsOublies("combien vendre pour payer 2000 €", [seuil])).toEqual([]);
+    expect(motsOublies("combien coute le gaz par jour", [dit("charges", "Charges", "Gaz : 600 €.")])).toEqual([
+      "par jour",
+    ]);
+  });
   it("un métier que la réponse ne sépare pas est dit", () => {
     const tous = dit("personnel", "Masse salariale", "Le personnel a coûté 1 000 €.");
     expect(motsOublies("combien me coutent les serveurs", [tous])).toEqual(["serveurs"]);

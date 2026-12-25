@@ -216,3 +216,33 @@ describe("réponses signalées par le contre-audit de la v0.2060 (C15-268)", () 
     else expect(relireRaccourci(q)).not.toMatch(/^temperature/);
   });
 });
+
+describe("équipe, seuil et comparaison (tour 34)", () => {
+  it.each([
+    ["qui etait en salle samedi soir", "qui etait en salle samedi dernier au soir"],
+    ["est ce que lou peut travailler dimanche", "planning de lou dimanche"],
+    ["qu est ce qui m a coute le plus cher en novembre", "plus grosses charges en novembre"],
+    ["dates limites dans le frigo", "quels produits periment bientot"],
+    ["est ce que je suis trop staffe demain midi", "est ce que j ai trop de monde au planning demain midi"],
+    ["combien vendre pour gagner 1000 euros de plus", "combien de ventes pour payer une depense de 1000 euros"],
+  ])("« %s »", (q, lu) => expect(relireRaccourci(q)).toBe(lu));
+  it("un prêt n'est pas une dépense à couvrir", () => {
+    expect(relireRaccourci("combien de temps pour rembourser un pret de 50000 euros")).not.toMatch(
+      /^combien de ventes/,
+    );
+  });
+  it("les suites", () => {
+    expect(apres("equipe_jour", "qui etait en salle samedi dernier au soir")("et en cuisine")).toBe(
+      "qui etait en cuisine samedi dernier au soir",
+    );
+    expect(apres("seuil", "combien de couverts pour etre rentable")("et avec un ticket a 45 euros")).toBe(
+      "combien de couverts pour etre rentable avec un ticket moyen a 45 euros",
+    );
+    const deux = apres("ca", "compare mes deux restaurants en novembre", "en novembre");
+    expect(deux("lequel est le plus rentable")).toBe("quel restaurant est le plus rentable en novembre");
+    expect(deux("et sur les salaires")).toBe("masse salariale par restaurant en novembre");
+    expect(apres("reservations", "combien de reservations samedi soir", "samedi")("combien de couverts ca fait")).toBe(
+      "combien de couverts reserves samedi le soir",
+    );
+  });
+});

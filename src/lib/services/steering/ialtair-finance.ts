@@ -2405,23 +2405,39 @@ export const seuil: Reponseur = async (d) => {
     connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
+  // « Avec un ticket à 45 € » : ce ticket TTC à la place du ticket actuel, le seuil en euros ne change pas.
+  const vise =
+    /(?<= |^)(?:tickets?|paniers?)(?: moyens?)? (?:\w+ ){0,3}?(\d{1,4}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/.exec(
+      d.texte,
+    );
+  const actuel = vise && connu ? (await ventes(d, p.period)).ticket : null;
+  const change =
+    vise && actuel && !absent(actuel) ? toDecimal(vise[1]!.replace(",", ".")).div(toDecimal(actuel.value!)) : null;
   // « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert.
   const servis = result.covers.value === null ? null : toDecimal(result.covers.value);
-  const enCouverts =
+  const parCouvert =
     connu &&
     servis?.gt(0) &&
     !absent(result.revenueHt) &&
-    /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
-      ? `Environ ${toDecimal(s.breakEvenRevenue.value!)
-          .times(servis)
-          .div(toDecimal(result.revenueHt.value!))
-          .toDecimalPlaces(0, D.ROUND_UP)
-          .toString()
-          .replace(
-            /\B(?=(\d{3})+$)/g,
-            " ",
-          )} couverts, à ${formatEUR(Money.of(result.revenueHt.value!).div(servis).round())} HT chacun en moyenne. `
-      : "";
+    (vise || /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte))
+      ? toDecimal(result.revenueHt.value!)
+          .div(servis)
+          .times(change ?? 1)
+      : null;
+  const nombre = (ventesHt: D) =>
+    ventesHt
+      .div(parCouvert!)
+      .toDecimalPlaces(0, D.ROUND_UP)
+      .toString()
+      .replace(/\B(?=(\d{3})+$)/g, " ");
+  const enCouverts = parCouvert?.gt(0)
+    ? `${change ? `Avec un ticket moyen de ${formatEUR(Money.of(vise![1]!.replace(",", ".")))} TTC (${valeur(actuel!)} aujourd'hui) : ` : ""}${
+        parJour ? `environ ${nombre(parJour.amount)} couverts par jour, soit ` : "environ "
+      }${nombre(toDecimal(s.breakEvenRevenue.value!))} couverts sur la période, à ${formatEUR(Money.of(parCouvert.toFixed(2)))} HT chacun en moyenne. `.replace(
+        /^e/,
+        "E",
+      )
+    : "";
   return blocChiffres("seuil", d, p, {
     texte: connu
       ? `${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`

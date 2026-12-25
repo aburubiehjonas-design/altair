@@ -132,6 +132,51 @@ const SUITES: readonly Suite[] = [
     apres: ["reservations"],
     question: pareil,
   },
+  // « Qui était en salle samedi soir ? », puis « et en cuisine ? ».
+  {
+    mots: seule("(?:en |au |a la )(salle|cuisine|bar|plonge)"),
+    apres: ["equipe_jour"],
+    dite: /(?<= |^)(?:en (?:salle|cuisine)|au bar)(?= |$)/,
+    question: (a, m) =>
+      a.question.replace(/(?<= |^)(?:en (?:salle|cuisine)|au bar)(?= |$)/, m[1] === "bar" ? "au bar" : `en ${m[1]}`),
+  },
+  // « Combien de réservations pour le réveillon ? », puis « combien de couverts ça fait ? ».
+  {
+    mots: seule("combien de (?:couverts?|personnes?) (?:ca|cela) (?:fait|represente)"),
+    apres: ["reservations"],
+    question: (a) =>
+      `combien de couverts reserves ${a.quand}${/(?<= )(?:soir|midi)(?= |$)/.exec(a.question)?.[0].replace(/^/, " le ") ?? ""}`.trim(),
+  },
+  // « Combien de couverts pour être rentable ? », puis « et avec un ticket à 45 € ? ».
+  {
+    mots: seule(
+      "(?:avec|si|a) (?:un |le |mon )?(?:ticket|panier)(?: moyen)? (?:(?:est|passe|monte|de|a) )*(\\d{1,4}(?:,\\d{1,2})?) ?(?:€|euros?)",
+    ),
+    apres: ["seuil"],
+    question: (a, m) =>
+      `${a.question.replace(/ avec un ticket moyen a .*$/, "")} avec un ticket moyen a ${m[1]} euros`.trim(),
+  },
+  // « Compare mes deux restaurants », puis « lequel est le plus rentable ? », « et sur les salaires ? ».
+  {
+    mots: seule("(?:lequel|laquelle|qui) (?:est|gagne|rapporte) (?:le |la )?(?:plus|moins)(?: (?:rentable|d argent))?"),
+    apres: ["ca", "resultat", "personnel"],
+    dite: /(?<= |^)(?:restaurants?|etablissements?|adresses?)(?= |$)/,
+    question: avec("quel restaurant est le plus rentable"),
+  },
+  {
+    mots: seule("(?:sur |pour |et )?(?:les |la )?(?:salaires?|masse salariale|personnel)"),
+    apres: ["ca", "resultat"],
+    dite: /(?<= |^)(?:restaurants?|etablissements?|adresses?)(?= |$)/,
+    question: avec("masse salariale par restaurant"),
+  },
+  // « J'ai reçu la livraison ? », puis « il manquait quoi ? ».
+  {
+    mots: seule(
+      "(?:il |qu est ce qu il )?(?:manqu(?:e|ait)|a manque)(?: (?:quoi|quelque chose|des (?:produits|articles)))?",
+    ),
+    apres: ["livraisons"],
+    question: () => "livraisons incompletes",
+  },
   {
     mots: seule("(?:c est |tout est )(?:complet|arrive|la|livre|recu)"),
     apres: ["livraisons"],

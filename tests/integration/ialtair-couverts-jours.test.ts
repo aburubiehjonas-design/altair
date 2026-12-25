@@ -5,6 +5,7 @@ import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -72,6 +73,16 @@ beforeAll(async () => {
       rowHash: `couverts-${businessDate}`,
     })),
   );
+  await createExpense(A.ctx, {
+    establishmentId,
+    category: "insurance",
+    label: "Assurance fictive",
+    periodStart: "2026-12-01",
+    periodEnd: "2026-12-31",
+    amountHt: "930",
+    vatRate: "0",
+    dataStatus: "real_unvalidated",
+  } as never);
 }, 120_000);
 afterAll(() => pool.end());
 
@@ -115,5 +126,29 @@ describe("rythme visé (C15-263)", () => {
     const [b] = await suite("si je fais 500 € par jour");
     expect(b!.texte).toMatch(/^Vous finiriez à environ 6 300,00 € HT : 8 jours à 500,00 €/);
     expect(b!.certitude).toBe("partielle");
+  });
+});
+
+describe("seuil en couverts et prix de vente (C15-269, C15-271)", () => {
+  const par = (b: Bloc) => Number(/nviron (\d+) couverts sur la période/.exec(b.texte)?.[1]);
+  it("un ticket deux fois plus haut demande deux fois moins de couverts", async () => {
+    const q = "combien de couverts pour être rentable ce mois-ci";
+    const [actuel] = await suite(q);
+    // 2 530 € TTC pour 490 couverts : 5,16 € de ticket moyen.
+    const [double] = await suite(q, "et avec un ticket à 10,32 euros");
+    expect(double!.sujet).toBe("seuil");
+    expect(double!.texte).toMatch(/^Avec un ticket moyen de 10,32 € TTC \(5,16 € aujourd'hui\) : environ /);
+    expect(par(actuel!)).toBeGreaterThan(10);
+    expect(Math.abs(par(double!) * 2 - par(actuel!))).toBeLessThanOrEqual(2);
+  });
+  it("« par jour » donne un nombre de couverts par jour", async () => {
+    expect((await suite("combien de couverts par jour pour être rentable"))[0]!.texte).toMatch(
+      /^Environ \d+ couverts par jour, soit \d+ couverts sur la période/,
+    );
+  });
+  it("un prix de vente se refait, sans perdre le sujet d'avant", async () => {
+    const debut = ["ca de décembre", "à combien je vends un plat qui coûte 9 euros"];
+    expect((await suite(...debut, "et avec 75 % de marge"))[0]!.texte).toMatch(/^Prix de vente : 36,00 € HT/);
+    expect((await suite(...debut, "et avec 75 % de marge", "et en novembre"))[0]!.sujet).toBe("ca");
   });
 });
