@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -464,6 +465,36 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
   });
 }
 
+/**
+ * Acomptes déjà accordés à la même personne sur le mois de sa demande : la direction répondait sans le voir et pouvait
+ * accorder deux fois (C02-184). Clé : identifiant de la demande ; absent si rien n'est accordé.
+ */
+async function grantedSameMonth(
+  ctx: AccessContext,
+  pending: readonly { id: string; employeeId: string; monthFrom: string }[],
+  dbx: DB,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!pending.length) return out;
+  const T = schema.payrollDeductions;
+  const granted = await dbx
+    .select({ employeeId: T.employeeId, month: T.monthFrom, amount: T.amount })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        inArray(T.employeeId, [...new Set(pending.map((p) => p.employeeId))]),
+        eq(T.kind, "acompte"),
+        eq(T.status, "accepte"),
+      ),
+    );
+  for (const p of pending) {
+    const same = granted.filter((g) => g.employeeId === p.employeeId && g.month === p.monthFrom);
+    if (same.length) out.set(p.id, same.reduce((t, g) => t.plus(g.amount), toDecimal("0")).toFixed(2));
+  }
+  return out;
+}
+
 export type AdvanceFilter = "a_traiter" | "acceptes" | "verses" | "refuses" | "tous";
 /** Acomptes d'un établissement (onglet RH › Acomptes) : demandes, accordés, versés, refusés ; `month` filtre le mois concerné. */
 export async function listAdvances(
@@ -503,9 +534,18 @@ export async function listAdvances(
           : r.d.status === "accepte" && !r.d.paidOn);
   const rank = (r: (typeof rows)[number]) =>
     r.d.status === "demande" ? 0 : r.d.status === "accepte" && !r.d.paidOn ? 1 : 2;
+  const waiting = rows.filter((r) => r.d.status === "demande");
+  const granted = await grantedSameMonth(
+    ctx,
+    waiting.map((r) => r.d),
+    dbx,
+  );
   return {
-    rows: rows.filter(keep).sort((a, b) => rank(a) - rank(b)),
-    pending: rows.filter((r) => r.d.status === "demande").length,
+    rows: rows
+      .filter(keep)
+      .sort((a, b) => rank(a) - rank(b))
+      .map((r) => ({ ...r, granted: granted.get(r.d.id) ?? null })),
+    pending: waiting.length,
   };
 }
 
@@ -574,8 +614,14 @@ export async function listDeductions(
       ),
     )
     .orderBy(asc(T.monthFrom), asc(E.lastName));
+  const waiting = rows.filter((r) => r.d.status === "demande");
+  const granted = await grantedSameMonth(
+    ctx,
+    waiting.map((r) => r.d),
+    dbx,
+  );
   return {
-    pending: rows.filter((r) => r.d.status === "demande"),
+    pending: waiting.map((r) => ({ ...r, granted: granted.get(r.d.id) ?? null })),
     active: rows.filter((r) => r.d.status === "accepte"),
   };
 }

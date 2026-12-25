@@ -207,7 +207,7 @@ export default async function OrderControlPage({
           open={!scope.defaulted || !!supplierId || !!scope.error}
         >
           <AutoForm
-            className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+            className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2 md:[&>div]:min-w-0 md:[&>div]:max-w-56 md:[&>div]:flex-1"
             label="Filtrer les commandes"
           >
             {multi && (

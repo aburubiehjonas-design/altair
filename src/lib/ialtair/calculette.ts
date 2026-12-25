@@ -91,7 +91,7 @@ const REGLES: readonly Regle[] = [
   // « Une bouteille achetée 8 €, je la vends combien ? » : la boisson suit la TVA de l'alcool.
   [
     new RegExp(
-      `^(?:j ai )?(?:un |une |mon |ma |la |le )?(vin|bouteille|biere|champagne|plat|dessert|produit)(?: de (vin|biere|champagne|rouge|blanc|rose))? (?:achetee?|payee?) ${N} ?(?:€|euros?)(?: ht)? (?:(?:je |on )(?:le |la |l )?(?:vends?|vend|dois (?:le |la )?vendre|facture)(?: a)? combien|(?:a )?combien (?:je |on )?(?:le |la )?(?:vends?|vend|vendre)|quel prix(?: de vente)?)$`,
+      `^(?:j ai |(?:je |on )(?:paie|paye|achete|touche) )?(?:un |une |mon |ma |la |le )?(vin|bouteille|biere|champagne|plat|dessert|produit)(?: de (vin|biere|champagne|rouge|blanc|rose))? (?:(?:achetee?|payee?|a|me coute|qui coute) )?${N} ?(?:€|euros?)(?: ht)? (?:(?:je |on )(?:le |la |l )?(?:vends?|vend|mets?|affiche|dois (?:le |la )?(?:vendre|mettre)|facture)(?: a)? combien|(?:a )?combien (?:je |on )?(?:le |la )?(?:vends?|vend|vendre)|quel prix(?: de vente)?)$`,
     ),
     (m) => {
       const cout = lire(m[3]!);
@@ -302,7 +302,7 @@ const REGLES: readonly Regle[] = [
   // « Combien de burgers à 16 € pour faire 2 000 € »
   [
     new RegExp(
-      `^(?:il faut (?:vendre )?|je dois vendre )?combien (?:de |d )((?!(?:couverts?|clients?|personnes?|heures?|jours?)(?= ))[a-z]{3,}(?: [a-z]{3,})?) a ${N}${E}(?: (ht|ttc))? (?:pour|il faut vendre pour) (faire|atteindre|encaisser|avoir|vendre|rembourser|payer|amortir|financer) (?:(?:un|une|mon|ma|le|la|les|mes) (?:[a-z]+ ){1,3}(?:de|a|d) )?${N}${E}(?: (ht|ttc))?$`,
+      `^(?:il (?:me )?faut (?:vendre )?|je dois vendre )?combien (?:(?:il (?:me )?faut|faut il|je dois|dois je|on doit) (?:vendre )?)?(?:de |d )((?!(?:couverts?|clients?|personnes?|heures?|jours?)(?= ))[a-z]{3,}(?: [a-z]{3,})?) a ${N}${E}(?: (ht|ttc))? (?:pour|il faut vendre pour) (faire|atteindre|encaisser|avoir|vendre|rembourser|payer|amortir|financer) (?:(?:un|une|mon|ma|le|la|les|mes) (?:[a-z]+ ){1,3}(?:de|a|d) )?${N}${E}(?: (ht|ttc))?$`,
     ),
     (m) => {
       const prix = lire(m[2]!);
@@ -803,7 +803,7 @@ const REGLES: readonly Regle[] = [
   // « 12 000 € par semaine avec 30 % de matière, il me reste combien ? » : tout est dans la question.
   [
     new RegExp(
-      `^(?:avec |sur |j ai |je fais |on fait |si je fais |pour )?${N}${E}(?: (?:de |d |en )?(?:ca|chiffre(?: d affaires?)?|ventes?|recettes?))?(?: (ht|ttc))?(?: par (?:jour|semaine|mois|an))?(?: (?:avec|et|dont|a|moins))? ${N} ?% (?:de |en )?${POSTE}(?:(?: et| plus| avec)? ${N} ?% (?:de |en )?${POSTE})?(?: (?:ca|cela|il|me|m|nous|je|on|reste\\w*|garde\\w*|fait|font|donne|represente|combien|quoi|en))*$`,
+      `^(?:avec |sur |j ai |je fais |on fait |si je fais |pour )?${N}(?:${E}|(?= (?:(?:de |d |en )?(?:ca|chiffre|ventes?|recettes?)|par (?:jour|semaine|mois|an)) ))(?: (?:de |d |en )?(?:ca|chiffre(?: d affaires?)?|ventes?|recettes?))?(?: (ht|ttc))?(?: par (?:jour|semaine|mois|an))?(?: (?:avec|et|dont|a|moins))? ${N} ?% (?:de |en )?${POSTE}(?:(?: et| plus| avec)? ${N} ?% (?:de |en )?${POSTE})?(?: (?:ca|cela|il|me|m|nous|je|on|reste\\w*|garde\\w*|fait|font|donne|represente|combien|quoi|en))*$`,
     ),
     (m) => {
       const ca = lire(m[1]!);

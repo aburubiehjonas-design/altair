@@ -50,6 +50,22 @@ export function SignerFlow({ id }: { id?: string }) {
     router.refresh();
   }, [id, done, router]);
 
+  // Refusé par le serveur : le document a pu être annulé, ou signé sur un autre appareil. L'écran relit son état au lieu de
+  // laisser remplir un formulaire qui ne passera plus.
+  const failed = signed.status === "error" ? signed : refused.status === "error" ? refused : null;
+  useEffect(() => {
+    if (!failed || (!id && !token)) return;
+    signatureInfoAction(id ? { id } : { token: token! }).then(
+      (now) => {
+        if (now?.status === "en_attente") return;
+        setInfo(now);
+        // Dans Mon espace, « Je signe avec ma signature » au-dessus disparaît aussi.
+        if (id) router.refresh();
+      },
+      () => undefined,
+    );
+  }, [failed, id, token, router]);
+
   if (info === undefined && offline)
     return (
       <div className="space-y-3" data-signer-offline>

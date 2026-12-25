@@ -186,6 +186,9 @@ describe("compte, horaires, rappels, chiffres", () => {
       fr: "du lundi au vendredi 12:00–14:30, du samedi au dimanche fermé",
     });
     expect(hoursSentences([])).toEqual({ zh: null, fr: null });
+    // Fermeture à minuit, écrite 23:59 par un logiciel (C04-221).
+    const minuit = hoursSentences([1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, opens: "19:00", closes: "23:59" })));
+    expect(minuit).toEqual({ zh: "每天 19:00–24:00", fr: "tous les jours 19:00–minuit" });
   });
   it("un rappel ne sonne jamais la nuit", () => {
     const show = (d: Date) => `${parisDay(d)} ${parisTime(d)}`;

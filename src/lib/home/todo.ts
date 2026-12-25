@@ -58,7 +58,7 @@ export interface TodoTask {
 }
 
 export const tallyTitle = (t: NonNullable<TodoTask["tally"]>, n = t.n) =>
-  `${n > 1 ? `${n} ${t.many.toLowerCase()}` : t.one}${t.end}`;
+  `${n > 1 ? `${n} ${t.many[0]!.toLowerCase()}${t.many.slice(1)}` : t.one}${t.end}`;
 
 /**
  * Une même tâche dans plusieurs établissements (audit UX lot 4, UX-28 : « CP N-1 à solder » × 15 restaurants) devient une
@@ -487,8 +487,6 @@ const FOOD_AT_RISK = new Set([
   "date_limite",
   "reception",
   "laboratoire",
-  "rappel_fournisseur",
-  "tiac",
 ]);
 
 /** « Nettoyage non enregistré le 22/12, Nettoyage non enregistré le 23/12… » : la même phrase, avec le nombre de jours. */
@@ -514,11 +512,19 @@ export function fromOpenGaps(
   const recalls = open.filter((r) => r.source === "rappel_produit");
   const sure = recalls.filter((r) => strengthOfTitle(r.title) !== "a_verifier");
   const verify = recalls.filter((r) => strengthOfTitle(r.title) === "a_verifier");
-  const gaps = open.filter((r) => r.source !== "rappel_produit");
+  // Alertes déclarées par l'équipe : un complément rouvre un écart pour le même lot ou le même repas, compté une fois.
+  const declared = (source: string) => [
+    ...new Map(open.filter((r) => r.source === source).map((r) => [r.title, r])).values(),
+  ];
+  const lots = declared("rappel_fournisseur"),
+    illness = declared("tiac");
+  const gaps = open.filter((r) => !["rappel_produit", "rappel_fournisseur", "tiac"].includes(r.source));
   const toValidate = gaps.filter((r) => r.proposed).length;
   const names = (list: readonly GapRow[]) => {
     // « Rappel produit (concerné) : Fromage » : le titre de la tâche dit déjà que c'est un rappel.
-    const all = sameGaps(list.map((r) => r.title.replace(/^Rappel produit[^:]*:\s*/, "")));
+    const all = sameGaps(
+      list.map((r) => r.title.replace(/^(Rappel (produit|fournisseur)|Suspicion d'intoxication)[^:]*:\s*/, "")),
+    );
     return all.slice(0, 2).join(", ") + (all.length > 2 ? "…" : "");
   };
   const task = (
@@ -554,7 +560,20 @@ export function fromOpenGaps(
     return !n ? null : n === list.length ? "réponse de l'équipe à valider" : `dont ${plural(n, "réponse")} à valider`;
   };
   const recallHref = `/haccp/rappels?e=${o.establishmentId}`;
+  const gapsHref = `/haccp/actions-correctives?e=${o.establishmentId}`;
   return [
+    ...task(
+      "intoxication",
+      illness,
+      { one: "Suspicion d'intoxication", many: "Suspicions d'intoxication", end: " : ne rien jeter" },
+      { level: "urgent", first: true, href: gapsHref, action: "Voir", more: answered(illness) },
+    ),
+    ...task(
+      "lot",
+      lots,
+      { one: "Lot rappelé", many: "Lots rappelés", end: " : ne pas servir" },
+      { level: "urgent", first: true, href: gapsHref, action: "Traiter", more: answered(lots) },
+    ),
     ...task(
       "rappel",
       sure,
@@ -573,7 +592,7 @@ export function fromOpenGaps(
       { one: "Écart d'hygiène", many: "Écarts d'hygiène", end: " à traiter" },
       {
         level: gaps.some((g) => FOOD_AT_RISK.has(g.source)) ? "urgent" : "semaine",
-        href: `/haccp/actions-correctives?e=${o.establishmentId}`,
+        href: gapsHref,
         action: "Traiter",
         more: toValidate ? `dont ${toValidate} à valider` : null,
       },

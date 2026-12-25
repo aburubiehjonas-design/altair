@@ -452,6 +452,25 @@ describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () =
     ]);
   });
 
+  it("un lot rappelé par le fournisseur et une suspicion d'intoxication ont leur ligne, avec la consigne (C08-171)", () => {
+    const meal = "Suspicion d'intoxication (TIAC) : repas du 24/12/2026";
+    const r = fromOpenGaps(
+      [
+        g("releves_manquants", "Relevés manquants"),
+        g("rappel_fournisseur", "Rappel fournisseur : Crème (lot L-42)"),
+        g("tiac", meal),
+        g("tiac", meal),
+      ],
+      o,
+    );
+    expect(r.map((x) => [x.title, x.level, !!x.first, x.detail])).toEqual([
+      ["Suspicion d'intoxication : ne rien jeter", "urgent", true, "repas du 24/12/2026"],
+      ["Lot rappelé : ne pas servir", "urgent", true, "Crème (lot L-42)"],
+      ["Écart d'hygiène à traiter", "semaine", false, "Relevés manquants"],
+    ]);
+    expect(new Set(r.map((x) => x.key)).size).toBe(3);
+  });
+
   it("le rappel passe devant une autre urgence, même plus ancienne et d'un module du moment", () => {
     const [recall] = fromOpenGaps([g("rappel_produit", "Rappel produit (concerné) : Comté")], o);
     const late = t({ key: "dpae", level: "urgent", date: "2026-01-01" });

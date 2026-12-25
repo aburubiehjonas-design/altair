@@ -67,6 +67,8 @@ const TAUX_DONNE =
 /** La question demande-t-elle un geste ? `dit` est la question telle qu'elle est écrite, sans accents. */
 export function gesteDemande(dit: string): Geste | null {
   if (TAUX_DONNE.test(dit)) return null;
+  // « Mes ventes baissent, je fais quoi ? » : les chiffres d'abord, et non un guide d'écran.
+  if (/^(?:mes |les |nos |mon |le |ma |la )?(?:ventes|ca|chiffre|marge|benefice) baiss/.test(dit)) return null;
   if (COMMENT.test(dit) || POURQUOI.test(dit)) return "comment";
   if (COMPTE.test(dit)) return null;
   if (EVENEMENTS.some((re) => re.test(dit))) return "evenement";

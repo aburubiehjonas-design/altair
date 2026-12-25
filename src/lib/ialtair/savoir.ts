@@ -185,6 +185,12 @@ const DEMANDE =
 /** « C'est quoi le prime cost ? » ; `null` si la question demande un chiffre et non une explication. */
 export function definir(texte: string): Definition | null {
   if (
+    /^(?:est ce que |est ce qu )?(?:je dois|on doit|dois je|doit on|il faut|faut il) (?:avoir |faire |ecrire )(?:un |le |mon )?(?:pms|plan de maitrise sanitaire)$/.test(
+      texte,
+    )
+  )
+    return DEFINITIONS.find((d) => d.titre.startsWith("Plan de maîtrise")) ?? null;
+  if (
     !DEMANDE.test(texte) &&
     !/^(?:quels? (?:est|sont) )?(?:le |mon |mes |les )?coefficients?(?: multiplicateurs?| moyens?)?(?: (?:du|de|des|sur) .+)?$/.test(
       texte,
@@ -402,6 +408,16 @@ export function memeCalcul(avant: string, suite: string): string | null {
       avant,
     );
     return cout ? `prix de vente pour un cout de ${cout[1] ?? cout[2]} € avec ${taux[2]} % de ${nature}` : null;
+  }
+  // « Je vends mon burger 14 €, il me coûte 4 », puis « et si je le mets à 15 ? » : le même plat, avec cet autre prix.
+  const prix = new RegExp(
+    `^(?:et |mais )*(?:si )?(?:je |on )(?:le |la |les )?(?:vends?|vend|vendais|mets?|passe|affiche)(?: a)? ${NOMBRE}(?: ?(?:€|euros?))?$`,
+  ).exec(suite);
+  if (prix) {
+    const vente = new RegExp(
+      `((?:vendu\\w*|prix de vente|vends?|vend)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? )${NOMBRE}`,
+    );
+    return vente.test(avant) ? avant.replace(vente, `$1${prix[1]}`) : null;
   }
   const cout = new RegExp(
     `^(?:et |mais )*(?:si |s )?(?:il |elle |ca )?(?:me )?(?:coute |a |pour |avec )${NOMBRE} ?(?:€|euros?)$`,

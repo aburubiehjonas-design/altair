@@ -64,6 +64,10 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         await p.fill("#city", "Nantes");
         await p.fill("#firstName", "Alex");
         await p.fill("#lastName", "Essai");
+        // Faute de frappe dans la messagerie : la bonne adresse est proposée (C18-050).
+        await p.fill("#email", "camille@gmial.com");
+        await p.click("[data-email-proche]");
+        assert.equal(await p.inputValue("#email"), "camille@gmail.com");
         await p.fill("#email", email);
         await p.fill("#password", "InscriptionE2E-2026");
         await p.fill("#confirm", "InscriptionE2E-2026");

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { AlcoholHint } from "@/components/marketing/alcohol-hint";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 const area = "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
@@ -103,6 +104,7 @@ export function PostFields({
         <p className={`mt-1 text-xs ${over ? "text-danger" : "text-muted"}`} data-summary-count>
           {text.length} / {SUMMARY_LIMIT} caractères{over ? " : trop long pour Google" : ""}
         </p>
+        <AlcoholHint text={text} onAdd={setText} google />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <div>

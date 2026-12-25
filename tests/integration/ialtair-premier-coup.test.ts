@@ -149,7 +149,7 @@ describe("achats", () => {
 describe("limites", () => {
   it("dit ce qu'il ne calcule pas au lieu de donner un autre chiffre", async () => {
     expect((await un("combien coûte un arrêt maladie")).titre).toBe("Coût d'une absence");
-    expect((await un("combien coûte un serveur à temps plein")).titre).toBe("Simuler une embauche");
+    expect((await un("combien coûte un serveur à temps plein")).titre).toBe("Coût d'une embauche");
     expect((await un("combien je me verse")).titre).toBe("Votre rémunération");
     expect((await un("j'ai un contrôle bientôt ?")).titre).toBe("Contrôle officiel");
   });
