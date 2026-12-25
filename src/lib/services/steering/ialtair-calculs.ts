@@ -582,6 +582,35 @@ async function manque(d: Demande, c: { cible: string }, titre?: string): Promise
   );
 }
 
+/** « Si je fais 9 000 € par jour ? » : les ventes déjà faites, plus ce montant chaque jour qui reste. Un calcul, pas une prévision. */
+async function rythmeVise(d: Demande, c: De<"rythme_vise">): Promise<Bloc> {
+  const lue = d.periode && d.periode.entiere.to >= d.today ? d.periode : lirePeriode("ce mois", d.today)!;
+  const { from, to } = lue.entiere;
+  const hier = addDaysIso(d.today, -1);
+  const v = from <= hier ? await ventes(d, { from, to: hier }) : null;
+  const fait = v && !absent(v.ca) ? Money.of(v.ca.value!) : null;
+  const debut = d.today > from ? d.today : from;
+  const jours = Math.round((Date.parse(to) - Date.parse(debut)) / 86_400_000) + 1;
+  const parJour = Money.of(c.montant);
+  const plus = parJour.mul(jours);
+  return blocChiffres(
+    "ca",
+    d,
+    { ...lue, enCours: false, period: lue.entiere },
+    {
+      titre: `À ${formatEUR(parJour)} par jour`,
+      texte: `${fait ? `Vous finiriez à environ ${formatEUR(fait.add(plus).round())} HT` : `Vous feriez ${formatEUR(plus.round())} HT`} : ${pluriel(jours, "jour")} à ${formatEUR(parJour)}, aujourd'hui compris${fait ? `, en plus des ${formatEUR(fait)} HT déjà faits` : ""}.`,
+      chiffres: v && !absent(v.ca) ? [{ figure: v.ca }] : [],
+      certitude: "partielle",
+      aSavoir: [
+        `Je compte ${formatEUR(parJour)} hors taxes chaque jour, même vos jours de fermeture. C'est un calcul, pas une prévision.`,
+        ...(fait ? [] : ["Aucune vente n'est encore importée sur cette période."]),
+      ],
+      liens: lienVentes(d, lue),
+    },
+  );
+}
+
 /** « Combien il me reste à faire pour battre l'an dernier ? » : le total de la période citée devient le montant à atteindre. */
 async function battre(d: Demande, c: De<"battre">): Promise<Bloc> {
   const contre = lirePeriode(c.contre, d.today)!;
@@ -1133,6 +1162,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return joursFeries(d);
     case "battre":
       return battre(d, c);
+    case "rythme_vise":
+      return rythmeVise(d, c);
     case "hors":
       return ventesHors(d, c.quoi);
     case "rythme":

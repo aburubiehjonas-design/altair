@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
 import { HACCP_DAY_CUTOFF_HOUR, serviceDay } from "@/lib/haccp/service-time";
 import type { Metadata } from "next";
@@ -184,65 +185,68 @@ export default async function LabelsPage({
             ) : (
               <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border">
-                  {shown.map((r) => {
-                    const expired =
-                      !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
-                    return (
-                      <li
-                        key={r.id}
-                        className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}
-                      >
-                        <div className="min-w-0 flex-1 text-sm">
-                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
-                            <span>{r.productLabel}</span>
-                            <Badge>{kitchenLabelKindLabel(r.kind)}</Badge>
-                            {expired && <Badge tone="danger">DLC dépassée</Badge>}
-                          </p>
-                          <p className="text-xs text-muted">
-                            <span className="font-mono">{r.lotNumber}</span> ·{" "}
-                            {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)}{" "}
-                            <strong className="text-fg">{frDay(r.dlc)}</strong>
-                            {r.kind !== "temoin" && ` (${shelfText(r)})`}
-                            {r.service && ` · ${r.service}`}
-                            {r.quantity && ` · ${r.quantity}`}
-                            {r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}
-                            {r.originalDlc &&
-                              ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
-                          </p>
-                          {r.allergens.length > 0 && (
-                            <p className="text-xs">
-                              <span className="text-muted">Allergènes </span>
-                              <strong>{r.allergens.map(allergenLabel).join(", ")}</strong>
+                  <StagedRows
+                    first={20}
+                    rows={shown.map((r) => {
+                      const expired =
+                        !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
+                      return (
+                        <li
+                          key={r.id}
+                          className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}
+                        >
+                          <div className="min-w-0 flex-1 text-sm">
+                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
+                              <span>{r.productLabel}</span>
+                              <Badge>{kitchenLabelKindLabel(r.kind)}</Badge>
+                              {expired && <Badge tone="danger">DLC dépassée</Badge>}
                             </p>
-                          )}
-                          <p className="text-xs text-muted">
-                            {fmtLabelTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
-                            {r.copies}
-                          </p>
-                          {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}
-                        </div>
-                        {!r.cancelledAt && (
-                          <div className="flex shrink-0 flex-col items-end gap-1">
-                            <ReprintButton
-                              ids={[r.id]}
-                              copies={1}
-                              format={fmtOf(r.format)}
-                              label="Réimprimer"
-                              quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
-                              className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                            />
-                            {canManage && (
-                              <CancelForm
-                                id={r.id}
-                                action={cancelLabelAction}
-                                quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
-                              />
+                            <p className="text-xs text-muted">
+                              <span className="font-mono">{r.lotNumber}</span> ·{" "}
+                              {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)}{" "}
+                              <strong className="text-fg">{frDay(r.dlc)}</strong>
+                              {r.kind !== "temoin" && ` (${shelfText(r)})`}
+                              {r.service && ` · ${r.service}`}
+                              {r.quantity && ` · ${r.quantity}`}
+                              {r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}
+                              {r.originalDlc &&
+                                ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
+                            </p>
+                            {r.allergens.length > 0 && (
+                              <p className="text-xs">
+                                <span className="text-muted">Allergènes </span>
+                                <strong>{r.allergens.map(allergenLabel).join(", ")}</strong>
+                              </p>
                             )}
+                            <p className="text-xs text-muted">
+                              {fmtLabelTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
+                              {r.copies}
+                            </p>
+                            {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}
                           </div>
-                        )}
-                      </li>
-                    );
-                  })}
+                          {!r.cancelledAt && (
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              <ReprintButton
+                                ids={[r.id]}
+                                copies={1}
+                                format={fmtOf(r.format)}
+                                label="Réimprimer"
+                                quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
+                                className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                              />
+                              {canManage && (
+                                <CancelForm
+                                  id={r.id}
+                                  action={cancelLabelAction}
+                                  quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  />
                 </ul>
               </PhoneMore>
             )}

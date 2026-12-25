@@ -207,7 +207,7 @@ describe("texte du téléphone à 200 %", () => {
   });
   it("la cloche grandit comme son compteur (rem), sinon il la recouvre", () => {
     const { code } = tsx.find(({ f }) => f.endsWith("notifications/bell.tsx"))!;
-    expect(code).toMatch(/<Bell className="h-\[1\.125rem\] w-\[1\.125rem\]"/);
+    expect(code).toMatch(/<Bell className="h-4\.5 w-4\.5"/);
   });
 });
 

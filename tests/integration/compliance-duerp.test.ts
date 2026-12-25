@@ -13,6 +13,7 @@ import {
   getDuerp,
   getDuerpVersion,
   loadDuerpTemplate,
+  myDuerpVersion,
   publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
@@ -23,6 +24,7 @@ import { deleteEstablishment } from "@/lib/services/account/establishment-deleti
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
 import { createUser } from "@/lib/services/core/auth";
 import { saveRiskAction, saveUnitAction } from "@/app/(app)/rh/duerp/actions";
+import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
 
 let current: Awaited<ReturnType<typeof makeTenant>>["ctx"];
@@ -368,5 +370,40 @@ describe("DUERP, audit 360° tour 19", () => {
     const risks = (v.snapshot as DuerpSnapshot).units.flatMap((u) => u.risks);
     expect(risks.filter((x) => !x.fromTemplate).map((x) => x.situation)).toEqual([situation]);
     expect(risks.length).toBeGreaterThan(5);
+  });
+});
+
+describe("DUERP dans Mon espace", () => {
+  it("C06-149 : un salarié ouvre la dernière version publiée de son restaurant, jamais le brouillon", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Espace SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Équipe" })).id;
+    const person = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "cuisine",
+      firstName: "Camille",
+      birthName: "Fictif",
+    });
+    const account = await createUser({
+      email: "camille.duerp@test.local",
+      password: "essai-fictif-2026",
+      displayName: "Camille Fictif",
+    });
+    const E = schema.employees;
+    await db.update(E).set({ userId: account }).where(eq(E.id, person.id));
+    const staff = { ...A.ctx, userId: account, role: "staff" as const, establishmentIds: [est] };
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: est, name: "Cuisine" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
+    expect(await myDuerpVersion(staff)).toBeNull();
+    await publishDuerp(A.ctx, est, { note: "Création", authorName: "Direction Fictive" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "brulure", situation: "Brouillon non publié" });
+    const v = (await myDuerpVersion(staff))!;
+    expect(v.versionNo).toBe(1);
+    expect(JSON.stringify(v.snapshot)).not.toContain("Brouillon non publié");
+    // Le reste du document unique lui reste fermé, et un départ ferme aussi cette lecture.
+    await expect(getDuerp(staff, est)).rejects.toThrow(PermissionDeniedError);
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.id, person.id));
+    expect(await myDuerpVersion(staff)).toBeNull();
+    // Compte relié à aucune fiche salarié.
+    expect(await myDuerpVersion(B.ctx)).toBeNull();
   });
 });

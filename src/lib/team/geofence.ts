@@ -58,7 +58,7 @@ export function checkGeofence(zone: GeoZone, pos: GeoPosition | null): GeofenceV
       distanceM: null,
       accuracyM: null,
       message:
-        "Position introuvable : autorisez la localisation pour ALTAIR dans les réglages du téléphone, ou pointez sur la borne.",
+        "Position introuvable : autorisez la localisation pour ALTAIR dans les réglages du téléphone. Déjà fait ? Rapprochez-vous de l'entrée et réessayez, ou pointez sur la borne.",
     };
   }
   const accuracyM = Math.round(pos.accuracy);
@@ -90,7 +90,7 @@ export function checkGeofence(zone: GeoZone, pos: GeoPosition | null): GeofenceV
  */
 export function offlinePunchBlocked(zoneRadius: number | null, pos: GeoPosition | null): string | null {
   return zoneRadius !== null && !pos
-    ? "votre position est introuvable, le pointage n'est donc pas enregistré : autorisez la localisation pour ALTAIR dans les réglages du téléphone puis réessayez, ou pointez sur la borne."
+    ? "votre position est introuvable, le pointage n'est donc pas enregistré : autorisez la localisation pour ALTAIR dans les réglages du téléphone. Déjà fait ? Rapprochez-vous de l'entrée et réessayez, ou pointez sur la borne."
     : null;
 }
 

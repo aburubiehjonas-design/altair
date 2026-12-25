@@ -151,7 +151,7 @@ export function PlanningRowCells({
         {canEdit ? (
           <span className="flex items-center gap-1.5">
             <select
-              className={cn(field, "w-[6.5rem]")}
+              className={cn(field, "w-26")}
               value={lead}
               disabled={termsPending}
               aria-label={`Délai de livraison de ${supplierName}`}
@@ -170,7 +170,7 @@ export function PlanningRowCells({
               ))}
             </select>
             <select
-              className={cn(field, "w-[6.5rem]")}
+              className={cn(field, "w-26")}
               value={cutoff ?? ""}
               disabled={termsPending}
               aria-label={`Heure limite de commande chez ${supplierName}`}
@@ -225,7 +225,7 @@ export function PlanningRowCells({
             />
             {/* Unité du franco (v0.429) : euros HT, bouteilles ou litres ; vérifiée au panier dans cette unité. */}
             <select
-              className={cn(field, "w-[8.5rem]")}
+              className={cn(field, "w-34")}
               value={unit}
               disabled={termsPending}
               aria-label={`Unité du franco de ${supplierName}`}
