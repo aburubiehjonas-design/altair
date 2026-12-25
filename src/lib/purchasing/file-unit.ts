@@ -159,7 +159,7 @@ function plain(raw: string): string {
   return s
     .replace(/ +/g, " ")
     .trim()
-    .replace(/(^| )(\d+(?:\.\d+)?) (kg|kgs|g|gr|l|cl|ml) x (\d{1,4})$/, "$1$4 x $2 $3");
+    .replace(/(^| )(\d{1,6}(?:\.\d{1,4})?) (kg|kgs|g|gr|l|cl|ml) x (\d{1,4})$/, "$1$4 x $2 $3");
 }
 
 /** Deux nombres qui bornent une mesure. */

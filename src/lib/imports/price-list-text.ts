@@ -72,9 +72,11 @@ function pricedUnit(raw: string, pick: Found | undefined, p: TextNoteLine): stri
   const own = pick ? PRICE_UNIT.exec(raw.slice(pick.index + pick.raw.length))?.[1] : undefined;
   if (own && readFileUnit(own)) return own;
   if (!p.unit || !p.quantity || new D(p.quantity).lte(0) || new D(p.quantity).eq(1)) return p.unit;
-  const at = [...raw.matchAll(/(\d[\d.,]*\s?(?:\/|-|–|à)\s?)?(\d+(?:[.,]\d+)?)\s?([a-zà-ÿ]{1,12})/gi)].find(
-    (m) => m[3] === p.unit && new D(m[2]!.replace(",", ".")).eq(p.quantity!),
-  );
+  const at = [
+    ...raw.matchAll(
+      /(?<![\d.,])(\d{1,6}(?:[.,]\d{1,4})?\s?(?:\/|-|–|à)\s?)?(\d{1,6}(?:[.,]\d{1,4})?)\s?([a-zà-ÿ]{1,12})/gi,
+    ),
+  ].find((m) => m[3] === p.unit && new D(m[2]!.replace(",", ".")).eq(p.quantity!));
   return at && !at[1] ? `${at[2]} ${p.unit}` : p.unit;
 }
 
