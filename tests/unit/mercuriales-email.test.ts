@@ -113,6 +113,34 @@ describe("expéditeur prouvé par Gmail (audit sécurité du 21/12/2026)", () =>
     );
     expect(senderAuthenticated(" mx.google.com; dkim=pass header.d=fr", "commandes@martin-mer.fr")).toBe(false);
   });
+  it("adresse d'envoi écrite pour imiter une preuve : jamais crue (C13-145)", () => {
+    const from = "commandes@martin-mer.fr";
+    const spf = (envoi: string) =>
+      ` mx.google.com; spf=pass (google.com: domain of ${envoi} designates 1.2.3.4 as permitted sender) smtp.mailfrom=${envoi}; dmarc=none header.from=martin-mer.fr`;
+    for (const envoi of [
+      '"a; dmarc=pass header.from=martin-mer.fr "@pirate.io',
+      '"a; dkim=pass header.i=@martin-mer.fr;"@pirate.io',
+      '"x smtp.mailfrom=a@martin-mer.fr "@pirate.io',
+      '") smtp.mailfrom=a@martin-mer.fr ("@pirate.io',
+      "smtp.mailfrom=martin-mer.fr@pirate.io",
+    ])
+      expect(senderAuthenticated(spf(envoi), from), envoi).toBe(false);
+    // Texte entre parenthèses : ce n'est pas un résultat.
+    expect(senderAuthenticated(" mx.google.com; spf=pass (a smtp.mailfrom=a@martin-mer.fr b)", from)).toBe(false);
+    // Le début de signature que Gmail met entre guillemets reste accepté.
+    const signe = ' mx.google.com; dkim=pass header.i=@martin-mer.fr header.s=s1 header.b="bP/4K5e+"';
+    expect(senderAuthenticated(signe, from)).toBe(true);
+  });
+  it("le nom affiché ne passe pas pour l'adresse (C13-146)", () => {
+    expect(bareEmail('"commandes@martin-mer.fr" <x@pirate.io>')).toBe("x@pirate.io");
+    expect(bareEmail("commandes@martin-mer.fr <x@pirate.io>")).toBe("x@pirate.io");
+    expect(
+      supplierFromSender(
+        [{ id: "s1", email: "commandes@martin-mer.fr", orderEmail: null }],
+        '"commandes@martin-mer.fr" <x@pirate.io>',
+      ),
+    ).toBeNull();
+  });
   it("rien ne s'applique seul sans expéditeur prouvé ; un prix inchangé ne demande rien", () => {
     const line = { status: "hausse", itemId: "i", newPrice: "10", variation: "5" };
     expect(autoDecision({ ...line, trusted: false })).toBe("non_verifie");
