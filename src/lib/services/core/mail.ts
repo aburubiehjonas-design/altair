@@ -26,6 +26,7 @@ import { platformMailOrganizationId } from "@/lib/services/platform/platform-set
 import { BRAND_NAME, brandedHtml } from "@/lib/mail/layout";
 import { LEGACY_HOSTS, siteUrl } from "@/lib/site/url";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class MailError extends DomainError {}
@@ -385,7 +386,8 @@ async function altairMailConfig(organizationId: string, dbx: DB | Tx): Promise<M
 }
 
 /** Enregistre la boîte puis la teste (connexion SMTP et e-mail de test à la boîte elle-même). */
-export async function saveMailSettings(
+export const saveMailSettings = recommenceSiDoublon(saveMailSettingsUneFois);
+async function saveMailSettingsUneFois(
   ctx: AccessContext,
   input: z.input<typeof mailSettingsSchema>,
   appUrl: string,

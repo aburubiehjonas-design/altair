@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -115,7 +116,7 @@ export default async function PresencePage({
                 />
                 <span className="min-w-0">
                   <b>{x.label}</b> <Badge tone={TONE[x.kind]}>{ISSUE_LABELS[x.kind]}</Badge>
-                  <span className="block text-muted">{x.advice}</span>
+                  <span className="block text-muted">{fr(x.advice)}</span>
                   {x.external ? (
                     <>
                       <a

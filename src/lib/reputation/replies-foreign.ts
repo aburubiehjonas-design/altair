@@ -72,7 +72,7 @@ export const FOREIGN: Record<ForeignLanguage, Phrases> = {
       retour: (e) =>
         `Obrigado por partilhar a sua experiência em ${e}. Os seus comentários ajudam-nos a melhorar. Se desejar, diga-nos diretamente o que teria tornado a sua visita perfeita.`,
       inviter: (e) =>
-        `Muito obrigado pela sua avaliação e pelas palavras simpáticas para toda a equipa de ${e}. Teremos todo o gosto em recebê-lo(a) novamente: da próxima vez, experimente outro prato da nossa carta.`,
+        `Muito obrigado pela sua avaliação e pelas palavras simpáticas para toda a equipa de ${e}. Teremos todo o gosto em voltar a receber a sua visita: da próxima vez, experimente outro prato da nossa carta.`,
       remercier: (e) =>
         `Muito obrigado pela sua avaliação e pelas palavras simpáticas para toda a equipa de ${e}. Esperamos por si muito em breve.`,
     },
@@ -232,3 +232,20 @@ export function foreignGrave(text: string, rating: number): boolean {
     FOREIGN_GRAVE[l].test(OTHER_SCRIPT.has(l) ? raw : read),
   );
 }
+
+/**
+ * Mêmes faits graves dans les langues étrangères sans textes de réponse (suédois, danois, turc, tchèque, hongrois, roumain,
+ * catalan, grec, ukrainien, bulgare, hébreu, thaï, hindi, persan). Débuts de mots sans accents pour l'alphabet latin.
+ */
+const OTHER_GRAVE_LATIN =
+  /\b(?:matforgift|krakt|krak(?:s|te)|kackerlack|ratt(?:a|or)\b|stulen|stulet|stal\b|tjuv|polis|allergisk|sjuk|bedrag|madforgift|opkast|kakerlak|stjal|tyv(?:eri)?\b|politi|syg(?:e)?\b|zehirlen|kustu|hamam ?boce|bocek|fare\b|calindi|hirsiz|irkci|dolandir|hastane|hastalan|sac cikti|otrav|otrava|zvrac|svab|mys\b|ukradl|zlodej|rasist|policie|nemocnic|podvod|vlas\b|\w*mergez|hany(?:t|as)|csotany|eger\b|ellop|tolvaj|rassz|rendor|korhaz|csal(?:o|as)|hajszal|intoxic|vomit|varsat|gandac|soarec|sobolan|furat|hot(?:i|ul)?\b|politia|spital|inselat|escarabat|panerola|rata\b|robat|lladre|estafa)/;
+const OTHER_GRAVE =
+  /δηλητηρ|εμετ|κατσαρίδ|ποντίκ|έκλεψ|κλέφτ|κλοπή|ρατσισ|αστυνομ|νοσοκομ|απάτη|τρίχα|отру[єїй]|отрут|блюва|нудот|тарган|миші|мишу|щур|вкра[лд]|крад|злоді|расис|поліц|полиц|лікарн|болниц|шахра|волос|натрав|повръщ|хлебарк|мишк|плъх|измам|косъм|הרעלת|הקא|מקק|ג'וק|עכבר|גנב|גזענ|משטרה|בית חולים|הונאה|שערה|อาหารเป็นพิษ|ท้องเสีย|อาเจียน|แมลงสาบ|หนู|ขโมย|เหยียด|ตำรวจ|โรงพยาบาล|โกง|เส้นผม|ज़हर|जहर|उल्टी|तिलचट्टा|कॉकरोच|चूहा|चोरी|नस्ल|पुलिस|अस्पताल|धोखा|مسمومیت|استفراغ|سوسک|موش|دزد|نژادپرست|پلیس|بیمارستان|کلاهبردار/u;
+
+/** Fait grave dans une langue sans textes de réponse. Ces listes ne sont lues que pour ces langues. */
+export const otherGrave = (text: string): boolean => {
+  const low = text.toLowerCase();
+  return (
+    OTHER_GRAVE_LATIN.test(latin(low).replace(/ı/g, "i").replace(/ø/g, "o")) || OTHER_GRAVE.test(low.normalize("NFC"))
+  );
+};

@@ -28,6 +28,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class PlanningSignatureError extends DomainError {}
 export type SignPeriod = "semaine" | "mois";
@@ -223,7 +224,8 @@ export async function myAutoInitials(ctx: AccessContext, dbx: DB = defaultDb) {
  * Mon planning › Ma signature (v0.286) : le salarié trace ou refait sa signature et règle son paraphe. La même signature sert
  * au planning et à tous ses documents (contrats, avenants…) ; le paraphe figure en bas de chaque page des contrats.
  */
-export async function saveMySignature(
+export const saveMySignature = recommenceSiDoublon(saveMySignatureUneFois);
+async function saveMySignatureUneFois(
   ctx: AccessContext,
   input: { drawing?: string | null; initials?: string | null },
   meta: Meta = {},
@@ -293,7 +295,15 @@ export interface PendingSignature {
   hash: string;
 }
 
-/** Périodes envoyées à signer au salarié connecté (les plus récentes d'abord), ses horaires et l'état de sa signature. */
+/** Un an de semaines et de mois : une période jamais signée ne sort plus de la liste au bout de trois mois (tour 62). */
+const MY_REQUESTS = 70;
+/** Périodes déjà signées gardées à l'écran, les plus récentes. */
+const MY_SIGNED = 12;
+
+/**
+ * Périodes envoyées à signer au salarié connecté (les plus récentes d'abord), ses horaires et l'état de sa signature. Une
+ * semaine dont les mois sont signés tels quels est signée, comme pour le responsable (`stateFor`).
+ */
 export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultDb): Promise<PendingSignature[]> {
   const e = await me(ctx, dbx);
   const R = schema.planningSignatureRequests,
@@ -303,7 +313,7 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
     .from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id)))
     .orderBy(desc(R.periodStart))
-    .limit(12);
+    .limit(MY_REQUESTS);
   const sigs = reqs.length
     ? await dbx
         .select({ period: P.period, start: P.weekStart, hash: P.contentHash, signedAt: P.signedAt })
@@ -330,14 +340,31 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
   const out: PendingSignature[] = [];
   if (!reqs.length) return out;
   // Toutes les périodes en 2 requêtes : cette liste est lue à chaque ouverture de Mon planning.
-  const from = reqs.reduce((d, r) => (r.periodStart < d ? r.periodStart : d), reqs[0]!.periodStart);
-  const to = reqs.reduce((d, r) => (r.periodEnd > d ? r.periodEnd : d), reqs[0]!.periodEnd);
+  const { from, to } = coveringRange(
+    reqs.reduce((d, r) => (r.periodStart < d ? r.periodStart : d), reqs[0]!.periodStart),
+    reqs.reduce((d, r) => (r.periodEnd > d ? r.periodEnd : d), reqs[0]!.periodEnd),
+  );
   const content = await contentLoader(dbx, ctx.organizationId, [e.id], from, to);
+  /** Date à laquelle les mois d'une semaine ont été signés, si leurs horaires n'ont pas changé depuis. */
+  const signedByMonths = async (start: string, end: string): Promise<Date | null> => {
+    let at: Date | null = null;
+    for (const m of new Set([start.slice(0, 7), end.slice(0, 7)])) {
+      const b = periodBounds("mois", `${m}-01`);
+      const s = sigs.find((x) => x.period === "mois" && x.start === b.start);
+      if (!s || (await content(e.id, b.start, b.end)).hash !== s.hash) return null;
+      if (!at || s.signedAt > at) at = s.signedAt;
+    }
+    return at;
+  };
+  let signed = 0;
   for (const r of reqs) {
     const c = await content(e.id, r.periodStart, r.periodEnd);
     // L'empreinte garde tout le planning ; on ne montre pas à signer un service prévu un jour d'absence (C02-050).
     const planned = c.shifts.filter((s) => !idle.has(s.id));
     const sig = sigs.find((s) => s.period === r.period && s.start === r.periodStart);
+    const own = !!sig && sig.hash === c.hash;
+    const byMonths = !own && r.period === "semaine" ? await signedByMonths(r.periodStart, r.periodEnd) : null;
+    if ((own || byMonths) && ++signed > MY_SIGNED) continue;
     const byDay = new Map<string, string[]>();
     for (const s of planned)
       byDay.set(s.date, [
@@ -358,8 +385,8 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
       end: r.periodEnd,
       label: periodLabel(r.period as SignPeriod, r.periodStart, r.periodEnd),
       sentAt: r.sentAt,
-      signedAt: sig?.signedAt ?? null,
-      upToDate: !!sig && sig.hash === c.hash,
+      signedAt: byMonths ?? sig?.signedAt ?? null,
+      upToDate: own || !!byMonths,
       hash: c.hash,
       days,
       total: fmtHours(planned.reduce((t, s) => t + workedMinutes(s), 0)),

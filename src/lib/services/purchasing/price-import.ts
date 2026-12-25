@@ -222,7 +222,11 @@ export async function previewPriceList(
       : undefined;
     // Produit créé avant que l'unité soit séparée du nom lu (« Bavette d'aloyau kg ») : retrouvé aussi, jamais créé deux fois.
     const nameHit = r.name
-      ? (byName.get(cleNom(r.name)) ?? (r.scanned && r.unit ? byName.get(cleNom(`${r.name} ${r.unit}`)) : undefined))
+      ? (byName.get(cleNom(r.name)) ??
+        (r.scanned && r.unit
+          ? (byName.get(cleNom(`${r.name} ${r.unit}`)) ??
+            byName.get(cleNom(`${r.name} ${r.unit.replace(/^[\d.,\s]+/, "")}`)))
+          : undefined))
       : undefined;
     // Un rapprochement ambigu (plusieurs produits) ou déjà pris par une autre ligne n'est pas retenu.
     const pick = (l: typeof items | undefined) => (l && l.length === 1 && !used.has(l[0]!.id) ? l[0]! : null);
