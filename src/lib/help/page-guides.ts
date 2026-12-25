@@ -74,8 +74,8 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   ],
   "/equipe/[id]": [
     "faire-signer-un-contrat",
+    "changer-les-infos-dun-salarie",
     "faire-un-avenant",
-    "donner-un-acces-a-un-salarie",
     "envoyer-la-dpae",
     "enregistrer-un-depart",
   ],
