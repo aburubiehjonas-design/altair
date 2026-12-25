@@ -1,7 +1,6 @@
 # Feuille de route
 
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
-**25/12/2026 (v0.3010)** : Aide, tour 48 : une piste au lieu de « Rien trouvé » quand la recherche doute, et une centaine de synonymes.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
@@ -21,7 +20,6 @@
 **25/12/2026 (v0.2200.0)** : HACCP, audit 360°, tour 36 : étiquettes de cuisine en chinois, arabe et cyrillique, libellés visibles sur tablette, page publique des allergènes (C01-261 à C01-264).
 
 **25/12/2026 (v0.2208)** : Aide, tour 48 : une piste au lieu de « Rien trouvé » quand la recherche doute, et une centaine de synonymes.
-**25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2215.0)** : audit 360°, chantier 13 (cybersécurité), tour 60 : une alerte gardée la nuit suit les accès du matin.
 
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
