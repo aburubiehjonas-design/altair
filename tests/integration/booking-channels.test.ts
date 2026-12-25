@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
 import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
-import { publicBook, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import {
+  isPublicBookingOpen,
+  publicBook,
+  saveOnlineSettings,
+  signalerPagesCoupees,
+} from "@/lib/services/reservations/online-booking";
 import {
   BookingChannelError,
   getBookingChannels,
@@ -227,5 +234,79 @@ describe("bouton « Réserver » au choix", () => {
       "https://www.thefork.fr/r/x?utm_source=moi&utm_medium=social&utm_campaign=reserver",
     );
     expect(withUtm("pas une adresse", "site")).toBe("pas une adresse");
+  });
+
+  it("robot ou aperçu de lien : redirigé sans compter de clic (C21-130)", async () => {
+    const { GET } = await import("@/app/reserver/[jeton]/bouton/[emplacement]/route");
+    const clicks = async () =>
+      (
+        await db
+          .select({ n: schema.bookingButtonClicks.clicks })
+          .from(schema.bookingButtonClicks)
+          .where(eq(schema.bookingButtonClicks.placement, "facebook"))
+      ).reduce((a, c) => a + c.n, 0);
+    const visit = (ua: string, method = "GET") =>
+      GET(new NextRequest("https://altair.example/x", { method, headers: { "user-agent": ua } }), {
+        params: Promise.resolve({ jeton: token, emplacement: "facebook" }),
+      });
+    const before = await clicks();
+    const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1";
+    expect((await visit("facebookexternalhit/1.1")).status).toBe(302);
+    expect((await visit(phone, "HEAD")).status).toBe(302);
+    expect(await clicks()).toBe(before);
+    expect((await visit(phone)).headers.get("location")).toContain("utm_source=facebook");
+    expect(await clicks()).toBe(before + 1);
+  });
+
+  it("la personne qui a ouvert la page n'a plus accès : responsables prévenus une fois, réarmé en rouvrant (C21-129)", async () => {
+    const N = schema.notifications,
+      M = schema.memberships;
+    const told = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.organizationId, A.org.id), eq(N.kind, "page_reservation_coupee")));
+    expect(await signalerPagesCoupees()).toBe(0); // page ouverte : rien
+    // Un collègue l'a ouverte, puis quitte l'équipe.
+    const [left] = await db
+      .insert(schema.users)
+      .values({ email: "parti@exemple.fr", displayName: "Parti", passwordHash: "x" })
+      .returning();
+    await db
+      .update(schema.reservationSettings)
+      .set({ onlineBy: left!.id })
+      .where(eq(schema.reservationSettings.establishmentId, est));
+    expect(await isPublicBookingOpen(token)).toBe(false);
+    expect(await signalerPagesCoupees()).toBe(1);
+    expect(await signalerPagesCoupees()).toBe(0);
+    const n = await told();
+    expect(n).toHaveLength(1);
+    expect(n[0]).toMatchObject({ userId: A.userId, href: `/reservations-google?e=${est}`, readAt: null });
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).toBeNull();
+    const reopen = (ctx: typeof A.ctx) =>
+      saveOnlineSettings(ctx, {
+        establishmentId: est,
+        enabled: true,
+        maxCovers: 6,
+        autoConfirm: true,
+        leadMinutes: 120,
+        days: 30,
+        message: null,
+      });
+    await reopen(A.ctx);
+    expect(await isPublicBookingOpen(token)).toBe(true);
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).not.toBeNull();
+    // Enregistrée par quelqu'un qui règle la page sans prendre de réservations : elle reste ouverte.
+    await reopen({ ...A.ctx, userId: left!.id, role: "manager", permissions: new Set(["reservations.settings"]) });
+    expect(await isPublicBookingOpen(token)).toBe(true);
+    // Droit retiré à la personne qui l'a ouverte : nouvelle coupure, nouveau message.
+    await db
+      .update(M)
+      .set({ role: "manager", permissionsRemoved: ["reservations.manage"] })
+      .where(eq(M.userId, A.userId));
+    expect(await signalerPagesCoupees()).toBe(1);
+    await db.update(M).set({ role: "owner", permissionsRemoved: [] }).where(eq(M.userId, A.userId));
   });
 });

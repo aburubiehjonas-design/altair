@@ -1,7 +1,9 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, listAdvances, type AdvanceFilter } from "@/lib/services/team/payroll-deductions";
+import { pluriel } from "@/lib/format/pluriel";
 import { frShort } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -39,6 +41,17 @@ export default async function RhAdvancesPage({
   const filter = FILTERS.some((f) => f.key === sp.filtre) ? (sp.filtre as AdvanceFilter) : "tous";
   const month = typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : null;
   const { rows } = await listAdvances(s.ctx, est.id, { filter, month });
+  // Aide, tour 38 : la page s'ouvre sur un seul restaurant. « Aucun acompte » cachait la demande d'un salarié d'un autre.
+  const elsewhere = (
+    await Promise.all(
+      scope.establishments
+        .filter((e) => e.id !== est.id)
+        .map(async (e) => ({
+          e,
+          n: (await listAdvances(s.ctx, e.id, { filter: "a_traiter", month: null })).rows.length,
+        })),
+    )
+  ).filter((x) => x.n > 0);
   const today = todayParis();
   const qs = (f: string, m: string | null) => `/rh/acomptes?e=${est.id}&filtre=${f}${m ? `&mois=${m}` : ""}`;
   return (
@@ -84,6 +97,20 @@ export default async function RhAdvancesPage({
           )}
         </form>
       </div>
+      {elsewhere.length > 0 && (
+        <ul className="mb-4 space-y-1 text-sm" data-advances-elsewhere>
+          {elsewhere.map(({ e, n }) => (
+            <li key={e.id}>
+              <Link
+                href={`/rh/acomptes?e=${e.id}&filtre=a_traiter`}
+                className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2"
+              >
+                {pluriel(n, "demande")} à traiter à {e.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <Card>
         {!rows.length ? (
           <p className="text-sm text-muted">Aucun acompte{filter !== "tous" ? " pour ce filtre" : ""}.</p>
@@ -101,106 +128,109 @@ export default async function RhAdvancesPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, firstName, lastName }) => (
-                  <tr key={d.id} data-advance={`${firstName} ${lastName}`}>
-                    <td>
-                      <b>
-                        {firstName} {lastName}
-                      </b>
-                      {d.note && <span className="block text-xs text-muted">« {d.note} »</span>}
-                      {!d.requestedByEmployee && (
-                        <span className="block text-xs text-muted">saisi par la direction</span>
-                      )}
-                    </td>
-                    <td>{ml(d.monthFrom)}</td>
-                    <td className="num text-right">{fmtAmount(d.amount)}</td>
-                    <td className="num">{frShort(todayParis(d.createdAt))}</td>
-                    <td data-status>
-                      {d.status === "demande" ? (
-                        <span className="font-semibold text-wait-mid">À traiter</span>
-                      ) : d.status === "refuse" ? (
-                        <span>
-                          <span className="font-semibold text-ko">Refusé</span>
-                          {d.decisionNote && <span className="text-muted"> ({d.decisionNote})</span>}
-                        </span>
-                      ) : d.paidOn ? (
-                        <span className="font-semibold text-ok">Accepté · versé le {frShort(d.paidOn)}</span>
-                      ) : (
-                        <span className="font-semibold text-ok">
-                          Accepté<span className="font-normal text-muted"> · à verser</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-right">
-                      {d.status === "demande" ? (
-                        <div className="flex flex-col items-end gap-1.5">
-                          <ActionForm
-                            action={decideAdvanceRhAction}
-                            hidden={{ id: d.id, accept: "1" }}
-                            submit="Accepter"
-                            buttonClass={`${btn} bg-ok-2 text-white`}
-                          />
-                          <ActionForm
-                            action={decideAdvanceRhAction}
-                            hidden={{ id: d.id, accept: "0" }}
-                            submit="Refuser"
-                            buttonClass={`${btn} border border-ko-line text-ko`}
-                            className="flex items-center gap-1.5"
-                          >
-                            <Input
-                              name="note"
-                              maxLength={200}
-                              placeholder="Motif (facultatif)"
-                              className="h-8 w-36 text-xs"
-                              aria-label="Motif du refus"
+                <StagedRows
+                  first={30}
+                  rows={rows.map(({ d, firstName, lastName }) => (
+                    <tr key={d.id} data-advance={`${firstName} ${lastName}`}>
+                      <td>
+                        <b>
+                          {firstName} {lastName}
+                        </b>
+                        {d.note && <span className="block text-xs text-muted">« {d.note} »</span>}
+                        {!d.requestedByEmployee && (
+                          <span className="block text-xs text-muted">saisi par la direction</span>
+                        )}
+                      </td>
+                      <td>{ml(d.monthFrom)}</td>
+                      <td className="num text-right">{fmtAmount(d.amount)}</td>
+                      <td className="num">{frShort(todayParis(d.createdAt))}</td>
+                      <td data-status>
+                        {d.status === "demande" ? (
+                          <span className="font-semibold text-wait-mid">À traiter</span>
+                        ) : d.status === "refuse" ? (
+                          <span>
+                            <span className="font-semibold text-ko">Refusé</span>
+                            {d.decisionNote && <span className="text-muted"> ({d.decisionNote})</span>}
+                          </span>
+                        ) : d.paidOn ? (
+                          <span className="font-semibold text-ok">Accepté · versé le {frShort(d.paidOn)}</span>
+                        ) : (
+                          <span className="font-semibold text-ok">
+                            Accepté<span className="font-normal text-muted"> · à verser</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-right">
+                        {d.status === "demande" ? (
+                          <div className="flex flex-col items-end gap-1.5">
+                            <ActionForm
+                              action={decideAdvanceRhAction}
+                              hidden={{ id: d.id, accept: "1" }}
+                              submit="Accepter"
+                              buttonClass={`${btn} bg-ok-2 text-white`}
                             />
-                          </ActionForm>
-                        </div>
-                      ) : d.status === "accepte" && !d.paidOn ? (
-                        <div className="flex flex-col items-end gap-1.5">
-                          <ActionForm
-                            action={markAdvancePaidAction}
-                            hidden={{ id: d.id }}
-                            submit="Marquer versé"
-                            buttonClass={`${btn} bg-accent text-white`}
-                            className="flex items-center justify-end gap-1.5"
-                          >
-                            <Input
-                              name="paidOn"
-                              type="date"
-                              defaultValue={today}
-                              className="h-8 w-36 text-xs"
-                              aria-label="Date du versement"
+                            <ActionForm
+                              action={decideAdvanceRhAction}
+                              hidden={{ id: d.id, accept: "0" }}
+                              submit="Refuser"
+                              buttonClass={`${btn} border border-ko-line text-ko`}
+                              className="flex items-center gap-1.5"
+                            >
+                              <Input
+                                name="note"
+                                maxLength={200}
+                                placeholder="Motif (facultatif)"
+                                className="h-8 w-36 text-xs"
+                                aria-label="Motif du refus"
+                              />
+                            </ActionForm>
+                          </div>
+                        ) : d.status === "accepte" && !d.paidOn ? (
+                          <div className="flex flex-col items-end gap-1.5">
+                            <ActionForm
+                              action={markAdvancePaidAction}
+                              hidden={{ id: d.id }}
+                              submit="Marquer versé"
+                              buttonClass={`${btn} bg-accent text-white`}
+                              className="flex items-center justify-end gap-1.5"
+                            >
+                              <Input
+                                name="paidOn"
+                                type="date"
+                                defaultValue={today}
+                                className="h-8 w-36 text-xs"
+                                aria-label="Date du versement"
+                              />
+                            </ActionForm>
+                            <ActionForm
+                              action={deleteDeductionAction}
+                              hidden={{ id: d.id, unpaidOnly: "1" }}
+                              submit="Supprimer"
+                              confirm="Supprimer cet acompte ? Il n'a pas été versé : il ne sera plus déduit de la paie du mois."
+                              buttonClass={`${btn} text-danger`}
                             />
-                          </ActionForm>
-                          <ActionForm
-                            action={deleteDeductionAction}
-                            hidden={{ id: d.id, unpaidOnly: "1" }}
-                            submit="Supprimer"
-                            confirm="Supprimer cet acompte ? Il n'a pas été versé : il ne sera plus déduit de la paie du mois."
-                            buttonClass={`${btn} text-danger`}
-                          />
-                        </div>
-                      ) : d.status === "accepte" ? (
-                        <span className="inline-flex items-center gap-2">
-                          <a
-                            href={`/rh/acomptes/${d.id}/attestation`}
-                            className={`${btn} border border-border hover:bg-surface-2`}
-                          >
-                            Attestation
-                          </a>
-                          <ActionForm
-                            action={markAdvancePaidAction}
-                            hidden={{ id: d.id, undo: "1" }}
-                            submit="Annuler le versement"
-                            confirm="Annuler le versement ? L'acompte reste accepté et redevient « à verser ». Sa date de versement est effacée."
-                            buttonClass={`${btn} text-muted`}
-                          />
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
+                          </div>
+                        ) : d.status === "accepte" ? (
+                          <span className="inline-flex items-center gap-2">
+                            <a
+                              href={`/rh/acomptes/${d.id}/attestation`}
+                              className={`${btn} border border-border hover:bg-surface-2`}
+                            >
+                              Attestation
+                            </a>
+                            <ActionForm
+                              action={markAdvancePaidAction}
+                              hidden={{ id: d.id, undo: "1" }}
+                              submit="Annuler le versement"
+                              confirm="Annuler le versement ? L'acompte reste accepté et redevient « à verser ». Sa date de versement est effacée."
+                              buttonClass={`${btn} text-muted`}
+                            />
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                />
               </tbody>
             </table>
           </div>

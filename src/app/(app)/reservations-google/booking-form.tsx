@@ -150,14 +150,28 @@ export function AddBooking({
 }
 
 /** Modifier une réservation : le formulaire n'existe qu'une fois ouvert (la liste peut compter des centaines de lignes). */
-export function EditBooking({ v, today, buttonClass }: { v: BookingValues; today: string; buttonClass: string }) {
+/** Boutons d'une réservation (`children`), « Modifier » à la suite sur la même ligne, et le formulaire dessous. */
+export function EditBooking({
+  v,
+  today,
+  buttonClass,
+  children,
+}: {
+  v: BookingValues;
+  today: string;
+  buttonClass: string;
+  children?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const loadedAt = useLoadedAt(v);
   return (
     <>
-      <button type="button" className={`mb-1 ${buttonClass}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Fermer" : "Modifier"}
-      </button>
+      <span className="flex w-full flex-wrap gap-1.5 sm:w-auto">
+        {children}
+        <button type="button" className={buttonClass} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Fermer" : "Modifier"}
+        </button>
+      </span>
       {open && (
         <div className="w-full border-t border-border pb-2 pt-3" data-edit-booking>
           <ActionForm

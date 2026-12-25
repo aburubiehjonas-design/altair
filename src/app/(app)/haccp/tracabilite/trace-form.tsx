@@ -9,7 +9,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { PhotoPicker, usePhotoPicker } from "./photo-picker";
 import { photoFile } from "@/lib/web/shrink-photo";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { estCoupureReseau, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, MESSAGE_COUPURE, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
@@ -47,7 +47,7 @@ export function TraceForm({
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const onScan = async (code: string) => {
     const r = await traceItemByBarcodeAction(code).catch((e: unknown) => {
-      if (estCoupureReseau(e)) return { name: null, message: MESSAGE_COUPURE };
+      if (estCoupureReseau(e)) return { name: null, message: selonPanne(e, MESSAGE_COUPURE) };
       throw e;
     });
     if (r.name && productRef.current) productRef.current.value = r.name;

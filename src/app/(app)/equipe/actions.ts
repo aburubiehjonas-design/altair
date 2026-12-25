@@ -422,6 +422,7 @@ export async function recordDpaeAction(_p: FormState, f: FormData): Promise<Form
       declaredOn: str(f, "declaredOn"),
       reference: str(f, "reference"),
       note: str(f, "note"),
+      vue: str(f, "dpaeVue"),
     });
   } catch (e) {
     const r = toError(e);

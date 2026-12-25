@@ -220,3 +220,39 @@ export async function tauxDePrise(d: Demande, famille: string): Promise<Bloc> {
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
 }
+
+/** « Si je vends 10 cafés de plus par jour » : les quantités au prix moyen vendu des 4 dernières semaines (CA15-27). */
+export async function unitesEnPlus(
+  d: Demande,
+  c: { nombre: string; produit: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" | null },
+): Promise<Bloc> {
+  const p = { ...lirePeriode("28 derniers jours", d.today)!, parDefaut: false };
+  const vendus = [...(await parProduit(d, p.period, c.produit)).values()].filter((x) => x.ht.amount.gt(0));
+  const connues = vendus.length > 0 && vendus.every((x) => x.quantite !== null);
+  const quantite = vendus.reduce((t, x) => t.plus(x.quantite ?? 0), new D(0));
+  const prix = connues && quantite.gt(0) ? Money.sum(vendus.map((x) => x.ht)).div(quantite) : null;
+  const plus = c.sens > 0 ? "de plus" : "de moins";
+  const rythme = c.par ? ` par ${c.par}` : "";
+  const gain = prix?.mul(toDecimal(c.nombre)).round();
+  const nom = vendus.length === 1 ? vendus[0]!.nom : c.produit;
+  const quoi = `${c.nombre} « ${nom} » ${plus}${rythme}`;
+  return blocChiffres("ca", d, p, {
+    titre: "Simulation",
+    texte: gain
+      ? `${quoi}, c'est environ ${formatEUR(gain)} HT de ventes ${plus}${rythme}.`
+      : `Je ne peux pas le calculer : le prix de vente de « ${c.produit} » n'est pas connu dans vos ventes des 4 dernières semaines.`,
+    points: prix
+      ? [
+          `Prix moyen vendu : ${formatEUR(prix.round())} HT, sur ${pluriel(vendus.length, "produit")} de ce nom ou de cette famille.`,
+          ...(c.par === "semaine" ? [`En 4 semaines : ${formatEUR(gain!.mul(new D(4)))} HT ${plus}.`] : []),
+        ]
+      : [],
+    chiffres: [],
+    certitude: prix ? "partielle" : "absente",
+    sources: SOURCES,
+    aSavoir: prix
+      ? ["C'est un calcul, pas une prévision. Les achats et le personnel en plus ne sont pas comptés."]
+      : ["Donnez le montant : « Si je fais 100 € de plus par jour ? »."],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}

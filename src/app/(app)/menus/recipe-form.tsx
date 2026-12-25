@@ -1,4 +1,5 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
@@ -962,10 +963,7 @@ function UnitNote({
     let conv: string | null = null;
     if (isNum(quantity)) {
       try {
-        conv = convertToItemUnit(norm(quantity), unit, item.unit, content)
-          .toDecimalPlaces(4)
-          .toString()
-          .replace(".", ",");
+        conv = unitCount(convertToItemUnit(norm(quantity), unit, item.unit, content).toDecimalPlaces(4), item.unit);
       } catch {
         conv = null;
       }
@@ -974,7 +972,7 @@ function UnitNote({
       <p className="col-span-2 text-xs text-muted lg:col-span-7">
         {contentLabel(item.unit, content)}
         {content.detected ? " (lu dans le nom du produit)" : ""}
-        {conv ? ` · ${quantity.trim()} ${unit} = ${conv} ${item.unit}` : ""}
+        {conv ? ` · ${quantity.trim()} ${unit} = ${conv}` : ""}
       </p>
     );
   }
