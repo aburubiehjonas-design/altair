@@ -7,6 +7,8 @@
  * toutes ; il reste connu (« déjà utilisés »). L'oublier fait repartir l'alerte « nouvel appareil » à sa prochaine connexion.
  * Aucune position : seulement le navigateur, le système et l'adresse IP de la connexion. Refusé pendant une assistance.
  */
+import { deviceLabel as pushDeviceLabel } from "@/lib/notify/device-label";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -112,10 +114,16 @@ export async function listDevices(
   });
 }
 
+/** Nom donné par un appareil à ses notifications quand il les active (web : navigateur ; application des stores : son nom). */
+function nomNotifications(ua: string | null): string {
+  const app = storeAppFromUserAgent(ua);
+  return app ? `${app.storeName} sur ${/Android/.test(ua!) ? "Android" : "iPhone/iPad"}` : pushDeviceLabel(ua ?? "");
+}
+
 /**
  * Déconnecte un appareil (`ref`) ou tous les autres (`ref` null). La session en cours n'est jamais fermée ici (c'est le rôle
  * du bouton « Déconnexion »). Une assistance fermée est inscrite au journal du client, comme avec « Quitter ».
- * « Tous les autres » coupe aussi les notifications qui partaient vers d'autres appareils ; `keepPush` désigne celles d'ici.
+ * Les notifications de l'appareil sont coupées avec lui ; `keepPush` désigne celles d'ici, toujours gardées.
  * Rend le nombre d'appareils déconnectés.
  */
 export async function disconnectDevices(
@@ -129,16 +137,24 @@ export async function disconnectDevices(
   assertNotAssistance((m) => new AccountError(m));
   return withoutTenant(async () => {
     return dbx.transaction(async (tx) => {
-      const groups = [...(await openGroups(userId, tx, new Date()))].filter(
+      const tous = [...(await openGroups(userId, tx, new Date()))];
+      const ouverts = tous.flatMap(([, r]) => r);
+      const groups = tous.filter(
         ([key, rows]) => (ref === null || key === ref) && !rows.some((r) => r.id === currentSessionId),
       );
       const rows = groups.flatMap(([, r]) => r);
       const P = schema.pushSubscriptions;
-      const subs =
-        ref === null ? await tx.select({ id: P.id, endpoint: P.endpoint }).from(P).where(eq(P.userId, userId)) : [];
+      const subs = await tx
+        .select({ id: P.id, endpoint: P.endpoint, label: P.label })
+        .from(P)
+        .where(eq(P.userId, userId));
+      // Un seul appareil : ses notifications sont reconnues par leur nom, sauf si un appareil resté connecté porte le même.
+      const fermes = new Set(rows.map((r) => r.id));
+      const restent = new Set(ouverts.filter((r) => !fermes.has(r.id)).map((r) => nomNotifications(r.userAgent)));
+      const coupes = new Set(rows.map((r) => nomNotifications(r.userAgent)).filter((n) => !restent.has(n)));
       // Cet appareil a une ligne par société de la personne (v0.935) : toutes gardées, reconnues par son adresse.
       const here = new Set([keepPush.endpoint, subs.find((x) => x.id === keepPush.id)?.endpoint]);
-      const mute = subs.filter((x) => !here.has(x.endpoint)).map((x) => x.id);
+      const mute = subs.filter((x) => !here.has(x.endpoint) && (ref === null || coupes.has(x.label))).map((x) => x.id);
       if (mute.length) await tx.delete(P).where(inArray(P.id, mute));
       if (!rows.length && !mute.length) return 0;
       if (rows.length)

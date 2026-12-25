@@ -374,10 +374,10 @@ export async function completePasswordReset(
   /** Notifications de l'appareil d'où part la demande : gardées s'il était déjà celui de la personne. */
   keepPushId: string | null = null,
 ) {
-  const policy = validatePasswordPolicy(password);
-  if (policy) throw new ResetError(policy);
   const r = await loadReset(token, dbx);
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
+  const policy = validatePasswordPolicy(password, r.user.email);
+  if (policy) throw new ResetError(policy);
   const passwordHash = await hashPassword(password);
   return dbx.transaction(async (tx) => {
     const [used] = await tx

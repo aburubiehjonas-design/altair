@@ -509,7 +509,7 @@ export async function registerRestaurant(
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
   const v = parsed.data;
-  const policy = validatePasswordPolicy(v.password);
+  const policy = validatePasswordPolicy(v.password, v.email);
   if (policy) return { ok: false, error: policy };
   if (!(await reserverPlace(meta.ip, "signup", 60, SIGNUP_LIMITS.perIpHour, dbx)))
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };

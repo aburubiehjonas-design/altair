@@ -15,7 +15,7 @@ import {
   type FormState,
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
-import { PasswordInput } from "@/components/ui/password-input";
+import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
@@ -34,13 +34,14 @@ function useSuccessRound(s: { status: string }): number {
   return round;
 }
 
-export function PasswordForm() {
+/** `email` : range le nouveau mot de passe sous le bon compte dans le gestionnaire de mots de passe. */
+export function PasswordForm({ email }: { email: string }) {
   const [s, a, p] = useActionState(sansCoupure(changePasswordAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-3" key={round}>
-      <input type="text" name="username" autoComplete="username" hidden readOnly />
+    <form action={a} onSubmit={aSubmit} onInput={verifierConfirmation} className="space-y-3" key={round}>
+      <input type="text" name="username" autoComplete="username" value={email} hidden readOnly />
       <div>
         <Label htmlFor="pw-cur" required>
           Mot de passe actuel
