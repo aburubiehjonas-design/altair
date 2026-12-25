@@ -3,8 +3,6 @@
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
-**25/12/2026 (v0.2418)** : Mon compte, audit 360°, chantier 18, tour 4 : page du code, liens expirés, page refusée et boutons des e-mails (C18-035 à C18-038).
-
 **25/12/2026 (v0.2143)** : HACCP, audit 360°, tours 30 à 32 : plusieurs lots dans un même rappel, reprise visuelle des pages archives, contrôle des plats, lot, alerte, sondes, refroidissement (C01-230 à C01-247).
 - v0.2145.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
 **25/12/2026 (v0.2146.0)** : audit 360°, chantier 13 (cybersécurité), tour 54 : bibliothèques d'e-mail à jour sans faille connue, expéditeur d'une mercuriale vérifié plus strictement.
@@ -21,7 +19,6 @@
 **25/12/2026 (v0.2124)** : Achats (audit 360°, tour 34) : unité des mercuriales importées vérifiée, treize pages plus courtes et plus lisibles au téléphone.
 **25/12/2026 (v0.2131.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une recherche de document ou un bon de livraison très répétitif ne ralentit plus le site.
 **25/12/2026 (v0.2133.0)** : audit 360°, chantier 13 (cybersécurité), tour 51 : une assistance ALTAIR ne laisse plus de trace de lecture au nom du salarié (contrat, bulletin, notifications, pages sensibles) ; portes publiques du contrôleur et derniers services d'écriture joués pour de vrai.
-**25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
 **25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
 **25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.

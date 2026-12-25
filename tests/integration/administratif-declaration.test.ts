@@ -186,13 +186,13 @@ describe("accident bénin suivi d'un arrêt (C06-152)", () => {
     );
     await stop(p.id, "accident_travail", 1, 0);
     const complet = await safetyRegister(A.ctx, e.id, T);
-    expect([complet.toDeclare, complet.accidents![0]!.stopOn]).toEqual([{ on: day(1) }, day(1)]);
+    expect([complet.toDeclare.map((s) => s.on), complet.accidents![0]!.stopOn]).toEqual([[day(1)], day(1)]);
     const chef = {
       ...A.ctx,
       role: "chef" as const,
       permissions: effectivePermissions("chef", ["compliance.view", "compliance.manage"]),
     };
     const vu = await safetyRegister(chef, e.id, T);
-    expect([vu.toDeclare, vu.accidents![0]!.stopOn]).toEqual([{ on: null }, null]);
+    expect([vu.toDeclare.map((s) => s.on), vu.accidents![0]!.stopOn]).toEqual([[null], null]);
   });
 });
