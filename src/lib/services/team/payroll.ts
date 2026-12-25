@@ -12,6 +12,7 @@ import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { restRules } from "@/lib/services/team/rest-settings";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { payrollSpan } from "@/lib/team/payroll-span";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
@@ -20,7 +21,6 @@ import {
   EMPTY_SPLIT,
   addSplits,
   mondaysOfMonth,
-  payrollSpan,
   paidLeaveThresholdMinutes,
   splitWeek,
   splitBeyondContract,

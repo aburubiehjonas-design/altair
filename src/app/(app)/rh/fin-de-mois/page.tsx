@@ -18,7 +18,7 @@ import { closeMonthAction, lockRhMonthAction, unlockRhMonthAction, validateMatch
 import { canLockRhMonth, rhMonthLock } from "@/lib/services/team/rh-lock";
 import { monthBounds } from "@/lib/services/finance/period-guard";
 import { matchingShifts } from "@/lib/services/team/emargement";
-import { payrollSpan } from "@/lib/team/payroll";
+import { payrollSpan } from "@/lib/team/payroll-span";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "RH · Fin de mois" };

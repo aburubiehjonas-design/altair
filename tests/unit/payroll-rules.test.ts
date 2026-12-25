@@ -7,6 +7,7 @@ import {
   splitWeek,
   splitWeekAcross,
 } from "@/lib/team/payroll";
+import { payrollSpan } from "@/lib/team/payroll-span";
 
 const h = (n: number) => n * 60;
 
