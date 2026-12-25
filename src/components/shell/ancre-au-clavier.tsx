@@ -14,13 +14,8 @@ export function AncreAuClavier() {
   useEffect(() => {
     let timer = 0;
     const arret = () => window.clearTimeout(timer);
-    const clic = (e: MouseEvent) => {
-      arret();
-      // `detail` vaut 0 quand le clic vient d'une touche ou d'une aide technique.
-      if (e.detail !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      const lien = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
-      if (!lien || !lien.hash || lien.target === "_blank" || lien.origin !== window.location.origin) return;
-      const { hash, pathname } = lien;
+    const accompagne = (lien: HTMLAnchorElement, { hash, pathname, origin }: HTMLAnchorElement | Location) => {
+      if (!hash || lien.target === "_blank" || origin !== window.location.origin) return;
       const fin = Date.now() + ATTENTE_MS;
       const suivre = () => {
         const actif = document.activeElement;
@@ -42,6 +37,17 @@ export function AncreAuClavier() {
       };
       timer = window.setTimeout(suivre, 100);
     };
+    const clic = (e: MouseEvent) => {
+      arret();
+      // `detail` vaut 0 quand le clic vient d'une touche ou d'une aide technique.
+      if (e.detail !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const lien = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
+      if (lien) accompagne(lien, lien);
+    };
+    // Touche Entrée appuyée pendant le chargement : le lien s'ouvre, mais ce clic-là n'a pas été entendu ici (C06-175). Le
+    // curseur est encore sur le lien. L'adresse a déjà changé, ou elle va changer : on le suit. Sinon rien ne bouge.
+    const lien = document.querySelector<HTMLAnchorElement>("a[href]:focus-visible");
+    if (lien) accompagne(lien, window.location.hash ? window.location : lien);
     document.addEventListener("click", clic, true);
     return () => {
       arret();
