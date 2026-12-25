@@ -375,6 +375,8 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
 /**
  * Commande groupée (v0.166) : frais de livraison de la commande unique (règle du fournisseur sur le total des bons en
  * brouillon), répartis au centime près au prorata du montant de chaque bon. Appelée dans la transaction de l'écriture.
+ * Envoi interrompu : la règle porte sur le total du groupe, et les bons déjà partis gardent leur part ; les brouillons ne
+ * se partagent que le reste, sinon la livraison unique serait comptée deux fois (C03-188).
  */
 export async function rebalanceGroupFeesUnchecked(
   tx: Tx | DB,
@@ -390,13 +392,25 @@ export async function rebalanceGroupFeesUnchecked(
   const out = new Map<string, Money>();
   if (!g) return out;
   const [sup] = await tx.select().from(schema.suppliers).where(eq(schema.suppliers.id, g.supplierId));
-  const children = await tx
-    .select({ id: schema.purchaseOrders.id, linesHt: schema.purchaseOrders.linesHt })
+  const live = await tx
+    .select({
+      id: schema.purchaseOrders.id,
+      status: schema.purchaseOrders.status,
+      linesHt: schema.purchaseOrders.linesHt,
+      feeHt: schema.purchaseOrders.deliveryFeeHt,
+    })
     .from(schema.purchaseOrders)
-    .where(and(eq(schema.purchaseOrders.groupId, groupId), eq(schema.purchaseOrders.status, "draft")))
+    .where(and(eq(schema.purchaseOrders.groupId, groupId), ne(schema.purchaseOrders.status, "cancelled")))
     .orderBy(asc(schema.purchaseOrders.createdAt));
+  const children = live.filter((c) => c.status === "draft");
+  const gone = live.filter((c) => c.status !== "draft");
   const total = Money.sum(children.map((c) => Money.of(c.linesHt)));
-  const fee = total.isZero() ? Money.zero() : deliveryFee(feeRule(sup!), total);
+  const rest = total.isZero()
+    ? Money.zero()
+    : deliveryFee(feeRule(sup!), total.add(Money.sum(gone.map((c) => Money.of(c.linesHt))))).sub(
+        Money.sum(gone.map((c) => Money.of(c.feeHt))),
+      );
+  const fee = rest.isNegative() ? Money.zero() : rest;
   const shares = total.isZero()
     ? children.map(() => Money.zero())
     : allocate(
@@ -1051,7 +1065,10 @@ async function createBackorderUnchecked(
   if (wanted && wanted < receivedDate)
     throw new OrderError("La date de livraison du reliquat ne peut pas précéder la réception.");
   const number = await nextOrderNumberUnchecked(tx, ctx.organizationId);
-  const expectedDate = wanted ?? (await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, receivedDate));
+  // Réception saisie des jours après : la livraison calculée serait déjà passée, et le reliquat « en retard » dès sa création.
+  let expectedDate = wanted ?? (await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, receivedDate));
+  if (!wanted && expectedDate < today())
+    expectedDate = await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, today());
   const rows = rest.map(({ line: l, rest: q }, i) => {
     const packSize = l.packSize ? new D(l.packSize) : null;
     const packs = packSize && q.div(packSize).isInteger() ? q.div(packSize) : null;
@@ -1068,6 +1085,9 @@ async function createBackorderUnchecked(
     };
   });
   const linesHt = Money.sum(rows.map((r) => Money.of(r.lineHt)));
+  // Rien n'est arrivé : les frais de livraison, pas encore dus sur la commande d'origine, suivent le reliquat (C03-186).
+  const nothing = lines.every((l) => new D(given.get(l.id)?.receivedQuantity ?? "0").isZero());
+  const fee = nothing ? Money.of(order.deliveryFeeHt) : Money.zero();
   const [bo] = await tx
     .insert(schema.purchaseOrders)
     .values({
@@ -1079,8 +1099,8 @@ async function createBackorderUnchecked(
       expectedDate,
       comment: `Reliquat de ${order.number ?? "la commande"} (reste non livré le ${receivedDate.split("-").reverse().join("/")}).`,
       linesHt: linesHt.toFixed(),
-      deliveryFeeHt: "0",
-      totalHt: linesHt.toFixed(),
+      deliveryFeeHt: fee.toFixed(),
+      totalHt: linesHt.add(fee).toFixed(),
       orderedAt: order.orderedAt ?? new Date(),
       backorderOfId: order.id,
       // Même poste (budget cuisine, bar…) et même numéro client que la commande d'origine (C03-006).

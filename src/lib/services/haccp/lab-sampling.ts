@@ -14,7 +14,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { nextContractVisit } from "@/lib/haccp/contrat-passages";
+import { REGISTRE_LABO_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -226,6 +226,8 @@ export async function recordLabVisit(
   const data = labVisitSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if (data.visitOn > parisDay(now)) throw new HaccpError("Le passage ne peut pas être dans le futur.");
+  const ancien = passageTropAncien(data.visitOn, addDays(parisDay(now), -REGISTRE_LABO_JOURS));
+  if (ancien) throw new HaccpError(ancien);
   const [contract] = await dbx
     .select({ id: C.id })
     .from(C)
@@ -486,7 +488,7 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
       and(
         eq(V.organizationId, ctx.organizationId),
         eq(V.establishmentId, establishmentId),
-        gte(V.visitOn, addDays(today, -1095)),
+        gte(V.visitOn, addDays(today, -REGISTRE_LABO_JOURS)),
       ),
     )
     .orderBy(desc(V.visitOn), desc(V.createdAt));

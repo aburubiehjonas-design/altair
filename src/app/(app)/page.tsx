@@ -81,7 +81,7 @@ export default async function Dashboard({
   const progress = showSetup ? setupProgress(setup.steps) : null;
   const withFigures = canSeeHomeFigures(s0.ctx, view.packs) && ids.length > 0;
   // Un restaurant qui a déjà des ventes voit ses chiffres d'abord, même si sa mise en place est peu avancée.
-  const hasNumbers = !!early && early !== "error" && !early.noSales;
+  const hasNumbers = !!early && early !== "error" && (!early.noSales || !!early.lastSale);
   const urgent = todo.tasks.filter((t) => t.level === "urgent");
   const brief = {
     urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
@@ -159,7 +159,12 @@ async function FiguresBlock({
 }) {
   const f = await figures;
   const known = f && f !== "error" ? f : null;
-  const lines = homeBrief({ ...brief, tiles: known?.tiles ?? [], monthName: known?.monthName ?? "" });
+  const lines = homeBrief({
+    ...brief,
+    tiles: known?.tiles ?? [],
+    monthName: known?.monthName ?? "",
+    lastSale: known?.lastSale,
+  });
   const tiles = known?.tiles.filter((t) => !hidden.has(t.key)) ?? [];
   return (
     <>

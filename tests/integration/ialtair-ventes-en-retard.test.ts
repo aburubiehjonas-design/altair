@@ -213,3 +213,33 @@ describe("Des questions simples qui partaient à côté", () => {
     expect((await un("CA depuis le 1er janvier 2024")).points.join(" ")).not.toContain("un an avant");
   });
 });
+
+describe("Des jours nommés sur une autre période (CA15-20, CA15-21)", () => {
+  it.each([
+    // Au café, 100 € par jour et 50 € le dimanche.
+    ["CA du Café Rivoli du mardi au jeudi de la semaine dernière", "du 15 au 17 décembre 2026", "300,00 € HT"],
+    ["CA du Café Rivoli de vendredi à dimanche la semaine dernière", "du 18 au 20 décembre 2026", "250,00 € HT"],
+    ["CA du Café Rivoli de la deuxième semaine de novembre", "du 8 au 14 novembre 2026", "650,00 € HT"],
+    ["CA du Café Rivoli de la seconde quinzaine de novembre", "du 16 au 30 novembre 2026", "1 400,00 € HT"],
+    ["CA du Café Rivoli du premier week-end de décembre", "du 5 au 6 décembre 2026", "150,00 € HT"],
+    ["CA du Café Rivoli des 10 derniers jours de novembre", "du 21 au 30 novembre 2026", "900,00 € HT"],
+    ["CA du mardi au jeudi en novembre", "novembre 2026", "En tout : 4 800,00 € HT"],
+  ])("%s", async (q, periode, montant) => {
+    const b = await un(q);
+    expect(b.portee).toContain(periode);
+    expect(b.texte).toContain(montant);
+  });
+  it("ticket moyen et couverts d'un jour : le mois demandé", async () => {
+    // Le samedi : (100 + 600) € pour 10 couverts.
+    const b = await un("ticket moyen du samedi en novembre");
+    expect(b.portee).toContain("novembre 2026");
+    expect(b.texte).toContain("70,00 € TTC par couvert en moyenne le samedi");
+    expect((await un("couverts du samedi en novembre")).texte).toContain("10 couverts en moyenne le samedi");
+  });
+  it("dit quand un jour n'est pas séparé du mois", async () => {
+    const b = await un("résultat du samedi en novembre");
+    expect(b.texte).toContain("je ne sais pas isoler « samedi »");
+    expect(b.certitude).toBe("partielle");
+    expect((await un("résultat de novembre")).texte).not.toContain("isoler");
+  });
+});

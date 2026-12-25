@@ -346,7 +346,8 @@ export const ca: Reponseur = async (d) => {
 
 /** « Mon panier moyen le week-end » : la moyenne des 8 dernières semaines sur ces jours, et non le dernier week-end seul. */
 async function ticketHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
-  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
+  const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
   const [v, tout] = await Promise.all([ventes(d, p.period, rangs), ventes(d, p.period)]);
   const n = v.parJour.size;
   return blocChiffres("couverts", d, p, {
@@ -361,7 +362,7 @@ async function ticketHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: 
     points: n && !absent(v.couverts) ? [`${valeur(v.couverts)} couverts servis en ${pluriel(n, "jour")}.`] : [],
     chiffres: absent(v.ticket) ? [] : [{ figure: v.ticket, avant: tout.ticket, avantDit: "Tous les jours" }],
     certitude: absent(v.ticket) ? "absente" : "sure",
-    aSavoir: ["Calculé sur les 8 dernières semaines entières."],
+    aSavoir: longue ? [] : ["Calculé sur les 8 dernières semaines entières."],
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
 }
@@ -1408,11 +1409,19 @@ export const charges: Reponseur = async (d) => {
   const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
   // « Mes charges variables » (C19-160) : celles qui suivent les ventes, comme dans le seuil de rentabilité.
   const variables = !fixes && /(?<= |^)(?:charges?|couts?|frais) variables?(?= |$)/.test(d.texte);
+  // « Mes charges hors salaires » : la même liste, sans le personnel.
+  const horsSalaires =
+    !fixes &&
+    !variables &&
+    /(?<= |^)(?:hors|sans|sauf|en dehors d\w*) (?:les |la |des |de la |mes )?(?:salaires?|paies?|personnel|masse salariale|equipe)(?= |$)/.test(
+      d.texte,
+    );
   const rows = r.chargesByCategory
+    .filter((x) => !horsSalaires || !/salaire|personnel/.test(normaliser(x.label)))
     .filter((x) => (fixes ? isFixedCategory(x.category) : !variables || VARIABLE_CATEGORIES.includes(x.category)))
     .sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
   const total =
-    fixes || variables
+    fixes || variables || horsSalaires
       ? Money.sum(rows.map((x) => Money.of(x.amountHt)))
       : r.chargesHt.value === null
         ? null
@@ -1524,14 +1533,20 @@ export const charges: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
   return blocChiffres("charges", d, p, {
-    ...(fixes ? { titre: "Charges fixes" } : variables ? { titre: "Charges variables" } : {}),
+    ...(horsSalaires
+      ? { titre: "Charges hors salaires" }
+      : fixes
+        ? { titre: "Charges fixes" }
+        : variables
+          ? { titre: "Charges variables" }
+          : {}),
     texte: rows.length
-      ? fixes || variables
-        ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : "variables"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      ? fixes || variables || horsSalaires
+        ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : "hors salaires"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
-    chiffres: rows.length && !fixes && !variables ? [k("chargesHt", true)] : [],
-    ...(fixes || variables ? { sources: r.chargesHt.sources } : {}),
+    chiffres: rows.length && !fixes && !variables && !horsSalaires ? [k("chargesHt", true)] : [],
+    ...(fixes || variables || horsSalaires ? { sources: r.chargesHt.sources } : {}),
     certitude: rows.length
       ? (douteux(r) && !fixes) || (dite && !ligne) || attendues.length
         ? "partielle"
@@ -1743,7 +1758,7 @@ export const aPayer: Reponseur = async (d) => {
   const toutes = await payables(d.ctx, d.ids, d.today);
   const nommes = [...new Set(toutes.flatMap((x) => (x.supplier ? [x.supplier] : [])))];
   const chez = [...new Set([...fournisseursDemandes(d.ecrit, nommes), ...fournisseursDemandes(d.texte, nommes)])];
-  const inconnu = chez.length ? null : chezQui(d.ecrit);
+  const inconnu = chez.length ? null : (chezQui(d.ecrit) ?? chezQui(d.texte));
   const proche = inconnu ? avecNomsProches(d, inconnu, [...nommes, ...(await fournisseursConnus(d))]) : null;
   if (proche) return aPayer(proche);
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;

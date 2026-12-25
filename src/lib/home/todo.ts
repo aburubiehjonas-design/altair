@@ -272,7 +272,11 @@ const HACCP_ACTION: Record<NowTask["kind"], string> = {
 export function fromHaccpNow(
   tasks: readonly NowTask[],
   today: string,
-  opts: { establishment?: string | null; homeHref: string },
+  opts: {
+    establishment?: string | null;
+    homeHref: string;
+    /** Avant 4 h : contrôles du service de la veille. */ eve?: boolean;
+  },
 ): TodoTask[] {
   const out: TodoTask[] = [];
   for (const state of ["en_retard", "a_faire"] as const) {
@@ -307,7 +311,11 @@ export function fromHaccpNow(
         level: late ? "urgent" : "semaine",
         title: tallyTitle(tally),
         tally,
-        detail: [what, due ? (late ? `prévu à ${due}` : `avant ${due}`) : null, opts.establishment]
+        detail: [
+          what,
+          due ? (late ? `prévu ${opts.eve && due >= "04:00" ? "hier " : ""}à ${due}` : `avant ${due}`) : null,
+          opts.establishment,
+        ]
           .filter(Boolean)
           .join(" · "),
         date: today,

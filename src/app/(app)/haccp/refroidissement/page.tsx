@@ -146,7 +146,7 @@ export default async function CoolingPage({
                         data-cooling-running={p.id}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="font-medium">
+                          <p className="min-w-0 wrap-anywhere font-medium">
                             {p.productLabel}
                             <span className="block text-xs font-normal text-muted">{coolingSummaryText(p)}</span>
                           </p>

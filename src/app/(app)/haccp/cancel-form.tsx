@@ -7,6 +7,9 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 
+/** À l'ouverture, le formulaire entier vient à l'écran : en bas de page, « Confirmer » restait sous le bord. */
+const montrer = (form: HTMLFormElement | null) => form?.scrollIntoView({ block: "nearest" });
+
 /** Annulation tracée d'un enregistrement HACCP : motif obligatoire, l'enregistrement reste visible. */
 export function CancelForm({
   id,
@@ -25,6 +28,7 @@ export function CancelForm({
   if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
     <LazyDetails
+      data-annuler=""
       className="relative text-left"
       summaryClassName="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end text-xs text-muted hover:text-danger"
       summary={label}
@@ -32,9 +36,10 @@ export function CancelForm({
     >
       {() => (
         <form
+          ref={montrer}
           action={a}
           onSubmit={aSubmit}
-          className="absolute right-0 z-20 mt-2 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg"
+          className="absolute right-0 z-20 mt-2 scroll-mb-24 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg"
         >
           {/* R3-02 (tour 3, v0.776) : formulaire ouvert sous le bouton, aligné à droite (il sortait de l'écran du téléphone). */}
           <input type="hidden" name="id" value={id} />

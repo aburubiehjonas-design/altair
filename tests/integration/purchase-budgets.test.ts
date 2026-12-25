@@ -22,6 +22,7 @@ import {
 } from "@/lib/services/purchasing/purchase-budgets";
 import type { CostCenter } from "@/lib/purchasing/cost-centers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -169,6 +170,37 @@ describe("Budgets par poste et commandes à valider", () => {
     const nothing = await place("0");
     expect(nothing.sent.sub(full.received).toFixed()).toBe("32.00");
     expect(nothing.received.sub(full.received).toFixed()).toBe("0.00");
+  });
+
+  it("rien de livré : les frais suivent le reliquat ; livré en partie : ils restent sur la commande", async () => {
+    const O = schema.purchaseOrders;
+    const [livreur] = await db.select().from(schema.suppliers).where(eq(schema.suppliers.name, "Livreur payant"));
+    const [eponge] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.name, "Éponge"));
+    const reliquat = async (receivedQuantity: string, receivedDate: string) => {
+      const o = await createOrder(A.ctx, { establishmentId: est, supplierId: livreur!.id, expectedDate: day });
+      await saveOrderDraft(A.ctx, o.id, {
+        expectedDate: day,
+        costCenter: "salle",
+        lines: [{ itemId: eponge!.id, amount: "10", unitPriceHt: "2" }],
+      });
+      await sendOrder(A.ctx, o.id);
+      const before = (await board()).salle.gauge.spent;
+      const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, o.id));
+      await receiveOrder(A.ctx, o.id, {
+        receivedDate,
+        backorder: true,
+        lines: [{ lineId: l!.id, receivedQuantity, receivedUnitPriceHt: "2" }],
+      });
+      const [bo] = await db.select().from(O).where(eq(O.backorderOfId, o.id));
+      return { bo: bo!, change: (await board()).salle.gauge.spent.sub(before).toFixed() };
+    };
+    const nothing = await reliquat("0", todayParis());
+    expect([nothing.bo.deliveryFeeHt, nothing.bo.totalHt, nothing.change]).toEqual(["12.0000", "32.0000", "0.00"]);
+    const part = await reliquat("4", todayParis());
+    expect([part.bo.deliveryFeeHt, part.bo.totalHt, part.change]).toEqual(["0.0000", "12.0000", "0.00"]);
+    // Réception saisie dix jours après : le reste est attendu à partir d'aujourd'hui, pas déjà en retard.
+    const late = await reliquat("4", addDays(todayParis(), -10));
+    expect(late.bo.expectedDate! >= todayParis()).toBe(true);
   });
 
   it("aucune fuite entre organisations", async () => {
