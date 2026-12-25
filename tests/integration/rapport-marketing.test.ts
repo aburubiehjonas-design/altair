@@ -86,7 +86,18 @@ describe("rapport marketing du mois", () => {
       skipped: 0,
     });
     await setMonthlyReport(A.ctx, est, true);
-    expect(await monthlyReportSetting(A.ctx, est)).toMatchObject({ by: A.userId, mine: true, last: null });
+    expect(await monthlyReportSetting(A.ctx, est)).toMatchObject({
+      by: A.userId,
+      mine: true,
+      last: null,
+      receives: true,
+    });
+    // Une personne qui n'a plus accès au restaurant ne reçoit plus rien : la page ne dit pas le contraire (tour 28).
+    const M = schema.memberships;
+    const own = eq(M.userId, A.userId);
+    await db.update(M).set({ allEstablishments: false }).where(own);
+    expect((await monthlyReportSetting(A.ctx, est)).receives).toBe(false);
+    await db.update(M).set({ allEstablishments: true }).where(own);
     // Le 1er avant 8 h : pas encore.
     expect((await runMonthlyMarketingReports("2026-12-01", "07:45", null)).sent).toBe(0);
     expect((await runMonthlyMarketingReports("2026-12-01", "08:00", "http://localhost:3000")).sent).toBe(1);

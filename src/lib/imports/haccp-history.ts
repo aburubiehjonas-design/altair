@@ -13,6 +13,7 @@ import { DomainError } from "@/lib/errors";
 import { formatTemperature } from "@/lib/haccp/rules";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { normalizeLabel } from "./price-list";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 20_000;
@@ -514,7 +515,7 @@ const ENT: Record<string, string> = {
 };
 export const unescapeMarkup = (s: string) =>
   s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/gi, (whole, e: string) => {
-    if (e[0] !== "#") return ENT[e] ?? ENT[e.toLowerCase()] ?? whole;
+    if (e[0] !== "#") return valeurDe(ENT, e) ?? valeurDe(ENT, e.toLowerCase()) ?? whole;
     const n = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
   });

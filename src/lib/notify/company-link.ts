@@ -107,3 +107,14 @@ export function returnTarget(encoded: string): { to: string; notice: string | nu
   u.searchParams.delete(NOTICE_PARAM);
   return { to: u.pathname + u.search + u.hash, notice };
 }
+
+/**
+ * Connexion réussie : page simple encodée avec ses paramètres (ni société, ni alerte), ouverte sans passer par
+ * `/notifications/ouvrir`. Ce détour montrait un instant le cadre de gestion à un salarié (appli Planning, tour 41).
+ */
+export function directReturn(path: string | null): string | null {
+  const encoded = path && /^\/notifications\/ouvrir\/-\/-\/([A-Za-z0-9_-]+)$/.exec(path)?.[1];
+  if (!encoded) return path;
+  const { to, notice } = returnTarget(encoded);
+  return notice ? path : to;
+}

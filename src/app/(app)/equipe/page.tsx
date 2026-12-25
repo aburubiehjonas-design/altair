@@ -10,6 +10,7 @@ import { loadScope } from "../scope-data";
 import { TeamFiltersForm } from "./filters-form";
 import { InviteButton } from "./invite-button";
 import { formatPhone } from "@/lib/contact";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const metadata: Metadata = { title: "Équipe" };
 
@@ -38,8 +39,8 @@ export default async function TeamPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const status = (p("statut") in STATUSES ? p("statut") : "actifs") as keyof typeof STATUSES;
-  const sort = (p("tri") in SORTS ? p("tri") : "nom") as keyof typeof SORTS;
+  const status = (connu(STATUSES, p("statut")) ? p("statut") : "actifs") as keyof typeof STATUSES;
+  const sort = (connu(SORTS, p("tri")) ? p("tri") : "nom") as keyof typeof SORTS;
   const role = p("role");
   // Toutes les fiches de l'organisation (pour les nombres par établissement), puis la sélection.
   const all = await listEmployees(

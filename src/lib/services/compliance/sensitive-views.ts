@@ -8,6 +8,7 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const SENSITIVE_AREAS: Partial<Record<Permission, string>> = {
   "finance.view": "Finances et résultats",
@@ -18,7 +19,7 @@ export const SENSITIVE_AREAS: Partial<Record<Permission, string>> = {
   "privacy.view": "Données personnelles (RGPD)",
   "budget.manage": "Budget",
 };
-export const isSensitive = (p: string | null | undefined): p is Permission => !!p && p in SENSITIVE_AREAS;
+export const isSensitive = (p: string | null | undefined): p is Permission => !!p && connu(SENSITIVE_AREAS, p);
 export const DEDUP_MINUTES = 60;
 const V = schema.sensitiveViews;
 

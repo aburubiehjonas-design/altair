@@ -24,5 +24,10 @@ describe("campagnes suggérées et SMS", () => {
     expect(smsParts("a".repeat(161))).toBe(2);
     expect(smsParts("é".repeat(160))).toBe(1);
     expect(smsParts("ê".repeat(71))).toBe(2);
+    // € ^ { } [ ] ~ | \\ prennent deux places ; hors GSM, un emoji aussi.
+    expect(smsParts("a".repeat(158) + "€")).toBe(1);
+    expect(smsParts("a".repeat(159) + "€")).toBe(2);
+    expect(smsParts("a".repeat(68) + "🎉")).toBe(1);
+    expect(smsParts("a".repeat(69) + "🎉")).toBe(2);
   });
 });

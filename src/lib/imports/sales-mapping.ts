@@ -7,6 +7,7 @@
  * Aucune hypothèse sur un format natif de caisse (Cashpad ou autre) : les suggestions viennent seulement des noms de
  * colonnes, et c'est l'utilisateur qui valide l'association la première fois.
  */
+import { valeurDe } from "@/lib/format/dictionnaire";
 import Papa from "papaparse";
 import { MAX_IMPORT_COLUMNS, TOO_WIDE, parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
@@ -187,7 +188,13 @@ export function sniffCsv(content: string): SniffResult {
 /** Le fichier est-il déjà au format ALTAIR (v1 ou v2) ? Il faut les quatre colonnes obligatoires, sous un nom reconnu. */
 export function isAltairFormat(headers: readonly string[]): boolean {
   const known = new Set(
-    headers.map((h) => HEADER_ALIASES[normalizeHeader(h)] ?? V2_HEADER_ALIASES[normalizeHeader(h)]).filter(Boolean),
+    headers
+      .map(
+        (h) =>
+          valeurDe<string>(HEADER_ALIASES, normalizeHeader(h)) ??
+          valeurDe<string>(V2_HEADER_ALIASES, normalizeHeader(h)),
+      )
+      .filter(Boolean),
   );
   return ["date", "reference", "montant_ttc", "taux_tva"].every((k) => known.has(k as never));
 }
@@ -206,8 +213,9 @@ export function suggestMapping(headers: readonly string[]): SalesMapping {
       .replace(/[^a-z0-9_]/g, "_")
       .replace(/_+/g, "_")
       .replace(/^_|_$/g, "");
-    const target = (SYNONYMS[n] ?? HEADER_ALIASES[n] ?? V2_HEADER_ALIASES[n]) as
-      MappingTarget | "type_ligne" | undefined;
+    const target = (valeurDe<string>(SYNONYMS, n) ??
+      valeurDe<string>(HEADER_ALIASES, n) ??
+      valeurDe<string>(V2_HEADER_ALIASES, n)) as MappingTarget | "type_ligne" | undefined;
     if (!target || target === "type_ligne" || !TARGET_KEYS.has(target) || columns[target]) continue;
     columns[target] = h;
   }

@@ -36,6 +36,7 @@ import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-fil
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Ensuite } from "@/components/ui/ensuite";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const metadata: Metadata = { title: "Ventes détaillées" };
 
@@ -251,7 +252,7 @@ export default async function SalesDetailPage({
     whole && short
       ? { from: whole.from, to: addDaysIso(whole.to, 1 - daysInPeriod({ from: until, to: scope.period.to })) }
       : whole;
-  const sort: SortKey = typeof sp.tri === "string" && sp.tri in SORTS ? (sp.tri as SortKey) : "ca";
+  const sort: SortKey = typeof sp.tri === "string" && connu(SORTS, sp.tri) ? sp.tri : "ca";
   const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters }).catch(
     (e: unknown) => {
       if (e instanceof SalesVolumeError) return e;

@@ -16,6 +16,8 @@ import {
   updateDocumentDetailed,
   type DocFile,
 } from "@/lib/services/finance/business-docs";
+import { logged } from "@/lib/fallback";
+import { noteDepositedControls } from "@/lib/services/compliance/registers";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { todayParis } from "@/lib/web/scope";
@@ -62,6 +64,12 @@ function pastControl(category: string, issuedOn: string | null | undefined) {
     throw new DocError("La date du contrôle est dans le futur : indiquez la date du passage, écrite sur le rapport.");
 }
 
+/** Le registre de sécurité suit le rapport aussitôt. S'il échoue, le fichier reste rangé : le registre le reprend à son ouverture. */
+async function noteControl(ctx: AccessContext, establishmentId: string, category: string, dbx: DB) {
+  if (category === "controle")
+    await noteDepositedControls(ctx, establishmentId, dbx).catch(logged("registre-depot", 0));
+}
+
 /** La pièce est-elle tenue par un module ouvert sur ce compte ? */
 async function heldByModule(ctx: AccessContext, def: PieceDef, dbx: DB): Promise<boolean> {
   if (def.source === "affichage") return true;
@@ -93,7 +101,7 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   if (await heldByModule(ctx, def, dbx))
     throw new DocError(`« ${def.label} » se tient dans son module : rien à déposer ici.`);
   pastControl(checklistSlot(def.slots[0]!)?.category ?? "", dates.issuedOn);
-  return dbx.transaction(async (tx) => {
+  const done = await dbx.transaction(async (tx) => {
     // Un dépôt à la fois par établissement : au même instant, le second voit la ligne prise et range une nouvelle version.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`depot:${est.id}`}))`);
     // Première ligne libre de la pièce, sinon remplacement ou fichier supplémentaire.
@@ -148,6 +156,8 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
       tx,
     );
   });
+  await noteControl(ctx, est.id, checklistSlot(def.slots[0]!)?.category ?? "", dbx);
+  return done;
 }
 
 /** Corrige les dates d'un document déposé (sans toucher au fichier). */
@@ -180,6 +190,7 @@ export async function setDocumentDates(
     null,
     dbx,
   );
+  await noteControl(ctx, d.establishmentId, d.category, dbx);
 }
 
 export interface DocumentEdit {
@@ -213,6 +224,7 @@ export async function editDocument(ctx: AccessContext, id: string, input: Docume
     null,
     dbx,
   );
+  await noteControl(ctx, d.establishmentId, d.category, dbx);
 }
 
 export interface DocumentExtra {

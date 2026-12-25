@@ -100,7 +100,9 @@ export default async function SettingsPage({
             <Select id="t-f" name="famille" defaultValue={fam} className="h-10 text-sm">
               <option value="">Toutes</option>
               {families.map((f) => (
-                <option key={f}>{f}</option>
+                <option key={f} value={f}>
+                  {f}
+                </option>
               ))}
             </Select>
           </div>
