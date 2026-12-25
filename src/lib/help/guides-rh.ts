@@ -648,6 +648,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Charger le modèle restaurant » : les risques courants sont déjà écrits.",
       "Pour chaque lieu de travail, gardez ce qui vous concerne et retirez le reste.",
       "Touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
+      "Vous avez 11 salariés ou plus ? Envoyez-la à votre service de santé au travail, puis touchez « J'ai envoyé la version ».",
       "Une action de prévention est faite ? Touchez « Terminée » dans « Actions à mener ».",
     ],
     tip: "Le document unique est obligatoire dès le premier salarié. Votre équipe ouvre la dernière version publiée dans Mon espace, Documents.",
