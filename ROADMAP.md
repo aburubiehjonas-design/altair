@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2035)** : Mon compte, audit 360°, contre-audit : gestes simultanés sur un même compte (C18-023 à C18-025).
+
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 
 **25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).

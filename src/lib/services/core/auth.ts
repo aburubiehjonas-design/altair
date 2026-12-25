@@ -1,7 +1,7 @@
 import { hash, verify } from "@node-rs/argon2";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { userColumns } from "@/lib/db/user-columns";
@@ -122,29 +122,51 @@ export function globalAccountKey(userId: string | null, normalizedLogin: string)
 /** Clé des essais du mot de passe actuel dans Mon compte (audit 360° C18-002). */
 export const passwordCheckKey = (userId: string) => `acct-pw:user:${userId}`;
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Réserve le compte jusqu'à la fin de la transaction et dit si le mot de passe vérifié juste avant est toujours le sien. À appeler
+ * en premier dans la transaction : même ordre partout, donc deux gestes simultanés s'attendent au lieu de se bloquer.
+ */
+export async function compteInchange(tx: Tx, userId: string, passwordHash: string): Promise<boolean> {
+  const [u] = await tx
+    .select({ passwordHash: schema.users.passwordHash, disabledAt: schema.users.disabledAt })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .for("no key update");
+  return !!u && !u.disabledAt && u.passwordHash === passwordHash;
+}
+
+/** Efface des essais comptés, toujours dans le même ordre : deux effacements simultanés ne se bloquent pas. */
+export async function effacerEssais(dbx: DB | Tx, where: SQL | undefined): Promise<void> {
+  const t = schema.authThrottle;
+  await dbx.delete(t).where(inArray(t.id, dbx.select({ id: t.id }).from(t).where(where).orderBy(t.id).for("update")));
+}
+
 /** Remet à zéro le compteur « toutes IP » d'un compte (nouveau mot de passe choisi par le lien reçu par e-mail). */
 export async function clearAccountFailures(
   userId: string,
-  dbx: DB | Parameters<Parameters<DB["transaction"]>[0]>[0] = defaultDb,
+  dbx: DB | Tx = defaultDb,
   logins: (string | null | undefined)[] = [],
 ): Promise<void> {
-  await dbx
-    .delete(schema.authThrottle)
-    .where(and(eq(schema.authThrottle.ip, globalAccountKey(userId, "")), eq(schema.authThrottle.kind, "login_global")));
-  await dbx
-    .delete(schema.authThrottle)
-    .where(and(eq(schema.authThrottle.ip, passwordCheckKey(userId)), eq(schema.authThrottle.kind, "account_password")));
-  // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
-  // reçoit ses e-mails peut se reconnecter tout de suite.
-  for (const l of logins) {
-    if (!l) continue;
-    const prefix = accountKey(l.trim().toLowerCase(), null).replace(/\|\?$/, "|");
-    await dbx
-      .delete(schema.authThrottle)
-      .where(
-        and(sql`starts_with(${schema.authThrottle.ip}, ${prefix})`, eq(schema.authThrottle.kind, "login_account")),
-      );
-  }
+  const t = schema.authThrottle;
+  await effacerEssais(
+    dbx,
+    or(
+      and(eq(t.ip, globalAccountKey(userId, "")), eq(t.kind, "login_global")),
+      and(eq(t.ip, passwordCheckKey(userId)), eq(t.kind, "account_password")),
+      // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
+      // reçoit ses e-mails peut se reconnecter tout de suite.
+      ...logins
+        .filter((l): l is string => !!l)
+        .map((l) =>
+          and(
+            sql`starts_with(${t.ip}, ${accountKey(l.trim().toLowerCase(), null).replace(/\|\?$/, "|")})`,
+            eq(t.kind, "login_account"),
+          ),
+        ),
+    ),
+  );
 }
 
 /**
@@ -332,8 +354,7 @@ export async function recordFailure(ip: string | null, kind: ThrottleKind, dbx: 
   if (!ip) return;
   await dbx.insert(schema.authThrottle).values({ ip, kind });
   // Purge opportuniste des entrées anciennes (la table ne sert qu'à la fenêtre courante).
-  if (Math.random() < 0.05)
-    await dbx.delete(schema.authThrottle).where(sql`${schema.authThrottle.createdAt} < now() - interval '1 day'`);
+  if (Math.random() < 0.05) await effacerEssais(dbx, sql`${schema.authThrottle.createdAt} < now() - interval '1 day'`);
 }
 
 /**
@@ -348,7 +369,27 @@ export function sessionTtlMs(userAgent: string | null | undefined): number {
     : Number(process.env.SESSION_TTL_HOURS ?? 12) * 3_600_000;
 }
 
-export async function createSession(userId: string, meta: Meta, dbx: DB = defaultDb) {
+type SessionOuverte = { ok: true; token: string; expiresAt: Date; userId: string };
+
+/** Ouvre une session juste après la vérification du mot de passe ; `null` s'il a été changé entre-temps (rien n'est ouvert). */
+export const createVerifiedSession = (
+  user: { id: string; passwordHash: string },
+  meta: Meta,
+  dbx: DB = defaultDb,
+): Promise<SessionOuverte | null> =>
+  // Empreinte lisible seulement sous le rôle propriétaire (K-644).
+  withoutTenant(() => ouvrirSession(user.id, meta, dbx, user.passwordHash));
+
+export async function createSession(userId: string, meta: Meta, dbx: DB = defaultDb): Promise<SessionOuverte> {
+  return (await ouvrirSession(userId, meta, dbx))!;
+}
+
+async function ouvrirSession(
+  userId: string,
+  meta: Meta,
+  dbx: DB,
+  passwordHash?: string,
+): Promise<SessionOuverte | null> {
   const [firstMembership] = await dbx
     .select()
     .from(schema.memberships)
@@ -366,7 +407,8 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
   // depuis une application des stores. Le cookie vit 8 h, la base décide (expiration glissante relue par getSession).
   const admin = !!who?.platformAdmin;
   const expiresAt = new Date(now + (admin ? ADMIN_SESSION_MAX_HOURS * 3_600_000 : sessionTtlMs(meta.userAgent)));
-  await dbx.transaction(async (tx) => {
+  const ouverte = await dbx.transaction(async (tx) => {
+    if (passwordHash !== undefined && !(await compteInchange(tx, userId, passwordHash))) return false;
     await tx.insert(schema.sessions).values({
       id: hashToken(token),
       userId,
@@ -387,8 +429,9 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
       entityId: userId,
       ip: meta.ip,
     });
+    return true;
   });
-  return { ok: true as const, token, expiresAt, userId };
+  return ouverte ? { ok: true, token, expiresAt, userId } : null;
 }
 
 /**
@@ -453,14 +496,13 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   const reservedIds = reserved.map((r) => r.id);
   const globalId = reserved.find((r) => r.kind === "login_global")!.id;
   const release = (...kinds: ThrottleKind[]) =>
-    dbx
-      .delete(schema.authThrottle)
-      .where(
-        and(
-          inArray(schema.authThrottle.id, reservedIds),
-          kinds.length ? inArray(schema.authThrottle.kind, kinds) : undefined,
-        ),
-      );
+    effacerEssais(
+      dbx,
+      and(
+        inArray(schema.authThrottle.id, reservedIds),
+        kinds.length ? inArray(schema.authThrottle.kind, kinds) : undefined,
+      ),
+    );
   /** Rang exact de cet essai parmi ceux du compte : un seul atteint le seuil, même quand plusieurs arrivent ensemble. */
   const firstOverGlobal = async () => {
     const T = schema.authThrottle;
@@ -585,27 +627,32 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   if (mfaAvailableFor(user.platformAdmin) && user.totpEnabledAt) {
     const challengeToken = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + MFA_TTL_MINUTES * 60_000);
-    await dbx.transaction(async (tx) => {
-      await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, user.id));
-      await tx.insert(schema.mfaChallenges).values({
-        id: hashToken(challengeToken),
-        userId: user.id,
-        expiresAt,
-        ip: meta.ip,
-        userAgent: meta.userAgent?.slice(0, 300) ?? null,
-      });
-      await writeAudit(tx, {
-        organizationId: null,
-        userId: user.id,
-        action: "auth.mfa_required",
-        entityType: "user",
-        entityId: user.id,
-        ip: meta.ip,
-      });
-    });
-    return { ok: "mfa", challengeToken, expiresAt };
+    const demande = await withoutTenant(() =>
+      dbx.transaction(async (tx) => {
+        if (!(await compteInchange(tx, user.id, user.passwordHash))) return false;
+        await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, user.id));
+        await tx.insert(schema.mfaChallenges).values({
+          id: hashToken(challengeToken),
+          userId: user.id,
+          expiresAt,
+          ip: meta.ip,
+          userAgent: meta.userAgent?.slice(0, 300) ?? null,
+        });
+        await writeAudit(tx, {
+          organizationId: null,
+          userId: user.id,
+          action: "auth.mfa_required",
+          entityType: "user",
+          entityId: user.id,
+          ip: meta.ip,
+        });
+        return true;
+      }),
+    );
+    return demande ? { ok: "mfa", challengeToken, expiresAt } : { ok: false, reason: "invalid" };
   }
-  return createSession(user.id, meta, dbx);
+  // Mot de passe changé pendant la vérification : celui qui vient d'être tapé n'est plus le bon.
+  return (await createVerifiedSession(user, meta, dbx)) ?? { ok: false, reason: "invalid" };
 }
 
 /** Rythme d'écriture de l'activité d'une session (jamais une écriture par requête). */
