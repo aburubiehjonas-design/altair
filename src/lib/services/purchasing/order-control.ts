@@ -22,6 +22,8 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
+  invoiceGapsAcknowledged,
+  noteGapsAcknowledged,
   invoicesByOrderUnchecked,
   prefetchLatestScans,
   prefetchPennylaneInvoices,
@@ -249,7 +251,9 @@ export async function orderControlBoard(
       bl,
       invoice,
       credits: cr,
-      acknowledged: !!o.supplierGapsAckAt,
+      // Même document que celui qui fait l'écart (`controlStatus`) : la facture si elle est comparée, sinon le bon.
+      acknowledged:
+        invoice.status === "ecart" ? invoiceGapsAcknowledged(o, pl.invoice) : noteGapsAcknowledged(o, blc.scan),
     });
     const gapSource = invoice.gapHt ? ("facture" as const) : bl.gapHt ? ("bon_de_livraison" as const) : null;
     rows.push({

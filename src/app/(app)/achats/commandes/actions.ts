@@ -298,6 +298,7 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
         undefined,
         undefined,
         str(f, "redressee") === "1",
+        str(f, "page") === "suivante",
       );
     } catch (e) {
       if (e instanceof PhotoTurnedError) return { status: "error", message: e.message, turn: e.turn };
