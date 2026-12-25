@@ -2,6 +2,7 @@
  * ALTAÏR PDF : lecture des sorties des moteurs (qpdf, Poppler). Règles pures, testées sans moteur installé.
  */
 import { PDF_MAX_PAGES } from "./limits";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export interface FontInfo {
   name: string;
@@ -299,5 +300,5 @@ export const plainXml = (s: string) =>
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
       e[0] === "#"
         ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
-        : (ENTITIES[e] ?? m),
+        : (valeurDe(ENTITIES, e) ?? m),
     );

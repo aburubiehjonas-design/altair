@@ -7,6 +7,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
 import { readTable } from "./price-list";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_SETUP_ROWS = 1000;
 export class SetupFileError extends Error {}
@@ -214,7 +215,7 @@ export function parseContractKind(raw: string): string | null | undefined {
     dirigeant: "dirigeant",
     gerant: "dirigeant",
   };
-  return map[v] ?? undefined;
+  return valeurDe(map, v);
 }
 
 /** Motif de CDD écrit librement → code ; vide → null ; inconnu → undefined. */

@@ -13,6 +13,7 @@ import { findForbiddenWords, normalizeWord } from "./words";
 export { findForbiddenWords } from "./words";
 import { leftoverMarkers, ratingMismatch } from "./reply-safety";
 import { insertTouch, personalTouch, reviewPlain } from "./personal-touch";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" },
@@ -774,7 +775,7 @@ export function parseReviewsCsv(content: string, defaultSource: ReviewSource, to
   const errors: ReviewImport["errors"] = [];
   const parsed = parseCsvRecords(content.replace(/^﻿/, ""), errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => HEADERS[norm(h)] ?? `?${h}`,
+    transformHeader: (h) => valeurDe(HEADERS, norm(h)) ?? `?${h}`,
   });
   if (!parsed) return { rows: [], errors };
   const fields = parsed.meta.fields ?? [];

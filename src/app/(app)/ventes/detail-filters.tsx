@@ -1,6 +1,7 @@
 import { CHANNEL_LABELS, WEEKDAYS, type SalesDetailFilters } from "@/lib/finance";
 import { buttonClass } from "@/components/ui/primitives";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
+import { connu } from "@/lib/format/dictionnaire";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || null;
 
@@ -11,7 +12,7 @@ export function parseDetailFilters(sp: Record<string, string | string[] | undefi
   return {
     service: one(sp.service)?.slice(0, 80) ?? null,
     server: one(sp.serveur)?.slice(0, 80) ?? null,
-    channel: channel && channel in CHANNEL_LABELS ? channel : null,
+    channel: channel && connu(CHANNEL_LABELS, channel) ? channel : null,
     table: one(sp.table)?.slice(0, 40) ?? null,
     weekday: Number.isInteger(w) && w >= 1 && w <= 7 ? w : null,
   };
