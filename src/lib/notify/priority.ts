@@ -132,6 +132,7 @@ const TEAM_KINDS = new Set([
   "document_salarie",
   "document_signe",
   "document_refuse",
+  "signature_non_remise",
   "fiche_correction",
   "fiche_completee",
   "transport_depose",

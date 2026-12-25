@@ -2,6 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
+import { runBounces } from "@/lib/services/core/mail-retours";
 import { runPriceRiseNotices } from "@/lib/services/purchasing/price-rise-notices";
 import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
@@ -597,6 +598,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pl = await runPriceListInbox(now);
         if (pl.messages) info(`mercuriales par e-mail : ${pl.messages} reçue(s), ${pl.accounts} compte(s) mis à jour`);
+      },
+    },
+    // Adresse fausse ou boîte pleine : Gmail le dit après coup, par un avis dans la boîte d'ALTAIR (C16-142).
+    {
+      name: "e-mails non remis",
+      run: async () => {
+        const n = await runBounces(now);
+        if (n) info(`e-mails non remis : ${n}`);
       },
     },
     {
