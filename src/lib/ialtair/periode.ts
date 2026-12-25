@@ -235,6 +235,16 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     const y = annee(today) - (futur || `${annee(today)}-12-25` <= today ? 0 : 1);
     return plage(`${y}-12-25`, `${y + 1}-01-01`);
   }
+  // « Du mardi au jeudi de la semaine dernière » : ces jours-là, et non le seul jeudi.
+  const SEMAINE_DITE = `(?:la semaine (?:(${PASSE})|(prochaine|suivante|qui vient|d apres))|cette semaine)`;
+  m = has(
+    `(?:(?:de|du|le|entre) )?(${J})s? (?:au|a|et|jusqu au|jusqu a)(?: le)? (${J})s? (?:de |pour )?${SEMAINE_DITE}`,
+  );
+  if (m && JOURS.indexOf(m[1] as (typeof JOURS)[number]) < JOURS.indexOf(m[2] as (typeof JOURS)[number])) {
+    const lundi = weekOf(addDaysIso(today, m[3] ? -7 : m[4] ? 7 : 0)).from;
+    const le = (nom: string) => addDaysIso(lundi, (JOURS as readonly string[]).indexOf(nom));
+    return plage(le(m[1]!), le(m[2]!));
+  }
   // « Le lundi de la semaine dernière » : ce lundi-là, et non le dernier lundi passé.
   m = has(
     `(${JOURS.join("|")}) (?:de )?(?:la semaine (?:(${PASSE})|(prochaine|suivante|qui vient|d apres))|cette semaine)`,
@@ -318,7 +328,9 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   const DU_MOIS = `(?:(?:de |du mois de |d |du mois d )?(${M})(?: (20\\d\\d))?|du (mois dernier|mois))`;
   const leMois = (nom?: string, y?: string, dit?: string) =>
     nom ? moisNomme(nom, y) : monthOf(dit === "mois" ? today : addDaysIso(monthOf(today).from, -1));
-  m = has(`(premiere|1ere|deuxieme|seconde|2e|2eme|troisieme|3e|quatrieme|4e|derniere) (semaine|quinzaine) ${DU_MOIS}`);
+  m = has(
+    `(premiere|1ere|deuxieme|seconde|2e|2eme|troisieme|3e|3eme|quatrieme|4e|4eme|derniere) (semaine|quinzaine) ${DU_MOIS}`,
+  );
   if (m) {
     const { from, to } = leMois(m[3], m[4], m[5]);
     const rang = { p: 0, "1": 0, d: 1, s: 1, "2": 1, t: 2, "3": 2, q: 3, "4": 3 }[m[1]![0]!]!;
@@ -338,6 +350,22 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (m && nombre(m[1]!) >= 1 && nombre(m[1]!) <= 12) {
     const y = m[2] ? Number(m[2]) : annee(today) - (AN_DERNIER.test(texte) ? 1 : 0);
     return plage(`${y}-01-01`, monthOf(`${y}-${p2(nombre(m[1]!))}-01`).to);
+  }
+  // « Les 10 derniers jours de novembre » : la fin de ce mois, et non les 10 jours avant aujourd'hui.
+  m = has(`(${NB}) derniere?s (jour|semaine)s? ${DU_MOIS}`) ?? has(`derniere?s (${NB}) (jour|semaine)s? ${DU_MOIS}`);
+  if (m && nombre(m[1]!) >= 1) {
+    const { from, to } = leMois(m[3], m[4], m[5]);
+    const debut = addDaysIso(to, 1 - nombre(m[1]!) * (m[2] === "semaine" ? 7 : 1));
+    return plage(debut > from ? debut : from, to);
+  }
+  // « Le premier week-end de décembre » : celui dont le samedi est dans le mois.
+  m = has(`(premier|1er|deuxieme|2e|2eme|troisieme|3e|3eme|quatrieme|4e|4eme|dernier) week end ${DU_MOIS}`);
+  if (m) {
+    const { from, to } = leMois(m[2], m[3], m[4]);
+    const rang = { p: 0, "1": 0, d: 1, "2": 1, t: 2, "3": 2, q: 3, "4": 3 }[m[1]![0]!]!;
+    const samedi =
+      m[1] === "dernier" ? dernierJour("samedi", to) : addDaysIso(prochainJour("samedi", from, false), 7 * rang);
+    return plage(samedi, addDaysIso(samedi, 1));
   }
   // « Le premier samedi de décembre », « le dernier dimanche de novembre ».
   m = has(`(premier|deuxieme|troisieme|quatrieme|dernier) (${J}) ${DU_MOIS}`);
@@ -443,6 +471,15 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (has("meme mois (?:de |que )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee|d avant|precedente?)")) {
     const x = monthOf(`${annee(today) - 1}${today.slice(4, 8)}01`);
     return faire("mois", x, `${MOIS_FR[Number(today.slice(5, 7)) - 1]} ${annee(today) - 1}`);
+  }
+  // « La même période l'an dernier » : le mois en cours jusqu'à hier, un an plus tôt.
+  if (
+    has(
+      "meme (?:periode|epoque|date)s? (?:de |que )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee|d avant|precedente?)",
+    )
+  ) {
+    const debut = monthOf(hier).from;
+    return plage(`${annee(debut) - 1}${debut.slice(4)}`, sameYearsBack({ from: debut, to: hier }, 1).to);
   }
   if (has("meme semaine (?:de |que )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee|d avant|precedente?)")) {
     const s = weekOf(addDaysIso(today, -364));

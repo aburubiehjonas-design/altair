@@ -35,7 +35,7 @@ function DeadLink({ status }: { status: "expired" | "invalid" | "missing" }) {
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
 export function WelcomeForm() {
-  const urlToken = useUrlToken();
+  const urlToken = useUrlToken({ onglet: true });
   const token = urlToken ?? "";
   const router = useRouter();
   const [loaded, setLoaded] = useState<LinkStatus | undefined>(undefined);

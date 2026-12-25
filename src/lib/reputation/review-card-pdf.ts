@@ -6,6 +6,7 @@
  * - « Planche » : la carte posée plusieurs fois sur une feuille A4 (recto en page 1, verso en page 2, placé en miroir
  *   pour l'impression recto verso bord long), avec repères de coupe.
  */
+import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { readFile } from "node:fs/promises";
 import path from "node:path";

@@ -206,6 +206,16 @@ describe("activité", () => {
     expect((await piece("terr")).state).toBe("manquant");
     await expect(saveActivity(as("rh"), est, answers)).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("seule la réponse changée est enregistrée : celles d'un collègue restent (C05-073)", async () => {
+    await saveActivity(A.ctx, est, { kind: "rapide", terrace: "oui", alcohol: "non", cameras: "non", fryer: "oui" });
+    await saveActivity(A.ctx, est, { music: "oui" });
+    const b = await adminBoard(A.ctx, est);
+    expect(b.establishment.kind).toBe("rapide");
+    expect(b.activity).toEqual({ terrace: true, alcohol: false, music: true, cameras: false, fryer: true });
+    await saveActivity(A.ctx, est, { music: "" });
+    expect((await adminBoard(A.ctx, est)).activity).toMatchObject({ terrace: true, music: null });
+  });
 });
 
 describe("dossier et accès du contrôleur", () => {

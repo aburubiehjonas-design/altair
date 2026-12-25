@@ -2,6 +2,7 @@
 import { ZodError } from "zod";
 import { PriceRequestError, answerPriceRequest, publicPriceRequest } from "@/lib/services/purchasing/price-requests";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { estRefus } from "@/lib/errors";
 import { asForm, asText } from "@/lib/web/action-args";
 
 export type AnswerState = { status: "idle" | "success" | "error"; message: string | null };
@@ -10,7 +11,9 @@ export async function priceRequestInfoAction(token: string) {
   token = asText(token);
   try {
     return await publicPriceRequest(String(token));
-  } catch {
+  } catch (e) {
+    // Panne : la page propose de réessayer, au lieu d'annoncer un lien qui ne marche plus (C12-089).
+    if (!estRefus(e)) throw e;
     return null;
   }
 }

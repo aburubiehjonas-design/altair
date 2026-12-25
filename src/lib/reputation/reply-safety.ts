@@ -1,14 +1,17 @@
 /**
  * Sécurité des réponses publiées sans relecture (v0.611.4, audit Marketing du 19/12/2026, MKX-01 à 04).
- * Fonctions pures, sans dépendance : utilisables côté serveur (publication automatique, enregistrement des modèles)
+ * Fonctions pures : utilisables côté serveur (publication automatique, enregistrement des modèles)
  * comme côté client.
  *
  * - Marqueur non remplacé (« @[Prénom] », « [Nom] », « {{prenom}} », « {prenom} ») : jamais publié.
  * - Réponse qui cite une autre note que celle de l'avis (« 3 étoiles » sur un avis 2 ★) : jamais publiée.
  * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, blessure, discrimination, gestes déplacés,
  *   menace juridique) : à relire.
+ * - Avis 1 ou 2 ★ dont un mot sort des reproches ordinaires (attente, prix, bruit, goût) : à relire (tour 29).
  * - Avis écrit dans une autre langue que la réponse : à relire (ou réponse ALTAIR écrite dans la langue de l'avis).
  */
+
+import { unusualWords } from "./ordinary-words";
 
 /** Marqueurs restés tels quels : @[…], […] avec des lettres, {{…}}, {…}. */
 const MARKER_RE = /@\[[^\]\n]{0,40}\]|\[[^\]\n]*[A-Za-zÀ-ÿ][^\]\n]{0,38}\]|\{\{[^}\n]{0,40}\}\}|\{[^{}\n]{0,40}\}/g;
@@ -159,6 +162,10 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       // Femme enceinte mal servie, sans retenir « dans l'enceinte du musée » ni « les enceintes trop fortes ».
       /(?<!l'|\b(?:une|les|des|ces|cette|leurs?|deux|grosses?|petites?) )\benceintes?\b/,
       /\b(?:bouts?|morceaux?|eclats?) d[e'] ?(?:verre|plastique|metal|ferraille)\b/,
+      // Tour 29 (CA21-04) : corps étranger, volaille ou porc mal cuits, sans retenir « un verre dans la main ».
+      /\b(?:verre|vis|clous?|agrafe|plastique|metal|caillou|pansement|ongle) dans (?:l[ea] |les |l'|m(?:on|a|es) |notre |nos |s(?:on|a|es) )(?!mains?\b|salle\b|terrasse\b)/,
+      /\b(?:poulet|volaille|porc|dinde|steak hache|viande hachee)s? (?:\w+ |n'){0,3}(?:crue?s?|roses?|pas (?:assez )?cuite?s?|mal cuite?s?)\b/,
+      /\bfuites? de gaz\b/,
       // Tour 27, avis de touristes : « threw up all night », « raw chicken », « glass in my salad » (sans « a glass of wine »).
       /\b(?:threw|throw|throwing) up\b/,
       /\b(?:glass|plastic|metal|wire|stones?|nails?|band aid|bandage|larvae?|spiders?) in (?:my|our|the|his|her) (?!hands?\b|room\b|terrace\b|garden\b)/,
@@ -220,6 +227,7 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       // Morsure, sans retenir « mordu de cuisine italienne ».
       /\bmord(?:ue?s?|re|ait)\b(?! d[e'])/,
       /\bmorsures?\b/,
+      /\bbrule(?:e|s|es)? (?:au|a la|aux|a l'|le |la |les )/,
       // Chute : « tombée dans l'escalier », sans retenir « tombés sur ce restaurant ».
       /\b(?:tomb|chut|gliss|trebuch)\w* (?:\w+ ){0,2}(?:dans|de|du|d'une?|sur|a cause d\w*) ?(?:l'|la |le |les |des |une? |ma |mon )?(?:escaliers?|marches?|chaise|tabouret|banquette|sol|carrelage)\b/,
       /\b(?:sol|carrelage|escaliers?|marches?) (?:\w+ )?glissante?s?\b/,
@@ -289,6 +297,11 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       /\b(?:report|reported|reporting) (?:you|them|this|it)\b/,
       /\b(?:staff|waiters?|waitress|owner|manager|chef|bartender) (?:was|were|is|are|seemed) (?:\w+ )?(?:drunk|high|stoned)\b/,
       /\b(?:inappropriate|inappropriately|creepy|sue you|sue them)\b/,
+      // Tour 29 : personne mise à l'écart ou filmée, insulte sur l'origine.
+      /\bfauteuils? roulants?\b|\bhandicap\w*|\bwheelchair\b/,
+      /\bsales? (?:arabe|noire?|juif|juive|etrangere?|asiatique|chinoise?|gitane?|pede|gouine|race)s?\b/,
+      /\b(?:film|photographi)\w* (?:\w+ ){0,3}(?:toilettes|a (?:mon|notre|son) insu)\b/,
+      /\brefuse (?:\w+ )?(?:l'entree|de (?:nous |me |la |le |les )?(?:servir|laisser entrer))\b/,
       /\b(?:rubat[oai]|robaron|robado|gestohlen|bestohlen|razzist[aie]|rassistisch|racistas?)\b/,
     ],
   },
@@ -388,6 +401,8 @@ export function checkAutoReply(
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
   const topics =
     review.rating <= 3 ? sensitiveTopics(`${review.text ?? ""}\n${review.translation ?? ""}`).map((t) => t.label) : [];
+  // Avis négatif : une liste de sujets graves est toujours incomplète, un seul mot inhabituel suffit à demander une relecture.
+  const unusual = review.rating <= 2 && !topics.length ? unusualWords(review.translation || review.text) : [];
   const language = reviewLanguage(review.text);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
@@ -396,6 +411,10 @@ export function checkAutoReply(
       `la réponse parle de ${wrongRatings[0]} étoile${wrongRatings[0]! > 1 ? "s" : ""} sur un avis ${review.rating} ★`,
     );
   if (topics.length) hold.push(`avis sensible (${topics.join(", ")}) : à relire`);
+  if (unusual.length)
+    hold.push(
+      `avis négatif avec des mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
+    );
   if (language && language !== replyLanguage)
     hold.push(
       `avis en ${language === "en" ? "anglais" : "français"}, réponse en ${replyLanguage === "en" ? "anglais" : "français"}`,

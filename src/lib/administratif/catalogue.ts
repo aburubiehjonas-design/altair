@@ -637,6 +637,16 @@ export function progressOf(states: readonly PieceState[]): Progress {
 }
 export const isComplete = (p: Progress) => p.total > 0 && p.ready === p.total;
 
+/** Mot du bouton d'une pièce à traiter : en lecture seule, « Ajouter » menait à une page sans dépôt (C05-072). */
+export const pieceAction = (
+  p: { source: PieceSource; state: PieceState; badge?: string },
+  can: { deposit: boolean; postings: boolean },
+) => {
+  if (p.source === "affichage") return can.postings ? "Préparer" : "Voir";
+  if (!can.deposit || p.source !== "document" || p.state !== "manquant") return "Voir";
+  return p.badge ? "Renouveler" : "Ajouter";
+};
+
 export type Activity = Record<ActivityFlag, boolean | null>;
 /** Un contrôle ou une pièce est masqué seulement si la réponse « non » a été donnée (inconnu = montré). */
 export const concerned = (flag: ActivityFlag | undefined, a: Activity) => !flag || a[flag] !== false;

@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readPestDocument } from "@/lib/services/haccp/pest-control";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Contrat ou bon de passage nuisibles (v0.249) : servi seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
       },
     });
-  } catch {
-    return new Response("Document introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "haccp/nuisibles/document", "Document introuvable");
   }
 }

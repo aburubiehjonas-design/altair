@@ -18,6 +18,11 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     );
     // Audit 360° chantier 08, tour 25 : Administratif manquait dans « Mes modules » alors que ses tâches sont sur l'accueil.
     await owner.page.locator('[data-packs-home] a[data-pack="administratif"][href="/administratif"]').waitFor();
+    // Tour 29 : le nom d'un module d'un seul mot tient sur une ligne, jamais coupé au milieu.
+    const lines = await owner.page
+      .locator('[data-packs-home] a[data-pack="administratif"] span.line-clamp-2')
+      .evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    assert.equal(lines, 1, "« Administratif » sur une seule ligne");
     await shot(owner.page, "02-dashboard");
   });
 

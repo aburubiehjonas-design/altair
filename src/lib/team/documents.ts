@@ -194,6 +194,27 @@ export const partTimeChanges = (who: string) =>
 export const isPartTime = (c: Pick<ContractData, "kind" | "weeklyHours">) =>
   !!c.weeklyHours && Number(c.weeklyHours) < 35 && ["cdi", "cdd", "saisonnier"].includes(c.kind);
 
+/** Répartition des heures d'un temps partiel, reprise par tout avenant qui touche la durée (Cass. soc. 20/06/2013, n° 10-20.507). */
+export const partTimeClause = (c: Pick<ContractData, "partTimeSchedule">, who: string) =>
+  `La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(who)}`;
+
+/** L'avenant change-t-il la durée, ou la répartition, d'un temps partiel ? */
+const partTimeAmended = (prev: ContractData, next: ContractData) =>
+  isPartTime(next) &&
+  (Number(prev.weeklyHours ?? 0) !== Number(next.weeklyHours) ||
+    (prev.partTimeSchedule?.trim() || "") !== (next.partTimeSchedule?.trim() || ""));
+
+/**
+ * Renouvellement de la période d'essai (CCN HCR art. 13 ; L1221-21) : en CDI seulement, et jamais pour un employé de
+ * niveau I, échelon 1. Rend la raison du refus, ou null s'il est possible.
+ */
+export function trialRenewalBlocked(c: Pick<ContractData, "kind" | "level" | "step">): string | null {
+  if (c.kind !== "cdi") return "La période d'essai d'un contrat à durée déterminée ne se renouvelle pas.";
+  if (/^(I|1)$/i.test(c.level?.trim() ?? "") && c.step?.trim() === "1")
+    return "La convention HCR (art. 13) exclut le renouvellement de l'essai au niveau I, échelon 1.";
+  return null;
+}
+
 /** Informations manquantes empêchant un document correct (affichées à l'utilisateur, jamais inventées). */
 /**
  * Rédaction conforme (Jonas, 13/12/2026 : « prends ceux légal en France, pas besoin d'avocat, secteur HCR »).
@@ -234,7 +255,13 @@ export function legalWording(text: string, em: Pick<Employer, "videoSurveillance
   return t;
 }
 
-export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
+export function missingFor(
+  kind: HrDocKind,
+  em: Employer,
+  p: Person,
+  c: ContractData | null,
+  prev: ContractData | null = null,
+): string[] {
   const m: string[] = [];
   if (!em.representativeName) m.push("Nom du représentant de l'employeur (Réglages › Mes restaurants)");
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
@@ -249,10 +276,12 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
     if (c && !c.weeklyHours && c.kind !== "extra") m.push("Durée hebdomadaire du contrat");
     if (c && !c.monthlyGross && !c.hourlyRateGross) m.push("Rémunération du contrat");
   }
+  const schedule = "Répartition des heures par jour (temps partiel, C. trav. L3123-6) : fiche du salarié › Contrats";
+  // C02-127 : un avenant qui change la durée d'un temps partiel l'écrit aussi, sinon il est présumé à temps plein.
+  if (kind === "avenant" && c && prev && partTimeAmended(prev, c) && !c.partTimeSchedule?.trim()) m.push(schedule);
   if (kind === "contrat" && c) {
     // RH-003 (audit 13/12/2026) : mentions obligatoires vérifiées avant de générer.
-    if (isPartTime(c) && !c.partTimeSchedule?.trim())
-      m.push("Répartition des heures par jour (temps partiel, C. trav. L3123-6) : fiche du salarié › Contrats");
+    if (isPartTime(c) && !c.partTimeSchedule?.trim()) m.push(schedule);
     if (["cdd", "extra", "saisonnier"].includes(c.kind) && !em.pensionFund)
       m.push("Caisse de retraite complémentaire (CDD, C. trav. L1242-12) : Réglages › Mes restaurants");
   }
@@ -433,6 +462,7 @@ export function amendmentChanges(prev: ContractData, next: ContractData): string
     out.push(
       `Durée du travail : ${hoursTxt(new D(next.weeklyHours))} heures par semaine${np.hours ? `, soit ${hoursTxt(np.hours)} heures par mois` : ""} (au lieu de ${prev.weeklyHours ? `${hoursTxt(new D(prev.weeklyHours))} heures` : "non précisé"}).`,
     );
+  if (partTimeAmended(prev, next)) out.push(partTimeClause(next, "le salarié"));
   const pg = pp.gross,
     ng = np.gross;
   if (

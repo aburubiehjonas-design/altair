@@ -13,6 +13,12 @@ import { archivePlanAction, planAction } from "../actions";
 
 export const metadata: Metadata = { title: "Flux prévus" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
+/** Sorties d'abord : ce sont presque toujours elles que l'on prévoit. */
+const PLAN_GROUPS: { label: string; dirs: string[] }[] = [
+  { label: "Sorties", dirs: ["out"] },
+  { label: "Entrées", dirs: ["in"] },
+  { label: "Sortie ou entrée", dirs: ["any"] },
+];
 const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
 
 export default async function PlanPage({
@@ -110,11 +116,18 @@ export default async function PlanPage({
                 <Label htmlFor="p-cat" required>
                   Catégorie
                 </Label>
-                <select id="p-cat" name="category" required className={sel}>
-                  {BANK_CATEGORIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
+                <select id="p-cat" name="category" required defaultValue="" className={sel}>
+                  <option value="" disabled>
+                    Choisir…
+                  </option>
+                  {PLAN_GROUPS.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {BANK_CATEGORIES.filter((c) => g.dirs.includes(c.dir)).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>

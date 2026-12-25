@@ -331,6 +331,7 @@ export function OrderEditor({
         itemId: r.itemId,
         amount: norm(values[r.itemId]!.amount),
         unitPriceHt: norm(values[r.itemId]!.price || "0"),
+        shown: { unit: r.unit, packSize: r.packSize },
       })),
   });
   const shown = rows.filter(
@@ -367,16 +368,23 @@ export function OrderEditor({
     const was = saved.values[id];
     return v.amount !== (was?.amount ?? "") || (was ? v.price !== was.price : false);
   });
+  /** Unité et colis montrés pour un produit, sur le bon ou encore à ajouter. */
+  const unitOf = (id: string) => {
+    const other = others.find((o) => o[0] === id);
+    const r = rows.find((x) => x.itemId === id) ?? (other && otherRow(other, supplier.name));
+    return r ? `${r.unit}|${r.packSize ?? 1}` : null;
+  };
   const draft = useDraft(
     draftKey,
-    JSON.stringify({ base, head, values: Object.fromEntries(changed) } satisfies OrderDraft),
+    JSON.stringify({
+      base,
+      head,
+      values: Object.fromEntries(changed),
+      units: Object.fromEntries(changed.map(([id]) => [id, unitOf(id) ?? ""])),
+    } satisfies OrderDraft),
     changed.length > 0 || head.expectedDate !== saved.head.expectedDate || head.comment !== saved.head.comment,
   );
-  const found = parseOrderDraft(
-    draft.found,
-    base,
-    (id) => rows.some((r) => r.itemId === id) || others.some((o) => o[0] === id),
-  );
+  const found = parseOrderDraft(draft.found, base, unitOf);
   const resume = () => {
     if (!found) return;
     const missing = Object.keys(found.values).filter((id) => !rows.some((r) => r.itemId === id));
@@ -945,6 +953,7 @@ export function ReceptionForm({
           const bad = less || (okNum(v.p) && new D(norm(v.p)).gt(l.unitPriceHt)) || tooWarm(l);
           return (
             <li key={l.id}>
+              <input type="hidden" name={`ro:${l.id}`} value={l.base.quantity} />
               <input type="hidden" name={`rq:${l.id}`} value={sentQ(l, v.q)} />
               <input type="hidden" name={`rp:${l.id}`} value={sentP(l, v.p)} />
               <input type="hidden" name={`rn:${l.id}`} value={x.note ?? ""} />

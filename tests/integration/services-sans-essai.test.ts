@@ -114,6 +114,40 @@ describe("automatisations", () => {
     // Ce qui n'est pas connu est écrit comme tel, jamais inventé.
     expect(texte).toContain("marque Donnée manquante");
   });
+
+  it("deux alertes sur la même page : une règle avec délai les annonce ensemble, sans erreur (C19-192)", async () => {
+    await createRule(A.ctx, {
+      name: "Pannes qui durent",
+      trigger: "maintenance",
+      recipientIds: [A.userId],
+      delayMinutes: 60,
+    });
+    const recues = async () =>
+      (await messages("automatisation")).filter((m) => m.body?.startsWith("Pannes qui durent"));
+    await runAutomations(A.org.id, JOUR, 12, db, midi);
+    expect(await recues()).toHaveLength(0);
+    await runAutomations(A.org.id, JOUR, 13, db, new Date(midi.getTime() + 61 * 60_000));
+    const [recue, ...autres] = await recues();
+    expect(autres).toHaveLength(0);
+    expect(recue!.title).toBe("Bistrot fictif : 1 panne bloquante");
+    expect(recue!.body).toContain("Aussi : Bistrot fictif : entretien en retard");
+  });
+
+  it("une règle dont la lecture échoue n'empêche pas les suivantes (C19-193)", async () => {
+    const regles = schema.automationRules;
+    const lendemain = "2026-12-16";
+    // Horaire illisible, comme une ancienne donnée abîmée : la première règle échoue à la lecture.
+    const abimee = await createRule(A.ctx, { name: "Abîmée", trigger: "maintenance", recipientIds: [A.userId] });
+    await db
+      .update(regles)
+      .set({ conditions: { keyword: 12 as unknown as string }, createdAt: new Date("2020-01-01") })
+      .where(eq(regles.id, abimee.id));
+    await createRule(A.ctx, { name: "Saine", trigger: "maintenance", recipientIds: [A.userId] });
+    await runAutomations(A.org.id, lendemain, 12, db, new Date(`${lendemain}T12:00:00+01:00`));
+    const recues = (await messages("automatisation")).map((m) => m.body ?? "");
+    expect(recues.some((b) => b.startsWith("Saine"))).toBe(true);
+    expect(recues.some((b) => b.startsWith("Abîmée"))).toBe(false);
+  });
 });
 
 describe("alertes de sécurité", () => {

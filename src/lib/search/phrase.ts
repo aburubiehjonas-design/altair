@@ -81,6 +81,9 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
     : { name, families: [...new Set(words.flatMap((w) => [...(FAMILY_OF.get(key(w)) ?? [])]))] };
 }
 
+/** Mots sans rien nommer (« du », « les », « quelles »). */
+export const isLinkWord = (w: string): boolean => LINK_WORDS.includes(wordKey(w));
+
 const PERIOD_WORDS = new Set([
   ...MOMENTS,
   ...DATE_WORDS,

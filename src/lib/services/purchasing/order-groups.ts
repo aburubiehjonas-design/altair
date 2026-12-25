@@ -49,6 +49,9 @@ export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: 
 export const groupStatus = (status: string, liveOrders: number) =>
   status === "sent" && liveOrders === 0 ? "cancelled" : status;
 
+/** Bon déjà parti (envoyé, confirmé ou reçu). */
+const isSent = (status: string) => status !== "draft" && status !== "cancelled";
+
 export const orderGroupSchema = z.object({
   supplierId: z.string().uuid("Fournisseur obligatoire"),
   expectedDate: z
@@ -136,8 +139,10 @@ export async function createOrderGroup(
   assertPermission(ctx, "purchases.manage");
   const v = orderGroupSchema.parse(input);
   for (const e of v.establishmentIds) await requireEstablishment(ctx, e, dbx);
-  const [g] = await dbx.transaction(async (tx) => {
-    const row = await tx
+  // Tout ou rien (C12-085) : serveur redémarré ou refus au milieu, il restait un groupe sans tous ses restaurants, ou un bon
+  // hors du groupe.
+  return dbx.transaction(async (tx) => {
+    const [g] = await tx
       .insert(G)
       .values({
         organizationId: ctx.organizationId,
@@ -152,32 +157,27 @@ export async function createOrderGroup(
       userId: ctx.userId,
       action: "purchase_order_group.create",
       entityType: "purchase_order_group",
-      entityId: row[0]!.id,
+      entityId: g!.id,
       after: { supplierId: v.supplierId, establishments: v.establishmentIds.length },
     });
-    return row;
-  });
-  let prefilled = 0;
-  try {
+    let prefilled = 0;
     for (const establishmentId of v.establishmentIds) {
       const o = await createOrder(
         ctx,
         { establishmentId, supplierId: v.supplierId, expectedDate: v.expectedDate, comment: v.comment ?? undefined },
-        dbx,
+        tx,
       );
-      await dbx.update(O).set({ groupId: g!.id }).where(eq(O.id, o.id));
+      // Dans une transaction, l'heure par défaut est la même pour tous : l'ordre choisi des restaurants se perdrait.
+      await tx
+        .update(O)
+        .set({ groupId: g!.id, createdAt: sql`clock_timestamp()` })
+        .where(eq(O.id, o.id));
       if (!v.prefill) continue;
-      prefilled += await prefillOrder(ctx, { id: o.id, expectedDate: v.expectedDate, comment: v.comment }, dbx);
+      prefilled += await prefillOrder(ctx, { id: o.id, expectedDate: v.expectedDate, comment: v.comment }, tx);
     }
-  } catch (e) {
-    // Fournisseur introuvable ou autre refus : le groupe vide est retiré, rien ne reste à moitié créé.
-    const left = await dbx.select({ id: O.id }).from(O).where(eq(O.groupId, g!.id));
-    for (const o of left) await deleteDraftOrder(ctx, o.id, dbx);
-    await dbx.delete(G).where(eq(G.id, g!.id));
-    throw e;
-  }
-  await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id));
-  return { id: g!.id, prefilled };
+    await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id);
+    return { id: g!.id, prefilled };
+  });
 }
 
 /** Ajoute un établissement à une commande groupée en brouillon, prérempli comme ceux de la création. */
@@ -216,7 +216,9 @@ export async function addGroupEstablishment(
 export async function setOrderGroupDate(ctx: AccessContext, id: string, date: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const expectedDate = orderGroupSchema.shape.expectedDate.parse(date);
-  const { g } = await loadGroup(ctx, id, dbx);
+  const { g, children } = await loadGroup(ctx, id, dbx);
+  if (g.status === "draft" && children.some((c) => isSent(c.status)))
+    throw new OrderError("Un bon est déjà envoyé : la date de la commande groupée ne change plus.");
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(G)
@@ -424,7 +426,7 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   const filled = drafts.filter((c) => counts.some((x) => x.orderId === c.id && x.n > 0));
   // Audit ChatGPT OPS-15 (v0.563) : après un envoi interrompu, une relance reprend les bons restants et termine le groupe,
   // même si tous les bons sont déjà partis (avant : « Ajoutez des produits », groupe bloqué en brouillon).
-  const alreadySent = children.filter((c) => c.status !== "draft" && c.status !== "cancelled");
+  const alreadySent = children.filter((c) => isSent(c.status));
   if (!filled.length && !alreadySent.length)
     throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
   // Contrôles avant le premier bon : rien ne part si le groupe entier ne peut pas partir. Minimum du fournisseur vérifié sur
@@ -501,12 +503,26 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   throw new OrderError("Numérotation impossible, réessayez.");
 }
 
-/** Annule une commande groupée en brouillon : ses bons en brouillon sont supprimés. */
-export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/**
+ * Annule une commande groupée en brouillon : ses bons en brouillon sont supprimés. Envoi interrompu : les bons déjà partis
+ * restent dus par le fournisseur, la commande groupée est donc terminée avec eux au lieu d'être dite « Annulée » (C03-189).
+ * Rend le nombre de bons déjà partis.
+ */
+export async function cancelOrderGroup(
+  ctx: AccessContext,
+  id: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
   assertPermission(ctx, "purchases.manage");
   const { g, children } = await loadGroup(ctx, id, dbx);
   if (g.status !== "draft") throw new OrderError("Commande déjà envoyée : annulez chaque bon depuis sa page.");
   for (const c of children.filter((x) => x.status === "draft")) await deleteDraftOrder(ctx, c.id, dbx);
+  const kept = children.filter((c) => isSent(c.status)).length;
+  if (kept) {
+    await sendOrderGroup(ctx, id, today, dbx);
+    return kept;
+  }
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(G)
@@ -522,6 +538,7 @@ export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB =
       entityId: id,
     });
   });
+  return 0;
 }
 
 /** Commentaire écrit sur un bon du groupe, sans celui du groupe (déjà transmis en bas de l'e-mail) ; null s'il ne reste rien. */

@@ -59,6 +59,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     if (!res.ok || !res.body || type.startsWith("text/html")) {
       await res.body?.cancel().catch(() => undefined);
       await clean();
+      // Panne et non refus : le fichier existe toujours.
+      if (res.status >= 500)
+        return page("Fichier indisponible", "ALTAIR n'a pas pu lire ce fichier. Réessayez dans un instant.", 503);
       return page(
         "Fichier indisponible",
         res.status === 404

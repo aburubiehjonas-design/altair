@@ -11,7 +11,15 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
-import { PennylaneError, pennylanePut, pennylaneUpload, pennylaneWrite, type Fetcher } from "@/lib/pennylane/client";
+import {
+  PennylaneError,
+  cancelledInPennylane,
+  notDueInPennylane,
+  pennylanePut,
+  pennylaneUpload,
+  pennylaneWrite,
+  type Fetcher,
+} from "@/lib/pennylane/client";
 import { D, Money, fromHT } from "@/lib/finance";
 import { connection } from "@/lib/services/finance/pennylane";
 import { clearPennylaneLists } from "@/lib/services/finance/pennylane-lists";
@@ -1107,6 +1115,8 @@ export async function matchInvoiceToTransaction(
     );
   if (!inv || !["supplier_invoice", "customer_invoice"].includes(inv.kind) || !/^\d+$/.test(inv.externalId))
     throw new PennylaneError("Facture introuvable.", null, "introuvable");
+  if (notDueInPennylane(inv.raw as Record<string, unknown>))
+    throw new PennylaneError("Facture annulée ou en brouillon dans Pennylane.", 422);
   const base = inv.kind === "supplier_invoice" ? "supplier_invoices" : "customer_invoices";
   await write(
     connId,
@@ -1424,6 +1434,8 @@ export async function customerInvoiceAction(
   const { r, token, connId } = await saleTarget(ctx, recordId, dbx);
   const raw = r.raw as Record<string, unknown>;
   const R = schema.pennylaneRecords;
+  // Annulée ou supprimée dans Pennylane : ni envoyée au client, ni marquée payée (C19-188).
+  if (cancelledInPennylane(raw)) throw new PennylaneError("Facture annulée dans Pennylane.", 422);
   const base = `/customer_invoices/${r.externalId}`;
   let patch: Partial<typeof R.$inferInsert> = {};
   if (action === "finalize") {

@@ -46,6 +46,10 @@ export function ActivityForm({
       </summary>
       <form action={action} className="border-t border-border p-4">
         <input type="hidden" name="establishmentId" value={establishmentId} />
+        <input type="hidden" name="avant_kind" value={kind} />
+        {ACTIVITY_QUESTIONS.map((x) => (
+          <input key={x.flag} type="hidden" name={`avant_${x.flag}`} value={say(activity[x.flag])} />
+        ))}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <label className="block text-meta font-medium">
             <span className="mb-1.5 block">Type</span>

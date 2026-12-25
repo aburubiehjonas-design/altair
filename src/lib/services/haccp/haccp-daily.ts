@@ -10,6 +10,7 @@
 import { serviceDayBetween, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { SERVICE_SPLIT } from "@/lib/haccp/rules";
+import { enService, reglagesPasses, relevesAttendus, rythmeQuotidien } from "@/lib/services/haccp/reglages-passes";
 import { eveningServiceDays } from "@/lib/services/haccp/evening-service";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -74,11 +75,12 @@ export async function haccpDailyGrid(
         .select({
           id: E.id,
           perDay: E.readingsPerDay,
+          tracked: E.tempTracked,
+          archivedAt: E.archivedAt,
           created: sql<string>`${serviceDayOf(E.createdAt)}::text`,
-          archived: sql<string | null>`${serviceDayOf(E.archivedAt)}::text`,
         })
         .from(E)
-        .where(and(eq(E.organizationId, org), eq(E.establishmentId, establishmentId), eq(E.tempTracked, true))),
+        .where(and(eq(E.organizationId, org), eq(E.establishmentId, establishmentId))),
       // Relevés comptés par équipement et par jour, plafonnés au nombre attendu (un relevé de trop ne compense pas un oubli).
       dbx
         .select({ day: sql<string>`${serviceDayOf(R.readAt)}::text`, eq: R.equipmentId, n: sql<number>`count(*)::int` })
@@ -97,18 +99,14 @@ export async function haccpDailyGrid(
         .select({
           id: T.id,
           freq: T.frequency,
+          zoneId: Z.id,
+          archivedAt: T.archivedAt,
+          zoneArchivedAt: Z.archivedAt,
           created: sql<string>`${serviceDayOf(T.createdAt)}::text`,
-          archived: sql<string | null>`${serviceDayOf(sql`coalesce(${T.archivedAt}, ${Z.archivedAt})`)}::text`,
         })
         .from(T)
         .innerJoin(Z, eq(Z.id, T.zoneId))
-        .where(
-          and(
-            eq(T.organizationId, org),
-            eq(Z.establishmentId, establishmentId),
-            sql`${T.frequency} IN ('jour', 'service')`,
-          ),
-        ),
+        .where(and(eq(T.organizationId, org), eq(Z.establishmentId, establishmentId))),
       dbx
         .select({
           day: sql<string>`${serviceDayOf(C.doneAt)}::text`,
@@ -122,7 +120,6 @@ export async function haccpDailyGrid(
             eq(C.organizationId, org),
             eq(C.establishmentId, establishmentId),
             isNull(C.cancelledAt),
-            sql`${T.frequency} IN ('jour', 'service')`,
             serviceDayBetween(C.doneAt, from, to),
           ),
         )
@@ -131,8 +128,8 @@ export async function haccpDailyGrid(
       dbx
         .select({
           id: CT.id,
+          archivedAt: CT.archivedAt,
           created: sql<string>`${serviceDayOf(CT.createdAt)}::text`,
-          archived: sql<string | null>`${serviceDayOf(CT.archivedAt)}::text`,
         })
         .from(CT)
         .where(and(eq(CT.organizationId, org), eq(CT.establishmentId, establishmentId))),
@@ -202,22 +199,84 @@ export async function haccpDailyGrid(
         )
         .groupBy(sql`1`),
     ]);
-  type Item = { id: string; created: string; archived: string | null; perDay?: number };
-  const activeOn = (x: Item, d: string) =>
-    (d === today ? x.created <= d : x.created < d) && (!x.archived || x.archived > d);
+  // Un jour passé est jugé avec les réglages qui valaient ce jour-là, comme dans le dossier (C01-201).
+  const [eqAt, taskAt, zoneAt, listAt] = await Promise.all([
+    reglagesPasses(
+      dbx,
+      [org],
+      "equipment",
+      equip.map((e) => e.id),
+      from,
+    ),
+    reglagesPasses(
+      dbx,
+      [org],
+      "cleaning_task",
+      tasks.map((t) => t.id),
+      from,
+    ),
+    reglagesPasses(dbx, [org], "cleaning_zone", [...new Set(tasks.map((t) => t.zoneId))], from),
+    reglagesPasses(
+      dbx,
+      [org],
+      "checklist_template",
+      templates.map((t) => t.id),
+      from,
+    ),
+  ]);
+  /** Rythme d'un poste un jour donné : « service », « jour », ou rien de quotidien. */
+  const rythme = (t: (typeof tasks)[number], d: string) => {
+    const task = { archivedAt: t.archivedAt, frequency: t.freq },
+      zone = { archivedAt: t.zoneArchivedAt };
+    return d === today
+      ? rythmeQuotidien([task], [zone], d)
+      : rythmeQuotidien(taskAt(t.id, d, task), zoneAt(t.zoneId, d, zone), d);
+  };
+  /** `perDay` : ce qui est attendu ce jour-là, zéro si l'équipement ou le poste n'était pas suivi. */
+  type Item = { id: string; created: string; daily: boolean; perDay: (d: string) => number };
+  const equipItems: Item[] = equip.map((e) => {
+    const actuel = { archivedAt: e.archivedAt, readingsPerDay: e.perDay, tempTracked: e.tracked };
+    return {
+      id: e.id,
+      created: e.created,
+      daily: e.tracked,
+      perDay: (d) => relevesAttendus(d === today ? [actuel] : eqAt(e.id, d, actuel), d),
+    };
+  });
+  const taskItems: Item[] = tasks.map((t) => ({
+    id: t.id,
+    created: t.created,
+    daily: t.freq === "jour" || t.freq === "service",
+    perDay: (d) => (rythme(t, d) ? 1 : 0),
+  }));
+  const listItems: Item[] = templates.map((t) => {
+    const actuel = { archivedAt: t.archivedAt };
+    return {
+      id: t.id,
+      created: t.created,
+      daily: true,
+      perDay: (d) => ((d === today ? [actuel] : listAt(t.id, d, actuel)).every((r) => enService(r, d)) ? 1 : 0),
+    };
+  });
+  const activeOn = (x: Item, d: string) => (d === today ? x.created <= d : x.created < d) && x.perDay(d) > 0;
   /** Fait sur attendu un jour donné. Sans rien d'attendu (jour de création), ce qui a été fait reste affiché. */
   const cell = (items: Item[], done: Map<string, number>, d: string): DailyCell => {
-    const n = (x: Item) => Math.min(done.get(`${x.id}|${d}`) ?? 0, x.perDay ?? 1);
+    const n = (x: Item) => Math.min(done.get(`${x.id}|${d}`) ?? 0, x.perDay(d) || 1);
     const active = items.filter((x) => activeOn(x, d));
     const sum = (list: Item[], f: (x: Item) => number) => list.reduce((s, x) => s + f(x), 0);
-    return { done: sum(active.length ? active : items, n), expected: sum(active, (x) => x.perDay ?? 1) };
+    return {
+      done: sum(active.length ? active : items.filter((x) => x.daily), n),
+      expected: sum(active, (x) => x.perDay(d)),
+    };
   };
   const readDone = new Map(readings.map((r) => [`${r.eq}|${r.day}`, Number(r.n)]));
   const nowHHMM = serviceHHMM(now);
-  const services = new Set(tasks.filter((t) => t.freq === "service").map((t) => t.id));
+  const services = new Set(
+    tasks.flatMap((t) => days.filter((d) => rythme(t, d) === "service").map((d) => `${t.id}|${d}`)),
+  );
   /** Le midi est fait, le service du soir ne l'est pas encore (aujourd'hui : demandé à partir de 17 h). */
   const eveningMissing = (task: string, d: string, evening: boolean) =>
-    services.has(task) && !evening && evenings.has(d) && (d !== today || nowHHMM >= SERVICE_SPLIT);
+    services.has(`${task}|${d}`) && !evening && evenings.has(d) && (d !== today || nowHHMM >= SERVICE_SPLIT);
   const halfDone = new Set(
     cleaned.filter((c) => eveningMissing(c.task, c.day, c.evening)).map((c) => `${c.task}|${c.day}`),
   );
@@ -251,7 +310,7 @@ export async function haccpDailyGrid(
         module: "temperatures",
         label: "Relevés de température",
         href: `/haccp/releves${q}`,
-        cells: days.map((d) => cell(equip, readDone, d)),
+        cells: days.map((d) => cell(equipItems, readDone, d)),
       },
       // Sans livraison attendue d'après les commandes, pas d'objectif : seul le nombre de contrôles faits est affiché.
       {
@@ -264,13 +323,13 @@ export async function haccpDailyGrid(
         module: "nettoyage",
         label: "Nettoyage quotidien",
         href: `/haccp/nettoyage${q}`,
-        cells: days.map((d) => (d === today && cleanToday ? cleanToday : cell(tasks, cleanDone, d))),
+        cells: days.map((d) => (d === today && cleanToday ? cleanToday : cell(taskItems, cleanDone, d))),
       },
       {
         module: "checklists",
         label: "Listes de contrôle",
         href: `/haccp/checklists${q}`,
-        cells: days.map((d) => cell(templates, runDone, d)),
+        cells: days.map((d) => cell(listItems, runDone, d)),
       },
       {
         module: "huiles",

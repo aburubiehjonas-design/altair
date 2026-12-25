@@ -299,4 +299,39 @@ describe("Mercuriales reçues par e-mail", () => {
     // Le lendemain, l'adresse reçoit de nouveau.
     expect(await mailsToRead([entete("<neuf>")], new Date(now.getTime() + 25 * 3_600_000))).toEqual([true]);
   });
+
+  it("arrêt au milieu d'un groupe : les restaurants restants reçoivent leurs prix à la reprise, une seule fois (C12-086)", async () => {
+    const M = schema.priceListMails,
+      R = schema.priceListMailResults;
+    await db.update(schema.suppliers).set({ email: "contact@martin-mer.fr" }).where(eq(schema.suppliers.id, supB));
+    const m = mail(`boite+m-${groupToken}@gmail.com`, { attachments: [csv("Produit;Prix HT\nSaumon;20,40\n")] });
+    const t0 = new Date();
+    // Le serveur s'arrête quand vient le tour du deuxième restaurant.
+    await pool.query(`CREATE FUNCTION essai_arret() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN
+      IF (SELECT count(*) FROM price_list_mail_results WHERE mail_id = NEW.mail_id) >= 1 THEN RAISE EXCEPTION 'arrêt simulé'; END IF;
+      RETURN NEW; END $$`);
+    await pool.query(
+      "CREATE TRIGGER essai_arret BEFORE INSERT ON price_list_mail_results FOR EACH ROW EXECUTE FUNCTION essai_arret()",
+    );
+    try {
+      await expect(processPriceListMail(m, t0)).rejects.toThrow();
+    } finally {
+      await pool.query("DROP TRIGGER essai_arret ON price_list_mail_results; DROP FUNCTION essai_arret()");
+    }
+    const [row] = await db.select().from(M).where(eq(M.messageId, m.messageId));
+    const faits = () => db.select({ org: R.organizationId }).from(R).where(eq(R.mailId, row!.id));
+    expect(await faits()).toHaveLength(1);
+    expect(row!.status).toBe("erreur");
+
+    // Tout de suite après, il peut encore tourner ailleurs ; une demi-heure plus tard, il est repris.
+    const entete = [{ messageId: m.messageId, tokens: [groupToken] }];
+    expect(await mailsToRead(entete, new Date(t0.getTime() + 60_000))).toEqual([false]);
+    const plusTard = new Date(t0.getTime() + 31 * 60_000);
+    expect(await mailsToRead(entete, plusTard)).toEqual([true]);
+    await processPriceListMail(m, plusTard);
+    expect(new Set((await faits()).map((r) => r.org))).toEqual(new Set([A.org.id, B.org.id]));
+    expect(await faits()).toHaveLength(2);
+    expect((await db.select().from(M).where(eq(M.id, row!.id)))[0]).toMatchObject({ status: "traite", error: null });
+    expect(await mailsToRead(entete, new Date(plusTard.getTime() + 3_600_000))).toEqual([false]);
+  });
 });

@@ -4,6 +4,8 @@
  * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
  * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
  */
+import "@/lib/documents/pdf-rapide";
+import { souffleur } from "@/lib/web/souffleur";
 import { pluriel } from "@/lib/format/pluriel";
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
@@ -202,7 +204,9 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       size: 10,
       color: MUTED,
     });
-  p.rows.forEach((r, idx) => {
+  const souffler = souffleur();
+  for (const [idx, r] of p.rows.entries()) {
+    await souffler();
     if (idx > 0 && p.newPagePerEmployee) newPage();
     ensure(40 + headH + rowH * 2, false);
     put(page, r.employee.name, M, y - 12, { size: 11.5, font: bold });
@@ -282,7 +286,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       page.drawImage(img, { x: W - M - 8 - s.width, y: y - 46, width: s.width, height: s.height });
     }
     y -= 64;
-  });
+  }
 
   // Note de bas de page + pagination
   pages.forEach((pg, i) => {
@@ -300,5 +304,5 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     );
     put(pg, `${i + 1}/${pageNo}`, M, 26, { size: 7, color: MUTED, width: W - 2 * M, align: "right" });
   });
-  return doc.save();
+  return doc.save({ objectsPerTick: 20 });
 }

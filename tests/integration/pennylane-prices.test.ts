@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -189,6 +189,32 @@ describe("Prix des articles et coût des fiches depuis les factures Pennylane", 
     const r = (await getRecipe(A.ctx, recipe))!;
     // 0,3 kg × 5 + 0,25 kg × 0,95 + 4 g × 0,038 = 1,5 + 0,2375 + 0,152 = 1,8895
     expect(r.cost.totalCost!.toFixed()).toBe("1.89"); // arrondi au centime
+  });
+
+  it("plus de 2 000 lignes : un article acheté avant elles garde son dernier prix, le compte est juste (C19-189)", async () => {
+    const P = schema.pennylaneItemPrices;
+    const before = await pennylanePriceReview(A.ctx, est);
+    const [some] = await db.select().from(P).where(eq(P.itemId, ent));
+    const extra = Array.from({ length: 2100 }, (_, i) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      recordId: some!.recordId,
+      lineIndex: 1000 + i,
+      itemId: pdt,
+      invoiceDate: daysAgo(1),
+      supplierName: "Primeurs Démo",
+      label: "Pommes de terre",
+      quantity: "1",
+      unitPriceHt: "0.90",
+      method: some!.method,
+    }));
+    for (let i = 0; i < extra.length; i += 500) await db.insert(P).values(extra.slice(i, i + 500));
+    const after = await pennylanePriceReview(A.ctx, est);
+    expect(after.linkedLines).toBe(before.linkedLines + 2100);
+    expect(after.latest.map((l) => l.itemId).sort()).toEqual(before.latest.map((l) => l.itemId).sort());
+    expect(after.latest.find((l) => l.itemId === ent)).toMatchObject({ price: "5.000000", lines: 1 });
+    expect(after.latest.find((l) => l.itemId === pdt)).toMatchObject({ price: "0.900000", lines: 2101 });
+    await db.delete(P).where(gte(P.lineIndex, 1000));
   });
 
   it("nouvelle facture plus chère : le coût de la fiche se met à jour tout seul ; historique et isolation", async () => {

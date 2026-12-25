@@ -671,6 +671,32 @@ export const markXhsScheduledThere = (ctx: AccessContext, id: string, now = new 
     dbx,
   );
 
+/**
+ * « Pas encore publiée » (appli MARKETING, tour 33) : « C'est publié » touché trop tôt, ou le site officiel ne l'a pas fait
+ * paraître. Elle redevient à publier, sans rappel de commentaires ; des chiffres déjà recopiés prouvent qu'elle est parue.
+ */
+export const reopenXhsPost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
+  move(
+    ctx,
+    id,
+    "xiaohongshu.post_reopen",
+    ["publiee", "programmee"],
+    (r, p) => {
+      if (r.statsAt)
+        throw new XiaohongshuError("Des chiffres sont déjà recopiés pour cette publication : elle est bien parue.");
+      return {
+        status: "prete",
+        publishedAt: null,
+        remindAt: p.remindPublish && r.scheduledAt.getTime() > now.getTime() ? r.scheduledAt : null,
+        commentsStep: 0,
+        commentsAt: null,
+        commentsDue: false,
+      };
+    },
+    now,
+    dbx,
+  );
+
 /** « Me le rappeler dans une heure ». */
 export const snoozeXhsPost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
   move(

@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readStudioLogo } from "@/lib/services/marketing/studio";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Logo de l'établissement pour le Studio (l'identifiant est celui de l'établissement). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Logo introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "studio/logo", "Logo introuvable");
   }
 }
