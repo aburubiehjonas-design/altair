@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1475)** : IA.LTAIR et sécurité (audit 360°, chantier 06, tour 29) : dates des contrôles lues dans le registre, panne ouverte depuis la recherche.
+**25/12/2026 (v0.1431)** : IA.LTAIR et sécurité (audit 360°, chantier 06, tour 29) : dates des contrôles lues dans le registre, panne ouverte depuis la recherche.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 

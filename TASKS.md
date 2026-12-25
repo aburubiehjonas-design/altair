@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 29 (v0.1475) : registre de sécurité lu par IA.LTAIR, recherche et export d'accident (C06-127 à C06-129).
+- [x] Audit 360°, chantier 06 Sécurité, tour 29 (v0.1431) : registre de sécurité lu par IA.LTAIR, recherche et export d'accident (C06-127 à C06-129).
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
 - [x] Administration ALTAIR, tour 28 (v0.1397) : journal qui dit sur quoi porte chaque geste, comptes bloqués tous listés, départs et usage par module complets (C14-101 à C14-104).
