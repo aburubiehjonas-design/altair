@@ -635,12 +635,16 @@ export async function coutDuPlanning(d: Demande): Promise<Bloc> {
   };
   const lus = d.sites.slice(0, SITES_MAX);
   const xs = await Promise.all(
-    lus.map(async (s) => ({ s, w: (await planningCostStrip(d.ctx, s.id, semaine.from)).week })),
+    lus.map(async (s) => {
+      const { week: w, laborSeen } = await planningCostStrip(d.ctx, s.id, semaine.from);
+      return { s, w, reserve: !laborSeen && w.cost === null && w.plannedMinutes > w.missingRateMinutes };
+    }),
   );
   const poses = xs.filter((x) => x.w.plannedMinutes > 0);
   const couts = poses.flatMap((x) => (x.w.cost === null ? [] : [Money.of(x.w.cost)]));
   const minutes = poses.reduce((n, x) => n + x.w.plannedMinutes, 0);
   const sansTaux = poses.reduce((n, x) => n + x.w.missingRateMinutes, 0);
+  const reserve = poses.some((x) => x.reserve);
   const complet = couts.length === poses.length && !sansTaux && poses.every((x) => x.w.loaded);
   const heures = (m: number) =>
     `${Math.floor(m / 60).toLocaleString("fr-FR")} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
@@ -650,7 +654,9 @@ export async function coutDuPlanning(d: Demande): Promise<Bloc> {
       ? "Aucun horaire n'est posé sur cette semaine : il n'y a pas encore de coût."
       : couts.length
         ? `${formatEUR(Money.sum(couts))} pour ${heures(minutes)} posées.`
-        : `${heures(minutes)} posées, mais aucun taux horaire n'est connu : je ne peux pas donner le coût.`,
+        : reserve
+          ? `${heures(minutes)} posées. Leur coût est réservé aux personnes qui lisent la paie ou la Finance.`
+          : `${heures(minutes)} posées, mais aucun taux horaire n'est connu : je ne peux pas donner le coût.`,
     chiffres: [],
     certitude: !poses.length || !couts.length ? "absente" : complet ? "sure" : "partielle",
     sources: ["Planning", "Contrats de l'équipe"],
@@ -662,8 +668,8 @@ export async function coutDuPlanning(d: Demande): Promise<Bloc> {
             lignes: poses.map((x) => [
               x.s.name,
               heures(x.w.plannedMinutes),
-              x.w.cost === null ? "Donnée manquante" : formatEUR(Money.of(x.w.cost)),
-              x.w.costPct === null ? "Donnée manquante" : pct(toDecimal(x.w.costPct)),
+              x.w.cost === null ? (x.reserve ? "Réservé" : "Donnée manquante") : formatEUR(Money.of(x.w.cost)),
+              x.w.costPct === null ? (x.reserve ? "Réservé" : "Donnée manquante") : pct(toDecimal(x.w.costPct)),
             ]),
           },
         }
