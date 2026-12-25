@@ -35,6 +35,10 @@ afterAll(async () => {
   await pool.end();
 });
 
+/** Contenu sans les identifiants tirés au hasard : l'un d'eux pouvait contenir par chance les chiffres cherchés. */
+const sansIdentifiants = (ligne: unknown) =>
+  JSON.stringify(ligne).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+
 describe("IBAN d'un salarié changé (C13-059)", () => {
   const base = () => ({ establishmentId: est, team: "Cuisine", firstName: "Lucie", birthName: "Martin" });
   const mails = async (to: string) =>
@@ -67,7 +71,7 @@ describe("IBAN d'un salarié changé (C13-059)", () => {
     const [n, ...rest] = await recues();
     expect(rest).toHaveLength(0);
     expect(n).toMatchObject({ title: "L'IBAN de votre fiche salarié a été changé", href: "/mon-planning/moi" });
-    expect(JSON.stringify(n)).not.toMatch(/2606|0189/);
+    expect(sansIdentifiants(n)).not.toMatch(/2606|0189/);
 
     await updateEmployee(A.ctx, e.id, { ...base(), iban: "" });
     expect((await recues())[0]!.title).toBe("L'IBAN de votre fiche salarié a été retiré");
@@ -96,7 +100,7 @@ describe("IBAN d'un salarié changé (C13-059)", () => {
     const [mail, ...rest] = await mails("vraie@test.local");
     expect(rest).toHaveLength(0);
     expect(mail!.subject).toContain("IBAN de votre fiche salarié a été changé");
-    expect(JSON.stringify(mail)).not.toMatch(/2606|0189/);
+    expect(sansIdentifiants(mail)).not.toMatch(/2606|0189/);
     expect(await mails("fausse@test.local")).toHaveLength(0);
   });
 });
