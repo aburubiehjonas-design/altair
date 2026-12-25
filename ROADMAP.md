@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1552)** : audit 360°, chantier 13 cybersécurité, tour 38. Pages Finance rapides même avec une charge saisie sur des siècles ; 4 383 adresses essayées avec des dates et des nombres démesurés.
+**25/12/2026 (v0.1471)** : audit 360°, chantier 13 cybersécurité, tour 38. Pages Finance rapides même avec une charge saisie sur des siècles ; 4 383 adresses essayées avec des dates et des nombres démesurés.
 
 **24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
 **25/12/2026 (v0.1414)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
