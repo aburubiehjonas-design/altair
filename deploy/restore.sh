@@ -21,12 +21,18 @@ sql "DO \$\$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'altair_tenant') THEN
     CREATE ROLE altair_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
   END IF;
+  -- Compte de l'application (SEC-006) : la sauvegarde lui rend ses droits, il doit exister. Sans connexion possible ici :
+  -- deploy.sh lui donne son mot de passe et ses attributs (C12-126 : sans lui, la restauration s'arrêtait).
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'altair_app') THEN
+    CREATE ROLE altair_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  END IF;
 END \$\$;"
 # Tout ou rien : une erreur annule la restauration entière, la commande peut être relancée.
 $DB_EXEC sh -c 'pg_restore --no-owner --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$FILE"
+# Seules les tables d'un restaurant (organization_id) doivent avoir une règle : user_photos est fermée exprès, sans règle (0309).
 read -r ORGS USERS POLICIES OPEN <<< "$(sql "SELECT (SELECT count(*) FROM organizations) || ' ' || (SELECT count(*) FROM users) || ' ' || (SELECT count(*) FROM pg_policies) || ' ' ||
   (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relrowsecurity
-     AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))")"
+     AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid) AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped))")"
 [ "$ORGS" -ge 1 ] && [ "$USERS" -ge 1 ] || { echo "Base restaurée sans restaurant ni compte : mauvaise sauvegarde ?" >&2; exit 1; }
 [ "$POLICIES" -ge 1 ] && [ "$OPEN" = 0 ] || { echo "Séparation des restaurants incomplète ($OPEN tables sans règle) : ne pas mettre en service." >&2; exit 1; }
 echo "Base restaurée : $ORGS restaurants, $USERS comptes, $POLICIES règles de séparation. Lancer maintenant deploy.sh."
