@@ -153,12 +153,14 @@ export default async function HaccpHistoryPage({
                         <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
                       </div>
                       {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                      <p className="mt-0.5 text-xs text-muted">
                         <span className="num">
                           {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
                         </span>
-                        {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
-                        {r.by && <span>· {r.by}</span>}
+                        {scope.establishments.length > 1 && ` · ${r.establishmentName}`}
+                        {r.by && ` · ${r.by}`}
+                      </p>
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                         {r.imported && <Badge tone="info">Importé</Badge>}
                         {r.conform === null ? null : r.conform ? (
                           <Badge tone="success">Conforme</Badge>

@@ -314,32 +314,38 @@ export default async function HaccpPersonnelPage({
             </Card>
           )}
 
-          {canManage && board.rows.length > 0 && (
-            <Card>
-              <CardTitle>
-                <span className="inline-flex items-center gap-2">
-                  <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
-                  Ajouter une attestation
-                </span>
-              </CardTitle>
-              <ProofForm
-                establishmentId={est.id}
-                staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
-                today={today}
-              />
-            </Card>
-          )}
+          <div
+            className={
+              canManage && board.rows.length > 0 ? "grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start" : undefined
+            }
+          >
+            {canManage && board.rows.length > 0 && (
+              <Card>
+                <CardTitle>
+                  <span className="inline-flex items-center gap-2">
+                    <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
+                    Ajouter une attestation
+                  </span>
+                </CardTitle>
+                <ProofForm
+                  establishmentId={est.id}
+                  staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
+                  today={today}
+                />
+              </Card>
+            )}
 
-          <Card>
-            <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              {HYGIENE_RULES.map((r) => (
-                <li key={r.title}>
-                  <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
+            <Card>
+              <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
+              <ol className="list-decimal space-y-1 pl-5 text-sm">
+                {HYGIENE_RULES.map((r) => (
+                  <li key={r.title}>
+                    <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
           <p className="text-xs text-muted">{HYGIENE_TRAINING_SOURCE}</p>
         </div>
       )}

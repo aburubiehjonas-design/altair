@@ -38,8 +38,8 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   return (
     <div className="space-y-5" data-team-allergens>
       <fieldset className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-        <legend className="px-1 text-base font-semibold">Sans&nbsp;:</legend>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <legend className="float-left mb-3 w-full text-base font-semibold">Sans&nbsp;:</legend>
+        <div className="clear-both grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {ALLERGENS.map((a) => {
             const on = avoid.includes(a.code);
             return (
