@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3380)** : Mon compte, audit 360°, chantier 18, tour 10 : textes de réglages entiers, fermeture au même nom partout, faute de frappe dans l'e-mail signalée à l'inscription, à l'invitation et à l'embauche (C18-053 à C18-057).
+**25/12/2026 (v0.2283)** : Mon compte, audit 360°, chantier 18, tour 10 : textes de réglages entiers, fermeture au même nom partout, faute de frappe dans l'e-mail signalée à l'inscription, à l'invitation et à l'embauche (C18-053 à C18-057).
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
 
 **25/12/2026 (v0.2247)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
