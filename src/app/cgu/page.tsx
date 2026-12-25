@@ -12,7 +12,16 @@ export const metadata: Metadata = {
 /** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation aujourd'hui, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. */
 export default function CguPage() {
   return (
-    <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
+    <LegalPage
+      title="Conditions générales d'utilisation d'ALTAIR"
+      essentials={[
+        "Vos données restent les vôtres, et vous pouvez les télécharger depuis ALTAIR.",
+        "Vous pouvez arrêter à tout moment, sans frais. Vos données sont alors supprimées dans les 30 jours, sauf celles que la loi impose de garder.",
+        "Aucune facturation aujourd'hui. Un prix serait annoncé au moins 30 jours à l'avance.",
+        "ALTAIR aide sans décider : vous vérifiez les chiffres et les documents, et vous restez responsable de vos obligations.",
+        "Le service est fourni tel quel, sans garantie de disponibilité : gardez vos propres copies des documents importants.",
+      ]}
+    >
       <section>
         <h2>1. Objet</h2>
         <p>
