@@ -537,6 +537,10 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
   });
 };
 
+/** Un appareil de cuisine n'est pas un prénom : « nettoyer la hotte ». */
+const MATERIEL =
+  /^(?:hottes?|fours?|friteuses?|planchas?|filtres?|conduits?|plonge|trancheuses?|cafetieres?|percolateurs?|vitrines?|congelateurs?)$/;
+
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
@@ -1127,7 +1131,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe/nouveau", label: "Ajouter un salarié" },
   },
   {
-    mots: /(?<= |^)repas (?:du |des |de l )?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
+    mots: /(?<= |^)repas (?:du |des |de l |(?:\w+ ){0,3}(?:a l |au |aux ))?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
     titre: "Repas du personnel",
     texte: "Je ne compte pas les repas du personnel ici. Ils sont dans leur page, avec leur coût.",
     lien: { href: "/menus/repas-personnel", label: "Repas du personnel" },
@@ -1162,6 +1166,40 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     titre: "Toilettes du restaurant",
     texte:
       "Je n'ai pas cette règle : elle dépend de votre commune, de votre capacité et de votre bâtiment. Votre mairie, service hygiène ou urbanisme, vous la donne.",
+  },
+  {
+    mots: /(?<= |^)(?:ouvr\w*|lance\w*|cree\w*|achet\w*|repren\w*) (?:un |mon |le )(?:deuxieme|second|2e|2eme|nouveau|autre|troisieme) (?:restaurants?|restos?|etablissements?|local|bar|cafe)(?= |$)/,
+    titre: "Ouvrir un autre restaurant",
+    texte:
+      "Je ne peux pas dire si c'est le bon moment. Regardez d'abord si le premier tient sans vous : demandez « Combien j'ai gagné ce trimestre ? » et « Combien de mois je tiens avec ma trésorerie ? ». Puis chiffrez le projet avec votre comptable. Dans ALTAIR, un nouvel établissement s'ajoute dans Établissements.",
+    lien: { href: "/administration", label: "Ouvrir Établissements" },
+  },
+  {
+    mots: /(?<= |^)(?:fermer|ouvrir|commencer|finir|arreter)(?: le service| le restaurant)? (?:a |des )?\d{1,2} ?h(?:eures?)?(?: ?\d{2})? (?:au lieu|plutot|et non)(?= |$)|(?<= |^)(?:fermer|ouvrir) (?:une heure |une demi heure |\d+ (?:h|heures?|minutes?) )?plus (?:tot|tard)(?= |$)/,
+    titre: "Changer d'horaires",
+    texte:
+      "Je ne décide pas de vos horaires. Regardez ce que rapporte l'heure en question : demandez « Mes ventes par heure ce mois-ci ? », puis « Combien coûte une heure de travail ? » pour savoir si elle paie l'équipe présente.",
+  },
+  {
+    mots: /(?<= |^)(?:quelle quantite|combien) (?:de |d )(?:viande|poisson|poulet|legumes?|riz|pates|frites|pain|fromage|vin)s? (?:\w+ ){0,3}par (?:personne|client|couvert|assiette|portion)(?= |$)/,
+    titre: "Quantité par portion",
+    texte:
+      "Je n'ai pas de grammage type. Pesez la portion que vous servez et écrivez-la dans la fiche technique du plat : ALTAIR calcule alors son coût et sa marge.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:quels? fournisseurs?|qui) (?:\w+ ){0,2}livre\w* (?:le plus souvent|le plus|le moins|souvent|toujours en retard)(?= |$)/,
+    titre: "Livraisons par fournisseur",
+    texte:
+      "Je ne compte pas les livraisons de chaque fournisseur. Je sais dire chez qui vous achetez le plus : demandez « Quel est mon plus gros fournisseur ? ».",
+    lien: { href: "/achats/receptions", label: "Voir les réceptions" },
+  },
+  {
+    mots: /(?<= |^)(?:quand|combien de (?:temps|jours)) .*(?:argent|paiements?|encaissements?|virements?) (?:\w+ ){0,3}(?:cb|cartes?|tpe|uber|deliveroo)(?= |$)|(?<= |^)(?:cb|cartes? bancaires?|tpe) (?:\w+ ){0,4}(?:sur mon compte|en banque|verse\w*)(?= |$)/,
+    titre: "Arrivée des paiements par carte",
+    texte:
+      "La date exacte dépend de votre contrat avec la banque : souvent le lendemain ouvré, plus tard après un week-end. Pour la prévision, je compte les cartes encaissées le lendemain. La page Banque montre les versements déjà reçus.",
+    lien: { href: "/banque/operations", label: "Voir les opérations" },
   },
   {
     mots: /^(?:combien (?:coute|vaut)|(?:quel est )?(?:le )?prix) (?:d )?(?:un|une) (?:nouve\w+ )?(?:chambre froide|frigos?|refrigerateur|congelateur|four|friteuse|lave vaisselle|hotte|plancha|machine a cafe|trancheuse|caisse enregistreuse)(?: neu\w+)?(?= |$)/,
@@ -2407,7 +2445,7 @@ export async function repondre(
           usageDemande(l.texte) ??
           definir(l.texte));
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
-  if (def && !personnes?.inconnu) return fin([blocDefinition(def, vue.view)], []);
+  if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [

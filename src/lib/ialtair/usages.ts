@@ -72,12 +72,12 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
-      mots("periodes? d essai"),
+      mots("(?:periodes?|jours?|semaines?|mois|duree) d essai"),
       mots(
-        "c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
+        "combien de (?:jours|semaines)|c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
       ),
     ],
-    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand"),
+    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand|preavis|prevenir"),
     dit: {
       titre: "Durée de la période d'essai",
       texte:
@@ -318,6 +318,172 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
+      mots("(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?) ?(?:°c?|degres?|c)?"),
+      mots("cuisine|equipe|salariee?s?|travailler|bosser|service"),
+      mots("legale?|droit|interdit|normal|maximum|max|limite|obliges?|que faire|je fais quoi|autorise|trop"),
+    ],
+    sauf: mots("plats?|frigos?|chambres?|huile|soupe|h|heures?|euros?|€|%|clients?|ventes?|heures? par"),
+    dit: {
+      titre: "Chaleur en cuisine",
+      texte:
+        "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Source : INRS.",
+      source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon",
+      ),
+      mots(
+        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre)|tourne|moisie?s?|gonflee?s?|collante?s?|gluante?s?",
+      ),
+    ],
+    sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
+    dit: {
+      titre: "Un produit douteux",
+      texte:
+        "Dans le doute, ne le servez pas et ne le goûtez pas : jetez-le, même si la date est bonne. Notez la perte. S'il vient d'être livré, prenez une photo avec l'étiquette et demandez un avoir au fournisseur. Vérifiez aussi la température du frigo et les autres produits du même lot.",
+      page: { href: "/stocks", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
+      mots("combien de fois|a quelle frequence|quelle frequence|tous les combien|combien de releves"),
+      mots("relev\\w*|temperatures?"),
+      mots("frigos?|chambres? froides?|congelateurs?|temperatures?|par jour"),
+      mots("dois|doit|faut|obligatoires?|legale?|frequence|par jour|tous les combien"),
+    ],
+    sauf: mots(
+      "hier|aujourd|semaine|mois|a t on|on a|j ai|ete|nettoy\\w*|degivr\\w*|depass\\w*|manqu\\w*|oubli\\w*|en retard|reste\\w*",
+    ),
+    dit: {
+      titre: "Relever les frigos",
+      texte:
+        "Aucun texte n'impose un nombre unique : c'est votre plan de maîtrise sanitaire qui le fixe. Beaucoup de restaurants relèvent deux fois par jour, au début de chaque service. Vous choisissez les heures dans les réglages HACCP, et ALTAIR prévient quand un relevé manque.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("combien de fois|a quelle frequence|quelle frequence|tous les combien|quand faut il|quand dois je"),
+      mots("nettoy\\w*|nettoie\\w*|laver|degraiss\\w*|desinfect\\w*|degivr\\w*|ramon\\w*"),
+    ],
+    sauf: mots("hier|semaine derniere|ete|a t on|on a|j ai"),
+    dit: {
+      titre: "Fréquence de nettoyage",
+      texte:
+        "Votre plan de nettoyage la fixe, poste par poste : plans de travail et ustensiles à chaque service, sols chaque jour, frigos chaque semaine, à titre d'usage. Pour la hotte, les filtres se lavent souvent, et le conduit se fait ramoner par un professionnel : gardez son certificat, votre assurance peut le demander.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+    },
+  },
+  {
+    si: [
+      mots("comment|quelle methode|formule"),
+      mots("calcul\\w*|fixer|trouver|determiner|definir"),
+      mots(
+        "prix (?:de vente )?(?:d |de |du |des )(?:un |une |mes |mon |la |le |les )?(?:plats?|menus?|desserts?|carte|vente|boissons?)",
+      ),
+    ],
+    dit: {
+      titre: "Calculer le prix d'un plat",
+      texte: `Additionnez le coût HT des ingrédients, divisez par ${BENCHMARKS.materialPct.toString()} %, puis ajoutez la TVA. Exemple : 4 € d'ingrédients donnent 13,33 € HT, soit 14,66 € TTC avec 10 % de TVA. Posez-moi la question avec votre coût : « Prix de vente d'un plat qui coûte 4 € ». C'est un repère, pas une règle.`,
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots(
+        "(?:part\\w*|sorti\\w*|file|enfui\\w*) (?:\\w+ )?sans payer|(?:paie|paye|payer|regle) (?:pas|jamais)|refuse\\w* (?:de |la )?(?:payer|regler)|grivelerie|resto basket",
+      ),
+    ],
+    sauf: mots("combien|facture|impayee?s?|acompte|traiteur|mois"),
+    dit: {
+      titre: "Un client ne paie pas",
+      texte:
+        "Restez calme et ne le retenez pas de force. Demandez son nom et proposez une solution : revenir payer, laisser ses coordonnées par écrit. S'il refuse ou s'enfuit, appelez le 17 et portez plainte, avec la note, l'heure et les témoins. Commander en sachant qu'on ne peut pas payer est un délit, la filouterie. Source : Service-Public.",
+      source: {
+        label: "Service-Public, partir sans payer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1521",
+      },
+    },
+  },
+  {
+    si: [
+      mots("voisins?|voisinage|riverains?|mairie|police"),
+      mots("bruits?|bruyante?s?|musique|nuisances?|plain\\w*|tapage"),
+    ],
+    dit: {
+      titre: "Un voisin se plaint du bruit",
+      texte:
+        "Allez le voir et demandez les heures et la source du bruit : musique, terrasse, livraisons ou extraction. Essayez une solution simple d'abord : baisser le son, rentrer la terrasse plus tôt, faire vérifier le moteur de la hotte. Notez l'échange et la date. Si vous passez de la musique amplifiée, demandez à votre mairie si une étude de bruit est obligatoire.",
+    },
+  },
+  {
+    si: [
+      mots("comment|reduire|eviter|limiter|diminuer|que faire|idees?|astuces?"),
+      mots(
+        "no shows?|noshows?|lapins?|absents?|ne viennent pas|(?:reservations?|tables?) (?:non honorees?|pas honorees?|perdues?)",
+      ),
+      mots("no shows?|noshows?|lapins?|clients?|reservations?|tables?"),
+    ],
+    dit: {
+      titre: "Réduire les tables non venues",
+      texte:
+        "Rappelez les grandes tables la veille, et demandez un message en cas d'empêchement. Pour un groupe ou un soir de fête, demandez un acompte annoncé à la réservation. Notez « non venue » à chaque fois : vous verrez les jours et les heures touchés, et vous pourrez prendre une ou deux tables de plus.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+    },
+  },
+  {
+    si: [
+      mots("comment|reduire|baisser|diminuer|economiser|astuces?|conseils?"),
+      mots("electricite|energie|gaz|note d eau|facture d eau|consommation"),
+    ],
+    sauf: mots("combien|si (?:je|on)|\\d+"),
+    dit: {
+      titre: "Baisser la note d'énergie",
+      texte:
+        "Commencez par le froid, qui tourne jour et nuit : joints propres, porte fermée, grille dépoussiérée, givre retiré. Allumez fours, plaques et hotte juste avant le service, pas à l'arrivée. Coupez tout à la fermeture avec une liste à cocher. Puis comparez les offres avant la fin du contrat. Demandez-moi « Mes charges d'énergie ce mois-ci » pour suivre l'effet.",
+      page: { href: "/finance/charges", label: "Voir les charges" },
+    },
+  },
+  {
+    si: [
+      mots("quand|quelle heure|quel jour|combien de fois"),
+      mots("poster|publier|publication"),
+      mots("instagram|insta|facebook|reseaux?|tiktok|reseaux sociaux|publication|poster"),
+    ],
+    sauf: mots("derniere?|ai je|j ai|prevue?s?|prochaine?"),
+    dit: {
+      titre: "Quand publier",
+      texte:
+        "Juste avant que vos clients choisissent où manger : en fin de matinée pour le midi, en fin d'après-midi pour le soir. Deux ou trois publications régulières par semaine valent mieux que sept d'un coup. C'est un usage, pas une règle : regardez vos statistiques et gardez l'heure qui marche chez vous.",
+      page: { href: "/marketing", label: "Ouvrir Marketing" },
+    },
+  },
+  {
+    si: [
+      mots("ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu"),
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
+    ],
+    dit: {
+      titre: "Un salarié ivre au travail",
+      texte:
+        "Ne le laissez ni travailler ni conduire : éloignez-le des couteaux et du feu, et mettez-le au calme avec quelqu'un. Appelez un proche, ou le 15 s'il va mal. Notez l'heure, les faits et les témoins. Voyez la suite le lendemain, à froid, avec votre cabinet de paie ou un avocat avant toute sanction.",
+    },
+  },
+  {
+    si: [mots("rembourser|geste commercial|dedommager|offrir un avoir"), mots("clients?|clientes?|table|repas|plat")],
+    sauf: mots("combien|hier|mois|semaine|salariee?s?|fournisseurs?"),
+    dit: {
+      titre: "Rembourser un client",
+      texte:
+        "Rien n'oblige à rembourser un plat conforme et mangé. Si le plat est froid, brûlé ou n'est pas celui commandé, remplacez-le ou retirez-le de la note. Pour un simple mécontentement, un café ou un dessert offert suffit souvent, et évite un mauvais avis. Notez le geste en caisse, pour le retrouver dans vos offerts.",
+    },
+  },
+  {
+    si: [
       mots("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines? (?:froides?|refrigerees?)"),
       mots("en panne|(?:marche|refroidit|fonctionne)(?:nt)? (?:plus|pas)|a lache|coupure de courant"),
     ],
@@ -326,7 +492,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       titre: "Un appareil froid en panne",
       texte:
         "Gardez la porte fermée et déplacez vite les produits dans un autre appareil froid. Mesurez-les : jetez les produits fragiles trop chauds, ou si vous ne savez pas depuis combien de temps. Un produit décongelé ne se recongèle pas. Signalez la panne, appelez le dépanneur, et notez ce que vous avez fait.",
-      page: { href: "/maintenance", label: "Signaler la panne" },
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },
   {

@@ -148,6 +148,10 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     "effet de la pluie sur mes ventes",
   ],
   [
+    /^(?:est ce que |est ce qu )?(?:tout le monde|toute l equipe|l equipe|chacun) (?:a|ont) (?:bien )?(?:recu|eu|vu) (?:son|le|leur) planning(?: de la semaine(?: prochaine)?)?$/,
+    "le planning est il envoye",
+  ],
+  [
     /^(?:est ce que )?(?:la |ma )?caisse (?:d hier|du jour|de ce (?:soir|midi)|de samedi) (?:est (?:elle )?(?:bien )?)?(?:juste|bonne|exacte|equilibree?)$|^(?:est ce que )?(?:le |les |mes )?comptes? (?:est|sont) (?:il |ils )?bons? (?:entre|avec|dans) (?:la |ma )?(?:caisse|banque)(?: et (?:la |ma )?(?:caisse|banque))?$/,
     "ma caisse est juste",
   ],
@@ -227,10 +231,39 @@ function relireQuotidien(texte: string): string | null {
   if (passage) return `quand est le prochain entretien de ${passage}`;
   if (HEURES_PREVUES.test(texte)) return texte.replace(HEURES_PREVUES, "combien d heures au planning");
   const heuresDuJour =
-    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?$/.exec(
+    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?|^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:de |du |d )((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s? (?:par heures?|heure par heure)$/.exec(
+      texte,
+    );
+  // « Quelle est la température du frigo 1 maintenant ? »
+  const aLInstant = /^(.*(?<= |^)temperatures?(?= |$).*) (?:la )?(?:maintenant|en ce moment|actuellement)$/.exec(
+    texte,
+  )?.[1];
+  if (aLInstant) return aLInstant;
+  if (
+    /^(?:quels? |que |qu est ce que )(?:produits? )?(?:je dois|dois je|il faut|faut il|on doit) (?:utiliser|consommer|passer|sortir) (?:en premier|d abord|vite|rapidement)$/.test(
+      texte,
+    )
+  )
+    return "quels produits periment bientot";
+  if (
+    /^(?:mon |le )?(?:ca|chiffre(?: d affaires)?) (?:de |d |a la fin de |en fin d )?(?:l annee|annee|cette annee) (?:sera|va etre|finira|devrait etre) (?:de |a )?(?:combien|quel)$/.test(
+      texte,
+    )
+  )
+    return "prevision du ca de l annee";
+  // « Mes heures d'hier ? » : les heures de l'équipe, et non leur coût.
+  const heuresHier =
+    /^(?:combien d |les |mes |nos )heures (?:de travail )?(?:d |de )?(hier|la semaine derniere|cette semaine|ce mois ci|avant hier)$/.exec(
       texte,
     )?.[1];
-  if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour}`;
+  if (heuresHier) return `heures travaillees ${heuresHier}`;
+  // « Mon beurre coûte combien au kilo ? »
+  const prixAu =
+    /^(?:mon |ma |mes |le |la |les |l )([a-z]{3,}(?: [a-z]{4,})?) (?:me )?coute(?:nt)? combien (?:au |le |du |la |a la |a l )(?:kilo|kg|litre|piece|unite|bouteille)$/.exec(
+      texte,
+    )?.[1];
+  if (prixAu) return `prix du ${prixAu}`;
+  if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour[1] ?? heuresDuJour[2]}`;
   const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
   if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
   // « La dernière livraison de Metro » : une enseigne se lit comme « chez Metro », même absente de la liste.

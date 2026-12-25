@@ -84,6 +84,46 @@ function jugerTaux(quoi: string | undefined, pct: string): Calcul | null {
 }
 
 const REGLES: readonly Regle[] = [
+  // « Une bouteille achetée 8 €, je la vends combien ? » : la boisson suit la TVA de l'alcool.
+  [
+    new RegExp(
+      `^(?:j ai )?(?:un |une |mon |ma |la |le )?(vin|bouteille|biere|champagne|plat|dessert|produit)(?: de (vin|biere|champagne|rouge|blanc|rose))? (?:achetee?|payee?) ${N} ?(?:€|euros?)(?: ht)? (?:(?:je |on )(?:le |la |l )?(?:vends?|vend|dois (?:le |la )?vendre|facture)(?: a)? combien|(?:a )?combien (?:je |on )?(?:le |la )?(?:vends?|vend|vendre)|quel prix(?: de vente)?)$`,
+    ),
+    (m) => {
+      const cout = lire(m[3]!);
+      if (cout.isZero()) return null;
+      const alcool = /vin|bouteille|biere|champagne/.test(m[1]!);
+      const ht = cout.times(100).div(BENCHMARKS.materialPct);
+      const taux = alcool ? 20 : 10;
+      return {
+        titre: "Prix de vente au repère",
+        texte: `Avec le repère courant de ${dit(BENCHMARKS.materialPct)} % de coût : ${eur(ht)} HT, soit ${eur(ht.times(100 + taux).div(100))} TTC avec une TVA de ${taux} %.`,
+        detail: [
+          `${eur(cout)} ÷ ${dit(BENCHMARKS.materialPct)} %. C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous.`,
+          ...(alcool ? ["Pour une bouteille chère, beaucoup prennent une marge plus basse en pourcentage."] : []),
+        ],
+      };
+    },
+  ],
+  // « Combien de pizzas pour faire 1 000 € si je les vends 12 € ? »
+  [
+    new RegExp(
+      `^(?:il (?:me )?faut (?:vendre )?|je dois vendre )?combien (?:de |d )([a-z]{3,}(?: [a-z]{3,})?) (?:(?:je dois|dois je|faut il|il faut) )?(?:vendre )?(?:pour (?:faire|avoir|atteindre|gagner|encaisser)) ${N} ?(?:€|euros?)(?: de (?:ca|chiffre|ventes))? (?:si (?:je |on )(?:les |la |le )?(?:vends?|vend) |a |vendue?s? |au prix de )(?:a )?${N} ?(?:€|euros?)(?: (?:piece|l unite|chacune?))?$`,
+    ),
+    (m) => {
+      const prix = lire(m[3]!);
+      if (prix.isZero()) return null;
+      const n = lire(m[2]!).div(prix).toDecimalPlaces(0, D.ROUND_UP);
+      return {
+        titre: `Pour vendre ${eur(lire(m[2]!))}`,
+        texte: `${dit(n)} ${m[1]} à ${eur(prix)} pièce.`,
+        detail: [
+          `${eur(lire(m[2]!))} ÷ ${eur(prix)}, arrondi au-dessus.`,
+          "C'est le chiffre des ventes, pas ce qu'il vous reste.",
+        ],
+      };
+    },
+  ],
   // « Mon loyer est de 4 500 €, c'est trop ? » : les ventes qu'il faut pour que ce loyer reste au repère.
   [
     new RegExp(
