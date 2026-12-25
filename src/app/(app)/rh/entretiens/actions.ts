@@ -10,6 +10,7 @@ import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-
 import {
   TalentError,
   cancelReview,
+  fileSignedReview,
   planReview,
   saveReviewSheet,
   signReviewSheet,
@@ -131,6 +132,19 @@ export async function interviewSheetAction(_p: FormState, f: FormData): Promise<
       };
       await signReviewSheet(ctx, id, sheetOf(f), sig, reviewReportPdf);
       return "Fiche signée et rangée dans le dossier du salarié (Documents).";
+    },
+    [...PATHS, `/rh/entretiens/${id}`],
+  );
+}
+
+/** Fiche signée restée sans son PDF : le fabriquer et le ranger. */
+export async function fileInterviewPdfAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const id = str(f, "id");
+  return run(
+    async (ctx) => {
+      await fileSignedReview(ctx, id, reviewReportPdf);
+      return "PDF signé rangé dans le dossier du salarié (Documents).";
     },
     [...PATHS, `/rh/entretiens/${id}`],
   );

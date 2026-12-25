@@ -637,6 +637,30 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "choisir le restaurant",
     ],
   },
+  {
+    slug: "renvoyer-une-invitation",
+    area: "depart",
+    title: "Renvoyer une invitation perdue ou expirée",
+    steps: [
+      "À côté du nom, touchez « Gérer l'accès ».",
+      "Touchez « Nouveau lien d'invitation ».",
+      "La personne crée son mot de passe avec ce nouveau lien.",
+    ],
+    tip: "Le bouton disparaît dès sa première connexion : il devient « Lien de nouveau mot de passe ».",
+    href: "/administration/membres",
+    open: "Équipe et accès",
+    needs: ["members.manage"],
+    words: [
+      "invitation expirée",
+      "renvoyer une invitation",
+      "renvoyer l'invitation",
+      "pas reçu l'invitation",
+      "lien d'invitation",
+      "lien expiré",
+      "invitation perdue",
+    ],
+    pages: ["/administration/membres/*"],
+  },
 ];
 
 /** Mon espace : ce que fait un salarié sur son téléphone. */
@@ -926,7 +950,19 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     href: "/mon-planning/moi",
     open: "Moi",
     needs: ["self.view"],
-    words: ["téléphone", "adresse", "RIB", "IBAN", "déménagement", "coordonnées", "numéro"],
+    words: [
+      "personne à prévenir",
+      "contact d'urgence",
+      "sécurité sociale",
+      "date de naissance",
+      "téléphone",
+      "adresse",
+      "RIB",
+      "IBAN",
+      "déménagement",
+      "coordonnées",
+      "numéro",
+    ],
   },
   {
     slug: "changer-mon-mot-de-passe",

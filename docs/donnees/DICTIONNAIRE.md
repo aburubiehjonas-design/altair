@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-321 tables, 4270 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
+321 tables, 4271 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -2559,7 +2559,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [pest_control_contracts](#t-pest_control_contracts) | Lutte contre les nuisibles (v0.172) : contrat du prestataire (n° Certibiocide, fréquence des visites, plan des pièges). | 18 | RLS par organisation |
 | [pest_control_documents](#t-pest_control_documents) | Documents nuisibles (v0.249) : contrat du prestataire (contract_id) et bons de passage (visit_id), photo ou PDF, autant que voulu. | 14 | RLS par organisation |
 | [pest_control_visits](#t-pest_control_visits) | Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, signé par le technicien sur un lien temporaire (empreinte du jeton seule en base, valable 7 jours). | 24 | RLS par organisation |
-| [posting_records](#t-posting_records) | Affichages (v0.94, ADR-104) : une ligne par affiche préparée pour un établissement (catalogue src/lib/compliance/postings.ts). | 16 | RLS par organisation |
+| [posting_records](#t-posting_records) | Affichages (v0.94, ADR-104) : une ligne par affiche préparée pour un établissement (catalogue src/lib/compliance/postings.ts). | 17 | RLS par organisation |
 | [product_recalls](#t-product_recalls) | Rappels de produits publiés par l'État (RappelConso, v0.172) : copie locale des fiches « alimentation », lue chaque jour sur l'API publique data.economie.gouv.fr (jeu rappelconso-v2-gtin-espaces), sans clé. | 20 | commune |
 | [product_temperature_points](#t-product_temperature_points) | Points intermédiaires d'un refroidissement rapide (v0.325) : heure serveur, T°, étape. | 13 | RLS par organisation |
 | [product_temperatures](#t-product_temperatures) | Températures produit : refroidissement et remise en température (début puis fin), contrôles à cœur (une mesure). | 28 | RLS par organisation |
@@ -3877,6 +3877,7 @@ Affichages (v0.94, ADR-104) : une ligne par affiche préparée pour un établiss
 | `updated_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
+| `posted_digest` | text | oui |  |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide ; `validated_by` → users(id), suppression mise à vide.
 

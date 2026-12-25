@@ -113,8 +113,8 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
     return {
       status: "success",
       message: r.emailed
-        ? "Nouveau lien envoyé par e-mail (l'ancien ne fonctionne plus) :"
-        : "Nouveau lien (l'ancien ne fonctionne plus) :",
+        ? "Nouveau lien envoyé par e-mail. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès."
+        : "Nouveau lien prêt. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès.",
       link: `${await origin()}/bienvenue#jeton=${r.token}`,
       linkLabel: LINK_LABEL,
     };
@@ -176,6 +176,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
       undefined,
       undefined,
       str(f, "role") || undefined,
+      str(f, "shown") || undefined,
     );
     revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);

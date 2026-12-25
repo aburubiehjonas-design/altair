@@ -5,6 +5,7 @@
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -554,6 +555,23 @@ export const accessFingerprint = (a: {
     .digest("hex")
     .slice(0, 16);
 
+/** Refuse une page qui montre un accès changé depuis ; rend les établissements du membre. */
+async function assertAccessShown(tx: DB, m: typeof schema.memberships.$inferSelect, shown?: string) {
+  const prev = await tx
+    .select({ id: schema.membershipEstablishments.establishmentId })
+    .from(schema.membershipEstablishments)
+    .where(eq(schema.membershipEstablishments.membershipId, m.id));
+  const now = accessFingerprint({
+    role: m.role,
+    all: m.allEstablishments,
+    establishmentIds: prev.map((p) => p.id),
+    added: m.permissionsAdded,
+    removed: m.permissionsRemoved,
+  });
+  if (shown && shown !== now) throw new MemberError(STALE_ACCESS);
+  return prev;
+}
+
 const STALE_ACCESS =
   "L'accès de cette personne vient de changer : rechargez la page avant de l'enregistrer. Rien n'a été modifié.";
 
@@ -608,22 +626,7 @@ export async function updateMember(
   const ests = await checkScope(ctx, d, dbx);
   return dbx.transaction(async (tx) => {
     const before = await loadMember(ctx, membershipId, tx, true);
-    const prev = await tx
-      .select({ id: schema.membershipEstablishments.establishmentId })
-      .from(schema.membershipEstablishments)
-      .where(eq(schema.membershipEstablishments.membershipId, membershipId));
-    if (
-      shown &&
-      shown !==
-        accessFingerprint({
-          role: before.m.role,
-          all: before.m.allEstablishments,
-          establishmentIds: prev.map((p) => p.id),
-          added: before.m.permissionsAdded,
-          removed: before.m.permissionsRemoved,
-        })
-    )
-      throw new MemberError(STALE_ACCESS);
+    const prev = await assertAccessShown(tx, before.m, shown);
     // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
     // Rôles par module : les droits sont exactement ceux des modules choisis ; en quittant ce rôle, ils ne suivent pas.
     const custom =
@@ -697,7 +700,7 @@ export async function updateMember(
   });
 }
 
-/** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien lien cesse de fonctionner). */
+/** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien reste bon jusqu'à sa date de fin, v0.530). */
 export async function resendInvite(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
@@ -764,16 +767,7 @@ export async function removeMember(
     const m = await loadMember(ctx, membershipId, tx, true);
     if (opts.keepDevices) await takeOverDevices(ctx, m.m.userId, tx);
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, membershipId));
-    await tx
-      .update(schema.accountInvites)
-      .set({ usedAt: new Date() })
-      .where(
-        and(
-          eq(schema.accountInvites.userId, m.m.userId),
-          eq(schema.accountInvites.organizationId, ctx.organizationId),
-          isNull(schema.accountInvites.usedAt),
-        ),
-      );
+    await closeInvites(tx, m.m.userId, ctx.organizationId);
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, m.m.userId), eq(schema.sessions.organizationId, ctx.organizationId)));
@@ -956,6 +950,8 @@ export async function setMemberPermissions(
   dbx: DB = defaultDb,
   profile?: { code: string; label: string },
   expectedRole?: string,
+  /** `accessFingerprint` de l'accès affiché : une page restée ouverte rendrait les droits retirés entre-temps (C07-070). */
+  shown?: string,
 ) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
@@ -968,6 +964,7 @@ export async function setMemberPermissions(
       throw new MemberError(
         "Le rôle de cette personne vient de changer : rechargez la page avant de régler ses accès.",
       );
+    await assertAccessShown(tx, before.m, shown);
     const want = new Set(granted.filter((p) => KNOWN.has(p)));
     const custom = normalizeCustom(
       role,

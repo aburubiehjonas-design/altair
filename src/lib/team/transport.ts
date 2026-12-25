@@ -465,7 +465,7 @@ export function employeeMonthState(input: {
 }
 
 /** Le titre compte-t-il pour ce mois (part de prix non nulle, ou couverture d'un jour du mois pour l'état) ? */
-function monthTouched(p: TransportPass, month: string) {
+export function monthTouched(p: TransportPass, month: string) {
   const period = passKindPeriod(p.kind);
   if (period === "annuel") return overlaps(p.coverStart, p.coverEnd, monthFirst(month), monthLast(month));
   return p.coverStart.slice(0, 7) === month || overlaps(p.coverStart, p.coverEnd, monthFirst(month), monthLast(month));

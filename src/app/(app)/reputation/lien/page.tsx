@@ -11,12 +11,20 @@ import { headers } from "next/headers";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { nombre } from "@/lib/format/nombre";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { loadScope } from "../../scope-data";
 import { settingsAction } from "../actions";
 import { cardLogoAction, qrModeAction } from "./actions";
 import { CardEditor } from "./card-editor";
 
 export const metadata: Metadata = { title: "Lien et QR code d'avis" };
+
+/** « Google (1 204 avis) », « Tripadvisor (310 avis relevés le 03/11/2026) » : d'où vient le choix du QR code. */
+const platformCount = (p: { label: string; count: number | null; recordedOn: string | null }) =>
+  p.count === null
+    ? `${p.label} (nombre d'avis inconnu)`
+    : `${p.label} (${nombre(p.count)} avis${p.recordedOn ? `, relevé du ${p.recordedOn.split("-").reverse().join("/")}` : ""})`;
 
 export default async function ReviewLinkPage({
   searchParams,
@@ -50,7 +58,13 @@ export default async function ReviewLinkPage({
             <CardTitle>Réglages</CardTitle>
             <ActionForm
               action={settingsAction}
-              hidden={{ establishmentId: est.id }}
+              hidden={{
+                establishmentId: est.id,
+                [CHAMPS_LUS]: champsLus({
+                  reviewUrl: cfg.googleReviewUrl ? cfg.manualReviewUrl : cfg.reviewUrl,
+                  signature: cfg.signature,
+                }),
+              }}
               submit="Enregistrer"
               buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
             >
@@ -105,7 +119,7 @@ export default async function ReviewLinkPage({
               {balanced && (
                 <p className="text-center text-xs text-muted" data-qr-balanced>
                   Envoie vers la plateforme qui a le moins d&apos;avis
-                  {choice ? ` : ${choice.platforms.join(", ")}` : ""}.
+                  {choice ? ` : ${choice.platforms.map(platformCount).join(", ")}` : ""}.
                 </p>
               )}
               {manage && choice && (

@@ -1,5 +1,6 @@
 /** Marketing › Aujourd'hui (v0.634, audit Marketing lot 1) : chiffres lus, avis à relire, isolation, jamais de 0 inventé. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { REVIEW_GONE } from "@/lib/google/moderation";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -72,6 +73,29 @@ describe("Marketing › Aujourd'hui", () => {
     // Sur téléphone, l'alerte ouvre l'avis à corriger : la page des réponses est gardée pour l'ordinateur (tour 18).
     const broken = t.alerts.find((a) => a.href === "/reputation/reponses");
     expect(broken?.appHref).toMatch(/^\/reputation\/[0-9a-f-]{36}$/);
+  });
+
+  it("correction retenue d'une réponse déjà en ligne : comptée et montrée", async () => {
+    const r = await review(5, "2026-12-01", { replyText: "Merci à vous", repliedAt: NOW });
+    const avant = await marketingToday(A.ctx, est, TODAY, NOW);
+    const [p] = await db
+      .insert(schema.reviewPublications)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        reviewId: r.id,
+        rating: 5,
+        text: "Merci, café offert",
+        replaces: "Merci à vous",
+        status: "blocked",
+        scheduledFor: NOW,
+      })
+      .returning();
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.toReviewCount).toBe(avant.toReviewCount + 1);
+    expect(t.toReview.map((x) => x.id)).toContain(r.id);
+    await db.delete(schema.reviewPublications).where(eq(schema.reviewPublications.id, p!.id));
+    await db.delete(schema.reviews).where(eq(schema.reviews.id, r.id));
   });
 
   it("droits et isolation", async () => {

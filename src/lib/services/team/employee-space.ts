@@ -5,6 +5,7 @@
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { trouve } from "@/lib/format/sans-accent";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
@@ -1532,7 +1533,6 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
         eq(schema.accountInvites.userId, e.userId),
         eq(schema.accountInvites.organizationId, ctx.organizationId),
         isNull(schema.accountInvites.usedAt),
-        sql`${schema.accountInvites.expiresAt} > now()`,
       ),
     )
     .orderBy(desc(schema.accountInvites.createdAt))
@@ -1544,7 +1544,8 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     role: m?.role ?? null,
     parts: m ? partsOfMembership(m) : null,
     active: !!m && !u?.disabledAt,
-    pendingInviteUntil: inv?.expiresAt ?? null,
+    /** Fin de la dernière invitation jamais ouverte, dépassée ou non : l'écran dit quand il faut la renvoyer (C07-069). */
+    inviteUntil: inv?.expiresAt ?? null,
     shared,
   };
 }
@@ -1750,10 +1751,7 @@ export async function grantEmployeeAccess(
           lockedUntil: null,
         })
         .where(eq(schema.users.id, user.id));
-      await tx
-        .update(schema.accountInvites)
-        .set({ usedAt: new Date() })
-        .where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+      await closeInvites(tx, user.id);
       const appMails = await queueAppInstallMails(tx, ctx, { email, firstName: e.firstName }, newParts, "fixed");
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -1890,10 +1888,7 @@ export async function setEmployeePassword(
         lockedUntil: null,
       })
       .where(eq(schema.users.id, u.id));
-    await tx
-      .update(schema.accountInvites)
-      .set({ usedAt: new Date() })
-      .where(and(eq(schema.accountInvites.userId, u.id), isNull(schema.accountInvites.usedAt)));
+    await closeInvites(tx, u.id);
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
     await forgetPushAfterPassword(u.id, null, tx as unknown as DB);
     await writeAudit(tx, {
@@ -2044,16 +2039,7 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
     if (m && isAccessKind(m.role))
       assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
     if (m) await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
-    await tx
-      .update(schema.accountInvites)
-      .set({ usedAt: new Date() })
-      .where(
-        and(
-          eq(schema.accountInvites.userId, e.userId!),
-          eq(schema.accountInvites.organizationId, ctx.organizationId),
-          isNull(schema.accountInvites.usedAt),
-        ),
-      );
+    await closeInvites(tx, e.userId!, ctx.organizationId);
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, e.userId!), eq(schema.sessions.organizationId, ctx.organizationId)));

@@ -176,7 +176,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
             )}
             <ActionForm
               action={setMemberPermissionsAction}
-              hidden={{ id: m.id, role: m.role }}
+              hidden={{ id: m.id, role: m.role, shown }}
               submit="Enregistrer les accès"
               className="space-y-4"
             >
