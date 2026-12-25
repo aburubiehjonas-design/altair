@@ -4,6 +4,7 @@ import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
 import { Alert, Input, Label, Select, SEARCH_INPUT } from "@/components/ui/primitives";
+import { lettresIllisibles } from "@/lib/documents/pdf-text";
 import { cn } from "@/components/ui/cn";
 import {
   KITCHEN_LABEL_KINDS,
@@ -487,6 +488,9 @@ function CheckSheet({
   const preparer = pickedPreparer ?? lastPreparer;
   const [allPreparers, setAllPreparers] = useState(false);
   const [copies, setCopies] = useState(1);
+  // Tour 70 : un nom en chinois ou en arabe sortait « ???? » sur l'étiquette, sans que l'écran prévienne.
+  const [nom, setNom] = useState(choice.name);
+  const illisible = lettresIllisibles(`${nom} ${preparer || (me ?? "")}`);
   // Préparation sans fiche : l'équipe déclare les allergènes, ou dit qu'il n'y en a aucun.
   const declares = kind === "production" && !choice.id;
   const [declared, setDeclared] = useState<string[]>(choice.allergens);
@@ -543,6 +547,7 @@ function CheckSheet({
               name="productLabel"
               required
               defaultValue={choice.name}
+              onChange={(e) => setNom(e.target.value)}
               maxLength={160}
               aria-label={kind === "temoin" ? "Nom du plat" : declares ? "Nom de la préparation" : "Nom du produit"}
               placeholder={
@@ -563,6 +568,16 @@ function CheckSheet({
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+        {illisible && (
+          <div role="status" data-label-alphabet>
+            <Alert
+              tone="warning"
+              title={`« ${illisible.slice(0, 20)} » ne s'imprime pas : l'étiquette n'écrit que l'alphabet latin.`}
+            >
+              Écrivez aussi ce nom en lettres latines, pour que toute l&apos;équipe le lise.
+            </Alert>
+          </div>
+        )}
         <div
           className={cn("rounded-2xl border-2 p-4", preview ? "border-fg/80" : "border-warning/60 bg-warning/[0.06]")}
           aria-live="polite"
