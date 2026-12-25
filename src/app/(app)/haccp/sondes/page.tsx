@@ -214,6 +214,7 @@ export default async function SensorsPage({
                               action={rotateSensorAction}
                               hidden={{ id: x.id }}
                               submit="Nouvelle clé"
+                              quoi={x.name}
                               confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglée."
                               buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                             />
@@ -222,6 +223,7 @@ export default async function SensorsPage({
                             action={archiveSensorAction}
                             hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
                             submit={x.archivedAt ? "Réactiver" : "Archiver"}
+                            quoi={x.name}
                             confirm={
                               x.archivedAt
                                 ? undefined

@@ -18,7 +18,14 @@ import { deleteOwnerResults, listOwnerResults, readResult, type RecentResult } f
 import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
 import { previewTextEdits } from "@/lib/pdf-engine/tools";
-import { previewPages, renderPage, type PagePreview, type PageRender } from "@/lib/pdf-engine/preview";
+import {
+  previewPages,
+  previewPhoto,
+  renderPage,
+  type PagePreview,
+  type PageRender,
+  type PhotoPreview,
+} from "@/lib/pdf-engine/preview";
 import type { InputFile } from "@/lib/pdf-engine/prepare";
 import { checkTextEdit, type FontVerdict } from "@/lib/pdf-engine/text-edit";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -99,6 +106,12 @@ export async function renderStudioPage(
 ): Promise<PageRender> {
   assertPermission(ctx, "marketing.view");
   return renderPage(input, page, reading);
+}
+
+/** Éditeur : photo HEIC ou TIFF que le navigateur ne sait pas afficher. */
+export async function previewStudioPhoto(ctx: AccessContext, input: InputFile): Promise<PhotoPreview> {
+  assertPermission(ctx, "marketing.view");
+  return previewPhoto(input);
 }
 
 /** « Modifier le texte » : aperçu exact de la page corrigée (rien n'est gardé ni journalisé : aucun fichier produit). */

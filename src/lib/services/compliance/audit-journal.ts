@@ -354,17 +354,30 @@ export async function auditFilterOptions(ctx: AccessContext, dbx: DB = defaultDb
   assertPermission(ctx, "audit.view");
   const A = schema.auditLog;
   const where = and(...conditions(ctx, {}));
-  const [authors, entities] = await Promise.all([
-    dbx
-      .select({ id: schema.users.id, name: schema.users.displayName })
-      .from(schema.users)
-      // Auteurs réunis d'abord, comptes lus ensuite : sinon l'isolation contrôle chaque compte de tous les restaurants (C12-064).
-      .where(inArray(schema.users.id, dbx.select({ id: A.userId }).from(A).where(where).groupBy(A.userId)))
-      .orderBy(schema.users.displayName)
-      .limit(300),
-    dbx.selectDistinct({ t: A.entityType }).from(A).where(where).orderBy(A.entityType).limit(300),
-  ]);
-  return { authors, entityTypes: entities.map((e) => e.t) };
+  // Auteurs et types en une seule lecture du journal (deux avant, C10-056).
+  const seen = await dbx
+    .select({ userId: A.userId, type: A.entityType, isType: sql<boolean>`grouping(${A.userId}) = 1` })
+    .from(A)
+    .where(where)
+    .groupBy(sql`grouping sets ((${A.userId}), (${A.entityType}))`)
+    .orderBy(A.entityType);
+  const ids = seen.flatMap((x) => (!x.isType && x.userId ? [x.userId] : []));
+  // Auteurs réunis d'abord, comptes lus ensuite : sinon l'isolation contrôle chaque compte de tous les restaurants (C12-064).
+  const authors = ids.length
+    ? await dbx
+        .select({ id: schema.users.id, name: schema.users.displayName })
+        .from(schema.users)
+        .where(inArray(schema.users.id, ids))
+        .orderBy(schema.users.displayName)
+        .limit(300)
+    : [];
+  return {
+    authors,
+    entityTypes: seen
+      .filter((x) => x.isType)
+      .map((x) => x.type)
+      .slice(0, 300),
+  };
 }
 
 const json = (v: unknown) => (v === null || v === undefined ? "" : JSON.stringify(v));

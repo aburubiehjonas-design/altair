@@ -16,6 +16,7 @@ import {
   withCompanyMarks,
 } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
+import { openFileData } from "@/lib/team/file-crypt";
 import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
 import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/team/planning-signatures";
 import { acceptInvite, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-space";
@@ -236,11 +237,27 @@ describe("Mon planning › Ma signature (v0.286)", () => {
       { current: "Responsable-Connu-1", next: "Le-Mien-Rien-Qu-A-Moi-7", keepSessionId: "aucune" },
       META,
     );
+    // C12-130 : tracé enregistré abîmé (envoi coupé) → refus clair, jamais un contrat « signé » sans signature.
+    const mine = eq(schema.employeeSignatures.employeeId, emp);
+    await db
+      .update(schema.employeeSignatures)
+      .set({ png: row!.png.subarray(0, 60) })
+      .where(mine);
+    await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/abîmée/);
+    await db.update(schema.employeeSignatures).set({ png: row!.png }).where(mine);
     await signWithMySignature(empCtx, id, META);
     const [r] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
     expect(r!.status).toBe("signe");
     expect(r!.signedName).toBe("Léa Martin");
     expect(r!.drawnSignature!.length).toBe(row!.png.length);
+    // C12-131 : le certificat dit la preuve réelle, sans inventer un code reçu par e-mail ni un nom saisi.
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const signed = new Uint8Array(openFileData(r!.signedPdf!));
+    const { text } = await extractText(await getDocumentProxy(signed), { mergePages: true });
+    const certificat = text.slice(text.indexOf("CERTIFICAT DE SIGNATURE"));
+    expect(certificat).toContain("connecté à son compte personnel");
+    expect(certificat).not.toContain("code à usage unique");
+    expect(certificat).not.toContain("Lu et approuvé");
     await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/déjà signé/);
     const [audit] = await db
       .select()

@@ -19,6 +19,8 @@ export type XhsBrouillon = {
   media: string[];
   day: string;
   time: string;
+  /** Empreinte de la publication quand la personne a commencé à la modifier : un collègue a pu la réécrire depuis. */
+  vue?: string;
 };
 
 export const cleBrouillon = (establishmentId: string, postId: string | null) =>
@@ -35,6 +37,7 @@ export function lireBrouillon(brut: string | null, now: number, today: string): 
     const simples = [b.dishId, b.ownZh, b.menuId, b.title, b.body, b.day, b.time];
     const dates = [b.event.code, b.event.day, b.event.time, b.closure.from, b.closure.to];
     if (![...simples, ...dates].every((x) => typeof x === "string") || !textes(b.tags) || !textes(b.media)) return null;
+    if (b.vue !== undefined && typeof b.vue !== "string") return null;
     return b.day && b.day < today ? null : b;
   } catch {
     return null;

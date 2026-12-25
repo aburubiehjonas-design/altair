@@ -11,6 +11,8 @@ import { StandardFonts, rgb } from "pdf-lib";
 import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { signedAtCaption } from "./drawn-signature";
 import { embedPngSafe } from "@/lib/images/safe-image";
+import { pluriel } from "@/lib/format/pluriel";
+import { logged } from "@/lib/fallback";
 
 export const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
@@ -26,6 +28,8 @@ export interface SealInput {
   ip: string | null;
   userAgent: string | null;
   events: { at: string; event: string; ip?: string | null }[];
+  /** Preuve réellement apportée : code reçu par e-mail et nom saisi, ou compte connecté et signature enregistrée. */
+  proof: "code" | "compte";
   /** Signature tracée à l'écran (PNG déjà vérifié), reproduite sur la dernière page du document et sur le certificat. */
   drawing?: Uint8Array | null;
 }
@@ -69,7 +73,9 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
     `Signé électroniquement par ${s.signer.name} le ${paris(s.signedAt)} · réf. ${s.requestId.slice(0, 8)}`,
   );
   for (const p of doc.getPages()) drawText(p, stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
-  const img = s.drawing ? await embedPngSafe(doc, s.drawing).catch(() => null) : null;
+  const img = s.drawing
+    ? await embedPngSafe(doc, s.drawing).catch(logged("signature tracée absente du PDF signé", null))
+    : null;
   if (img) {
     // Dernière page du document : la signature tracée, en bas à droite (zone libre sous la marge basse).
     const last = doc.getPages()[doc.getPageCount() - 1]!;
@@ -127,7 +133,7 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
   row("Empreinte SHA-256", `${s.originalSha256} (document envoyé)`);
   row("Émis par", `${s.issuer}, le ${paris(s.sentAt)}`);
   row("Signataire", `${s.signer.name} <${s.signer.email}>`);
-  row("Mention saisie", `« Lu et approuvé », ${s.signer.typedName}`);
+  if (s.proof === "code") row("Mention saisie", `« Lu et approuvé », ${s.signer.typedName}`);
   if (img) {
     drawText(page, clean("Signature tracée"), { x: left, y, size: 9, font: bold, color: rgb(0.35, 0.35, 0.4) });
     const k = Math.min(200 / img.width, 60 / img.height, 1);
@@ -139,13 +145,34 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
   row("Appareil", (s.userAgent ?? "non transmis").slice(0, 180));
   row(
     "Méthode",
-    `Signature électronique simple (règlement eIDAS n° 910/2014, art. 3 ; Code civil, art. 1366 et 1367) : lien personnel envoyé à l'adresse e-mail du signataire, code à usage unique envoyé à la même adresse, consentement exprès et saisie du nom${img ? ", signature tracée à l'écran" : ""}.`,
+    `Signature électronique simple (règlement eIDAS n° 910/2014, art. 3 ; Code civil, art. 1366 et 1367) : ${
+      s.proof === "code"
+        ? `lien personnel envoyé à l'adresse e-mail du signataire, code à usage unique envoyé à la même adresse, consentement exprès et saisie du nom${img ? ", signature tracée à l'écran" : ""}`
+        : "signataire connecté à son compte personnel ALTAIR, signature tracée à l'écran, enregistrée dans son espace et apposée à sa demande"
+    }.`,
   );
   y -= 6;
   drawText(page, clean("Journal"), { x: left, y, size: 11, font: bold });
   y -= 18;
-  for (const e of s.events.slice(-30)) {
-    if (y < 70) break;
+  // Les étapes qui ne tiennent pas sont les plus anciennes, et le certificat le dit : la signature reste toujours lisible.
+  const lines = Math.max(1, Math.floor((y - 70) / 12) + 1);
+  const shown = s.events.length > lines ? s.events.slice(-Math.max(1, lines - 1)) : s.events;
+  if (shown.length < s.events.length) {
+    const hidden = s.events.length - shown.length;
+    drawText(
+      page,
+      clean(`${pluriel(hidden, "étape plus ancienne non reprise ici", "étapes plus anciennes non reprises ici")}`),
+      {
+        x: left,
+        y,
+        size: 8,
+        font: reg,
+        color: rgb(0.35, 0.35, 0.4),
+      },
+    );
+    y -= 12;
+  }
+  for (const e of shown) {
     drawText(page, clean(paris(new Date(e.at))), { x: left, y, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
     drawText(page, clean(`${signatureEventLabel(e.event)}${e.ip ? ` · IP ${e.ip}` : ""}`), {
       x: left + 180,

@@ -112,6 +112,7 @@ describe("registre de sécurité", () => {
     const o = { rh: false, multi: false, today: T };
     const todo = await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o);
     expect(todo.map((t) => t.title)).toEqual(["Exercice d'évacuation : à refaire"]);
+    expect(todo[0]!.href).toBe(`/administratif/securite?e=${est}&noter=evacuation#noter`);
     const dossier = await adminDossier(A.ctx, {
       establishmentId: est,
       pieces: ["secu"],

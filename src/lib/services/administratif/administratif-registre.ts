@@ -249,6 +249,7 @@ export async function registerOverdue(
       if (!late && !rework && !soon) return [];
       return {
         key: l.key,
+        topic: l.topic,
         label: labelOf(kind, l.topic, l.last!.title),
         performedOn: rework && !late ? rework.performedOn : l.last!.performedOn,
         dueOn: late || soon ? l.last!.nextDueOn : null,

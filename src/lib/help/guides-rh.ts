@@ -584,7 +584,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Suivre les Navigo et les transports",
     steps: [
       "Choisissez le restaurant et le mois : chaque abonnement et son justificatif sont listés.",
-      "Regardez le justificatif, puis touchez « Valider » ou « Refuser ».",
+      "Regardez le justificatif, puis touchez « Valider ». Pour « Refuser », écrivez d'abord le motif : le salarié le lit.",
       "Il manque un justificatif ? Touchez « Relancer ».",
     ],
     href: "/rh/transports",
@@ -647,7 +647,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Charger le modèle restaurant » : les risques courants sont déjà écrits.",
       "Pour chaque lieu de travail, gardez ce qui vous concerne et retirez le reste.",
-      "Touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
+      "Écrivez pourquoi dans « Motif de cette version », puis touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
       "Vous avez 11 salariés ou plus ? Envoyez-la à votre service de santé au travail, puis touchez « J'ai envoyé la version ».",
       "Une action de prévention est faite ? Touchez « Marquer terminée » dans « Actions à mener ».",
     ],
@@ -667,6 +667,29 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "sécurité",
     ],
     pages: ["/rh/controle"],
+  },
+  {
+    slug: "envoyer-le-duerp-a-la-medecine-du-travail",
+    area: "rh",
+    title: "Envoyer le document unique au service de santé au travail",
+    steps: [
+      "Des changements à publier ? Écrivez le « Motif de cette version », puis touchez « Publier une nouvelle version ».",
+      "Envoyez cette version vous-même à votre service de santé au travail : ALTAIR ne l'envoie pas.",
+      "Revenez ici et touchez « J'ai envoyé la version » : la date reste à côté.",
+      "Touché par erreur ? « Annuler cet envoi » l'efface.",
+    ],
+    tip: "À partir de 11 salariés, chaque mise à jour du document unique s'envoie à ce service.",
+    href: "/rh/duerp",
+    open: "Document unique",
+    needs: ["compliance.view", "compliance.manage"],
+    words: [
+      "envoyer le duerp",
+      "envoyer le document unique",
+      "médecine du travail duerp",
+      "service de santé au travail",
+      "onze salariés",
+      "11 salariés",
+    ],
   },
   {
     slug: "traiter-un-acompte",

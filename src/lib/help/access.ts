@@ -53,11 +53,14 @@ export async function myOwnGuides(s: Ready): Promise<HelpGuide[]> {
 }
 
 /**
- * Question sans réponse parce que le geste existe mais pas pour ce compte : le dire, au lieu de « Rien trouvé ». Seulement
- * faute de droit : le geste d'un module masqué a sa propre réponse (`otherModuleGuide`).
+ * Le geste existe mais pas pour ce compte : le dire, au lieu de « Rien trouvé » ou d'un guide voisin (tour 51 : « fusionner
+ * deux pdf » menait à « Réunir deux fiches client »). Seulement si ce guide répond mieux que ceux du compte, et faute de
+ * droit : le geste d'un module masqué a sa propre réponse (`otherModuleGuide`).
  */
-export async function lockedGuide(s: Ready, q: string): Promise<HelpGuide | null> {
-  return searchHelp(q, await lockedGuides(s), 1).guides[0] ?? null;
+export async function lockedGuide(s: Ready, q: string, mine: readonly HelpGuide[]): Promise<HelpGuide | null> {
+  const locked = await lockedGuides(s);
+  const best = searchHelp(q, [...mine, ...locked], 1).guides[0];
+  return best && locked.includes(best) ? best : null;
 }
 
 /** Gestes des modules ouverts que les droits de ce compte ne permettent pas. */

@@ -25,14 +25,22 @@ import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-async function run(work: (s: Awaited<ReturnType<typeof requirePage>>) => Promise<string>): Promise<FormState> {
+/** `conflit` : la publication a été réécrite par quelqu'un d'autre pendant la saisie. */
+type XhsState = FormState & { conflit?: boolean };
+
+async function run(work: (s: Awaited<ReturnType<typeof requirePage>>) => Promise<string>): Promise<XhsState> {
   const s = await requirePage("marketing.manage");
   try {
     const message = await work(s);
     revalidatePath("/xiaohongshu", "layout");
     return { status: "success", message };
   } catch (e) {
-    if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof PermissionDeniedError)
+      return {
+        status: "error",
+        message: e.message,
+        ...(e instanceof DomainError && e.code === "conflit" ? { conflit: true } : {}),
+      };
     console.error("[xiaohongshu]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -61,7 +69,7 @@ export async function unlinkXhsAction(_p: FormState, f: FormData): Promise<FormS
   return r;
 }
 
-export async function saveXhsPostAction(input: XhsPostInput): Promise<FormState> {
+export async function saveXhsPostAction(input: XhsPostInput): Promise<XhsState> {
   return run(async (s) => {
     await saveXhsPost(s.ctx, input);
     return "Publication programmée.";

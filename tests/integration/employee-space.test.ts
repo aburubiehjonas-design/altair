@@ -129,17 +129,17 @@ describe("Accès salarié", () => {
     expect(await employeeAccess(A.ctx, cook)).toMatchObject({ inviteUntil: past, lastLoginAt: null });
     await db.update(schema.accountInvites).set({ expiresAt: until }).where(open);
     await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/12 caractères/);
-    const s = await acceptInvite(r.token!, "MotDePasseCuisine-26", META);
+    const s = await acceptInvite(r.token!, "Marmite-Cuisine-26", META);
     expect(s.ok).toBe(true);
     // Accès créé : chaque lien de ce compte mène désormais à la connexion, aucun ne refixe le mot de passe.
-    await expect(acceptInvite(r.token!, "MotDePasseCuisine-26", META)).rejects.toThrow(SpaceError);
+    await expect(acceptInvite(r.token!, "Marmite-Cuisine-26", META)).rejects.toThrow(SpaceError);
     await expect(acceptInvite(r2.token!, "AutreMotDePasse-2026", META)).rejects.toThrow(SpaceError);
     expect(await inviteLinkStatus(r.token!)).toEqual({ status: "active" });
     expect(await inviteLinkStatus(r2.token!)).toEqual({ status: "active" });
     cookCtx = (await loadAccessContext(s.userId, A.org.id))!;
     expect(cookCtx.role).toBe("staff");
     expect(cookCtx.establishmentIds).toEqual([est]);
-    expect((await login("ines@test.local", "MotDePasseCuisine-26", META)).ok).toBe(true);
+    expect((await login("ines@test.local", "Marmite-Cuisine-26", META)).ok).toBe(true);
     // Compte déjà utilisé : plus jamais de lien (pas de prise de contrôle).
     expect(await grantEmployeeAccess(A.ctx, cook)).toMatchObject({ token: null, reason: "existing" });
     expect(await employeeAccess(A.ctx, cook)).toMatchObject({

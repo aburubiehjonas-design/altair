@@ -212,7 +212,7 @@ export default async function ReplyRulesPage({
           <Card data-auto-switch>
             <p className="text-sm text-muted">
               {ready ? (
-                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis de 1 à 3 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), un avis de 4 ou 5 étoiles qui raconte un fait inhabituel, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez. Un avis en anglais, espagnol, italien, allemand, portugais, néerlandais, polonais, russe, chinois, japonais, coréen ou arabe reçoit une réponse dans sa langue, sans relecture sauf fait grave."
+                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis de 1 à 3 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), un avis de 4 ou 5 étoiles qui raconte un fait inhabituel, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez. Un avis en anglais, espagnol, italien, allemand, portugais, néerlandais, polonais, russe, chinois, japonais, coréen ou arabe reçoit une réponse dans sa langue, sans relecture sauf fait grave ; dans une autre langue étrangère, elle est en anglais."
               ) : isDemo ? (
                 "Organisation de démonstration : rien n'est publié sur Google."
               ) : (

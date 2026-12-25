@@ -158,6 +158,8 @@ export async function noticeIbanChange(
       title: what,
       body: "Votre salaire est versé sur ce compte. Si vous ne l'avez pas demandé, prévenez tout de suite votre responsable.",
       href: "/mon-planning/moi",
+      // Comme pour le mot de passe : couper ce sujet ne doit pas suffire à détourner un salaire sans bruit (C18-049).
+      emailToujours: true,
       email: ({ firstName, cfg }) => ibanChangeMail({ firstName, what, sender: cfg.senderName }),
     });
     if (r.inApp) return;

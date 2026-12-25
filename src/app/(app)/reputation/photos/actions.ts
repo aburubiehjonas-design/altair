@@ -8,6 +8,7 @@ import {
   removePhotoFromListing,
   sendPhotoToListing,
 } from "@/lib/services/marketing/google-listing-photos";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -47,8 +48,14 @@ export async function uploadGooglePhotoAction(
 export async function renameGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "media_asset", entityId: str(f, "id"), action: "media.update", label: "le titre de cette photo" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
-    await updateMedia(s.ctx, str(f, "id"), { title: str(f, "title"), tags: str(f, "tags") });
+    await updateMedia(s.ctx, str(f, "id"), { title: str(f, "title") });
     revalidatePath("/reputation/photos");
     return { status: "success", message: "Titre enregistré." };
   } catch (e) {

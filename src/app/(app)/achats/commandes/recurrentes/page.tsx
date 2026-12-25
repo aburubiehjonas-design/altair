@@ -1,3 +1,4 @@
+import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -107,6 +108,7 @@ export default async function OrderTemplatesPage({
                 establishments={scope.establishments}
                 suppliers={suppliers}
                 items={items}
+                draftKey={listDraftKey("recurrente", s.ctx.organizationId, s.ctx.userId, "nouvelle")}
                 initial={{
                   establishmentId: scope.establishments[0]!.id,
                   supplierId: "",

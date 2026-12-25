@@ -5,7 +5,8 @@ import { Printer } from "lucide-react";
 import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ACCIDENT_NOTE, deviceLabel, resultLabel, safetyTrainingLabel } from "@/lib/admin/safety";
+import { TOPICS } from "@/lib/admin/registers";
+import { ACCIDENT_NOTE, deviceLabel, isSafetyTopic, resultLabel, safetyTrainingLabel } from "@/lib/admin/safety";
 import {
   retiredSafetyDevices,
   safetyRegister,
@@ -81,16 +82,27 @@ function Restore({ id, action }: { id: string; action: typeof restoreEntryAction
   );
 }
 
-function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie"; est: string; today: string }) {
+function EntryForm({
+  kind,
+  est,
+  today,
+  topic,
+}: {
+  kind: "controle" | "exercice_incendie";
+  est: string;
+  today: string;
+  topic: string;
+}) {
   return (
     <ActionForm
+      key={topic}
       action={addEntryAction}
       hidden={{ establishmentId: est, kind }}
       submit="Ajouter au registre"
       reset
       uneFois
     >
-      <EntryFields kind={kind} today={today} />
+      <EntryFields kind={kind} today={today} topic={topic} />
     </ActionForm>
   );
 }
@@ -103,7 +115,16 @@ const badgeOf = (l: SafetyRegister["due"][number]) =>
       : ({ rank: 1, tone: "warning", label: "Réserves à lever" } as const)
     : { rank: { expired: 0, soon: 1, never: 2, none: 3, ok: 4 }[l.state], ...DUE[l.state] };
 
-function DueCard({ due, children }: { due: SafetyRegister["due"]; children?: ReactNode }) {
+function DueCard({
+  due,
+  est,
+  children,
+}: {
+  due: SafetyRegister["due"];
+  /** Établissement quand la personne peut noter, sinon null. */
+  est: string | null;
+  children?: ReactNode;
+}) {
   return (
     <Card className="mb-5" data-safety-due>
       <CardTitle hint="Dates proposées, à faire valider par un professionnel">Où en est-on ?</CardTitle>
@@ -131,7 +152,19 @@ function DueCard({ due, children }: { due: SafetyRegister["due"]; children?: Rea
                   </p>
                 )}
               </div>
-              <Badge tone={badgeOf(l).tone}>{badgeOf(l).label}</Badge>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge tone={badgeOf(l).tone}>{badgeOf(l).label}</Badge>
+                {est && badgeOf(l).rank <= 2 && (
+                  <a
+                    href={`/administratif/securite?e=${est}&noter=${l.topic}#noter`}
+                    aria-label={`Noter : ${l.label}`}
+                    className="inline-flex min-h-6 items-center px-2 text-xs font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                    data-note-topic={l.topic}
+                  >
+                    Noter
+                  </a>
+                )}
+              </div>
             </li>
           ))}
       </ul>
@@ -543,7 +576,11 @@ export default async function SafetyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("compliance.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const params = await searchParams;
+  const scope = await loadScope(s.ctx, params, { allowAll: false });
+  // « Noter » depuis un rappel ou une ligne : le formulaire est ouvert sur le bon contrôle (C06-170).
+  const noter = typeof params.noter === "string" ? params.noter : "";
+  const isDrill = TOPICS.exercice_incendie.some((t) => t.code === noter);
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const manage = hasPermission(s.ctx, "compliance.manage");
@@ -586,14 +623,14 @@ export default async function SafetyPage({
       </div>
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
-          <DueCard due={r.due}>
+          <DueCard due={r.due} est={manage ? est.id : null}>
             {manage && (
-              <div className="mt-3 space-y-2" data-safety-add>
-                <AddFold label="Noter un contrôle ou une visite">
-                  <EntryForm kind="controle" est={est.id} today={today} />
+              <div id="noter" className="mt-3 scroll-mt-24 space-y-2" data-safety-add>
+                <AddFold label="Noter un contrôle ou une visite" open={isSafetyTopic(noter)}>
+                  <EntryForm kind="controle" est={est.id} today={today} topic={isSafetyTopic(noter) ? noter : ""} />
                 </AddFold>
-                <AddFold label="Noter un exercice d'évacuation">
-                  <EntryForm kind="exercice_incendie" est={est.id} today={today} />
+                <AddFold label="Noter un exercice d'évacuation" open={isDrill}>
+                  <EntryForm kind="exercice_incendie" est={est.id} today={today} topic={isDrill ? noter : ""} />
                 </AddFold>
                 <p className="text-xs text-muted">Un rapport déposé dans Documents s&apos;ajoute tout seul.</p>
               </div>

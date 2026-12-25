@@ -22,6 +22,7 @@ export function ActionForm({
   action,
   children,
   submit,
+  quoi,
   pending = "Enregistrement…",
   reset,
   className,
@@ -35,6 +36,8 @@ export function ActionForm({
   children?: ReactNode;
   /** `null` : lecture seule, les champs restent visibles mais rien ne s'envoie. */
   submit: ReactNode;
+  /** Dans une liste : ce que le bouton concerne, dit au lecteur d'écran après l'intitulé visible (« Supprimer : Frigo 2 »). */
+  quoi?: string;
   pending?: string;
   reset?: boolean;
   className?: string;
@@ -94,6 +97,7 @@ export function ActionForm({
         <button
           type="submit"
           disabled={p}
+          aria-label={quoi && !p ? `${submit} : ${quoi}` : undefined}
           className={
             buttonClass ??
             "inline-flex min-h-10 pointer-coarse:min-h-12 py-1 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"

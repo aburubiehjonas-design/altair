@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { SettingsPage } from "@/components/ui/settings-list";
 import { cn } from "@/components/ui/cn";
 import { ArchiveStep } from "@/components/admin/archive-step";
@@ -158,6 +159,12 @@ export default async function CloseAccountPage() {
                     Retapez le nom du compte : « {s.org.name} »
                   </Label>
                   <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required />
+                </div>
+                <div>
+                  <Label htmlFor="close-password" required>
+                    Votre mot de passe
+                  </Label>
+                  <PasswordInput id="close-password" name="password" autoComplete="current-password" required />
                 </div>
               </ActionForm>
             ) : (

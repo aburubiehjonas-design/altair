@@ -86,7 +86,7 @@ export function XhsComposer({
   const router = useRouter();
   const [busy, start] = useTransition();
   // Figée à l'ouverture, comme la saisie : la page peut se mettre à jour derrière.
-  const [vue] = useState(initial?.vue);
+  const [vue, setVue] = useState(initial?.vue);
   const [error, setError] = useState<string | null>(null);
   const tomorrow = addDaysIso(today, 1);
   const nextClosure = facts.closedDays.find((d) => d > today) ?? addDaysIso(today, 7);
@@ -185,6 +185,7 @@ export function XhsComposer({
     media,
     day,
     time,
+    vue,
   } satisfies XhsBrouillon);
   const depart = useRef<string | null>(null);
   const reprendre = useRef((b: XhsBrouillon) => {
@@ -205,6 +206,8 @@ export function XhsComposer({
     setMedia(b.media);
     setDay(b.day);
     setTime(b.time);
+    // Le texte retrouvé part de l'ancienne version : le serveur le voit et ne remplace pas celle d'un collègue (tour 54).
+    if (b.vue) setVue(b.vue);
     showToast("Votre publication commencée est revenue. Vérifiez-la, puis programmez.");
   });
   useEffect(() => {
@@ -256,6 +259,13 @@ export function XhsComposer({
     ...photos,
   ];
 
+  const oublier = () => {
+    try {
+      sessionStorage.removeItem(cle);
+    } catch {
+      // stockage refusé par le navigateur
+    }
+  };
   const save = () =>
     start(async () => {
       const zh = ownZh.trim();
@@ -283,13 +293,11 @@ export function XhsComposer({
       }
       if (r.status === "error") {
         setError(r.message);
+        // Réécrite par un collègue : la page rechargée montre sa version, pas le texte refusé.
+        if (r.conflit) oublier();
         return;
       }
-      try {
-        sessionStorage.removeItem(cle);
-      } catch {
-        // stockage refusé par le navigateur
-      }
+      oublier();
       showToast(`Programmée le ${frDate(day)} à ${time.replace(":", " h ")}.`);
       router.push(`/xiaohongshu?e=${establishmentId}`);
       router.refresh();

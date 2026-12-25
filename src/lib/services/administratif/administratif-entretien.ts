@@ -191,7 +191,7 @@ async function remindersOf(
     [...byIssue].map(([id, repairers]) => ({
       equipment: pending.find((q) => q.issueId === id)!.equipment,
       detail: names(repairers),
-      href: `/maintenance/pannes/${id}`,
+      href: `/maintenance/pannes/${id}#devis`,
     })),
     "Devis à valider",
     "pannes avec un devis à valider",
@@ -202,7 +202,7 @@ async function remindersOf(
     unbilled.map((u) => ({
       equipment: u.equipment,
       detail: `${u.repairer}, réparée le ${fr(todayParis(u.at!))}`,
-      href: `/maintenance/pannes/${u.id}`,
+      href: `/maintenance/pannes/${u.id}#facture`,
     })),
     "Facture de réparation attendue",
     "factures de réparation attendues",

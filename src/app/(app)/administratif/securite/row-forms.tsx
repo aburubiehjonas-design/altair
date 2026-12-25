@@ -81,14 +81,25 @@ export function CancelRow({ id, of }: { id: string; of: "entry" | "accident" }) 
 type Entry = SafetyRegister["entries"][number];
 
 /** Champs d'une ligne, vides ou repris d'une ligne à corriger. */
-export function EntryFields({ kind, today, e }: { kind: "controle" | "exercice_incendie"; today: string; e?: Entry }) {
+export function EntryFields({
+  kind,
+  today,
+  e,
+  topic = "",
+}: {
+  kind: "controle" | "exercice_incendie";
+  today: string;
+  e?: Entry;
+  /** Contrôle déjà choisi, depuis « Noter ». */
+  topic?: string;
+}) {
   const drill = kind === "exercice_incendie";
   const k = e?.id ?? (drill ? "ex" : "co");
   const own = e?.topic === "autre" ? e.title : "";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
-        <Select id={`${k}-topic`} name="topic" required defaultValue={e?.topic ?? (drill ? undefined : "")}>
+        <Select id={`${k}-topic`} name="topic" required defaultValue={e?.topic ?? (topic || (drill ? undefined : ""))}>
           {!drill && <option value="">Choisir…</option>}
           {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
             <option key={t.code} value={t.code}>

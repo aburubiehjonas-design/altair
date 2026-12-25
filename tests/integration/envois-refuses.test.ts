@@ -287,9 +287,37 @@ it("adresse de son propre compte refusée : dit une fois dans la cloche, réglé
   expect(alert).toMatchObject({ title: "Vos e-mails d'ALTAIR n'arrivent pas", href: "/profil", readAt: null });
   // La personne a déjà son planning dans la cloche : pas d'alerte « planning non remis » au responsable.
   expect(await bell("planning_non_remis")).toHaveLength(planners);
+  // C16-150 : la seconde alerte n'a pas retenté l'adresse refusée, et l'historique le dit.
+  const tried = async () =>
+    (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, "moi@refus-definitif.invalid")))
+      .length;
+  expect(await tried()).toBe(1);
+  const [second] = await db
+    .select()
+    .from(schema.notificationDeliveries)
+    .where(
+      and(
+        eq(schema.notificationDeliveries.userId, A.userId),
+        eq(schema.notificationDeliveries.title, "Planning publié : essai 2"),
+        eq(schema.notificationDeliveries.channel, "email"),
+      ),
+    );
+  expect(second).toMatchObject({ status: "echec", error: "Adresse du destinataire refusée par Gmail." });
+  // Une alerte de sécurité et l'essai demandé tentent toujours l'envoi ; trois jours après, tout est essayé de nouveau.
+  const say = (category: string, title: string) =>
+    db.transaction((tx) => dispatchNotification(tx, A.org.id, [A.userId], { category, kind: category, title }));
+  expect((await say("securite", "Mot de passe changé")).email).toBe(1);
+  await deliverOutbox(A.org.id);
+  expect((await say("planning", "Planning publié : essai 3")).email).toBe(0);
+  await db
+    .update(schema.emailOutbox)
+    .set({ createdAt: new Date(Date.now() - 4 * 86_400_000) })
+    .where(eq(schema.emailOutbox.toEmail, "moi@refus-definitif.invalid"));
+  expect((await say("planning", "Planning publié : essai 4")).email).toBe(1);
   await settleSolvedAlerts();
   expect(await unread("adresse_refusee")).toBe(1);
   await mine(me!.email);
+  expect((await say("planning", "Planning publié : essai 5")).email).toBe(1);
   await settleSolvedAlerts();
   expect(await unread("adresse_refusee")).toBe(0);
 });
