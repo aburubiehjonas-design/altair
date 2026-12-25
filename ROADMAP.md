@@ -1,6 +1,6 @@
 # Feuille de route
 
-- v0.2805.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 51. Envoi du document unique noté, photo d’une panne modifiable (C06-166, C06-167).
+- v0.2196.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 51. Envoi du document unique noté, photo d’une panne modifiable (C06-166, C06-167).
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
