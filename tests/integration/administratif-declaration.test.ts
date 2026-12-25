@@ -6,6 +6,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addAccident, cancelAccident, safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -58,7 +59,7 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
     await stop(p.id, "accident_travail", 20, 6, "acceptee", 20);
     await stop(p.id, "accident_travail", 4, 0);
     expect(await todo(e)).toEqual([]);
-    expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toBeNull();
+    expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toEqual([]);
   });
 
   it("arrêt noté ou seulement demandé par le salarié : urgent à l'accueil, date au registre, sans aucun nom", async () => {
@@ -72,7 +73,7 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
       expect(list).toHaveLength(1);
       expect(list[0]).toMatchObject({ level: "urgent", href: `/administratif/securite?e=${e.id}#accidents` });
       expect(JSON.stringify(list)).not.toMatch(/Sacha|Fictif/);
-      expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toEqual({ on: day(1) });
+      expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toMatchObject([{ on: day(1), declared: false }]);
       // Sans le module RH, les absences ne sont pas à l'écran.
       expect(await todo(e, false)).toEqual([]);
     }
@@ -91,6 +92,45 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
       "Bistrot Travail : accident à déclarer sous 48 h",
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/Sacha|Fictif/);
+  });
+});
+
+describe("« C'est déclaré » arrête le rappel (C06-160)", () => {
+  it("accueil et cloche s'éteignent, puis reviennent si c'était une erreur ; droits et autres comptes refusés", async () => {
+    const e = await place("Bistrot Fait");
+    await stop((await person(e.id, "Sacha")).id, "accident_travail", 1, 0);
+    const [s] = (await safetyRegister(A.ctx, e.id, T)).toDeclare;
+    expect(s!.late).toBe(false);
+    expect((await todo(e))[0]!.detail).toContain(`au plus tard le ${s!.by.date.split("-").reverse().join("/")}`);
+    await runSafetyReminders(now, 11);
+    const unread = async () =>
+      (
+        await db
+          .select({ readAt: schema.notifications.readAt })
+          .from(schema.notifications)
+          .where(like(schema.notifications.title, "Bistrot Fait : accident%"))
+      ).filter((n) => !n.readAt).length;
+    expect(await unread()).toBe(1);
+
+    const other = await makeTenant("Declaration voisine");
+    await expect(markDeclared(other.ctx, s!.id, true, now, T, db)).rejects.toThrow(/introuvable/);
+    const viewer = { ...A.ctx, role: "viewer" as const };
+    await expect(markDeclared(viewer, s!.id, true, now, T, db)).rejects.toThrow();
+
+    await markDeclared(A.ctx, s!.id, true, now, T, db);
+    expect(await todo(e)).toEqual([]);
+    expect(await unread()).toBe(0);
+    expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toMatchObject([{ declared: true }]);
+    await expect(markDeclared(A.ctx, s!.id, true, now, T, db)).rejects.toThrow(/déjà/);
+    await markDeclared(A.ctx, s!.id, false, now, T, db);
+    expect(await todo(e)).toHaveLength(1);
+  });
+
+  it("noté il y a une semaine et jamais déclaré : le rappel dit que le délai est passé", async () => {
+    const e = await place("Bistrot Tard");
+    await stop((await person(e.id, "Sacha")).id, "accident_travail", 8, 5, "acceptee", 7);
+    expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toMatchObject([{ late: true }]);
+    expect((await todo(e))[0]!.detail).toContain("délai terminé");
   });
 });
 
