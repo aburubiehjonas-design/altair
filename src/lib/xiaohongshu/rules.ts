@@ -396,7 +396,7 @@ const TOPICS: readonly [Topic, RegExp][] = [
   ["allergie", /过敏|過敏|花生|坚果|堅果|乳糖|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
   [
     "plainte",
-    /难吃|難吃|避雷|(?<!不|不会|不會|没|沒)踩雷|(?<!值)不值|宰客|差评|差評|恶心|噁心|(?:骗|騙)|不会再|不會再|不卫生|不衛生|头发|頭髮|蟑螂|虫子|蟲子|太(?:贵|貴|咸|鹹|久|腻|膩|硬)|有点(?:贵|咸|腻|硬)|有點(?:貴|鹹|膩|硬)|服务差|服務差|\btrop (?:chère?s?|salée?s?|cuite?s?|longs?|longue)(?![\p{L}])|\bplus jamais\b|\bcafards?\b|\bcheveux?\b|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
+    /难吃|難吃|避雷|(?:^|[^不没沒会會])踩雷|(?:^|[^值])不值|宰客|差评|差評|恶心|噁心|(?:骗|騙)|不会再|不會再|不卫生|不衛生|头发|頭髮|蟑螂|虫子|蟲子|太(?:贵|貴|咸|鹹|久|腻|膩|硬)|有点(?:贵|咸|腻|硬)|有點(?:貴|鹹|膩|硬)|服务差|服務差|\btrop (?:chère?s?|salée?s?|cuite?s?|longs?|longue)(?![\p{L}])|\bplus jamais\b|\bcafards?\b|\bcheveux?\b|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
   ],
   ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|预定|預定|(?:提前|需要|要)[订訂]|有位|réserv|reserv|\bbook/i],
   [

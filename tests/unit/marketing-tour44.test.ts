@@ -17,6 +17,8 @@ const head = (c: string) => answerComment(c, FACTS, "2026-12-25")!.head;
 describe("Réponses aux commentaires Xiaohongshu (appli MARKETING, tour 44)", () => {
   it.each([
     "避雷！",
+    "踩雷",
+    "完全不值",
     "第一次就踩雷了",
     "太贵了",
     "味道不错就是等太久",
