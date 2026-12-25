@@ -19,6 +19,12 @@ const CONTRAST = 16;
 const FAINT = 170;
 /** Écart, en points de l'image, en dessous duquel deux morceaux sont le même trait. */
 const NEAR = 3;
+/** Traits au plus par sens : un tableau de plusieurs centaines de lignes en a moins, une trame de tirets bien davantage. */
+const MOST_RULES = 1500;
+/** Une affiche A0 à `RULES_DPI`. */
+const MOST_PIXELS = 16_000_000;
+/** Page trop grande pour y chercher traits et dessins point par point : son texte se lit quand même. */
+export const tooVast = (page: { width: number; height: number }) => page.width * page.height > MOST_PIXELS;
 
 /**
  * Traits d'une page rendue à `RULES_DPI`, en fractions de sa largeur et de sa hauteur. Un trait est plus sombre que ce
@@ -85,6 +91,8 @@ function alongRows(px: Uint8Array, long: number, wide: number, shortest: number)
 
 /** Ajoute un morceau de trait ; un trait épais, doublé ou à peine penché reste un seul trait. */
 function join(rules: Rule[], r: Rule) {
+  // Chaque morceau est comparé aux précédents : au-delà du plafond, la page n'est pas un tableau et sera laissée.
+  if (rules.length > MOST_RULES) return;
   const same = rules.find((k) => Math.abs(k.at - r.at) <= NEAR && k.from <= r.to + NEAR && r.from <= k.to + NEAR);
   if (!same) return void rules.push(r);
   same.at = (same.at + r.at) / 2;
@@ -92,11 +100,15 @@ function join(rules: Rule[], r: Rule) {
   same.to = Math.max(same.to, r.to);
 }
 
-/** Traits de la page dans l'unité de ses mots, pour une page large de `width` et haute de `height`. */
+/**
+ * Traits de la page dans l'unité de ses mots, pour une page large de `width` et haute de `height`. Aucun pour une page
+ * immense ou couverte de tirets : elle occuperait le serveur plusieurs minutes.
+ */
 export function pageRules(words: PlacedWord[], page: Raster, width: number, height: number): Rules | undefined {
-  if (!words.length) return undefined;
+  if (!words.length || tooVast(page)) return undefined;
   const tall = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b)[Math.floor(words.length / 2)]!;
   const { across, down } = findRules(page, Math.max(8, (tall / height) * page.height));
+  if (Math.max(across.length, down.length) > MOST_RULES) return undefined;
   const fit = (r: Rule, thick: number, long: number) => ({ at: r.at * thick, from: r.from * long, to: r.to * long });
   return { across: across.map((r) => fit(r, height, width)), down: down.map((r) => fit(r, width, height)) };
 }

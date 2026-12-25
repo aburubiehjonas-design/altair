@@ -9,7 +9,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { fillPostingFields } from "@/lib/services/compliance/compliance-postings";
 import { saveClosure } from "@/lib/services/haccp/haccp-now";
 import { savePmsCcpAnswers } from "@/lib/services/haccp/haccp-pms";
-import { getInstagramProfile, saveMetaConnection } from "@/lib/services/marketing/social";
+import { getInstagramProfile, saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));

@@ -1,16 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import {
-  addManualEvent,
-  applyToPlanning,
-  approveDay,
-  approveEvent,
-  cancelEvent,
-  setPhotoMode,
-  setQrEnabled,
-  validatedHoursNotice,
-} from "@/lib/services/team/clock";
+import { addManualEvent, approveEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning, approveDay } from "@/lib/services/team/clock-validation";
+import { setPhotoMode } from "@/lib/services/team/clock-preuves";
+import { setQrEnabled } from "@/lib/services/team/clock-qr";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
 import { CLOCK_KIND_LABEL, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";

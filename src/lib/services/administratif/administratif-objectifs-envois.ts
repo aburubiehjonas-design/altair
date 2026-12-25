@@ -49,7 +49,11 @@ export async function quizDaysOf(ctx: AccessContext, establishmentId: string, db
   return {
     steps: g.steps,
     quizDays:
-      g.enabled && days.length ? [days.slice(0, -1).join(", "), days.at(-1)].filter(Boolean).join(" et ") : null,
+      !g.enabled || !days.length
+        ? null
+        : days.length === 7
+          ? "tous les jours"
+          : [days.slice(0, -1).join(", "), days.at(-1)].filter(Boolean).join(" et "),
   };
 }
 

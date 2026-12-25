@@ -145,6 +145,9 @@ export default async function DatabaseHealthPage() {
                   ))}
                 </tbody>
               </table>
+              {guard.top.some((t) => t.month === null) && (
+                <p className="mt-2 text-xs text-muted">« — » : pas encore assez de jours de mesure pour comparer.</p>
+              )}
             </>
           ) : null}
         </Card>

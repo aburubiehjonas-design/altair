@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { savePushSubscription, saveNativePushSubscription } from "@/lib/services/core/notification-center";
 import { signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
-import { punchPhone, punchPhoneOffline, punchQr } from "@/lib/services/team/clock";
+import { punchPhone, punchPhoneOffline } from "@/lib/services/team/clock-telephone";
+import { punchQr } from "@/lib/services/team/clock-qr";
 import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures";
 import {

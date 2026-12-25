@@ -82,10 +82,14 @@ function subUnitCost(
   };
 }
 
-/** Calcule le coût de chaque fiche, sous-recettes comprises ; une fiche en boucle ou trop imbriquée n'a pas de coût. */
+/**
+ * Calcule le coût de chaque fiche, sous-recettes comprises ; une fiche en boucle ou trop imbriquée n'a pas de coût.
+ * `wanted` : seulement ces fiches et les préparations qu'elles utilisent. Une page qui n'en montre qu'une calculait toute la carte.
+ */
 export function costRecipeGraph(
   recipes: readonly GraphRecipe[],
   items: ReadonlyMap<string, GraphItem>,
+  wanted: Iterable<string> = recipes.map((r) => r.id),
 ): Map<string, GraphCost> {
   const byId = new Map(recipes.map((r) => [r.id, r]));
   const done = new Map<string, GraphCost>();
@@ -162,7 +166,7 @@ export function costRecipeGraph(
     return result;
   };
 
-  for (const r of recipes) visit(r.id);
+  for (const id of wanted) visit(id);
   return done;
 }
 

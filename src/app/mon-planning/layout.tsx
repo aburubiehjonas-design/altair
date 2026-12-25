@@ -9,7 +9,7 @@ import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { mySignatures } from "@/lib/services/team/signatures";
-import { phoneClockOpen } from "@/lib/services/team/clock";
+import { phoneClockOpen } from "@/lib/services/team/clock-telephone";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import Link from "next/link";
 import { logoutAction } from "../login/actions";
@@ -173,7 +173,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
-          {ctx && storeApp && <AppPushBridge />}
+          {ctx && s && storeApp && !s.assistance && <AppPushBridge />}
           {ctx && s && !storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={ctx.organizationId} />}
           <StoreAppFiles />
           {ownPassword ? (

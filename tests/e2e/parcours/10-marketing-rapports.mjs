@@ -96,6 +96,8 @@ export default async function parcours({ browser, step, shot, owner }) {
       }
       await p.goto(BASE + "/clients/analyse");
       await p.locator('[data-figure="clients.active"] [data-value]').waitFor();
+      // Au téléphone, les douze mois sont repliés sous le graphique (C04-222) : un toucher les ouvre.
+      await p.locator("[data-phone-fold] > summary", { hasText: "Chiffres mois par mois" }).click();
       await p.locator("[data-monthly] tbody tr").nth(11).waitFor();
       await shot(p, "43-clients-analyse");
       const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -75,6 +75,15 @@ export const IDCC_OPTIONS = [
 ] as const;
 export const IDCC_DISCLAIMER =
   "À confirmer avec votre expert-comptable : ALTAIR enregistre votre choix sans vérifier la convention applicable.";
+/** Convention des modèles de contrat, des minima et des contrôles du planning d'ALTAIR. */
+export const IDCC_HCR = "1979";
+/**
+ * Convention choisie autre que HCR (audit 360° C07-107) : ALTAIR l'enregistrait, puis écrivait « convention HCR » dans les
+ * contrats sans prévenir. Non renseignée : rien à signaler ici, la fiche la réclame déjà.
+ */
+export const horsHcr = (idcc: string | null | undefined): boolean => isValidIdcc(idcc) && idcc!.trim() !== IDCC_HCR;
+export const AVIS_HORS_HCR =
+  "ALTAIR suit la convention HCR (IDCC 1979) : modèles de contrat, salaires minimums et contrôles du planning. Pour votre convention, déposez vos trames de contrat et faites valider les règles par votre expert-comptable.";
 export const isValidIdcc = (raw: string | null | undefined) => /^\d{4}$/.test((raw ?? "").trim());
 export const idccLabel = (code: string | null | undefined) => {
   if (!code) return null;

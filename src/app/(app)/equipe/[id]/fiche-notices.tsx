@@ -26,7 +26,9 @@ export function FicheNotices({ v }: { v: EmployeeView }) {
                   ? "Il a déjà un compte ALTAIR : Mon planning est ajouté à ses accès."
                   : k === "acces-refuse"
                     ? "Son accès n'a pas pu être ouvert : faites-le depuis l'onglet Accès."
-                    : "Sans e-mail : complétez sa fiche ici, ou ajoutez son e-mail pour qu'il la complète lui-même.";
+                    : v.e.email
+                      ? "Son accès n'est pas ouvert : complétez sa fiche ici, ou ouvrez-le depuis l'onglet Accès pour qu'il la complète lui-même."
+                      : "Sans e-mail : complétez sa fiche ici, ou ajoutez son e-mail pour qu'il la complète lui-même.";
           return (
             <div className="mb-4" data-quick-hired={k}>
               <Alert tone={k === "acces-refuse" ? "warning" : "success"} title={title}>

@@ -14,6 +14,7 @@ import { formatTemperature } from "@/lib/haccp/rules";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { normalizeLabel } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
+import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 20_000;
@@ -372,6 +373,16 @@ export function parseHaccpHistory(
   forced: ImportKind | null,
   now: { day: string; time: string },
 ): ParsedHistory {
+  return dUnTrait(etapesHaccpHistory(fileName, tables, forced, now));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesHaccpHistory(
+  fileName: string,
+  tables: ImportTable[],
+  forced: ImportKind | null,
+  now: { day: string; time: string },
+): Etapes<ParsedHistory> {
   const rows: ImportedRow[] = [];
   const unreadable: UnreadableRow[] = [];
   const kinds: ImportKind[] = [];
@@ -379,7 +390,7 @@ export function parseHaccpHistory(
   for (const t of tables) {
     let cols: Cols | null = null;
     let tableKind: ImportKind | null = null;
-    t.rows.forEach((raws, i) => {
+    const lireLigne = (raws: (typeof t.rows)[number], i: number) => {
       // Certains exports laissent des codes HTML dans leurs cellules (« L&#039;Office »).
       const cells = Array.from(raws, (x) => unescapeMarkup(x ?? ""));
       const header = headerOf(cells);
@@ -417,7 +428,11 @@ export function parseHaccpHistory(
         throw new HaccpImportError(
           `Plus de ${MAX_IMPORT_ROWS.toLocaleString("fr-FR")} lignes : exportez une période plus courte.`,
         );
-    });
+    };
+    for (const [i, raws] of t.rows.entries()) {
+      if (i % LIGNES_PAR_ETAPE === LIGNES_PAR_ETAPE - 1) yield;
+      lireLigne(raws, i);
+    }
   }
   if (!found)
     throw new HaccpImportError("Aucun tableau reconnu : il faut une ligne de titres avec une colonne « Date ».");

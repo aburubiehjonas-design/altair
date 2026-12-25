@@ -15,14 +15,15 @@ const RAISONS: Record<string, string> = {
   "account/signup.ts confirmSignupEmail":
     "essai compté avant de vérifier le mot de passe : il reste même si la suite échoue",
   "core/auth.ts login": "essais ratés comptés à part ; compte et session écrits dans leur propre transaction",
-  "marketing/google-posts.ts generateGooglePostDrafts":
+  "marketing/google-posts-brouillons.ts generateGooglePostDrafts":
     "les deux lignes parlent de deux établissements ou de deux étapes",
-  "marketing/social.ts saveMetaConnection": "appel à Meta entre l'enregistrement et le résultat",
-  "marketing/social.ts activeConnection": "Instagram retrouvé seul : la ligne ne fait que le signaler",
-  "marketing/social.ts runSocialPublisher": "appels à Meta entre les étapes",
+  "marketing/social-connexion.ts saveMetaConnection": "appel à Meta entre l'enregistrement et le résultat",
+  "marketing/social-connexion.ts activeConnection": "Instagram retrouvé seul : la ligne ne fait que le signaler",
+  "marketing/social-envoi.ts runSocialPublisher": "appels à Meta entre les étapes",
   "purchasing/supplier-package.ts importSupplierPackage":
     "chaque fournisseur est journalisé ; la ligne finale résume l'import",
-  "team/clock.ts runClockAutoApply": "report repris à la passe suivante tant que la journée n'est pas marquée",
+  "team/clock-validation.ts runClockAutoApply":
+    "report repris à la passe suivante tant que la journée n'est pas marquée",
 };
 
 const CONNEXION = /^(dbx|db|defaultDb)$/;

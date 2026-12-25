@@ -4,20 +4,19 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import {
-  GooglePostError,
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
   publishGooglePostNow,
-  regenerateSuggestion,
   removeFromGoogle,
   retryGooglePost,
-  saveGooglePostSettings,
-  setGooglePostAutopublish,
   updateGooglePost,
   type GooglePostContent,
 } from "@/lib/services/marketing/google-posts";
+import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
+import { saveGooglePostSettings, setGooglePostAutopublish } from "@/lib/services/marketing/google-posts-reglages";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -192,7 +191,7 @@ export async function regenerateGooglePostAction(_p: FormState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    const r = await regenerateSuggestion(s.ctx, str(f, "id"));
+    const r = await regenerateSuggestion(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
     return done(
       r.blocked.length
         ? `Nouveau texte bloqué : mot interdit (« ${r.blocked[0]} »).`

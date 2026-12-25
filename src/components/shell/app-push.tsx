@@ -158,14 +158,14 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
               <button
                 type="button"
                 onClick={() => void enable()}
-                className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
+                className="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
               >
                 Activer
               </button>
               <button
                 type="button"
                 onClick={later}
-                className="inline-flex h-10 items-center rounded-xl px-3 text-sm text-muted hover:text-fg"
+                className="inline-flex h-11 items-center rounded-xl px-3 text-sm text-muted hover:text-fg"
               >
                 Plus tard
               </button>
@@ -182,7 +182,7 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
           setMsg(null);
         }}
         aria-label="Masquer"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"
+        className="-my-1.5 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"
       >
         <X className="h-4 w-4" />
       </button>

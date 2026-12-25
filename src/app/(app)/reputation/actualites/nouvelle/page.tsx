@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { addDaysIso } from "@/lib/social/rules";
-import { getGooglePostSettings } from "@/lib/services/marketing/google-posts";
+import { getGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";

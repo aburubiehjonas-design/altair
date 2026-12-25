@@ -15,7 +15,9 @@ import {
   validateInventory,
   lastPricesUnchecked,
 } from "@/lib/services/purchasing/stock";
-import { createProduct, saveStockSettings, stockLevels, productMovements } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
 import { cancelOrder, confirmOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { deleteDraftOrder, receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {

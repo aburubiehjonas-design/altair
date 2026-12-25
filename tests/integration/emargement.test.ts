@@ -4,23 +4,18 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
+import { addManualEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning, approveDay, pendingPunchDays } from "@/lib/services/team/clock-validation";
+import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import {
-  addManualEvent,
-  applyToPlanning,
-  approveDay,
-  dayBoard,
-  pendingPunchDays,
-  weekBoard,
-  cancelEvent,
-  ClockError,
   clockEventSignature,
   getPhotoMode,
   kioskPhotoNeeded,
-  punch,
   punchSignature,
   setPhotoMode,
-  validatedHoursNotice,
-} from "@/lib/services/team/clock";
+} from "@/lib/services/team/clock-preuves";
+import { punch } from "@/lib/services/team/clock";
 import {
   EmargementError,
   emargementDay,

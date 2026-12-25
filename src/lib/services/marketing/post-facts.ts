@@ -17,7 +17,7 @@ import {
   type EstablishmentInfo,
   type PostFacts,
 } from "@/lib/google-posts/rules";
-import { mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { establishmentConnection, type GoogleEstConfig } from "@/lib/services/marketing/google-connection";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
@@ -183,6 +183,16 @@ export async function noLongerTrue(
   return moment && closed.includes(moment.day)
     ? `Le restaurant est fermé pour ${moment.label} : relisez avant de publier.`
     : null;
+}
+
+/** Boissons de la carte (fiches techniques) à relire quand une publication préparée seule les cite (CA04-04). */
+export async function menuDrinks(organizationId: string, dbx: DB): Promise<string[]> {
+  const R = schema.recipes;
+  const rows = await dbx
+    .select({ name: R.name })
+    .from(R)
+    .where(and(eq(R.organizationId, organizationId), eq(R.course, "boisson"), isNull(R.archivedAt)));
+  return houseDrinks(rows.map((r) => r.name));
 }
 
 /** Faits disponibles pour un créneau (sources activées seulement). Une donnée absente : la source est ignorée. */

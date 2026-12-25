@@ -8,7 +8,7 @@ import type { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
 import { requestNow } from "@/lib/request-now";
 import { parisDay, parisTime, type SocialNetwork } from "@/lib/social/rules";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import {
   COMMENT_POSTS_DAYS,
   COMMENT_POSTS_MAX,

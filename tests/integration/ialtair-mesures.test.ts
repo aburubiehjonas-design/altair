@@ -6,7 +6,7 @@ import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { savePlanItem } from "@/lib/services/finance/bank";
+import { savePlanItem } from "@/lib/services/finance/bank-tresorerie";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { repondre } from "@/lib/services/steering/ialtair";

@@ -333,6 +333,26 @@ describe("fiches de poste", () => {
     expect(await sendSheetWithContract(A.ctx, id)).toBeNull();
     expect(await sendSheetWithContract(A.ctx, chef).catch((e) => e)).toBeInstanceOf(SignatureError);
   });
+  it("nouveau poste à venir : la fiche du contrat envoyé part, pas celle d'aujourd'hui (C05-101)", async () => {
+    const id = await hire("Mona", "Serveur", "mona@exemple.test");
+    await saveJobSheet(A.ctx, {
+      establishmentId: est,
+      title: "Caviste",
+      team: "Salle",
+      positions: ["Caviste"],
+      mission: "Tenir la cave.",
+    });
+    const K = schema.employeeContracts;
+    const [now] = await db.select().from(K).where(eq(K.employeeId, id));
+    const { id: _id, ...rest } = now!;
+    const [next] = await db
+      .insert(K)
+      .values({ ...rest, position: "Caviste", startDate: "2031-01-01" })
+      .returning({ id: K.id });
+    expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBe("Caviste");
+    expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBeNull();
+    expect(await sendSheetWithContract(A.ctx, id, db, now!.id)).toBe("Serveur");
+  });
   it("envoi groupé : une adresse refusée n'arrête pas les autres et ne passe pas pour envoyée (C05-044)", async () => {
     const f = {
       establishmentId: est,

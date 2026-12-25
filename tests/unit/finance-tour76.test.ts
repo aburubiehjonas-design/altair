@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractPriceRows } from "@/lib/imports/price-list";
+import { extractPriceRows, headerPriceUnit } from "@/lib/imports/price-list";
 import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { newProductPrice } from "@/lib/purchasing/file-unit";
 import { contentInName } from "@/lib/purchasing/written-content";
@@ -71,6 +71,17 @@ describe("C19-240 : tarif Excel", () => {
         ["Melon", "pièce", "2,10"],
       ]).unit,
     ).toBe("pièce");
+  });
+  it("« Prix de l'unité » n'est pas un prix au litre, « Prix (kg ou unité) » laisse la colonne « Unité » décider", () => {
+    for (const h of [
+      "Prix de l'unité",
+      "Prix à l’unité",
+      "Prix de l'article",
+      "Prix (kg ou unité)",
+      "Prix unité ou kg",
+    ])
+      expect(headerPriceUnit(h)).toBeNull();
+    expect([headerPriceUnit("Prix HT / L"), headerPriceUnit("Prix de la pièce")]).toEqual(["L", "pièce"]);
   });
   it("colonne « Conditionnement » lue quand elle porte un poids ou un volume, jamais un nombre seul", () => {
     const of = (pack: string) =>

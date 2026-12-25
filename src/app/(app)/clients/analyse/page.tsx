@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail, Star } from "lucide-react";
@@ -52,37 +53,39 @@ export default async function CustomerAnalysisPage({
         <Card className="min-w-0">
           <CardTitle hint="Clients identifiés, valeurs estimées">Nouveaux clients et clients de retour</CardTitle>
           <MoisChart mois={a.monthly} />
-          <div className="overflow-x-auto">
-            <table
-              className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:hover_td]:bg-surface-2/50 [&_tbody_tr:last-child_td]:border-b-0 [&_td]:border-b [&_td]:border-border/70 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70"
-              data-monthly
-            >
-              <thead>
-                <tr className="text-left text-xs text-muted">
-                  <th className="px-3 py-2.5 font-semibold">Mois</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Nouveaux</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">De retour</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Visites</th>
-                </tr>
-              </thead>
-              <tbody>
-                {a.monthly.map((m) => (
-                  <tr key={m.month}>
-                    <td className="whitespace-nowrap px-3 py-2 first-letter:uppercase">{monthLabel(m.month)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <FigureInline figure={m.newClients} estimate={false} />
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <FigureInline figure={m.returningClients} estimate={false} />
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <FigureInline figure={m.visits} estimate={false} />
-                    </td>
+          <PhoneFold label="Chiffres mois par mois">
+            <div className="overflow-x-auto">
+              <table
+                className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:hover_td]:bg-surface-2/50 [&_tbody_tr:last-child_td]:border-b-0 [&_td]:border-b [&_td]:border-border/70 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70"
+                data-monthly
+              >
+                <thead>
+                  <tr className="text-left text-xs text-muted">
+                    <th className="px-3 py-2.5 font-semibold">Mois</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Nouveaux</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">De retour</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Visites</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {a.monthly.map((m) => (
+                    <tr key={m.month}>
+                      <td className="whitespace-nowrap px-3 py-2 first-letter:uppercase">{monthLabel(m.month)}</td>
+                      <td className="px-3 py-2 text-right">
+                        <FigureInline figure={m.newClients} estimate={false} />
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <FigureInline figure={m.returningClients} estimate={false} />
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <FigureInline figure={m.visits} estimate={false} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </PhoneFold>
         </Card>
 
         <div className="grid min-w-0 gap-6">

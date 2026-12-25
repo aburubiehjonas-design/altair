@@ -256,8 +256,10 @@ export default async function SendSignaturePage({
                   defaultChecked={(auto ?? "aucun") === v}
                   className="h-4 w-4 accent-[var(--accent)]"
                 />
-                <span className="font-medium text-fg">{l}</span>
-                {h && <span className="text-xs text-muted">{h}</span>}
+                <span className="font-medium text-fg">
+                  {l}
+                  {h && <span className="block text-xs font-normal text-muted">{h}</span>}
+                </span>
               </label>
             ))}
           </div>

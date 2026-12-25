@@ -20,7 +20,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { comptesARelier } from "@/lib/modules/comptes-a-relier";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getMailSettings, platformMail } from "@/lib/services/core/mail";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
