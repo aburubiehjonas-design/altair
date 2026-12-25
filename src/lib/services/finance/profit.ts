@@ -53,7 +53,7 @@ import { TtlCache } from "@/lib/cache/ttl";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
-import { DomainError } from "@/lib/errors";
+import { DomainError, seulementRefus } from "@/lib/errors";
 
 export class ProfitError extends DomainError {}
 
@@ -149,8 +149,8 @@ export async function saveCorporateTaxSettings(
       await requireEstablishment(ctx, e.id, dbx);
       allowed = true;
       break;
-    } catch {
-      /* hors périmètre */
+    } catch (e) {
+      seulementRefus(e); // hors périmètre
     }
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
@@ -203,8 +203,8 @@ export async function resetCorporateTaxSettings(ctx: AccessContext, companyId: s
       await requireEstablishment(ctx, e.id, dbx);
       allowed = true;
       break;
-    } catch {
-      /* hors périmètre */
+    } catch (e) {
+      seulementRefus(e); // hors périmètre
     }
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");

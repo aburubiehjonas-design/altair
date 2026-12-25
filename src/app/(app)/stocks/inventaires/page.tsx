@@ -5,7 +5,7 @@ import { ArrowRight, ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
-import { consumptionBetween, listInventories, listItems, StockError } from "@/lib/services/purchasing/stock";
+import { consumptionBetween, listInventories, listItems } from "@/lib/services/purchasing/stock";
 import { ModalButton } from "@/components/ui/modal-button";
 import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -15,6 +15,7 @@ import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { loadScope } from "../../scope-data";
 import { NewInventoryForm, ValuationForm } from "../forms";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
+import { raisonLisible } from "@/lib/errors";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -69,7 +70,7 @@ export default async function StocksPage({
     try {
       calc = await consumptionBetween(s.ctx, a, b);
     } catch (e) {
-      calcError = e instanceof StockError ? e.message : "Calcul impossible.";
+      calcError = raisonLisible(e, "Calcul impossible pour le moment : rechargez la page.");
     }
   }
   return (
