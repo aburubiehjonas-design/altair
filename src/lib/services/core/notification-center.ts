@@ -137,7 +137,11 @@ export interface DispatchResult {
   email: number;
   push: number;
   sms: number;
+  /** Personnes qui ont déjà reçu la même il y a moins de dix minutes. */
+  repeated?: number;
 }
+/** Quelqu'un l'a reçue (ou l'avait déjà) : un rappel peut être noté comme fait. Faux si le sujet est coupé par tous. */
+export const reachedSomeone = (r: DispatchResult) => r.inApp + r.email + r.push + (r.repeated ?? 0) > 0;
 
 /**
  * La même notification (même personne, même texte, même lien) n'est pas renvoyée dans ce délai. Jamais quand l'e-mail porte un
@@ -486,7 +490,12 @@ export async function dispatchNotification(
   const deliveries: (typeof D.$inferInsert)[] = [];
   for (const p of people) {
     let noticeId: string | null = null;
-    if (repeated.has(p.id)) continue;
+    if (repeated.has(p.id)) {
+      res.repeated = (res.repeated ?? 0) + 1;
+      continue;
+    }
+    const sentBefore = res.email + res.push;
+    let trace: (typeof deliveries)[number] | null = null;
     const link = href ? `${cfg?.appUrl ?? appUrlFallback() ?? ""}${href}` : null;
     const vars: TemplateVars = {
       prenom: firstName(p.name),
@@ -509,14 +518,10 @@ export async function dispatchNotification(
         sentAt: new Date(),
       });
       res.inApp++;
-    } else
-      deliveries.push({
-        ...base,
-        userId: p.id,
-        channel: "in_app",
-        status: "desactive",
-        payload: { body: "", href, kind, mark },
-      });
+    } else {
+      trace = { ...base, userId: p.id, channel: "in_app", status: "desactive" };
+      deliveries.push(trace);
+    }
     if (resting(p.id)) {
       for (const channel of ["email", "push"] as const)
         if (want(p.id, channel))
@@ -637,6 +642,8 @@ export async function dispatchNotification(
       });
       res.sms++;
     }
+    // Rien n'est parti pour cette personne : la même alerte, plus tard, n'est pas un doublon.
+    if (trace && res.email + res.push > sentBefore) trace.payload = { body: "", href, kind, mark };
   }
   for (let k = 0; k < notices.length; k += 500) await dbx.insert(N).values(notices.slice(k, k + 500));
   for (let k = 0; k < deliveries.length; k += 500) await dbx.insert(D).values(deliveries.slice(k, k + 500));

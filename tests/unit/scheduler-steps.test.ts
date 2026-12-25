@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { runSchedulerSteps } from "@/lib/scheduler";
+import { runSchedulerSteps, schedulerSteps } from "@/lib/scheduler";
 
 // TEC-002 / INT-005 : une étape qui échoue n'arrête plus les suivantes (file d'e-mails, rapports, sorties de salariés).
 describe("planificateur : étapes isolées", () => {
@@ -129,5 +129,15 @@ describe("planificateur : modules masqués", () => {
     expect(moduleOfferedAnywhere("integrations")).toBe(false);
     expect(moduleOfferedAnywhere("integrations", all)).toBe(true);
     expect(moduleOfferedAnywhere("haccp")).toBe(true);
+  });
+});
+
+describe("ordre des étapes", () => {
+  it("les alertes réglées passent avant les e-mails et les push gardés pour le matin (C16-125)", () => {
+    const names = schedulerSteps(new Date()).map((s) => s.name);
+    const settled = names.indexOf("alertes réglées");
+    expect(settled).toBeGreaterThan(-1);
+    expect(settled).toBeLessThan(names.indexOf("file d'e-mails"));
+    expect(settled).toBeLessThan(names.indexOf("notifications push"));
   });
 });

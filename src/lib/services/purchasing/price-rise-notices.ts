@@ -14,7 +14,12 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  reachedSomeone,
+} from "@/lib/services/core/notification-center";
 import { organizationPriceRises, type PriceRiseRow } from "@/lib/services/purchasing/price-rises";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
@@ -117,7 +122,7 @@ async function notify(org: string, today: string, now: Date, dbx: DB): Promise<b
         href: HREF,
       });
       // Sujet coupé par tous : rien n'est noté, l'alerte partira s'il est rallumé.
-      if (r.inApp + r.email + r.push) for (const x of fresh) announced.add(x.item.id);
+      if (reachedSomeone(r)) for (const x of fresh) announced.add(x.item.id);
     }
     if (!announced.size) return false;
     await writeAudit(tx, {
