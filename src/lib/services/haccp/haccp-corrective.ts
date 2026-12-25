@@ -994,27 +994,35 @@ export async function runCorrectiveReminders(
       .where(and(aRappeler, inArray(CA.establishmentId, lot)))
       .orderBy(CA.detectedAt);
     const byEst = new Map<string, typeof open>();
-    for (const r of open) byEst.set(r.est, [...(byEst.get(r.est) ?? []), r]);
+    for (const r of open) {
+      const list = byEst.get(r.est);
+      if (list) list.push(r);
+      else byEst.set(r.est, [r]);
+    }
     for (const [est, rows] of byEst) {
       await suite.essayer(`établissement ${est}`, async () => {
         const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
         if (!due.length) return;
         // Marque et message ensemble (C12-027) : une coupure entre les deux perdait la relance pour toujours.
         await dbx.transaction(async (tx) => {
-          const inserted = await tx
-            .insert(A)
-            .values(
-              due.map(({ r, step }) => ({
-                organizationId: r.org,
-                establishmentId: est,
-                day: parisDay(new Date(r.detectedAt)),
-                taskKey: `ca:${r.id}:${step.key}`,
-                title: r.title.slice(0, 200),
-              })),
-            )
-            .onConflictDoNothing()
-            .returning({ k: A.taskKey });
-          const keys = new Set(inserted.map((x) => x.k));
+          // Par paquets (règle 23) : au-delà de 13 000 écarts, une seule écriture dépassait la limite de la base (C12-116).
+          const keys = new Set<string>();
+          for (let k = 0; k < due.length; k += 500) {
+            const inserted = await tx
+              .insert(A)
+              .values(
+                due.slice(k, k + 500).map(({ r, step }) => ({
+                  organizationId: r.org,
+                  establishmentId: est,
+                  day: parisDay(new Date(r.detectedAt)),
+                  taskKey: `ca:${r.id}:${step.key}`,
+                  title: r.title.slice(0, 200),
+                })),
+              )
+              .onConflictDoNothing()
+              .returning({ k: A.taskKey });
+            for (const x of inserted) keys.add(x.k);
+          }
           const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
           if (!fresh.length) return;
           touched++;
@@ -1026,7 +1034,7 @@ export async function runCorrectiveReminders(
             : [];
           const who = [...new Set([...managers, ...direction])];
           // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
-          const all = [...fresh, ...due.filter((x) => !fresh.includes(x))];
+          const all = [...fresh, ...due.filter(({ r, step }) => !keys.has(`ca:${r.id}:${step.key}`))];
           const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
           const href = `/haccp/actions-correctives?e=${est}`;
           await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });

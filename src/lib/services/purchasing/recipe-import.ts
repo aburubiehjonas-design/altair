@@ -65,16 +65,26 @@ export type RecipeImportPlan = { recipes: PlannedRecipe[]; newProducts: { name: 
 const stockUnitFor = (u: string) =>
   u === "g" ? "kg" : u === "cl" || u === "ml" ? "L" : u === PORTION_UNIT ? "pièce" : u;
 
-/** Recherche par nom dans une liste préparée une fois (300 fiches de 15 lignes la relisaient 4 500 fois). */
-function nameFinder<T extends { name: string }>(list: readonly T[]) {
-  const keyed = list.map((x) => ({ x, key: cleNom(x.name) }));
+/** Recherche par nom dans une liste rangée une fois, par nom entier et par premiers mots : aucune ligne ne relit la liste (C12-120). */
+export function nameFinder<T extends { name: string }>(list: readonly T[]) {
+  type Keyed = { x: T; key: string };
+  const whole = new Map<string, Keyed[]>(),
+    firstWords = new Map<string, Keyed[]>();
+  const add = (map: Map<string, Keyed[]>, key: string, k: Keyed) => {
+    const l = map.get(key);
+    if (l) l.push(k);
+    else map.set(key, [k]);
+  };
+  for (const x of list) {
+    const k = { x, key: cleNom(x.name) };
+    add(whole, k.key, k);
+    for (let at = k.key.indexOf(" "); at >= 0; at = k.key.indexOf(" ", at + 1)) add(firstWords, k.key.slice(0, at), k);
+  }
   return (name: string, skip?: string): T | null => {
     const n = cleNom(name);
-    const from = skip === undefined ? keyed : keyed.filter((k) => k.key !== skip);
-    const exact = from.filter((k) => k.key === n);
-    if (exact.length === 1) return exact[0]!.x;
-    if (exact.length > 1) return null;
-    const starts = from.filter((k) => k.key.startsWith(n + " "));
+    const exact = n === skip ? [] : (whole.get(n) ?? []);
+    if (exact.length) return exact.length === 1 ? exact[0]!.x : null;
+    const starts = (firstWords.get(n) ?? []).filter((k) => k.key !== skip);
     return starts.length === 1 ? starts[0]!.x : null;
   };
 }
@@ -185,15 +195,15 @@ export async function planRecipeImport(
     };
   });
   // Une fiche qui utilise une fiche du fichier bloquée (ou déjà existante, donc ignorée) est bloquée aussi.
+  const byName = new Map<string, PlannedRecipe>();
+  for (const p of planned) if (!byName.has(cleNom(p.name))) byName.set(cleNom(p.name), p);
   let changed = true;
   while (changed) {
     changed = false;
     for (const r of planned) {
       if (r.status !== "ready") continue;
       const dep = r.lines.find(
-        (l) =>
-          l.match?.kind === "file" &&
-          planned.find((p) => cleNom(p.name) === cleNom(l.match!.name))?.status === "blocked",
+        (l) => l.match?.kind === "file" && byName.get(cleNom(l.match.name))?.status === "blocked",
       );
       if (dep) {
         r.status = "blocked";
