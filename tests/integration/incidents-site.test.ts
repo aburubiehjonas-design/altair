@@ -57,6 +57,17 @@ describe("incidents du site", () => {
     await recordIncidents([], at(6), [disk("ok")]);
     expect((await recordIncidents([], at(40), [disk("panne")])).notified).toBe(1);
   });
+  it("une source publique en panne durable ne cache pas la suivante (C14-138)", async () => {
+    const src = (...parts: string[]) => ({
+      ...{ code: "sources_publiques", label: "Sources publiques", status: "attention" },
+      ...{ detail: `Sans réponse : ${parts.join(" ; ")}.`, parts },
+    });
+    expect((await recordIncidents([], at(0), [src("Que faire à Paris")])).notified).toBe(1);
+    expect((await recordIncidents([], at(500), [src("Que faire à Paris")])).notified).toBe(0);
+    expect((await recordIncidents([], at(501), [src("Que faire à Paris", "RappelConso")])).notified).toBe(1);
+    expect((await recordIncidents([], at(502), [src("Que faire à Paris", "RappelConso")])).notified).toBe(0);
+    expect((await bells()).some((b) => b.body?.includes("RappelConso"))).toBe(true);
+  });
   it("une tâche automatique ne sonne qu'à la deuxième passe en échec de suite", async () => {
     const failed = [{ name: "rappels", error: "délai dépassé" }];
     expect((await recordIncidents(failed, at(0), [])).notified).toBe(0);

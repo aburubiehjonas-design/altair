@@ -153,6 +153,8 @@ describe("service public en panne", () => {
     expect(c).toMatchObject({ code: "sources_publiques", status: "attention" });
     expect(c.detail).toContain("RappelConso (rappels de produits), dernière lecture le 21 décembre");
     expect(c.detail).not.toContain("Alim");
+    expect(c.parts?.length).toBeGreaterThan(0);
+    for (const p of c.parts!) expect(c.detail).toContain(p); // un défaut de plus se reconnaît à son nom (C14-138)
   });
 
   it("C14-126 : un seul restaurant toujours en échec ne rend pas la source muette quand les autres sont lus chaque semaine", async () => {

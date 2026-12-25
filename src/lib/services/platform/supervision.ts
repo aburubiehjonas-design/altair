@@ -38,6 +38,8 @@ export interface Check {
   detail: string;
   /** Ce qui ne va pas, nommé : quel restaurant, quoi, depuis quand (C14-011). */
   items?: { label: string; detail: string; organizationId: string }[];
+  /** Défauts regroupés dans cette ligne, tels que nommés dans `detail` (voir src/lib/platform/incidents.ts). */
+  parts?: string[];
 }
 
 /* ── Planificateur : état de la dernière passe (même processus que le site) ── */

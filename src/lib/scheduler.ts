@@ -57,6 +57,7 @@ import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
 import { recordIncidents } from "@/lib/services/platform/platform-incidents";
+import { passFailure, safeTaskError } from "@/lib/platform/incidents";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
@@ -847,10 +848,9 @@ export async function tick(now = new Date()) {
     await recordIncidents(r.failed, now, undefined, undefined, r.dailyDone).catch((e) =>
       console.error("[planificateur] relevé des incidents", e),
     );
-    if (r.failed.length)
-      failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
+    if (r.failed.length) failure = new Error(passFailure(r.failed));
   } catch (e) {
-    failure = e;
+    failure = new Error(safeTaskError(e instanceof Error ? e.message : String(e)));
     console.error("[planificateur]", e);
   } finally {
     running = false;
