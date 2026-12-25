@@ -4,6 +4,7 @@
 **25/12/2026 (v0.2298.0)** : Aide, audit 360°, tour 57. Guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
 **25/12/2026 (v0.2300.0)** : HACCP, audit 360°, tour 40 : « à jeter » réservé aux produits encore à vérifier (décongélation, étiquettes) et plat témoin jamais « DLC dépassée » (C01-274, C01-275).
 
+**25/12/2026 (v0.2305.0)** : audit 360°, chantier 21 (Google), tour 42 : langue et sens en français d'une réponse à un avis étranger (C21-148).
 **25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
 
 **25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
