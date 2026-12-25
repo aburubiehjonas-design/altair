@@ -4,7 +4,7 @@ export const OFFLINE_SEND_PREFIX = "altair.achats.envoi.";
 const REFUSED = ".refus";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export { isRedirect } from "@/lib/web/coupure-reseau";
+export { isRedirect } from "@/lib/web/envoi-reussi";
 
 /** Formulaire gardé : ses champs, et le compte qui l'a rempli (absent des saisies d'avant le tour 35 du chantier 13). */
 export interface KeptForm {

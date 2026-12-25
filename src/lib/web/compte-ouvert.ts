@@ -1,9 +1,10 @@
+import { META_COMPTE } from "@/lib/web/meta-compte";
+
 /**
  * Compte à qui appartient la page affichée (« personne:société », ou « tablette:appareil »), écrit dans la page par
  * `KeepInput`. Une saisie gardée sur l'appareil faute de réseau porte ce compte : rouverte par quelqu'un d'autre, elle ne
  * part pas toute seule à son nom (audit 360°, chantier 13, tour 35).
  */
-export const META_COMPTE = "altair-compte";
 export const compteOuvert = (): string | null =>
   typeof document === "undefined"
     ? null

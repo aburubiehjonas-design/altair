@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
-import { META_COMPTE } from "@/lib/web/compte-ouvert";
+import { META_COMPTE } from "@/lib/web/meta-compte";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import {
   CLE_SAISIE,
