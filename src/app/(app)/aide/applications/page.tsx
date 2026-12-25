@@ -11,6 +11,7 @@ import { STORES } from "@/lib/site/stores";
 import { storeAppIcon } from "@/components/site/stores";
 import { InstallSteps } from "@/components/shell/install-hint";
 import { Img } from "@/components/ui/img";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { Card, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Les applications ALTAIR" };
@@ -187,87 +188,94 @@ export default async function AppsPage() {
           </li>
         </ul>
 
+        {/* Au téléphone, chaque explication s'ouvre d'un toucher : on arrive ici pour télécharger une application. */}
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card data-guide="compte">
-            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
-              <KeyRound className="h-5 w-5 text-accent" aria-hidden />
-              Se connecter avec un compte
-            </h2>
-            <ol className="list-decimal space-y-2 pl-5 text-sm">
-              <li>
-                {team ? (
-                  <>
-                    Ouvrez l&apos;accès du salarié :{" "}
-                    <Link href="/equipe" className="text-accent underline underline-offset-2">
-                      Équipe
-                    </Link>
-                    , sa fiche, « Accès à ALTAIR ». Choisissez son mot de passe.
-                  </>
-                ) : (
-                  <>Votre responsable ouvre votre accès et vous donne votre mot de passe.</>
-                )}
-              </li>
-              <li>Dans l&apos;appli, l&apos;e-mail et le mot de passe. C&apos;est tout.</li>
-              <li className="text-muted">
-                Mot de passe oublié : le responsable en choisit un nouveau sur la fiche (« Changer le mot de passe »).
-              </li>
-            </ol>
-          </Card>
+          <PhoneFold label="Se connecter avec un compte">
+            <Card data-guide="compte">
+              <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
+                <KeyRound className="h-5 w-5 text-accent" aria-hidden />
+                Se connecter avec un compte
+              </h2>
+              <ol className="list-decimal space-y-2 pl-5 text-sm">
+                <li>
+                  {team ? (
+                    <>
+                      Ouvrez l&apos;accès du salarié :{" "}
+                      <Link href="/equipe" className="text-accent underline underline-offset-2">
+                        Équipe
+                      </Link>
+                      , sa fiche, « Accès à ALTAIR ». Choisissez son mot de passe.
+                    </>
+                  ) : (
+                    <>Votre responsable ouvre votre accès et vous donne votre mot de passe.</>
+                  )}
+                </li>
+                <li>Dans l&apos;appli, l&apos;e-mail et le mot de passe. C&apos;est tout.</li>
+                <li className="text-muted">
+                  Mot de passe oublié : le responsable en choisit un nouveau sur la fiche (« Changer le mot de passe »).
+                </li>
+              </ol>
+            </Card>
+          </PhoneFold>
 
-          <Card data-guide="appareil">
-            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
-              <QrCode className="h-5 w-5 text-accent" aria-hidden />
-              Lier une tablette du restaurant
-            </h2>
-            <p className="mb-3 text-meta text-muted">Pointeuse, HACCP et Commande : sans compte ni salarié.</p>
-            <ol className="list-decimal space-y-2 pl-5 text-sm">
-              <li>
-                {myDevicePages.length > 0 ? (
-                  <>
-                    {myDevicePages.map((d, i) => (
-                      <span key={d.href}>
-                        {i > 0 ? " ou " : ""}
-                        <Link href={d.href} className="text-accent underline underline-offset-2">
-                          {d.label}
-                        </Link>
-                      </span>
-                    ))}{" "}
-                    › Tablettes et téléphones › « Ajouter un appareil ».
-                  </>
-                ) : (
-                  <>Le responsable ajoute l&apos;appareil dans le module › Tablettes et téléphones.</>
-                )}{" "}
-                Un code et un QR code s&apos;affichent (15 minutes).
-              </li>
-              <li>Dans l&apos;appli, « Appairer avec un QR code ou un code ».</li>
-              <li>L&apos;appli s&apos;ouvre ensuite toute seule sur le restaurant.</li>
-            </ol>
-          </Card>
+          <PhoneFold label="Lier une tablette du restaurant">
+            <Card data-guide="appareil">
+              <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
+                <QrCode className="h-5 w-5 text-accent" aria-hidden />
+                Lier une tablette du restaurant
+              </h2>
+              <p className="mb-3 text-meta text-muted">Pointeuse, HACCP et Commande : sans compte ni salarié.</p>
+              <ol className="list-decimal space-y-2 pl-5 text-sm">
+                <li>
+                  {myDevicePages.length > 0 ? (
+                    <>
+                      {myDevicePages.map((d, i) => (
+                        <span key={d.href}>
+                          {i > 0 ? " ou " : ""}
+                          <Link href={d.href} className="text-accent underline underline-offset-2">
+                            {d.label}
+                          </Link>
+                        </span>
+                      ))}{" "}
+                      › Tablettes et téléphones › « Ajouter un appareil ».
+                    </>
+                  ) : (
+                    <>Le responsable ajoute l&apos;appareil dans le module › Tablettes et téléphones.</>
+                  )}{" "}
+                  Un code et un QR code s&apos;affichent (15 minutes).
+                </li>
+                <li>Dans l&apos;appli, « Appairer avec un QR code ou un code ».</li>
+                <li>L&apos;appli s&apos;ouvre ensuite toute seule sur le restaurant.</li>
+              </ol>
+            </Card>
+          </PhoneFold>
         </div>
 
-        <Card data-guide="tablette">
-          <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
-            <Tablet className="h-5 w-5 text-accent" aria-hidden />
-            Bons réflexes pour une tablette
-          </h2>
-          <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            <li>
-              <span className="font-medium">La garder sur ALTAIR :</span> iPad, Réglages › Accessibilité › « Accès guidé
-              ». Android, Réglages › Sécurité › « Épinglage d&apos;application ».
-            </li>
-            <li>
-              <span className="font-medium">Toujours allumée :</span> sur secteur, mise en veille automatique coupée.
-            </li>
-            <li>
-              <span className="font-medium">Perdue ou remplacée :</span> dans Tablettes et téléphones, « Retirer » coupe
-              l&apos;accès, « Réappairer » donne un nouveau code.
-            </li>
-            <li>
-              <span className="font-medium">Photos de la pointeuse :</span> réglées dans Pointeuse › Réglages, vues du
-              responsable seulement, effacées après 31 jours.
-            </li>
-          </ul>
-        </Card>
+        <PhoneFold label="Bons réflexes pour une tablette">
+          <Card data-guide="tablette">
+            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
+              <Tablet className="h-5 w-5 text-accent" aria-hidden />
+              Bons réflexes pour une tablette
+            </h2>
+            <ul className="grid gap-2 text-sm sm:grid-cols-2">
+              <li>
+                <span className="font-medium">La garder sur ALTAIR :</span> iPad, Réglages › Accessibilité › « Accès
+                guidé ». Android, Réglages › Sécurité › « Épinglage d&apos;application ».
+              </li>
+              <li>
+                <span className="font-medium">Toujours allumée :</span> sur secteur, mise en veille automatique coupée.
+              </li>
+              <li>
+                <span className="font-medium">Perdue ou remplacée :</span> dans Tablettes et téléphones, « Retirer »
+                coupe l&apos;accès, « Réappairer » donne un nouveau code.
+              </li>
+              <li>
+                <span className="font-medium">Photos de la pointeuse :</span> réglées dans Pointeuse › Réglages, vues du
+                responsable seulement, effacées après 31 jours.
+              </li>
+            </ul>
+          </Card>
+        </PhoneFold>
       </div>
     </>,
     fr,

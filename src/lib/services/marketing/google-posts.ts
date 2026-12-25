@@ -915,6 +915,7 @@ export async function draftCampaignGooglePost(
   dbx: DB | Tx = defaultDb,
 ): Promise<string> {
   assertPermission(ctx, "reviews.manage");
+  await requireEstablishment(ctx, establishmentId, dbx as DB);
   const content = await checkContent(
     ctx,
     establishmentId,

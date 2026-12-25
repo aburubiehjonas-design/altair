@@ -51,65 +51,74 @@ export default async function OperationsPage({
   ]);
   const qs = (o: Record<string, string>) =>
     `/banque/operations?${new URLSearchParams({ e: est.id, ...Object.fromEntries(Object.entries({ ...f, ...o }).filter(([, v]) => v)) })}`;
+  // Rien d'importé : ni zéros, ni filtres sans objet (C19-226).
+  const filtered = !!(f.a || f.c || f.q || f.from || f.to);
+  const nothing = list.total === 0 && !filtered;
   const field = "h-11 rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
   return (
     <>
       <PageHeader
         eyebrow="Finance"
-        title="Opérations"
-        meta={`${pluriel(list.total, "opération")} · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`}
+        title="Opérations des relevés"
+        meta={
+          nothing
+            ? undefined
+            : `${pluriel(list.total, "opération")} · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`
+        }
       />
-      <form
-        method="get"
-        action="/banque/operations"
-        className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end"
-      >
-        <input type="hidden" name="e" value={est.id} />
-        <label className="text-xs text-muted">
-          Compte
-          <select name="a" defaultValue={f.a} className={`${field} mt-1 block w-full`}>
-            <option value="">Tous</option>
-            {accounts.map((a) => (
-              <option key={a.account.id} value={a.account.id}>
-                {a.account.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted">
-          Catégorie
-          <select name="c" defaultValue={f.c} className={`${field} mt-1 block w-full`}>
-            <option value="">Toutes</option>
-            <option value="a_classer">À classer</option>
-            {BANK_CATEGORIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted">
-          Du
-          <input type="date" name="from" defaultValue={f.from} className={`${field} mt-1 block w-full`} />
-        </label>
-        <label className="text-xs text-muted">
-          Au
-          <input type="date" name="to" defaultValue={f.to} className={`${field} mt-1 block w-full`} />
-        </label>
-        <label className="col-span-2 text-xs text-muted sm:col-span-1">
-          Libellé
-          <input name="q" defaultValue={f.q} placeholder="Ex. URSSAF" className={`${field} mt-1 block w-full`} />
-        </label>
-        <button
-          type="submit"
-          className="col-span-2 h-11 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-10"
+      {!nothing && (
+        <form
+          method="get"
+          action="/banque/operations"
+          className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end"
         >
-          Filtrer
-        </button>
-      </form>
+          <input type="hidden" name="e" value={est.id} />
+          <label className="text-xs text-muted">
+            Compte
+            <select name="a" defaultValue={f.a} className={`${field} mt-1 block w-full`}>
+              <option value="">Tous</option>
+              {accounts.map((a) => (
+                <option key={a.account.id} value={a.account.id}>
+                  {a.account.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-muted">
+            Catégorie
+            <select name="c" defaultValue={f.c} className={`${field} mt-1 block w-full`}>
+              <option value="">Toutes</option>
+              <option value="a_classer">À classer</option>
+              {BANK_CATEGORIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-muted">
+            Du
+            <input type="date" name="from" defaultValue={f.from} className={`${field} mt-1 block w-full`} />
+          </label>
+          <label className="text-xs text-muted">
+            Au
+            <input type="date" name="to" defaultValue={f.to} className={`${field} mt-1 block w-full`} />
+          </label>
+          <label className="col-span-2 text-xs text-muted sm:col-span-1">
+            Libellé
+            <input name="q" defaultValue={f.q} placeholder="Ex. URSSAF" className={`${field} mt-1 block w-full`} />
+          </label>
+          <button
+            type="submit"
+            className="col-span-2 h-11 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-10"
+          >
+            Filtrer
+          </button>
+        </form>
+      )}
       {list.rows.length === 0 ? (
         <EmptyState title="Aucune opération">
-          {f.a || f.c || f.q || f.from || f.to
+          {filtered
             ? "Aucune ne correspond à ces filtres : élargissez les dates ou retirez un filtre."
             : "Importez un relevé de votre banque (CSV ou OFX) pour voir vos opérations."}
         </EmptyState>

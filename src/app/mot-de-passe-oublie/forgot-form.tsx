@@ -3,7 +3,9 @@ import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
 import { forgotAction, type ForgotState } from "./actions";
-import { Button, Input, Label } from "@/components/ui/primitives";
+import { MailCheck } from "lucide-react";
+import { AuthResult } from "@/app/inscription/auth-result";
+import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ForgotForm() {
@@ -14,16 +16,20 @@ export function ForgotForm() {
   const actionSubmit = useKeptSubmit(state, action);
   if (state.done)
     return (
-      <div role="status" className="space-y-3 text-sm" data-forgot-done>
+      <AuthResult
+        icon={MailCheck}
+        tone="accent"
+        title="Regardez vos e-mails"
+        data-forgot-done
+        actions={
+          <Link href="/login" className={buttonClass("primary")}>
+            Retour à la connexion
+          </Link>
+        }
+      >
         <p>Si un compte existe avec cette adresse, un lien vient de partir (valable 1 heure).</p>
-        <p className="text-muted">Rien reçu ? Regardez les indésirables ou demandez un lien à votre responsable.</p>
-        <Link
-          href="/login"
-          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-        >
-          Retour à la connexion
-        </Link>
-      </div>
+        <p>Rien reçu ? Regardez les indésirables ou demandez un lien à votre responsable.</p>
+      </AuthResult>
     );
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">

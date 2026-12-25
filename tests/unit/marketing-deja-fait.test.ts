@@ -22,4 +22,8 @@ describe("Geste déjà fait par quelqu'un d'autre", () => {
     for (const s of [...Object.keys(SOCIAL_STATUSES), ...actualites.map((x) => x.slice(1, -1))])
       expect(dejaFait("actualité", s), s).not.toContain("a changé");
   });
+  it("les états de Xiaohongshu aussi (tour 50)", () => {
+    for (const s of ["a_valider", "prete", "programmee", "publiee", "annulee"])
+      expect(dejaFait("publication", s), s).not.toContain("a changé");
+  });
 });

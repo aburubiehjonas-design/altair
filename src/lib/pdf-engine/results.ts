@@ -7,8 +7,8 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { copyFile, mkdir, readFile, link, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { dossierPartage } from "@/lib/files/dossier-partage";
 import { RESULT_TTL_MS } from "./limits";
 import type { QcCheck } from "./qc";
 
@@ -28,7 +28,7 @@ interface Meta extends Owner {
 }
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
-const root = () => join(process.env.ALTAIR_PDF_RESULTS_DIR || tmpdir(), "altair-pdf-resultats");
+const root = () => join(dossierPartage(process.env.ALTAIR_PDF_RESULTS_DIR), "altair-pdf-resultats");
 
 /** Efface les résultats de plus de 30 minutes (appelé aussi toutes les 5 minutes par `janitor.ts`). */
 export async function sweepResults(now = Date.now()) {
