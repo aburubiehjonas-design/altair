@@ -25,6 +25,7 @@ import {
   noticeToSignal,
   readableLevels,
 } from "@/lib/business-docs/rules";
+import { stillCurrent } from "@/lib/administratif/echeances";
 import { SERIES_PREFIX, checklistSlot } from "@/lib/business-docs/checklist";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvTable } from "@/lib/web/csv";
@@ -783,7 +784,7 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
   if (!establishmentIds.length) return [];
   const B = schema.businessDocuments;
   const rows = await dbx
-    .select(listCols)
+    .select({ ...listCols, checklistCode: B.checklistCode })
     .from(B)
     .innerJoin(schema.establishments, eq(schema.establishments.id, B.establishmentId))
     .where(
@@ -796,7 +797,12 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
       ),
     )
     .orderBy(sql`${B.expiresOn} ASC NULLS LAST`, asc(B.noticeOn));
+  // Comme la page Documents : un ancien papier dont la suite est déposée à côté n'est plus à renouveler.
+  const current = new Set(
+    establishmentIds.flatMap((id) => stillCurrent(rows.filter((r) => r.establishmentId === id && r.fileName))),
+  );
   return rows
+    .filter((r) => !r.fileName || current.has(r))
     .map((r) => ({
       ...r,
       due: dueState(r.expiresOn, r.reminderDays, today),

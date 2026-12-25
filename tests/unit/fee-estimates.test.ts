@@ -185,4 +185,27 @@ describe("Commissions et redevances estimées (FIN-FEES-001)", () => {
     expect(run(["Uber Eats", "Deliveroo"], "Cabinet Huber")).toEqual([1, 1]);
     expect(run(["TheFork", "Deliveroo"], "LA FOURCHETTE SAS")).toEqual([1, 0]);
   });
+
+  it("même moyen de paiement à deux dates : chaque vente suit la règle valable ce jour-là, un achat ne remplace rien (tour 26)", () => {
+    const old = rule({ validTo: "2026-01-10" });
+    const recent = rule({ id: "r2", ratePct: "20", validFrom: "2026-01-11" });
+    const r = estimateFees({
+      rules: [old, recent],
+      sales: [sale("2026-01-10", "100", "Uber Eats"), sale("2026-01-11", "100", "Uber Eats")],
+      real: [
+        {
+          establishmentId: "e1",
+          category: "rent",
+          periodStart: "2026-01-01",
+          periodEnd: "2026-01-31",
+          text: "Uber Eats, local",
+        },
+      ],
+      period: { from: "2026-01-01", to: "2026-01-31" },
+    });
+    expect(r.detail.map((d) => [d.ruleId, d.base, d.amountHt, d.replacedDays])).toEqual([
+      ["r1", "100", "30", 0],
+      ["r2", "100", "20", 0],
+    ]);
+  });
 });

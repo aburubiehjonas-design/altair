@@ -20,6 +20,7 @@ import {
 } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
 import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
+import { guessCategory } from "@/lib/services/purchasing/inventory-import";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
 import { guessCourseOf, isAlcoholicDrink } from "@/lib/recipes/course";
@@ -67,27 +68,24 @@ const stockUnitFor = (u: string) =>
 
 /** Recherche par nom dans une liste rangée une fois, par nom entier et par premiers mots : aucune ligne ne relit la liste (C12-120). */
 export function nameFinder<T extends { name: string }>(list: readonly T[]) {
-  type Keyed = { x: T; key: string };
-  const whole = new Map<string, Keyed[]>(),
-    firstWords = new Map<string, Keyed[]>();
-  const add = (map: Map<string, Keyed[]>, key: string, k: Keyed) => {
+  const whole = new Map<string, T[]>(),
+    firstWords = new Map<string, T[]>();
+  const add = (map: Map<string, T[]>, key: string, x: T) => {
     const l = map.get(key);
-    if (l) l.push(k);
-    else map.set(key, [k]);
+    if (l) l.push(x);
+    else map.set(key, [x]);
   };
   for (const x of list) {
-    const k = { x, key: cleNom(x.name) };
-    add(whole, k.key, k);
-    for (let at = k.key.indexOf(" "); at >= 0; at = k.key.indexOf(" ", at + 1)) add(firstWords, k.key.slice(0, at), k);
+    const key = cleNom(x.name);
+    add(whole, key, x);
+    for (let at = key.indexOf(" "); at >= 0; at = key.indexOf(" ", at + 1)) add(firstWords, key.slice(0, at), x);
   }
-  return (name: string, skip?: string): T | null => {
-    const n = cleNom(name);
-    const exact = n === skip ? [] : (whole.get(n) ?? []);
-    if (exact.length) return exact.length === 1 ? exact[0]!.x : null;
-    const starts = (firstWords.get(n) ?? []).filter((k) => k.key !== skip);
-    return starts.length === 1 ? starts[0]!.x : null;
+  return {
+    exact: (name: string): T[] => whole.get(cleNom(name)) ?? [],
+    starts: (name: string): T[] => firstWords.get(cleNom(name)) ?? [],
   };
 }
+const only = <T>(list: readonly T[]): T | null => (list.length === 1 ? list[0]! : null);
 
 async function loadContext(ctx: AccessContext, dbx: DB) {
   const items: Item[] = await dbx
@@ -126,11 +124,12 @@ export async function planRecipeImport(
   const newProducts = new Map<string, { name: string; unit: string }>();
   const fileNames = file.map((f) => ({ name: f.name, yieldUnit: f.yieldQuantity ? f.yieldUnit : null }));
   const findItem = nameFinder(items),
-    findRecipe = nameFinder(recipes),
+    findRecipe = nameFinder(recipes.filter((r) => !r.archivedAt)),
+    findArchived = nameFinder(recipes.filter((r) => r.archivedAt)),
     findInFile = nameFinder(fileNames);
   const taken = new Map(recipes.map((r) => [cleNom(r.name), r]));
   const planned = file.map((f): PlannedRecipe => {
-    const problems: string[] = [];
+    const problems: string[] = [...(f.issues ?? [])];
     const exists = taken.get(cleNom(f.name));
     // Une fiche archivée n'est pas dans la liste : « Existe déjà » seul laissait la personne la chercher.
     if (exists?.archivedAt)
@@ -141,7 +140,24 @@ export async function planRecipeImport(
       const base = { row: l.row, ingredient: l.ingredient, quantity: l.quantity, unit: l.unit, wastePct: l.wastePct };
       if (l.problem) return { ...base, match: null, problem: l.problem };
       const unit = l.unit!;
-      const item = findItem(l.ingredient);
+      const self = cleNom(f.name);
+      const notSelf = <T extends { name: string }>(list: T[]) => list.filter((x) => cleNom(x.name) !== self);
+      // Le nom exact passe toujours avant un début de nom : « Sauce tomate » est la préparation du fichier, pas le produit
+      // « Sauce tomate en boîte 5 kg » (C03-213). Même nom en kg et à la pièce : celui que l'unité permet de doser.
+      const twins = findItem.exact(l.ingredient);
+      const exactItem =
+        twins.find((i) => !conversionIssue(unit, i.unit, resolveItemContent(i))) ?? (twins.length ? twins[0]! : null);
+      const exactSub = exactItem ? null : only(findRecipe.exact(l.ingredient));
+      const exactFile = exactItem || exactSub ? null : only(notSelf(findInFile.exact(l.ingredient)));
+      const exact = !!(exactItem || exactSub || exactFile);
+      if (!exact && findArchived.exact(l.ingredient).length)
+        return {
+          ...base,
+          match: null,
+          problem: `la préparation « ${l.ingredient} » est archivée : restaurez-la, ou changez le nom dans le fichier`,
+        };
+      const near = exact ? [] : findItem.starts(l.ingredient);
+      const item = exactItem ?? only(near);
       if (item) {
         const issue = conversionIssue(unit, item.unit, resolveItemContent(item));
         return {
@@ -150,8 +166,15 @@ export async function planRecipeImport(
           problem: issue ? conversionIssueMessage(issue, item.name, item.unit, unit) : null,
         };
       }
-      const sub = findRecipe(l.ingredient);
-      const inFile = sub ? null : findInFile(l.ingredient, cleNom(f.name));
+      // Début de nom : seulement une préparation qui a un rendement, sinon « Tomate » devenait « Tomate mozzarella ».
+      const sub =
+        exactSub ??
+        (exact || near.length ? null : only(findRecipe.starts(l.ingredient).filter((r) => r.yieldQuantity)));
+      const inFile =
+        exactFile ??
+        (exact || near.length || sub
+          ? null
+          : only(notSelf(findInFile.starts(l.ingredient)).filter((r) => r.yieldUnit)));
       if (sub || inFile) {
         const yu = sub ? (sub.yieldQuantity ? sub.yieldUnit : null) : inFile!.yieldUnit;
         const ok = unit === PORTION_UNIT || (yu ? compatibleUnits(yu).includes(unit) : false);
@@ -164,7 +187,17 @@ export async function planRecipeImport(
             : `« ${name} » est une préparation : dosez-la en portion${yu ? ` ou en ${compatibleUnits(yu).join(", ")}` : " (ou indiquez son rendement)"}`,
         };
       }
-      if (!createMissing) return { ...base, match: null, problem: "produit introuvable dans votre compte" };
+      if (!createMissing)
+        return {
+          ...base,
+          match: null,
+          problem: near.length
+            ? `plusieurs produits possibles (${near
+                .slice(0, 3)
+                .map((i) => i.name)
+                .join(", ")}${near.length > 3 ? "…" : ""}) : écrivez le nom complet`
+            : "produit introuvable dans votre compte",
+        };
       const key = cleNom(l.ingredient);
       const stockUnit = stockUnitFor(unit);
       const prev = newProducts.get(key);
@@ -266,7 +299,11 @@ export async function importRecipes(
       productIds.set(cleNom(p.name), restored);
       continue;
     }
-    const row = await createProduct(ctx, { name: p.name, unit: p.unit as never, category: "food" }, dbx);
+    const row = await createProduct(
+      ctx,
+      { name: p.name, unit: p.unit as never, category: guessCategory(null, p.name) },
+      dbx,
+    );
     productIds.set(cleNom(p.name), row.id);
     result.productsCreated++;
   }

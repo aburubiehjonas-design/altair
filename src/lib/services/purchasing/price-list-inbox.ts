@@ -42,6 +42,7 @@ import {
   supplierFromSender,
   tokensFromRecipients,
 } from "@/lib/purchasing/price-list-inbox";
+import { LECTURE_PAR_MAIL_MS, lectureDisponible, noterLecture } from "@/lib/purchasing/budget-lecture";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class PriceListInboxError extends DomainError {}
@@ -472,7 +473,7 @@ async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: D
   if (!tokens.length) return [];
   const I = schema.priceListInboxes,
     M = schema.priceListMails;
-  return dbx
+  const inboxes = await dbx
     .select()
     .from(I)
     .where(
@@ -488,6 +489,8 @@ async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: D
         sql`(SELECT count(*) FROM ${M} WHERE ${M.inboxId} = ${I.id} AND ${M.createdAt} > ${new Date(now.getTime() - 86_400_000)}) < ${INBOX_MAILS_PER_DAY}`,
       ),
     );
+  // Temps de lecture du jour épuisé : rien n'est enregistré, l'e-mail est repris à un passage suivant.
+  return inboxes.filter((i) => lectureDisponible(i.id, now));
 }
 
 /** Tri avant téléchargement : un e-mail déjà traité, ou d'une adresse inondée, ne coûte plus que ses en-têtes. */
@@ -508,7 +511,9 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
     const inboxes = await inboxesFor(msg.messageId, tokens, now, dbx);
     if (!inboxes.length) return { accounts: 0 };
     const M = schema.priceListMails;
+    const debut = performance.now();
     const files = await readAttachments(msg.attachments);
+    for (const i of inboxes) noterLecture(i.id, performance.now() - debut, now);
     const updated = new Set<string>();
     for (const inbox of inboxes) {
       const header = (att: InboxMessage["attachments"][number] | null, messageId: string) => ({
@@ -521,36 +526,48 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
         mime: att ? headerText(att.mime, 120) : null,
         content: att ? Buffer.from(att.content) : null,
       });
-      if (!files.read.length) {
-        // Rien d'exploitable. Une pièce qui ressemble à une mercuriale est signalée (C03-199) : le fournisseur la croit reçue.
-        const att = files.unread;
+      /** Pièce non lue, enregistrée et, si `prevenir`, signalée au restaurant (C03-199) : le fournisseur la croit reçue. */
+      const nonLue = async (
+        att: InboxMessage["attachments"][number] | null,
+        messageId: string,
+        etat: { status: "illisible" | "sans_piece"; error?: string; fileName?: string | null },
+        prevenir: boolean,
+      ) => {
         const [mail] = await dbx
           .insert(M)
-          .values({
-            ...header(att, storedId(msg.messageId)),
-            ...(att
-              ? { status: "illisible" }
-              : msg.tooHeavy
-                ? {
-                    status: "illisible",
-                    error: TOO_HEAVY,
-                    fileName: msg.tooHeavy.fileName ? headerText(msg.tooHeavy.fileName, 200) : null,
-                  }
-                : { status: "sans_piece" }),
-          })
+          .values({ ...header(att, messageId), ...etat })
           .onConflictDoNothing()
           .returning({ id: M.id });
-        if (mail && (att ? looksLikePriceList(att) : msg.tooHeavy))
+        if (mail && prevenir)
           for (const orgId of await openAccountsOf(inbox, dbx))
             await withTenant(orgId, () => dbx.transaction((tx) => saveOutcome(mail.id, inbox, failed(orgId), msg, tx)));
+      };
+      const id = storedId(msg.messageId);
+      if (!files.read.length) {
+        const att = files.late ?? files.unread;
+        if (files.late) await nonLue(att, id, { status: "illisible", error: TOO_LONG }, true);
+        else if (att) await nonLue(att, id, { status: "illisible" }, looksLikePriceList(att));
+        else if (msg.tooHeavy)
+          await nonLue(
+            null,
+            id,
+            {
+              status: "illisible",
+              error: TOO_HEAVY,
+              fileName: msg.tooHeavy.fileName ? headerText(msg.tooHeavy.fileName, 200) : null,
+            },
+            true,
+          );
+        else await nonLue(null, id, { status: "sans_piece" }, false);
         continue;
       }
+      if (files.late) await nonLue(files.late, `${id}#suite`, { status: "illisible", error: TOO_LONG }, true);
       // Une mercuriale par pièce, la première rangée en dernier sous l'identifiant de l'e-mail : tant qu'une autre n'est pas
       // finie (serveur redémarré), l'e-mail compte comme non lu et sera repris.
       let running = false;
       for (const i of [...files.read.keys()].reverse()) {
         const { att, ...file } = files.read[i]!;
-        const messageId = i ? `${storedId(msg.messageId)}#${i + 1}` : storedId(msg.messageId);
+        const messageId = i ? `${id}#${i + 1}` : id;
         if (!i && running) break;
         const [mail] = await dbx
           .insert(M)
@@ -615,6 +632,8 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
 
 /** Marque d'un e-mail ou d'une pièce au-dessus de la limite de poids (colonne `error`, statut « illisible »). */
 export const TOO_HEAVY = "trop_lourd";
+/** Marque des pièces laissées de côté quand les premières ont pris tout le temps de lecture de l'e-mail (C13-125). */
+export const TOO_LONG = "trop_long";
 const failed = (organizationId: string): OrgOutcome => ({
   organizationId,
   status: "erreur",
@@ -642,13 +661,20 @@ async function openAccountsOf(inbox: Inbox, dbx: DB): Promise<string[]> {
 type ReadFile = NonNullable<Awaited<ReturnType<typeof readPriceList>>> & { att: InboxMessage["attachments"][number] };
 /**
  * Toutes les mercuriales d'un e-mail (C03-198) : avant, seule la première pièce était lue, et des conditions générales en PDF
- * jointes avant le tarif le faisaient perdre. `unread` : à défaut, la pièce qui aurait dû être lue.
+ * jointes avant le tarif le faisaient perdre. `unread` : à défaut, la pièce qui aurait dû être lue. `late` : la première pièce
+ * laissée de côté parce que les autres ont pris tout le temps de lecture.
  */
 async function readAttachments(attachments: InboxMessage["attachments"]) {
   const ranks = priceListAttachments(attachments);
+  const debut = performance.now();
+  let late: InboxMessage["attachments"][number] | null = null;
   for (const rank of ranks) {
     const read: ReadFile[] = [];
     for (const att of rank) {
+      if (performance.now() - debut > LECTURE_PAR_MAIL_MS) {
+        late = att;
+        break;
+      }
       try {
         const file = await readPriceList(att);
         if (file?.rows.length) read.push({ att, ...file });
@@ -656,9 +682,9 @@ async function readAttachments(attachments: InboxMessage["attachments"]) {
         if (!(e instanceof DomainError)) console.error("[mercuriales e-mail] lecture", e);
       }
     }
-    if (read.length) return { read, unread: null };
+    if (read.length || late) return { read, unread: null, late };
   }
-  return { read: [], unread: ranks[0]?.[0] ?? null };
+  return { read: [], unread: ranks[0]?.[0] ?? null, late };
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];

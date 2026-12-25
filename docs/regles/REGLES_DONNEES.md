@@ -327,3 +327,9 @@ personne qui l'a demandé.
 - Réduire d'abord la grande table à ses colonnes utiles (`GROUP BY` sur les colonnes brutes, date ramenée à une tranche par
   `width_bucket`), puis joindre les noms et calculer les textes sur le résultat.
 - Plusieurs chiffres d'une même page se calculent sur une seule lecture (`WITH … AS MATERIALIZED`).
+
+## 32. Une connexion empruntée revient toujours (CA12-01)
+
+- Une transaction passe par `db.transaction` : `src/lib/db/pool.ts` rend la connexion même quand « begin » échoue. Un `pool.connect()`
+  à la main se termine par un `finally { client.release() }`.
+- Après chaque mise à jour de Drizzle, relancer `connexions-coupees.test.ts`.

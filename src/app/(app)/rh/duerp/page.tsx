@@ -386,7 +386,9 @@ export default async function DuerpPage({
       {removed && <RemovedCard removed={removed} />}
 
       <Card>
-        <CardTitle hint="Chaque version publiée est figée et reste téléchargeable">Versions publiées</CardTitle>
+        <CardTitle hint="Chaque version publiée est figée et reste téléchargeable. Votre équipe ouvre la dernière dans Mon espace, Documents">
+          Versions publiées
+        </CardTitle>
         <span id="publier" className="block scroll-mt-24" />
         {manage && d.counts.risks > 0 && (
           <ActionForm

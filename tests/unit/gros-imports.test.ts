@@ -42,22 +42,16 @@ describe("gros fichiers importés (C12-119, C12-120)", () => {
     const mots = ["tomate", "Tomate", "tomates", "cœur", "de", "bœuf", "crème", "30%", "fraîche"];
     const nom = () => Array.from({ length: 1 + n(3) }, () => mots[n(mots.length)]).join(" ");
     const liste = Array.from({ length: 60 }, () => ({ name: nom() }));
-    const relire = (cherche: string, saute?: string) => {
-      const c = cleNom(cherche);
-      const reste = liste.filter((x) => saute === undefined || cleNom(x.name) !== saute);
-      const exacts = reste.filter((x) => cleNom(x.name) === c);
-      if (exacts.length) return exacts.length === 1 ? exacts[0] : null;
-      const debuts = reste.filter((x) => cleNom(x.name).startsWith(c + " "));
-      return debuts.length === 1 ? debuts[0] : null;
-    };
     const trouver = nameFinder(liste);
     let trouves = 0;
     for (let i = 0; i < 2000; i++) {
       const cherche = nom(),
-        saute = n(3) === 0 ? cleNom(n(2) ? cherche : nom()) : undefined;
-      const attendu = relire(cherche, saute);
-      expect(trouver(cherche, saute)).toBe(attendu);
-      if (attendu) trouves++;
+        cle = cleNom(cherche);
+      const exacts = liste.filter((x) => cleNom(x.name) === cle),
+        debuts = liste.filter((x) => cleNom(x.name).startsWith(`${cle} `));
+      expect(trouver.exact(cherche)).toEqual(exacts);
+      expect(trouver.starts(cherche)).toEqual(debuts);
+      trouves += exacts.length + debuts.length;
     }
     expect(trouves).toBeGreaterThan(50);
   });

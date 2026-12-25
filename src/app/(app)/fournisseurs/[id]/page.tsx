@@ -35,7 +35,7 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { SupplierLogoForm } from "./logo-form";
 import { InvoiceTable, type InvoiceRow } from "./invoice-table";
 import { OfferTable, type OfferRow } from "./offer-table";
-import { PriceImportForm } from "./tarifs/price-import-form";
+import { PriceImportLater } from "./price-import-later";
 import { priceListThreshold } from "@/lib/services/purchasing/price-import";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { supplierAccounts } from "@/lib/services/platform/platform-catalog";
@@ -174,7 +174,7 @@ export default async function SupplierPage({
       {canPrices && !sup.archivedAt && (cree || !offers.length) && (
         <Card className="mb-6" data-supplier-mercuriale>
           <CardTitle hint="Excel ou CSV : désignation, référence, prix HT, unité">Mercuriale de {sup.name}</CardTitle>
-          <PriceImportForm
+          <PriceImportLater
             supplierId={sup.id}
             today={todayParis()}
             thresholdPct={await priceListThreshold(s.ctx)}

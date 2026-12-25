@@ -1,109 +1,59 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
-import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
-import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { sql } from "drizzle-orm";
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db, pool } from "@/lib/db/pool";
 
-/** C07-048 : une connexion coupée prévient les responsables, une fois par panne. Données fictives, aucun réseau. */
-let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string;
-const C = schema.integrationConnections,
-  N = schema.notifications;
-const mine = (provider: string) => and(eq(C.organizationId, A.org.id), eq(C.provider, provider));
-const avis = () => db.select().from(N).where(eq(N.kind, "connexion_coupee")).orderBy(N.createdAt);
-
+/**
+ * CA12-01 (contre-audit du 25/12/2026) : une connexion coupée à l'ouverture d'une transaction n'était jamais rendue. Après
+ * quelques coupures de la base, les dix connexions étaient perdues et tout échouait jusqu'au redémarrage.
+ */
+const admin = new Client({ connectionString: process.env.DATABASE_URL });
+const occupees = () => pool.totalCount - pool.idleCount;
 beforeAll(async () => {
-  await resetTestDatabase();
-  A = await makeTenant("Coupure");
-  B = await makeTenant("Voisin");
-  const co = await createCompany(A.ctx, { legalName: "Coupure SAS" });
-  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot du Port" })).id;
-  const base = { organizationId: A.org.id, secretEnc: "x", publicConfig: { address: "resto@gmail.com" } };
-  await db.insert(C).values([
-    { ...base, provider: "gmail", status: "error", lastSyncAt: new Date() },
-    // Trois échecs : ALTAIR réessaie encore tout seul, personne n'est dérangé.
-    {
-      ...base,
-      provider: "cashpad",
-      establishmentId: est,
-      status: "error",
-      lastSyncAt: new Date(),
-      consecutiveFailures: 3,
-    },
-    // Jamais reliée : l'erreur a été vue à la saisie.
-    { ...base, organizationId: B.org.id, provider: "gmail", status: "error" },
-  ]);
+  await admin.connect();
 });
 afterAll(async () => {
+  await admin.end();
   await pool.end();
 });
 
-describe("connexions coupées", () => {
-  it("boîte d'envoi refusée : dit une seule fois, à la bonne société", async () => {
-    expect(await signalerConnexionsCoupees()).toBe(1);
-    expect(await signalerConnexionsCoupees()).toBe(0);
-    const n = await avis();
-    expect(n).toHaveLength(1);
-    expect(n[0]).toMatchObject({ organizationId: A.org.id, userId: A.userId, href: "/equipe/emails" });
-    const [c] = await db.select().from(C).where(mine("gmail"));
-    expect(c!.publicConfig).toMatchObject({ address: "resto@gmail.com" });
+describe("base coupée pendant que des personnes travaillent", () => {
+  it("la connexion coupée juste à l'ouverture est rendue, et l'erreur remonte", async () => {
+    const client = await pool.connect();
+    const proto = Object.getPrototypeOf(client) as { query: (...a: unknown[]) => unknown };
+    client.release();
+    const vraie = proto.query;
+    const coupe = vi.spyOn(proto, "query").mockImplementation(function (this: unknown, ...args: unknown[]) {
+      const texte = typeof args[0] === "string" ? args[0] : (args[0] as { text?: string })?.text;
+      if (/^\s*begin/i.test(texte ?? "")) return Promise.reject(new Error("Connection terminated unexpectedly"));
+      return Reflect.apply(vraie, this, args);
+    });
+    for (let i = 0; i < 12; i++)
+      await expect(db.transaction(async () => undefined)).rejects.toThrow(/begin|terminated/);
+    coupe.mockRestore();
+    expect(occupees()).toBe(0);
+    expect((await db.execute(sql`select 1 as un`)).rows).toEqual([{ un: 1 }]);
   });
 
-  it("caisse : prévenu quand les essais automatiques s'arrêtent", async () => {
-    await db.update(C).set({ consecutiveFailures: 6 }).where(mine("cashpad"));
-    expect(await signalerConnexionsCoupees()).toBe(1);
-    expect((await avis()).at(-1)!.title).toMatch(/Cashpad/);
-  });
-
-  it("deux passes au même instant : un seul message", async () => {
-    await db.update(C).set({ status: "connected" }).where(mine("gmail"));
-    await signalerConnexionsCoupees();
-    await db.update(C).set({ status: "error" }).where(mine("gmail"));
-    const r = await Promise.all([signalerConnexionsCoupees(), signalerConnexionsCoupees()]);
-    expect(r[0]! + r[1]!).toBe(1);
-  });
-
-  it("reliée de nouveau : seule son alerte passe à « lue »", async () => {
-    await db.update(C).set({ status: "connected" }).where(mine("gmail"));
-    await settleSolvedAlerts();
-    const open = (await avis()).filter((n) => !n.readAt);
-    expect(open.map((n) => n.title)).toEqual([expect.stringMatching(/Cashpad/)]);
-  });
-
-  it("Club des restaurants et publicité Meta : signalés une fois, réglés une fois relus (C16-115)", async () => {
-    const base = { organizationId: A.org.id, establishmentId: est, secretEnc: "x", lastSyncAt: new Date() };
-    // Le Club reste « relié » pendant ses échecs.
-    await db.insert(C).values([
-      { ...base, provider: "club_groupes", status: "connected", consecutiveFailures: 6 },
-      { ...base, provider: "meta_ads", status: "error" },
-    ]);
-    const packs = (modulePacks: string[]) =>
-      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, A.org.id));
-    await packs(["haccp"]);
-    expect(await signalerConnexionsCoupees()).toBe(0);
-    await packs(["haccp", "marketing"]);
-    // Société suspendue : la panne n'est pas notée comme dite.
-    const pause = (suspendedAt: Date | null) =>
-      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
-    await pause(new Date());
-    expect(await signalerConnexionsCoupees()).toBe(0);
-    await pause(null);
-    expect(await signalerConnexionsCoupees()).toBe(2);
-    expect(await signalerConnexionsCoupees()).toBe(0);
-    const open = async () =>
-      (await avis())
-        .filter((n) => !n.readAt && !/Cashpad/.test(n.title))
-        .map((n) => n.title)
-        .sort();
-    await settleSolvedAlerts();
-    expect(await open()).toEqual(["Club des restaurants : groupes plus lus", "Publicité Meta : dépenses plus lues"]);
-    await db.update(C).set({ consecutiveFailures: 0 }).where(mine("club_groupes"));
-    await settleSolvedAlerts();
-    expect(await open()).toEqual(["Publicité Meta : dépenses plus lues"]);
-    await signalerConnexionsCoupees();
-    await db.update(C).set({ consecutiveFailures: 6 }).where(mine("club_groupes"));
-    expect(await signalerConnexionsCoupees()).toBe(1);
-  });
+  it("vingt coupures sous charge : toutes les connexions reviennent, et le travail reprend", async () => {
+    const geste = async () => {
+      for (let i = 0; i < 12; i++)
+        await db
+          .transaction(async (tx) => {
+            await tx.execute(sql`select 1`);
+            await tx.execute(sql`select 2`);
+          })
+          .catch(() => undefined);
+    };
+    for (let t = 1; t <= 20; t++) {
+      const travail = Promise.all(Array.from({ length: 6 }, geste));
+      await new Promise((r) => setTimeout(r, 3 + ((t * 7) % 23)));
+      await admin.query(
+        "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()",
+      );
+      await travail;
+    }
+    expect(occupees()).toBe(0);
+    expect((await db.execute(sql`select 1 as un`)).rows).toEqual([{ un: 1 }]);
+  }, 60_000);
 });

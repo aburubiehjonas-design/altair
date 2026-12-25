@@ -571,6 +571,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     idle,
     pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
+    absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
     noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
     withoutContract,
     withoutHours,
