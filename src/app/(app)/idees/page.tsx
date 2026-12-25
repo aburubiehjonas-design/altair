@@ -30,6 +30,8 @@ export default async function IdeasPage({
   const s = await requirePage();
   const sp = await searchParams;
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
+  // Compte « Mon planning » seul, revenu d'une demande : le menu du bas ne ramène qu'aux horaires, jamais à « Moi ».
+  const back = from && from !== "/" ? from : isPlanningOnly(s.ctx) ? "/mon-planning/moi" : null;
   // Depuis l'aide (audit 360°, chantier 17) : « Poser une question » arrive sur le bon type, avec ce qui a été cherché.
   const kind = FEEDBACK_KINDS.find((k) => k.code === sp.type)?.code;
   const subject = typeof sp.sujet === "string" ? sp.sujet.slice(0, 140) : "";
@@ -46,10 +48,10 @@ export default async function IdeasPage({
   );
   return (
     <div className="mx-auto max-w-4xl">
-      {from && from !== "/" && (
-        <Link href={from} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg">
+      {back && (
+        <Link href={back} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg">
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          Revenir où j&apos;étais
+          {from && from !== "/" ? "Revenir où j'étais" : "Revenir à Mon espace"}
         </Link>
       )}
       {sp.retiree === "1" && (
