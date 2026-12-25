@@ -3,11 +3,17 @@
  * machine se devine souvent à l'œil : la page et l'endroit sont donnés à la personne. Serveur seulement.
  */
 import { readFile } from "node:fs/promises";
-import { loadImageSafe } from "@/lib/images/safe-image";
+import { pluriel } from "@/lib/format/pluriel";
+import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { findBlobs } from "./ocr-blobs";
+import type { OcrWord } from "./helpers";
+import type { QcCheck } from "./qc";
 import { paperLevel } from "./ocr-variants";
 
-type Box = { x0: number; y0: number; x1: number; y1: number };
+export type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** Confiance en dessous de laquelle un « mot » n'est qu'un gribouillis : l'endroit est tenu pour non lu. */
+export const GUESSED = 60;
 
 /** Largeur où la page est réduite : une ligne de texte n'y est plus qu'une bande grise. */
 const WIDTH = 420;
@@ -15,6 +21,8 @@ const WIDTH = 420;
 const [LOW, HIGH] = [0.008, 0.055];
 /** Une ligne est au moins tant de fois plus longue que haute : ni un logo, ni une tache, ni une signature. */
 const LONG = 6;
+/** Écart de gris en dessous duquel une bande est un aplat. */
+const EVEN = 12;
 
 /**
  * Bandes d'écriture sans aucun mot lu. `gray` : gris de la page réduite, ligne par ligne ; `words` : cadres des mots lus, en
@@ -41,11 +49,16 @@ export function unreadLines(gray: Uint8Array, w: number, h: number, words: Box[]
   const found: Box[] = [];
   for (const blob of findBlobs({ w, h, ink: mark }, 0, Math.ceil(LONG * LOW * w))) {
     let [x0, x1, y0, y1] = [w, 0, h, 0];
+    let [pale, dark] = [0, 255];
     for (let k = 0; k < blob.length; k += 2) {
       [x0, x1] = [Math.min(x0, blob[k]!), Math.max(x1, blob[k]! + 1)];
       [y0, y1] = [Math.min(y0, blob[k + 1]!), Math.max(y1, blob[k + 1]! + 1)];
+      const v = gray[blob[k + 1]! * w + blob[k]!]!;
+      [pale, dark] = [Math.max(pale, v), Math.min(dark, v)];
     }
     const [bw, bh] = [x1 - x0, y1 - y0];
+    // Gris uni d'un bord à l'autre : la table sous une feuille gondolée. Une écriture, même très floue, varie.
+    if (bw > 0.7 * w && pale - dark < EVEN) continue;
     if (bh >= LOW * w && bh <= HIGH * w && bw >= LONG * bh && blob.length / 2 > 0.4 * bw * bh)
       found.push({ x0: x0 / w, y0: y0 / h, x1: x1 / w, y1: y1 / h });
   }
@@ -79,8 +92,50 @@ export async function unreadIn(path: string, words: Box[]): Promise<Box[]> {
   return unreadLines(gray, w, h, words);
 }
 
+/** Cadres dont le milieu n'est dans aucun de ceux qui sont lus ou déjà masqués. Règle pure. */
+export function uncovered(boxes: Box[], read: Box[]): Box[] {
+  return boxes.filter((b) => {
+    const [x, y] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+    return !read.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+  });
+}
+
+/** Passages qu'une lecture OCR de l'image n'a pas su lire : lignes sans aucun mot, et mots devinés au hasard. */
+export async function unreadAfter(path: string, words: OcrWord[]): Promise<Box[]> {
+  const img = readImageHeader(await readFile(path));
+  if (!img) return [];
+  const place = ({ box: b }: OcrWord) => ({
+    x0: b.x / img.width,
+    y0: b.y / img.height,
+    x1: (b.x + b.w) / img.width,
+    y1: (b.y + b.h) / img.height,
+  });
+  const read = words.filter((w) => w.conf >= GUESSED).map(place);
+  const weak = words.filter((w) => w.conf < GUESSED && /\p{L}{3}/u.test(w.text)).map(place);
+  return [...(await unreadIn(path, read)), ...uncovered(weak, read)];
+}
+
+/** Phrase courte : pages et endroits non lus ; `null` si tout a été lu. Règle pure. */
+export function unreadNote(places: Map<number, Box[]>): string | null {
+  const pages = [...places].filter(([, l]) => l.length).sort((a, b) => a[0] - b[0]);
+  if (!pages.length) return null;
+  const rest = pages.length - 8;
+  return `${pages
+    .slice(0, 8)
+    .map(([n, l]) => `page ${n} ${whereOn(l)}`)
+    .join(", ")}${rest > 0 ? ` et ${pluriel(rest, "autre page", "autres pages")}` : ""}`;
+}
+
 /** Où regarder sur la page, en mots simples. Règle pure. */
 export function whereOn(lines: Box[]): string {
   const at = [...new Set(lines.map((b) => Math.min(2, Math.floor(((b.y0 + b.y1) / 2) * 3))))].sort();
   return at.length === 3 ? "partout" : at.map((k) => ["en haut", "au milieu", "en bas"][k]).join(" et ");
 }
+
+/** Contrôle ajouté quand une lecture OCR a laissé des passages de côté : le texte rendu n'est alors pas complet. */
+export const unreadCheck = (places: Map<number, Box[]>): QcCheck[] => {
+  const where = unreadNote(places);
+  if (!where) return [];
+  const detail = `Écriture floue, manuscrite ou trop déformée : ${where}. Comparez avec l'original, ou reprenez la photo bien à plat.`;
+  return [{ label: "Passages non lus", status: "attention", detail }];
+};

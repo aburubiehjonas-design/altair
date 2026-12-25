@@ -196,5 +196,19 @@ describe("IA.LTAIR, tour 40", () => {
     const { id: _id, ...copie } = ancien!;
     await db.insert(C).values({ ...copie, startDate: "2026-12-01", weeklyHours: "39" });
     expect((await dire("Combien d'heures sup en novembre ?")).texte).toBe("Lou Fictif : 5 h supplémentaires.");
+
+    // Semaine à cheval : (35 h + 6 × 39 h) ÷ 7 = 38 h 26 de seuil, soit 1 h 34 de plus pour 40 h travaillées.
+    for (const j of ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"])
+      await createShift(A.ctx, {
+        establishmentId: site,
+        employeeId: ancien!.employeeId,
+        date: j,
+        startTime: "09:00",
+        endTime: "17:00",
+        breakMinutes: 0,
+      });
+    const melee = await dire("Combien d'heures sup du 30 novembre au 6 décembre ?");
+    expect(melee.texte).toBe("Lou Fictif : 1 h 34 supplémentaires.");
+    expect(melee.aSavoir!.join(" ")).toMatch(/au prorata des jours/);
   });
 });

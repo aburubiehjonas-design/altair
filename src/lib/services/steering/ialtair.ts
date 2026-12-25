@@ -135,6 +135,9 @@ import { deuxProduits } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { demandeUnCompte, gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
 import type { HelpGuide } from "@/lib/help";
+import { embaucheDemandee } from "@/lib/ialtair/embauche";
+import { calendrierDemande } from "@/lib/ialtair/calendrier";
+import { blessureDite, FILET_URGENCE, urgenceDemandee } from "@/lib/ialtair/urgences";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -181,6 +184,7 @@ import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
 import { produitsQuiBougent, tauxDePrise } from "@/lib/services/steering/ialtair-produits";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
+import { coutEmbauche } from "@/lib/services/steering/ialtair-embauche";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import * as personne from "@/lib/services/steering/ialtair-personne";
@@ -650,7 +654,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/achats", label: "Voir les achats" },
   },
   {
-    mots: /(?<= |^)(?:dois je|je dois|faut il|on doit|vaut il mieux|je (?:peux|devrais)) (?:\w+ ){0,2}(?:ouvrir|fermer) (?:le \d+|demain|noel|(?:a|pour) noel|le (?:1er|jour))/,
+    mots: /(?<= |^)(?:dois je|je dois|faut il|on doit|vaut il mieux|je (?:peux|devrais)|vaut (?:le coup|la peine) d|(?:interessant|rentable) d) (?:\w+ ){0,2}(?:ouvrir|fermer) (?:le \d+|demain|noel|(?:a|pour) noel|le (?:1er|jour))/,
     titre: "Ouvrir ou fermer ce jour-là",
     texte:
       "Cette décision est la vôtre. Pour vous aider, demandez-moi les ventes du même jour l'an dernier, les réservations de ce jour et le coût de l'équipe prévue.",
@@ -687,6 +691,19 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte:
       "Je ne liste pas ici les pièces qui manquent à chaque salarié. La page Contrôle de RH montre, pour chacun, ce qui est prêt et ce qui manque.",
     lien: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
+  },
+  {
+    mots: /(?<= |^)fours? (?:\w+ ){0,3}(?:a )?\d{2,3} ?(?:°c?|degres?)(?= |$)|(?<= |^)(?:temperature|degres?|regler|thermostat) (?:\w+ ){0,4}fours?(?= |$)/,
+    titre: "Réglage du four",
+    texte:
+      "Je ne sais pas à combien régler un four : cela dépend de la recette et de l'appareil. Notez la température et la durée dans la fiche technique du plat, pour que toute l'équipe fasse pareil.",
+    lien: { href: "/menus", label: "Voir les fiches" },
+  },
+  {
+    mots: /(?<= |^)(?:paie|paye|payons|achete) (?:\w+ )?trop cher (?:mon |ma |mes |chez |le |la |les )?(?:boucher|boulanger|poissonnier|primeur|fournisseurs?|brasseur|grossiste|maraicher|caviste)s?(?= |$)/,
+    titre: "Comparer un fournisseur",
+    texte:
+      "Je ne connais pas les prix du marché : je ne peux pas dire si ce fournisseur est trop cher. Je sais suivre ses prix : demandez « Quels prix ont augmenté ? ».",
   },
   {
     mots: /(?<= |^)(?:cui(?:t|re|s|sent|sson)|cuite?s?)(?= ).*(?<= )(?:a combien|temperatures?|degres?)(?= |$)|(?<= |^)temperatures? (?:\w+ ){0,3}(?:de cuisson|a coeur|(?:pour )?cuire|(?:je |on )?cui[st])(?= |$)/,
@@ -1283,7 +1300,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    mots: /(?<= |^)clients? (?:qui sont |sont )?(?:etrangere?s?|francais|francaises?|touristes?|jeunes|femmes|hommes|enfants|seniors?|locaux|du quartier)(?= |$)|^(?:(?:j ai |il y a )?combien (?:de |d )|(?:y a t il |j ai )?(?:plus|beaucoup) (?:de |d ))(?:touristes?|femmes|hommes|enfants|familles|couples|etrangers|jeunes|seniors|habitues|gens du quartier)(?: (?:(?:sont )?(?:viennent|venu\w*|passent?|mangent)(?: (?:manger|ici|chez (?:moi|nous)))?|(?:parmi |dans )?(?:mes|les) clients|que d \w+|j ai|on a|par (?:jour|mois|semaine)))?(?= |$)|(?<= |^)(?:touristes?|nationalites?) (?:dans (?:mes|les) clients|de mes clients|par (?:jour|mois))(?= |$)/,
+    titre: "Qui sont vos clients",
+    texte:
+      "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
+  },
+  {
+    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
@@ -2373,6 +2396,11 @@ export async function repondre(
       refus: { titre: b.titre, texte: b.texte },
     });
   const ditBrut = normaliser(brut);
+  // Une urgence passe avant tout, même quand la phrase nomme une personne ; lue aussi sans correction d'orthographe.
+  const urgence = urgenceDemandee(ditBrut) ?? urgenceDemandee(l.texte);
+  if (urgence) return fin([blocDefinition(urgence, vue.view)], []);
+  const calendrier = calendrierDemande(ditBrut, today);
+  if (calendrier) return fin([blocDefinition(calendrier, vue.view)], []);
   const repete = avant?.refus ? relance(ditBrut, ["ca"]) : null;
   const corrige = /^(?:(?:et|non|pardon|plutot|je voulais dire) )+(.+)$/.exec(ditBrut)?.[1];
   if (
@@ -2447,6 +2475,9 @@ export async function repondre(
           definir(l.texte));
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
   if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);
+  // Quelqu'un est blessé ou va mal, sans règle propre : la consigne générale, jamais un chiffre (CA15-76).
+  const blessure = blessureDite(ditBrut, !!personnes?.cites.length);
+  if (blessure) return fin([blocDefinition(blessure, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [
@@ -2622,6 +2653,12 @@ export async function repondre(
       [],
     );
   }
+  const embauche = embaucheDemandee(ditBrut) ?? embaucheDemandee(l.texte);
+  if (embauche)
+    return fin(
+      [await coutEmbauche(ctx, site.id ? tousSites.filter((s) => s.id === site.id) : tousSites, today, embauche)],
+      [],
+    );
   // Lue aussi telle qu'elle est écrite : « exporter les ventes » a pu être corrigé en « emporter ».
   const limite =
     compte || l.texte.startsWith("prevision fermeture")
@@ -2715,7 +2752,7 @@ export async function repondre(
     !!comparee.contre &&
     !lirePeriode(comparee.principal, today) &&
     [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
-  const principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
+  let principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
   let contre = deuxChoses ? null : comparee.contre;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
   if (contre) {
@@ -2723,6 +2760,15 @@ export async function repondre(
       b = lirePeriode(contre, today);
     if (a?.nature === "jour" && b?.nature === "jour" && a.period.from === b.period.from)
       contre = addDaysIso(b.period.from, -7).split("-").reverse().join("/");
+    // « Compare novembre et décembre » le 24 décembre : le mois en cours d'abord, pour le comparer sur la même durée.
+    const finie = a && b && a.nature === b.nature && a.nature !== "jour" && b.enCours && a.period.to < b.period.from;
+    // Le résultat d'un mois en cours attend encore des factures : là, le mois fini reste la réponse.
+    const sansFactures = !l.intentions.length || ["ca", "personnel", "couverts"].includes(l.intentions[0]!);
+    const mots = finie && sansFactures && seulementPeriode(contre) ? motsDePeriode(principal, today) : "";
+    if (mots && principal.includes(mots)) {
+      principal = principal.replace(mots, contre);
+      contre = mots;
+    }
   }
   const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets: IntentionId[] = dansDocuments
@@ -2853,6 +2899,7 @@ export async function repondre(
           texte: aPeriode
             ? "J'ai compris la période, mais pas ce que vous voulez savoir. Précisez par exemple « le CA » ou « la masse salariale »."
             : "Je préfère le dire plutôt que d'inventer une réponse. Essayez avec d'autres mots, ou une des questions ci-dessous.",
+          aSavoir: [FILET_URGENCE],
           liens: [...trouvees, ECRIRE],
         }),
       ],

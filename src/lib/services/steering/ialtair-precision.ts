@@ -381,7 +381,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
     /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche|(?:^| )(?:top|meilleure?s?) /.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
-    texte: `${vendus && par === "article" ? `${valeur(vendus)} vendus, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
+    texte: `${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${classe && rangs.length === 1 ? ` Je ne trouve qu'un produit dans « ${mot} » : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
     points: [
       ...(total.isZero()
         ? []

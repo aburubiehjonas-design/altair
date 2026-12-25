@@ -190,7 +190,7 @@ export default async function PlatformPage({
         </p>
       </section>
 
-      <form method="get" className="mb-3 flex items-center gap-2" role="search">
+      <form method="get" className="print:hidden mb-3 flex items-center gap-2" role="search">
         <label htmlFor="pf-q" className="sr-only">
           Rechercher un client
         </label>
@@ -222,7 +222,7 @@ export default async function PlatformPage({
 
       <nav
         aria-label="Trier les clients"
-        className="mb-3 flex items-center gap-x-1 overflow-x-auto text-sm [scrollbar-width:none] sm:flex-wrap"
+        className="print:hidden mb-3 flex items-center gap-x-1 overflow-x-auto text-sm [scrollbar-width:none] sm:flex-wrap"
         data-clients-tri
       >
         <span className="mr-1 shrink-0 text-muted">Trier :</span>

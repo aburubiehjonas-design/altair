@@ -20,6 +20,7 @@ import {
   assistanceHistory,
   getPlatformClient,
   renameClient,
+  setEstablishmentStyle,
   startAssistance,
 } from "@/lib/services/platform/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
@@ -94,6 +95,33 @@ describe("renommer un client", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "platform.client_rename")));
     expect(log).toEqual([{ before: { name: "TEST" }, after: { name: "ALTAIR" } }]);
+  });
+});
+
+describe("type de restaurant choisi par l'administration", () => {
+  it("réservé à l'administrateur, type connu seulement, journalisé une seule fois chez le client", async () => {
+    const o = await makeTenant("Brasserie du test");
+    const co = await createCompany(o.ctx, { legalName: "Test SARL" });
+    const e = await createEstablishment(o.ctx, { companyId: co.id, name: "Salle" });
+    const set = (user: string, establishmentId: string, style: string) =>
+      setEstablishmentStyle(user, { establishmentId, style }, META);
+    await expect(set(o.userId, e.id, "bistrot")).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(set(A.userId, e.id, "inconnu")).rejects.toThrow(/inconnu/);
+    await expect(set(A.userId, "pas-un-uuid", "bistrot")).rejects.toThrow(/introuvable/);
+    await expect(set(A.userId, o.org.id, "bistrot")).rejects.toThrow(/introuvable/);
+    await set(A.userId, e.id, "bistrot");
+    await set(A.userId, e.id, "bistrot");
+    const [saved] = await db
+      .select({ style: schema.establishments.restaurantStyle })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, e.id));
+    expect(saved!.style).toBe("bistrot");
+    const L = schema.auditLog;
+    const log = await db
+      .select({ after: L.after, userId: L.userId })
+      .from(L)
+      .where(and(eq(L.organizationId, o.org.id), eq(L.action, "platform.establishment_style")));
+    expect(log).toEqual([{ after: { style: "bistrot" }, userId: A.userId }]);
   });
 });
 

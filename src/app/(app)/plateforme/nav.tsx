@@ -160,7 +160,7 @@ export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; reques
       {/* Onglets : une ligne qui défile sur téléphone, jamais deux lignes de pastilles. */}
       <nav
         aria-label="Administration ALTAIR"
-        className="-mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        className="print:hidden -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
         data-admin-tabs
       >
         {sections.map((s) => {
@@ -193,7 +193,7 @@ export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; reques
       {subPages.length > 1 && (
         <nav
           aria-label={`Pages de ${section.label}`}
-          className="-mx-4 mt-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          className="print:hidden -mx-4 mt-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
           data-platform-subtabs
         >
           {section.groups.map((g, i) => (
