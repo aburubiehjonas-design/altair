@@ -2,6 +2,9 @@
 
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
+**25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
+
+**25/12/2026 (v0.2520)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).

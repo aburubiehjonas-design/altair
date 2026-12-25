@@ -69,7 +69,17 @@ export function ResetForm() {
       </div>
       <div>
         <Label htmlFor="password">Nouveau mot de passe (12 caractères min.)</Label>
-        <PasswordInput id="password" name="password" required minLength={12} autoComplete="new-password" />
+        <PasswordInput
+          id="password"
+          name="password"
+          required
+          minLength={12}
+          autoComplete="new-password"
+          aria-describedby="pw-aide"
+        />
+        <p id="pw-aide" className="mt-1 text-xs text-muted">
+          Par exemple trois mots sans rapport entre eux.
+        </p>
       </div>
       <div>
         <Label htmlFor="confirm">Confirmation</Label>

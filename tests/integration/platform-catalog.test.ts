@@ -121,7 +121,7 @@ describe("base Achats commune (v0.226)", () => {
         firstName: "Lou",
         lastName: "Martin",
         email: "nouveau-base@test.local",
-        password: "MotDePasse-123",
+        password: "MotDePasseTest-123",
         acceptTerms: true,
         modulePacks: ["achats"],
       },
