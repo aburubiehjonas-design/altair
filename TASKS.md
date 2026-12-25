@@ -44,7 +44,7 @@
 - [x] Audit 360°, chantier 13, tour 30 (v0.1371) : signatures d'un PDF vérifiées avec le seul certificat du signataire, taille bornée, signatures en trop annoncées (C13-094, C13-095).
 - [x] Audit 360°, chantier 13, tour 26 (v0.1352) : lecteurs de documents bornés (C13-088 à C13-091).
 - [x] Audit 360°, chantier 13, tour 27 (v0.1359) : historique d'IA.LTAIR, droits retirés et personnes effacées (C13-092, C13-093).
-- [x] Audit 360°, chantier 13, tour 35 (v0.1477) : saisies gardées sans réseau, session expirée et appareil partagé (C13-101, C13-102).
+- [x] Audit 360°, chantier 13, tour 35 (v0.1424) : saisies gardées sans réseau, session expirée et appareil partagé (C13-101, C13-102).
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).

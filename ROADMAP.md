@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1477)** : Cybersécurité (audit 360°, chantier 13, tour 35) : saisies Achats gardées sans réseau, jamais effacées par une session expirée ni envoyées au nom d'un autre.
+**25/12/2026 (v0.1424)** : Cybersécurité (audit 360°, chantier 13, tour 35) : saisies Achats gardées sans réseau, jamais effacées par une session expirée ni envoyées au nom d'un autre.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
