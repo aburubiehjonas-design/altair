@@ -7,7 +7,7 @@ import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
 import { domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../../tabs";
-import { READ_ONLY_NOTE, bytes, num } from "../format";
+import { CHANNEL, READ_ONLY_NOTE, bytes, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -251,7 +251,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                       <td>{e.who ?? "Système"}</td>
                       <td>{e.org ?? "Plateforme"}</td>
                       <td className="font-mono text-xs">{e.action}</td>
-                      <td className="text-muted">{e.source ?? "Non précisé"}</td>
+                      <td className="text-muted">{e.source ? (CHANNEL[e.source] ?? e.source) : "Non précisé"}</td>
                     </tr>
                   ))}
                 </tbody>
