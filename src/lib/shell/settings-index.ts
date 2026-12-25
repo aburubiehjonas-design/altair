@@ -294,7 +294,7 @@ export function searchSettings(entries: readonly SettingEntry[], rawQuery: strin
   const q = searchKey(rawQuery);
   if (q.length < 2) return null;
   const found = entries.flatMap((e) => {
-    const rank = matchRank(e.label, e.words, q);
+    const rank = matchRank(e.label, e.words, q, rawQuery);
     return rank === null
       ? []
       : [{ item: { id: `reglage:${e.href}`, title: e.label, detail: e.where, href: e.href }, rank }];

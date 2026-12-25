@@ -70,6 +70,7 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
+  KeptPunches,
   PullToRefresh,
   StoreAppFiles,
   StoreAppLinkGuard,
@@ -304,7 +305,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
-      <IdeaLink assistant={!storeApp && !planningOnly && !s.tablet && peutDemander(s.ctx)} />
+      <IdeaLink assistant={!planningOnly && !s.tablet && peutDemander(s.ctx)} />
       {!planningOnly && <HelpTrigger variant="icon" />}
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
@@ -376,15 +377,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Aller au contenu
       </a>
-      <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
-      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar categories={categories} tools={tools} account={drawerAccount} />
+      {/* La case qui ouvre le menu, le menu et son voile dans une seule zone de page : la case seule restait hors de toute zone
+          pour un lecteur d'écran (C08-017, C21-017). « contents » : la zone ne prend aucune place dans la grille. */}
+      <aside className="contents" aria-label="Menu" data-tiroir>
+        <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
+        <div className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
+          <ActiveSidebar categories={categories} tools={tools} account={drawerAccount} />
+        </div>
+        <label
+          htmlFor="nav-toggle"
+          className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden"
+          aria-hidden
+        />
       </aside>
-      <label
-        htmlFor="nav-toggle"
-        className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden"
-        aria-hidden
-      />
       {/* Colonne du contenu à pleine hauteur (v0.684.0) : sur téléphone, le fond du contenu s'arrêtait sous la dernière carte
           et laissait voir le gris du cadre en bas de l'écran. */}
       <div className="flex min-h-dvh min-w-0 flex-col">
@@ -542,6 +547,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {storeApp && <PullToRefresh />}
             {/* Assistance : ce téléphone est celui de l'équipe ALTAIR, il ne s'abonne pas aux alertes du client (C13-042). */}
             {storeApp && !s.assistance && <AppPushBridge />}
+            {(storeApp?.code === "planning" || storeApp?.code === "pointeuse") &&
+              !s.assistance &&
+              hasPermission(s.ctx, "self.view") && <KeptPunches userId={s.user.id} orgId={s.org.id} />}
             {!storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={s.org.id} />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}

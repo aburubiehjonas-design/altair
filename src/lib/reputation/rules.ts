@@ -3,6 +3,8 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
+import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
+import type { ReplyLanguage } from "./review-language";
 import { aLieu, deLieu } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
@@ -443,7 +445,7 @@ export const firstNameOf = (author: string | null): string | null => {
 };
 
 type BodyCtx = { est: string; about: string };
-type Bodies = Record<"negatif" | "retour" | "inviter" | "remercier", (c: BodyCtx) => string>;
+type Bodies = Record<ReplyKind, (c: BodyCtx) => string>;
 const BODIES: Record<Lang, Record<Tone, Bodies>> = {
   fr: {
     chaleureux: {
@@ -529,8 +531,22 @@ function greeting(first: string | null, tone: Tone, lang: Lang) {
 }
 
 /** Signature quand le restaurant n'en a pas choisi, dans la langue de la réponse. */
-export const defaultSignature = (establishment: string, lang: Lang) =>
-  lang === "en" ? `The team at ${establishment.trim()}` : `L'équipe ${deLieu(establishment)}`;
+export const defaultSignature = (establishment: string, lang: ReplyLanguage) =>
+  isForeign(lang)
+    ? FOREIGN[lang].signature(establishment.trim())
+    : lang === "en"
+      ? `The team at ${establishment.trim()}`
+      : `L'équipe ${deLieu(establishment)}`;
+
+/**
+ * Signature de la réponse. « L'équipe de la Brasserie » se dit dans la langue du client ; un prénom ou un nom propre écrit
+ * dans les réglages est gardé tel quel.
+ */
+export const signatureFor = (custom: string | null | undefined, establishment: string, lang: ReplyLanguage) =>
+  custom &&
+  (lang === "fr" || !/^\s*(?:toute\s+)?(?:l['’]\s*[ée]quipe|la direction|le patron|le g[ée]rant)/i.test(custom))
+    ? custom
+    : defaultSignature(establishment, lang);
 
 export interface DraftOptions {
   establishment: string;
@@ -538,7 +554,7 @@ export interface DraftOptions {
   action: ReplyAction;
   template: string | null;
   tone: Tone;
-  language: Lang;
+  language: ReplyLanguage;
   forbiddenWords: readonly string[];
   keywords?: readonly string[];
 }
@@ -567,6 +583,15 @@ export function withoutKeywordSentence(template: string): string {
   return /\p{L}/u.test(kept.replace(/\{[^}]*\}/g, "")) ? kept : template;
 }
 
+const replyKind = (a: ReplyAction): ReplyKind =>
+  a === "alerte" || a === "transmettre"
+    ? "negatif"
+    : a === "demander_retour"
+      ? "retour"
+      : a === "remercier_inviter"
+        ? "inviter"
+        : "remercier";
+
 /**
  * Brouillon de réponse, entièrement déterministe (modèles, sans IA) : salutation selon le ton et la langue, corps selon
  * l'action de la règle (ou modèle personnalisé), signature. `blocked` liste les mots interdits trouvés : le brouillon ne se copie
@@ -577,9 +602,14 @@ export function buildReplyDraft(
   r: { rating: number; author: string | null; text: string | null },
   o: DraftOptions,
 ): ReplyDraft {
+  const first = firstNameOf(r.author);
+  if (isForeign(o.language)) {
+    const f = FOREIGN[o.language];
+    const text = `${f.hello(first)}\n\n${f.bodies[replyKind(o.action)](o.establishment.trim())}\n\n${o.signature}`;
+    return { text, blocked: findForbiddenWords(text, o.forbiddenWords), method: "modele" };
+  }
   const lang = o.language,
     tone = o.tone;
-  const first = firstNameOf(r.author);
   // « une bonne table », « petit déjeuner complet » : jamais « vos remarques sur la réservation ».
   const booking = / (?:reservation|reserve|booking) /.test(reviewPlain(r.text ?? ""));
   const themes = themesOf(r.text).filter((t) => t !== "reservation" || booking);
@@ -626,14 +656,7 @@ export function buildReplyDraft(
     if (!o.template.includes("{themes}") || o.template.includes("{perso}")) body = insertTouch(body, touch);
   } else {
     const b = BODIES[lang][tone];
-    const key =
-      o.action === "alerte" || o.action === "transmettre"
-        ? "negatif"
-        : o.action === "demander_retour"
-          ? "retour"
-          : o.action === "remercier_inviter"
-            ? "inviter"
-            : "remercier";
+    const key = replyKind(o.action);
     body = b[key]({ est: o.establishment, about });
     if (touch && key !== "negatif") body = insertTouch(body, touch);
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.

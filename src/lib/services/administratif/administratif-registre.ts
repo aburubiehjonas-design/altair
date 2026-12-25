@@ -27,6 +27,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { parisTime } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
@@ -126,11 +127,7 @@ export async function safetyRegister(
       (a, b) => a.kind.localeCompare(b.kind) || a.location.localeCompare(b.location, "fr", { numeric: true }),
     ),
     accidents: accidents && (await withStops(ctx, accidents, dbx)),
-    // Rappel du délai de 48 heures : une date, jamais la personne (C06-151).
-    toDeclare:
-      accidents && (await hasRh(ctx, dbx))
-        ? await stopToDeclare(ctx.organizationId, establishmentId, new Date(), today, dbx)
-        : null,
+    toDeclare: accidents && (await hasRh(ctx, dbx)) ? await declareReminder(ctx, establishmentId, today, dbx) : null,
     duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
   };
 }
@@ -142,14 +139,23 @@ async function hasRh(ctx: AccessContext, dbx: DB): Promise<boolean> {
   return viewOf(org ?? { modulePacks: null }).packs.includes("rh");
 }
 
+/**
+ * Rappel du délai de 48 heures : jamais la personne (C06-151). La date se lit avec le droit sur les motifs d'absence : à côté du
+ * planning, elle dirait pourquoi la personne notée « Absent » ce jour-là ne travaille pas (C13-143).
+ */
+async function declareReminder(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const on = await stopToDeclare(ctx.organizationId, establishmentId, new Date(), today, dbx);
+  return on && { on: seesAbsenceReason(ctx) ? on : null };
+}
+
 /** Chaque accident avec l'arrêt de travail noté ensuite pour la même personne : il n'est alors plus bénin (C06-152). */
 async function withStops<T extends Parameters<typeof stopsAfterAccidents>[1][number]>(
   ctx: AccessContext,
   accidents: readonly T[],
   dbx: DB,
 ) {
-  // Les absences d'un salarié se lisent avec le droit sur l'équipe.
-  const stops = hasPermission(ctx, "team.view")
+  // Le motif d'une absence ne se lit qu'avec la gestion des dossiers : voir l'équipe ne suffit pas (C13-143).
+  const stops = seesAbsenceReason(ctx)
     ? await stopsAfterAccidents(ctx.organizationId, accidents, dbx)
     : new Map<string, string>();
   return accidents.map((a) => ({ ...a, stopOn: stops.get(a.id) ?? null }));

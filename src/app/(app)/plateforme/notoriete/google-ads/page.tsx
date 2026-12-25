@@ -39,7 +39,7 @@ export default async function NotorieteAdsPage() {
         le fichier et l&apos;importez dans Google Ads Editor. Aucun nom de logiciel concurrent n&apos;est utilisé.
       </Alert>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid gap-6">
         <Card data-ads-budget>
           <CardTitle hint="Google peut dépenser jusqu'au double du budget certains jours, mais jamais plus de 30,4 fois le budget quotidien sur un mois.">
             Choisir un budget et télécharger
@@ -49,7 +49,7 @@ export default async function NotorieteAdsPage() {
               {CAMPAIGNS.length} campagnes · {groups} groupes · {keywords} mots-clés
             </Badge>
           </p>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {DAILY_BUDGETS_CENTS.map((b) => (
               <li
                 key={b}
@@ -78,7 +78,7 @@ export default async function NotorieteAdsPage() {
 
         <Card data-ads-steps>
           <CardTitle hint="Dans l'ordre, le jour où vous lancez.">Lancer les campagnes</CardTitle>
-          <ol className="grid gap-3">
+          <ol className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {ADS_STEPS.map((st, i) => (
               <li key={st.title} className="flex gap-3">
                 <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
@@ -108,41 +108,47 @@ export default async function NotorieteAdsPage() {
       {CAMPAIGNS.map((c) => (
         <Card key={c.name} data-ads-campaign>
           <CardTitle hint={c.goal}>{c.name}</CardTitle>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={c.adGroups.length > 1 ? "grid gap-4 lg:grid-cols-2" : "grid"}>
             {c.adGroups.map((g) => (
               <section key={g.name} className="rounded-lg border border-border p-3">
                 <h3 className="text-sm font-semibold text-fg">{g.name}</h3>
                 <p className="mt-0.5 break-all text-xs text-muted">{g.finalUrl}</p>
                 <PhoneFold label="Mots-clés, titres, descriptions" className="max-sm:mt-3">
-                  <div>
-                    <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Mots-clés</h4>
-                    <ul className="mt-1 flex flex-wrap gap-1.5">
-                      {g.keywords.map((k) => (
-                        <li key={k.text} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-fg">
-                          {k.text} <span className="text-muted">· {MATCH_LABEL[k.match]}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">
-                      Titres ({g.headlines.length})
-                    </h4>
-                    <ul className="mt-1 grid gap-1">
-                      {g.headlines.map((h) => (
-                        <li key={h} className="flex items-center justify-between gap-2 text-sm text-fg">
-                          {h}
-                          <span className="text-xs tabular-nums text-muted">{[...h].length}/30</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Descriptions</h4>
-                    <ul className="mt-1 grid gap-1.5">
-                      {g.descriptions.map((d) => (
-                        <li key={d} className="flex items-start justify-between gap-2 text-sm text-fg">
-                          {d}
-                          <span className="shrink-0 text-xs tabular-nums text-muted">{[...d].length}/90</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div className={c.adGroups.length > 1 ? "" : "grid gap-x-8 lg:grid-cols-3"}>
+                    <div>
+                      <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Mots-clés</h4>
+                      <ul className="mt-1 flex flex-wrap gap-1.5">
+                        {g.keywords.map((k) => (
+                          <li key={k.text} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-fg">
+                            {k.text} <span className="text-muted">· {MATCH_LABEL[k.match]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">
+                        Titres ({g.headlines.length})
+                      </h4>
+                      <ul className="mt-1 grid gap-1">
+                        {g.headlines.map((h) => (
+                          <li key={h} className="flex items-center justify-between gap-2 text-sm text-fg">
+                            {h}
+                            <span className="text-xs tabular-nums text-muted">{[...h].length}/30</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Descriptions</h4>
+                      <ul className="mt-1 grid gap-1.5">
+                        {g.descriptions.map((d) => (
+                          <li key={d} className="flex items-start justify-between gap-2 text-sm text-fg">
+                            {d}
+                            <span className="shrink-0 text-xs tabular-nums text-muted">{[...d].length}/90</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 </PhoneFold>
               </section>

@@ -10,10 +10,12 @@ import {
   enqueueMail,
   getMailSettings,
   nextAttempt,
+  recentMails,
   retryFailedMails,
   saveMailSettings,
   testMail,
 } from "@/lib/services/core/mail";
+import { nextMailRetryMs } from "@/lib/services/core/notification-center";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { connectMailbox } from "@/lib/services/account/connect";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -97,6 +99,56 @@ describe("renvoi des e-mails en échec", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("code de signature refusé par Gmail : effacé de la base, jamais montré au directeur", async () => {
+    await enqueueMail(db, A.org.id, {
+      kind: "signature_code",
+      to: "noe@refus-definitif.invalid",
+      subject: "Votre code de signature : 654321",
+      text: "Votre code : 654321",
+    });
+    const id = (await lastOf("noe@refus-definitif.invalid")).id;
+    const seen = async () => JSON.stringify(await recentMails(A.ctx));
+    expect(await seen()).not.toContain("654321");
+    await deliverOutbox(A.org.id);
+    const r = await row(id);
+    expect(r.status).toBe("echec");
+    expect(`${r.subject} ${r.text}`).not.toContain("654321");
+    expect(await seen()).not.toContain("654321");
+  });
+
+  it("une alerte passe devant la newsletter ; son nouvel essai a une heure (C16-139, C16-140)", async () => {
+    const E = schema.emailOutbox;
+    const mails = Array.from({ length: 60 }, (_, i) => ({
+      organizationId: B.org.id,
+      kind: "campagne",
+      toEmail: `client${i}@test.local`,
+      subject: "Newsletter",
+      text: "t",
+      createdAt: at(-30),
+    }));
+    await saveMailSettings(
+      B.ctx,
+      { address: "voisin@gmail.com", senderName: "Voisin", appPassword: "abcdabcdabcdabcd" },
+      "https://altair.test",
+    );
+    await db.insert(E).values(mails);
+    for (const to of ["chef@test.local", "adjoint@refus-temporaire.invalid"])
+      await enqueueMail(db, B.org.id, { kind: "notification", to, subject: "Chambre froide", text: "t" });
+    expect(await nextMailRetryMs(B.org.id)).toBeNull();
+    expect(await deliverOutbox(B.org.id)).toEqual({ sent: 49, failed: 1 });
+    const [chef] = await db
+      .select()
+      .from(E)
+      .where(and(eq(E.organizationId, B.org.id), eq(E.toEmail, "chef@test.local")));
+    expect(chef!.status).toBe("envoye");
+    const wait = (await nextMailRetryMs(B.org.id))!;
+    expect(wait).toBeGreaterThan(4 * 60_000);
+    expect(wait).toBeLessThan(6 * 60_000);
+    // Le reste de la newsletter part au paquet suivant ; rien n'est gardé pour les tests d'après.
+    expect(await deliverOutbox(B.org.id)).toEqual({ sent: 12, failed: 0 });
+    await disconnectMail(B.ctx);
+  });
+
   it("codes de signature et e-mails de plus de 7 jours ne sont pas renvoyés ; boîte coupée : refusé", async () => {
     const [code] = await db
       .insert(schema.emailOutbox)
@@ -124,6 +176,9 @@ describe("renvoi des e-mails en échec", () => {
       })
       .returning();
     expect(canResend(code!)).toBe(false);
+    // Le directeur ne lit jamais le code du salarié : il pourrait signer à sa place (audit 360°, C02-161).
+    const seen = (await recentMails(A.ctx)).find((m) => m.id === code!.id)!;
+    expect(seen.subject).toBe("Votre code de signature");
     expect(canResend(old!)).toBe(false);
     await expect(retryFailedMails(A.ctx, null)).rejects.toThrow(/Aucun e-mail/);
     const [ok] = await db

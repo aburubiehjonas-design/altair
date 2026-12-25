@@ -11,6 +11,7 @@ import {
   createPayslipBatch,
   distributePayslipBatch,
 } from "@/lib/services/team/payslip-batches";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -36,7 +37,7 @@ export async function uploadPayslipBatchAction(_p: FormState, f: FormData): Prom
     const b = await createPayslipBatch(s.ctx, {
       establishmentId: str(f, "establishmentId"),
       fileName: file.name,
-      bytes: new Uint8Array(await file.arrayBuffer()),
+      bytes: await octetsRecus(file),
       period: str(f, "period") || null,
       today: todayParis(),
     });

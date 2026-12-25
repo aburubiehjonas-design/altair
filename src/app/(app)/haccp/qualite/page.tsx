@@ -30,6 +30,8 @@ import { fmtDateTime } from "@/lib/format/date-heure";
 import { recordDishCheckAction } from "./actions";
 import { DishTargets } from "./dish-targets";
 import { pluriel } from "@/lib/format/pluriel";
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "Contrôle qualité des plats" };
 const minus = (iso: string, n: number) =>
@@ -179,17 +181,28 @@ export default async function QualitePage({
               </Card>
             )}
             {canTarget && (
-              <Card className="min-w-0">
-                <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">Cibles par plat</CardTitle>
-                <DishTargets dishes={dishes} />
-              </Card>
+              <PhoneFold label={`Cibles par plat (${dishes.length})`}>
+                <Card className="min-w-0">
+                  <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">
+                    Cibles par plat
+                  </CardTitle>
+                  <DishTargets dishes={dishes} />
+                </Card>
+              </PhoneFold>
             )}
           </div>
           <div className="min-w-0 space-y-6">
             <Card>
-              <CardTitle hint="30 derniers jours, les plats les moins réguliers d'abord">Régularité par plat</CardTitle>
+              <CardTitle
+                hint={`${pluriel(checks.length, "contrôle")} en 30 jours, ${pluriel(checks.filter((c) => c.conform).length, "conforme")}. Les plats les moins réguliers d'abord.`}
+              >
+                Régularité par plat
+              </CardTitle>
               {!stats.length ? (
-                <EmptyState title="Aucun contrôle sur 30 jours">Rien pour l&apos;instant.</EmptyState>
+                <EmptyState title="Aucun contrôle sur 30 jours">
+                  Dès le premier contrôle, ce tableau montre les assiettes trop légères, trop lourdes ou mal dressées,
+                  plat par plat.
+                </EmptyState>
               ) : (
                 <div className="overflow-x-auto">
                   <table data-cartes className={tableClass} data-testid="dish-stats">
@@ -200,7 +213,7 @@ export default async function QualitePage({
                         <th className="text-right">Conformes</th>
                         <th className="text-right">Trop légères</th>
                         <th className="text-right">Trop lourdes</th>
-                        <th className="text-right">Dressage KO</th>
+                        <th className="text-right">Dressage à revoir</th>
                         <th className="text-right">Écart moyen</th>
                       </tr>
                     </thead>
@@ -209,7 +222,7 @@ export default async function QualitePage({
                         first={30}
                         rows={stats.map((r) => (
                           <tr key={r.recipeId}>
-                            <td>{r.recipeName}</td>
+                            <td className="font-medium">{r.recipeName}</td>
                             <td data-label="Contrôles" className="num text-right">
                               {r.count}
                             </td>
@@ -232,7 +245,7 @@ export default async function QualitePage({
                             <td data-label="Trop lourdes" className="num text-right">
                               {r.heavy}
                             </td>
-                            <td data-label="Dressage KO" className="num text-right">
+                            <td data-label="Dressage à revoir" className="num text-right">
                               {r.platingKo}
                             </td>
                             <td data-label="Écart moyen" className="num text-right">
@@ -250,7 +263,7 @@ export default async function QualitePage({
                       "Trop légères": "Les assiettes plus légères que le poids prévu, au-delà de la marge acceptée.",
                       "Trop lourdes":
                         "Les assiettes plus lourdes que le poids prévu : ce sont des ingrédients donnés en trop.",
-                      "Dressage KO": "Les assiettes dont la présentation ne convenait pas.",
+                      "Dressage à revoir": "Les assiettes dont la présentation ne convenait pas.",
                       "Écart moyen": "De combien l'assiette s'éloigne du poids prévu, en moyenne. « + » : trop lourde.",
                     }}
                   />
@@ -264,54 +277,58 @@ export default async function QualitePage({
                 Derniers contrôles
               </CardTitle>
               {!checks.length ? (
-                <EmptyState title="Aucun contrôle">Rien pour l&apos;instant.</EmptyState>
+                <EmptyState title="Aucun contrôle">
+                  Les assiettes contrôlées s&apos;affichent ici, avec leur photo.
+                </EmptyState>
               ) : (
-                <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
-                  <StagedRows
-                    first={30}
-                    rows={checks.slice(0, 100).map((c) => {
-                      const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
-                      return (
-                        <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
-                          <div className="min-w-0">
-                            <p className="font-medium">
-                              {c.recipeName}{" "}
-                              <span className="text-xs font-normal text-muted">
-                                · {fmtDateTime(c.checkedAt)} · {c.by}
-                              </span>
-                            </p>
-                            <p className="text-xs">
-                              {c.weightG
-                                ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · `
-                                : ""}
-                              {VERDICT_LABEL[w.verdict]}
-                              {w.deltaG !== null && w.verdict !== "conforme"
-                                ? ` (${deltaText(w.deltaG, w.deltaPermille)})`
-                                : ""}
-                              {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}
-                              {c.temperatureOk === false ? " · température non conforme" : ""}
-                            </p>
-                            {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {c.hasPhoto && (
-                              <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
-                                <Img
-                                  src={`/haccp/qualite/photo?id=${c.id}`}
-                                  alt={`Assiette ${c.recipeName}`}
-                                  className="h-14 w-20 rounded-xl border border-border object-cover"
-                                />
-                              </a>
-                            )}
-                            <Badge tone={c.conform ? "success" : "danger"}>
-                              {c.conform ? "Conforme" : "Non conforme"}
-                            </Badge>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  />
-                </ul>
+                <PhoneMore count={Math.min(checks.length, 100)} step={10} partout>
+                  <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
+                    <StagedRows
+                      first={30}
+                      rows={checks.slice(0, 100).map((c) => {
+                        const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
+                        return (
+                          <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                            <div className="min-w-0">
+                              <p className="font-medium">
+                                {c.recipeName}{" "}
+                                <span className="text-xs font-normal text-muted">
+                                  · {fmtDateTime(c.checkedAt)} · {c.by}
+                                </span>
+                              </p>
+                              <p className="text-xs">
+                                {c.weightG
+                                  ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · `
+                                  : ""}
+                                {VERDICT_LABEL[w.verdict]}
+                                {w.deltaG !== null && w.verdict !== "conforme"
+                                  ? ` : ${deltaText(w.deltaG, w.deltaPermille)}`
+                                  : ""}
+                                {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}
+                                {c.temperatureOk === false ? " · température non conforme" : ""}
+                              </p>
+                              {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {c.hasPhoto && (
+                                <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
+                                  <Img
+                                    src={`/haccp/qualite/photo?id=${c.id}&taille=miniature`}
+                                    alt={`Assiette ${c.recipeName}`}
+                                    className="h-14 w-20 rounded-xl border border-border object-cover"
+                                  />
+                                </a>
+                              )}
+                              <Badge tone={c.conform ? "success" : "danger"}>
+                                {c.conform ? "Conforme" : "Non conforme"}
+                              </Badge>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    />
+                  </ul>
+                </PhoneMore>
               )}
             </Card>
           </div>

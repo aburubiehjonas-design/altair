@@ -241,7 +241,7 @@ export default async function CorrectivePage({
                               required
                               minLength={10}
                               maxLength={1000}
-                              placeholder="Ex. 4 barquettes de crème jetées, porte réglée"
+                              placeholder="Ex. 4 barquettes jetées"
                             />
                           </div>
                         </ActionForm>
@@ -327,7 +327,7 @@ function Detail({ text }: { text: string }) {
     text.replace("en cas de panne, déclarez-la dans Maintenance.", "si l'appareil est en panne, signalez-le."),
   );
   return (
-    <div className="mt-2 text-sm text-muted">
+    <div className="mt-2 text-sm text-muted" data-ecart-detail>
       <p>{intro}</p>
       {steps.length > 0 && (
         <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-fg">

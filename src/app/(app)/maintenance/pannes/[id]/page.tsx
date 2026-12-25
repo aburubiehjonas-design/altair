@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddFold } from "@/components/ui/add-fold";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ import {
 } from "../../forms";
 import { InterventionList } from "../../intervention-list";
 
-import { Check, Phone, Plus } from "lucide-react";
+import { Check, Phone } from "lucide-react";
 import { telHref } from "@/lib/administratif/directory";
 import { linkButton } from "../../../administratif/admin-shell";
 
@@ -78,19 +79,6 @@ function Stages({ stage, closed, skipped }: { stage: string; closed: boolean; sk
         })}
       </ol>
     </div>
-  );
-}
-
-/** Formulaire rangé derrière son bouton, à toutes les tailles : la page montre d'abord où en est la panne. */
-function Fold({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <details className="group rounded-xl border border-border bg-surface" data-fold>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-4 text-sm font-semibold text-accent hover:bg-surface-2">
-        <Plus className="h-4 w-4 shrink-0 transition-transform group-open:rotate-45" aria-hidden />
-        {label}
-      </summary>
-      <div className="border-t border-border p-4">{children}</div>
-    </details>
   );
 }
 
@@ -270,7 +258,7 @@ export default async function IssuePage({
               </p>
             )}
             {canManage ? (
-              <Fold label="Noter une intervention">
+              <AddFold label="Noter une intervention">
                 <InterventionForm
                   equipment={[{ id: issue.equipmentId, name: issue.equipmentName }]}
                   kinds={INTERVENTION_KINDS}
@@ -279,7 +267,7 @@ export default async function IssuePage({
                   today={today}
                   defaultKind="curative"
                 />
-              </Fold>
+              </AddFold>
             ) : (
               !interventions.length && <p className="text-sm text-muted">Aucune intervention enregistrée.</p>
             )}
@@ -363,9 +351,9 @@ export default async function IssuePage({
                 </ul>
               )}
               {canManage && issue.status !== "resolu" && !validated && (
-                <Fold label={quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}>
+                <AddFold label={quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}>
                   <QuoteForm issueId={issue.id} today={today} defaultRepairer={quotes[0]?.repairer ?? null} />
-                </Fold>
+                </AddFold>
               )}
             </Card>
 
@@ -447,9 +435,9 @@ export default async function IssuePage({
                     </div>
                   )}
                   {canManage && (
-                    <Fold label="Déposer ou saisir la facture">
+                    <AddFold label="Déposer ou saisir la facture">
                       <InvoiceForm issueId={issue.id} today={today} />
-                    </Fold>
+                    </AddFold>
                   )}
                 </>
               )}

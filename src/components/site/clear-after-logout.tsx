@@ -1,6 +1,15 @@
 "use client";
 import { useEffect } from "react";
-import { oublierSaisie } from "@/lib/web/cle-saisie";
+import { oublierOnglet } from "@/lib/web/cle-saisie";
+
+/** L'appareil garde-t-il une trace d'ALTAIR dans son stockage ? */
+function aServi(): boolean {
+  try {
+    return Object.keys(localStorage).some((k) => k.startsWith("altair"));
+  } catch {
+    return false; // stockage refusé par le navigateur
+  }
+}
 
 /**
  * Accueil public après une déconnexion (audit 360°, chantier 13, tour 9). Dans le navigateur, « Se déconnecter » mène à
@@ -11,13 +20,14 @@ import { oublierSaisie } from "@/lib/web/cle-saisie";
 export function ClearAfterLogout() {
   useEffect(() => {
     if (window.location.pathname !== "/") return;
-    oublierSaisie();
+    oublierOnglet();
+    const effacer = async () => (await import("@/lib/pwa/effacer-copies")).effacerCopies();
+    // Un ordinateur garde des saisies HACCP commencées sans avoir de page hors réseau : les deux traces comptent (C13-142).
+    if (aServi()) return void effacer().catch(() => {});
     if (!("caches" in window)) return;
     void caches
       .keys()
-      .then(async (keys) => {
-        if (keys.some((k) => k.startsWith("altair-"))) (await import("@/lib/pwa/effacer-copies")).effacerCopies();
-      })
+      .then((keys) => (keys.some((k) => k.startsWith("altair-")) ? effacer() : undefined))
       .catch(() => {});
   }, []);
   return null;

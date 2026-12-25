@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { listFeedback } from "@/lib/services/core/feedback";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { isPlanningOnly } from "@/lib/team/access-parts";
-import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { frDate } from "@/lib/format/date-heure";
 import { FEEDBACK_KINDS, safePagePath } from "@/lib/feedback/rules";
 import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
@@ -40,7 +39,6 @@ export default async function IdeasPage({
     listEstablishments(s.ctx),
     cookies(),
   ]);
-  const ua = (await headers()).get("user-agent");
   const establishments = ests.map((r) => ({ id: r.e.id, name: r.e.name }));
   const remembered = rememberedEstablishment(
     jar.get(ESTABLISHMENT_COOKIE)?.value,
@@ -59,7 +57,7 @@ export default async function IdeasPage({
           <Alert tone="success" title="Demande retirée." />
         </div>
       )}
-      {!s.tablet && !isPlanningOnly(s.ctx) && !storeAppFromUserAgent(ua) && peutDemander(s.ctx) && (
+      {!s.tablet && !isPlanningOnly(s.ctx) && peutDemander(s.ctx) && (
         <div className="mb-4">
           <OngletsIaltair ici="equipe" depuis={from} />
         </div>
@@ -72,7 +70,7 @@ export default async function IdeasPage({
           <span className="text-info">IA</span>.LTAIR
         </h1>
         <div className="scene mt-14 sm:mt-24">
-          <div className="glass">
+          <div className="glass relative">
             <SubmitForm
               key={`${kind ?? ""}:${subject}`}
               pagePath={from}

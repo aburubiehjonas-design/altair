@@ -8,6 +8,7 @@ import {
   planPhotoLot,
   type LotMatch,
 } from "@/lib/services/purchasing/product-photo-lot";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asBoolean, asForm, asTexts } from "@/lib/web/action-args";
 
 export type PlanResult = { ok: true; matches: LotMatch[] } | { ok: false; message: string };
@@ -81,8 +82,7 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
   }
   const images: { file: string; bytes: Uint8Array }[] = [];
   for (const [k, v] of f.entries())
-    if (k.startsWith("img:") && v instanceof File)
-      images.push({ file: k.slice(4), bytes: new Uint8Array(await v.arrayBuffer()) });
+    if (k.startsWith("img:") && v instanceof File) images.push({ file: k.slice(4), bytes: await octetsRecus(v) });
   try {
     const r = await applyPhotoLot(s.ctx, {
       allFiles: all,

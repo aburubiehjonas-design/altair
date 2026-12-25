@@ -206,7 +206,10 @@ const periodesEnLettres = (texte: string): string =>
     )
     .replace(/(?<= |^)[sw] ?(0?[1-9]|[1-4]\d|5[0-3])(?= |$)/g, (_m, n: string) => `semaine ${Number(n)}`)
     .replace(/(?<= |^)(?:week|wk|w) ?ends?(?= |$)/g, "week end")
-    .replace(/(?<=(?: |^)(?:ce|le|du|ca|chaque|les) )we(?= |$)/g, "week end");
+    .replace(/(?<=(?: |^)(?:ce|le|du|ca|chaque|les) )we(?= |$)/g, "week end")
+    .replace(/(?<=(?: |^)(?:semaine|mois|week end) )(?:pro|proch)(?= |$)/g, (_m, i: number, tout: string) =>
+      /semaine $/.test(tout.slice(0, i)) ? "prochaine" : "prochain",
+    );
 
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {

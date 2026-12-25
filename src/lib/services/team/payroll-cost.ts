@@ -34,6 +34,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, closedMonthsIn, monthBounds as monthBoundsOf } from "@/lib/services/finance/period-guard";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import { BOOKS_CHARGE_RATE_NOTE, chargeRateFromBooks, type BooksPayrollMonth } from "@/lib/finance/books-payroll";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -886,7 +887,7 @@ export async function syncChargeRateFromBooks(
   const afterClosed = closed.length ? addDays(monthBoundsOf(closed[closed.length - 1]!).to, 1) : null;
   let from = current ? `${today.slice(0, 7)}-01` : "2000-01-01";
   if (afterClosed && afterClosed > from) from = afterClosed;
-  const note = `${BOOKS_CHARGE_RATE_NOTE} : charges sociales ÷ salaires (${r.months.join(", ")}), à valider par l'expert-comptable.`;
+  const note = `${BOOKS_CHARGE_RATE_NOTE} : charges sociales ÷ salaires (${r.months.map(monthLabel).join(", ")}), à valider par l'expert-comptable.`;
   return dbx.transaction(async (tx) => {
     const [same] = await tx
       .select()

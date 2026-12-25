@@ -437,6 +437,36 @@ export const CATEGORIES: readonly Category[] = [
   },
 ];
 
+/**
+ * Réglages rangés par domaine (C16-133) : vingt-trois sujets à la suite faisaient plus de cinq écrans au téléphone. Chaque
+ * sujet est dans un seul groupe (un test l'impose).
+ */
+export const TOPIC_GROUPS: readonly { label: string; codes: readonly string[] }[] = [
+  { label: "Équipe", codes: ["planning", "absences", "documents_rh", "echeances_rh", "challenges"] },
+  {
+    label: "Hygiène, sécurité et pannes",
+    codes: ["hygiene", "resume_haccp", "maintenance", "securite_restaurant", "papiers"],
+  },
+  {
+    label: "Achats et finances",
+    codes: [
+      "achats",
+      "commandes",
+      "hausses_prix",
+      "resume_achats",
+      "tresorerie",
+      "courrier",
+      "rapports",
+      "resume_groupe",
+    ],
+  },
+  { label: "Clients et communication", codes: ["reservations", "avis", "publications", "publicite", "presence"] },
+  {
+    label: "Mon compte et ALTAIR",
+    codes: ["securite", "connexions", "idees", "systeme", "automatisations", "validations", "entraide"],
+  },
+];
+
 export const categoryOf = (codeOrKind: string): Category =>
   CATEGORIES.find((c) => c.code === codeOrKind) ??
   CATEGORIES.find((c) => c.kinds.includes(codeOrKind)) ??

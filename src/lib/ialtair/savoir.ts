@@ -143,7 +143,7 @@ const DEFINITIONS: readonly Entree[] = [
 const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: string }[] = [
   {
     mots: mots(
-      "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?|par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
+      "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?)(?! (?:\\w+ )?(?:par|dans (?:une|la)) jour\\w*)(?= |$)|(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
     ),
     code: "semaine_max",
     titre: "Durée maximale par semaine",
@@ -284,12 +284,58 @@ export function jourFerie(texte: string): Definition | null {
   };
 }
 
+const ACCIDENT: Definition = {
+  titre: "Accident du travail",
+  texte:
+    "L'employeur déclare l'accident à la caisse d'assurance maladie dans les 48 heures après l'avoir appris, sans compter les dimanches et jours fériés. Source : Code du travail et Code de la sécurité sociale, R441-3. Le registre des accidents est dans la page Sécurité.",
+  page: { href: "/administratif/securite", label: "Ouvrir Sécurité" },
+};
+
+/** « La TVA sur l'alcool, c'est combien ? » : le taux, et non la TVA encaissée. */
+export function tauxTva(texte: string): Definition | null {
+  if (
+    !/(?<= |^)tva(?= |$)/.test(texte) ||
+    /\d|(?<= |^)(?:encaisse\w*|collecte\w*|payer?|dois|doit|declar\w*|mois|semaine|annee|hier|trimestre|montant|mes|ma|mon)(?= |$)/.test(
+      texte,
+    ) ||
+    !/(?<= |^)(?:taux|quelle?|c est combien|combien|a combien)(?= |$)/.test(texte)
+  )
+    return null;
+  const quoi = /(?<= |^)(?:alcools?|vins?|bieres?|champagnes?|cocktails?)(?= |$)/.test(texte)
+    ? "Boissons alcoolisées : 20 %, sur place comme à emporter."
+    : /(?<= |^)(?:sur place|emporter|livraisons?|plats?|repas|restaurant|nourriture|menus?|desserts?|cafes?|sodas?)(?= |$)/.test(
+          texte,
+        )
+      ? "Repas servis sur place, et plats à emporter ou livrés à manger tout de suite : 10 %. Produits qui se conservent, comme une bouteille d'eau fermée : 5,5 %. Alcool : toujours 20 %."
+      : null;
+  return quoi
+    ? { titre: "Taux de TVA", texte: `${quoi} En cas de doute sur un produit, demandez à votre expert-comptable.` }
+    : null;
+}
+
 /** Règle HCR demandée (« combien d'heures sup », « temps de pause ») ; `sujets` : la question a déjà un autre sens. */
 export function regleDuTravail(texte: string, sujets = 0): Definition | null {
   if (CONGES_DROIT.test(texte)) return CONGES;
   if (
-    /(?<= |^)mineure?s?(?= |$)/.test(texte) &&
-    /(?<= |^)(?:soirs?|nuits?|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)
+    /(?<= |^)accidents? (?:du|de) travail(?= |$)/.test(texte) &&
+    /(?<= |^)(?:delais?|declar\w*|combien de (?:temps|jours|heures)|quand|que faire|quoi faire|comment)(?= |$)/.test(
+      texte,
+    )
+  )
+    return ACCIDENT;
+  if (
+    /(?<= |^)apprentie?s?(?= |$)/.test(texte) &&
+    /(?<= |^)(?:peut|peuvent|droit|autorise\w*|legal|jusqu)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:soirs?|nuits?|tard|22 ?h|23 ?h)(?= |$)/.test(texte)
+  )
+    return {
+      ...MINEURS,
+      titre: "Travail d'un apprenti le soir",
+      texte: `Un apprenti majeur suit les mêmes règles que les autres salariés. S'il est mineur : ${MINEURS.texte.charAt(0).toLowerCase()}${MINEURS.texte.slice(1)}`,
+    };
+  if (
+    /(?<= |^)(?:mineure?s?|1[4-7] ans)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:soirs?|nuits?|minuit|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)
   )
     return MINEURS;
   if (sujets && !DROIT.test(texte)) return null;
@@ -340,19 +386,42 @@ export function memeCalcul(avant: string, suite: string): string | null {
     : null;
 }
 
+/** Le prix de carte : 20 % de TVA pour un verre d'alcool, 10 % pour le reste. */
+const ttcDe = (ht: Money, q: string): string => {
+  const tva = ALCOOL.test(q) ? "20" : "10";
+  return `${formatEUR(ht.mul(new D(tva).div(100).plus(1)).round())} TTC avec une TVA de ${tva} %`;
+};
+
 export interface Calcul {
   titre: string;
   texte: string;
   detail: string[];
 }
 
+/** Vendu à 20 % de TVA, et non à 10 % comme un plat. */
+const ALCOOL =
+  /(?<= |^)(?:vins?|bieres?|champagnes?|cocktails?|alcools?|whiskys?|rhums?|vodkas?|gins?|cidres?|aperitifs?|digestifs?)(?= |$)/;
+
 /** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
 export function calculer(texte: string): Calcul | null {
-  const q = texte
+  let q = texte
     .replace(/€/g, " € ")
     .replace(/euros?/g, "€")
     .replace(/ ?%/g, " %")
     .replace(/\s+/g, " ")
+    // « Me revient à 4,20 € », « coût de 4 € multiplié par 3,5 », « gagner 70 % » (CA15-52) : les mots du calcul.
+    .replace(
+      /(?<= )(?:a |avec |pour )?(\d+(?:,\d+)?) € de (?:matieres?(?: premieres?)?|marchandises?|ingredients?|produits)(?= |$)/,
+      "cout $1 €",
+    )
+    // « Mon menu à 22 € est-il rentable s'il coûte 7 € ? »
+    .replace(
+      /^(?:est ce que |est ce qu )?((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?) €(?: (ht|ttc))? (?:est(?: il| elle)? |c est )?(?:assez )?(?:rentable|interessant|bien) (?:si |s )(?:il |elle |ca )?(?:me |nous )?(?:coute|revient a) /,
+      (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
+    )
+    .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
+    .replace(/(?<= )(?:(?:a )?multipli\w* par) (?=\d+(?:,\d+)?(?: |$)(?!%|€))/, "coefficient ")
+    .replace(/(?<=(?: |^)(?:gagner|gagne|marger|garder) \d{1,2}(?:,\d+)? %)(?! de)/, " de marge")
     .trim();
   let m = new RegExp(
     `${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`,
@@ -385,6 +454,23 @@ export function calculer(texte: string): Calcul | null {
       detail: lignes.map((l) => l.texte),
     };
   }
+  // « Coefficient 4 sur 11 € », « si je multiplie par 3,5 un coût de 4 € », « 4 € coefficient 3,5 ».
+  // « Marge de 65 % sur un cocktail à 2,40 € » : ce qu'il coûte, le prix de vente reste à trouver.
+  const surCout = new RegExp(
+    `^(?:une |avec (?:une )?|je veux (?:une )?)?(?:marge de ${NOMBRE} %|${NOMBRE} % de marge) (?:sur|pour) (?:un |une |mon |ma |le |la )?((?:[a-z]+ ){1,3})a ${NOMBRE}(?: €)?$`,
+  ).exec(q);
+  if (surCout) q = `${surCout[3]}cout ${surCout[4]} ${surCout[1] ?? surCout[2]} % de marge`;
+  const seul =
+    new RegExp(
+      `^(?:avec |un |le |si |je |j applique |on )*(?:multipli\\w* par|coef(?:ficient)?(?: de)?) ${NOMBRE} (?:(?:a|sur|pour|avec|un|une|mon|le|cout|matiere|achat|de) )*${NOMBRE}(?: €)?(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
+    ).exec(q) ??
+    new RegExp(
+      `^${NOMBRE} € (?:avec (?:un )?|au )?coef(?:ficient)?(?: de)? ${NOMBRE}(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
+    ).exec(q);
+  if (seul) {
+    const [coef, cout] = q.startsWith(`${seul[1]} €`) ? [seul[2]!, seul[1]!] : [seul[1]!, seul[2]!];
+    return calculer(`cout ${cout} coefficient ${coef}`);
+  }
   m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
   // « Un vin acheté 8 €, vendu 32 € » : les deux prix sont là, c'est la marge de ce produit.
   m ??= new RegExp(
@@ -394,13 +480,20 @@ export function calculer(texte: string): Calcul | null {
   m ??= new RegExp(`${NOMBRE}(?: €)? de cout`).exec(q);
   if (m) {
     const cout = Money.of(lire(m[1]!));
-    const vendu = new RegExp(
-      `(?:re)?(?:vendu\\w*|vente|prix de vente|vends?)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`,
-    ).exec(q);
+    // « Un plat à 18 € il me coûte 5 € » : le premier montant est le prix de vente.
+    const vendu =
+      new RegExp(
+        `(?:re)?(?:vendu\\w*|vente|prix de vente|vends?)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? ${NOMBRE}(?! ?%)(?: €)?(?: (ht|ttc))?`,
+      ).exec(q) ??
+      new RegExp(
+        `^(?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3}a ${NOMBRE}(?: €)?(?: (ht|ttc))? (?:et )?(?:il |elle |qui |ca )?(?:me |nous )?coute `,
+      ).exec(q);
     if (vendu && !cout.isZero()) {
-      const ttc = vendu[2] === "ttc";
+      // Un prix de carte s'entend TTC : lu HT sans le dire, il gonflerait la marge de la TVA.
+      const ttc = vendu[2] !== "ht";
+      const tva = ALCOOL.test(q) ? "20" : "10";
       const prix = Money.of(lire(vendu[1]!));
-      const ht = ttc ? prix.div(new D("1.1")).round() : prix;
+      const ht = ttc ? prix.div(new D(tva).div(100).plus(1)).round() : prix;
       if (ht.isZero()) return null;
       const marge = ht.sub(cout);
       return {
@@ -408,10 +501,11 @@ export function calculer(texte: string): Calcul | null {
         texte: `Marge : ${formatEUR(marge)} HT par portion, soit ${pc(marge.amount.div(ht.amount).times(100))} du prix.`,
         detail: [
           ttc
-            ? `Prix de vente : ${formatEUR(prix)} TTC, soit ${formatEUR(ht)} HT avec une TVA de 10 %`
+            ? `Prix de vente : ${formatEUR(prix)} TTC, soit ${formatEUR(ht)} HT avec une TVA de ${tva} %`
             : `Prix de vente : ${formatEUR(ht)} HT`,
           `Coût matière : ${formatEUR(cout)}, soit ${pc(cout.amount.div(ht.amount).times(100))} du prix HT`,
           `Coefficient : ${ht.amount.div(cout.amount).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")}`,
+          ...(vendu[2] ? [] : ["Votre prix de vente est lu TTC. S'il est hors taxes, écrivez « HT » après."]),
         ],
       };
     }
@@ -426,13 +520,14 @@ export function calculer(texte: string): Calcul | null {
       const ht = (c ? cout.mul(c) : cout.div(part!.div(100))).round();
       return {
         titre: "Prix de vente conseillé",
-        texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
+        texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
         detail: [
           c
             ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
             : enMarge
               ? `${ratio![1]} % de marge laissent ${pc(part!)} pour le coût : ${formatEUR(cout)} ÷ ${pc(part!)} = ${formatEUR(ht)} HT`
               : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
+          ...(surCout ? [`${formatEUR(cout)} est lu comme ce que le produit vous coûte.`] : []),
         ],
       };
     }
@@ -446,7 +541,7 @@ export function calculer(texte: string): Calcul | null {
       const ht = cout.div(BENCHMARKS.materialPct.div(100)).round();
       return {
         titre: "Prix de vente au repère",
-        texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
+        texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
         detail: [
           `${formatEUR(cout)} ÷ ${pc(BENCHMARKS.materialPct)} = ${formatEUR(ht)} HT`,
           "C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous. Pour un autre taux, écrivez-le : « coût 4 € à 25 % ».",
@@ -493,7 +588,12 @@ const VACANCES_DITES: Record<string, RegExp> = {
 };
 /** « Quand sont les vacances scolaires ? » : les deux prochaines, zone par zone, et non les congés de l'équipe. */
 export function vacancesScolaires(texte: string, today: string): Definition | null {
-  const lu = VACANCES_SCOLAIRES.exec(texte);
+  const lu = VACANCES_SCOLAIRES.exec(
+    texte.replace(
+      /^((?:les |des )?vacances scolaires) (?:commencent|debutent|sont|tombent|c est) quand$/,
+      "quand sont $1",
+    ),
+  );
   // « Et les vacances de Noël ? » après le CA demande les ventes de ces jours : il faut « quand » ou « scolaires ».
   if (!lu || !/(?<= |^)(?:quand|quel(?:le)?s?|dates?|scolaires)(?= |$)/.test(texte)) return null;
   const dites = lu[1] ? VACANCES_DITES[lu[1]] : null;

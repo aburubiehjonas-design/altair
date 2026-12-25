@@ -44,6 +44,7 @@ import {
 } from "./administratif-board";
 import { safetyRegisterPdf } from "./administratif-registre";
 import { todayParis } from "@/lib/web/scope";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class AdminDossierError extends DomainError {}
 const MAX_BYTES = 200 * 1024 * 1024;
@@ -304,7 +305,7 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
       await tx.insert(schema.fileDownloads).values(
         logged.map(({ d }) => ({
           organizationId: ctx.organizationId,
-          userId: o.external ? null : ctx.userId,
+          userId: o.external ? null : lecteurReel(ctx),
           source: "business_document",
           entityId: d.id,
           fileName: d.fileName!,
@@ -318,7 +319,7 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
       await tx.insert(schema.fileDownloads).values(
         payslips.map(({ f }) => ({
           organizationId: ctx.organizationId,
-          userId: o.external ? null : ctx.userId,
+          userId: o.external ? null : lecteurReel(ctx),
           source: "employee_file",
           entityId: f.id,
           fileName: f.fileName,

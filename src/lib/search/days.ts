@@ -6,7 +6,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDaysIso } from "@/lib/reports/period";
 import { mondayOf } from "@/lib/team/planning";
-import { isLinkWord, withoutPeriod } from "@/lib/search/phrase";
+import { isLinkWord, sansPronom, withoutPeriod } from "@/lib/search/phrase";
 import type { SearchGroup } from "@/lib/services/core/search";
 
 const MOIS = [
@@ -202,7 +202,7 @@ function typedPeriod(text: string, today: string, ahead: boolean | null): TypedP
  * autre chose (« facture Metro décembre ») ou une page que la personne ne peut pas ouvrir.
  */
 export function periodGroup(phrase: string, today: string, can: (permission: string) => boolean): SearchGroup | null {
-  const words = sansAccent(phrase)
+  const words = sansPronom(sansAccent(phrase))
     .replace(/(?<![a-z])([cdjlmnst]|qu)'/g, "$1 ")
     .split(/\s+/)
     .map((w) => w.replace(/[?!.,;:]+$/, ""))

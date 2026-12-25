@@ -1,5 +1,6 @@
 "use client";
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
+import { suggestedDocTitle } from "@/lib/team/contract-checks";
 import { MonthInput } from "@/components/ui/month-input";
 import { trouve } from "@/lib/format/sans-accent";
 import { shownAvailability } from "@/lib/team/availability";
@@ -292,7 +293,7 @@ export function GenerateDocumentForm({
     setValue(v);
     const n = models.find((x) => x.value === v);
     if (n) {
-      setTitle(`${n.label} · ${n.detail}`.slice(0, 120));
+      setTitle(suggestedDocTitle(n));
       setCat(n.category);
     }
   };

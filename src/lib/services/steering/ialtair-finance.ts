@@ -971,8 +971,18 @@ const phraseTva = (v: { net: Money; dueDate: string; period: Period }) =>
     ? `environ ${formatEUR(v.net.negate())} de TVA en votre faveur (${periodeTexte(v.period)})`
     : `environ ${formatEUR(v.net)} de TVA à payer le ${frDate(v.dueDate)} (${periodeTexte(v.period)})`;
 
+/** Un mois sans année, où la TVA se paie. */
+const TVA_DU_MOIS =
+  /(?<= |^)tva (?:\w+ ){0,4}?(?:payer|verser|regler|declarer|reverser) (?:en |pour |au mois d(?:e )?)(?!.*(?:20\d\d|dernier|passe))/;
+
 export const tva: Reponseur = async (d) => {
-  const voulue = periodeDe(d, "tva");
+  const lue = periodeDe(d, "tva");
+  // « TVA à payer en janvier », demandée en décembre : le mois de janvier qui vient, et non le dernier passé (CA15-51).
+  const prochain =
+    lue.nature === "mois" && TVA_DU_MOIS.test(d.texte) && addDaysIso(lue.entiere.to, 180) < d.today
+      ? lirePeriode(normaliser(nomMois(addDaysIso(lue.entiere.from, 367))), d.today)
+      : null;
+  const voulue: typeof lue = prochain ? { ...prochain, parDefaut: false } : lue;
   // « La TVA que je vais payer en janvier » : celle des ventes du mois d'avant, quand la déclaration est mensuelle.
   const deja =
     aVenir(d, voulue) && voulue.nature === "mois"
@@ -989,7 +999,7 @@ export const tva: Reponseur = async (d) => {
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
       ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${aPayerTva}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+      : `${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
     chiffres: [
       ...(due?.total
         ? [
@@ -1012,7 +1022,9 @@ export const tva: Reponseur = async (d) => {
         : []),
       ...(absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }]),
     ],
-    certitude: due?.connus.length ? "partielle" : absent(m.vatCollected) ? "absente" : "sure",
+    // La TVA à payer demandée, mais seule celle des ventes connue : la réponse n'est pas celle attendue.
+    certitude:
+      absent(m.vatCollected) && !due?.connus.length ? "absente" : due || demandeTvaDue(d.texte) ? "partielle" : "sure",
     ...(m.vatByRate.length
       ? {
           tableau: {

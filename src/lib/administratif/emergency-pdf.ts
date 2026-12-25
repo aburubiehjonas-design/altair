@@ -1,4 +1,5 @@
 /** Fiche urgences A4 (v0.801) : numéros nationaux, adresse à donner aux secours et dépanneurs du restaurant, à coller près du téléphone. */
+import { drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
@@ -27,11 +28,12 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, [s, updatedOn], reg, bold);
   const clean = cleaner(reg);
   const w = W - 2 * M;
   let page: PDFPage = doc.addPage([W, H]);
   const text = (t: string, x: number, y: number, size: number, font: PDFFont = reg, color = INK) =>
-    page.drawText(clean(t).replaceAll("\n", " "), { x, y, size, font, color });
+    drawText(page, clean(t).replaceAll("\n", " "), { x, y, size, font, color });
   const foot = () =>
     text(`Mis à jour le ${updatedOn.split("-").reverse().join("/")} · ${s.establishment}`, M, 28, 9, reg, GREY);
 
@@ -43,8 +45,8 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
   NATIONAL_EMERGENCY.forEach((n, i) => {
     const x = M + i * (box + 12);
     page.drawRectangle({ x, y: y - 74, width: box, height: 74, borderColor: RED, borderWidth: 1.6 });
-    text(n.phone, x + (box - bold.widthOfTextAtSize(n.phone, 32)) / 2, y - 40, 32, bold, RED);
-    text(n.label, x + (box - reg.widthOfTextAtSize(clean(n.label), 11)) / 2, y - 60, 11);
+    text(n.phone, x + (box - textWidth(bold, n.phone, 32)) / 2, y - 40, 32, bold, RED);
+    text(n.label, x + (box - textWidth(reg, clean(n.label), 11)) / 2, y - 60, 11);
   });
   y -= 102;
   text("Notre adresse, à donner aux secours", M, y, 11, reg, GREY);
@@ -65,7 +67,7 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
   }
   for (const c of s.contacts) {
     const phone = c.phone ?? "Donnée manquante";
-    const pw = bold.widthOfTextAtSize(clean(phone).replaceAll("\n", " "), 21);
+    const pw = textWidth(bold, clean(phone).replaceAll("\n", " "), 21);
     const left = w - pw - 16;
     // Note entière : elle porte souvent le numéro de contrat ou le code de la porte.
     const lines = wrap(clean([c.name, c.note].filter(Boolean).join(" · ")), reg, 11, left);

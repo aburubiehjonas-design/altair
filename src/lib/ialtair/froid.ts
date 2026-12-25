@@ -1,0 +1,124 @@
+import {
+  EQUIPMENT_KINDS,
+  RECEPTION_CATEGORIES,
+  THRESHOLD_BASIS_LABELS,
+  formatRange,
+  formatTemperature,
+  isConform,
+} from "@/lib/haccp/rules";
+import type { Definition } from "./savoir";
+
+/**
+ * « Quelle température pour la chambre froide ? » : le repère du module HACCP pour cet équipement ou ce produit. Une durée de
+ * conservation, elle, dépend de la recette et de l'étiquette : IA.LTAIR n'en donne aucune.
+ */
+const DEMANDE_REPERE =
+  /(?<= |^)(?:quelle (?:est la )?temperature (?:\w+ ){0,3}?(?:pour|faut|doit|dois|garder|conserver|stocker|mettre|regler|servir|tenir|je sers|on sert|servir)|temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire|conseillee)|(?:doit|doivent) (?:etre|rester) a (?:combien|quelle temperature))(?= |$)/;
+/** Un relevé, un jour ou une adresse : la mesure réelle ou la météo, et non le repère. */
+const MESURE =
+  /(?<= |^)(?:hier|aujourd|ce matin|ce midi|ce soir|demain|semaine|releve\w*|mesure\w*|dehors|meteo|il fait|fait il|fera|actuel\w*|maintenant|en ce moment)(?= |$)/;
+
+const EQUIPEMENTS: readonly [RegExp, string][] = [
+  [/(?<= |^)(?:congelateurs?|congelo)(?= |$)/, "congelateur"],
+  [
+    /(?<= |^)chambres? (?:froides? )?negatives?(?= |$)|(?<= |^)chambres? froides? negatives?(?= |$)/,
+    "chambre_negative",
+  ],
+  [/(?<= |^)chambres? froides?(?= |$)/, "chambre_positive"],
+  [/(?<= |^)(?:frigos?|refrigerateurs?|timbres?)(?= |$)/, "refrigerateur"],
+  [/(?<= |^)vitrines?(?= |$)/, "vitrine"],
+  [/(?<= |^)saladettes?(?= |$)/, "saladette"],
+  [/(?<= |^)(?:bains? maries?|etuves?|maintien (?:au )?chaud|plats? chauds?)(?= |$)/, "maintien_chaud"],
+];
+const PRODUITS: readonly [RegExp, string][] = [
+  [/(?<= |^)(?:viandes? hachees?|steaks? haches?|tartares?)(?= |$)/, "viande_hachee"],
+  [/(?<= |^)(?:poissons?|crustaces?|coquillages?|fruits de mer)(?= |$)/, "poisson"],
+  [/(?<= |^)(?:volailles?|poulets?|canards?|lapins?)(?= |$)/, "volaille"],
+  [/(?<= |^)abats?(?= |$)/, "abats"],
+  [/(?<= |^)viandes?(?= |$)/, "viande"],
+  [/(?<= |^)(?:plats? (?:cuisines?|prepares?)|preparations?)(?= |$)/, "plat_prepare"],
+  [/(?<= |^)surgeles?(?= |$)/, "surgele"],
+  [/(?<= |^)glaces?(?= |$)/, "glace"],
+];
+
+/** « −18 °C au plus » se lit mieux que « ≤ −18 °C ». */
+const plage = (min: string | null, max: string | null) =>
+  min === null && max !== null ? `${formatTemperature(max)} au plus` : formatRange(min, max);
+
+const PLAT_TEMOIN: Definition = {
+  titre: "Plats témoins",
+  texte:
+    "En restauration collective (cantine, crèche, maison de retraite), un échantillon de chaque plat se garde au froid au moins 5 jours après le dernier service. Un restaurant ouvert au public n'y est pas obligé, sauf si votre plan de maîtrise sanitaire le prévoit. Source : arrêté du 21 décembre 2009, annexe IV.",
+};
+
+/** « Que faire si un frigo est à 8 degrés ? », « le poisson est arrivé à 5 °C, je fais quoi ? » */
+const QUE_FAIRE =
+  /(?<= |^)(?:que faire|quoi faire|(?:je|on) (?:fais|fait|dois faire) quoi|que dois je faire|qu est ce (?:que je|qu on) fait|c est grave|je (?:refuse|accepte|garde|jette))(?= |$)/;
+const DEGRES = /(?<= )(?:a |de )?(moins |-|−)?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c)(?= |$)/;
+
+function horsLimite(texte: string): Definition | null {
+  const lu = DEGRES.exec(texte);
+  if (!lu || !QUE_FAIRE.test(texte)) return null;
+  const degres = `${lu[1] ? "-" : ""}${lu[2]!.replace(",", ".")}`;
+  const recu = /(?<= |^)(?:livraison|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
+  const produit = PRODUITS.find(([mots]) => mots.test(texte));
+  const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
+  if (p?.max) {
+    const bon = isConform(degres, null, p.max);
+    return {
+      titre: "Température d'un produit",
+      texte: `${p.label} : ${plage(null, p.max)}. À ${formatTemperature(degres)}, c'est ${bon ? "dans la limite" : "trop chaud"}. ${
+        bon
+          ? "Rangez vite au froid et notez le relevé."
+          : recu
+            ? "Refusez le produit ou faites noter une réserve sur le bon de livraison, puis enregistrez la réception avec sa température."
+            : "Ne le servez pas si vous ne savez pas depuis combien de temps. Notez le relevé et ce que vous avez fait."
+      }`,
+      page: {
+        href: recu ? "/haccp/receptions" : "/haccp/temperatures",
+        label: recu ? "Noter une réception" : "Noter un relevé",
+      },
+    };
+  }
+  const equipement = EQUIPEMENTS.find(([mots]) => mots.test(texte));
+  const e = equipement && EQUIPMENT_KINDS.find((k) => k.code === equipement[1]);
+  if (!e) return null;
+  const bon = isConform(degres, e.min, e.max);
+  return {
+    titre: "Température d'un appareil",
+    texte: `${e.label} : ${plage(e.min, e.max)}. ${
+      bon
+        ? `À ${formatTemperature(degres)}, c'est dans la limite.`
+        : `À ${formatTemperature(degres)}, c'est hors limite. Vérifiez la porte et le réglage, déplacez les produits dans un autre appareil, puis refaites un relevé. Jetez les produits fragiles si vous ne savez pas depuis combien de temps. Notez ce que vous avez fait, et signalez la panne si la température ne revient pas.`
+    }`,
+    page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+  };
+}
+
+export function temperatureConseillee(texte: string): Definition | null {
+  const alerte = horsLimite(texte);
+  if (alerte) return alerte;
+  if (/(?<= |^)(?:plats?|echantillons?|repas) temoins?(?= |$)/.test(texte)) return PLAT_TEMOIN;
+  if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
+  const produit = PRODUITS.find(([mots]) => mots.test(texte));
+  const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
+  if (p?.max && p.basis)
+    return {
+      titre: "Température à respecter",
+      texte: `${p.label} : ${plage(null, p.max)}. Source : ${THRESHOLD_BASIS_LABELS[p.basis]}. L'étiquette du fabricant et votre plan de maîtrise sanitaire passent avant.`,
+      page: { href: "/haccp/temperatures", label: "Voir les températures" },
+    };
+  const equipement = EQUIPEMENTS.find(([mots]) => mots.test(texte));
+  const e = equipement && EQUIPMENT_KINDS.find((k) => k.code === equipement[1]);
+  if (!e) return null;
+  // « Chambre froide » sans autre mot : les deux existent.
+  const autre =
+    e.code === "chambre_positive" && !/positive/.test(texte)
+      ? EQUIPMENT_KINDS.find((k) => k.code === "chambre_negative")
+      : undefined;
+  return {
+    titre: "Température à respecter",
+    texte: `${e.label} : ${plage(e.min, e.max)}.${autre ? ` ${autre.label} : ${plage(autre.min, autre.max)}.` : ""} C'est le réglage de départ d'ALTAIR : votre plan de maîtrise sanitaire passe avant.${e.max && e.code !== "congelateur" ? " Viande hachée et poisson frais : 2 °C au plus." : ""}`,
+    page: { href: "/haccp/temperatures", label: "Voir les températures" },
+  };
+}

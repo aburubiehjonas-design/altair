@@ -289,6 +289,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     area: "reglages",
     title: "Choisir les alertes que vous recevez",
     steps: [
+      "Au téléphone, touchez un domaine, par exemple « Achats et finances ». À l'ordinateur, tout est déjà ouvert.",
       "Pour chaque sujet, choisissez où être prévenu : dans ALTAIR, par e-mail ou sur le téléphone.",
       "Coupez ce qui ne vous sert pas : le changement est gardé tout de suite.",
     ],
@@ -1416,6 +1417,21 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "deux restaurants",
       "mon autre travail",
     ],
+  },
+  {
+    slug: "lire-les-risques-au-travail",
+    area: "salarie",
+    title: "Lire les risques de mon travail",
+    steps: [
+      "Dans Documents, touchez « Risques au travail ».",
+      "Le document unique du restaurant s'ouvre, dans sa dernière version.",
+      "Une question sur un risque ? Parlez-en à votre responsable.",
+    ],
+    tip: "Vous ne voyez pas cette ligne ? Votre restaurant n'a pas encore publié ce document : demandez-le à votre responsable.",
+    href: "/mon-planning/documents",
+    open: "Documents",
+    needs: ["self.view"],
+    words: ["risques au travail", "document unique", "DUERP", "sécurité au travail", "danger", "prévention"],
   },
   {
     slug: "voir-mon-contrat",

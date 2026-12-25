@@ -20,14 +20,16 @@ const establishmentRow = cache(async (organizationId: string, establishmentId: s
 /** Forme d'un identifiant (uuid) : sans elle, PostgreSQL refuse la requête (« invalid input syntax for type uuid »). */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** À vérifier avant de chercher une ligne par un identifiant reçu : mal formé, il est « introuvable », pas une panne (C19-225). */
+export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v);
+
 /**
  * Vérifie qu'un établissement appartient au tenant ET au périmètre de l'utilisateur.
  * Un identifiant vide ou mal formé (champ oublié, requête fabriquée à la main) est un refus, pas une erreur 500
  * (chantier sécurité v0.864).
  */
 export async function requireEstablishment(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  if (typeof establishmentId !== "string" || !UUID_RE.test(establishmentId))
-    throw new PermissionDeniedError("establishment");
+  if (!isUuid(establishmentId)) throw new PermissionDeniedError("establishment");
   assertEstablishment(ctx, establishmentId);
   const e =
     dbx === defaultDb

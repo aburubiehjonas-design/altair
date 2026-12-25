@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { canSearch } from "@/lib/shell/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { SEARCH_LIMIT, globalSearch, searchFamily } from "@/lib/services/core/search";
+import { SEARCH_LIMIT, globalSearch, searchFamily, type SearchGroup } from "@/lib/services/core/search";
 import { searchSuggestion } from "@/lib/services/core/search-suggest";
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
@@ -12,7 +12,7 @@ import { db } from "@/lib/db/pool";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
-import { searchPages } from "@/lib/search/pages";
+import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
 import { isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
@@ -23,6 +23,22 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Recherche" };
+
+/** Pages et réglages : les premiers visibles, les autres repliés dans la même carte. */
+const PAGES_LIMIT = 30;
+
+const ItemList = ({ items }: { items: SearchGroup["items"] }) => (
+  <ul className="divide-y divide-border">
+    {items.map((it) => (
+      <li key={it.id}>
+        <Link href={it.href} className="-mx-2 block rounded-btn px-2 py-2.5 hover:bg-surface-2">
+          <span className="line-clamp-2 text-sm font-medium">{it.title}</span>
+          {it.detail && <span className="line-clamp-2 text-meta text-muted">{it.detail}</span>}
+        </Link>
+      </li>
+    ))}
+  </ul>
+);
 
 /** Recherche globale (pages du menu, clients, équipe, factures, HACCP, fournisseurs, produits, fiches, réservations, devis, demandes, documents) selon les droits. */
 export default async function SearchPage({
@@ -40,17 +56,21 @@ export default async function SearchPage({
   const q = found.q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
+  const menu = menuCategories(s);
   const pages = family
     ? null
-    : searchPages(menuCategories(s), found.q, (permission) =>
-        hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+    : searchPages(
+        menu,
+        found.q,
+        (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+        PAGES_LIMIT,
       );
   const help = family ? null : helpGroup(found.q, await guidesOf(s));
   const groups = openSearchGroups(
     family
       ? found.groups
       : [
-          ...withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups, found.q),
+          ...withSettings(pages, searchSettings(settingEntries(s), found.q, PAGES_LIMIT), found.groups, found.q),
           ...(help ? [help] : []),
         ],
     viewOf(s.org),
@@ -88,6 +108,37 @@ export default async function SearchPage({
       </Link>
     </p>
   );
+  // Rien à montrer : les rubriques du menu, avec quelques pages, plutôt qu'un écran vide.
+  const shortcuts = (
+    <nav aria-label="Ouvrir une rubrique" data-search-shortcuts>
+      <h2 className="mb-2.5 text-lead font-semibold text-fg">Ou ouvrez une rubrique</h2>
+      <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        {menu.map((c) => (
+          <li key={c.code}>
+            <Link
+              href={c.href}
+              className="flex min-h-14 flex-col justify-center rounded-xl border border-border bg-surface px-3.5 py-2.5 hover:bg-surface-2"
+            >
+              <span className="text-sm font-semibold text-fg">{c.label}</span>
+              <span className="line-clamp-1 text-meta text-muted">
+                {[
+                  ...c.entries.flatMap((e) => [e, ...(e.children ?? [])]),
+                  // Le HACCP s'ouvre sur ses tuiles : ses pages ne sont pas dans la colonne du menu.
+                  ...(MODULE_PAGES[c.href] ?? []).filter((p) =>
+                    hasPermission(s.ctx, p.permission as Parameters<typeof hasPermission>[1]),
+                  ),
+                ]
+                  .map((x) => x.label)
+                  .filter((l) => l !== c.label)
+                  .slice(0, 3)
+                  .join(", ")}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
   return (
     <>
       <PageHeader
@@ -107,7 +158,7 @@ export default async function SearchPage({
           minLength={2}
           maxLength={60}
           autoFocus
-          placeholder="Ex. Lefèvre, saumon, D-2026-…"
+          placeholder="Ex. saumon, Lefèvre"
           autoComplete="off"
           className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base sm:max-w-lg lg:h-10 lg:text-sm"
         />
@@ -137,22 +188,18 @@ export default async function SearchPage({
         </div>
       )}
       {q.length < 2 ? (
-        <p className="text-sm text-muted">
-          Tapez au moins 2 caractères, ou ouvrez un module depuis la page{" "}
-          <Link href="/aide" className="font-medium text-accent underline underline-offset-2">
-            Aide
-          </Link>
-          .
-        </p>
+        <>
+          {q && <p className="mb-4 text-sm text-muted">Tapez au moins 2 caractères.</p>}
+          {shortcuts}
+        </>
       ) : total === 0 && missing ? null : total === 0 ? (
-        <EmptyState title={`Aucun résultat pour « ${q} »`}>
-          {didYouMean}
-          Vérifiez l&apos;orthographe ou essayez une partie du nom. Vous pouvez aussi ouvrir un module depuis la page{" "}
-          <Link href="/aide" className="font-medium text-accent underline underline-offset-2">
-            Aide
-          </Link>
-          .
-        </EmptyState>
+        <>
+          <EmptyState title={`Aucun résultat pour « ${q} »`}>
+            {didYouMean}
+            Vérifiez l&apos;orthographe ou essayez une partie du nom.
+          </EmptyState>
+          <div className="mt-6">{shortcuts}</div>
+        </>
       ) : (
         <>
           {didYouMean}
@@ -168,28 +215,22 @@ export default async function SearchPage({
               </Link>
             )}
           </p>
-          <div className={family ? "max-w-3xl" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"} data-search-results>
+          <div
+            className={family ? "max-w-3xl" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"}
+            data-search-results
+          >
             {groups.map((g) => (
               <Card key={g.key} data-search-group={g.key}>
-                <CardTitle
-                  hint={
-                    g.more || (!searchFamily(g.key) && g.items.length >= SEARCH_LIMIT)
-                      ? `${g.items.length} premiers résultats`
-                      : undefined
-                  }
-                >
-                  {g.label}
-                </CardTitle>
-                <ul className="divide-y divide-border">
-                  {g.items.map((it) => (
-                    <li key={it.id}>
-                      <Link href={it.href} className="-mx-2 block rounded-btn px-2 py-2.5 hover:bg-surface-2">
-                        <span className="line-clamp-2 text-sm font-medium">{it.title}</span>
-                        {it.detail && <span className="line-clamp-2 text-meta text-muted">{it.detail}</span>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <CardTitle hint={g.more ? `${g.items.length} premiers résultats` : undefined}>{g.label}</CardTitle>
+                <ItemList items={family ? g.items : g.items.slice(0, SEARCH_LIMIT)} />
+                {!family && g.items.length > SEARCH_LIMIT && (
+                  <details data-search-rest={g.key}>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-meta font-semibold text-accent sm:min-h-8">
+                      Voir {pluriel(g.items.length - SEARCH_LIMIT, "autre")}
+                    </summary>
+                    <ItemList items={g.items.slice(SEARCH_LIMIT)} />
+                  </details>
+                )}
                 {g.more &&
                   (family ? (
                     <p className="mt-2 text-meta text-muted">Ajoutez un mot à la recherche pour trouver les autres.</p>
