@@ -138,7 +138,7 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
         ) : (
           <div className="mt-3 space-y-3">
             <div
-              className={`rounded-xl p-3 text-sm text-fg ${strength === "a_verifier" ? "bg-warning/[0.10]" : "bg-danger/[0.07]"}`}
+              className={`rounded-xl p-3 text-sm text-fg ${strength === "a_verifier" ? "bg-warning/10" : "bg-danger/7"}`}
             >
               <ol className="list-decimal space-y-0.5 pl-5 font-medium">
                 <li>Chercher le produit et le lot.</li>

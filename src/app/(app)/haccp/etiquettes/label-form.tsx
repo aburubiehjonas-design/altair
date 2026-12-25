@@ -324,14 +324,14 @@ export function LabelForm({
         <p
           role="alert"
           data-label-recalled
-          className="rounded-xl border-2 border-danger bg-danger/[0.08] px-4 py-3 text-base font-bold text-danger"
+          className="rounded-xl border-2 border-danger bg-danger/8 px-4 py-3 text-base font-bold text-danger"
         >
           {s.recalled}
         </p>
       )}
       {s.status === "success" && s.message && (
         <div
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-success/40 bg-success/[0.07] px-4 py-3 text-sm"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-success/40 bg-success/7 px-4 py-3 text-sm"
           role="status"
           data-label-printed
         >
@@ -563,7 +563,7 @@ function CheckSheet({
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
         <div
-          className={cn("rounded-2xl border-2 p-4", preview ? "border-fg/80" : "border-warning/60 bg-warning/[0.06]")}
+          className={cn("rounded-2xl border-2 p-4", preview ? "border-fg/80" : "border-warning/60 bg-warning/6")}
           aria-live="polite"
         >
           <p className="text-xs text-muted" data-label-date-title>

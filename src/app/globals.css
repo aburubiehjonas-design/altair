@@ -1,6 +1,6 @@
 @import "tailwindcss" source("..");
 /* Mots de texte ou de code pris à tort pour des classes : inutiles, ils partaient sur chaque écran. */
-@source not inline("{ordinal,blur,!relative,!hidden,table!}");
+@source not inline("{[paie:acomptes],[pointeuse:photo-demandee],[tablette:appairage],[tablette:notifications],ordinal,blur,!relative,!hidden,table!}");
 
 /* Secours d'Inter sur Android, qui n'a pas Arial : Roboto élargie à la largeur d'Inter (mesurée sur des textes du site), pour
    qu'aucune ligne ne se coupe autrement quand Inter arrive. iPhone, Mac et Windows utilisent l'Arial ajustée de next/font. */
@@ -60,10 +60,6 @@
   --danger: #a8330a;          /* rouge orangé : se distingue du rouge de la marque */
   --info: #1b5fa8;
   --demo: #7429c9;
-  --success-solid: #19613a;
-  --warning-solid: #8a5200;
-  --danger-solid: #a8330a;
-  --info-solid: #1b5fa8;
   --field: #ffffff;
   --ring: #3a62a3;
   --ring-soft: rgb(12 57 116 / 0.15);
@@ -230,12 +226,13 @@
   --color-demo: var(--demo);
   --color-field: var(--field);
   --color-side: var(--side-bg);
-  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste lisible. */
+  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste
+     lisible, écrite en dur (jamais changée par .ink) pour que ses transparences soient calculées à la construction, une seule fois. */
   --text-color-accent: var(--accent-text);
-  --background-color-success: var(--success-solid);
-  --background-color-warning: var(--warning-solid);
-  --background-color-danger: var(--danger-solid);
-  --background-color-info: var(--info-solid);
+  --background-color-success: #19613a;
+  --background-color-warning: #8a5200;
+  --background-color-danger: #a8330a;
+  --background-color-info: #1b5fa8;
   --font-sans: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Une seule famille (refonte du 20/12/2026) : Inter partout ; « display » et « serif » restent des alias pour le code existant. */
   --font-display: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
