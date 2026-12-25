@@ -3,6 +3,25 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "compter-un-produit-en-litres": [
+    "passer un produit en litres",
+    "changer l'unité",
+    "changer l'unité pendant un inventaire",
+    "passer un fût en litres",
+  ],
+  "renouveler-une-periode-dessai": ["renouveler une période d'essai", "prolonger l'essai"],
+  "faire-un-avertissement": [
+    "faire un avertissement",
+    "qui voit les avertissements d'un salarié",
+    "sanctionner un salarié",
+  ],
+  "noter-une-depense-a-venir": [
+    "ajouter un flux prévu",
+    "prévoir une dépense exceptionnelle",
+    "ajouter une rentrée d'argent prévue",
+  ],
+  "savoir-si-un-email-est-parti": ["des emails pas remis", "renvoyer les emails en échec", "les emails vus comme spam"],
+  "retirer-un-frigo": ["ne plus suivre un frigo", "supprimer un frigo", "remettre un frigo en service"],
   "archiver-un-fournisseur": ["archiver un fournisseur", "supprimer un fournisseur"],
   "controler-les-bulletins": ["vérifier un bulletin de paie", "contrôle des bulletins", "bulletin non reconnu"],
   "imprimer-le-registre-des-accidents": [
@@ -179,7 +198,7 @@ const QUESTIONS: Record<string, string[]> = {
   "enregistrer-des-horaires-types": ["horaires types"],
   "deposer-ses-modeles-de-contrat": ["utiliser mon contrat word"],
   "regler-les-seuils-de-stock": ["etre prevenu quand il y a plus de lait", "alerte stock bas"],
-  "creer-un-produit": ["changer l'unité", "kilo ou pièce", "creer un article", "nouveau produit"],
+  "creer-un-produit": ["kilo ou pièce", "creer un article", "nouveau produit"],
   "repondre-aux-commentaires": ["repondre a un commentaire instagram"],
   "choisir-ses-mots-cles": ["etre premier sur google"],
   "changer-ses-horaires-google": [
@@ -234,7 +253,7 @@ const QUESTIONS: Record<string, string[]> = {
   "enregistrer-un-depart": [
     "rupture conventionnelle",
     "abandon de poste",
-    "periode essai",
+    "fin de periode essai",
     "mon cuisinier demissionne",
     "licencier quelqu'un",
     "fin de contrat",
@@ -354,6 +373,8 @@ const QUESTIONS: Record<string, string[]> = {
     "enlever l'acces d'un ancien",
   ],
   "choisir-ses-notifications": [
+    "prévenir quand un cdd se termine",
+    "couper les échéances de l'équipe",
     "mon téléphone sonne trop",
     "notification sur iphone",
     "son de notification",
