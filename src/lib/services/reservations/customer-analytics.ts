@@ -254,7 +254,7 @@ export async function customerAnalysis(
       ),
       returningClients: countFigure(
         `clients.month.returning.${m.month}`,
-        "Revenus",
+        "De retour",
         m.returningClients,
         mo("clients venus dans le mois et déjà venus avant"),
       ),

@@ -70,7 +70,12 @@ export function Pager({
       <span className="text-body font-semibold tabular-nums text-fg" aria-current="page">
         {nombre(page)} / {nombre(pages)}
       </span>
-      {all && <ShowAllLink all={all} />}
+      {all && (
+        // Téléphone : « Suivant » passait seul à la ligne ; c'est « Tout afficher » qui va dessous (C04-209).
+        <span className="flex justify-center max-sm:order-last max-sm:basis-full">
+          <ShowAllLink all={all} />
+        </span>
+      )}
       {page < pages ? (
         <Link
           href={href(page + 1)}

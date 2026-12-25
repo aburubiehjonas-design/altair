@@ -45,9 +45,9 @@ export default async function PresencePage({
   return (
     <Fragment key={est.id}>
       <PageHeader
-        eyebrow="Marketing · Google"
+        eyebrow={`Marketing · Google · ${est.name}`}
         title="Présence"
-        meta={`${est.name} · vos infos exactes partout. Google et Facebook sont relus en direct et comparés à votre fiche ALTAIR ; les autres sites n'ouvrent pas leurs données aux restaurants, leur état vient de vos vérifications dans Référencement. Chaque lundi matin, ALTAIR vous prévient s'il reste une information importante à corriger.`}
+        description="Vos infos exactes partout. Google et Facebook sont relus en direct et comparés à votre fiche ALTAIR ; les autres sites n'ouvrent pas leurs données aux restaurants, leur état vient de vos vérifications dans Référencement. Chaque lundi matin, ALTAIR vous prévient s'il reste une information importante à corriger."
       />
       <ChoixRestaurant page="/referencement/presence" establishments={scope.establishments} selected={est.id} />
 

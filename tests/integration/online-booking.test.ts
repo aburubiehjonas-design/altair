@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
+import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations-services";
 import {
   getOnlineSettings,
   publicBook,

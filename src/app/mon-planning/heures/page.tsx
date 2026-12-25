@@ -124,6 +124,11 @@ export default async function MyHoursPage({
               </div>
             ))}
           </dl>
+          {m.contractPartial && (
+            <p className="mt-2 text-xs text-muted" data-contrat-partiel>
+              Heures du contrat comptées pour vos jours sous contrat seulement.
+            </p>
+          )}
           {m.unpublished > 0 && (
             <p className="mt-2 text-xs text-muted">
               {m.unpublished === 1

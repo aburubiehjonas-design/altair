@@ -406,6 +406,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
             <AssistanceTimeLeft expiresAt={s.assistance.expiresAt.toISOString()} />
             <form action={logoutAction}>
+              <InstalledAppField />
               <button
                 type="submit"
                 className="rounded-full bg-white px-3 py-0.5 text-xs font-semibold text-accent hover:bg-white/90"

@@ -4,16 +4,16 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
+import { ApprovalRequiredError } from "@/lib/services/purchasing/orders-commun";
 import {
-  ApprovalRequiredError,
   approveOrder,
   createOrder,
-  receiveOrder,
   rejectOrder,
   saveOrderDraft,
   sendOrRequestApproval,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {
   budgetBoard,
   pendingApprovals,

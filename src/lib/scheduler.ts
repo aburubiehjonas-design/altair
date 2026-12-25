@@ -2,6 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
+import { runBounces } from "@/lib/services/core/mail-retours";
 import { runPriceRiseNotices } from "@/lib/services/purchasing/price-rise-notices";
 import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
@@ -52,7 +53,7 @@ import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
 import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
-import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
 import { syncAdSpend } from "@/lib/services/marketing/ads";
@@ -71,12 +72,8 @@ import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaoh
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
-import {
-  generateAutoPosts,
-  refreshSocialStats,
-  renderPendingImages,
-  runSocialPublisher,
-} from "@/lib/services/marketing/social";
+import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
+import { refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/marketing/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -601,6 +598,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pl = await runPriceListInbox(now);
         if (pl.messages) info(`mercuriales par e-mail : ${pl.messages} reçue(s), ${pl.accounts} compte(s) mis à jour`);
+      },
+    },
+    // Adresse fausse ou boîte pleine : Gmail le dit après coup, par un avis dans la boîte d'ALTAIR (C16-142).
+    {
+      name: "e-mails non remis",
+      run: async () => {
+        const n = await runBounces(now);
+        if (n) info(`e-mails non remis : ${n}`);
       },
     },
     {

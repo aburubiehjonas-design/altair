@@ -14,10 +14,10 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   closeDays,
   createDefaultServices,
-  createReservation,
   removeException,
   upcomingExceptions,
-} from "@/lib/services/reservations/reservations";
+} from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
 import { publicBook, publicTimes, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { makeTenant, resetTestDatabase } from "./helpers";

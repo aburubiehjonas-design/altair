@@ -151,9 +151,9 @@ export default async function SeoPage({
   return (
     <Fragment key={est.id}>
       <PageHeader
-        eyebrow="Marketing · Google"
+        eyebrow={`Marketing · Google · ${est.name}`}
         title="Référencement"
-        meta={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`}
+        description="Une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position."
       />
       <ChoixRestaurant page="/referencement" establishments={scope.establishments} selected={est.id} />
 

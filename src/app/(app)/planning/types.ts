@@ -1,4 +1,5 @@
-import type { clockedTimesForWeek, listShiftTemplates, weekPerformance } from "@/lib/services/team/planning";
+import type { clockedTimesForWeek, listShiftTemplates } from "@/lib/services/team/planning-rapide";
+import type { weekPerformance } from "@/lib/services/team/planning-validation";
 
 /** Types des données du planning partagés par ses sections (ARC-03, v0.621). */
 export type PlanningWeek = Awaited<ReturnType<typeof weekPerformance>>["week"];

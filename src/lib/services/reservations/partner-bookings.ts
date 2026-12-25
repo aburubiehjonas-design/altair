@@ -26,12 +26,8 @@ import {
 } from "@/lib/reservations/partners";
 import { partnerAdapter, partnerUnavailableReason, partnersMock } from "@/lib/integrations/booking-partners";
 import { todayParis } from "@/lib/web/scope";
-import {
-  ReservationError,
-  createReservation,
-  setReservationStatus,
-  updateReservation,
-} from "@/lib/services/reservations/reservations";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
+import { createReservation, setReservationStatus, updateReservation } from "@/lib/services/reservations/reservations";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";

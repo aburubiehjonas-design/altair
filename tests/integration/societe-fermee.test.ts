@@ -27,7 +27,7 @@ import {
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { getOnlineSettings, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**

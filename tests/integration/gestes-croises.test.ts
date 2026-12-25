@@ -4,18 +4,12 @@ import { db, pool, schema, type DB } from "@/lib/db/pool";
 import { todayParis } from "@/lib/web/scope";
 import { addDays } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, endContract, updateEmployee } from "@/lib/services/team/team";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { endContract } from "@/lib/services/team/team-contrats";
 import { transferEmployee } from "@/lib/services/team/employee-transfer";
-import {
-  createShift,
-  deleteShift,
-  restoreShifts,
-  ShiftChangedError,
-  shiftStates,
-  unvalidateShift,
-  updateShift,
-  validateShift,
-} from "@/lib/services/team/planning";
+import { createShift, deleteShift, ShiftChangedError, updateShift } from "@/lib/services/team/planning";
+import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retablir";
+import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
 import { shiftVu } from "@/lib/team/planning";
 import { validateEmargement } from "@/lib/services/team/emargement";
 import { createInvoice, createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";

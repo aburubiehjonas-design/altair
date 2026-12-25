@@ -16,11 +16,11 @@ import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
 import { createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases";
 import {
   contractSchema,
-  createEmployee,
   employeeSchema,
   type ContractInput,
   type EmployeeInput,
-} from "@/lib/services/team/team";
+} from "@/lib/services/team/team-commun";
+import { createEmployee } from "@/lib/services/team/team";
 import { contractKindLabel, hcrPosition, HCR_POSITIONS } from "@/lib/team/hr";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import type { z } from "zod";

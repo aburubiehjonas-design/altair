@@ -5,7 +5,7 @@ import { seal } from "@/lib/auth/secret-box";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { publicCancelReservation } from "@/lib/services/reservations/reservation-self-service";
 import { resolveBookingButton, saveBookingChannels } from "@/lib/services/reservations/booking-channels";

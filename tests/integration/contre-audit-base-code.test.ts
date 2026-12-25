@@ -13,7 +13,8 @@ import { connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/
 import { saveMetaConnection } from "@/lib/services/marketing/social";
 import { addHourBankCorrection } from "@/lib/services/team/hour-bank";
 import { addLeaveAdjustment } from "@/lib/services/team/leave";
-import { createEmployee, deleteEmployee } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { deleteEmployee } from "@/lib/services/team/team-depart";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));

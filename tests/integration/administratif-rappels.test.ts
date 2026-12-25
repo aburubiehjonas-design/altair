@@ -22,7 +22,7 @@ import {
   wordsInDocuments,
 } from "@/lib/services/administratif/administratif-contenu";
 import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
-import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import { controlByCode } from "@/lib/administratif/catalogue";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { createEmployee } from "@/lib/services/team/team";
@@ -34,7 +34,7 @@ import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { PACKS, viewOf } from "@/lib/modules/packs";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
   T = "2026-12-23";
@@ -106,6 +106,34 @@ describe("rappels d'échéance", () => {
     await runDocumentReminders(new Date("2027-01-08T10:00:00Z"), { hour: 3 });
     expect(await unread()).toEqual([]);
     expect((await bell(A.ctx.organizationId)).length).toBeGreaterThan(1);
+  });
+
+  it("nouveau rappel groupé : il dit tout ce qui reste et remplace le précédent (CA16-03)", async () => {
+    const C = await makeTenant("Rappels groupés");
+    const bis = await place(C, "Bistrot Groupés");
+    const papier = (title: string, expiresOn: string) =>
+      depositPiece(C.ctx, { establishmentId: bis, piece: "autre", title, expiresOn }, pdf(title));
+    const unread = async () => (await bell(C.org.id)).filter((n) => !n.readAt);
+    await papier("Alpha", "2027-01-10");
+    await papier("Bravo", "2027-01-10");
+    const { id: tardif } = await papier("Charlie", "2027-01-20");
+    await runDocumentReminders(NOW);
+    expect(await unread()).toMatchObject([{ title: "Bistrot Groupés : 3 documents à renouveler" }]);
+    // Alpha et Bravo passent ensemble à sept jours : Charlie, déjà annoncé, n'est pas perdu.
+    await runDocumentReminders(new Date("2027-01-05T10:00:00Z"));
+    const [two, ...others] = await unread();
+    expect(others).toEqual([]);
+    expect(two!.title).toBe("Bistrot Groupés : 3 documents à renouveler");
+    expect(two!.body).toMatch(/^Alpha .*Bravo .*\. Toujours à faire : Charlie \(expire le 20\/01\/2027\)\.$/);
+    // Un seul papier change d'étape : même règle, et la liste s'ouvre plutôt que ce papier.
+    await runDocumentReminders(new Date("2027-01-14T10:00:00Z"));
+    const [last, ...more] = await unread();
+    expect(more).toEqual([]);
+    expect(last!.href).toContain("voir=traiter");
+    expect(last!.body).toContain("Charlie");
+    await setDocumentDates(C.ctx, tardif, { expiresOn: "2028-01-20" });
+    await runDocumentReminders(new Date("2027-01-14T11:00:00Z"));
+    expect(await unread()).toHaveLength(1);
   });
 
   it("deux passages en même temps : un seul envoi", async () => {
@@ -392,6 +420,24 @@ describe("bulletins repris de RH", () => {
         ),
       );
     expect(log).toHaveLength(2);
+
+    // Un bulletin que la clé n'ouvre plus : l'archive et l'impression vont au bout et le disent (C13-153).
+    await abimer(and(eq(schema.employeeFiles.employeeId, id), eq(schema.employeeFiles.period, "2026-09"))!);
+    const encore = async () =>
+      (
+        await adminDossier(A.ctx, {
+          establishmentId: site,
+          control: controlByCode("libre")!,
+          pieces: ["paie"],
+          period,
+          author: "Direction Fictive",
+          now: NOW,
+        })
+      ).entries;
+    const relu = Object.keys(unzipSync(await collectStream(zipStream(await encore()))));
+    expect(relu.filter((n) => n.includes("2026-09") && n.endsWith(".pdf-illisible.txt"))).toHaveLength(1);
+    expect(relu.filter((n) => n.includes("2026-10") && n.endsWith(".pdf"))).toHaveLength(1);
+    expect((await printableDossier(await encore(), "Test")).length).toBeGreaterThan(500);
   });
 });
 

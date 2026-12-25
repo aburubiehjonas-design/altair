@@ -25,6 +25,11 @@ describe("un lien vers un endroit précis montre cet endroit", () => {
     expect(lit("src/lib/web/ancre.ts")).toContain("window.location.hash.slice(1)");
   });
 
+  it("ouvre la cible quand elle est elle-même repliée (Connexions : « Relier » un compte, C07-101)", () => {
+    expect(lit("src/components/shell/keep-folds.tsx")).toContain("cible instanceof HTMLDetailsElement ||");
+    expect(lit("src/app/(app)/administration/connexions/page.tsx")).toContain("<details id={`cx-${id}`}");
+  });
+
   it.each([
     ["src/app/(app)/reputation/page.tsx", "#theme-choisi`", 'id="theme-choisi"'],
     ["src/app/(app)/administratif/postes/nouvelle/page.tsx", "#fiche`", 'id="fiche"'],
