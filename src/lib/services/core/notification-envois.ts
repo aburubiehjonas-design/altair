@@ -391,12 +391,6 @@ export function schedulePushFlush() {
   g.__altairPushFlush();
 }
 
-/**
- * Passe du planificateur : reprend les heures prévues (nouvel essai, 7 h au matin), perdues à chaque redémarrage du serveur.
- * Sans elle, elles attendaient le quart d'heure suivant (C16-140).
- */
-export const resumePushFlush = schedulePushFlush;
-
 /** Prochain nouvel essai d'un e-mail de cette société dans la demi-heure, en millisecondes ; null : aucun. */
 export async function nextMailRetryMs(organizationId: string, dbx: DB = defaultDb): Promise<number | null> {
   const E = schema.emailOutbox;
