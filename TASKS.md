@@ -12,6 +12,7 @@
 - [x] Audit 360°, chantier 08, tour 46 (v0.2237) : détails de tâches sans répétition (C08-164, C08-165), accueil mesuré sur réseau lent.
 - [x] **Administration ALTAIR : suppression immédiate menée au bout même si le restaurant enregistre sans arrêt (v0.2243.0, CA14-03)**.
 - [x] **25/12/2026 (v0.2244.0)** : Sécurité, tour 63 (C13-158) : toute nouvelle fonction appelée par une page doit vérifier un droit, un test l'impose.
+- [x] Audit 360°, chantier 08, tour 47 (v0.2250) : achats comparés à l'objectif du mois, espaces insécables (C08-166 à C08-169).
 - [x] **Administration ALTAIR à grande échelle (v0.2198.0, C14-146 à C14-149)** : recherche de la photothèque fluide, coût sous le centime dit tel quel, comptes sur deux lignes, journal rangé par jour, suppression immédiate menée au bout même en plein service.
 - [x] Audit 360°, chantier 11, lot 38 (v0.2199) : premier enregistrement après une mise en ligne, le message et le texte commencé reviennent après le rechargement ; Listes de contrôle archivées sans erreur d'affichage ; mise en ligne rejouée sur les pages du logiciel.
 - [x] **25/12/2026 (v0.2208)** : Aide, tour 48 : une piste au lieu de « Rien trouvé » quand la recherche doute, et une centaine de synonymes.
