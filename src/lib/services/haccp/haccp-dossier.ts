@@ -10,7 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime, fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
-import { HaccpError } from "@/lib/haccp/errors";
+import { DossierTooLargeError, HaccpError } from "@/lib/haccp/errors";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import {
   cleaningFrequencyLabel,
@@ -127,7 +127,7 @@ export async function haccpDossier(
     .filter(([, rows]) => (rows as unknown[]).length > maxRows)
     .map(([label]) => label as string);
   if (tooMany.length)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   const PV = schema.pestControlVisits;
@@ -184,7 +184,7 @@ export async function haccpDossier(
     .limit(limit);
   const thermoChecks = await listThermometerChecks(ctx, ids, period, { limit }, dbx);
   if (kitchen.length > maxRows || thermoChecks.length > maxRows)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'enregistrements sur la période pour un seul dossier (décongélation, plats témoins ou thermomètres : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   // Historique repris d'un autre logiciel : section à part, jamais mêlé aux enregistrements faits dans ALTAIR.
@@ -193,7 +193,7 @@ export async function haccpDossier(
     () => listHaccpImports(ctx, establishmentId, { period }, dbx),
   ]);
   if (imported.length > maxRows)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'enregistrements importés sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   const files = importFiles.filter((f) => !f.cancelledAt);
@@ -202,7 +202,7 @@ export async function haccpDossier(
   // HACCP-19 : jamais tronqué en silence (lu avec une ligne de plus, refusé au-delà comme les autres rubriques).
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows + 1 }, dbx);
   if (corrective.length > maxRows)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'actions correctives sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   // HACCP-06 : une seule requête pour les lignes de toutes les livraisons (et non 4 à 5 par livraison).

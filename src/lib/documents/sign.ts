@@ -3,6 +3,7 @@
  * mention de signature en bas de chaque page et page « Certificat de signature » ajoutée à la fin
  * (empreinte SHA-256 du document d'origine, signataire, méthode, journal horodaté).
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { createHash } from "node:crypto";
 import { StandardFonts, rgb } from "pdf-lib";

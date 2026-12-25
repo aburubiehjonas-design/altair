@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readMarketingFile, readMarketingThumb } from "@/lib/services/marketing/marketing-files";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Ouvrir (pour imprimer) ou télécharger (`?dl=1`) un fichier de Mes fichiers : personnes qui voient le marketing de l'établissement. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -35,7 +36,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
-    return new Response("Fichier introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "mes-fichiers", "Fichier introuvable");
   }
 }

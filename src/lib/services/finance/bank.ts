@@ -946,7 +946,13 @@ export const planSchema = z
       .or(z.literal(""))
       .transform((v) => v || null),
   })
-  .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "La fin doit suivre le début." });
+  .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "La fin doit suivre le début." })
+  // Un loyer laissé dans « Encaissements carte » (première catégorie de la liste) n'était pas reconnu comme loyer : la
+  // prévision le retirait deux fois (C19-190).
+  .refine((v) => ["any", v.direction].includes(BANK_CATEGORIES.find((c) => c.code === v.category)?.dir ?? "any"), {
+    message: "La catégorie ne va pas avec le sens : choisissez une catégorie de sortie ou d'entrée.",
+    path: ["category"],
+  });
 
 export async function listPlanItems(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");

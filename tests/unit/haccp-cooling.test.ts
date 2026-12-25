@@ -121,6 +121,10 @@ describe("HACCP-14 : délai jugé à la seconde", () => {
     ];
     expect(analyseCooling(curve(7229), { finished: true }).conform).toBe(false);
     expect(analyseCooling(curve(7200), { finished: true }).conform).toBe(true);
+    // C01-206 : le motif ne se contredit pas (« en 2 h (plus de 2 h) »).
+    expect(analyseCooling(curve(7229), { finished: true }).problems).toEqual([
+      "zone de danger quittée après plus de 2 h",
+    ]);
     expect(
       analyseCooling([{ at: t0, temp: "70", kind: "debut" }], { finished: false, now: sec(7229) }).problems,
     ).toHaveLength(1);

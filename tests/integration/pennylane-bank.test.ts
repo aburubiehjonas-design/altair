@@ -135,6 +135,38 @@ describe("Pennylane dans ALTAIR, lot 3 : la banque", () => {
     expect(await operationDetail(B.ctx, txOut, db, fake)).toBeNull();
   });
 
+  it("ni avoir ni facture annulée ou en brouillon pour un achat ; l'avoir fournisseur justifie son remboursement (C19-187)", async () => {
+    const base = { organizationId: A.org.id, establishmentId: est, thirdParty: "Marée", date: "2026-12-03" };
+    const inv = (externalId: string, kind: string, amount: string, raw: Record<string, unknown> = {}) => ({
+      ...base,
+      externalId,
+      kind,
+      amount,
+      raw,
+    });
+    const rows = await db
+      .insert(schema.pennylaneRecords)
+      .values([
+        inv("4710", "supplier_invoice", "-60.00"),
+        inv("4711", "supplier_invoice", "60.00", { is_credit_note: true }),
+        inv("4712", "supplier_invoice", "60.00", { archived_at: "2026-12-04T10:00:00Z" }),
+        inv("3310", "customer_invoice", "500.00", { status: "cancelled" }),
+        inv("3311", "customer_invoice", "500.00", { draft: true }),
+        inv("8810", "transaction", "60.00"),
+      ])
+      .returning();
+    const id = (x: string) => rows.find((r) => r.externalId === x)!.id;
+    expect((await operationDetail(A.ctx, txOut, db, fake))!.candidates.map((c) => c.id)).toEqual([sup]);
+    expect((await operationDetail(A.ctx, txIn, db, fake))!.candidates.map((c) => c.id)).toEqual([cus]);
+    const refund = (await operationDetail(A.ctx, id("8810"), db, fake))!;
+    expect(refund.candidates.map((c) => c.id).sort()).toEqual([id("4710"), id("4711")].sort());
+    expect(refund.candidates.every((c) => c.credit && c.exact)).toBe(true);
+    calls.length = 0;
+    await expect(matchInvoiceToTransaction(A.ctx, txOut, id("4712"), db, fake)).rejects.toThrow(/annulée/);
+    expect(calls).toEqual([]);
+    for (const r of rows) await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, r.id));
+  });
+
   it("justifier, défaire, ranger : une écriture chacune, journalisée", async () => {
     calls.length = 0;
     await matchInvoiceToTransaction(A.ctx, txOut, sup, db, fake);

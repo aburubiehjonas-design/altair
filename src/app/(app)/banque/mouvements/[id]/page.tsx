@@ -119,6 +119,7 @@ export default async function OperationPage({
             >
               <div className="min-w-0">
                 <p className="truncate font-medium text-fg">
+                  {c.credit ? "Avoir · " : ""}
                   {c.thirdParty ?? "Facture"}
                   {c.number ? ` · ${c.number}` : ""}
                 </p>

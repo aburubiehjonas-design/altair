@@ -24,6 +24,9 @@ const frDay = (d: string) =>
   });
 
 export function PublicBooking({ token, info, via = null }: { token: string; info: Info; via?: string | null }) {
+  /** Case « nouvelles par e-mail » cochée sans adresse : dit avant l'envoi, la réservation n'est jamais bloquée (C04-184). */
+  const [hasMail, setHasMail] = useState(false);
+  const [wantsMail, setWantsMail] = useState(false);
   const [day, setDay] = useState(info.firstDay);
   const [covers, setCovers] = useState(2);
   const [times, setTimes] = useState<{ time: string; service: string }[] | null>(null);
@@ -237,7 +240,13 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           </div>
           <div>
             <Label htmlFor="bk-email">{info.mails ? "E-mail (pour recevoir la confirmation)" : "E-mail"}</Label>
-            <Input id="bk-email" name="email" type="email" autoComplete="email" />
+            <Input
+              id="bk-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              onChange={(e) => setHasMail(e.target.value.trim() !== "")}
+            />
           </div>
           <div>
             <Label htmlFor="bk-req">Une demande particulière ?</Label>
@@ -248,9 +257,20 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
               Les nouvelles du restaurant (soirées, menus, événements)
             </legend>
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" name="consentEmail" value="1" className="h-5 w-5 shrink-0" />
+              <input
+                type="checkbox"
+                name="consentEmail"
+                value="1"
+                className="h-5 w-5 shrink-0"
+                onChange={(e) => setWantsMail(e.target.checked)}
+              />
               Par e-mail
             </label>
+            {wantsMail && !hasMail && (
+              <p role="status" className="text-xs font-semibold text-fg" data-mail-missing>
+                Indiquez votre e-mail plus haut pour recevoir les nouvelles.
+              </p>
+            )}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />
               Par WhatsApp

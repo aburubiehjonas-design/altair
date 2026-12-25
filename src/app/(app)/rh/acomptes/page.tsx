@@ -48,7 +48,7 @@ export default async function RhAdvancesPage({
       ests={scope.establishments}
       active="acomptes"
       title="Acomptes"
-      description="Demandes des salariés (depuis Mon espace) et acomptes saisis par la direction ; suivi jusqu'au versement."
+      description="Demandes des salariés (depuis Mon espace) et acomptes saisis par la direction ; suivi jusqu'au versement. Un salarié mensualisé a droit, sur demande à partir du 16, à un premier acompte de la moitié de son salaire mensuel (L3242-1)."
     >
       <div className="mb-4 flex flex-wrap items-center gap-1.5" data-advance-filters>
         {FILTERS.map((f) => (

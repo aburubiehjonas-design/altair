@@ -199,7 +199,7 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
     const plural = r.scheduled > 1 ? "s" : "";
     return {
       status: "success",
-      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}`,
+      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}${r.remaining ? ` Il reste ${pluriel(r.remaining, "ancien avis", "anciens avis")} : relisez-les ci-dessous, puis recommencez.` : ""}`,
     };
   } catch (e) {
     return fail(e);

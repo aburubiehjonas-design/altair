@@ -457,17 +457,20 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
       if (!r.created) await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
       if (r.created) {
         prepared++;
-        const to = await recipients(t);
-        await dbx.transaction(async (tx) =>
-          dispatchNotification(tx, t.organizationId, to, {
-            category: "commandes",
-            establishmentId: t.establishmentId,
-            kind: "commande_recurrente",
-            title: `Commande récurrente prête à relire : ${t.name}`,
-            body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
-            href: `/achats/commandes/${r.id}`,
-          }),
-        );
+        // Le brouillon existe déjà : une alerte impossible n'annonce pas « non préparée » (C12-087). Il reste dans « À faire ».
+        await (async () => {
+          const to = await recipients(t);
+          await dbx.transaction(async (tx) =>
+            dispatchNotification(tx, t.organizationId, to, {
+              category: "commandes",
+              establishmentId: t.establishmentId,
+              kind: "commande_recurrente",
+              title: `Commande récurrente prête à relire : ${t.name}`,
+              body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
+              href: `/achats/commandes/${r.id}`,
+            }),
+          );
+        })().catch(logged("order-templates", undefined));
       }
     } catch (err) {
       console.error("[commandes récurrentes]", t.id, err);

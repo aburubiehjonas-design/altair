@@ -3,7 +3,7 @@
  * 23/12/2026) : une réponse (`reviewReplyState` PENDING, APPROVED, REJECTED + `policyViolation`) ou une actualité (`state`
  * PROCESSING, LIVE, REJECTED…) acceptée à l'envoi peut être refusée quelques minutes plus tard. Module pur.
  */
-import { GoogleError, listReviews, type GoogleFetcher } from "./business";
+import { GoogleError, listLocalPosts, listReviews, type GoogleFetcher } from "./business";
 
 /** Relecture d'une publication récente : 7 jours, toutes les 10 minutes la première heure, puis toutes les 6 heures. */
 export const RECHECK_DAYS = 7;
@@ -72,6 +72,16 @@ export async function isReviewDeleted(token: string, reviewName: string, now: Da
   try {
     await listReviews(token, reviewName.replace(/\/reviews\/[^/]+$/, ""), { since: now }, f);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Même contrôle pour une actualité : la fiche répond et l'actualité n'y est plus. */
+export async function isPostDeleted(token: string, postName: string, f?: GoogleFetcher) {
+  try {
+    const posts = await listLocalPosts(token, postName.replace(/\/localPosts\/[^/]+$/, ""), f);
+    return !posts.some((p) => p.name === postName);
   } catch {
     return false;
   }

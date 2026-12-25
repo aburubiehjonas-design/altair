@@ -1,5 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { readScreenshot } from "@/lib/services/core/feedback";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Image jointe à une demande : servie seulement à qui peut lire la demande (son auteur et la direction). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -15,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Capture introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "idees/capture", "Capture introuvable");
   }
 }

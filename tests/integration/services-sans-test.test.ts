@@ -246,8 +246,9 @@ describe("accueil « À faire » (home-todo)", () => {
     const now = new Date("2026-12-16T09:00:00Z");
     const empty = await homeTodo(A.ctx, [], now);
     expect(empty).toEqual({
-      tasks: [],
-      byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0, administratif: 0 },
+      // Compte neuf : aucun papier déposé, une seule ligne sans urgence (chantier 08, tour 31).
+      tasks: [expect.objectContaining({ module: "administratif", level: "temps", action: "Déposer" })],
+      byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0, administratif: 1 },
       today: "2026-12-16",
       moment: expect.objectContaining({ code: "matin" }),
       sites: { read: expect.any(Number), total: expect.any(Number) },
