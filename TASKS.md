@@ -12,7 +12,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 27 (v0.1367) : guides alignés sur les notes 0.1315 à 0.1343.
 - [x] Audit 360°, chantier 06 Sécurité, tour 24 (v0.1369) : formulaires du registre et du DUERP préparés à leur ouverture (C06-114, C06-115).
 - [x] Audit 360°, chantier 04 Marketing, tour 25 (v0.1418) : 6 défauts des accords clients, de la liste d'attente et du QR code d'avis (C04-176 à C04-181).
-- [x] Audit 360°, chantier 04 Marketing, tour 24 (v0.1456) : 5 défauts des accords clients, du référencement et des campagnes de groupe (C04-171 à C04-175).
+- [x] Audit 360°, chantier 04 Marketing, tour 24 (v0.1417) : 5 défauts des accords clients, du référencement et des campagnes de groupe (C04-171 à C04-175).
 - [x] Audit 360°, chantier 04 Marketing, tour 23 (v0.1380) : 9 défauts des clients, des commentaires, du rapport et des idées (C04-162 à C04-170).
 - [x] Audit 360°, chantier 04 Marketing, tour 22 (v0.1421) : 6 défauts de la fidélité, de la newsletter et des campagnes de groupe (C04-156 à C04-161).
 - [x] Audit 360°, chantier 08, tours 27 et 28 (v0.1415) : relevés de banque importés dans la recherche, « facture n° », mots courts, jours comparés dits (C08-100, C08-101, CA08-01, CA08-02).
@@ -119,9 +119,9 @@
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tour 23 (v0.1422) : frais de livraison comptés jusqu'à la réception.
-- [x] Audit 360°, chantier 03, tour 22 (v0.1472) : commandes récurrentes sans doublon pour une même livraison.
-- [x] Audit 360°, chantier 03, tour 21 (v0.1471) : manquant réclamé mais jamais facturé signalé sur la demande d'avoir.
-- [x] Audit 360°, chantier 03, tour 20 (v0.1470) : montant proposé dans une demande d'avoir égal à ce qui a été payé en trop, demande déjà faite signalée.
+- [x] Audit 360°, chantier 03, tour 22 (v0.1421) : commandes récurrentes sans doublon pour une même livraison.
+- [x] Audit 360°, chantier 03, tour 21 (v0.1420) : manquant réclamé mais jamais facturé signalé sur la demande d'avoir.
+- [x] Audit 360°, chantier 03, tour 20 (v0.1419) : montant proposé dans une demande d'avoir égal à ce qui a été payé en trop, demande déjà faite signalée.
 - [x] Audit 360°, chantier 03, tour 19 (v0.1377) : surcoût jamais compensé par un manque ni compté deux fois, pages plus courtes au téléphone.
 - [x] Audit 360°, chantier 03, tour 18 (v0.1410) : livraisons sans facture dans la comparaison, écarts en valeur absolue, arrondis, boutons au téléphone.
 - [x] Audit 360°, chantier 03, tour 17 (v0.1337) : cases vides et répétitions cachées au téléphone, troisième colonne entière.
@@ -261,8 +261,6 @@
 - [x] Audit 360°, chantier 16, notifications, tour 34 (v0.1383) : une alerte du soir dont l'envoi est retardé attend 7 h au lieu de sonner la nuit.
 - [x] Audit 360°, chantier 16, notifications, tour 35 (v0.1400) : alertes du navigateur envoyées en priorité haute, longues listes entières dans la cloche et coupées proprement sur le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 36 (v0.1411) : sur Android, un canal par niveau (urgences, alertes, résumés) ; une tablette HACCP appairée à nouveau reçoit toujours les alertes.
-- [x] Audit 360°, chantier 16, notifications, tour 35 (v0.1441) : alertes du navigateur envoyées en priorité haute, longues listes entières dans la cloche et coupées proprement sur le téléphone.
-- [x] Audit 360°, chantier 16, notifications, tour 36 (v0.1457) : sur Android, un canal par niveau (urgences, alertes, résumés) ; une tablette HACCP appairée à nouveau reçoit toujours les alertes.
 - [x] Audit 360°, chantier 16, notifications, tour 37 (v0.1423) : frigo toujours hors plage après une heure, seconde alerte si personne n'a ouvert la première ; sonde muette annoncée tout de suite.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.

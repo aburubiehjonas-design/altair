@@ -4,14 +4,14 @@
 **25/12/2026 (v0.1414)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
 **24/12/2026 (v0.1418)** : Marketing (audit 360°, chantier 04, tour 25) : refus anciens respectés sur une fiche en double, journal des accords lisible, liste d'attente à l'heure, QR code d'avis toujours utile.
 
-**24/12/2026 (v0.1456)** : Marketing (audit 360°, chantier 04, tour 24) : accord retiré sur toutes les fiches d'une même personne, conseils de référencement justes, campagnes de groupe complètes.
+**24/12/2026 (v0.1417)** : Marketing (audit 360°, chantier 04, tour 24) : accord retiré sur toutes les fiches d'une même personne, conseils de référencement justes, campagnes de groupe complètes.
 **25/12/2026 (v0.1422)** : Achats (audit 360°, tour 23) : les frais de livraison restent comptés dans le budget une fois la commande reçue.
 
-**25/12/2026 (v0.1472)** : Achats (audit 360°, tour 22) : une commande récurrente n'est plus préparée deux fois pour la même livraison.
+**25/12/2026 (v0.1421)** : Achats (audit 360°, tour 22) : une commande récurrente n'est plus préparée deux fois pour la même livraison.
 
-**24/12/2026 (v0.1471)** : Achats (audit 360°, tour 21) : une demande d'avoir signale ce que la facture arrivée ensuite ne compte pas.
+**24/12/2026 (v0.1420)** : Achats (audit 360°, tour 21) : une demande d'avoir signale ce que la facture arrivée ensuite ne compte pas.
 
-**24/12/2026 (v0.1470)** : Achats (audit 360°, tour 20) : demandes d'avoir proposées au centime, sans rien réclamer deux fois ni de non facturé.
+**24/12/2026 (v0.1419)** : Achats (audit 360°, tour 20) : demandes d'avoir proposées au centime, sans rien réclamer deux fois ni de non facturé.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
