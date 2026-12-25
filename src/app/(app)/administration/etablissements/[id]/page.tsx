@@ -25,6 +25,12 @@ import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
 
+const DESCRIPTION: Record<string, string> = {
+  identite: "Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule.",
+  employeur: "Ce que vos contrats et vos DPAE reprennent sur l'employeur.",
+  signature: "Signature, paraphe et tampon de l'employeur.",
+};
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function EstablishmentPage({
@@ -84,11 +90,7 @@ export default async function EstablishmentPage({
     `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
     <>
-      <PageHeader
-        eyebrow="Mes restaurants"
-        title={`Fiche de « ${e.name} »`}
-        description="Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule."
-      />
+      <PageHeader eyebrow="Mes restaurants" title={`Fiche de « ${e.name} »`} description={DESCRIPTION[tab]} />
       {tabs.length > 1 && (
         <nav
           aria-label="Parties de la fiche"

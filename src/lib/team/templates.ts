@@ -3,6 +3,7 @@
  * automatiquement avec la société (Mentions employeur) et le salarié (fiche et contrat) : aucune donnée réelle
  * n'est écrite dans ce fichier. Fonctions pures, testées. À faire relire une fois par l'expert-comptable.
  */
+import { secteurParDefaut } from "./secteur-mobilite";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { CDI_TRIAL_MONTHS, afterMonths } from "./contract-checks";
@@ -538,7 +539,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   art("LIEU DE TRAVAIL");
   para(`${N} exerce ses fonctions ${em.address ?? `à l'établissement ${em.establishmentName}`}.`);
   para(
-    `D'une part, il est expressément entendu que le lieu de travail de ${N} pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit ${x.mobilityArea ?? "la commune de Paris et la petite couronne (Hauts-de-Seine, Seine-Saint-Denis et Val-de-Marne)"} dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.`,
+    `D'une part, il est expressément entendu que le lieu de travail de ${N} pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit ${x.mobilityArea || em.mobilityDefault || secteurParDefaut(null, em.city)} dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.`,
   );
   para(
     `D'autre part, ${N} pourra être ${g(p, "amené", "amenée")}, avec son accord, à exercer ses fonctions au sein d'un autre établissement du Groupe auquel appartient la Société. Cette mise à disposition justifiée par des nécessités de service restera ponctuelle et n'entraînera pas de changement dans le lien de subordination existant entre ${N} et l'Employeur. La Société s'engage à informer ${N} de sa décision le plus rapidement possible.`,
