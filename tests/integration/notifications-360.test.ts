@@ -881,6 +881,36 @@ describe("pendant un congé (tour 20)", () => {
     await send();
     expect(await pushed()).toEqual([staff.userId]);
   });
+  it("le seul collègue présent a une adresse refusée : la personne en congé est prévenue (tour 59)", async () => {
+    await absence("journee");
+    await db.delete(S).where(eq(S.userId, A.ctx.userId));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "resto.test@example.com", senderName: "Test", appUrl: "https://altair.example" },
+    });
+    const [chef] = await db.select().from(schema.users).where(eq(schema.users.id, A.ctx.userId));
+    await setPreference(A.ctx, { category: "hygiene", channel: "email", enabled: true });
+    await send();
+    expect(await pushed()).toEqual([]); // le collègue est prévenu par e-mail
+    await db.delete(D);
+    await db.delete(N);
+    await db.insert(schema.emailOutbox).values({
+      organizationId: A.org.id,
+      kind: "test",
+      toEmail: chef!.email,
+      subject: "Essai",
+      text: "Essai",
+      status: "echec",
+      lastError: "Adresse du destinataire refusée par Gmail.",
+    });
+    await send();
+    expect(await pushed()).toEqual([staff.userId]);
+    await db.delete(schema.emailOutbox);
+    await db.delete(schema.integrationConnections);
+  });
   it("réglage coupé : tout arrive ; il n'existe que pour une personne qui a une fiche salarié", async () => {
     await absence("journee");
     await setPreference(staff, { category: "conges", channel: "push", enabled: false });
