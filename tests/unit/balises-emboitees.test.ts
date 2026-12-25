@@ -32,6 +32,8 @@ for (const s of sources) {
     const voir = (n: ts.Node, profond: number) => {
       if (ts.isJsxElement(n)) return void vues.add(nom(n.openingElement));
       if (ts.isJsxSelfClosingElement(n)) return void vues.add(nom(n));
+      // Rend parfois son contenu tel quel : sa balise dépend de l'appelant.
+      if (ts.isIdentifier(n) && n.text === "children") vues.add("?");
       if (profond && (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n))) return;
       ts.forEachChild(n, (c) => voir(c, profond + 1));
     };

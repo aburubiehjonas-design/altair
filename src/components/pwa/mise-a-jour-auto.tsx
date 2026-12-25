@@ -15,9 +15,10 @@ export function MiseAJourAuto() {
     window.addEventListener("unhandledrejection", onRejection);
     let arreter = () => {};
     let fini = false;
-    import("@/lib/web/reponse-rechargee").then(
+    // Chargé après l'écran : aucune page ne porte ce poids à l'ouverture.
+    import("@/lib/web/apres-ecran").then(
       (m) => {
-        if (!fini) arreter = m.garderReponse();
+        if (!fini) arreter = m.apresEcran();
       },
       () => {},
     );

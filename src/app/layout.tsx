@@ -11,7 +11,6 @@ import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { FileWeightGuard } from "@/components/ui/file-weight-guard";
 import { ExplicationAuDoigt } from "@/components/ui/explication-au-doigt";
 import { ToastHost } from "@/components/ui/toast";
-import { ReseauMuet } from "@/components/ui/reseau-muet";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
 import { BRAND } from "@/lib/brand";
@@ -91,7 +90,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <ConfirmHost />
         <ToastHost />
-        <ReseauMuet />
         <ExplicationAuDoigt />
         <FileWeightGuard />
         <VitalsReporter />
