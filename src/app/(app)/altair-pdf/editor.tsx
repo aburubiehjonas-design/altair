@@ -584,7 +584,7 @@ export function PdfEditor({
 
       <div className="flex gap-3">
         {pages > 1 && (
-          <ol className="hidden max-h-[46rem] w-24 shrink-0 space-y-2 overflow-y-auto lg:block" aria-label="Pages">
+          <ol className="hidden max-h-184 w-24 shrink-0 space-y-2 overflow-y-auto lg:block" aria-label="Pages">
             {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <li key={n}>
                 <button

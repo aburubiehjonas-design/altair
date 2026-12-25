@@ -915,7 +915,7 @@ function ToolPanel({
       {files.length === 0 ? (
         <div
           {...dropProps}
-          className={`grid min-h-[26rem] place-items-center p-8 text-center transition ${over ? "bg-accent-soft" : "bg-surface-2"}`}
+          className={`grid min-h-104 place-items-center p-8 text-center transition ${over ? "bg-accent-soft" : "bg-surface-2"}`}
           data-pdf-drop
         >
           <div>
@@ -1061,7 +1061,7 @@ function ToolPanel({
             className={`border-t border-border p-5 ${tool.reader ? "" : "xl:border-l xl:border-t-0"}`}
             data-pdf-options
           >
-            <div className={`flex flex-col gap-4 xl:sticky xl:top-24 ${tool.reader ? "" : "xl:min-h-[28rem]"}`}>
+            <div className={`flex flex-col gap-4 xl:sticky xl:top-24 ${tool.reader ? "" : "xl:min-h-112"}`}>
               <div className="flex-1 space-y-3">
                 {tool.editor && (
                   <div data-pdf-edits>

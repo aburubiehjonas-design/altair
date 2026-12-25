@@ -305,7 +305,7 @@ export default async function CommissionsPage({
                         <td className="text-right">
                           <details>
                             <summary className="cursor-pointer text-xs text-accent">Modifier</summary>
-                            <div className="mt-2 text-left sm:min-w-[40rem]">
+                            <div className="mt-2 text-left sm:min-w-160">
                               <ActionForm action={saveFeeRuleAction} hidden={{ id: r.id }} submit="Enregistrer">
                                 <OpenedSince />
                                 <RuleFields
