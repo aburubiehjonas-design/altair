@@ -11,10 +11,12 @@ import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { approveXhsAction, cancelXhsAction } from "./actions";
+import { approveXhsAction, cancelXhsAction, reopenXhsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Xiaohongshu" };
 export const dynamic = "force-dynamic";
+/** « C'est publié » touché par erreur se rattrape pendant deux jours, sans charger les anciennes lignes d'un bouton. */
+const REOPEN_MS = 48 * 3_600_000;
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 export default async function XiaohongshuPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -123,6 +125,17 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
                   </p>
                 </div>
                 <Badge tone={st.tone}>{st.label}</Badge>
+                {manage && p.status === "publiee" && !p.statsAt && +now - +p.publishedAt! < REOPEN_MS && (
+                  <ActionForm
+                    action={reopenXhsAction}
+                    hidden={{ id: p.id }}
+                    submit="Pas encore publiée"
+                    pending="…"
+                    confirm="Remettre cette publication à publier ? Rien ne change sur Xiaohongshu."
+                    className="space-y-0 max-sm:w-full"
+                    buttonClass={small}
+                  />
+                )}
                 {manage && p.status !== "publiee" && (
                   <div className="flex flex-wrap items-start gap-2 max-sm:w-full">
                     {p.status === "a_valider" && !late && (
