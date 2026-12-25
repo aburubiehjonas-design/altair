@@ -198,8 +198,6 @@
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
 - [x] Audit 360°, chantier 11, lot 30 (v0.1484) : 409 pages dans les moteurs de Safari et de Firefox ; une liste au texte très long n'élargit plus la page sur iPhone.
-- [x] Audit 360°, chantier 11, lot 27 (v0.1433) : deux suppressions sans retour demandent confirmation (109 boutons essayés sur 532 pages).
-- [x] Audit 360°, chantier 11, lots 25 et 26 (v0.1433) : restaurant sans donnée, plus de faux « 0,00 € » dans Groupes ; au téléphone, le champ suivant n'est plus caché sous la barre du bas (6 980 éléments essayés).
 - [x] Audit 360°, chantier 11, lot 23 (v0.1356) : au téléphone, les résultats d'une recherche ne sont plus sous le clavier (35 champs essayés) ; une commande dit quand aucun produit ne correspond.
 - [x] Audit 360°, chantier 11, lots 25 à 27 (v0.1396) : restaurant sans donnée, plus de faux « 0,00 € » dans Groupes ; au téléphone, le champ suivant n'est plus caché sous la barre du bas (6 980 éléments essayés).
 - [x] Audit 360°, chantier 11, lot 22 (v0.1328) : l'onglet, le filtre ou le restaurant choisi est annoncé aux lecteurs d'écran (482 choix essayés, 81 muets avant, 0 après).
