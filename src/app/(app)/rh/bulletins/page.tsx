@@ -186,7 +186,9 @@ export default async function RhPayslipsPage({
                         {r.slips ? (
                           <span className="font-semibold text-ok">
                             Déposé{r.depositedAt ? ` le ${frDateTime(r.depositedAt)}` : ""}
-                            {r.slips > 1 ? ` (${r.slips} fichiers)` : ""}
+                            {r.slips > 1 && (
+                              <span className="block text-xs font-normal text-muted">{r.slips} fichiers</span>
+                            )}
                           </span>
                         ) : (
                           <span className="font-semibold text-ko">Manquant</span>
