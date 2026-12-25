@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 18, tour 10 (v0.3380) : textes de réglages entiers à l'ordinateur, ponctuation jamais seule à la ligne, un seul nom pour la fermeture, bouton de déconnexion en haut des longues listes (C18-053 à C18-057).
 - [x] Audit 360°, chantier 18, tour 9 (v0.3290) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] **Administration ALTAIR à grande échelle (v0.2198.0, C14-146 à C14-149)** : recherche de la photothèque fluide, coût sous le centime dit tel quel, comptes sur deux lignes, journal rangé par jour, suppression immédiate menée au bout même en plein service.

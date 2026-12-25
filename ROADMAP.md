@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.3380)** : Mon compte, audit 360°, chantier 18, tour 10 : textes de réglages entiers, fermeture au même nom partout, faute de frappe dans l'e-mail signalée à l'inscription, à l'invitation et à l'embauche (C18-053 à C18-057).
 **25/12/2026 (v0.3290)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.

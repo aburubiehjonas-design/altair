@@ -1,3 +1,4 @@
+import { EmailInput } from "@/components/ui/email-input";
 import "./roles.css";
 import Link from "next/link";
 import { waitingFirst } from "@/lib/auth/members-order";
@@ -333,7 +334,7 @@ export function MembersCard({
                 <Label htmlFor="inv-email" required>
                   E-mail
                 </Label>
-                <Input id="inv-email" name="email" type="email" required autoComplete="off" />
+                <EmailInput id="inv-email" name="email" required autoComplete="off" />
               </div>
             </div>
             <RoleScope
