@@ -244,6 +244,25 @@ export function fichePart(f: FicheEdit, section: string): string | null {
 export const sameHours = (a: WeekHours, b: WeekHours) =>
   DAYS.every((d) => JSON.stringify(a[d]) === JSON.stringify(b[d]));
 
+/** Horaires exceptionnels Google (specialHours) → une ligne par jour et par plage. */
+export function fromGoogleSpecialHours(specialHours: unknown): SpecialDay[] {
+  return arr(obj(specialHours).specialHourPeriods)
+    .flatMap((p) => {
+      const date = fromDate(p.startDate),
+        end = fromDate(p.endDate);
+      if (p.closed !== true) return [{ date, closed: false, open: toHm(p.openTime), close: toHm(p.closeTime) }];
+      const day = { closed: true, open: "", close: "" };
+      // Fermeture qui finit le lendemain : deux jours, sinon le second serait rouvert à l'enregistrement.
+      return date.length === 10 && end === addDay(date)
+        ? [
+            { date, ...day },
+            { date: end, ...day },
+          ]
+        : [{ date, ...day }];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** Fiche Google → valeurs modifiables. */
 export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
   const addr = obj(o.storefrontAddress),
@@ -286,21 +305,7 @@ export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
       ? (str(obj(o.openInfo).status) as OpenStatus)
       : "OPEN",
     openingDate: fromDate(obj(o.openInfo).openingDate),
-    specialHours: arr(obj(o.specialHours).specialHourPeriods)
-      .flatMap((p) => {
-        const date = fromDate(p.startDate),
-          end = fromDate(p.endDate);
-        if (p.closed !== true) return [{ date, closed: false, open: toHm(p.openTime), close: toHm(p.closeTime) }];
-        const day = { closed: true, open: "", close: "" };
-        // Fermeture qui finit le lendemain : deux jours, sinon le second serait rouvert à l'enregistrement.
-        return date.length === 10 && end === addDay(date)
-          ? [
-              { date, ...day },
-              { date: end, ...day },
-            ]
-          : [{ date, ...day }];
-      })
-      .sort((a, b) => a.date.localeCompare(b.date)),
+    specialHours: fromGoogleSpecialHours(o.specialHours),
     labels: (Array.isArray(o.labels) ? (o.labels as unknown[]) : []).map(str).filter(Boolean),
     pendingEdits: obj(o.metadata).hasPendingEdits === true,
   };

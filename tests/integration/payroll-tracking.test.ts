@@ -138,6 +138,11 @@ describe("suivi de la masse salariale (FIN-PAYROLL-005 à 008)", () => {
     expect(v.withDetail).toBe(false);
     expect(v.days).toEqual([]);
     expect(v.teams).toEqual([]);
+    // Contrôleur de gestion : les jours pour piloter, pas les montants d'un poste tenu par une seule personne (C02-131).
+    const c = await getPayrollTracking(as("controller"), est, week, today);
+    expect(c.days.length).toBeGreaterThan(0);
+    expect([c.withGroups, c.positions, c.teams]).toEqual([false, [], []]);
+    expect((await getPayrollTracking(as("accountant"), est, week, today)).positions.length).toBeGreaterThan(0);
     await expect(getPayrollTracking(as("chef"), est, week, today)).rejects.toThrow(PermissionDeniedError);
     await expect(getPayrollTracking(as("manager", [other]), est, week, today)).rejects.toThrow(PermissionDeniedError);
     await expect(getPayrollTracking(B.ctx, est, week, today)).rejects.toThrow(PermissionDeniedError);

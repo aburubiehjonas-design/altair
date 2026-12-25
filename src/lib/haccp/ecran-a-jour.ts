@@ -8,12 +8,15 @@ export const CALME_MS = 60_000;
 
 /**
  * Posé le temps d'une mise à jour automatique : le serveur ne prolonge alors pas le prénom choisi. Sans lui, la personne du
- * matin signerait les relevés jusqu'au soir.
+ * matin signerait les relevés jusqu'au soir. La session du compte n'est pas prolongée non plus : un ordinateur oublié sur
+ * l'accueil resterait connecté.
  */
 export const VEILLE_COOKIE = "altair_veille";
 
 /** Écrans qui disent ce qui est à faire ou en cours. Les historiques et les réglages ne bougent pas sous les yeux. */
 const ECRANS = new Set([
+  // Accueil ouvert sur l'ordinateur du bureau (audit 360°, chantier 08, tour 33) : il ne se relisait qu'au retour sur l'onglet.
+  "/",
   "/haccp",
   "/haccp/suivi",
   "/haccp/releves",

@@ -9,7 +9,7 @@
 import { deMois } from "@/lib/home/dates";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
 import { PdfEngineError } from "@/lib/pdf-engine/exec";
@@ -31,6 +31,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { DomainError } from "@/lib/errors";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class PayslipBatchError extends DomainError {}
 
@@ -188,6 +189,21 @@ async function loadBatch(ctx: AccessContext, id: string, dbx: DB) {
   return b;
 }
 
+/** Le dépôt sans son PDF (plusieurs Mo), pour l'afficher ou l'annuler. */
+async function loadBatchLight(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new PayslipBatchError("Dépôt introuvable.", { code: "introuvable" });
+  const [b] = await dbx
+    .select({
+      ...sansFichiers(schema.payslipBatches),
+      hasFile: sql<boolean>`${schema.payslipBatches.data} is not null`,
+    })
+    .from(schema.payslipBatches)
+    .where(and(eq(schema.payslipBatches.id, id), eq(schema.payslipBatches.organizationId, ctx.organizationId)));
+  if (!b) throw new PayslipBatchError("Dépôt introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, b.establishmentId, dbx);
+  return b;
+}
+
 /** Parmi ces salariés, ceux qui ont déjà un bulletin rangé pour ce mois. */
 async function employeesWithPayslip(ctx: AccessContext, ids: string[], period: string, dbx: DB): Promise<string[]> {
   if (!ids.length) return [];
@@ -209,13 +225,12 @@ async function employeesWithPayslip(ctx: AccessContext, ids: string[], period: s
 /** Un dépôt à vérifier : pages, salariés proposés, et qui a déjà un bulletin pour ce mois (pour éviter un doublon). */
 export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  const b = await loadBatch(ctx, id, dbx);
+  const batch = await loadBatchLight(ctx, id, dbx);
   const people = await candidatesFor(ctx, dbx);
   const ids = people.map((p) => p.id);
-  const existing = await employeesWithPayslip(ctx, ids, b.period, dbx);
-  const { data: _d, ...batch } = b;
+  const existing = await employeesWithPayslip(ctx, ids, batch.period, dbx);
   return {
-    batch: { ...batch, hasFile: !!b.data },
+    batch,
     employees: people
       .map((p) => ({
         id: p.id,
@@ -404,7 +419,7 @@ export async function distributePayslipBatch(
 /** Annule un dépôt non distribué (mauvais fichier) : le PDF est effacé tout de suite. */
 export async function cancelPayslipBatch(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  const b = await loadBatch(ctx, id, dbx);
+  const b = await loadBatchLight(ctx, id, dbx);
   if (b.status !== "a_verifier") throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
   await dbx.transaction(async (tx) => {
     await claimBatch(tx, b.id, "annule");

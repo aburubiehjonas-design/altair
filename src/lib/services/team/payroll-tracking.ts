@@ -7,7 +7,7 @@ import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   computePayrollTracking,
   D,
@@ -32,6 +32,7 @@ const MAX_DAYS = 93;
 /**
  * Droits : « finance.view » (comme la masse salariale du résultat) ou « team.sensitive » (RH, v0.386). Le détail jour par jour, par semaine et par équipe
  * exige en plus « team.view » : sur un petit effectif, un montant journalier révélerait un salaire individuel (K-109).
+ * Le détail par poste et par équipe exige de lire la paie, comme les montants des contrats (C02-131).
  * Les totaux restent visibles avec « finance.view » (choix du porteur, K-109).
  */
 export async function getPayrollTracking(
@@ -133,6 +134,7 @@ async function readPeriod(ctx: AccessContext, establishmentId: string, period: P
     se = schema.salesEntries;
   const canSales = hasPermission(ctx, "sales.view");
   const withDetail = hasPermission(ctx, "team.view");
+  const withGroups = canSeePayByPerson(ctx);
   // Semaines entamées complètes : la position des heures dans la semaine fixe les majorations (FIN-PAYROLL-013).
   const wFrom = mondayOf(period.from),
     wTo = addDays(mondayOf(period.to), 6);
@@ -300,6 +302,7 @@ async function readPeriod(ctx: AccessContext, establishmentId: string, period: P
     today,
     canSales,
     withDetail,
+    withGroups,
     shifts,
     weeks,
     events,
@@ -318,7 +321,8 @@ async function readPeriod(ctx: AccessContext, establishmentId: string, period: P
 
 /** Calcul du suivi à partir des lignes lues : aucune lecture de la base ici. */
 function trackingOf(read: PeriodRead, period: Period) {
-  const { establishmentId, today, canSales, withDetail, shifts, weeks, events, params, sales, orgRow } = read;
+  const { establishmentId, today, canSales, withDetail, withGroups, shifts, weeks, events, params, sales, orgRow } =
+    read;
   const { bonuses, thresholds, contracts, people, otherShifts, otherEvents, leaveDays } = read;
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   const away = new Map<string, { employeeId: string; date: string; shifts: DayShift[]; events: DayClockEvent[] }>();
@@ -467,6 +471,9 @@ function trackingOf(read: PeriodRead, period: Period) {
     unvaluedMeals,
     isDemo: orgRow[0]?.isDemo ?? false,
   });
-  if (!withDetail) return { ...tracking, days: [], weeks: [], teams: [], positions: [], withDetail, canSales };
-  return { ...tracking, withDetail, canSales };
+  if (!withDetail)
+    return { ...tracking, days: [], weeks: [], teams: [], positions: [], withDetail, withGroups, canSales };
+  // Un poste ou une équipe ne compte souvent qu'une personne : son montant serait son salaire (C02-131).
+  if (!withGroups) return { ...tracking, teams: [], positions: [], withDetail, withGroups, canSales };
+  return { ...tracking, withDetail, withGroups, canSales };
 }

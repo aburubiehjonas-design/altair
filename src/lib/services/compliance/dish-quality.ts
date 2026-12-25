@@ -18,7 +18,7 @@ export class QualityError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optInt = (min: number, max: number, msg: string) =>
   z
-    .union([z.literal(""), z.null(), z.coerce.number().int().min(min, msg).max(max, msg)])
+    .union([z.literal(""), z.null(), z.coerce.number().int().min(min, msg).max(max, msg)], { message: msg })
     .optional()
     .transform((v) => (v === "" || v === undefined || v === null ? null : v));
 const yesNo = z.enum(["oui", "non"], { message: "Répondez oui ou non" }).transform((v) => v === "oui");
@@ -26,7 +26,7 @@ const yesNo = z.enum(["oui", "non"], { message: "Répondez oui ou non" }).transf
 export const dishCheckSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   recipeId: z.string().uuid("Plat obligatoire"),
-  weightG: optInt(1, 20000, "Poids entre 1 et 20 000 g"),
+  weightG: optInt(1, 20000, "Poids entre 1 et 20 000 g, sans virgule"),
   platingOk: yesNo,
   temperatureOk: z
     .enum(["oui", "non", ""])
@@ -119,34 +119,37 @@ export async function listDishChecks(
   const q = schema.dishQualityChecks,
     r = schema.recipes,
     u = schema.users;
-  return dbx
-    .select({
-      id: q.id,
-      recipeId: q.recipeId,
-      recipeName: r.name,
-      checkedAt: q.checkedAt,
-      by: u.displayName,
-      weightG: q.weightG,
-      targetWeightG: q.targetWeightG,
-      tolerancePct: q.tolerancePct,
-      platingOk: q.platingOk,
-      temperatureOk: q.temperatureOk,
-      conform: q.conform,
-      comment: q.comment,
-      hasPhoto: sql<boolean>`${q.photo} IS NOT NULL`,
-    })
-    .from(q)
-    .innerJoin(r, eq(r.id, q.recipeId))
-    .innerJoin(u, eq(u.id, q.checkedBy))
-    .where(
-      and(
-        eq(q.organizationId, ctx.organizationId),
-        eq(q.establishmentId, establishmentId),
-        sql`(${q.checkedAt} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${from}::date AND ${to}::date`,
-      ),
-    )
-    .orderBy(desc(q.checkedAt))
-    .limit(1000);
+  return (
+    dbx
+      .select({
+        id: q.id,
+        recipeId: q.recipeId,
+        recipeName: r.name,
+        checkedAt: q.checkedAt,
+        by: u.displayName,
+        weightG: q.weightG,
+        targetWeightG: q.targetWeightG,
+        tolerancePct: q.tolerancePct,
+        platingOk: q.platingOk,
+        temperatureOk: q.temperatureOk,
+        conform: q.conform,
+        comment: q.comment,
+        hasPhoto: sql<boolean>`${q.photo} IS NOT NULL`,
+      })
+      .from(q)
+      .innerJoin(r, eq(r.id, q.recipeId))
+      .innerJoin(u, eq(u.id, q.checkedBy))
+      .where(
+        and(
+          eq(q.organizationId, ctx.organizationId),
+          eq(q.establishmentId, establishmentId),
+          sql`(${q.checkedAt} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${from}::date AND ${to}::date`,
+        ),
+      )
+      .orderBy(desc(q.checkedAt))
+      // Lu en entier pour la régularité par plat (C01-210) : 1 000 lignes coupaient le mois au-delà de 33 contrôles par jour.
+      .limit(20_000)
+  );
 }
 
 /** Par plat sur la période : nombre de contrôles, conformes, portions trop légères ou trop lourdes, écart moyen (g, entier). */
@@ -220,8 +223,8 @@ export async function dishTargets(ctx: AccessContext, dbx: DB = defaultDb) {
 
 export const dishTargetSchema = z.object({
   recipeId: z.string().uuid("Plat invalide"),
-  portionWeightG: optInt(1, 20000, "Poids entre 1 et 20 000 g"),
-  tolerancePct: optInt(1, 50, "Tolérance entre 1 et 50 %"),
+  portionWeightG: optInt(1, 20000, "Poids entre 1 et 20 000 g, sans virgule"),
+  tolerancePct: optInt(1, 50, "Tolérance entre 1 et 50 %, sans virgule"),
   platingStandard: z
     .string()
     .trim()
