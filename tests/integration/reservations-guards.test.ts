@@ -4,14 +4,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import {
-  availability,
-  createReservation,
-  dayAgenda,
-  saveService,
-  seatWalkIn,
-  updateReservation,
-} from "@/lib/services/reservations/reservations";
+import { availability, dayAgenda } from "@/lib/services/reservations/reservations-agenda";
+import { createReservation, updateReservation } from "@/lib/services/reservations/reservations";
+import { saveService } from "@/lib/services/reservations/reservations-services";
+import { seatWalkIn } from "@/lib/services/reservations/reservations-salle";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

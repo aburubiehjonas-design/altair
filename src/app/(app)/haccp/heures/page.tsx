@@ -97,7 +97,7 @@ export default async function HaccpHoursPage({
                   </div>
                 ))}
               </div>
-              <div className="max-w-xs">
+              <div className="sm:max-w-xs">
                 <Label htmlFor="alertAfterMinutes">Me prévenir si oublié</Label>
                 <Select id="alertAfterMinutes" name="alertAfterMinutes" defaultValue={alert} className="h-12">
                   {ALERT_CHOICES.map((m) => (
@@ -109,7 +109,7 @@ export default async function HaccpHoursPage({
                 </Select>
                 <p className="mt-1 text-xs text-muted">Sur le téléphone des responsables HACCP, une fois par oubli.</p>
               </div>
-              <div className="max-w-xs" data-default-due>
+              <div className="sm:max-w-xs" data-default-due>
                 <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure&nbsp;: avant</Label>
                 <Input
                   id="defaultDueBy"
@@ -137,7 +137,7 @@ export default async function HaccpHoursPage({
               <OpenedSince />
               <fieldset className="grid gap-2 sm:grid-cols-2" data-mode-jours>
                 <legend className="sr-only">Comment savoir si l&apos;établissement est ouvert</legend>
-                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2">
                   <input
                     type="radio"
                     name="mode"
@@ -147,7 +147,7 @@ export default async function HaccpHoursPage({
                   />
                   {sansPlanning ? "Tous les jours" : "Selon le planning"}
                 </label>
-                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2">
                   <input
                     type="radio"
                     name="mode"
@@ -165,7 +165,7 @@ export default async function HaccpHoursPage({
                   {WEEKDAYS.map((d, i) => (
                     <label
                       key={d}
-                      className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/[0.06]"
+                      className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/6"
                     >
                       <input
                         type="checkbox"
@@ -229,7 +229,7 @@ export default async function HaccpHoursPage({
               Plats témoins
             </CardTitle>
             <ActionForm action={saveWitnessSamplesAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
-              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2">
                 <input
                   type="checkbox"
                   name="witnessSamples"

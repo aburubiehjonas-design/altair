@@ -77,7 +77,7 @@ export default async function MarketingTodayPage({
 
       <nav
         aria-label="Gestes rapides"
-        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5"
+        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5 max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
         data-today-actions
       >
         {t.social && manageSocial && (

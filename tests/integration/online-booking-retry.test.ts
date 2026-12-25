@@ -8,7 +8,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { closeDays, createDefaultServices } from "@/lib/services/reservations/reservations";
+import { closeDays, createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import {
   publicBook,
   publicGroupRequest,

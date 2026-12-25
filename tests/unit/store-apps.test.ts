@@ -4,6 +4,7 @@ import {
   STORE_COMMON_PATHS,
   storeAppAllows,
   storeAppDesktopOnly,
+  storeAppElsewhere,
   storeAppFromUserAgent,
   storeAppPairingMode,
   avecPageDemandee,
@@ -51,6 +52,19 @@ describe("Applications des stores (v0.333)", () => {
     expect(storeAppFromUserAgent("Mozilla/5.0 Chrome/131")).toBeNull();
     expect(storeAppFromUserAgent("AltairApp/inconnue")).toBeNull();
     expect(storeAppFromUserAgent(null)).toBeNull();
+  });
+
+  it("IA.LTAIR s'ouvre dans chaque application ; la page d'un autre module part dans le navigateur", () => {
+    for (const a of STORE_APPS) {
+      expect(storeAppRedirect(a, "/ialtair"), a.code).toBeNull();
+      expect(storeAppElsewhere(a, "/finance"), a.code).toBe(true);
+      expect(storeAppElsewhere(a, a.startUrl), a.code).toBe(false);
+      expect(storeAppElsewhere(a, "/ialtair?c=1"), a.code).toBe(false);
+    }
+    // Site officiel, page gardée pour l'ordinateur (elle donne son adresse), site ouvert sans application : inchangés.
+    expect(storeAppElsewhere(app("haccp"), "https://www.service-public.fr")).toBe(false);
+    expect(storeAppElsewhere(app("marketing"), "/clients")).toBe(false);
+    expect(storeAppElsewhere(null, "/finance")).toBe(false);
   });
 
   it("chaque application reste dans son module : les modules ne se mélangent pas", () => {

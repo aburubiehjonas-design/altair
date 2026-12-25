@@ -197,3 +197,29 @@ describe("signature", () => {
     expect(signatureFor(null, "Brasserie", "it")).toBe("Il team di Brasserie");
   });
 });
+
+describe("fait grave, relecture du 25/12 (tour 38)", () => {
+  const held = (text: string, rating = 5) => checkAutoReply({ rating, text }, "Bonjour").hold.length > 0;
+
+  it("retenu même si la langue est mal reconnue ou pas reconnue", () => {
+    for (const t of [
+      "Me cobraron dos veces",
+      "Doppelt abgebucht",
+      "Fui roubado",
+      "Cobraram duas vezes",
+      "Voedselvergiftiging opgelopen",
+      "Zatrucie pokarmowe",
+      "Ukradziono mi portfel",
+      "Официант расист",
+      "Украли сумку",
+    ])
+      expect([t, held(t), held(t, 1)]).toEqual([t, true, true]);
+  });
+
+  it("« hospitalité » n'est pas « hôpital », « ótimo » n'est pas « timo »", () => {
+    for (const t of ["Gran hospitalidad", "Hospitality at its best", "Atendimento ótimo", "Muy atentos con mi alergia"])
+      expect([t, checkAutoReply({ rating: 5, text: t }, "Bonjour").topics]).toEqual([t, []]);
+    expect(held("Acabamos en el hospital")).toBe(true);
+    expect(held("Mon fils a été hospitalisé après le repas")).toBe(true);
+  });
+});

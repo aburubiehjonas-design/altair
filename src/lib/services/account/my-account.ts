@@ -10,7 +10,6 @@ import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { describeAction } from "@/lib/compliance/journal-labels";
-import { frDateTime } from "@/lib/format/date-heure";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -102,7 +101,13 @@ export async function renameAccount(
 }
 
 /** Au plus, pour le journal comme pour les messages : les plus récents sont gardés et la copie le dit. */
-const EXPORT_JOURNAL_MAX = 5000;
+const EXPORT_MAX = 20_000;
+/** Avec l'année : la copie couvre plusieurs années (C18-041). */
+const JOUR_HEURE = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  dateStyle: "short",
+  timeStyle: "short",
+});
 /** Une cellule Excel s'arrête à 32 767 caractères : au-delà, le fichier s'ouvrirait avec une erreur. */
 const CELLULE_MAX = 32_000;
 
@@ -144,13 +149,13 @@ export async function exportMyAccount(
         .leftJoin(I, eq(I.conversationId, C.id))
         .where(eq(C.userId, userId))
         .orderBy(desc(C.updatedAt), asc(I.createdAt), desc(I.role))
-        .limit(EXPORT_JOURNAL_MAX),
+        .limit(EXPORT_MAX + 1),
       dbx
-        .select({ action: L.action, at: L.createdAt, ip: L.ip })
+        .select({ action: L.action, at: L.createdAt, ip: L.ip, source: L.source })
         .from(L)
         .where(eq(L.userId, userId))
         .orderBy(desc(L.createdAt))
-        .limit(EXPORT_JOURNAL_MAX),
+        .limit(EXPORT_MAX + 1),
     ]);
     await writeAudit(dbx, {
       organizationId: null,
@@ -160,7 +165,19 @@ export async function exportMyAccount(
       entityId: userId,
       ip: meta.ip,
     });
-    const d = (x: Date | null) => (x ? frDateTime(x) : null);
+    const d = (x: Date | null) => (x ? JOUR_HEURE.format(x) : null);
+    // Une copie incomplète le dit (C18-040).
+    const coupe = (rubrique: string, n: number, quoi: string) =>
+      n > EXPORT_MAX
+        ? [
+            [
+              rubrique,
+              `Seuls les ${EXPORT_MAX.toLocaleString("fr-FR")} ${quoi} les plus récents sont repris`,
+              null,
+              null,
+            ],
+          ]
+        : [];
     const rows: (string | null)[][] = [
       ["Compte", "Nom affiché", u.displayName, null],
       ["Compte", "E-mail", u.email, null],
@@ -175,16 +192,22 @@ export async function exportMyAccount(
       ...devices.map((x) => ["Appareil connu", x.label, x.lastIp, d(x.lastSeenAt)]),
       ...pushes.map((x) => ["Notifications sur appareil", x.label, null, d(x.at)]),
       ...prefs.map((x) => ["Choix de notification", `${x.category} · ${x.channel}`, x.enabled ? "Oui" : "Non", null]),
-      ...talks.map((x) => [
-        "Conversation avec IA.LTAIR",
-        x.title,
-        x.content && `${x.role === "user" ? "Vous" : "IA.LTAIR"} : ${x.content}`.slice(0, CELLULE_MAX),
-        d(x.at ?? x.debut),
-      ]),
-      ...logs.map((x) => ["Journal", describeAction(x.action).label, x.ip, d(x.at)]),
-      ...(logs.length === EXPORT_JOURNAL_MAX
-        ? [["Journal", `Seules les ${EXPORT_JOURNAL_MAX} dernières actions sont reprises`, null, null]]
-        : []),
+      ...talks
+        .slice(0, EXPORT_MAX)
+        .map((x) => [
+          "Conversation avec IA.LTAIR",
+          x.title,
+          x.content && `${x.role === "user" ? "Vous" : "IA.LTAIR"} : ${x.content}`.slice(0, CELLULE_MAX),
+          d(x.at ?? x.debut),
+        ]),
+      ...coupe("Conversation avec IA.LTAIR", talks.length, "messages"),
+      // Fait par l'équipe ALTAIR pendant une assistance : ce n'est ni le geste ni l'adresse de la personne (C18-042).
+      ...logs.slice(0, EXPORT_MAX).map((x) => {
+        const aide = x.source === "assistance";
+        const geste = describeAction(x.action).label;
+        return ["Journal", aide ? `${geste} (fait par l'équipe ALTAIR)` : geste, aide ? null : x.ip, d(x.at)];
+      }),
+      ...coupe("Journal", logs.length, "gestes"),
     ];
     return { head: ["Rubrique", "Élément", "Détail", "Date"], rows };
   });

@@ -1,11 +1,34 @@
 # Feuille de route
 
+**25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
+**25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
+
+**25/12/2026 (v0.2143)** : HACCP, audit 360°, tours 30 à 32 : plusieurs lots dans un même rappel, reprise visuelle des pages archives, contrôle des plats, lot, alerte, sondes, refroidissement (C01-230 à C01-247).
+- v0.2145.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
+**25/12/2026 (v0.2146.0)** : audit 360°, chantier 13 (cybersécurité), tour 54 : bibliothèques d'e-mail à jour sans faille connue, expéditeur d'une mercuriale vérifié plus strictement.
+**25/12/2026 (v0.2150)** : Marketing : publications automatiques sur Instagram et Facebook comme sur Google ; Xiaohongshu prête sans validation, avec sonnerie.
+
+**25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
+
+- v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
+- v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
+**25/12/2026 (v0.2162)** : Achats (audit 360°, tour 35) : TVA mise toute seule à l'import des mercuriales, conditionnements mieux lus.
+**25/12/2026 (v0.2163.0)** : audit 360°, chantier 13 (cybersécurité), tour 56 : recherche automatique des lectures de texte trop lentes dans tout le code.
+
+**25/12/2026 (v0.2164)** : Google (audit 360°, chantier 21, tour 38) : pages Mots-clés, compte Google et rythme des actualités plus claires, faits graves courts en langue étrangère retenus.
+**25/12/2026 (v0.2167.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
+
+**25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
+**25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
+**25/12/2026 (v0.2171.0)** : audit 360°, chantier 13 (cybersécurité), tour 57 : un export complet part seulement d'un bouton d'ALTAIR ; un fichier illisible ne coupe plus une archive.
+
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
 **25/12/2026 (v0.2113)** : Google (audit 360°, chantier 21, tour 37) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture, sauf fait grave.
 - v0.2114.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 46. Chinois, arabe et cyrillique écrits dans les PDF (C06-156).
 **25/12/2026 (v0.2124)** : Achats (audit 360°, tour 34) : unité des mercuriales importées vérifiée, treize pages plus courtes et plus lisibles au téléphone.
 **25/12/2026 (v0.2131.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une recherche de document ou un bon de livraison très répétitif ne ralentit plus le site.
+**25/12/2026 (v0.2133.0)** : audit 360°, chantier 13 (cybersécurité), tour 51 : une assistance ALTAIR ne laisse plus de trace de lecture au nom du salarié (contrat, bulletin, notifications, pages sensibles) ; portes publiques du contrôleur et derniers services d'écriture joués pour de vrai.
 
 **25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
 **25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
@@ -24,6 +47,9 @@
 **25/12/2026 (v0.2117)** : Mon compte, audit 360°, chantier 18, tour 3 : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits (C18-031 à C18-034).
 
 **25/12/2026 (v0.2120)** : Aide, tour 42 : 2 780 phrases de tous les jours, « aucun guide » quand la question est hors sujet, pages Assistance et Applications redessinées, écran d'erreur en mots simples.
+**25/12/2026 (v0.2135)** : Mon compte, audit 360°, chantier 18, tour 4 : page du code, liens expirés, page refusée et boutons des e-mails (C18-035 à C18-038).
+
+**25/12/2026 (v0.2137)** : Aide, tour 43 : huit guides ajoutés après comparaison avec les nouveautés, 150 phrases de plus, page des applications raccourcie au téléphone.
 
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
@@ -429,6 +455,7 @@
 **25/12/2026 (v0.1539)** : site public (audit 360°, chantier 09, tours 28 et 29) : ce qui marche sans Internet, nouveautés récentes présentées.
 **25/12/2026 (v0.2058)** : site public (audit 360°, chantier 09, tours 30 et 31) : pages Fiches techniques, Commandes et Pointeuse complétées, page Groupes exacte.
 **25/12/2026 (v0.2092)** : site public (audit 360°, chantier 09, tour 32) : comparaison des restaurants présentée en service, fonctions HACCP ajoutées.
+**25/12/2026 (v0.2134)** : site public (audit 360°, chantier 09, tours 34 à 36) : durées de confidentialité exactes, questions par thème, inscription et mentions légales plus soignées.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

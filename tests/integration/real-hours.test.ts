@@ -2,17 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { importSalesFile } from "@/lib/services/finance/sales";
+import { PlanningError } from "@/lib/services/team/planning-commun";
+import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
 import {
-  PlanningError,
-  createShift,
-  deleteShift,
   setWeekBudget,
   unvalidateShift,
-  updateShift,
   validateDay,
   validateShift,
   weekPerformance,
-} from "@/lib/services/team/planning";
+} from "@/lib/services/team/planning-validation";
 import { and, eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";

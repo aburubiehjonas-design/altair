@@ -9,7 +9,7 @@ import { invoiceDraftKey } from "@/lib/purchasing/form-drafts";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { InvoiceForm, type InvoicePrefill } from "./invoice-form";
-import { getOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { getCreditRequest } from "@/lib/services/finance/credit-requests";
 import { formatQuantity } from "@/lib/finance";
 

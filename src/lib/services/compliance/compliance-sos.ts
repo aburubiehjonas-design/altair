@@ -21,9 +21,11 @@ import { registerCsv } from "@/lib/team/register-csv";
 import { complianceOverview, ComplianceError, type OverviewRow } from "@/lib/services/compliance/compliance";
 import { dossierPeriodError, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
-import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
+import { personnelRegister } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const MAX_SOS_BYTES = 200 * 1024 * 1024;
@@ -299,7 +301,7 @@ export async function sosDossier(
     .filter((p) => mustLogDownload(p.d.sensitivity))
     .map((p) => ({
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "sos_zip",
       entityId: p.d.id,
       fileName: p.path.slice(-200),

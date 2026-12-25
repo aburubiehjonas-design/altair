@@ -361,8 +361,14 @@ const QUESTIONS: Record<string, string[]> = {
     "fusionner deux pdf",
   ],
   "faire-signer-un-contrat": ["signer un document"],
+  "remplacer-un-papier-expire": ["assurance expirée", "mon kbis est trop vieux", "renouveler un document"],
+  "retirer-une-absence-notee-par-erreur": ["absent mais pointé", "elle était notée absente mais elle a travaillé"],
+  "informer-apres-un-arret-maladie": ["retour d'arrêt maladie", "il revient après son arrêt"],
+  "nettoyer-un-pdf-avant-envoi": ["métadonnées", "enlever le nom de l'auteur d'un pdf"],
+  "trouver-les-livraisons-sans-facture": ["livraison sans facture", "bénéfice trop beau"],
+  "importer-un-inventaire": ["inventaire excel", "mon stock est dans un tableur"],
+  "importer-ses-fiches-techniques": ["mes recettes sont dans excel", "importer des recettes"],
   "ranger-les-papiers-du-restaurant": [
-    "assurance expirée",
     "photographier un papier de plusieurs pages",
     "autorisation de terrasse",
     "licence iv",
@@ -546,21 +552,26 @@ describe("aide : questions tapées en plein service", () => {
       expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug);
     },
   );
-  it("une lettre oubliée, inversée ou doublée dans le titre : le guide reste dans les trois premiers", () => {
-    const wrong = (w: string, i: number) => [
-      w.slice(0, i) + w.slice(i + 1),
-      w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2),
-      w.slice(0, i) + w[i] + w.slice(i),
-    ];
-    const lost = manager.flatMap((g) => {
-      const words = g.title.split(" ");
-      const long = words.reduce((a, b) => (b.length > a.length ? b : a));
-      return wrong(long, Math.floor(long.length / 2))
-        .map((w) => g.title.replace(long, w))
-        .filter((q) => !searchHelp(q, manager, 3).guides.includes(g));
-    });
-    expect(lost).toEqual([]);
-  });
+  // Un test par faute : les 270 titres d'un coup prenaient trop de temps sur une machine de contrôle chargée.
+  it.each<[string, (w: string, i: number) => string]>([
+    ["oubliée", (w, i) => w.slice(0, i) + w.slice(i + 1)],
+    ["inversée", (w, i) => w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)],
+    ["doublée", (w, i) => w.slice(0, i) + w[i] + w.slice(i)],
+  ])(
+    "une lettre %s dans le titre : le guide reste dans les trois premiers",
+    (_, wrong) => {
+      const lost = manager
+        .map((g) => {
+          const long = g.title.split(" ").reduce((x, y) => (y.length > x.length ? y : x));
+          return { g, q: g.title.replace(long, wrong(long, Math.floor(long.length / 2))) };
+        })
+        .filter(({ g, q }) => !searchHelp(q, manager, 3).guides.includes(g))
+        .map(({ q }) => q);
+      expect(lost).toEqual([]);
+      // Trois recherches par guide : 12 à 23 s sur la CI avec la couverture, selon la machine (limite commune : 20 s).
+    },
+    60_000,
+  );
   it("« cmbien je dois » est lu « combien je dois »", () => {
     expect(searchHelp("cmbien je dois", manager).guides[0]?.slug).toBe("voir-les-factures-a-payer");
   });

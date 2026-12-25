@@ -7,6 +7,7 @@
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
  * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
  */
+import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { openFileData } from "@/lib/team/file-crypt";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -36,6 +37,7 @@ import { todayParis } from "@/lib/web/scope";
 import { markOf } from "@/lib/administratif/sales-steps";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class PrivacyError extends DomainError {}
 /** Export individuel au-delà du plafond (K-133) : rien n'est préparé ni tracé. */
@@ -1258,7 +1260,7 @@ export async function exportEmployeeData(
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: org,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "privacy_export",
       entityId: e.id,
       fileName,
@@ -1288,17 +1290,15 @@ export async function exportEmployeeData(
             .from(F)
             .where(and(eq(F.id, b.id), mine(F)))
         )[0]?.data;
-      if (b.kind === "file" && data) data = openFileData(data);
-      else {
+      if (b.kind !== "file") {
         const [g] = await dbx
           .select({ doc: G.documentPdf, signed: G.signedPdf })
           .from(G)
           .where(and(eq(G.id, b.id), mine(G)));
-        const raw = b.kind === "doc" ? g?.doc : g?.signed;
-        data = raw ? openFileData(raw) : raw;
+        data = b.kind === "doc" ? g?.doc : g?.signed;
       }
-      if (!data) continue;
-      yield { name: b.name, bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
+      const piece = await pieceOuAvis(b.name, () => data && openFileData(data));
+      if (piece) yield piece;
     }
   }
   return { fileName, entries: stream(), count };
@@ -1581,7 +1581,7 @@ export async function exportCustomerData(
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: org,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "privacy_export",
       entityId: c.id,
       fileName,

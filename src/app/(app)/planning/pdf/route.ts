@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { publishedPlanningPdf, weekPlanningPdf } from "@/lib/services/team/planning";
+import { publishedPlanningPdf, weekPlanningPdf } from "@/lib/services/team/planning-impression";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 /** Planning de la semaine en PDF (A4 paysage), toutes équipes ou une seule (?equipe=) ; ?publie=1 : le PDF archivé à la dernière publication. */

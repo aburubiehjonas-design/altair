@@ -31,8 +31,9 @@ COUNTS=$(echo "SELECT (SELECT count(*) FROM organizations) || ' ' || (SELECT cou
   | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB") || fail "lecture de la base restaurée"
 read -r ORGS ESTS USERS MIGS <<< "$COUNTS"
 [ "${ORGS:-0}" -ge 1 ] && [ "${USERS:-0}" -ge 1 ] && [ "${MIGS:-0}" -ge 1 ] || fail "base restaurée incomplète ($COUNTS)"
-# Les règles qui séparent les restaurants doivent revenir toutes : aucune table protégée ne reste sans règle.
-POLICIES="SELECT (SELECT count(*) FROM pg_policies) || ' ' || (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relrowsecurity AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid));"
+# Les règles qui séparent les restaurants doivent revenir toutes : aucune table d'un restaurant (organization_id)
+# ne reste sans règle (user_photos, fermée exprès sans règle par la migration 0309, n'en est pas une : C12-126).
+POLICIES="SELECT (SELECT count(*) FROM pg_policies) || ' ' || (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relrowsecurity AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid) AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped));"
 read -r POL OPEN <<< "$(echo "$POLICIES" | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB")"
 [ "${POL:-0}" -ge 1 ] && [ "${OPEN:-1}" = 0 ] || fail "séparation des restaurants incomplète (règles ${POL:-0}, tables sans règle ${OPEN:-?})"
 echo "$(date -u +%FT%TZ) OK : $LATEST restaurée (organisations $ORGS, établissements $ESTS, comptes $USERS, migrations $MIGS, règles $POL)" | tee -a backups/restore-test.log

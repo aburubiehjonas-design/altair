@@ -454,6 +454,11 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     if (!m[2] && futur && addDaysIso(lundi(y), 6) < today) y += 1;
     return faire("semaine", weekOf(lundi(y)), `la semaine ${m[1]} de ${y}`);
   }
+  // « Il y a un an jour pour jour » : cette date, un an plus tôt.
+  if (has("(?:il y a )?(?:un|1) an jour pour jour|jour pour jour (?:il y a )?(?:un|1) an")) {
+    const x = sameYearsBack({ from: today, to: today }, 1).to;
+    return jour(x, fr(x));
+  }
   // « Il y a deux semaines » : cette semaine-là. « Il y a 3 jours » : ce jour-là.
   m = has(`il y a (${NB}) (jour|semaine|mois|an)s?(?! (?:de|d|que) )`);
   if (m && nombre(m[1]!) >= 1 && nombre(m[1]!) <= 366) {
@@ -472,6 +477,13 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     const x = monthOf(`${annee(today) - 1}${today.slice(4, 8)}01`);
     return faire("mois", x, `${MOIS_FR[Number(today.slice(5, 7)) - 1]} ${annee(today) - 1}`);
   }
+  // « L'année dernière à la même date » (CA15-50) : du 1er janvier à hier, un an plus tôt, et non l'année entière.
+  if (
+    has(
+      "(?:an|annee) (?:dernier|derniere|passe|passee|d avant|precedente?) (?:a |au )?(?:(?:la |cette |une )?(?:meme|pareille) (?:date|epoque|periode|moment)|meme moment|ce stade|ce jour)",
+    )
+  )
+    return plage(`${annee(hier) - 1}-01-01`, sameYearsBack({ from: hier, to: hier }, 1).to);
   // « La même période l'an dernier » : le mois en cours jusqu'à hier, un an plus tôt.
   if (
     has(
@@ -766,7 +778,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
+  ..."pareille epoque stade et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
     " ",
   ),
 ]);

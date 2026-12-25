@@ -285,6 +285,16 @@ export async function paymentNoticeSuppliers(ctx: AccessContext, dbx: DB = defau
   return rows.map((r) => ({ id: r.id, name: r.name, enabled: r.enabled, to: recipientOf(r) }));
 }
 
+/** État affiché d'un fournisseur : « Prévenu » seulement si l'e-mail peut vraiment partir (C19-226). */
+export function supplierNoticeState(
+  noticesOn: boolean,
+  supplier: { enabled: boolean; to: string | null },
+): { label: string; tone: "success" | "neutral" | "warning" } {
+  if (!supplier.enabled) return { label: "Exclu", tone: "neutral" };
+  if (!supplier.to) return { label: "E-mail manquant", tone: "warning" };
+  return noticesOn ? { label: "Prévenu", tone: "success" } : { label: "Envoi éteint", tone: "neutral" };
+}
+
 /** Journal des avis (les plus récents d'abord), sur les établissements visibles par la personne. */
 export async function paymentNoticeLog(ctx: AccessContext, limit = 100, dbx: DB = defaultDb) {
   assertPermission(ctx, "finance.view");

@@ -4,7 +4,7 @@ import { amountInCurrentPack } from "@/lib/purchasing/pack-count";
 import { francoAmount } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
-import { feeRule } from "@/lib/services/purchasing/orders";
+import { feeRule } from "@/lib/services/purchasing/orders-commun";
 import { todayParis } from "@/lib/web/scope";
 import { orderDraftKey } from "@/lib/purchasing/form-drafts";
 import { Button, Card, CardTitle } from "@/components/ui/primitives";

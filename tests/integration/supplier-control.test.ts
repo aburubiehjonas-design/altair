@@ -4,14 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { listItems } from "@/lib/services/purchasing/stock";
-import {
-  cancelOrder,
-  createOrder,
-  getOrder,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { cancelOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
@@ -325,6 +320,27 @@ describe("Bon de livraison photographié", () => {
     await expect(page("Radis")).rejects.toThrow("15 pages au plus");
     await removeDeliveryNoteScan(A.ctx, po, deux.id);
     expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
+  });
+
+  it("page ajoutée : une seule alerte non lue, celle du bon complet", async () => {
+    const unread = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "ecart_fournisseur"))).filter(
+        (n) => n.userId === M.userId && !n.readAt,
+      );
+    const first = await scanDeliveryNote(A.ctx, po, note({ ...BL, lignes: BL.lignes.slice(0, 1) }));
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringContaining("2 manquants")]);
+    const second = await scanDeliveryNote(
+      A.ctx,
+      po,
+      note({ ...BL, lignes: BL.lignes.slice(1) }),
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringContaining("1 manquant,")]);
+    for (const s of [second, first]) await removeDeliveryNoteScan(A.ctx, po, s.scanId);
+    expect(await unread()).toEqual([]);
   });
 
   it("page suivante sans première page : refusée", async () => {

@@ -49,6 +49,7 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { cutText } from "@/lib/format/couper";
 import {
   BODY_MAX,
@@ -85,7 +86,6 @@ import {
   mailLimitReached,
   teamMailConfig,
   type MailConfig,
-  ADDRESS_REFUSED,
 } from "@/lib/services/core/mail";
 import { aLieu } from "@/lib/format/lieu";
 import { DomainError } from "@/lib/errors";
@@ -1104,7 +1104,12 @@ async function nextPushRetryMs(dbx: DB = defaultDb): Promise<number | null> {
     .select({ at: sql<string | null>`min(${D.nextAttemptAt})` })
     .from(D)
     .where(and(eq(D.channel, "push"), eq(D.status, "en_attente"), gte(D.nextAttemptAt, new Date())));
-  const ms = r?.at ? new Date(r.at).getTime() - Date.now() : null;
+  return soon(r?.at);
+}
+
+/** Délai jusqu'à cette heure si elle tombe dans la demi-heure. */
+function soon(at: string | null | undefined): number | null {
+  const ms = at ? new Date(at).getTime() - Date.now() : null;
   return ms !== null && ms < 35 * 60_000 ? Math.max(1000, ms + 1000) : null;
 }
 
@@ -1126,6 +1131,22 @@ function schedulePushFlush() {
   g.__altairPushFlush();
 }
 
+/**
+ * Passe du planificateur : reprend les heures prévues (nouvel essai, 7 h au matin), perdues à chaque redémarrage du serveur.
+ * Sans elle, elles attendaient le quart d'heure suivant (C16-140).
+ */
+export const resumePushFlush = schedulePushFlush;
+
+/** Prochain nouvel essai d'un e-mail de cette société dans la demi-heure, en millisecondes ; null : aucun. */
+export async function nextMailRetryMs(organizationId: string, dbx: DB = defaultDb): Promise<number | null> {
+  const E = schema.emailOutbox;
+  const [r] = await dbx
+    .select({ at: sql<string | null>`min(${E.nextAttemptAt})` })
+    .from(E)
+    .where(and(eq(E.organizationId, organizationId), eq(E.status, "en_attente"), gte(E.nextAttemptAt, new Date())));
+  return soon(r?.at);
+}
+
 /** E-mails de notification envoyés juste après, comme les push : une alerte de température attendait jusqu'à 15 minutes. */
 function scheduleMailFlush(organizationId: string) {
   if (process.env.ALTAIR_ENV === "test") return;
@@ -1138,6 +1159,7 @@ function scheduleMailFlush(organizationId: string) {
         withoutTenant(async () => {
           for (let i = 0; i < 10; i++) if ((await deliverOutbox(organizationId)).sent < 50) break;
         }),
+      next: () => withoutTenant(() => nextMailRetryMs(organizationId)),
       onError: (e) => console.error("[notifications e-mail]", e),
     });
     all.set(organizationId, flush);

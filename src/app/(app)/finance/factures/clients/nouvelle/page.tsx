@@ -1,7 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -33,6 +32,36 @@ const VAT = [
   { v: "0", l: "0 %" },
 ];
 
+/** Une ligne de facture ; seule la première est obligatoire. */
+function SaleLine({ i }: { i: number }) {
+  return (
+    <div className="grid grid-cols-[70px_1fr_90px] gap-2 max-sm:mb-4 sm:grid-cols-[1fr_70px_100px_90px]">
+      <Input
+        name={`l${i}`}
+        className="max-sm:col-span-3"
+        placeholder={i === 0 ? "Menu groupe" : "Libellé"}
+        aria-label={`Libellé ${i + 1}`}
+        required={i === 0}
+      />
+      <Input name={`q${i}`} placeholder="Qté" aria-label={`Quantité ${i + 1}`} inputMode="decimal" required={i === 0} />
+      <Input
+        name={`p${i}`}
+        placeholder="Prix HT"
+        aria-label={`Prix HT ${i + 1}`}
+        inputMode="decimal"
+        required={i === 0}
+      />
+      <select name={`t${i}`} aria-label={`TVA ${i + 1}`} defaultValue="0.1" className={field}>
+        {VAT.map((x) => (
+          <option key={x.v} value={x.v}>
+            {x.l}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export default async function NewSalePage({
   searchParams,
 }: {
@@ -48,20 +77,7 @@ export default async function NewSalePage({
   const today = todayParis();
   return (
     <>
-      <PageHeader
-        eyebrow="Finance › Factures client"
-        title="Nouvelle facture"
-        description="Créée dans Pennylane."
-        actions={
-          <Link
-            href="/finance/factures/clients"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            Factures client
-          </Link>
-        }
-      />
+      <PageHeader eyebrow="Finance › Factures client" title="Nouvelle facture" description="Créée dans Pennylane." />
       {pl && (
         <div className="mb-4" aria-live="polite">
           <Alert tone="warning" title={pl} />
@@ -139,41 +155,17 @@ export default async function NewSalePage({
             </div>
             <fieldset className="space-y-2">
               <legend className="mb-1 text-sm font-medium text-fg">Lignes (prix HT)</legend>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-[70px_1fr_90px] gap-2 max-sm:mb-4 sm:grid-cols-[1fr_70px_100px_90px]"
-                >
-                  <Input
-                    name={`l${i}`}
-                    className="max-sm:col-span-3"
-                    placeholder={i === 0 ? "Menu groupe" : "Libellé"}
-                    aria-label={`Libellé ${i + 1}`}
-                    required={i === 0}
-                  />
-                  <Input
-                    name={`q${i}`}
-                    placeholder="Qté"
-                    aria-label={`Quantité ${i + 1}`}
-                    inputMode="decimal"
-                    required={i === 0}
-                  />
-                  <Input
-                    name={`p${i}`}
-                    placeholder="Prix HT"
-                    aria-label={`Prix HT ${i + 1}`}
-                    inputMode="decimal"
-                    required={i === 0}
-                  />
-                  <select name={`t${i}`} aria-label={`TVA ${i + 1}`} defaultValue="0.1" className={field}>
-                    {VAT.map((x) => (
-                      <option key={x.v} value={x.v}>
-                        {x.l}
-                      </option>
-                    ))}
-                  </select>
+              <SaleLine i={0} />
+              <details>
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-accent">
+                  Ajouter d&apos;autres lignes
+                </summary>
+                <div className="mt-2 space-y-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <SaleLine key={i} i={i} />
+                  ))}
                 </div>
-              ))}
+              </details>
             </fieldset>
             <div className="flex flex-wrap gap-2">
               <button

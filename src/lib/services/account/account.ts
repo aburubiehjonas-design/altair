@@ -1,3 +1,4 @@
+import { assertNotAssistance, inAssistance } from "@/lib/services/core/assistance-guard";
 import { ADRESSE_RESERVEE, estAdresseMail, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 /**
@@ -59,6 +60,8 @@ export async function requireCurrentPassword(
   password: string,
   dbx: DB = defaultDb,
 ) {
+  // C18-039 : pendant une assistance, refus avant tout essai (sinon la personne se retrouve bloquée par les essais d'ALTAIR).
+  assertNotAssistance((m) => new AccountError(m));
   const key = passwordCheckKey(user.id);
   await withoutTenant(async () => {
     await recordFailure(key, "account_password", dbx);
@@ -282,8 +285,9 @@ export async function beginTotpEnrollment(userId: string, password: string, dbx:
   return { secret, uri: otpauthUri(secret, u.email) };
 }
 
-/** Secret en attente (pour réafficher le QR code tant que l'activation n'est pas confirmée). */
+/** Secret en attente (pour réafficher le QR code tant que l'activation n'est pas confirmée). Jamais montré en assistance. */
 export async function pendingTotp(userId: string, dbx: DB = defaultDb) {
+  if (inAssistance()) return null;
   const u = await loadUser(userId, dbx);
   if (!u.totpSecretEnc || u.totpEnabledAt) return null;
   const secret = open(u.totpSecretEnc);
@@ -317,6 +321,7 @@ export async function confirmTotpEnrollment(
   meta: Meta,
   dbx: DB = defaultDb,
 ): Promise<string[]> {
+  assertNotAssistance((m) => new AccountError(m));
   const u = await loadUser(userId, dbx);
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
   if (!u.totpSecretEnc) throw new AccountError("Commencez par générer un QR code.");
@@ -342,6 +347,7 @@ export async function confirmTotpEnrollment(
 }
 
 export async function cancelTotpEnrollment(userId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new AccountError(m));
   await dbx
     .update(schema.users)
     .set({ totpSecretEnc: null, totpLastStep: null })
@@ -417,7 +423,9 @@ export async function completeMfaLogin(
   if (!u?.totpEnabledAt || !u.totpSecretEnc || !mfaAvailableFor(u.platformAdmin))
     return { ok: false, reason: "expired" };
 
-  const trimmed = code.trim();
+  // Code recopié ou collé « 123-456 », avec des espaces insécables… : seuls les chiffres comptent.
+  const digits = code.replace(/[\s\p{Pd}\p{Cf}]/gu, "");
+  const trimmed = /^\d{6}$/.test(digits) ? digits : code.trim();
   let usedRecoveryCode = false;
   let accepted = false;
   if (/^\d{3}\s?\d{3}$/.test(trimmed)) {

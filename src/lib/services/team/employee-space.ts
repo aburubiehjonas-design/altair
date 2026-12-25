@@ -12,7 +12,8 @@ import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
+import { awayDuring, type AwaySpan } from "@/lib/team/absence-overlap";
 import { changedContact, type ContactValues } from "@/lib/team/contact-shown";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -44,7 +45,7 @@ import { open } from "@/lib/auth/secret-box";
 import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   hashPassword,
@@ -958,7 +959,7 @@ export async function readEmployeeFile(
     await dbx.transaction(async (tx) => {
       await tx.insert(schema.fileDownloads).values({
         organizationId: ctx.organizationId,
-        userId: ctx.userId,
+        userId: lecteurReel(ctx),
         source: "employee_file",
         entityId: f.f.id,
         fileName: f.f.fileName,
@@ -1281,6 +1282,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       firstName: schema.employees.firstName,
       lastName: schema.employees.lastName,
       team: schema.employees.team,
+      establishmentId: schema.employees.establishmentId,
       postalCode: schema.establishments.postalCode,
     })
     .from(schema.absenceRequests)
@@ -1296,25 +1298,68 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   const rows = found.map((x) => ({ ...x, r: withVisibleKinds(ctx, [x.r])[0]! }));
   const waiting = found.filter((x) => x.r.status === "en_attente");
   // Absences déjà posées sur les jours demandés : accepter les garde (C02-074), le responsable le sait avant de répondre.
-  const P = schema.planningAbsences;
+  const P = schema.planningAbsences,
+    E = schema.employees;
+  const during = and(
+    eq(P.organizationId, ctx.organizationId),
+    gte(
+      P.date,
+      waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), "9999-12-31"),
+    ),
+    lte(
+      P.date,
+      waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), "0001-01-01"),
+    ),
+  );
+  // Collègues de la même équipe déjà absents : le responsable les voit avant d'accepter (C02-169).
+  const teamKey = (x: { establishmentId: string | null; team: string }) => `${x.establishmentId}/${x.team}`;
+  const away = waiting.length
+    ? await dbx
+        .select({
+          employeeId: P.employeeId,
+          firstName: E.firstName,
+          lastName: E.lastName,
+          team: E.team,
+          establishmentId: E.establishmentId,
+          date: P.date,
+          part: P.part,
+        })
+        .from(P)
+        .innerJoin(E, eq(E.id, P.employeeId))
+        .where(
+          and(
+            during,
+            isNull(E.archivedAt),
+            notInArray(P.kind, ["repos_hebdo", "ferie"]),
+            inArray(E.establishmentId, [...new Set(waiting.map((x) => x.establishmentId))]),
+          ),
+        )
+    : [];
+  const spans = new Map<string, AwaySpan[]>();
+  const addSpan = (key: string, s: AwaySpan) => spans.set(key, [...(spans.get(key) ?? []), s]);
+  for (const a of away)
+    addSpan(teamKey(a), {
+      employeeId: a.employeeId,
+      name: `${a.firstName} ${a.lastName}`.trim(),
+      from: a.date,
+      to: a.date,
+      part: a.part,
+      waiting: false,
+    });
+  for (const w of waiting)
+    addSpan(teamKey(w), {
+      employeeId: w.r.employeeId,
+      name: `${w.firstName} ${w.lastName}`.trim(),
+      from: w.r.startDate,
+      to: w.r.endDate,
+      part: w.r.part,
+      waiting: true,
+    });
   const posted = waiting.length
     ? await dbx
         .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
         .from(P)
-        .where(
-          and(
-            eq(P.organizationId, ctx.organizationId),
-            inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))]),
-            gte(
-              P.date,
-              waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), waiting[0]!.r.startDate),
-            ),
-            lte(
-              P.date,
-              waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), waiting[0]!.r.endDate),
-            ),
-          ),
-        )
+        .where(and(during, inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))])))
     : [];
   const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
     withVisibleKinds(
@@ -1331,7 +1376,11 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   return {
     pending: rows
       .filter((x) => x.r.status === "en_attente")
-      .map((x) => ({ ...x, kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r) })),
+      .map((x) => ({
+        ...x,
+        kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r),
+        away: awayDuring(x.r, spans.get(teamKey(x)) ?? []),
+      })),
     decided: rows
       .filter((x) => x.r.status !== "en_attente")
       .sort((a, b) => (b.r.decidedAt ?? b.r.createdAt).getTime() - (a.r.decidedAt ?? a.r.createdAt).getTime())

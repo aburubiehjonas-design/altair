@@ -195,7 +195,9 @@ export async function listHaccpArchives(ctx: AccessContext, dbx: DB = defaultDb)
   return dbx
     .select({
       id: A.id,
+      sourceEstablishmentId: A.sourceEstablishmentId,
       establishmentName: A.establishmentName,
+      bytes: sql<number>`octet_length(${A.pdf})`,
       periodFrom: A.periodFrom,
       periodTo: A.periodTo,
       sha256: A.sha256,

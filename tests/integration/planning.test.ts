@@ -7,13 +7,13 @@ import {
   createShift,
   deleteShift,
   duplicateWeek,
-  getWeek,
   removeAbsence,
   setAbsence,
   setWeekPublished,
   updateShift,
   whoWorks,
 } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

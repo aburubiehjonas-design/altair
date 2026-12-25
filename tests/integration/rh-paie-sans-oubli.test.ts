@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, validateShift } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { monthCloseView, yearCounters } from "@/lib/services/finance/month-close";
 import { eq, inArray } from "drizzle-orm";

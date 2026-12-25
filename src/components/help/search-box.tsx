@@ -13,11 +13,14 @@ export function HelpSearch({
   from = null,
   action = "/aide",
   placeholder = "Ex. ajouter un frigo",
+  found = null,
 }: {
   q: string;
   from?: string | null;
   action?: string;
   placeholder?: string;
+  /** Ce que la recherche a donné, en une phrase : un lecteur d'écran l'annonce dès que les réponses arrivent. */
+  found?: string | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -62,7 +65,7 @@ export function HelpSearch({
         </button>
       </div>
       <p className="mt-2 min-h-5 text-meta text-muted" role="status">
-        {pending ? "Recherche…" : "Écrivez comme vous parlez, même avec des fautes."}
+        {pending ? "Recherche…" : (found ?? "Écrivez comme vous parlez, même avec des fautes.")}
       </p>
     </form>
   );

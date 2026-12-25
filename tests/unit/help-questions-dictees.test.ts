@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PHRASE_SLUGS } from "@/lib/help/guide-phrases";
 import { senseOf } from "@/lib/help/sense";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, foundText, ownGuide, guidesFor, searchHelp } from "@/lib/help";
 
 /**
  * Tour 39 de l'audit 360° (chantier 17) : questions écrites sans regarder les guides, comme on les dicte au téléphone.
@@ -316,6 +316,191 @@ const GERANT: Record<string, string[]> = {
   "rapprocher-une-facture-de-la-banque": ["j'ai deja payé cette facture"],
 };
 
+/** Tour 45 : deux séries avec les mots du métier, écrites avant les corrections. Plusieurs guides peuvent répondre. */
+const METIER_45: [question: string, slugs: string][] = [
+  ["mon pizzaiolo démissionne", "enregistrer-un-depart"],
+  ["la sommelière est enceinte", "poser-une-absence"],
+  ["un alternant arrive en septembre", "ajouter-un-salarie faire-signer-un-contrat"],
+  ["mon sous-chef veut trois jours en février", "repondre-a-une-absence poser-une-absence"],
+  ["le chef de rang est arrivé à 19h au lieu de 18h", "corriger-un-pointage faire-un-avertissement"],
+  [
+    "la réceptionniste a perdu son accès",
+    "donner-un-acces-a-un-salarie renvoyer-une-invitation changer-les-acces-dun-collegue",
+  ],
+  ["mon pâtissier a insulté un collègue", "faire-un-avertissement"],
+  ["le champagne a encore augmenté", "voir-les-hausses-de-prix negocier-un-prix comparer-les-prix"],
+  ["combien me coûte une entrecôte frites", "creer-une-fiche-technique trouver-son-prix-de-vente"],
+  [
+    "je veux changer mon prix du tiramisu",
+    "trouver-son-prix-de-vente simuler-un-changement-de-prix creer-une-fiche-technique",
+  ],
+  ["combien de mojitos on a vendus", "demander-un-chiffre ranger-les-ventes-par-famille"],
+  ["le cabillaud était à 8 degrés à la livraison", "controler-une-livraison"],
+  ["jusqu'à quand garder un tiramisu", "regler-les-durees-de-conservation imprimer-une-etiquette-dlc"],
+  ["les moules sentent mauvais", "controler-une-livraison declarer-une-perte traiter-une-action-corrective"],
+  ["mettre une étiquette sur la bolognaise", "imprimer-une-etiquette-dlc"],
+  ["faire refroidir le bouillon", "suivre-un-refroidissement"],
+  ["sortir le canard du congélateur", "decongeler-un-produit"],
+  ["la machine à glaçons ne marche plus", "signaler-une-panne"],
+  ["la friteuse a pris feu", "tenir-le-registre-de-securite signaler-une-panne"],
+  ["le percolateur fuit de partout", "signaler-une-panne"],
+  ["la plonge est bouchée", "signaler-une-panne"],
+  ["il faut nettoyer les filtres de la hotte", "cocher-le-nettoyage changer-le-plan-de-nettoyage ajouter-une-hotte"],
+  ["commander des serviettes en papier", "passer-une-commande"],
+  ["trouver un nouveau maraîcher", "ajouter-un-fournisseur comparer-les-prix"],
+  ["payer la note d'électricité", "voir-les-factures-a-payer ajouter-une-charge-fixe"],
+  ["j'ai acheté du pain en liquide", "saisir-une-facture-a-la-main"],
+  ["donner mes comptes à l'expert-comptable", "inviter-un-collegue telecharger-le-fec preparer-son-bilan"],
+  ["est-ce que ma terrasse rapporte", "demander-un-chiffre"],
+  ["les ventes du midi baissent", "demander-un-chiffre voir-les-heures-qui-marchent"],
+  ["un client a trouvé un cheveu", "repondre-a-un-avis traiter-une-action-corrective declarer-une-intoxication"],
+  ["un avis en anglais", "repondre-a-un-avis automatiser-les-reponses-aux-avis"],
+  [
+    "annoncer le menu de la saint-valentin",
+    "publier-une-actualite-google publier-sur-instagram envoyer-une-newsletter trouver-quoi-publier",
+  ],
+  [
+    "changer le numéro de téléphone sur google",
+    "changer-la-fiche-du-restaurant changer-ses-horaires-google relier-google-et-les-reseaux",
+  ],
+  ["mettre une photo de mon burger sur insta", "publier-sur-instagram"],
+  ["bloquer les réservations de dimanche", "fermer-les-reservations-un-jour"],
+  ["un mariage de 80 personnes", "repondre-a-un-groupe"],
+  ["quelqu'un n'est pas venu à sa table", "changer-ou-annuler-une-reservation"],
+  ["renouveler ma licence de débit de boissons", "remplacer-un-papier-expire ranger-les-papiers-du-restaurant"],
+  ["l'extincteur est périmé", "tenir-le-registre-de-securite noter-equipements-et-attestations"],
+  ["où afficher les numéros d'urgence", "imprimer-laffichage-obligatoire"],
+  ["visite de la mairie pour la terrasse", "preparer-un-controle ranger-les-papiers-du-restaurant"],
+  ["mon associé part à la retraite", "retirer-un-acces enregistrer-un-depart transferer-la-direction"],
+  ["ouvrir altair sur la tablette du bar", "relier-une-tablette"],
+  ["mon ordinateur a été volé", "deconnecter-un-appareil-perdu"],
+  ["la barmaid veut passer à 39 heures", "faire-un-avenant"],
+  ["combien il reste de congés à lucas", "corriger-un-solde-de-conges poser-une-absence repondre-a-une-absence"],
+  ["je veux prévenir l'équipe du changement d'horaire", "publier-le-planning faire-le-planning"],
+  ["la nouvelle serveuse commence lundi", "ajouter-un-salarie envoyer-la-dpae"],
+  ["un salarié réclame son certificat de travail", "enregistrer-un-depart"],
+  ["mes extras finissent à deux heures du matin", "faire-le-planning corriger-un-pointage"],
+  ["quelqu'un a pointé pour un autre", "corriger-un-pointage"],
+  ["les huîtres sont arrivées tièdes", "controler-une-livraison"],
+  ["j'ai jeté dix kilos de pommes de terre", "declarer-une-perte"],
+  [
+    "il me reste combien de vin rouge",
+    "faire-un-inventaire faire-un-inventaire-express regler-les-seuils-de-stock demander-un-chiffre",
+  ],
+  ["le boucher m'a facturé deux fois", "reclamer-un-ecart-au-fournisseur demander-un-avoir voir-les-factures-a-payer"],
+  [
+    "mon poissonnier a changé ses tarifs",
+    "voir-les-hausses-de-prix importer-une-mercuriale recevoir-les-prix-par-email",
+  ],
+  ["je veux commander des gants et du sopalin", "passer-une-commande"],
+  ["la livraison de ce matin était incomplète", "recevoir-une-livraison reclamer-un-ecart-au-fournisseur"],
+  ["à quel prix vendre mon risotto", "trouver-son-prix-de-vente"],
+  [
+    "mes burgers sont trop chers à faire",
+    "creer-une-fiche-technique trouver-son-prix-de-vente simuler-un-changement-de-prix",
+  ],
+  ["le frigo des desserts est à dix degrés", "traiter-une-action-corrective relever-les-temperatures"],
+  ["j'ai vu un cafard derrière le four", "suivre-les-nuisibles"],
+  ["l'inspectrice arrive dans une heure", "preparer-un-controle-dhygiene preparer-un-controle"],
+  ["deux clients ont vomi après le repas", "declarer-une-intoxication"],
+  ["un produit rappelé à la télé je l'ai peut-être", "verifier-les-rappels-de-produits"],
+  ["le four ne chauffe plus", "signaler-une-panne"],
+  ["qui appeler pour la clim", "trouver-un-numero-utile signaler-une-panne"],
+  ["j'ai combien sur le compte", "suivre-la-tresorerie demander-un-chiffre"],
+  ["est-ce que je vais pouvoir payer les salaires", "suivre-la-tresorerie noter-une-depense-a-venir"],
+  ["à partir de combien de couverts je gagne de l'argent", "savoir-si-je-gagne-de-largent demander-un-chiffre"],
+  [
+    "la caisse et la banque ne disent pas pareil",
+    "rapprocher-une-facture-de-la-banque demander-un-chiffre comparer-avec-le-comptable savoir-si-je-gagne-de-largent",
+  ],
+  ["un papier des impôts à garder", "ranger-les-papiers-du-restaurant"],
+  ["prévenir mes habitués pour la soirée jazz", "envoyer-une-newsletter publier-une-actualite-google"],
+  ["on ouvre exceptionnellement le lundi de pâques", "changer-ses-horaires-google indiquer-les-jours-fermes"],
+  ["quelqu'un veut décaler sa table à 21h", "changer-ou-annuler-une-reservation"],
+  ["mon ancien gérant voit encore tout", "retirer-un-acces"],
+  ["je veux que ma femme puisse voir les comptes", "inviter-un-collegue"],
+  ["j'ouvre un deuxième restaurant", "ajouter-un-restaurant"],
+  ["je ne reçois plus les alertes", "choisir-ses-notifications"],
+  ["la photo du plat est floue", "creer-une-fiche-technique ajouter-les-photos-des-produits ajouter-des-photos"],
+];
+
+/** Un responsable qui parle de sa propre paie, puis les mêmes mots quand il parle de l'équipe ou du restaurant. */
+const POUR_MOI: [question: string, slug: string][] = [
+  ["il me faut mon bulletin de novembre", "trouver-ma-fiche-de-paie"],
+  ["combien d'heures sup j'ai fait", "voir-mes-heures"],
+  ["le virement de mon acompte n'est pas arrivé", "demander-un-acompte"],
+  ["je veux poser mes congés", "demander-une-absence"],
+  ["j'ai perdu mon contrat", "voir-mon-contrat"],
+];
+const PAS_POUR_MOI = [
+  "mon cuisinier demande un acompte",
+  "mes salariés veulent leurs congés",
+  "je veux donner un acompte à marie",
+  "mon chiffre d'affaires de novembre",
+  "je veux changer mes heures d'ouverture sur google",
+  "je veux imprimer mon planning",
+];
+
+/** Tour 44 : deux séries écrites avant les phrases ajoutées pour les salariés. */
+const SALARIE_44: Record<string, string[]> = {
+  "voir-mon-planning": [
+    "c'est quoi mes horaires samedi",
+    "je fais quoi comme horaires cette semaine",
+    "on m'a mis de repos quel jour",
+    "je n'ai pas vu que le planning avait changé",
+  ],
+  "demander-une-absence": [
+    "mes congés de cet été",
+    "je voudrais mon vendredi",
+    "je dois aller chercher mon fils plus tôt",
+    "je me marie en juin il me faut des jours",
+    "mon père est décédé",
+  ],
+  "envoyer-mon-arret-maladie": ["je suis au lit avec de la fièvre", "j'ai une entorse", "mon arrêt est prolongé"],
+  "prevenir-dun-retard": ["je serai là dans vingt minutes", "panne de réveil", "coincé dans les bouchons"],
+  "trouver-ma-fiche-de-paie": [
+    "mon salaire est faux",
+    "bulletin de novembre",
+    "combien je touche ce mois ci",
+    "télécharger mes fiches de paie pour un crédit",
+  ],
+  "demander-un-acompte": ["besoin de 200 euros avant la fin du mois", "on peut m'avancer une partie de ma paye"],
+  "voir-mes-heures": [
+    "mes heures sup sont payées",
+    "combien de jours j'ai travaillé",
+    "je pense avoir fait plus d'heures que ça",
+  ],
+  "signer-mes-heures": ["le patron veut ma signature"],
+  "me-deconnecter": ["j'ai perdu mon téléphone", "c'est le téléphone de quelqu'un d'autre"],
+  "envoyer-mon-justificatif-de-transport": ["j'ai reçu mon titre de transport", "la carte de bus est remboursée"],
+  "etre-prevenu-sur-mon-telephone": ["l'appli ne sonne pas quand mon planning change"],
+  "envoyer-un-papier-a-mon-responsable": ["donner mon rib", "envoyer mon diplôme"],
+  "changer-mes-coordonnees": [
+    "changer mon adresse mail",
+    "j'ai changé de nom de famille",
+    "personne à prévenir en cas d'accident",
+  ],
+  "voir-qui-travaille-avec-moi": ["qui est le chef ce soir", "qui ouvre avec moi demain matin"],
+  "planning-sans-internet": ["il n'y a plus internet au sous-sol", "plus de forfait internet"],
+  "faire-mon-attestation-employeur": ["attestation pour la caf", "mon propriétaire demande si je travaille"],
+  "repondre-au-qcm": ["le questionnaire du chef", "apprendre à vendre les desserts"],
+  "retirer-un-document-envoye": ["retirer la photo que j'ai envoyée", "supprimer un papier envoyé par erreur"],
+  "voir-mon-contrat": ["je suis en cdi ou en cdd", "combien d'heures dans mon contrat"],
+  "pointer-avec-mon-telephone": [
+    "le téléphone dit que je suis trop loin du restaurant",
+    "la localisation ne marche pas pour pointer",
+    "je viens de finir mon service",
+  ],
+  "passer-a-mon-autre-employeur": ["je travaille aussi dans une autre société"],
+  "annuler-mon-acompte": ["je préfère attendre la fin du mois pour être payé"],
+  "donner-mes-disponibilites": ["je suis étudiant je peux seulement le week-end"],
+  "changer-mon-mot-de-passe": ["je veux un code plus simple"],
+  "changer-ma-photo-de-profil": ["changer mon image"],
+  "signer-un-document": ["le contrat est arrivé je fais quoi"],
+  "lire-les-risques-au-travail": ["est-ce que les produits de nettoyage sont dangereux"],
+  "retirer-ma-demande": ["je ne veux plus partir en vacances en août"],
+  "supprimer-mon-compte": ["je pars du restaurant pour de bon"],
+};
 const SALARIE: Record<string, string[]> = {
   "voir-mon-planning": ["je commence a quelle heure demain", "je bosse quand", "mon planning a changé"],
   "envoyer-mon-arret-maladie": ["je suis malade", "le medecin m'a arrêté 3 jours", "photo de mon arret"],
@@ -354,6 +539,38 @@ describe("aide : questions dictées", () => {
   it.each(cases(GERANT))("gérant : « %s »", (q, slug) => {
     expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug);
   });
+  it.each(METIER_45)("mots du métier : « %s »", (q, slugs) => {
+    expect(slugs.split(" ")).toContain(searchHelp(q, manager).guides[0]?.slug);
+  });
+  it.each(POUR_MOI)("un responsable parle de lui : « %s »", (q, slug) => {
+    expect(ownGuide(q, SALARIE_GUIDES)?.slug).toBe(slug);
+  });
+  it.each(PAS_POUR_MOI)("un responsable parle de l'équipe ou du restaurant : « %s »", (q) => {
+    expect(ownGuide(q, SALARIE_GUIDES)).toBeNull();
+  });
+  it.each(["recette de la blanquette de veau", "comment faire une mayonnaise", "comment cuire un steak"])(
+    "une question de cuisine : « %s »",
+    (q) => {
+      const r = searchHelp(q, manager);
+      expect(r.missing).toMatch(/pas de recettes de cuisine/);
+      expect(r.guides.map((g) => g.slug)).toEqual(["creer-une-fiche-technique"]);
+    },
+  );
+  it.each(["la recette de samedi", "créer la recette du burger", "comment faire un inventaire"])(
+    "« %s » n'est pas une question de cuisine",
+    (q) => expect(searchHelp(q, manager).missing).toBeNull(),
+  );
+  it.each(cases(SALARIE_44))("salarié, tour 44 : « %s »", (q, slug) => {
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
+  });
+
+  it("le nombre de réponses se dit en une phrase, pour les lecteurs d'écran", () => {
+    const say = (q: string) => foundText(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS));
+    expect(say("je suis malade")).toMatch(/^\d+ guides? trouvés?/);
+    expect(say("résultat du loto")).toBe("Aucun guide trouvé.");
+    expect(say("je veux démissionner")).toBe("Une réponse trouvée.");
+  });
+
   it.each(cases(SALARIE))("salarié : « %s »", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });
@@ -370,7 +587,7 @@ describe("aide : questions dictées", () => {
     (q) => expect(searchHelp(q, manager).guides).toEqual([]),
   );
   it("un mot qu'aucun guide ne contient est dit, tel que la personne l'a écrit", () => {
-    expect(searchHelp("recette de la ratatouille", manager).unknown).toEqual(["ratatouille"]);
+    expect(searchHelp("mon plat de ratatouille", manager).unknown).toEqual(["ratatouille"]);
     for (const q of ["ajouter un frigo", "je ne trouve plus une facture de mars", "le bip des alertes me gêne"])
       expect(searchHelp(q, manager).unknown).toEqual([]);
   });

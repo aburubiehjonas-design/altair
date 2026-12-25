@@ -31,7 +31,7 @@ export function OneClick({
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
-      <button type="submit" disabled={pending} className={linkButton()}>
+      <button type="submit" disabled={pending} className={linkButton("secondary", "max-sm:w-full")}>
         {icon && <Send className="h-4 w-4" aria-hidden />}
         {pending ? pendingLabel : label}
       </button>
