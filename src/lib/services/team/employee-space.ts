@@ -78,6 +78,7 @@ import {
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -496,10 +497,15 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
   };
   const { socialSecurityEnc, ibanEnc, notes: _notes, ...rest } = me;
   const t = todayParis();
+  const current = contracts.find((c) => isActiveOn(c, t)) ?? null;
   return {
     employee: rest,
     establishmentName: est?.name ?? "",
-    current: contracts.find((c) => isActiveOn(c, t)) ?? null,
+    current,
+    /** Fin d'essai, renouvellement signé compris (C02-155). */
+    trialEndDate: current
+      ? ((await renewedTrialEnds(ctx.organizationId, [current], dbx)).get(current.id) ?? current.trialEndDate)
+      : null,
     contracts,
     socialSecurity: masked(socialSecurityEnc),
     iban: masked(ibanEnc),

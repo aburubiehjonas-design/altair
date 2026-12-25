@@ -34,7 +34,7 @@ function addMonths(iso: string, n: number): string {
  * Premier jour qui suit n mois : sans quantième équivalent, le délai finit au dernier jour du mois (31 août + 6 mois = fin
  * février, donc le 1er mars est le premier jour d'après, C02-153).
  */
-function afterMonths(iso: string, n: number): string {
+export function afterMonths(iso: string, n: number): string {
   const same = addMonths(iso, n);
   return same.slice(8) === iso.slice(8)
     ? same

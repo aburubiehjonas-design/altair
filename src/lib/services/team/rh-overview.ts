@@ -31,6 +31,7 @@ import {
   type WatchItem,
 } from "@/lib/team/rh";
 import { hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 type Contract = typeof schema.employeeContracts.$inferSelect;
@@ -260,6 +261,7 @@ export async function rhWatch(
 
   const gone = await archivedContracts(ctx, establishmentId, monthStart, monthEnd, dbx);
 
+  const renewals = await renewedTrialEnds(ctx.organizationId, contracts, dbx);
   const list: WatchEmployee[] = [];
   let entries = 0,
     exits = 0,
@@ -322,7 +324,7 @@ export async function rhWatch(
         startDate: cur.startDate,
         // Contrat suivant ou avenant dès le lendemain : rien à renouveler (C02-044).
         endDate: followed ? null : cur.endDate,
-        trialEndDate: root.trialEndDate ?? cur.trialEndDate,
+        trialEndDate: renewals.get(root.id) ?? root.trialEndDate ?? cur.trialEndDate,
       },
       hiredOn: root.startDate,
       dpaeMissing: undeclared !== null,

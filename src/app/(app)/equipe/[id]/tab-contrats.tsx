@@ -16,6 +16,7 @@ import {
   listCoverages,
   listTransport,
 } from "@/lib/services/team/employee-file";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/team/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 import { ActionForm } from "@/components/ui/action-form";
@@ -178,6 +179,7 @@ export async function ContratsTab({
   const editable = canManage && !e.archivedAt;
   const win = sp.fenetre;
   const detail = win === "detail" ? (contracts.find((c) => c.id === sp.contrat) ?? current) : null;
+  const renewedEnd = detail ? (await renewedTrialEnds(ctx.organizationId, [detail])).get(detail.id) : undefined;
   const period = sp.mutuelle === "futur" ? "futur" : sp.mutuelle === "passe" ? "passe" : "en_cours";
   const covShown = coverages.filter((c) => periodOf(c, today) === period);
   const contractLabel = (id: string | null) => {
@@ -581,7 +583,12 @@ export async function ContratsTab({
           <LockedField label="Mesure du temps de travail" value={measure(detail)} required />
           <LockedField label="Date de début de contrat" value={day(detail.startDate)} required />
           {detail.endDate && <LockedField label="Date de fin" value={day(detail.endDate)} />}
-          {detail.trialEndDate && <LockedField label="Fin de la période d'essai" value={day(detail.trialEndDate)} />}
+          {detail.trialEndDate && (
+            <LockedField
+              label="Fin de la période d'essai"
+              value={`${day(renewedEnd ?? detail.trialEndDate)}${renewedEnd ? " (renouvelée)" : ""}`}
+            />
+          )}
           <LockedField label="Durée hebdomadaire" value={detail.weeklyHours ? `${num(detail.weeklyHours)} h` : null} />
           <LockedField label="Rémunération brute" value={pay(detail, canSeePay)} />
           {detail.partTimeSchedule && <LockedField label="Répartition par jour" value={detail.partTimeSchedule} />}
