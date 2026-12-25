@@ -77,6 +77,9 @@ import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionActualite } from "@/lib/marketing/version-vue";
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
+import { openBookingToken } from "@/lib/services/reservations/online-booking";
+import { choiceOf } from "@/lib/services/reservations/booking-channels";
+import { resolveTarget } from "@/lib/reservations/channels";
 import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
@@ -228,13 +231,20 @@ const appUrlFromEnv = (env: NodeJS.ProcessEnv = process.env) =>
  * « Actualités Google » : il mène au canal choisi pour la fiche Google (page ALTAIR, TheFork…) et ses clics sont comptés.
  */
 async function bookingUrl(organizationId: string, establishmentId: string, dbx: DB) {
-  const set = schema.reservationSettings;
-  const [b] = await dbx
-    .select({ enabled: set.onlineEnabled, token: set.onlineToken })
-    .from(set)
-    .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
+  const set = schema.reservationSettings,
+    bc = schema.bookingChannels;
   const origin = appUrlFromEnv();
-  return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}/bouton/actualites` : null;
+  const [b] = await dbx
+    .select({ token: set.onlineToken, ch: bc })
+    .from(set)
+    .leftJoin(bc, eq(bc.establishmentId, set.establishmentId))
+    .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
+  if (!b?.token || !origin) return null;
+  // Le lien mène quelque part : page ALTAIR qui prend vraiment des réservations, ou plateforme choisie (C21-131).
+  const open = !!(await openBookingToken(organizationId, establishmentId, dbx));
+  return resolveTarget(choiceOf(b.ch ?? undefined, open), "actualites")
+    ? `${origin}/reserver/${b.token}/bouton/actualites`
+    : null;
 }
 
 /**

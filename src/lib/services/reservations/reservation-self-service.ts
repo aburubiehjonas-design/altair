@@ -12,6 +12,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { MANAGE_TOKEN_RE, SELF_CANCEL_DEFAULT_MINUTES, selfCancelState } from "@/lib/reservations/self-cancel";
 import { reservationCancelledMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { openBookingToken } from "@/lib/services/reservations/online-booking";
 import { sousLimite } from "@/lib/services/core/auth";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { membersWith } from "@/lib/services/core/notification-center";
@@ -55,7 +56,7 @@ export async function publicReservationView(token: string, now = new Date(), dbx
     address,
     phone: e.contactPhone || null,
     /** Pour réserver à nouveau après une annulation, si la réservation en ligne est ouverte. */
-    bookingToken: s?.onlineEnabled ? s.onlineToken : null,
+    bookingToken: s?.onlineEnabled ? await openBookingToken(r.organizationId, r.establishmentId, dbx) : null,
     name: r.name,
     day: r.day,
     time: r.time,

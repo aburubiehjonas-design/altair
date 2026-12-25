@@ -256,4 +256,23 @@ describe("rythme des actualités", () => {
       text: "Google a retiré l'accès.",
     });
   });
+
+  it("lien « Réserver » proposé seulement s'il mène quelque part : page ALTAIR vivante ou plateforme choisie (C21-131)", async () => {
+    const proposed = async () => (await getGooglePostSettings(ctx, est)).bookingUrl;
+    await db
+      .update(RS)
+      .set({ onlineToken: NEW, onlineEnabled: true, onlineBy: ctx.userId })
+      .where(eq(RS.establishmentId, est));
+    expect(await proposed()).toBe(link(NEW));
+    // Personne pour tenir la page : coupée, donc rien à proposer.
+    await db.update(RS).set({ onlineBy: null }).where(eq(RS.establishmentId, est));
+    expect(await proposed()).toBeNull();
+    await db.insert(schema.bookingChannels).values({
+      establishmentId: est,
+      organizationId: ctx.organizationId,
+      googleTarget: "thefork",
+      theforkUrl: "https://www.thefork.fr/restaurant/fictif",
+    });
+    expect(await proposed()).toBe(link(NEW));
+  });
 });
