@@ -1,6 +1,6 @@
 import { unitCount } from "@/lib/format/quantite";
 import { pluriel } from "@/lib/format/pluriel";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -116,8 +116,7 @@ export default async function StockPage({
   const rows = all.filter(
     (r) =>
       (!q ||
-        trouve(r.item.name, q) ||
-        trouve(r.item.supplierRef, q) ||
+        trouveMots(`${r.item.name} ${r.item.supplierRef ?? ""}`, q) ||
         (r.item.barcode ?? "") === q.replace(/\s/g, "")) &&
       (!fam || r.item.family === fam) &&
       (!zone || r.item.storageZone === zone) &&

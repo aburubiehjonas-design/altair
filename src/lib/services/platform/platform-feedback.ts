@@ -3,6 +3,7 @@
  * (écrits depuis le logo IA.LTAIR, voir core/feedback.ts). Réservé aux administrateurs ALTAIR, droit relu en base à chaque appel.
  * Seules les demandes que les restaurants ont eux-mêmes envoyées à ALTAIR sont lues, jamais une donnée métier.
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { and, asc, desc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -67,7 +68,7 @@ async function listRequestsUnscoped(
     ? await dbx.select({ id: O.id, name: O.name }).from(O).where(eq(O.id, input.organizationId!))
     : [];
   if (input.organizationId) conds.push(client ? eq(F.organizationId, client.id) : sql`false`);
-  const q = (input.q ?? "").trim().slice(0, 100);
+  const q = uneLigne(input.q ?? "").slice(0, 100);
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
     conds.push(

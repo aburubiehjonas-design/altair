@@ -11,6 +11,7 @@ import {
   equipmentForCorrection,
   listInterventions,
 } from "@/lib/services/compliance/maintenance";
+import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
@@ -32,7 +33,7 @@ import {
 import { InterventionList } from "../../intervention-list";
 
 import { Phone } from "lucide-react";
-import { formatPhone, telHref } from "@/lib/administratif/directory";
+import { telHref } from "@/lib/administratif/directory";
 import { linkButton } from "../../../administratif/admin-shell";
 
 export const metadata: Metadata = { title: "Panne" };
@@ -62,9 +63,10 @@ export default async function IssuePage({
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
   const canCorrect = canCorrectIssue(s.ctx, issue);
-  const [interventions, others] = await Promise.all([
+  const [interventions, others, callable] = await Promise.all([
     listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
     canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
+    issue.status !== "resolu" && !issue.retired ? whoToCall(s.ctx, issue, validated?.repairer ?? null) : [],
   ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
@@ -151,16 +153,29 @@ export default async function IssuePage({
               />
             </div>
           )}
-          <p className="break-words text-sm">
-            {issue.servicePartner ?? (issue.servicePhone ? "Dépanneur" : "Aucun dépanneur noté pour cet équipement.")}
-          </p>
+          {callable.length ? (
+            <ul className="space-y-3">
+              {callable.map((c) => (
+                <li key={c.name} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <span className="min-w-0 break-words text-sm">
+                    <span className="font-medium">{c.name}</span>
+                    <span className="block text-xs text-muted">{c.why}</span>
+                  </span>
+                  {c.phone ? (
+                    <a href={telHref(c.phone)} className={linkButton()}>
+                      <Phone className="h-4 w-4" aria-hidden />
+                      Appeler le {c.phone}
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted">Numéro : donnée manquante</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm">Aucun dépanneur noté pour cet équipement.</p>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {issue.servicePhone && (
-              <a href={telHref(issue.servicePhone)} className={linkButton()}>
-                <Phone className="h-4 w-4" aria-hidden />
-                Appeler le {formatPhone(issue.servicePhone) ?? issue.servicePhone}
-              </a>
-            )}
             <Link
               href={`/administratif/pannes/${issue.equipmentId}`}
               className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline lg:min-h-8"

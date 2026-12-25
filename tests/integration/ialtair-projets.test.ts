@@ -247,6 +247,13 @@ describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
     expect((await un("combien me coûte le loyer par mois ?")).portee).toContain("novembre 2026");
     expect((await un("combien coûte mon équipe par mois ?")).portee).toContain("novembre 2026");
     expect((await un("combien coûte mon équipe ce mois-ci ?")).portee).toContain("décembre 2026");
+    // C19-182 : une charge au mois sans période se lit sur le dernier mois entier.
+    for (const q of ["combien je paie de loyer ?", "mon loyer a augmenté ?", "mes charges fixes"])
+      expect((await un(q)).portee, q).toContain("novembre 2026");
+    expect((await un("mon loyer ce mois-ci")).portee).toContain("décembre 2026");
+    expect((await un("mes charges fixes ce mois-ci")).aSavoir?.join(" ")).toContain(
+      "ne comptent que pour les jours passés",
+    );
     // C19-167 : « par an » donnait le début du mois en cours.
     for (const q of ["combien je paie de loyer par an ?", "quel est mon bénéfice par an ?", "combien de CA par an ?"])
       expect((await un(q)).portee, q).toContain("du 1er décembre 2025 au 30 novembre 2026");
@@ -254,6 +261,20 @@ describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
     const b = await un("mes charges variables ce mois-ci");
     expect(b.titre).toBe("Charges variables");
     expect(b.tableau?.lignes.map((l) => l[0]).join(" ") ?? "").not.toContain("Salaires");
+  });
+  it("« par rapport à l'an dernier » garde le sujet, et « le lundi » prend tous les lundis (C19-184, C19-185)", async () => {
+    const sujet = async (q: string) => (await un(q)).sujet;
+    expect(await sujet("mes salaires de novembre par rapport à l'an dernier")).toBe("personnel");
+    expect(await sujet("mon bénéfice de novembre comparé à l'an dernier")).toBe("resultat");
+    expect(await sujet("mon CA de novembre par rapport à l'an dernier")).toBe("ca");
+    // « Comparées » au féminin pluriel lisait novembre 2025 au lieu de novembre 2026.
+    expect((await un("mes ventes de novembre comparées à l'année dernière")).portee).toContain("novembre 2026");
+    const lundi = await un("est-ce que je suis rentable le lundi ?");
+    expect(lundi.titre).toBe("Résultat moyen le lundi");
+    expect(lundi.aSavoir?.join(" ")).toContain("huit dernières semaines");
+    expect((await un("combien j'ai gagné lundi ?")).titre).not.toContain("moyen");
+    expect(await sujet("combien me prennent les plateformes de livraison ?")).toBe("charges");
+    expect(await sujet("quelles livraisons sont attendues ?")).toBe("livraisons");
   });
   it("envoie vers la bonne page : clients qui doivent, emprunts, abonnements", async () => {
     const vers = async (q: string) => (await un(q)).liens?.[0]?.href;
@@ -408,6 +429,9 @@ describe("bon sujet, ou limite dite", () => {
     ["combien de factures pas encore validées", "Factures à valider"],
     ["qu'est-ce qui périme bientôt", "Dates limites"],
     ["combien me coûte un salarié en moyenne", "Coût moyen d'un salarié"],
+    ["mes charges ont-elles augmenté ce mois-ci", "Charges qui augmentent"],
+    ["combien d'argent dehors chez mes clients", "Factures de vos clients"],
+    ["combien coûte un jour d'ouverture", "Seuil de rentabilité"],
     ["combien coûte un serveur par mois", "Coût moyen d'un salarié"],
     ["à partir de quel chiffre d'affaires je gagne de l'argent", "Seuil de rentabilité"],
     ["combien de temps je peux tenir sans vendre", "Trésorerie"],

@@ -113,28 +113,30 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
             style={{ background: m.soft }}
           />
           {/* Téléphone : la page captée sur téléphone, lisible ; la capture d'ordinateur y tombait à 340 px de large. */}
-          <figure className="st-phone mx-auto w-[68%] max-w-[280px] sm:hidden">
-            <div className="grid">
-              {MODULES.map((mod, k) => {
-                const src = phoneVariant(mod.shots.desktop.src) ?? mod.shots.desktop.src;
-                return (
-                  <Img
-                    key={mod.slug}
-                    src={src}
-                    srcSet={shotSrcSet(src)}
-                    sizes="280px"
-                    alt={k === i ? mod.shots.desktop.alt : ""}
-                    aria-hidden={k !== i}
-                    width={560}
-                    height={1212}
-                    loading="lazy"
-                    decoding="async"
-                    className={`[grid-area:1/1] transition-opacity duration-500 ${k === i ? "opacity-100" : "opacity-0"}`}
-                  />
-                );
-              })}
-            </div>
-          </figure>
+          <div className="st-coupe sm:hidden">
+            <figure className="st-phone mx-auto w-[68%] max-w-[280px]">
+              <div className="grid">
+                {MODULES.map((mod, k) => {
+                  const src = phoneVariant(mod.shots.desktop.src) ?? mod.shots.desktop.src;
+                  return (
+                    <Img
+                      key={mod.slug}
+                      src={src}
+                      srcSet={shotSrcSet(src)}
+                      sizes="280px"
+                      alt={k === i ? mod.shots.desktop.alt : ""}
+                      aria-hidden={k !== i}
+                      width={560}
+                      height={1212}
+                      loading="lazy"
+                      decoding="async"
+                      className={`[grid-area:1/1] transition-opacity duration-500 ${k === i ? "opacity-100" : "opacity-0"}`}
+                    />
+                  );
+                })}
+              </div>
+            </figure>
+          </div>
           <figure className="st-browser hidden sm:block">
             <div className="st-browser-bar" aria-hidden>
               <i />

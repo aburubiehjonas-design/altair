@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import {
   createInventory,
+  listItems,
   lastPricesUnchecked,
   saveInventoryCounts,
   validateInventory,
@@ -431,5 +432,20 @@ describe("Perte supérieure au stock connu", () => {
     expect(typo.quantity).toBe("1500.0000");
     expect(typo.beyondStock?.known.toString()).toBe(known.toString());
     await cancelLoss(A.ctx, typo.id, "faute de frappe");
+  });
+});
+
+describe("Produit archivé pendant un comptage (appli Commande, tour 50)", () => {
+  it("reste sur la feuille s'il est déjà compté, sinon il en sort", async () => {
+    const product = async (name: string) => (await createProduct(A.ctx, { name, unit: "kg", category: "food" })).id;
+    const compte = await product("Tour50 compté");
+    const oublie = await product("Tour50 pas compté");
+    await setProductArchived(A.ctx, compte, true);
+    await setProductArchived(A.ctx, oublie, true);
+    const ids = async (keep: string[]) => (await listItems(A.ctx, undefined, keep)).map((i) => i.id);
+    expect(await ids([])).not.toContain(compte);
+    expect(await ids([compte])).toContain(compte);
+    expect(await ids([compte])).not.toContain(oublie);
+    expect((await listItems(B.ctx, undefined, [compte])).map((i) => i.id)).not.toContain(compte);
   });
 });
