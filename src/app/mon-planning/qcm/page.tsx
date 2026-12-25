@@ -50,7 +50,7 @@ export default async function MyQuizPage() {
           Pointez votre arrivée, puis revenez ici. Il ne se fait jamais sur votre temps libre.
         </EmptyState>
       )}
-      {q.state === "ouvert" && <QuizForm quizId={q.quizId} questions={q.questions} />}
+      {q.state === "ouvert" && <QuizForm key={q.quizId} quizId={q.quizId} questions={q.questions} />}
       {q.state === "fait" && (
         <>
           <section className="rounded-2xl border border-border bg-surface p-5 text-center" data-my-mark>

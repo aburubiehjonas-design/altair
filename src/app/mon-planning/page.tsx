@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
@@ -10,7 +10,7 @@ import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { myPendingSignatures } from "@/lib/services/team/planning-signatures";
 import { isPlanningOnly } from "@/lib/team/access-parts";
-import { myCounters } from "@/lib/services/team/my-counters";
+import { myCounters, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { myQuizStatus } from "@/lib/services/administratif/administratif-qcm";
@@ -108,6 +108,10 @@ export default async function MyPlanningApp({
   const toSign = pending.filter((p) => !(p.upToDate && p.signedAt));
   const monday = mondayOf(date);
   const thisWeek = monday === mondayOf(today);
+  // Une absence constatée ou un service écourté restait compté en entier ici, et pas dans « Mes heures » (tour 59).
+  const weekMinutes = w.published
+    ? ((await myWeekMinutes(s.ctx, monday, { month: counters?.month, today })) ?? w.minutes)
+    : w.minutes;
   return (
     <>
       <h1 className="mb-3 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
@@ -342,8 +346,18 @@ export default async function MyPlanningApp({
                         )}
                         {x.note && <p className="text-xs text-muted">{x.note}</p>}
                         {x.validated && (
-                          <p className="mt-0.5 flex items-center gap-1 text-xs text-success">
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                          // Une absence n'est pas une bonne nouvelle : ni coche ni vert (tour 60).
+                          <p
+                            className={cn(
+                              "mt-0.5 flex items-center gap-1 text-xs",
+                              x.noShow ? "text-danger" : "text-success",
+                            )}
+                          >
+                            {x.noShow ? (
+                              <X className="h-3.5 w-3.5" aria-hidden />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                            )}
                             {x.noShow
                               ? "Absence constatée"
                               : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}
@@ -370,8 +384,9 @@ export default async function MyPlanningApp({
               </Link>
             </p>
           )}
-          <p className="mt-1 text-center text-sm text-muted">
-            Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong>
+          <p className="mt-1 text-center text-sm text-muted" data-week-total>
+            Total de la semaine : <strong className="text-fg">{fmtHours(weekMinutes)}</strong>
+            {weekMinutes !== w.minutes && <span data-week-planned> ({fmtHours(w.minutes)} au planning)</span>}
           </p>
           {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
           <p className="text-center text-sm">

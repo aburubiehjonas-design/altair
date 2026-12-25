@@ -10,10 +10,13 @@ import type { Color, PDFDocument, PDFFont, PDFPage } from "pdf-lib";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 
 const DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans";
-/** Dans l'ordre d'essai : arabe, hébreu, cyrillique, grec ; puis chinois et japonais (sans gras). */
+const FONTS = "/usr/share/fonts/truetype";
+/** Dans l'ordre d'essai : arabe, hébreu, cyrillique, grec ; chinois et japonais ; coréen ; thaï. */
 const FILES = [
   { regular: `${DEJAVU}.ttf`, bold: `${DEJAVU}-Bold.ttf` },
   { regular: "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", bold: null },
+  { regular: `${FONTS}/nanum/NanumGothic.ttf`, bold: `${FONTS}/nanum/NanumGothicBold.ttf` },
+  { regular: `${FONTS}/tlwg/Garuda.ttf`, bold: `${FONTS}/tlwg/Garuda-Bold.ttf` },
 ];
 
 const RTL = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
@@ -102,6 +105,9 @@ function texts(v: unknown, out: string[] = []): string[] {
   return out;
 }
 
+/** Voyelle ou ton qui s'accroche à une lettre thaïe : sans lui, le mot change. Les accents latins n'en sont pas. */
+const OWN_MARK = /(?=\p{M})\P{Script=Inherited}/u;
+
 /** Lettres que ni Helvetica ni une lettre de base équivalente ne savent rendre. */
 export function foreignLetters(content: unknown, charset: ReadonlySet<number>): Set<string> {
   const out = new Set<string>();
@@ -111,7 +117,7 @@ export function foreignLetters(content: unknown, charset: ReadonlySet<number>): 
       const code = c.codePointAt(0)!;
       if (code < 0x100 || seen.has(c)) continue;
       seen.add(c);
-      if (!charset.has(code) && pdfFallback(c, charset) === "?") out.add(c);
+      if (!charset.has(code) && (OWN_MARK.test(c) || pdfFallback(c, charset) === "?")) out.add(c);
     }
   }
   return out;

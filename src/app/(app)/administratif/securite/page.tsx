@@ -49,8 +49,10 @@ import {
   DeviceFields,
   EntryCorrect,
   EntryFields,
+  GearCorrect,
   GearForm,
   PeopleProvider,
+  TrainingCorrect,
   TrainingForm,
   VigilanceForm,
 } from "./row-forms";
@@ -401,7 +403,14 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              {g.cancelledAt ? <Restore id={g.id} action={restoreEntryAction} /> : <CancelRow id={g.id} of="entry" />}
+              {g.cancelledAt ? (
+                <Restore id={g.id} action={restoreEntryAction} />
+              ) : (
+                <div className={rowActions}>
+                  <GearCorrect g={g} today={today} />
+                  <CancelRow id={g.id} of="entry" />
+                </div>
+              )}
             </li>
           ))}
         />
@@ -459,13 +468,16 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <ActionForm
-                action={r.cancelled ? restoreTrainingAction : cancelTrainingAction}
-                hidden={{ id: r.id }}
-                submit={r.cancelled ? "Remettre au registre" : "Annuler"}
-                confirm={r.cancelled ? undefined : "Annuler cette formation ? Vous pourrez la remettre."}
-                buttonClass={r.cancelled ? small : quiet}
-              />
+              <div className={rowActions}>
+                {!r.cancelled && <TrainingCorrect t={r} today={today} />}
+                <ActionForm
+                  action={r.cancelled ? restoreTrainingAction : cancelTrainingAction}
+                  hidden={{ id: r.id }}
+                  submit={r.cancelled ? "Remettre au registre" : "Annuler"}
+                  confirm={r.cancelled ? undefined : "Annuler cette formation ? Vous pourrez la remettre."}
+                  buttonClass={r.cancelled ? small : quiet}
+                />
+              </div>
             </li>
           ))}
         />

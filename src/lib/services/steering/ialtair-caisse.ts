@@ -1,10 +1,11 @@
 /** Réponses d'IA.LTAIR sur ce que la caisse compte en plus du chiffre d'affaires : tickets, articles, remises, annulations. */
-import { toDecimal } from "@/lib/finance";
+import { D, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { compteDeCaisse } from "@/lib/ialtair/precision";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
+import { ventes } from "@/lib/services/steering/ialtair-finance";
 import { blocChiffres, lienPeriode, periodeDe, references, type Demande } from "@/lib/services/steering/ialtair-commun";
 
 /** « Combien d'articles vendus hier ? » : la somme des quantités, ou rien si la caisse ne les envoie pas toutes. */
@@ -45,10 +46,16 @@ export async function caisse(d: Demande): Promise<Bloc> {
   const liens = [lienPeriode(d, "/ventes/tickets", "Voir les tickets", p)];
   const vide = "Je n'ai aucune vente sur cette période.";
   if (quoi === "tickets") {
+    // « Combien de tickets par jour ? » : la moyenne des jours de vente d'abord.
+    const jours = /(?<= |^)par jour(?= |$)/.test(d.texte) ? (await ventes(d, p.period)).parJour.size : 0;
+    const parJour =
+      jours > 1 && k.tickets.value !== null
+        ? `${toDecimal(k.tickets.value).div(jours).toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} tickets par jour de vente en moyenne (${jours} jours). En tout : `
+        : "";
     const e = a ? evolution(k.tickets, a.tickets, minuscule(c.avantDit)) : null;
     return blocChiffres("caisse", d, p, {
       titre: "Tickets de caisse",
-      texte: lineCount ? `${valeur(k.tickets)} tickets, ${valeur(k.averageTicketTtc)} TTC par ticket.` : vide,
+      texte: lineCount ? `${parJour}${valeur(k.tickets)} tickets, ${valeur(k.averageTicketTtc)} TTC par ticket.` : vide,
       points: e ? [`Tickets ${e}.`] : [],
       chiffres: lineCount
         ? [

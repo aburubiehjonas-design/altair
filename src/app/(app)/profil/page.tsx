@@ -26,6 +26,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listDevices } from "@/lib/services/account/connected-devices";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { PACKS, pathHidden, viewOf } from "@/lib/modules/packs";
+import { nomsComptesARelier } from "@/lib/modules/comptes-a-relier";
 import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstallCard } from "@/components/shell/install-hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
@@ -74,6 +75,7 @@ export default async function ProfilePage({
     : null;
 
   const view = viewOf(s.org);
+  const comptes = nomsComptesARelier(s.ctx, view);
   const openPacks = PACKS.filter((p) => view.packs.includes(p.code) && !pathHidden(p.dashboard, view)).map(
     (p) => p.label,
   );
@@ -91,7 +93,7 @@ export default async function ProfilePage({
   const structure = canStructure && opens("/administration");
   const team = hasPermission(s.ctx, "members.manage") && opens("/administration/membres");
   const modules = canStructure && opens("/administration/modules");
-  const links = opens("/administration/connexions");
+  const links = comptes.length > 0 && opens("/administration/connexions");
   const journal = hasPermission(s.ctx, "audit.view") && opens("/administration/journal");
   const initials =
     st.displayName
@@ -301,7 +303,7 @@ export default async function ProfilePage({
                 href="/administration/connexions"
                 icon={Plug}
                 label="Connexions"
-                hint="Google, Facebook, Instagram, Pennylane"
+                hint={comptes.join(", ")}
               />
             )}
             {journal && (

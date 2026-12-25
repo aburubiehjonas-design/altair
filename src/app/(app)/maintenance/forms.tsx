@@ -94,6 +94,70 @@ function EquipmentPicker({
 
 const SEVERITY_ICON: Record<string, typeof Wrench> = { bloquant: OctagonX, genant: TriangleAlert, mineur: Wrench };
 
+/** Photo réduite avant l'envoi, avec son aperçu. */
+function usePhoto() {
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const onFile = async (f?: File) => {
+    if (!f) return;
+    const b = await shrinkPhoto(f);
+    setPhoto(b);
+    setPreview((p) => {
+      if (p) URL.revokeObjectURL(p);
+      return URL.createObjectURL(b);
+    });
+  };
+  const into = (fd: FormData) => {
+    fd.delete("photoInput");
+    if (photo) fd.set("photo", photo, "panne.jpg");
+  };
+  return { preview, onFile, into };
+}
+
+function PhotoField({
+  id,
+  photo: { preview, onFile },
+  label = "Ajouter une photo (facultatif)",
+}: {
+  id: string;
+  photo: ReturnType<typeof usePhoto>;
+  label?: string;
+}) {
+  return (
+    <>
+      <input
+        id={id}
+        name="photoInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="peer sr-only"
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      {preview ? (
+        <div className="flex items-center gap-3">
+          <Img
+            src={preview}
+            alt="Photo de la panne"
+            className="h-20 w-20 rounded-xl border border-border object-cover"
+          />
+          <label htmlFor={id} className="inline-flex min-h-11 cursor-pointer items-center text-sm text-accent">
+            Reprendre la photo
+          </label>
+        </div>
+      ) : (
+        <label
+          htmlFor={id}
+          className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg peer-focus-visible:border-accent peer-focus-visible:text-fg touch-manipulation"
+        >
+          <Camera className="h-4 w-4" aria-hidden />
+          {label}
+        </label>
+      )}
+    </>
+  );
+}
+
 /** Signaler une panne au téléphone : équipement, gravité, ce qui ne va pas, photo. */
 export function IssueForm({
   equipment,
@@ -116,21 +180,10 @@ export function IssueForm({
   const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
   const [eq, setEq] = useState(selected ?? "");
   const [sev, setSev] = useState("genant");
-  const [photo, setPhoto] = useState<Blob | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const photo = usePhoto();
   const already = known.filter((k) => k.equipmentId === eq);
-  const onFile = async (f?: File) => {
-    if (!f) return;
-    const b = await shrinkPhoto(f);
-    setPhoto(b);
-    setPreview((p) => {
-      if (p) URL.revokeObjectURL(p);
-      return URL.createObjectURL(b);
-    });
-  };
   const submit = (fd: FormData) => {
-    fd.delete("photoInput");
-    if (photo) fd.set("photo", photo, "panne.jpg");
+    photo.into(fd);
     dispatch(fd);
   };
   const onSubmit = useKeptSubmit(s, submit);
@@ -216,35 +269,7 @@ export function IssueForm({
           />
         </div>
         <div>
-          <input
-            id="is-photo"
-            name="photoInput"
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={(e) => onFile(e.target.files?.[0])}
-          />
-          {preview ? (
-            <div className="flex items-center gap-3">
-              <Img
-                src={preview}
-                alt="Photo de la panne"
-                className="h-20 w-20 rounded-xl border border-border object-cover"
-              />
-              <label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">
-                Reprendre la photo
-              </label>
-            </div>
-          ) : (
-            <label
-              htmlFor="is-photo"
-              className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation"
-            >
-              <Camera className="h-4 w-4" aria-hidden />
-              Ajouter une photo (facultatif)
-            </label>
-          )}
+          <PhotoField id="is-photo" photo={photo} />
         </div>
         <Msg s={s} />
         <button
@@ -265,7 +290,14 @@ export function CorrectIssueForm({
   equipment,
   severities,
 }: {
-  issue: { id: string; equipmentId: string; title: string; description: string | null; severity: string };
+  issue: {
+    id: string;
+    equipmentId: string;
+    title: string;
+    description: string | null;
+    severity: string;
+    hasPhoto: boolean;
+  };
   /** Vide : la panne a déjà un devis, une facture ou une intervention, son équipement ne change plus. */
   equipment: { id: string; name: string }[];
   severities: readonly Opt[];
@@ -273,7 +305,12 @@ export function CorrectIssueForm({
   const [s, action, pending] = useActionState(sansCoupure(correctIssueAction), idle);
   const [open, setOpen] = useState(false);
   const loadedAt = useLoadedAt(issue);
-  const actionSubmit = useKeptSubmit(s, action);
+  const photo = usePhoto();
+  const submit = (fd: FormData) => {
+    photo.into(fd);
+    action(fd);
+  };
+  const actionSubmit = useKeptSubmit(s, submit);
   if (!open)
     return (
       <button
@@ -285,7 +322,7 @@ export function CorrectIssueForm({
       </button>
     );
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-3" data-correct-issue>
+    <form action={submit} onSubmit={actionSubmit} className="space-y-3" data-correct-issue>
       <OpenedSince loadedAt={loadedAt} />
       <input type="hidden" name="id" value={issue.id} />
       {equipment.length > 1 ? (
@@ -328,6 +365,15 @@ export function CorrectIssueForm({
           defaultValue={issue.description ?? ""}
           className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs"
         />
+      </div>
+      <div className="space-y-2">
+        <PhotoField id="ci-photo" photo={photo} label={issue.hasPhoto ? "Remplacer la photo" : undefined} />
+        {issue.hasPhoto && !photo.preview && (
+          <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">
+            <input type="checkbox" name="removePhoto" value="oui" className="h-4 w-4" />
+            Retirer la photo pour de bon
+          </label>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>

@@ -98,6 +98,12 @@ describe("réputation", () => {
     await expect(saveNote(A.ctx, id, "a".repeat(2001))).rejects.toThrow(/Note trop longue/);
     await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"));
     const vide = versionTexte(null);
+    // Réponse d'un collègue enregistrée pendant la saisie (tour 51) : gardée ; le même envoi refait après une coupure passe.
+    const sansReponse = versionTexte(null);
+    await expect(
+      saveReply(A.ctx, id, "Une autre réponse, plus courte.", undefined, undefined, sansReponse),
+    ).rejects.toThrow(/modifié par quelqu'un/);
+    await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"), undefined, sansReponse);
     await saveNote(A.ctx, id, "Rappelée, offert un dessert", undefined, vide);
     // Un collègue avait la page ouverte avant cette note : la sienne ne la remplace pas sans qu'il l'ait lue.
     await expect(saveNote(A.ctx, id, "Rien à signaler", undefined, vide)).rejects.toThrow(/modifié par quelqu'un/);

@@ -35,6 +35,9 @@ function annoncerReponse(f: FormData) {
     window.dispatchEvent(new CustomEvent(REPONSE_RECUE, { detail: ouvert }));
 }
 
+/** Événement : réponse d'un formulaire, gardée si la page se recharge aussitôt (`src/lib/web/reponse-rechargee.ts`). */
+export const REPONSE_FORMULAIRE = "altair:reponse-formulaire";
+
 /** Requête qui n'a pas abouti : texte de l'erreur selon Chrome, Safari et Firefox, ou serveur qui redémarre. */
 export function estCoupureReseau(e: unknown): boolean {
   return (
@@ -77,6 +80,7 @@ export const sansCoupure =
       const r = await (options?.attente ? avecDelai(envoi, options.attente(f)) : envoi);
       if (cle) finEnvoi(cle, false);
       annoncerReponse(f);
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(REPONSE_FORMULAIRE, { detail: r }));
       return r?.status === "error" ? garder(r) : r;
     } catch (e) {
       if (estCoupureReseau(e)) {
