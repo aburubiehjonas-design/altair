@@ -36,7 +36,7 @@ export default async function MyAccountPage() {
           <PhotoRow photo={photoUrl(s.user.id, s.user.photoAt)} />
           <NameRow name={st.displayName} employee={account.employee} />
           <SettingsDisclosure icon={KeyRound} label="Mot de passe" hint="12 caractères au moins" data-password-card>
-            <PasswordForm />
+            <PasswordForm email={s.user.email} />
           </SettingsDisclosure>
           {devices && <DevicesRow connected={devices.connected.length} href="/mon-planning/compte/appareils" />}
         </SettingsGroup>

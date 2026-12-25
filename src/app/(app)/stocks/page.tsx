@@ -268,7 +268,8 @@ export default async function StockPage({
         )}
         {noInventory && (
           <p className="mb-4 rounded-tile border border-info/25 bg-info/8 px-4 py-3 text-xs leading-relaxed text-info">
-            Aucun inventaire validé pour cet établissement : le stock part d&apos;un premier comptage.{" "}
+            Aucun inventaire validé pour cet établissement : quantités, valeur et état sont une donnée manquante. Ils
+            s&apos;affichent dès le premier comptage.{" "}
             <Link href="/stocks/inventaires" className="underline">
               Faire un inventaire
             </Link>
@@ -296,18 +297,20 @@ export default async function StockPage({
               <thead>
                 <tr>
                   <th>Produit</th>
-                  <th className="text-right">En stock</th>
-                  <th
-                    className="text-right"
-                    title="Stock en continu (dernier inventaire + entrées − pertes) − consommation théorique (ventes × fiches) depuis le dernier inventaire. Estimation de gestion, ne remplace pas le stock en continu."
-                  >
-                    Théorique
-                  </th>
+                  {!noInventory && <th className="text-right">En stock</th>}
+                  {!noInventory && (
+                    <th
+                      className="text-right"
+                      title="Stock en continu (dernier inventaire + entrées − pertes) − consommation théorique (ventes × fiches) depuis le dernier inventaire. Estimation de gestion, ne remplace pas le stock en continu."
+                    >
+                      Théorique
+                    </th>
+                  )}
                   <th className="text-right">Minimum / cible</th>
-                  <th className="text-right">À commander</th>
+                  {!noInventory && <th className="text-right">À commander</th>}
                   <th className="text-right">Dernier prix HT</th>
-                  <th className="text-right">Valeur HT</th>
-                  <th>État</th>
+                  {!noInventory && <th className="text-right">Valeur HT</th>}
+                  {!noInventory && <th>État</th>}
                 </tr>
               </thead>
               <tbody>
@@ -333,25 +336,31 @@ export default async function StockPage({
                         </span>
                       </span>
                     </td>
-                    <td data-label="En stock" className="num text-right font-medium">
-                      {r.quantity === null ? (
-                        <span
-                          className="text-xs font-normal text-muted"
-                          title={r.uncounted ? "Case laissée vide au dernier inventaire." : "Aucun inventaire validé."}
-                        >
-                          {r.uncounted ? "Non compté" : "Donnée manquante"}
-                        </span>
-                      ) : (
-                        unitCount(r.quantity, r.item.unit)
-                      )}
-                    </td>
-                    <td
-                      data-label="Théorique"
-                      className={`num text-right ${vide(r.quantity === null)}`}
-                      data-theoretical={r.item.name}
-                    >
-                      {theoCell(r)}
-                    </td>
+                    {!noInventory && (
+                      <td data-label="En stock" className="num text-right font-medium">
+                        {r.quantity === null ? (
+                          <span
+                            className="text-xs font-normal text-muted"
+                            title={
+                              r.uncounted ? "Case laissée vide au dernier inventaire." : "Aucun inventaire validé."
+                            }
+                          >
+                            {r.uncounted ? "Non compté" : "Donnée manquante"}
+                          </span>
+                        ) : (
+                          unitCount(r.quantity, r.item.unit)
+                        )}
+                      </td>
+                    )}
+                    {!noInventory && (
+                      <td
+                        data-label="Théorique"
+                        className={`num text-right ${vide(r.quantity === null)}`}
+                        data-theoretical={r.item.name}
+                      >
+                        {theoCell(r)}
+                      </td>
+                    )}
                     <td
                       data-label="Minimum / cible"
                       className={`num whitespace-nowrap text-right text-muted ${vide(!r.minStock && !r.targetStock)}`}
@@ -360,9 +369,11 @@ export default async function StockPage({
                         ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
                         : "—"}
                     </td>
-                    <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
-                      {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
-                    </td>
+                    {!noInventory && (
+                      <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
+                        {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
+                      </td>
+                    )}
                     <td data-label="Dernier prix HT" className="num text-right">
                       {r.price ? (
                         <span
@@ -382,37 +393,41 @@ export default async function StockPage({
                         </span>
                       )}
                     </td>
-                    <td data-label="Valeur HT" className={`num text-right ${vide(r.quantity === null && !r.value)}`}>
-                      {r.value ? (
-                        <span
-                          title={
-                            r.unitCost && r.method !== "dernier_prix"
-                              ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}`
-                              : undefined
-                          }
-                        >
-                          {formatEUR(r.value)}
-                        </span>
-                      ) : (
-                        <span
-                          data-manque="Il manque le prix ou le comptage d'un produit pour calculer sa valeur."
-                          className="text-xs text-muted"
-                        >
-                          Donnée manquante
-                        </span>
-                      )}
-                    </td>
-                    <td data-label="État" className="-order-1">
-                      {statusBadge(r)}
-                      {r.levelSource === "theorique" && (
-                        <span
-                          className="ml-1 text-xs text-muted"
-                          title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)"
-                        >
-                          théo.
-                        </span>
-                      )}
-                    </td>
+                    {!noInventory && (
+                      <td data-label="Valeur HT" className={`num text-right ${vide(r.quantity === null && !r.value)}`}>
+                        {r.value ? (
+                          <span
+                            title={
+                              r.unitCost && r.method !== "dernier_prix"
+                                ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}`
+                                : undefined
+                            }
+                          >
+                            {formatEUR(r.value)}
+                          </span>
+                        ) : (
+                          <span
+                            data-manque="Il manque le prix ou le comptage d'un produit pour calculer sa valeur."
+                            className="text-xs text-muted"
+                          >
+                            Donnée manquante
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    {!noInventory && (
+                      <td data-label="État" className="-order-1">
+                        {statusBadge(r)}
+                        {r.levelSource === "theorique" && (
+                          <span
+                            className="ml-1 text-xs text-muted"
+                            title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)"
+                          >
+                            théo.
+                          </span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

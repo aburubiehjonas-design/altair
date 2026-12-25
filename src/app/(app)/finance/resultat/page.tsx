@@ -1,5 +1,6 @@
 import { todayParis } from "@/lib/web/scope";
 import { LateSalesAlert } from "@/components/finance/late-sales";
+import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { InvoiceLink } from "@/components/purchasing/invoice-link";
@@ -137,6 +138,7 @@ export default async function ResultPage({
           new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]))
         }
       />
+      <UninvoicedAlert warnings={r.operatingResult.warnings} />
       {volumeNotice && (
         <div className="mb-4" data-sales-volume>
           <Alert tone="info" title="Indicateurs de ventes détaillés non affichés">
@@ -702,8 +704,8 @@ export default async function ResultPage({
                     </PhoneTable>
                     {sales.paymentSingleMethodLimit && (
                       <p className="mt-2 text-xs text-muted">
-                        Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format v1
-                        (un mode par ligne) : importez au format ALTAIR v2 avec des lignes de paiement.
+                        Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format
+                        simple (un mode par ligne) : importez au format détaillé avec des lignes de paiement.
                       </p>
                     )}
                   </div>

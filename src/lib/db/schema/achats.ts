@@ -2302,5 +2302,5 @@ export interface PendingPriceLine {
   newPrice: string | null;
   oldPrice: string | null;
   variation: string | null;
-  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau" | "non_verifie";
+  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "unite" | "nouveau" | "non_verifie";
 }

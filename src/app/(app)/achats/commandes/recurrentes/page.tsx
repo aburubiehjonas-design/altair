@@ -1,6 +1,7 @@
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -8,7 +9,7 @@ import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { listOrderTemplates, templateItemOptions } from "@/lib/services/purchasing/order-templates";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { TemplateForm } from "./template-form";
 import { prepareTemplateAction, toggleTemplateAction } from "./actions";
@@ -95,20 +96,27 @@ export default async function OrderTemplatesPage({
       </Card>
       {canManage && suppliers.length > 0 && scope.establishments.length > 0 && (
         <Card>
-          <CardTitle>Nouvelle commande récurrente</CardTitle>
-          <TemplateForm
-            id={null}
-            establishments={scope.establishments}
-            suppliers={suppliers}
-            items={items}
-            initial={{
-              establishmentId: scope.establishments[0]!.id,
-              supplierId: "",
-              name: "",
-              weekdays: [],
-              lines: [],
-            }}
-          />
+          {/* Une liste existe déjà : la page montre d'abord les commandes, le formulaire s'ouvre d'un toucher. */}
+          <details open={!list.length} data-template-new>
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lead font-semibold text-fg">
+              <Plus className="h-4 w-4 text-accent" aria-hidden /> Nouvelle commande récurrente
+            </summary>
+            <div className="mt-3">
+              <TemplateForm
+                id={null}
+                establishments={scope.establishments}
+                suppliers={suppliers}
+                items={items}
+                initial={{
+                  establishmentId: scope.establishments[0]!.id,
+                  supplierId: "",
+                  name: "",
+                  weekdays: [],
+                  lines: [],
+                }}
+              />
+            </div>
+          </details>
         </Card>
       )}
     </>

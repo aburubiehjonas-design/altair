@@ -94,6 +94,20 @@ describe("Import de mercuriale", () => {
     expect(packs[0]!.status).toBe("sans_colis");
   });
 
+  it("signale un prix donné dans une autre unité que la fiche (C03-220)", async () => {
+    const p = await previewPriceList(
+      A.ctx,
+      sup,
+      csv("Réf;Désignation;Prix HT;Unité\nB01;Beurre doux;48,00;Carton\n;Lait entier;0,98;Bidon\n;Safran;3,50;100 g\n"),
+      "unit",
+    );
+    expect(p.map((l) => [l.newPrice, l.status, l.proposal?.unit ?? null, l.proposal?.priceHt ?? null])).toEqual([
+      ["48", "unite_differente", null, null],
+      ["0.98", "baisse", null, null],
+      ["3.5", "non_reconnu", "kg", "35"],
+    ]);
+  });
+
   it("applique les prix, rattache le fournisseur, historise et recalcule les fiches au prix du jour", async () => {
     const r = await saveRecipe(A.ctx, null, {
       name: "Beurre blanc",

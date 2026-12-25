@@ -30,6 +30,7 @@ import {
   updateCatalogItem,
 } from "@/lib/services/platform/platform-catalog";
 import { setFamilyIcon } from "@/lib/services/platform/platform-family-icons";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
@@ -118,9 +119,7 @@ export async function importCatalogAction(_p: FormState, f: FormData): Promise<F
   if (list.some((x) => x.size > 10 * 1024 * 1024))
     return { status: "error", message: "Fichier trop lourd (10 Mo au plus)." };
   try {
-    const files = await Promise.all(
-      list.map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })),
-    );
+    const files = await Promise.all(list.map(async (x) => ({ name: x.name, bytes: await octetsRecus(x) })));
     const r = await importCatalog(
       a.userId,
       files,

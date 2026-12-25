@@ -305,3 +305,31 @@ personne qui l'a demandé.
 - `Money` et `Decimal` coûtent cher ligne à ligne : au-delà de quelques milliers de lignes, additionner avec `ExactSum`.
 - Mesurer avec un très gros restaurant fictif (`loadtest/gros-restaurant.sql`), et comparer les résultats au centime avec
   l'ancien code.
+
+## 29. Un gros fichier importé (C12-119 à C12-121)
+
+- Rapprocher deux listes : ranger l'une par clé (montant, nom, référence) dans une `Map`, puis chercher ; jamais `filter` ou `find`
+  sur toute la liste pour chaque ligne du fichier (`invoicesByAmount`, `nameFinder`).
+- Appliquer un fichier : tout lire en une requête, calculer ligne à ligne, écrire par lots de 500. Une requête par ligne tient les
+  fiches verrouillées pendant tout l'import (`applyPriceList`).
+- Une boucle sur les lignes du fichier appelle `souffleur()`.
+- Pour réécrire un import, faire tourner l'ancien et le nouveau code sur les mêmes fichiers fictifs tirés au hasard et comparer toutes
+  les tables écrites, journal compris.
+
+## 30. Aucun service extérieur attendu pendant une transaction (C12-052, C12-122)
+
+- Lire l'annuaire, envoyer un dépôt ou un e-mail se fait avant ou après la transaction, jamais dedans : la connexion et les lignes
+  verrouillées attendraient la réponse. Le test `transactions-sans-reseau` suit les appels de fichier en fichier.
+- Empêcher deux envois en même temps : `siLibre` (`src/lib/db/verrou.ts`), dont le verrou vit hors du pool.
+
+## 31. Compter sur des millions de lignes (C12-012)
+
+- Réduire d'abord la grande table à ses colonnes utiles (`GROUP BY` sur les colonnes brutes, date ramenée à une tranche par
+  `width_bucket`), puis joindre les noms et calculer les textes sur le résultat.
+- Plusieurs chiffres d'une même page se calculent sur une seule lecture (`WITH … AS MATERIALIZED`).
+
+## 32. Une connexion empruntée revient toujours (CA12-01)
+
+- Une transaction passe par `db.transaction` : `src/lib/db/pool.ts` rend la connexion même quand « begin » échoue. Un `pool.connect()`
+  à la main se termine par un `finally { client.release() }`.
+- Après chaque mise à jour de Drizzle, relancer `connexions-rendues.test.ts`.

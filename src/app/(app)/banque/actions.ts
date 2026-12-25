@@ -24,6 +24,7 @@ import {
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -96,7 +97,7 @@ export async function importAction(_p: ImportResult, f: FormData): Promise<Impor
   if (file.size > MAX_STATEMENT_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo au plus)." };
   if (!/\.(csv|txt|ofx|qfx)$/i.test(file.name))
     return { status: "error", message: "Format attendu : CSV ou OFX (téléchargé depuis votre banque en ligne)." };
-  const bytes = Buffer.from(await file.arrayBuffer());
+  const bytes = Buffer.from(await octetsRecus(file));
   let content: string;
   try {
     content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);

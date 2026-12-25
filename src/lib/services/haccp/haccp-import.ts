@@ -13,6 +13,7 @@ import { parisDayBetween } from "@/lib/db/paris-day";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
+import { lotCite } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
@@ -475,7 +476,7 @@ export async function searchImportedLot(
         inArray(R.establishmentId, establishmentIds),
         inArray(R.kind, ["tracabilite", "receptions"]),
         isNull(R.cancelledAt),
-        or(contient(R.item, like), contient(R.detail, like)),
+        or(contient(R.item, like), contient(R.detail, like), lotCite(sql`concat_ws(' · ', ${R.item}, ${R.detail})`, q)),
       ),
     )
     .orderBy(desc(R.occurredAt))

@@ -12,6 +12,12 @@ describe("affichage des nombres (tour 5 Marketing)", () => {
     expect(formatFigure(fig("4.5"))).toBe("4,5");
     expect(formatFigure(fig("0.0"))).toBe("0,0");
   });
+  it("une quantité au millième perd ses zéros inutiles (C19-223)", () => {
+    expect(plain(formatFigure(fig("1008.000")))).toBe("1 008");
+    expect(formatFigure(fig("1.250"))).toBe("1,25");
+    expect(formatFigure(fig("0.125"))).toBe("0,125");
+    expect(formatFigure(fig("53.80"))).toBe("53,80");
+  });
   it("met l'espace des milliers", () => {
     expect(plain(formatFigure(fig("13205")))).toBe("13 205");
     expect(plain(nombre(30004))).toBe("30 004");

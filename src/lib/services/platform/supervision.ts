@@ -26,6 +26,7 @@ import { STALE_DAYS, STALE_REASON, SUSPENSION_KIND } from "@/lib/services/core/m
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
 import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
+import { etatAntivirus } from "@/lib/files/antivirus";
 import { serverResources } from "@/lib/platform/server-resources";
 import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
@@ -38,6 +39,8 @@ export interface Check {
   detail: string;
   /** Ce qui ne va pas, nommé : quel restaurant, quoi, depuis quand (C14-011). */
   items?: { label: string; detail: string; organizationId: string }[];
+  /** Défauts regroupés dans cette ligne, tels que nommés dans `detail` (voir src/lib/platform/incidents.ts). */
+  parts?: string[];
 }
 
 /* ── Planificateur : état de la dernière passe (même processus que le site) ── */
@@ -328,6 +331,9 @@ export async function collectChecks(
     checks.push(await dbGuardCheck(dbx, now));
     // Ressources de la machine (C14-013) : disque, mémoire et charge.
     checks.push(...(await serverResources()));
+    // Antivirus des fichiers reçus (K-703) : ligne absente tant qu'il n'est pas installé.
+    const av = await etatAntivirus(now, env);
+    if (av) checks.push({ code: "antivirus", label: "Antivirus des fichiers reçus", ...av });
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({

@@ -39,6 +39,7 @@ import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { closeForCancelledSourceTx, openOnDay, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { motifSaisi } from "@/lib/format/motif";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -492,17 +493,21 @@ export const CLEANING_PRESET: readonly { zone: string; tasks: readonly [string, 
 export async function createCleaningPreset(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const [existing] = await dbx
-    .select({ id: schema.cleaningZones.id })
-    .from(schema.cleaningZones)
-    .where(and(eq(schema.cleaningZones.establishmentId, establishmentId), isNull(schema.cleaningZones.archivedAt)))
-    .limit(1);
-  if (existing) throw new HaccpError("Un plan de nettoyage existe déjà pour cet établissement.");
-  for (const z0 of CLEANING_PRESET) {
-    const zone = await saveZone(ctx, null, { establishmentId, name: z0.zone }, dbx);
-    for (const [name, frequency, method] of z0.tasks)
-      await saveCleaningTask(ctx, null, { zoneId: zone.id, name, frequency, method }, dbx);
-  }
+  // Tout ou rien, et un seul plan même si deux personnes appuient au même instant (C13-127).
+  await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `cleaning:${establishmentId}`);
+    const [existing] = await tx
+      .select({ id: schema.cleaningZones.id })
+      .from(schema.cleaningZones)
+      .where(and(eq(schema.cleaningZones.establishmentId, establishmentId), isNull(schema.cleaningZones.archivedAt)))
+      .limit(1);
+    if (existing) throw new HaccpError("Un plan de nettoyage existe déjà pour cet établissement.");
+    for (const z0 of CLEANING_PRESET) {
+      const zone = await saveZone(ctx, null, { establishmentId, name: z0.zone }, tx);
+      for (const [name, frequency, method] of z0.tasks)
+        await saveCleaningTask(ctx, null, { zoneId: zone.id, name, frequency, method }, tx);
+    }
+  });
 }
 
 export type PlanTask = typeof schema.cleaningTasks.$inferSelect & {

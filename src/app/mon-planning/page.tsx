@@ -227,8 +227,10 @@ export default async function MyPlanningApp({
       </div>
 
       {!w.published ? (
-        <EmptyState title="Planning pas encore publié">
-          Votre responsable n&apos;a pas encore publié le planning de cette semaine.
+        <EmptyState title={monday < mondayOf(today) ? "Pas de planning publié" : "Planning pas encore publié"}>
+          {monday < mondayOf(today)
+            ? "Aucun planning n'a été publié pour cette semaine passée."
+            : "Votre responsable n'a pas encore publié le planning de cette semaine."}
         </EmptyState>
       ) : (
         <>

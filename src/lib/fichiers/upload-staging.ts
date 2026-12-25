@@ -8,6 +8,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { REFUS_VIRUS } from "@/lib/files/antivirus";
+import { estInfecte } from "@/lib/services/core/fichiers-recus";
 import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
 
 export class FileUploadError extends Error {}
@@ -111,6 +113,10 @@ export async function takeUpload(
   const bytes = Buffer.concat(parts);
   if (bytes.length !== meta.size)
     throw new FileUploadError("Envoi incomplet : vérifiez votre connexion et redéposez le fichier.");
+  if (await estInfecte(bytes, owner.userId)) {
+    await rm(dirOf(uploadId), { recursive: true, force: true });
+    throw new FileUploadError(REFUS_VIRUS);
+  }
   return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), fileName: meta.fileName };
 }
 

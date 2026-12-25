@@ -78,6 +78,7 @@ import {
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -496,10 +497,15 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
   };
   const { socialSecurityEnc, ibanEnc, notes: _notes, ...rest } = me;
   const t = todayParis();
+  const current = contracts.find((c) => isActiveOn(c, t)) ?? null;
   return {
     employee: rest,
     establishmentName: est?.name ?? "",
-    current: contracts.find((c) => isActiveOn(c, t)) ?? null,
+    current,
+    /** Fin d'essai, renouvellement signé compris (C02-155). */
+    trialEndDate: current
+      ? ((await renewedTrialEnds(ctx.organizationId, [current], dbx)).get(current.id) ?? current.trialEndDate)
+      : null,
     contracts,
     socialSecurity: masked(socialSecurityEnc),
     iban: masked(ibanEnc),
@@ -614,12 +620,13 @@ export function sniffMime(b: Uint8Array): string | null {
   return null;
 }
 
-async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) {
+async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB, lock = false) {
   if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
-  const [e] = await dbx
+  const query = dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  const [e] = await (lock ? query.for("no key update") : query);
   if (!e) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
@@ -1673,11 +1680,12 @@ export async function grantEmployeeAccess(
   const want = accessForParts(parts);
   const kind = want.role;
   assertCanGive(ctx, want.permissions);
-  const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
-  if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
-  const email = e.email.trim().toLowerCase();
   return dbx.transaction(async (tx) => {
+    // Fiche verrouillée : accès donné et retiré, ou départ enregistré, au même instant (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
+    if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
+    const email = e.email.trim().toLowerCase();
     // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
     let [u] = await tx
       .select(userColumns)
@@ -2060,10 +2068,11 @@ export async function grantEmployeeAccessBulk(
 export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
-  const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
-  if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
   await dbx.transaction(async (tx) => {
+    // Fiche verrouillée : un accès donné au même instant est vu, donc bien retiré (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
+    if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
     const [m] = await tx
       .select()
       .from(schema.memberships)
@@ -2155,6 +2164,8 @@ export async function acceptInvite(
   const [u] = await dbx.select(userColumns).from(schema.users).where(eq(schema.users.id, inv.userId));
   if (!u || u.disabledAt || u.lastLoginAt)
     throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
+  const adresse = validatePasswordPolicy(password, u.email);
+  if (adresse) throw new SpaceError(adresse);
   // Le compte a rejoint une autre organisation depuis l'invitation : ce lien ne peut plus fixer son mot de passe.
   if (await hasOwnMembershipOutside(dbx, u.id, inv.organizationId))
     throw new SpaceError("Ce lien n'est plus valable : utilisez « mot de passe oublié » sur la page de connexion.");

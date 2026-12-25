@@ -533,13 +533,13 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   buttonClass={sideButton}
                 />
               )}
-              {!protectedOrg && !c.eraseOn && (
+              {!protectedOrg && (
                 <Link
                   href={`/plateforme/${c.id}/supprimer`}
                   className={`${sideButton} border-danger/30 text-danger hover:bg-danger/8`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
-                  Supprimer le client
+                  {c.eraseOn ? "Supprimer définitivement maintenant" : "Supprimer le client"}
                 </Link>
               )}
             </div>

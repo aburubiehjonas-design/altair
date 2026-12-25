@@ -21,7 +21,16 @@ describe("prix de vente : une marge n'est pas un coût matière", () => {
       "Prix de vente : 10,00 € HT, soit 11,00 € TTC avec une TVA de 10 %.",
     ],
     ["prix de vente pour un coût de 4,50 à 30 %", "Prix de vente : 15,00 € HT, soit 16,50 € TTC avec une TVA de 10 %."],
-    ["un vin acheté 8 euros vendu 32", "Marge : 24,00 € HT par portion, soit 75 % du prix."],
+    // 18 € TTC font 16,36 € HT ; moins 5 €, il reste 11,36 €, soit 69,44 %.
+    ["un plat à 18 euros il me coûte 5 euros c'est bien", "Marge : 11,36 € HT par portion, soit 69,44 % du prix."],
+    // 16 € TTC font 14,55 € HT ; moins 4,20 €, il reste 10,35 €.
+    [
+      "je vends un burger 16 euros TTC il me coûte 4,20 quelle est ma marge",
+      "Marge : 10,35 € HT par portion, soit 71,13 % du prix.",
+    ],
+    // 32 € TTC à 20 % font 26,67 € HT ; moins 8 €, il reste 18,67 €.
+    ["un vin acheté 8 euros vendu 32", "Marge : 18,67 € HT par portion, soit 70 % du prix."],
+    ["un vin acheté 8 euros vendu 32 euros ht", "Marge : 24,00 € HT par portion, soit 75 % du prix."],
   ])("« %s »", (q, attendu) => {
     expect(prix(q)).toBe(attendu);
   });
@@ -61,6 +70,35 @@ describe("calculette", () => {
       "quel prix pour gagner 10 euros sur un plat qui coûte 4 euros",
       "14,00 € HT, soit 15,40 € TTC avec une TVA de 10 %.",
     ],
+    [
+      "un plat à 15 euros TTC avec 30 % de coût matière je peux dépenser combien",
+      "4,09 € HT de marchandises au plus, pour rester à 30 % de coût matière.",
+    ],
+    [
+      "combien doit me coûter un plat vendu 20 euros",
+      "5,45 € HT de marchandises au plus, pour rester à 30 % de coût matière.",
+    ],
+    [
+      "j'ai 1200 euros de charges et 65 % de marge il faut vendre combien",
+      "1 846,15 € HT de ventes pour couvrir 1 200,00 € de charges.",
+    ],
+    ["180 euros de recette pour 12 couverts ça fait quel ticket moyen", "15,00 € chacun."],
+    ["partager 450 euros de pourboires entre 6", "75,00 € chacun."],
+    ["300 euros de matière pour 1000 euros de ventes ça fait quel ratio", "30 % des ventes."],
+    ["le chiffre est passé de 8000 à 9200 ça fait combien en pourcentage", "Hausse de 15 %."],
+    ["le chiffre est passé de 9200 à 8000 ça fait combien en pourcentage", "Baisse de 13 %."],
+    ["combien d'heures entre 17h30 et 23h15", "5 h 45, pause comprise."],
+    ["mon ca est passé de 180000 à 200000 quelle évolution", "Hausse de 11,1 %."],
+    ["entre 18h et 23h combien d'heures", "5 h, pause comprise."],
+    ["combien d'heures entre 18h et 1h30", "7 h 30, fin le lendemain, pause comprise."],
+    [
+      "une bouteille de 75 cl à 12 euros fait combien de verres de 12 cl",
+      "6 verres de 12 cl, soit 2,00 € de coût par verre.",
+    ],
+    ["combien de tva sur 3500 euros de ventes ttc à 10 %", "318,18 € de TVA dans 3 500,00 € TTC à 10 %."],
+    ["5 % de remise sur une note de 240 euros", "Il reste 228,00 € à payer : la remise est de 12,00 €."],
+    ["prix HT d'un menu à 25 euros", "22,73 € HT avec une TVA de 10 %, ou 20,83 € HT pour de l'alcool (20 %)."],
+    ["12 serveurs payés 1800 euros ça fait combien", "12 serveurs à 1 800,00 € font 21 600,00 €."],
   ])("« %s »", (q, attendu) => {
     expect(dire(q)).toBe(attendu);
   });
@@ -79,7 +117,22 @@ describe("calculette", () => {
     "coefficient pour 100 % de marge",
     "10 jours à 15 euros",
     "ca du 12 novembre",
+    "ventes entre 12h et 14h",
+    "un plat à 15 euros",
+    "combien de couverts entre 12h et 14h",
   ])("laisse passer « %s »", (q) => {
     expect(dire(q)).toBeUndefined();
   });
+  // Audit 360°, chantier 13, tour 52 : une fin de phrase répétée ne doit jamais bloquer le serveur.
+  it.each([" ca fait en tout", " ca fait combien au total", " en tout", " cela donne quoi", " combien"])(
+    "une fin répétée se lit d'un trait : « %s »",
+    (fin) => {
+      const debut = performance.now();
+      for (const n of [1, 12, 28]) {
+        dire(`12 plats à 15 €${fin.repeat(n)} !x`);
+        dire(`12 plats à 15 €${fin.repeat(n)} alors`);
+      }
+      expect(performance.now() - debut).toBeLessThan(1_000);
+    },
+  );
 });

@@ -178,7 +178,7 @@ export default async function ProfilePage({
             }
             data-password-card
           >
-            <PasswordForm />
+            <PasswordForm email={s.user.email} />
           </SettingsDisclosure>
           {mfaOn && (
             <SettingsDisclosure

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { tableClass } from "@/components/ui/primitives";
 import { deleteProductAction } from "../../achats/actions";
 
@@ -18,6 +18,8 @@ export interface OfferRow {
   normalized: string | null;
   missing: string | null;
   date: string;
+  /** Offre déjà au kilo, au litre ou à la pièce : son prix normalisé répète son prix. */
+  normalizedSame: boolean;
 }
 
 function Table({ rows, canDelete }: { rows: readonly OfferRow[]; canDelete: boolean }) {
@@ -38,7 +40,7 @@ function Table({ rows, canDelete }: { rows: readonly OfferRow[]; canDelete: bool
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td>
+              <td className="case-large -order-2">
                 <Link
                   prefetch={false}
                   href={`/achats/prix/${r.itemId}`}
@@ -47,7 +49,7 @@ function Table({ rows, canDelete }: { rows: readonly OfferRow[]; canDelete: bool
                   {r.name}
                 </Link>
               </td>
-              <td className="text-xs" data-label="Référence">
+              <td className={`text-xs ${vide(r.ref === "—")}`} data-label="Référence">
                 {r.ref}
               </td>
               <td className="num text-right whitespace-nowrap" data-label="Prix HT">
@@ -56,14 +58,14 @@ function Table({ rows, canDelete }: { rows: readonly OfferRow[]; canDelete: bool
               <td className="num text-right whitespace-nowrap" data-label="Contenu">
                 {r.content}
               </td>
-              <td className="num text-right" data-label="Prix normalisé">
+              <td className={`num text-right ${vide(r.normalizedSame)}`} data-label="Prix normalisé">
                 {r.normalized ?? <span className="text-xs text-warning">Donnée manquante ({r.missing})</span>}
               </td>
               <td className="num text-xs" data-label="Date">
                 {r.date}
               </td>
               {canDelete && (
-                <td className="text-right" data-supplier-product-delete>
+                <td className="-order-1 text-right" data-supplier-product-delete>
                   <ActionForm
                     action={deleteProductAction}
                     submit="Supprimer"

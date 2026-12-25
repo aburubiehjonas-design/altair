@@ -68,10 +68,13 @@ describe("Sujets des avis : les pluriels comptent", () => {
 describe("Langue du brouillon", () => {
   it("avis courts en anglais reconnus, français et modèle du restaurant respectés", () => {
     for (const t of ["Great food", "Very good!", "Highly recommended", "The food was great and we loved it"])
-      expect(draftLanguage(t, false, "fr"), t).toBe("en");
+      expect(draftLanguage(t, null, "fr").language, t).toBe("en");
     for (const t of ["Super", "Parfait", "Le best burger", "Très bon", null, "Excellent restaurant"])
-      expect(draftLanguage(t, false, "fr"), String(t)).toBe("fr");
-    expect(draftLanguage("Great food", true, "fr")).toBe("fr");
+      expect(draftLanguage(t, null, "fr").language, String(t)).toBe("fr");
+    // Le modèle français du restaurant ne répond qu'aux avis en français (25/12/2026).
+    const own = "Merci pour votre visite, à très bientôt !";
+    expect(draftLanguage("Great food", own, "fr")).toEqual({ language: "en", template: null });
+    expect(draftLanguage("Très bon", own, "fr")).toEqual({ language: "fr", template: own });
   });
 });
 
@@ -111,7 +114,6 @@ describe("Avis graves en anglais ou traduits par Google", () => {
     const c = checkAutoReply(
       { rating: 2, text: "食中毒になりました", translation: "I got food poisoning" },
       "Bonjour, nous sommes désolés.",
-      "fr",
     );
     expect(c.hold.join()).toMatch(/hygiène/);
   });

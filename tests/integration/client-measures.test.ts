@@ -93,6 +93,24 @@ describe("envoi, rapport et purge", () => {
     expect(r.vitals.find((v) => v.route === "/nul")).toMatchObject({ n: 1 });
   });
 
+  it("le code d'une carte de fidélité n'est ni gardé ni affiché, et la page garde une seule ligne (C14-137)", async () => {
+    resetClientMeasureLimits();
+    await db.delete(schema.clientMeasures);
+    await recordClientMeasures(
+      ["AB12CD34EF", "GH56JK78LM"].map((c) => ({ metric: "LCP", path: `/carte/${c}`, value: 1000 })),
+      { userAgent: null, ip: null },
+    );
+    const kept = await db.select({ route: schema.clientMeasures.route }).from(schema.clientMeasures);
+    expect(kept.map((k) => k.route)).toEqual(["/carte/:jeton", "/carte/:jeton"]);
+    // Ligne reçue avant la correction : masquée à la lecture.
+    const old = { platform: "web", route: "/carte/NP90QR12ST", metric: "LCP", value: 1000 };
+    await db.insert(schema.clientMeasures).values(old);
+    await db.insert(schema.clientMeasures).values({ ...old, metric: "error", value: null, message: "Panne" });
+    const r = await clientMeasuresReport();
+    expect(r.vitals.map((v) => [v.route, v.n])).toEqual([["/carte/:jeton", 3]]);
+    expect(r.errors.map((e) => e.route)).toEqual(["/carte/:jeton"]);
+  });
+
   it("plafond global par heure, adresses confondues (audit cyber 20/12, CX-01)", async () => {
     resetClientMeasureLimits();
     const one = [{ metric: "FCP", path: "/", value: 500 }];

@@ -172,6 +172,28 @@ describe("import de l'historique HACCP", () => {
     expect((await searchImportedLot(A.ctx, [est], "4471")).incomplete).toBe(false);
   });
 
+  it("C01-227 : un lot de l'historique importé se retrouve quelle que soit son écriture", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Import Lots SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Cave Import" })).id;
+    const row = (product: string, lot: string) =>
+      TRACE_HEAD.map((h, i) => (/produit/i.test(h) ? product : /lot/i.test(h) ? lot : TRACE_ROWS[0]![i]!));
+    await commitHaccpImport(
+      A.ctx,
+      {
+        establishmentId: e,
+        fileName: "tracabilite-lots.csv",
+        bytes: csv([TRACE_HEAD, row("Terrine", "A-4512"), row("", "B 7788"), row("Rillettes", "XA4512")]),
+      },
+      NOW,
+    );
+    const found = async (q: string) => (await searchImportedLot(A.ctx, [e], q)).rows.map((r) => r.item);
+    for (const q of ["Lot A4512", "N° de lot A 4512", "A4512"]) expect(await found(q)).toContain("Terrine");
+    expect(await found("Lot A4512")).not.toContain("Rillettes");
+    expect(await found("Lot B7788")).toHaveLength(1);
+    expect(await found("Terrine")).toEqual(["Terrine"]);
+    expect(await haccpHistory(A.ctx, [e], "tracabilite", NOV, "Lot B7788")).toHaveLength(1);
+  });
+
   it("C01-123 : deux fichiers différents qui se recouvrent, envoyés en même temps : aucun refus, aucun doublon", async () => {
     const co = await createCompany(A.ctx, { legalName: "Import Trois SAS" });
     const e3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Comptoir Import" })).id;

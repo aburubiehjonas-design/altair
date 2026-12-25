@@ -11,6 +11,13 @@ export function safeNotificationHref(href: unknown): string | null {
     : null;
 }
 
+/** Page d'une alerte touchée sans session : l'alerte reste dans l'adresse (« avis= »), lue après la connexion (C16-132). */
+export function withNotice(href: string, noticeId: string): string {
+  const u = new URL(href, "https://altair.invalid");
+  u.searchParams.set("avis", noticeId);
+  return u.pathname + u.search + u.hash;
+}
+
 /** Lien d'une notification reçue sur un appareil rattaché à plusieurs sociétés : ouvre d'abord la bonne société (K-901). */
 export function companyHref(organizationId: string, href: string | null): string {
   const q = new URLSearchParams({ societe: organizationId, vers: href ?? "/notifications" });

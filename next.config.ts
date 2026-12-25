@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
     "/**": [
       "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1",
       "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node",
+      // Lecture des PDF : le processus à part (src/lib/files/pdf-sandbox.ts) charge unpdf depuis un texte de programme, que
+      // Next.js ne voit pas. Sans cette ligne, l'image de production part sans unpdf et aucun PDF n'est lu (C12-124).
+      "./node_modules/unpdf/package.json",
+      "./node_modules/unpdf/dist/**",
     ],
   },
   // Audit du code C-05 (v0.467) : rien du dépôt hors du code compilé dans le serveur autonome. public/, models/ et le journal
