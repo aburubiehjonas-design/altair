@@ -5,7 +5,7 @@ import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
-import { addDaysIso, frLongDay, parisDay, parisTime } from "@/lib/social/rules";
+import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
 import { getXhsProfile, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
@@ -68,16 +68,14 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
       <XhsNotLinked linked={profile.linked} name={est.name} manage={manage} />
       <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((k) => (
-          <div key={k.l} className="rounded-card border border-border bg-surface px-4 py-3">
+          <div key={k.l} className="first:max-sm:col-span-2 rounded-card border border-border bg-surface px-4 py-3">
             <dt className="text-meta text-muted">{k.l}</dt>
             <dd className="mt-0.5 text-lead font-bold text-fg">{k.v}</dd>
           </div>
         ))}
       </dl>
       <Card>
-        <CardTitle>
-          Cette semaine, du {frLongDay(monday)} au {frLongDay(addDaysIso(monday, 6))}
-        </CardTitle>
+        <CardTitle>Cette semaine, {semaineEnMots(monday)}</CardTitle>
         <ol className="grid grid-cols-7 gap-1.5" data-xhs-week>
           {week.map(({ l, day }) => {
             const n = all.filter((p) => dayOf(p) === day).length;

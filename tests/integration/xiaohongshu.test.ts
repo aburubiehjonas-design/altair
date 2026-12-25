@@ -395,3 +395,36 @@ describe("préparation automatique", () => {
     }
   });
 });
+
+describe("sans validation et jours choisis (v0.2510)", () => {
+  it("prête d'office aux jours et à l'heure choisis, et le téléphone sonne", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Annexe SAS" });
+    const other = await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe fictive" });
+    await linkXhsAccount(A.ctx, { establishmentId: other.id, name: "巴黎分店", profile: `${PROFILE}9` });
+    await photo(other.id, "Tartare de bœuf");
+    await expect(saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [], time: "19:00" })).rejects.toThrow(
+      /au moins un jour/,
+    );
+    await saveXhsSettings(
+      A.ctx,
+      other.id,
+      { autoPhotos: true, autoReady: true, remindPublish: false },
+      NOW,
+      undefined,
+      {
+        weekdays: [3],
+        time: "19:00",
+      },
+    );
+    // Sans validation, la sonnerie ne peut pas être coupée.
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ remindPublish: true, autoWeekdays: [3] });
+    await prepareXhsPosts(NOW);
+    const [p] = await db
+      .select()
+      .from(schema.xiaohongshuPosts)
+      .where(eq(schema.xiaohongshuPosts.establishmentId, other.id));
+    expect(p).toMatchObject({ status: "prete", source: "photo" });
+    expect(p!.scheduledAt.toISOString()).toBe("2026-12-23T18:00:00.000Z");
+    expect(p!.remindAt).toEqual(p!.scheduledAt);
+  });
+});

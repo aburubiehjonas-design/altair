@@ -7,6 +7,9 @@
 **25/12/2026 (v0.2143)** : HACCP, audit 360°, tours 30 à 32 : plusieurs lots dans un même rappel, reprise visuelle des pages archives, contrôle des plats, lot, alerte, sondes, refroidissement (C01-230 à C01-247).
 - v0.2145.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
 **25/12/2026 (v0.2146.0)** : audit 360°, chantier 13 (cybersécurité), tour 54 : bibliothèques d'e-mail à jour sans faille connue, expéditeur d'une mercuriale vérifié plus strictement.
+**25/12/2026 (v0.2150)** : Marketing : publications automatiques sur Instagram et Facebook comme sur Google ; Xiaohongshu prête sans validation, avec sonnerie.
+
+**25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
