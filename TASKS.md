@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 31 (v0.1535) : registre des accidents en clair dans l'export complet (C06-133).
+- [x] Audit 360°, chantier 06 Sécurité, tour 31 (v0.1447) : registre des accidents en clair dans l'export complet (C06-133).
 - [x] Audit 360°, chantier 06 Sécurité, tour 28 (v0.1414) : lecture des factures de réparation en PDF (C06-123 à C06-126).
 - [x] Audit 360°, chantier 14, tours 29 et 30 (v0.1425) : retrait d'un gérant de groupe, événements des tables, suppressions prévues comptées à part ; connexions retirées, colonnes personnelles et canaux du cube (C14-105 à C14-112).
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
