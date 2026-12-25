@@ -42,6 +42,8 @@
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
 **25/12/2026 (v0.2204)** : Achats (audit 360°, tour 36) : listes plus courtes au téléphone, comparaisons et doublons de commande corrigés.
 
+**25/12/2026 (v0.2229)** : Achats (audit 360°, tour 37) : listes alignées sur ordinateur, famille d'un produit toujours gardée.
+
 **25/12/2026 (v0.2162)** : Achats (audit 360°, tour 35) : TVA mise toute seule à l'import des mercuriales, conditionnements mieux lus.
 **25/12/2026 (v0.2163.0)** : audit 360°, chantier 13 (cybersécurité), tour 56 : recherche automatique des lectures de texte trop lentes dans tout le code.
 
