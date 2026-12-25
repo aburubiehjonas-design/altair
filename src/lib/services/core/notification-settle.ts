@@ -222,6 +222,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
   },
   {
+    // C16-145 : demande soldée ou annulée, ou fournisseur relancé depuis.
+    kinds: ["avoir_non_remis"],
+    open: sql`select 1 from ${schema.creditRequests} x where x.organization_id = ${N}.organization_id
+      and x.status in ('sent', 'partial') and ${HREF} like '/achats/avoirs/' || x.id::text || '%'
+      and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
+  },
+  {
     // C16-143 : document signé, annulé ou expiré, renvoyé, ou relancé à une autre adresse.
     kinds: ["signature_non_remise"],
     open: sql`select 1 from ${schema.signatureRequests} x join ${schema.emailOutbox} o on o.signature_request_id = x.id

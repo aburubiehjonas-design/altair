@@ -5,6 +5,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { inviteMember } from "@/lib/services/account/members";
 import { deliverOutbox, saveMailSettings } from "@/lib/services/core/mail";
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
+import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/credit-auto";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { cancelSignature, requestSignature, resendSignature } from "@/lib/services/team/signatures";
@@ -13,7 +16,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // E-mail refusé tout de suite par Gmail (C16-143). Données fictives ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>;
-let emp: string, contractId: string;
+let est: string, emp: string, contractId: string;
 const N = schema.notifications;
 const bell = (kind: string) => db.select().from(N).where(eq(N.kind, kind)).orderBy(desc(N.createdAt));
 const unread = async (kind: string) => (await bell(kind)).filter((n) => !n.readAt).length;
@@ -23,7 +26,7 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Refus");
   const co = await createCompany(A.ctx, { legalName: "Refus SAS", legalForm: "SAS", siren: "123456782" });
-  const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Refus Paris" })).id;
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Refus Paris" })).id;
   await updateEmployer(A.ctx, est, {
     representativeName: "Alex Exemple",
     representativeTitle: "Gérant",
@@ -88,7 +91,7 @@ it("document à signer : celui qui l'a envoyé est prévenu, jusqu'à un renvoi 
   expect(await bell("signature_non_remise")).toHaveLength(1);
 
   // Une relance refusée ne répète pas l'alerte ; un document annulé n'en crée plus.
-  const mail = { org: A.org.id, to: "lea@test.local", request: id };
+  const mail = { id: crypto.randomUUID(), org: A.org.id, to: "lea@test.local", request: id };
   await db.transaction((tx) => tellUndelivered(tx, { ...mail, kind: "signature_relance" }, "Refusé."));
   await cancelSignature(A.ctx, id);
   await db.transaction((tx) => tellUndelivered(tx, { ...mail, kind: "signature_demande" }, "Refusé."));
@@ -113,4 +116,44 @@ it("invitation refusée à l'envoi : prévenu tout de suite, réglé si l'e-mail
   await db.update(O).set({ status: "envoye", sentAt: new Date() }).where(mine);
   await settleSolvedAlerts();
   expect(await unread("invitation_non_remise")).toBe(0);
+});
+
+it("demande d'avoir : l'acheteur est prévenu si aucune boîte du fournisseur ne l'a reçue (C16-145)", async () => {
+  const sup = (await createSupplier(A.ctx, { name: "Primeur Fictif" })).id;
+  const boxes = (orderEmail: string) =>
+    db.update(schema.suppliers).set({ email: null, orderEmail }).where(eq(schema.suppliers.id, sup));
+  const ask = async () => {
+    const { id } = await createCreditRequest(A.ctx, {
+      establishmentId: est,
+      supplierId: sup,
+      requestDate: "2026-12-22",
+      lines: [{ label: "Tomates", unit: "kg", reason: "abime", quantity: "2", unitPriceHt: "3,20" }],
+    });
+    expect(await emailCreditRequest(A.ctx, id, "Refus")).toMatchObject({ emailed: true });
+    await deliverOutbox(A.org.id);
+    return id;
+  };
+  // Une des deux boîtes l'a reçue : rien à dire.
+  await boxes("un@refus-definitif.invalid, deux@test.local");
+  await ask();
+  expect(await bell("avoir_non_remis")).toHaveLength(0);
+
+  await boxes("un@refus-definitif.invalid, trois@refus-definitif.invalid");
+  const id = await ask();
+  const [alert, ...rest] = await bell("avoir_non_remis");
+  expect(rest).toHaveLength(0);
+  expect(alert).toMatchObject({
+    userId: A.userId,
+    title: expect.stringMatching(/^Demande d'avoir DA-.* Primeur Fictif$/),
+  });
+  expect(alert!.href).toContain(`/achats/avoirs/${id}`);
+  await settleSolvedAlerts();
+  expect(await unread("avoir_non_remis")).toBe(1);
+
+  await boxes("deux@test.local");
+  await remindCreditRequest(A.ctx, id, "Refus");
+  await deliverOutbox(A.org.id);
+  await settleSolvedAlerts();
+  expect(await unread("avoir_non_remis")).toBe(0);
+  expect(await bell("avoir_non_remis")).toHaveLength(1);
 });

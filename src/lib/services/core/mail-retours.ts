@@ -3,7 +3,7 @@
  * et l'e-mail passe en échec. Les écrans qui lisent la file le disent alors seuls : commande à transmettre autrement, adresse à
  * corriger dans « Mes notifications ». La boîte Gmail d'un restaurant n'est jamais lue : ses avis arrivent chez lui.
  */
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
@@ -13,6 +13,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export interface FailedMail {
+  id: string;
   org: string;
   kind: string;
   to: string;
@@ -43,7 +44,7 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
             .update(O)
             .set({ status: "echec", lastError: b.reason })
             .where(and(eq(O.id, b.mailId), eq(O.status, "envoye")))
-            .returning({ org: O.organizationId, kind: O.kind, to: O.toEmail, request: O.signatureRequestId });
+            .returning({ id: O.id, org: O.organizationId, kind: O.kind, to: O.toEmail, request: O.signatureRequestId });
           if (mail) await tellUndelivered(tx, mail, b.reason);
           return mail ? 1 : 0;
         });
@@ -63,7 +64,44 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
 export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) {
   if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
   // Les relances repartent à la même adresse : une seule alerte par envoi du document.
+  if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
+}
+
+/**
+ * Demande d'avoir ou relance qui n'a joint aucune des boîtes du fournisseur (C16-145) : la page la disait « envoyée » et
+ * l'avoir n'arrivait jamais. Rien si une autre adresse du même envoi l'a reçue, ou si la demande est soldée.
+ */
+async function tellBuyer(tx: Tx, mail: FailedMail, reason: string) {
+  const C = schema.creditRequests,
+    S = schema.suppliers,
+    O = schema.emailOutbox;
+  const [r] = await tx
+    .select({ id: C.id, number: C.number, by: C.createdBy, est: C.establishmentId, supplier: S.name })
+    .from(O)
+    .innerJoin(C, and(eq(C.organizationId, O.organizationId), sql`position(${C.number} || ' ' in ${O.subject}) > 0`))
+    .innerJoin(S, eq(S.id, C.supplierId))
+    .where(
+      and(
+        eq(O.id, mail.id),
+        eq(O.organizationId, mail.org),
+        inArray(C.status, ["sent", "partial"]),
+        sql`not exists (select 1 from ${O} o2 where o2.organization_id = ${O.organizationId} and o2.subject = ${O.subject}
+          and o2.created_at = ${O.createdAt} and o2.status <> 'echec')`,
+      ),
+    );
+  if (!r) return;
+  const buyers = await membersWith(tx, mail.org, "purchases.manage", r.est);
+  const to = r.by && buyers.includes(r.by) ? [r.by] : buyers;
+  if (!to.length) return;
+  await dispatchNotification(tx, mail.org, to, {
+    category: "achats",
+    kind: "avoir_non_remis",
+    establishmentId: r.est,
+    title: `Demande d'avoir ${r.number} non remise à ${r.supplier}`,
+    body: `${mail.to} : ${reason} Corrigez l'e-mail du fournisseur, puis relancez-le.`,
+    href: `/achats/avoirs/${r.id}`,
+  });
 }
 
 /** Celui qui a envoyé le document, sinon les responsables. Sans l'adresse ni le nom du document : certains droits ne les voient pas. */
