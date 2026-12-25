@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 18, tour 7 (v0.2720) : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
 - [x] Audit 360°, chantier 18, tour 5 (v0.2520) : assistance, copie des données, applications des stores, plusieurs restaurants (C18-039 à C18-044).
 - [x] Audit 360°, chantier 18, tour 4 (v0.2418) : page du code, liens expirés, page refusée et boutons des e-mails du compte (C18-035 à C18-038).
 - [x] Audit 360°, chantier 18, tour 3 (v0.2320) : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits, vitesse mesurée sur réseau lent (C18-031 à C18-034).
