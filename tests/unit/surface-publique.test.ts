@@ -69,6 +69,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "decouvrir/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/pourquoi/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/securite/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
+  "decouvrir/tarifs/page.tsx":
+    "site public : prix et nombre de places de lancement restantes (demande du porteur du 21/12)",
   "decouvrir/solutions/[slug]/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "demande-de-prix/actions.ts": "document envoyé à un tiers : jeton aléatoire",
   "demande-de-prix/page.tsx": "document envoyé à un tiers : jeton aléatoire",

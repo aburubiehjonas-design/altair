@@ -24,7 +24,8 @@ const KIT = readFileSync("src/lib/platform/promotion-kit.ts", "utf8");
 describe("Faire connaître ALTAIR : kit de communication", () => {
   it("respecte les décisions du porteur : membres, aucune promesse « à vie »", () => {
     // Aucun nom de concurrent : vérifié pour tout le dépôt par tests/unit/depot-public.test.ts.
-    expect(KIT).not.toMatch(/gratuit|jamais payant|à vie\b/i);
+    // ALTAIR a un prix depuis le 25/12 : seul « essai gratuit » est vrai.
+    expect(KIT).not.toMatch(/(?<!essai )gratuit|sans paiement|sans engagement|jamais payant|à vie\b/i);
     // Les restaurants sont des « membres » d'ALTAIR (porteur, 21/12) : jamais « client » dans les textes publiés.
     const published = [
       ...NETWORKS.map((n) => n.bio),
@@ -33,7 +34,7 @@ describe("Faire connaître ALTAIR : kit de communication", () => {
       ...CALLOUTS,
     ].join("\n");
     expect(published).not.toMatch(/\bclients?\b/i);
-    expect(published).toMatch(/sans paiement/);
+    expect(published).toMatch(/essai gratuit/);
   });
 
   it("chaque biographie tient dans la limite de son réseau", () => {

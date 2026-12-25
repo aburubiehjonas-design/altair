@@ -23,6 +23,9 @@ import {
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { setClientModules } from "@/lib/services/platform/platform-accounts";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
+import { allowDespiteDebt, clearBillingAlert, setFreeUntil } from "@/lib/services/billing/billing-admin";
+import { openOfferToMembers } from "@/lib/services/billing/billing-run";
+import { pluriel } from "@/lib/format/pluriel";
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import type { FormState } from "@/components/ui/action-form";
@@ -69,6 +72,62 @@ export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<F
       ? "Inscriptions ouvertes : de nouveaux restaurants peuvent créer leur compte."
       : "Inscriptions fermées : la page d'inscription l'indique aux visiteurs.",
   };
+}
+
+/** Offre payante : les membres déjà inscrits reçoivent l'offre de lancement et un e-mail d'information. */
+export async function openOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
+  let r: Awaited<ReturnType<typeof openOfferToMembers>>;
+  try {
+    r = await openOfferToMembers(a.userId, a.meta);
+  } catch (e) {
+    return fail(e);
+  }
+  if (r.mails && r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
+  revalidatePath("/plateforme", "layout");
+  return {
+    status: "success",
+    message: `Offre de lancement donnée à ${pluriel(r.members, "membre")}, ${pluriel(r.mails, "e-mail")} en cours d'envoi.`,
+  };
+}
+
+async function billingGesture(
+  f: FormData,
+  message: string,
+  run: (adminId: string, organizationId: string, meta: { ip: string | null }) => Promise<void>,
+): Promise<FormState> {
+  const a = await admin();
+  try {
+    await run(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  return { status: "success", message };
+}
+
+/** Offre payante : fin de la période gratuite d'un membre, choisie par le fondateur. */
+export async function setFreeUntilAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
+  return billingGesture(f, "Période gratuite modifiée.", (id, org, meta) =>
+    setFreeUntil(id, org, String(f.get("until") ?? ""), meta),
+  );
+}
+
+export async function allowDespiteDebtAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return billingGesture(f, "Ce compte peut maintenant s'abonner.", allowDespiteDebt);
+}
+
+export async function clearBillingAlertAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return billingGesture(f, "Noté.", clearBillingAlert);
 }
 
 export async function suspendOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
