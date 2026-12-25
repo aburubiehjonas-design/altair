@@ -88,9 +88,11 @@ const ORDER_STATE: Record<string, string> = {
   cancelled: "annulée",
 };
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
-/** Montant tapé avec ses centimes ou son € (« 1 593,95 », « 185 € »), au format de la base ; null pour tout autre texte. */
+/** Montant tapé avec ses centimes ou son € (« 1 593,95 », « 185 € », « 185,26 € TTC », « 185 euros »), au format de la base ; null pour tout autre texte. */
 export const montantCherche = (q: string): string | null => {
-  const m = /^(\d{1,3}(?:[ .]\d{3})+|\d{1,8})(?:[.,](\d{2})\s*€?|\s*€)$/.exec(q.trim());
+  const m = /^(\d{1,3}(?:[ .]\d{3})+|\d{1,8})(?:[.,](\d{2})\s*(?:€|euros?)?|\s*(?:€|euros?))(?:\s*(?:ttc|ht))?$/i.exec(
+    q.trim(),
+  );
   return m ? `${m[1]!.replace(/\D/g, "")}.${m[2] ?? "00"}` : null;
 };
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
@@ -587,7 +589,10 @@ async function searchOnce(
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.
   const found = await Promise.all(tasks.map((t) => t.catch(logged("recherche", "error" as const))));
-  const groups = found.filter((g): g is SearchGroup => !!g && g !== "error" && g.items.length > 0);
+  // « Chercher le lot » est un raccourci : il suit les fiches réellement trouvées (« 4 883,39 » ouvre d'abord l'opération).
+  const groups = found
+    .filter((g): g is SearchGroup => !!g && g !== "error" && g.items.length > 0)
+    .sort((a, b) => Number(a.key === "lots") - Number(b.key === "lots"));
   // Une date tapée : la journée d'abord, puis ce qui contient ce texte.
   const day = family ? null : dayGroup(q, today, (p) => can(p as Parameters<typeof can>[0]), phrase);
   return { q, groups: day ? [day, ...groups] : groups, incomplete: found.includes("error") };

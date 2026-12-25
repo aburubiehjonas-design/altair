@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "recipe-doses.ts":
+    "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
   "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
   "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "account-erasure.ts":
@@ -47,6 +49,7 @@ const NO_PERMISSION: Record<string, string> = {
   "pennylane-changes.ts":
     "tâche planifiée du serveur (changements Pennylane toutes les 5 minutes), aucune personne derrière",
   "planning-notices.ts": "tâche planifiée et suite d'une publication déjà gardée dans planning.ts",
+  "public-sources.ts": "état de lecture des sources publiques communes à tous, aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
   "product-photos.ts": "cache en mémoire des photos publiques",
   "reservation-self-service.ts": "page publique du client, protégée par un jeton secret à usage limité",

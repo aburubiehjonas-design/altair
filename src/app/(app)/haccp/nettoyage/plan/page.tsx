@@ -79,7 +79,7 @@ function Controls({
           <ChevronDown className="h-4 w-4" />
         </button>
       </form>
-      <Link href={editHref} className={`${textBtn} text-accent hover:bg-accent-soft`}>
+      <Link href={editHref} aria-label={`Modifier ${name}`} className={`${textBtn} text-accent hover:bg-accent-soft`}>
         Modifier
       </Link>
       <ActionForm

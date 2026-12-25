@@ -69,7 +69,9 @@ export default async function ShelfLifePage({
             Préparations maison (après fabrication)
           </CardTitle>
           {!recipes.length ? (
-            <EmptyState title="Aucune fiche technique">{sansFicheTechnique(viewOf(s.org!), !!s.tablet)}</EmptyState>
+            <EmptyState title="Aucune fiche technique">
+              {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
+            </EmptyState>
           ) : (
             <ShelfList
               target="recipe"

@@ -533,6 +533,7 @@ export async function setQrEnabled(ctx: AccessContext, establishmentId: string, 
   await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.clockQrSettings;
   await dbx.transaction(async (tx) => {
+    const before = await qrSettings(ctx.organizationId, establishmentId, tx);
     await tx
       .insert(t)
       .values({
@@ -553,6 +554,7 @@ export async function setQrEnabled(ctx: AccessContext, establishmentId: string, 
       action: "clock.qr_settings",
       entityType: "establishment",
       entityId: establishmentId,
+      before: { enabled: before?.enabled ?? false },
       after: { enabled },
     });
   });

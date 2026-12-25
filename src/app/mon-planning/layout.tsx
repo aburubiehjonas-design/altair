@@ -29,6 +29,7 @@ import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
 import { KeepInput } from "@/components/shell/keep-input";
+import { CompanySwitch } from "@/components/team/my-space/company-switch";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -76,7 +77,10 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       const who = admins.length ? admins.join(", ") : "un administrateur de votre organisation";
       return (
         <main className="grid min-h-dvh place-items-center bg-canvas px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-          <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />
+          <div className="w-full max-w-md">
+            <CompanySwitch orgs={s.orgs} current={ctx.organizationId} />
+            <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />
+          </div>
         </main>
       );
     }
@@ -166,6 +170,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
           {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
           <OfflinePlanning savedAt={savedAt} />
+          {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}

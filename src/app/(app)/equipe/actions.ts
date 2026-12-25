@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -220,6 +221,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never,
       undefined,
       str(f, "etablissementVu") || null,
+      champsInchanges(f),
     );
     revalidatePath("/equipe", "layout");
     return {

@@ -145,9 +145,10 @@ export default async function DossierPage({
                 </span>
                 <a
                   href={`/verifier/${x.verifyToken}`}
-                  className="font-medium text-accent underline underline-offset-2"
+                  className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2"
                   target="_blank"
                   rel="noopener"
+                  aria-label={`Vérifier le dossier du ${fr(x.periodFrom)} au ${fr(x.periodTo)}`}
                 >
                   Vérifier
                 </a>

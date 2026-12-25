@@ -98,8 +98,12 @@ export interface TopProduct {
   change?: D | null;
 }
 
-/** Total HT (marchandises + frais de livraison) reçu sur la période. */
-export function totalIn(lines: readonly ReceivedLine[], fees: readonly ReceivedFee[], p: Period): Money {
+/** Total HT (marchandises + frais de livraison) reçu sur la période ; `lines` = lignes reçues, ou leur total par jour. */
+export function totalIn(
+  lines: readonly Pick<ReceivedLine, "date" | "lineHt">[],
+  fees: readonly ReceivedFee[],
+  p: Period,
+): Money {
   let t = Money.zero();
   for (const l of lines) if (inPeriod(l.date, p)) t = t.add(Money.of(l.lineHt));
   for (const f of fees) if (inPeriod(f.date, p)) t = t.add(Money.of(f.feeHt));

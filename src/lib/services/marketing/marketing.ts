@@ -32,6 +32,7 @@ import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionCampagne } from "@/lib/
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
@@ -123,6 +124,7 @@ async function audience(
       and(
         eq(c.organizationId, ctx.organizationId),
         reach,
+        notRefusedElsewhere(channel === "email" ? "email" : "sms"),
         isNull(c.anonymizedAt),
         ctx.establishmentIds === null ? sql`(${here} or not ${anywhere})` : here,
       ),

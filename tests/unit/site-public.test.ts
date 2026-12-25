@@ -92,6 +92,7 @@ describe("site public : contenu", () => {
         ["Plan de maîtrise sanitaire", "haccp/pms"],
         ["Visite blanche", "haccp/visite-blanche"],
         ["Contrôles officiels", "haccp/controle-officiel"],
+        ["Rappels de produits", "haccp/rappels"],
       ],
       administratif: [
         ["Registre de sécurité", "administratif/securite"],
@@ -753,5 +754,16 @@ describe("conseils pratiques illustrés (audit 360°, tour 20)", () => {
   });
   it("Mon planning : un compte « Espace salarié » voit aussi l'équipe, le site ne dit pas le contraire", () => {
     expect(SITE_TEXT).not.toMatch(/seulement les (siens|vôtres)/);
+  });
+});
+
+describe("pages des modules au téléphone (audit 360°, tour 21)", () => {
+  it("fonctions en une carte, écrans à glisser, zone accessible au clavier", () => {
+    const page = readFileSync("src/app/decouvrir/modules/[slug]/page.tsx", "utf8");
+    expect(page).toContain("st-fonctions");
+    expect(page).toMatch(/st-ecrans[\s\S]{0,120}tabIndex=\{0\}[\s\S]{0,80}aria-label="Écrans du module"/);
+    expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
+      /\.st-ecrans \{[^}]*scroll-snap-type: x mandatory/,
+    );
   });
 });

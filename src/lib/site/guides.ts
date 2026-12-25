@@ -120,6 +120,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         bullets: [
           "Relevés de température : chaque équipement a sa plage, ALTAIR note l'heure et le nom de la personne et signale tout écart.",
           "Températures produit : refroidissement rapide et remise en température suivis pas à pas.",
+          "Rappels de produits : les rappels officiels sont comparés chaque matin à ce que vous avez reçu.",
           "Contrôle à réception : la livraison attendue vient de votre bon de commande ; vous contrôlez la température, l'état et les quantités.",
           "Plan de nettoyage : les postes du jour selon leur fréquence, à cocher, avec une photo si vous le souhaitez.",
           "Traçabilité : ALTAIR lit le lot et la date limite sur la photo de l'étiquette quand ils sont lisibles ; vous vérifiez, et le produit se retrouve par son nom, son lot ou son fournisseur.",
@@ -145,6 +146,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       {
         q: "Un logiciel HACCP est-il obligatoire ?",
         a: "Non : la réglementation impose de tenir et de pouvoir présenter vos enregistrements, pas d'utiliser un logiciel. Un logiciel évite les oublis, horodate chaque relevé et rend le dossier consultable en quelques secondes.",
+      },
+      {
+        q: "Suis-je prévenu quand un produit que j'ai reçu est rappelé ?",
+        a: "Oui. ALTAIR lit chaque matin les rappels publiés par l'État sur RappelConso et les compare à vos produits : codes-barres, lots et étiquettes photographiées. Il dit si le produit est concerné ou à vérifier, et ouvre une action à traiter. La décision de le retirer reste la vôtre.",
       },
       {
         q: "Combien de personnes peuvent remplir l'HACCP ?",

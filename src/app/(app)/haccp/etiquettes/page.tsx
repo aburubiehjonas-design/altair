@@ -121,7 +121,7 @@ export default async function LabelsPage({
                 items={choices.items}
                 free={free}
                 canManage={canManage}
-                sansFiche={sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
+                sansFiche={sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}
@@ -228,9 +228,16 @@ export default async function LabelsPage({
                               copies={1}
                               format={fmtOf(r.format)}
                               label="Réimprimer"
+                              quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
                               className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                             />
-                            {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
+                            {canManage && (
+                              <CancelForm
+                                id={r.id}
+                                action={cancelLabelAction}
+                                quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
+                              />
+                            )}
                           </div>
                         )}
                       </li>

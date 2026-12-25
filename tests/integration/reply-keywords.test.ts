@@ -1,5 +1,6 @@
 /** Réponses aux avis v0.287 : sans mots-clés dans la règle, ALTAIR prend ceux de la fiche Référencement, sinon ville + cuisine. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { getReview } from "@/lib/services/marketing/reputation";
@@ -63,5 +64,20 @@ describe("mots-clés des réponses par défaut", () => {
     const r = await getReview(A.ctx, await add("Julie", 5));
     expect(r.draft).toMatch(/brunch Lyon|terrasse Presqu'île/);
     expect(r.draft).not.toMatch(/restaurant Lyon/);
+  });
+  it("avis en anglais : la réponse proposée est en anglais, comme la publication automatique (tour 27)", async () => {
+    const id = await add("Emma", 5);
+    await db.update(schema.reviews).set({ text: "Great food" }).where(eq(schema.reviews.id, id));
+    const en = await getReview(A.ctx, id);
+    expect(en.draft).toMatch(/^Hello Emma,/);
+    expect(en.draft).toMatch(/The team at /);
+    // Traduit par Google : c'est la langue d'origine qui compte.
+    await db
+      .update(schema.reviews)
+      .set({
+        text: "(Translated by Google) The food was great and the service too (Original) Les plats sont très bons et le service aussi",
+      })
+      .where(eq(schema.reviews.id, id));
+    expect((await getReview(A.ctx, id)).draft).toMatch(/^Bonjour Emma,/);
   });
 });

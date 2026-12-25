@@ -5,6 +5,7 @@
  */
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { normName } from "./consistency";
+import { textCovers } from "./words";
 
 export interface WeeklyKeyword {
   keyword: string;
@@ -108,18 +109,11 @@ export const themeOf = (keyword: string) => {
 /** Tâches de la semaine, les plus utiles d'abord (7 au plus). */
 export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
   const out: WeeklyTask[] = [];
-  const desc = ` ${plain(i.description ?? "")} `.replace(/[^a-z0-9]+/g, " ");
   const generic = i.keywords.filter((k) => !isBranded(k.keyword, i.name, i.city));
   // 1. Recherches fréquentes absentes de la description (2 au plus).
   for (const k of generic
-    .filter(
-      (x) =>
-        !desc.includes(
-          ` ${plain(x.keyword)
-            .replace(/[^a-z0-9]+/g, " ")
-            .trim()} `,
-        ),
-    )
+    // Même règle que la page Mots-clés : « restaurant italien à Paris » cite déjà « restaurant italien paris ».
+    .filter((x) => !textCovers(i.description, x.keyword))
     .slice(0, 2)) {
     out.push({
       code: `desc:${plain(k.keyword)}`,
@@ -142,7 +136,7 @@ export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
         code: `jour:${day}`,
         label: `« ${k.keyword} » : fermé le ${DAY_FR[day]} sur votre fiche`,
         detail: "Ouvert ? Corrigez les horaires.",
-        href: "/referencement#fiche",
+        href: "/reputation/fiche",
       });
       break;
     }

@@ -36,6 +36,8 @@ type Fetch = typeof fetch;
 const UA = { "User-Agent": "ALTAIR/1.0 (+https://altair.paris)" };
 const HOUR = 3600_000;
 const RETRY_AFTER_ERROR_MS = 3 * HOUR;
+/** Échecs d'une même source avant de laisser la suite à la passe suivante : jusqu'à 20 s d'attente chacun. */
+const MAX_FAILURES_PER_PASS = 3;
 const MAX_CIQUAL_BYTES = 20 * 1024 * 1024;
 
 /* ------------------------------------------------------------------ suivi des lectures (context_sources) */
@@ -327,8 +329,11 @@ export async function runPublicDataSync(
         .filter((s): s is string => !!s),
     ),
   ];
+  // Service en panne : inutile d'attendre sa réponse pour chaque restaurant, la suite à la passe suivante (C12-081).
+  let ratees = 0;
   for (const siret of sirets) {
-    if (out.sirets >= 40) break; // au plus 40 SIRET par passe : la suite à la passe suivante
+    if (out.sirets >= 40 || ratees >= MAX_FAILURES_PER_PASS) break; // au plus 40 SIRET par passe : la suite à la suivante
+    const erreurs = out.errors.length;
     const n = await attempt(`alimconfiance:${siret}`, 7 * 24 * HOUR, () =>
       syncAlimconfiance(fetchImpl, dbx, siret, now),
     );
@@ -336,6 +341,7 @@ export async function runPublicDataSync(
       out.sirets++;
       out.inspections += n;
     }
+    if (out.errors.length > erreurs) ratees++;
   }
 
   const used = await dbx.selectDistinct({ place: e.weatherPlace }).from(e).where(isNotNull(e.weatherPlace));
@@ -346,11 +352,15 @@ export async function runPublicDataSync(
       .select({ place: wp.place, lat: wp.lat, lng: wp.lng })
       .from(wp)
       .where(and(inArray(wp.place, keys), eq(wp.department, "75")));
+    ratees = 0;
     for (const p of places) {
+      if (ratees >= MAX_FAILURES_PER_PASS) break;
+      const erreurs = out.errors.length;
       const n = await attempt(`que_faire_a_paris:${p.place}`, 12 * HOUR, () =>
         syncNearbyEvents(fetchImpl, dbx, p, now),
       );
       if (n !== null) out.events += n;
+      if (out.errors.length > erreurs) ratees++;
     }
   }
   return out;

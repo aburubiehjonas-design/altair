@@ -1,15 +1,34 @@
 # Feuille de route
 
+**24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
+**25/12/2026 (v0.1414)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
+**24/12/2026 (v0.1418)** : Marketing (audit 360°, chantier 04, tour 25) : refus anciens respectés sur une fiche en double, journal des accords lisible, liste d'attente à l'heure, QR code d'avis toujours utile.
+
+**24/12/2026 (v0.1417)** : Marketing (audit 360°, chantier 04, tour 24) : accord retiré sur toutes les fiches d'une même personne, conseils de référencement justes, campagnes de groupe complètes.
+**25/12/2026 (v0.1422)** : Achats (audit 360°, tour 23) : les frais de livraison restent comptés dans le budget une fois la commande reçue.
+
+**25/12/2026 (v0.1421)** : Achats (audit 360°, tour 22) : une commande récurrente n'est plus préparée deux fois pour la même livraison.
+
+**24/12/2026 (v0.1420)** : Achats (audit 360°, tour 21) : une demande d'avoir signale ce que la facture arrivée ensuite ne compte pas.
+
+**24/12/2026 (v0.1419)** : Achats (audit 360°, tour 20) : demandes d'avoir proposées au centime, sans rien réclamer deux fois ni de non facturé.
+**25/12/2026 (v0.1428)** : Cybersécurité (audit 360°, chantier 13, tour 36) : lecture des PDF et classeurs reçus mieux bornée, frais de port sans séparateur de milliers lus juste.
+**25/12/2026 (v0.1431)** : IA.LTAIR et sécurité (audit 360°, chantier 06, tour 29) : dates des contrôles lues dans le registre, panne ouverte depuis la recherche.
+**25/12/2026 (v0.1433)** : Google (audit 360°, chantier 21, tours 27 et 28) : réponses aux avis qui ne confondent plus compliment et reproche, avis anglais compris, actualités sans avis critique ni nom d'un autre restaurant.
+
+**25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
 **24/12/2026 (v0.1388)** : Pannes et factures (audit 360°, chantier 06, tour 25) : facture tardive jamais rattachée seule à une vieille panne, visite après réparation comptée une fois.
 **24/12/2026 (v0.1399)** : Aide, audit 360°, tour 28 : 6 guides, nouveautés 0.1344 à 0.1370 relues.
+**25/12/2026 (v0.1406)** : Cybersécurité (audit 360°, chantier 13, tour 34) : saisie coupée effacée à la déconnexion.
+**25/12/2026 (v0.1408)** : Aide, audit 360°, tour 29 : 5 guides, nouveautés 0.1371 à 0.1390 relues.
 **24/12/2026 (v0.1367)** : Aide, audit 360°, tour 27 : 3 guides, nouveautés 0.1315 à 0.1343 relues.
 **24/12/2026 (v0.1369)** : Registre de sécurité et DUERP (audit 360°, chantier 06, tour 24) : pages trois à cinq fois plus légères, formulaires préparés à leur ouverture.
 **24/12/2026 (v0.1371)** : cybersécurité, audit 360°, tour 30 : la vérification des signatures d'un PDF a une limite de travail et nomme toujours le bon signataire.
 
 **24/12/2026 (v0.1377)** : Achats (audit 360°, tour 19) : montant à réclamer juste dans les écarts de livraison, contrôle et seuils plus courts au téléphone.
-**24/12/2026 (v0.1410)** : Achats (audit 360°, tour 18) : livraisons sans facture dites dans la comparaison des restaurants, écarts de livraison et arrondis justes.
+**24/12/2026 (v0.1376)** : Achats (audit 360°, tour 18) : livraisons sans facture dites dans la comparaison des restaurants, écarts de livraison et arrondis justes.
 **24/12/2026 (v0.1380)** : Marketing (audit 360°, chantier 04, tour 23) : export des clients filtré, commentaires lus en entier, rapport du mois et idées de publication.
 
 **24/12/2026 (v0.1421)** : Marketing (audit 360°, chantier 04, tour 22) : fidélité après une nouvelle date de départ, newsletter et fiches en double, résultats de campagne.
@@ -133,6 +152,8 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1360)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+**25/12/2026 (v0.1429)** : AltairPDF, audit 360°, tour 27 : « Caviarder » désigne les lignes trop floues pour être lues et couvre les ombres presque noires.
+
 **24/12/2026 (v0.1387)** : AltairPDF, audit 360°, tour 25 : photos dans l'ombre lues et caviardées, scans comparés, pages blanches retirées.
 
 **24/12/2026 (v0.1386)** : AltairPDF, audit 360°, tour 24 : factures en tableau scannées et tickets de restaurant mieux vérifiés.
@@ -160,6 +181,8 @@
 **24/12/2026 (v0.1267)** : appli Planning (Mon espace) : pointage sans réseau ni position refusé tout de suite, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 
 **24/12/2026 (v0.1370)** : appli Planning (Mon espace) : demande de congés qui prévient avant l'envoi, champs adaptés au clavier du téléphone.
+
+**25/12/2026 (v0.1413)** : appli Planning (Mon espace) : un salarié de deux sociétés passe de l'une à l'autre, anciennes demandes repliées.
 
 **24/12/2026 (v0.1289)** : appli Planning (Mon espace) : titres lisibles dans Mes documents sur téléphone, bande d'heures et signature entières sur tablette.
 
@@ -289,6 +312,7 @@
 **24/12/2026 (v0.1315)** : site public (audit 360°, chantier 09, tour 18) : images de partage avec le logo et une phrase, questions « et si » d'IA.LTAIR, recherche et accueil présentés, ponctuation jamais seule en début de ligne.
 **24/12/2026 (v0.1347)** : site public (audit 360°, chantier 09, tour 19) : première connexion d'un nouvel inscrit sans bandeau technique, menu « Réglages » cité par son vrai nom ; inscription complète refaite sur petit téléphone et iPad.
 **24/12/2026 (v0.1390)** : site public (audit 360°, chantier 09, tour 20) : conseils pratiques illustrés par l'écran d'ALTAIR concerné, rangés en trois rubriques, sources et « à lire aussi » corrigés ; un vrai écran pour chacun des seize métiers.
+**24/12/2026 (v0.1407)** : site public (audit 360°, chantier 09, tour 21) : le site présente les rappels de produits comparés chaque matin et le seuil de rentabilité ; pages des modules plus courtes au téléphone.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

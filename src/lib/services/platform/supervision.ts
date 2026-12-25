@@ -18,13 +18,14 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { and, count, eq, gt, isNull, like, lt, ne, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, like, lt, notInArray, or, sql } from "drizzle-orm";
 import { db as defaultDb, pool, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { STALE_DAYS, STALE_REASON, SUSPENSION_KIND } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
+import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
 import { serverResources } from "@/lib/platform/server-resources";
 import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
@@ -294,7 +295,14 @@ export async function collectChecks(
       })
       .from(IC)
       .innerJoin(org, eq(org.id, IC.organizationId))
-      .where(and(active, ne(IC.status, "disabled"), or(gt(IC.consecutiveFailures, 0), eq(IC.status, "error"))))
+      // Connexion désactivée ou retirée : ses anciens échecs ne sont plus un incident (C14-111).
+      .where(
+        and(
+          active,
+          notInArray(IC.status, ["disabled", "not_configured"]),
+          or(gt(IC.consecutiveFailures, 0), eq(IC.status, "error")),
+        ),
+      )
       .orderBy(sql`${IC.consecutiveFailures} DESC`, org.name);
     const suspended = down.filter((c) => c.failures >= MAX_AUTO_FAILURES);
     const failing = down.filter((c) => c.failures > 0 && c.failures < MAX_AUTO_FAILURES);
@@ -312,6 +320,7 @@ export async function collectChecks(
         organizationId: c.id,
       })),
     });
+    checks.push(await publicSourcesCheck(dbx, now));
     // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
     const size = await dbSizeCheck(dbx);
     checks.push(size);

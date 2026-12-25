@@ -235,6 +235,9 @@ describe("cycle complet d'une panne", () => {
   });
   it("facture déposée en PDF (Factur-X) ; une seule facture active par panne", async () => {
     const fx = `<rsm:CrossIndustryInvoice xmlns:rsm="a" xmlns:ram="b" xmlns:udt="c"><rsm:ExchangedDocument><ram:ID>FS-555</ram:ID><ram:IssueDateTime><udt:DateTimeString format="102">20261209</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument><ram:SellerTradeParty><ram:Name>Froid Service 75</ram:Name></ram:SellerTradeParty><ram:TaxBasisTotalAmount>450.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount>90.00</ram:TaxTotalAmount><ram:GrandTotalAmount>540.00</ram:GrandTotalAmount></rsm:CrossIndustryInvoice>`;
+    // Un avoir a la même forme et des montants positifs : ce n'est pas le prix de la réparation (C06-126).
+    const avoir = fx.replace("</ram:ID>", "</ram:ID><ram:TypeCode>381</ram:TypeCode>");
+    await expect(attachInvoice(chef, { issueId: issue }, await pdf(["Avoir"], avoir), now)).rejects.toThrow(/un avoir/);
     const row = await attachInvoice(chef, { issueId: issue }, await pdf(["Facture"], fx), now);
     expect(row).toMatchObject({ source: "document", amountHt: "450.0000", amountTtc: "540.0000" });
     const [inv] = await db.select().from(schema.maintenanceInvoices).where(eq(schema.maintenanceInvoices.id, row.id));
@@ -405,6 +408,13 @@ describe("audit 360°, chantier 06, tour 3", () => {
     const told = await bell(cook.userId, "panne_rouverte");
     expect(told).toHaveLength(base + 1);
     expect(told.some((n) => n.body?.includes("mauvaise panne"))).toBe(true);
+    // C16-110 : « Panne réparée », devenue fausse, s'éteint ; réparée de nouveau, c'est « Panne rouverte » qui s'éteint.
+    const lit = async (kind: string) =>
+      (await bell(cook.userId, kind)).filter((n) => n.href?.endsWith(issue) && !n.readAt).length;
+    expect([await lit("panne_reparee"), await lit("panne_rouverte")]).toEqual([0, 1]);
+    await setIssueStatus(chef, { id: issue, status: "resolu", resolution: "Moteur changé" });
+    expect([await lit("panne_reparee"), await lit("panne_rouverte")]).toEqual([1, 0]);
+    await setIssueStatus(chef, { id: issue, status: "ouvert" });
     // Doublon : l'autre intervention sur la même panne compte toujours.
     const twice = await report("Moteur bruyant");
     const first = await fix(twice);
@@ -426,7 +436,7 @@ describe("audit 360°, chantier 06, tour 3", () => {
     expect(await cancelIntervention(chef, seen.id, "erreur")).toEqual({ reopened: false });
     expect((await status(manual)).status).toBe("resolu");
     await setIssueStatus(chef, { id: manual, status: "ouvert" });
-    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 3);
+    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 4);
     // Les autres responsables sont prévenus aussi, pas la personne qui vient de rouvrir (C06-090).
     const again = (u: string) =>
       bell(u, "panne_signalee").then((l) => l.filter((n) => n.body?.startsWith("Filtre bouché · rouverte")));
@@ -815,4 +825,11 @@ describe("audit 360°, chantier 06, tour 15", () => {
     expect(await listInterventions(A.ctx, est, { issueId: id })).toHaveLength(1);
     expect((await equipmentSheet(A.ctx, e, now)).cost12Ht).toMatch(/^120(\.0+)?$/);
   });
+});
+
+it("C06-123 : une facture déjà réglée se dépose en PDF à son vrai montant, pas à 0 €", async () => {
+  const lines = ["Facture n° FS-900", "Total HT 100,00", "TVA 20 % 20,00", "Total TTC 120,00", "Net à payer 0,00"];
+  const row = await attachInvoice(chef, { equipmentId: oven, kind: "entretien" }, await pdf(lines), now);
+  expect(row).toMatchObject({ amountHt: "100.0000", amountTtc: "120.0000" });
+  await detachInvoice(chef, row.id, "Essai terminé");
 });

@@ -4,7 +4,8 @@
  * la même personne reconnectée dans la même société. Rien n'est jamais envoyé automatiquement ; ni mot de passe, ni code,
  * ni fichier n'est gardé.
  */
-export const CLE_SAISIE = "altair:saisie-gardee";
+import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
+
 /** Au-delà, la saisie est oubliée. */
 export const DUREE_SAISIE_MS = 30 * 60_000;
 /** Un envoi suivi de la page de connexion dans ce délai : c'est lui qui a été refusé. */
@@ -225,7 +226,9 @@ export function lireSaisie(brut: string | null, now: number): Saisie | null {
 /** Saisie gardée dans cet onglet, si elle est encore valable. */
 export function saisieEnAttente(): Saisie | null {
   try {
-    return lireSaisie(sessionStorage.getItem(CLE_SAISIE), Date.now());
+    const s = lireSaisie(sessionStorage.getItem(CLE_SAISIE), Date.now());
+    if (!s) oublierSaisie(); // trop ancienne ou illisible : elle ne reste pas dans l'onglet
+    return s;
   } catch {
     return null; // stockage refusé par le navigateur
   }

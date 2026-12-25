@@ -11,23 +11,30 @@ import { withDpi } from "./page-raster";
 const CELL = 16;
 /** Papier de la zone la plus sombre, rapporté à la plus claire, en dessous duquel la page est dite mal éclairée. */
 const UNEVEN = 0.8;
-/** Éclaircissement le plus fort : au-delà, un bandeau noir à lettres blanches deviendrait tout blanc. */
+/** Gris d'un papier sombre (carte noire, ardoise, rouge foncé). */
+const DARK = 110;
+/** Éclaircissement ordinaire : au-delà, un bandeau noir à lettres blanches deviendrait tout blanc. */
 const MOST = 4;
+/** Éclaircissement d'une ombre presque noire, dans une image à part. */
+const DEEP = 12;
 
-/** Chaque carreau devient le plus clair (`max`) ou la moyenne de ses voisins jusqu'à `r` carreaux. */
-function spread(v: Float32Array, w: number, h: number, r: number, max: boolean): Float32Array {
+type Rule = "max" | "min" | "mean";
+
+/** Chaque carreau devient le plus clair, le plus sombre ou la moyenne de ses voisins jusqu'à `r` carreaux. */
+function spread(v: Float32Array, w: number, h: number, r: number, rule: Rule): Float32Array {
   const pass = (from: Float32Array, step: number, size: number, other: number, jump: number) => {
     const out = new Float32Array(from.length);
     for (let j = 0; j < other; j++)
       for (let i = 0; i < size; i++) {
-        let [sum, n, top] = [0, 0, 0];
+        let [sum, n, top, low] = [0, 0, 0, Infinity];
         for (let k = Math.max(0, i - r); k <= Math.min(size - 1, i + r); k++) {
           const x = from[j * jump + k * step]!;
           sum += x;
           n++;
           if (x > top) top = x;
+          if (x < low) low = x;
         }
-        out[j * jump + i * step] = max ? top : sum / n;
+        out[j * jump + i * step] = rule === "max" ? top : rule === "min" ? low : sum / n;
       }
     return out;
   };
@@ -42,28 +49,33 @@ export function paperMap(gray: Uint8Array, width: number, height: number) {
   const [w, h] = [Math.ceil(width / CELL), Math.ceil(height / CELL)];
   const sum = new Float32Array(w * h);
   const count = new Float32Array(w * h);
+  const top = new Uint8Array(w * h);
   for (let y = 0, k = 0; y < height; y++)
     for (let x = 0; x < width; x++, k++) {
       const c = Math.floor(y / CELL) * w + Math.floor(x / CELL);
       sum[c]! += gray[k]!;
       count[c]!++;
+      if (gray[k]! > top[c]!) top[c] = gray[k]!;
     }
-  const map = spread(
-    spread(
-      sum.map((s, i) => s / count[i]!),
-      w,
-      h,
-      2,
-      true,
-    ),
-    w,
-    h,
-    3,
-    false,
-  );
-  const sorted = [...map].sort((a, b) => a - b);
-  const at = (share: number) => sorted[Math.floor(share * (sorted.length - 1))]!;
-  return at(0.1) < UNEVEN * at(0.9) ? { map, w, h } : null;
+  const cells = sum.map((s, i) => s / count[i]!);
+  const rank = (v: Float32Array) => {
+    const sorted = [...v].sort((a, b) => a - b);
+    return (share: number) => sorted[Math.floor(share * (sorted.length - 1))]!;
+  };
+  // Carte à fond noir : ce sont ses lettres claires qui changent, pas la lumière.
+  const plain = rank(cells);
+  if (plain(0.5) < DARK && plain(0.1) > UNEVEN * plain(0.4)) return null;
+  // Le plus clair des voisins efface les lettres ; le plus sombre rend ensuite sa place au bord d'une ombre franche.
+  const map = spread(spread(spread(cells, w, h, 3, "max"), w, h, 3, "min"), w, h, 1, "mean");
+  const at = rank(map);
+  if (at(0.1) >= UNEVEN * at(0.9)) return null;
+  // Bandeau foncé à lettres claires : mis en page ainsi, ce n'est pas une ombre à éclaircir davantage.
+  let [dark, bright] = [0, 0];
+  for (const [i, v] of cells.entries()) {
+    if (v < 60) dark++;
+    if (v < 130 && top[i]! > 2.5 * v + 40) bright++;
+  }
+  return { map, w, h, band: bright > 0.01 * dark };
 }
 
 /** Définition écrite dans un PNG de travail, 0 si elle manque : sans elle, l'OCR lit moins bien. */
@@ -72,11 +84,14 @@ function dpiOf(png: Buffer): number {
   return at < 0 ? 0 : Math.round(png.readUInt32BE(at + 4) * 0.0254);
 }
 
-/** Même image, de même taille, à l'éclairage aplani ; null si elle n'en a pas besoin. */
-export async function evenLight(path: string): Promise<string | null> {
+/**
+ * Même image, de même taille, à l'éclairage aplani ; une seconde, plus éclaircie, si une ombre est presque noire. Aucune
+ * si la page est bien éclairée.
+ */
+export async function evenLight(path: string): Promise<string[]> {
   const file = await readFile(path);
   const img = await loadImageSafe(file).catch(() => null);
-  if (!img) return null;
+  if (!img) return [];
   const { createCanvas } = await import("@napi-rs/canvas");
   const { width, height } = img;
   const c = createCanvas(width, height);
@@ -89,8 +104,9 @@ export async function evenLight(path: string): Promise<string | null> {
   for (let k = 0, i = 0; k < gray.length; k++, i += 4)
     gray[k] = (px.data[i]! * 3 + px.data[i + 1]! * 6 + px.data[i + 2]!) / 10;
   const paper = paperMap(gray, width, height);
-  if (!paper) return null;
-  const { map, w, h } = paper;
+  if (!paper) return [];
+  const { map, w, h, band } = paper;
+  const lights = new Float32Array(width * height);
   for (let y = 0, k = 0; y < height; y++) {
     const v = Math.min(h - 1, Math.max(0, y / CELL - 0.5));
     const [r, dy] = [Math.floor(v), v % 1];
@@ -101,14 +117,20 @@ export async function evenLight(path: string): Promise<string | null> {
       const right = Math.min(w - 1, l + 1);
       const top = map[r * w + l]! * (1 - dx) + map[r * w + right]! * dx;
       const low = map[below * w + l]! * (1 - dx) + map[below * w + right]! * dx;
-      const light = Math.max(1, top * (1 - dy) + low * dy);
-      px.data.fill(Math.min(255, gray[k]! * Math.min(MOST, 255 / light)), k * 4, k * 4 + 3);
+      lights[k] = Math.max(1, top * (1 - dy) + low * dy);
     }
   }
-  g.putImageData(px, 0, 0);
-  const png = await c.encode("png");
   const dpi = dpiOf(file);
-  const out = path.replace(/\.[a-z]+$/i, "-clair.png");
-  await writeFile(out, dpi ? withDpi(png, dpi) : png);
-  return out;
+  const write = async (name: string, most: number) => {
+    for (let k = 0; k < gray.length; k++)
+      px.data.fill(Math.min(255, gray[k]! * Math.min(most, 255 / lights[k]!)), k * 4, k * 4 + 3);
+    g.putImageData(px, 0, 0);
+    const png = await c.encode("png");
+    const out = path.replace(/\.[a-z]+$/i, `-${name}.png`);
+    await writeFile(out, dpi ? withDpi(png, dpi) : png);
+    return out;
+  };
+  const clear = await write("clair", MOST);
+  const deep = map.reduce((n, v) => n + (v * MOST < 240 ? 1 : 0), 0);
+  return !band && deep > 0.005 * map.length ? [clear, await write("tresclair", DEEP)] : [clear];
 }

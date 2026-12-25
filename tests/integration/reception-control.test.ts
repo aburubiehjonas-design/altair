@@ -95,7 +95,7 @@ describe("Contrôle commandé / reçu / facturé (FIN-PURCH-007)", () => {
     ]);
   });
 
-  it("facture liée : 20 L facturés pour 18 reçus = erreur de quantité au prix facturé, manquant sans double compte ni écart toléré", async () => {
+  it("facture liée : 20 L facturés pour 18 reçus = erreur de quantité et de prix, manquant non facturé jamais réclamé, écart toléré ignoré", async () => {
     fa1 = (
       await inv("FA-1", [
         { label: "Lait entier", quantity: "20", unit: "L", price: "1.15" },
@@ -115,8 +115,11 @@ describe("Contrôle commandé / reçu / facturé (FIN-PURCH-007)", () => {
     const s = (await suggestionsFromOrder(A.ctx, po))!;
     expect(s.suggestions.map((x) => [x.label, x.reason, x.quantity, x.unitPriceHt, x.note])).toEqual([
       ["Lait entier", "erreur_quantite", "2", "1.15", "Facturé 20 L, reçu 18 L"],
-      ["Lait entier", "manquant", "4", "1.1", ""], // 24 − max(18, 20)
-    ]); // Œufs : 88 / 90 dans la tolérance de 5 % → ligne conforme, aucun manquant proposé.
+      // Prix de la facture (1,15 €) au-dessus du prix commandé (1,10 €), sur les 18 L livrés (C03-177).
+      ["Lait entier", "erreur_prix", "18", "0.05", ""],
+    ]);
+    // 24 commandés, 20 facturés : les 4 L ni livrés ni facturés n'ont rien coûté, ils ne se réclament pas (C03-176).
+    expect(s.notBilled).toEqual(["Lait entier (4 L)"]); // Œufs : 88 / 90 dans la tolérance de 5 % → ligne conforme, aucun manquant proposé.
     expect(c.lines.find((x) => x.itemId === oeufs)!.control.status).toBe("ok");
   });
 

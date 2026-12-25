@@ -219,12 +219,19 @@ export default async function TracePage({
                         {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
                           <Link
                             href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
+                            aria-label={`Compléter la photo du ${fmtLabelTime(t.takenAt)}`}
                             className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
                           >
                             Compléter
                           </Link>
                         )}
-                        {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
+                        {canManage && !t.cancelledAt && (
+                          <CancelForm
+                            id={t.id}
+                            action={cancelTraceAction}
+                            quoi={`${t.productLabel}, ${fmtLabelTime(t.takenAt)}`}
+                          />
+                        )}
                         {/* Sans photo, le bouton « + Photo » se range à droite : la ligne perd un tiers de sa hauteur (C01-036). */}
                         {!t.photoIds.length && (
                           <TracePhotos

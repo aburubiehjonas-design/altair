@@ -16,3 +16,4 @@ export const FloatingDetails = dynamic(() => import("./floating-details").then((
 export const ShowReply = dynamic(() => import("./show-reply").then((m) => m.ShowReply), { ssr: false });
 export const SearchOnTop = dynamic(() => import("./search-on-top").then((m) => m.SearchOnTop), { ssr: false });
 export const FocusOnScreen = dynamic(() => import("./focus-on-screen").then((m) => m.FocusOnScreen), { ssr: false });
+export const BackCloses = dynamic(() => import("./back-closes").then((m) => m.BackCloses), { ssr: false });

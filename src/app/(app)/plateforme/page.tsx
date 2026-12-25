@@ -96,7 +96,8 @@ export default async function PlatformPage({
       value: sum.restaurants,
       hint: [
         pluriel(sum.establishments, "établissement"),
-        sum.suspended ? `${sum.suspended} suspendu${sum.suspended > 1 ? "s" : ""}` : "",
+        sum.suspended ? pluriel(sum.suspended, "suspendu") : "",
+        sum.closing ? pluriel(sum.closing, "suppression prévue", "suppressions prévues") : "",
       ]
         .filter(Boolean)
         .join(" · "),

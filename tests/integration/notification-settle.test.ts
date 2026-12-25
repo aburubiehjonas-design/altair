@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq, isNull } from "drizzle-orm";
+import { eq, inArray, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
@@ -465,6 +465,98 @@ describe("alertes réglées", () => {
     await db.update(T).set({ status: "connected", lastError: null });
     await settleSolvedAlerts();
     expect(await unread()).toEqual(["avis"]);
+  });
+
+  it("avis : l'alerte s'éteint pour tous quand un collègue a répondu, ou quand l'avis a disparu", async () => {
+    const V = schema.reviews;
+    const review = async (rating: number, repliedAt: Date | null = null) =>
+      (
+        await db
+          .insert(V)
+          .values({
+            organizationId: org,
+            establishmentId: est,
+            source: "google",
+            reviewedOn: day(0),
+            rating,
+            fingerprint: `avis-${rating}`,
+            repliedAt,
+            createdBy: A.userId,
+          })
+          .returning({ id: V.id })
+      )[0]!.id;
+    const toAnswer = await review(1);
+    const forwarded = await review(2);
+    // Réponse déjà en ligne avant l'alerte (note changée par le client) : elle est à relire, l'alerte reste.
+    const reread = await review(3, new Date(Date.now() - 86_400_000));
+    await put("avis_alerte", `/reputation/${toAnswer}`, "à répondre");
+    await put("avis_transmis", `/reputation/${forwarded}`, "transmis");
+    await put("avis_alerte", `/reputation/${reread}`, "à relire");
+    await put("avis_alerte", "/reputation/00000000-0000-4000-8000-000000000000", "effacé");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["transmis", "à relire", "à répondre"]);
+    await db
+      .update(V)
+      .set({ repliedAt: new Date() })
+      .where(inArray(V.id, [toAnswer, forwarded]));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["à relire"]);
+  });
+
+  it("publication non parue : éteinte une fois reprogrammée, celle d'une autre publication reste", async () => {
+    const T = schema.socialPosts;
+    const post = async (n: number) =>
+      (
+        await db
+          .insert(T)
+          .values({
+            organizationId: org,
+            establishmentId: est,
+            source: "manuel",
+            networks: ["facebook"],
+            caption: "Plat du jour",
+            scheduledAt: new Date(),
+            status: "echec",
+            publicToken: `jeton-echec-${n}`,
+          })
+          .returning({ id: T.id })
+      )[0]!.id;
+    const [a, b] = [await post(1), await post(2)];
+    await put("social_echec", `/reseaux-sociaux/${a}`, "a");
+    await put("social_echec", `/reseaux-sociaux/${b}`, "b");
+    await put("social_echec", "/facebook#en-echec", "liste");
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(3);
+    await db.update(T).set({ status: "planifie" }).where(eq(T.id, a));
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["b", "liste"]);
+    await db.delete(T).where(eq(T.id, b));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+  });
+
+  it("« C'est l'heure de publier » : éteinte une fois la publication faite", async () => {
+    const T = schema.xiaohongshuPosts;
+    const [p] = await db
+      .insert(T)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        kind: "plat",
+        label: "Photo",
+        title: "Titre",
+        body: "Texte",
+        mediaIds: [crypto.randomUUID()],
+        scheduledAt: new Date(),
+        status: "prete",
+      })
+      .returning({ id: T.id });
+    await put("xiaohongshu_publier", `/xiaohongshu/publier/${p!.id}`);
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(1);
+    await db.update(T).set({ status: "publiee", publishedAt: new Date() }).where(eq(T.id, p!.id));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
   });
 
   it("situation à valider : réglée une fois décidée", async () => {

@@ -14,6 +14,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { mapLimit } from "@/lib/db/concurrency";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -448,12 +449,15 @@ export async function presenceMonths(
   ]);
   const cell = (x: { employeeId: string | null; date: string }) => `${x.employeeId}|${x.date}`;
   const punchedOn = new Set(punched.map(cell));
-  for (const month of months) {
+  // Les signatures de tous les mois sont lues ensemble : un dossier d'un an attendait douze lectures à la suite.
+  const byMonth = await mapLimit(dbx, months, 4, async (month) => {
     const inMonth = (x: { date: string }) => x.date.startsWith(month);
     const mine = shifts.filter((s) => s.employeeId && inMonth(s)),
       off = absences.filter(inMonth);
     const ids = [...new Set([...mine, ...punched.filter(inMonth), ...off].map((x) => x.employeeId!))];
-    const signatures = await monthSignatures(ctx, ids, month, dbx);
+    return { month, mine, off, ids, signatures: await monthSignatures(ctx, ids, month, dbx) };
+  });
+  for (const { month, mine, off, ids, signatures } of byMonth) {
     const planned = new Set(off.map((a) => a.employeeId));
     const missing = new Map<string, number>();
     for (const [key, day] of groupBy(mine, cell)) {

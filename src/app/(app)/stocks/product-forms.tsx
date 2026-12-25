@@ -1,6 +1,7 @@
 "use client";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
+import { ValeurLue } from "@/components/ui/champs-lus";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -20,6 +21,7 @@ import { useKeptSubmit, useShownMessage } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
 import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
 import { LOSS_QUEUE_KEY, addLoss } from "@/lib/purchasing/loss-queue";
 import { readStored, writeStored } from "@/lib/react/use-stored";
@@ -87,6 +89,7 @@ export function ProductForm({
     <form ref={shown} action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
+      {initial.id && <ValeurLue name="uniteVue" valeur={initial.unit} reponse={s} />}
       <datalist id="p-zones">
         {zones.map((z) => (
           <option key={z} value={z} />
@@ -404,6 +407,7 @@ function keepLoss(prev: ProductState, f: FormData, label: string, tried: boolean
     key: typeof kept === "string" ? kept : crypto.randomUUID(),
     label,
     fields: [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string"),
+    account: compteOuvert() ?? undefined,
     ...(tried ? { triedAt: Date.now() } : {}),
   });
   if (next) writeStored(LOSS_QUEUE_KEY, next);
