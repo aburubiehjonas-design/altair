@@ -132,14 +132,14 @@ describe("refus d'accès dans une page", () => {
     const autre = ecran(new PermissionDeniedError("establishment"));
     expect(autre).toContain("appartient à un autre établissement");
     expect(autre).toContain('href="/haccp"');
-    expect(autre).not.toContain("une erreur est survenue");
+    expect(autre).not.toContain("Cette page ne s");
     expect(ecran(new PermissionDeniedError("haccp.view"))).toContain("Accès réservé");
   });
   it("une vraie panne reste annoncée comme une panne", () => {
     // L'écran d'erreur ne s'affiche que dans le navigateur : il lit la page courante pour « Signaler ce problème ».
     vi.stubGlobal("window", { location: { pathname: "/haccp" } });
     vi.stubGlobal("document", { querySelector: () => null });
-    expect(ecran(new Error("base coupée"))).toContain("HACCP : une erreur est survenue");
+    expect(ecran(new Error("base coupée"))).toContain('data-module-error="HACCP"');
   });
 });
 

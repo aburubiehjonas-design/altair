@@ -21,6 +21,10 @@
 **25/12/2026 (v0.2117)** : Mon compte, audit 360°, chantier 18, tour 3 : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits (C18-031 à C18-034).
 
 **25/12/2026 (v0.2175)** : Mon compte, audit 360°, chantier 18, tour 2 : appareils nommés, mot de passe et copie des données (C18-026 à C18-030).
+**25/12/2026 (v0.2120)** : Aide, tour 42 : 2 780 phrases de tous les jours, « aucun guide » quand la question est hors sujet, pages Assistance et Applications redessinées, écran d'erreur en mots simples.
+**25/12/2026 (v0.2265)** : Aide, tour 41 : la recherche compare le sens de la question à environ 700 phrases de tous les jours, sans service extérieur.
+**25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
+**25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
 
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
