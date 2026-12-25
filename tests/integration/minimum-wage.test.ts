@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, belowSmicEmployees } from "@/lib/services/team/team";
+import { createEmployee, belowMinimumEmployees } from "@/lib/services/team/team";
 import { listAlerts } from "@/lib/services/core/alerts";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, effectivePermissions } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -37,17 +37,56 @@ afterAll(async () => {
 });
 
 describe("SMIC dans le centre d'alertes", () => {
-  it("seul le contrat en cours d'un salarié majeur sous le SMIC est signalé", async () => {
-    expect(await belowSmicEmployees(A.ctx, [est], TODAY)).toEqual([
-      { id: low, name: "Léo Fictif", rate: "12.00", smic: "12.31" },
+  it("seul le contrat en cours d'un salarié majeur sous le minimum est signalé", async () => {
+    expect(await belowMinimumEmployees(A.ctx, [est], TODAY)).toEqual([
+      { id: low, name: "Léo Fictif", rate: "12.00", minimum: "12.37", source: "hcr", level: "I-2" },
     ]);
     const alerts = (await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "equipe");
     expect(alerts).toHaveLength(1);
     expect(alerts[0]).toMatchObject({ severity: "danger", href: `/equipe/${low}?onglet=contrats` });
   });
+  it("minimum HCR du niveau : signalé avec le montant à atteindre (C02-135)", async () => {
+    const chef = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Zoé",
+      birthName: "Fictif",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-11-02",
+        position: "Second",
+        weeklyHours: "35",
+        hourlyRateGross: "12,60",
+        level: "III",
+        step: "2",
+      },
+    });
+    expect((await belowMinimumEmployees(A.ctx, [est], TODAY)).find((x) => x.id === chef.id)).toEqual({
+      id: chef.id,
+      name: "Zoé Fictif",
+      rate: "12.60",
+      minimum: "13.81",
+      source: "hcr",
+      level: "III-2",
+    });
+    const a = (await listAlerts(A.ctx, [est], TODAY)).find((x) => x.title.startsWith("Zoé"));
+    expect(a?.title).toBe("Zoé Fictif : taux horaire sous le minimum HCR");
+    expect(a?.detail).toContain("un minimum HCR (niveau III-2) à 13,81 €");
+  });
+  it("le taux n'est jamais écrit à un membre qui ne lit pas la paie (C02-135)", async () => {
+    const reader = {
+      ...A.ctx,
+      role: "manager" as const,
+      permissions: effectivePermissions("manager", [], ["clock.manage"]),
+    };
+    expect(await belowMinimumEmployees(reader, [est], TODAY)).toEqual([]);
+    expect((await belowMinimumEmployees({ ...A.ctx, role: "manager" }, [est], TODAY)).length).toBeGreaterThan(0);
+  });
   it("droits et cloisonnement", async () => {
-    await expect(belowSmicEmployees({ ...A.ctx, role: "chef" }, [est], TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(belowMinimumEmployees({ ...A.ctx, role: "chef" }, [est], TODAY)).rejects.toThrow(
+      PermissionDeniedError,
+    );
     expect((await listAlerts({ ...A.ctx, role: "chef" }, [est], TODAY)).some((a) => a.kind === "equipe")).toBe(false);
-    expect(await belowSmicEmployees(B.ctx, [est], TODAY)).toEqual([]);
+    expect(await belowMinimumEmployees(B.ctx, [est], TODAY)).toEqual([]);
   });
 });

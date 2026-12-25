@@ -89,7 +89,7 @@ export default async function RhPayslipsPage({
                 {pluriel(
                   b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || needsCheck(p.reason)).length,
                   "page",
-                )}
+                )}{" "}
                 à vérifier
               </li>
             ))}

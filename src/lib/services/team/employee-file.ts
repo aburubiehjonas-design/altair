@@ -9,7 +9,7 @@ import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -775,11 +775,13 @@ export async function listTransport(ctx: AccessContext, employeeId: string, dbx:
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const T = schema.employeeTransportAllowances;
-  return dbx
+  const rows = await dbx
     .select()
     .from(T)
     .where(and(eq(T.organizationId, ctx.organizationId), eq(T.employeeId, e.id)))
     .orderBy(desc(T.startDate));
+  // Un montant versé à la personne se lit comme son salaire, sur la même fiche (C02-138).
+  return rows.map((r) => ({ ...r, monthlyAmount: canReadPayroll(ctx) ? r.monthlyAmount : null }));
 }
 
 /** Mois verrouillé (C02-071) : l'indemnité est déjà dans l'export envoyé, elle ne change plus sans déverrouiller. */
