@@ -144,7 +144,13 @@ describe("Mon espace : corriger une demande déjà envoyée", () => {
     db.select().from(schema.payrollDeductions).where(eq(schema.payrollDeductions.organizationId, A.org.id));
 
   it("un acompte mal tapé se retire, puis se redemande au bon montant", async () => {
-    expect(await ask("3000")).toMatchObject({ status: "success" });
+    // Le message relit le montant et le mois : la faute de frappe se voit tout de suite (tour 45).
+    expect(await ask("3000")).toMatchObject({
+      status: "success",
+      message: expect.stringMatching(
+        /^Demande envoyée à votre responsable\. Vous demandez 3\s000 € pour \S+ 2\d{3}\.$/,
+      ),
+    });
     expect(await ask("300")).toMatchObject({ status: "error", message: /attend déjà une réponse/ });
     const [wrong] = await advances();
     expect(await cancel(wrong!.id)).toEqual({ status: "success", message: "Demande retirée." });
