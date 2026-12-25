@@ -622,6 +622,15 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   }
 }
 
+/* Actions d'une ligne de mercuriale : repliées au téléphone, toujours visibles dès 768 px ; un navigateur ancien garde le bouton (mercuriales/page.tsx). */
+.row-actions > summary::-webkit-details-marker { display: none; }
+@supports selector(::details-content) {
+  @media (min-width: 768px) {
+    .row-actions > summary, .app-grid .row-actions > summary:not([data-dense] *) { display: none; }
+    .row-actions::details-content { content-visibility: visible; display: block; height: auto; }
+  }
+}
+
 /* Audit design D-05 (v0.753) : signature de la marque. Fine bande en haut de l'application et des pages de compte, aux
    couleurs du logo : marine, filet blanc, rouge (aplats, pas de dégradé). Le rouge reste sinon réservé à l'urgent. */
 /* « :not(.sticky) » : hors calque, « relative » l'emportait sur « sticky top-0 » et le bandeau partait au défilement. */
