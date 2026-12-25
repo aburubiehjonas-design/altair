@@ -36,8 +36,36 @@ describe("saisies piégées : message d'erreur, pas d'exception", () => {
   });
 });
 
+describe("flux prévu : la catégorie suit le sens (C19-190)", () => {
+  const flux = (direction: string, category: string) =>
+    planSchema.safeParse({
+      establishmentId: EST,
+      label: "Loyer",
+      category,
+      direction,
+      amount: "3500",
+      startDate: "2026-12-05",
+      recurrence: "monthly",
+      endDate: "",
+    }).success;
+  it("un loyer ne se range pas dans les encaissements", () => {
+    expect(flux("out", "ventes_cb")).toBe(false);
+    expect(flux("in", "loyer")).toBe(false);
+    expect(flux("out", "loyer")).toBe(true);
+    expect(flux("in", "apport")).toBe(true);
+    expect(flux("out", "virement_interne")).toBe(true);
+    expect(flux("in", "virement_interne")).toBe(true);
+  });
+});
+
 describe("factures clients : « en retard » au jour de Paris", () => {
   it("échéance du jour : pas en retard le jour même", () => {
     expect(saleState({ paymentStatus: "unpaid", dueDate: "2026-12-20", raw: {} }, "2026-12-20")).toBe("a_encaisser");
+  });
+  it("avoir client : une somme à rendre, jamais « en retard » ; annulée : aucun geste (C19-188)", () => {
+    const late = { paymentStatus: "unpaid", dueDate: "2026-12-01" };
+    expect(saleState({ ...late, amount: "-50.00", raw: {} }, "2026-12-20")).toBe("a_rendre");
+    expect(saleState({ ...late, amount: "50.00", raw: {} }, "2026-12-20")).toBe("en_retard");
+    expect(saleState({ ...late, amount: "50.00", raw: { status: "cancelled", draft: true } })).toBe("annulee");
   });
 });
