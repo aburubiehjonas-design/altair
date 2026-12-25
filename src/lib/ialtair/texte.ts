@@ -55,6 +55,54 @@ const ABREGES: Record<string, string> = {
   fai: "fait",
   bcp: "beaucoup",
   chifre: "chiffre",
+  chifres: "chiffres",
+  // Écrit comme cela se prononce.
+  conbien: "combien",
+  konbien: "combien",
+  combient: "combien",
+  combiens: "combien",
+  couver: "couverts",
+  couvers: "couverts",
+  ier: "hier",
+  yer: "hier",
+  commen: "comment",
+  coment: "comment",
+  dafaire: "d affaires",
+  dafaires: "d affaires",
+  daffaire: "d affaires",
+  daffaires: "d affaires",
+  afaire: "affaires",
+  afaires: "affaires",
+  semene: "semaine",
+  semenne: "semaine",
+  salere: "salaire",
+  saleres: "salaires",
+  demin: "demain",
+  benefisse: "benefice",
+  benefise: "benefice",
+  benefis: "benefice",
+  fraix: "frais",
+  sui: "suis",
+  stok: "stock",
+  stoque: "stock",
+  pri: "prix",
+  beur: "beurre",
+  samdi: "samedi",
+  dimanch: "dimanche",
+  mercredit: "mercredi",
+  vendredit: "vendredi",
+  novanbre: "novembre",
+  decanbre: "decembre",
+  desembre: "decembre",
+  desanbre: "decembre",
+  septanbre: "septembre",
+  jdoi: "je dois",
+  jdois: "je dois",
+  jpaie: "je paie",
+  jpaye: "je paye",
+  livrezon: "livraison",
+  factur: "facture",
+  facturs: "factures",
 };
 
 const MOIS_ECRITS = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(" ");
@@ -139,6 +187,12 @@ const periodesEnLettres = (texte: string): string =>
       "samedi",
     )
     .replace(/(?<= |^)g (?=(?:fait|vendu|encaisse|paye|achete|besoin|depense|combien|gagne|perdu|eu)(?= |$))/g, "j ai ")
+    // « Sa marche comment se moi ci » : « ça marche comment ce mois-ci ».
+    .replace(/(?<= |^)(?:se|ce) moi(?: ci| si)?(?= |$)/g, "ce mois ci")
+    .replace(
+      /(?<= |^)sa (?=(?:marche|fait|donne|coute|va|rapporte|baisse|monte|augmente|represente|suffit)(?= |$))/g,
+      "ca ",
+    )
     .replace(/(?<=(?: |^)le )perso(?= |$)/g, "personnel")
     .replace(/(?<= |^)masse sal(?= |$)/g, "masse salariale")
     .replace(/(?<= |^)temp (?=(?:du |des |de la )?(?:frigos?|congel\w*|chambres?|vitrines?))/g, "temperature ")

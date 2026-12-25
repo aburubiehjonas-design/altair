@@ -74,7 +74,7 @@ export default async function ReceptionsPage({
             <Select
               name="e"
               defaultValue={scope.selection}
-              className="h-10 max-w-[9.5rem] truncate text-sm sm:max-w-none"
+              className="h-10 max-w-38 truncate text-sm sm:max-w-none"
               aria-label="Établissement"
             >
               <option value="all">Tous</option>

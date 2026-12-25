@@ -590,7 +590,9 @@ describe("une question courte après une réponse, et ce qu'un poste change (C15
     expect((await suite("masse salariale de novembre", "si on baisse de 10 %")).texte).toContain(
       "500,00 € HT de moins",
     );
-    expect((await suite("seuil de rentabilité en novembre", "en couverts")).texte).toContain("couverts, à");
+    expect((await suite("seuil de rentabilité en novembre", "en couverts")).texte).toContain(
+      "couverts sur la période, à",
+    );
   });
   it("classe les jours à venir d'après la prévision", async () => {
     const b = await un("quel jour sera le plus fort la semaine prochaine");

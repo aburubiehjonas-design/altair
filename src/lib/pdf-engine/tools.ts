@@ -41,6 +41,8 @@ import {
   PDFStream,
   PDFDict,
   PDFArray,
+  PDFHexString,
+  PDFString,
   StandardFonts,
   degrees,
   rgb,
@@ -1036,8 +1038,9 @@ async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
-  // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte.
-  await runEngine("pdfimages", ["-q", "-png", "-j", "-jp2", p.path, join(dir, "img")], { cwd: dir });
+  // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte ;
+  // une image JPEG 2000 aussi : ni Windows, ni les navigateurs, ni Word ne l'ouvrent.
+  await runEngine("pdfimages", ["-q", "-png", "-j", p.path, join(dir, "img")], { cwd: dir });
   const all = await listFiles(dir, "img-");
   if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
   const files = await separateImages(dir, p.path, all);
@@ -1749,15 +1752,38 @@ async function verifyClean(dir: string, path: string, size: number) {
   return info;
 }
 
+/** Commentaires encore dans le document : gardés, mais dits, car un avis interne part sinon avec le contrat. */
+function commentsNote(doc: PDFDocument): string {
+  const text = (v: unknown) => (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText().trim() : "");
+  let count = 0;
+  const pages = doc.getPages().flatMap((page, i) => {
+    const annots = doc.context.lookup(page.node.get(PDFName.of("Annots")));
+    const here = (annots instanceof PDFArray ? annots.asArray() : []).filter((raw) => {
+      const a = doc.context.lookup(raw);
+      if (!(a instanceof PDFDict)) return false;
+      const kind = String(doc.context.lookup(a.get(PDFName.of("Subtype"))));
+      // Un texte posé sur la page se voit : seuls comptent ceux qui s'ouvrent au clic.
+      if (["/Widget", "/Link", "/Popup", "/FreeText"].includes(kind)) return false;
+      return text(doc.context.lookup(a.get(PDFName.of("Contents")))) !== "";
+    }).length;
+    count += here;
+    return here ? [i + 1] : [];
+  });
+  if (!count) return "";
+  return `Attention : ${pluriel(count, "commentaire reste lisible", "commentaires restent lisibles")} dans le fichier (${onPages(pages)}), sans le nom de leur auteur. Relisez-les avant l'envoi.`;
+}
+
 async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const removeAtt = optBool(o, "pieces", true);
   let removed = 0;
   let layers = 0;
+  let comments = "";
   const out = await rewriteClean(
     dir,
     await withPdfLib(dir, p, (doc) => {
+      comments = commentsNote(doc);
       layers = layersOff(doc).size;
       removed = stripActive(doc, removeAtt);
       stripMetadata(doc);
@@ -1784,6 +1810,7 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       layers || p.viewPath !== p.path
         ? `Attention : ${[layers ? "un calque masqué" : "", p.viewPath !== p.path ? "ce qui a été rogné" : ""].filter(Boolean).join(" et ")} reste dans le fichier sans se voir. Pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`
         : "",
+      comments,
     ].filter(Boolean),
     engines: ["pdf-lib", "qpdf"],
   };
@@ -1831,10 +1858,15 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
 async function metadonnees(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
-  const out = await rewriteClean(dir, await withPdfLib(dir, p, (doc) => stripMetadata(doc)));
+  let comments = "";
+  const edited = await withPdfLib(dir, p, (doc) => {
+    comments = commentsNote(doc);
+    stripMetadata(doc);
+  });
+  const out = await rewriteClean(dir, edited);
   const res = await pdfOut(dir, out, `${stem(p.name)}-sans-metadonnees.pdf`, p, { pages: p.info.pages });
   res.checks.push(await metadataCheck(dir, out));
-  return { outputs: [res], notes: [], engines: ["pdf-lib", "qpdf"] };
+  return { outputs: [res], notes: comments ? [comments] : [], engines: ["pdf-lib", "qpdf"] };
 }
 
 async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {

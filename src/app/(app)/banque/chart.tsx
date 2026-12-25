@@ -113,7 +113,7 @@ export function TreasuryChart({
           </svg>
         </div>
       </div>
-      <div className="relative ml-[4.5rem] mt-2 h-4 text-xs text-muted sm:ml-[5.5rem]" aria-hidden>
+      <div className="relative ml-18 mt-2 h-4 text-xs text-muted sm:ml-22" aria-hidden>
         {days.map(({ s, i }) => (
           <span
             key={s.date}
