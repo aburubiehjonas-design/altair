@@ -54,6 +54,10 @@ describe("cartes de fidélité (v0.571)", () => {
     await expect(publicSignup(code, { firstName: "Léa", lastName: "Test" }, { ip: null })).rejects.toThrow(
       /e-mail ou votre téléphone/,
     );
+    // Case « nouvelles par e-mail » cochée sans adresse : dit au client, l'accord n'est pas perdu en silence (C04-183).
+    await expect(
+      publicSignup(code, { firstName: "L", lastName: "T", phone: "0612345678", consentEmail: true }, { ip: null }),
+    ).rejects.toThrow(/décochez la case/);
     // Audit 360° (C04-025) : un numéro inexploitable est refusé, jamais ignoré en silence.
     await expect(
       publicSignup(code, { firstName: "L", lastName: "T", email: "l.t@example.com", phone: "12" }, { ip: null }),

@@ -15,3 +15,7 @@ export const surUneLigne = (v: string) =>
     .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
     .replace(/ {2,}/g, " ")
     .trim();
+
+/** Page publique : la case « nouvelles par e-mail » est cochée sans adresse. */
+export const EMAIL_POUR_NOUVELLES =
+  "Indiquez votre e-mail pour recevoir les nouvelles, ou décochez la case « par e-mail ».";
