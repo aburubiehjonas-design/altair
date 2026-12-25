@@ -82,13 +82,23 @@ async function edit(bytes: Uint8Array, modifs: unknown[]) {
 const text = async (bytes: Uint8Array) =>
   ((await runPdfTool(owner, "pdf-vers-texte", [file(bytes)], {})).data as { text: string } | undefined)?.text ??
   execFileSync("pdftotext", ["-layout", "-", "-"], { input: bytes }).toString("utf8");
-/** Mots de la page et leur place, en points. */
-const places = (bytes: Uint8Array) =>
-  [
-    ...execFileSync("pdftotext", ["-bbox", "-", "-"], { input: bytes })
-      .toString("utf8")
-      .matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g),
-  ].map((m) => ({ text: m[4]!, at: [m[1], m[2], m[3]].map(Number) }));
+/**
+ * Mots de la page et leur place, en points. Une virgule posée à moins de 1,5 point de son mot en fait partie : selon la
+ * version de LibreOffice, Poppler la lit collée ou à part.
+ */
+function places(bytes: Uint8Array) {
+  const html = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: bytes }).toString("utf8");
+  const words: { text: string; at: number[] }[] = [];
+  for (const m of html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g)) {
+    const [x0, y0, x1] = [m[1], m[2], m[3]].map(Number) as [number, number, number];
+    const last = words.at(-1);
+    if (last && Math.abs(last.at[1]! - y0) < 2 && Math.abs(x0 - last.at[2]!) < 1.5) {
+      last.text += m[4]!;
+      last.at[2] = x1;
+    } else words.push({ text: m[4]!, at: [x0, y0, x1] });
+  }
+  return words;
+}
 
 describe.each(["LibreOffice", "Cairo", "Ghostscript"])("PDF écrit par %s", (maker) => {
   it("chaque ligne réécrite telle quelle : chaque mot reste à sa place, l'ancien texte est parti", async () => {
