@@ -1158,6 +1158,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     words: ["WhatsApp", "message aux clients", "message à mes clients", "annonce"],
   },
   {
+    slug: "publier-automatiquement-sur-les-reseaux",
+    area: "marketing",
+    title: "Publier automatiquement sur Instagram et Facebook",
+    steps: [
+      "Cochez « Publier automatiquement », puis les réseaux, les jours et l'heure.",
+      "Choisissez de quoi parler : vos photos, les fermetures, les plats les plus vendus…",
+      "Choisissez « Partir sans validation » ou « Attendre mon accord », puis enregistrez.",
+    ],
+    tip: "Chaque publication est préparée deux jours avant : corrigez-la ou écartez-la dans Publications.",
+    href: "/instagram/automatique",
+    open: "Automatique",
+    needs: ["marketing.view", "marketing.manage"],
+    words: ["publier automatiquement", "publier tout seul", "programmer automatiquement", "posts automatiques"],
+    pages: ["/instagram/automatique", "/facebook/automatique"],
+  },
+  {
     slug: "preparer-xiaohongshu",
     area: "marketing",
     title: "Publier sur Xiaohongshu",

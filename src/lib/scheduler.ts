@@ -66,12 +66,8 @@ import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaoh
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
-import {
-  generateAutoPosts,
-  refreshSocialStats,
-  renderPendingImages,
-  runSocialPublisher,
-} from "@/lib/services/marketing/social";
+import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
+import { refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/marketing/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {

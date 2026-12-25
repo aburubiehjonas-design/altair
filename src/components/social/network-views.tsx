@@ -46,6 +46,7 @@ import {
   socialPhotoLibrary,
   socialStats,
 } from "@/lib/services/marketing/social";
+import { getSocialAuto } from "@/lib/services/marketing/social-auto";
 import { todayParis } from "@/lib/web/scope";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { FigureCard } from "@/components/finance/figure";
@@ -60,7 +61,6 @@ import {
   Input,
   Label,
   PageHeader,
-  Select,
   tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
@@ -71,7 +71,6 @@ import {
   connectMetaAction,
   disconnectMetaAction,
   saveFacebookPageAction,
-  savePhotoAutoAction,
   schedulePhotoAction,
   scheduleVideoAction,
 } from "@/app/(app)/reseaux-sociaux/actions";
@@ -618,7 +617,7 @@ const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", t
 export async function NetworkPhotos({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
   const manage = hasPermission(s.ctx, "marketing.manage");
-  const [lib, st] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const [lib, auto] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialAuto(s.ctx, est.id)]);
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   return (
     <>
@@ -641,46 +640,17 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           )}
         </Card>
         <Card data-photo-auto>
-          <CardTitle>Publier seul</CardTitle>
-          {manage ? (
-            <ActionForm
-              action={savePhotoAutoAction}
-              hidden={{ establishmentId: est.id }}
-              submit="Enregistrer"
-              className="space-y-3"
-            >
-              <fieldset className="flex flex-wrap items-center gap-2 text-sm">
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="autoPhotos" defaultChecked={st.autoPhotos} className={box} />
-                  Oui,
-                </label>
-                <Select
-                  aria-label="Photos par semaine"
-                  name="photosPerWeek"
-                  defaultValue={String(st.photosPerWeek)}
-                  className="w-20"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </Select>
-                <span>photos par semaine, à</span>
-                <Input aria-label="Heure" type="time" name="photoTime" defaultValue={st.photoTime} className="w-32" />
-              </fieldset>
-            </ActionForm>
-          ) : (
-            <p className="text-sm">
-              {st.autoPhotos
-                ? `Oui, ${st.photosPerWeek} photo${st.photosPerWeek > 1 ? "s" : ""} par semaine à ${st.photoTime}.`
-                : "Non : rien ne part tout seul."}
-            </p>
-          )}
-          <p className="mt-2 text-xs text-muted">
-            Sur {st.networks.map((n) => LABEL[n as SocialNetwork] ?? n).join(" et ")}.{" "}
-            {st.requireApproval ? "À valider avant de partir." : "Publiées sans validation."}
+          <CardTitle>Publier automatiquement</CardTitle>
+          <p className="mb-3 text-sm">
+            {auto.enabled
+              ? auto.requireApproval
+                ? "Activé : ALTAIR prépare, vous validez."
+                : "Activé : les publications partent sans validation."
+              : "Désactivé : rien ne part tout seul."}
           </p>
+          <Link href={`${base(network)}/automatique?e=${est.id}`} className={buttonClass("secondary")}>
+            {manage ? "Régler" : "Voir"}
+          </Link>
         </Card>
       </div>
       {lib.photos.length > 0 && (
