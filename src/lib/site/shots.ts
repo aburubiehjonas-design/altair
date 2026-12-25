@@ -2,7 +2,7 @@
  * Captures du site public en plusieurs largeurs (audit du site vitrine SV-07, v0.586) : le navigateur choisit la plus
  * petite qui suffit à l'écran. Les fichiers réduits sont produits par `node scripts/site-variantes.mjs`.
  */
-export const SHOT_WIDTHS = { d: [640, 960, 1280], t: [480, 800], m: [280] } as const;
+export const SHOT_WIDTHS = { d: [640, 960, 1280], t: [480, 800], m: [280, 420] } as const;
 const FULL = { d: 1600, t: 1200, m: 560 } as const;
 
 /** « srcset » d'une capture /site/<nom>-<d|t|m>.webp ; undefined pour toute autre image. */
@@ -11,6 +11,15 @@ export function shotSrcSet(src: string): string | undefined {
   if (!m) return undefined;
   const [, base, kind] = m as unknown as [string, string, keyof typeof SHOT_WIDTHS];
   return [...SHOT_WIDTHS[kind].map((w) => `${base}-${kind}-${w}.webp ${w}w`), `${src} ${FULL[kind]}w`].join(", ");
+}
+
+/**
+ * « sizes » d'une capture (tour 41) : chargée au défilement, elle laisse le navigateur prendre sa largeur réelle
+ * (« auto »), sinon une demi-colonne téléchargeait un fichier presque deux fois trop large. Un navigateur qui ne connaît
+ * pas « auto » l'ignore et lit la suite. Interdit par la norme sur une image chargée tout de suite.
+ */
+export function shotSizes(fallback: string, eager = false): string {
+  return eager ? fallback : `auto, ${fallback}`;
 }
 
 /** Image de partage JPEG 1200 × 630 d'une capture d'ordinateur (audit SV-22) : /site/<nom>-og.jpg. */

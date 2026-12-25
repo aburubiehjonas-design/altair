@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";
 import { frNode } from "@/lib/site/typo";
-import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
+import { phoneVariant, shotSizes, shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
 
@@ -54,7 +54,7 @@ export function Browser({
         <Img
           src={shot.src}
           srcSet={shotSrcSet(shot.src)}
-          sizes="(max-width: 1120px) 94vw, 1080px"
+          sizes={shotSizes(`(max-width: 640px) 86vw, (max-width: 1120px) 94vw, ${eager ? 1080 : 900}px`, eager)}
           alt={shot.alt}
           width={1600}
           height={1000}
@@ -73,7 +73,7 @@ export function Tablet({ shot, className = "" }: { shot: Shot; className?: strin
         <Img
           src={shot.src}
           srcSet={shotSrcSet(shot.src)}
-          sizes="(max-width: 1120px) 36vw, 400px"
+          sizes={shotSizes("(max-width: 1120px) 36vw, 400px")}
           alt={shot.alt}
           width={1200}
           height={900}
@@ -105,7 +105,7 @@ export function Phone({
           <Img
             src={shot.src}
             srcSet={shotSrcSet(shot.src)}
-            sizes={sizes}
+            sizes={shotSizes(sizes, eager)}
             alt={shot.alt}
             width={560}
             height={1212}
