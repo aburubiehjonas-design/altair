@@ -14,7 +14,13 @@ import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { payrollSpan } from "@/lib/team/payroll-span";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
-import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
+import {
+  absentButClocked,
+  chooseDayMinutes,
+  dayMeals,
+  dayMinutesAfterMidnight,
+  dayNightMinutes,
+} from "@/lib/team/day-hours";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
@@ -90,8 +96,18 @@ export type PayrollRow = {
   pendingClock: number;
   /** Jours avec une arrivée pointée sans départ, non validés (RH-16) : heures non comptées, à corriger. */
   incompleteDays: string[];
+  /** Jours validés « non venu » avec une arrivée pointée : 0 heure comptée, à trancher (C02-152). */
+  absentClocked: string[];
   /** Jours comptés d'après le planning alors que le salarié est absent une partie du service : heures à vérifier (CA02-10). */
   halfAbsentDays: string[];
+};
+
+type ToConfirm = {
+  name: string;
+  plannedPast: number;
+  pendingClock: number;
+  firstPlannedPast?: string;
+  absentClocked?: string[];
 };
 
 /**
@@ -104,7 +120,7 @@ export async function payrollToConfirm(
   establishmentId: string,
   month: string,
   dbx: DB = defaultDb,
-): Promise<{ name: string; plannedPast: number; pendingClock: number; firstPlannedPast?: string }[]> {
+): Promise<ToConfirm[]> {
   assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
@@ -154,7 +170,7 @@ export async function payrollToConfirm(
   ] as const);
   const cell = (employeeId: string, day: string) => `${employeeId}|${day}`;
   const eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day));
-  const out = new Map<string, { plannedPast: number; pendingClock: number; firstPlannedPast?: string }>();
+  const out = new Map<string, Omit<ToConfirm, "name">>();
   const add = (id: string, plannedPast: number, pendingClock: number) => {
     if (!plannedPast && !pendingClock) return;
     const r = out.get(id) ?? { plannedPast: 0, pendingClock: 0 };
@@ -162,6 +178,15 @@ export async function payrollToConfirm(
   };
   for (const e of events) add(e.employeeId, 0, e.status === "a_valider" ? 1 : 0);
   // Une journée ne compte « d'après le planning » que si elle est passée et a un shift : les autres ne sont pas calculées.
+  for (const [k, mine] of groupBy(
+    shifts.flatMap((s) => (s.employeeId ? [{ ...s, employeeId: s.employeeId }] : [])),
+    (s) => cell(s.employeeId, s.date),
+  )) {
+    if (!absentButClocked(mine, eventsBy.get(k) ?? [])) continue;
+    const { employeeId, date } = mine[0]!;
+    const r = out.get(employeeId) ?? { plannedPast: 0, pendingClock: 0 };
+    out.set(employeeId, { ...r, absentClocked: [...(r.absentClocked ?? []), date].sort() });
+  }
   const past = shifts.flatMap((s) => (s.employeeId && s.date < today ? [{ ...s, employeeId: s.employeeId }] : []));
   for (const [k, mine] of groupBy(past, (s) => cell(s.employeeId, s.date))) {
     const h = chooseDayMinutes(mine, eventsBy.get(k) ?? [], { plannedFallback: "any" });
@@ -179,11 +204,12 @@ export async function payrollToConfirm(
   return people
     .map((p) => ({ name: fullName(p), team: p.team, ...out.get(p.id)! }))
     .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name))
-    .map(({ name, plannedPast, pendingClock, firstPlannedPast }) => ({
+    .map(({ name, plannedPast, pendingClock, firstPlannedPast, absentClocked }) => ({
       name,
       plannedPast,
       pendingClock,
       ...(firstPlannedPast ? { firstPlannedPast } : {}),
+      ...(absentClocked ? { absentClocked } : {}),
     }));
 }
 
@@ -409,6 +435,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         absenceDates: {},
         pendingClock: 0,
         incompleteDays: [],
+        absentClocked: [],
         halfAbsentDays: [],
       };
       for (const monday of mondays) {
@@ -420,14 +447,15 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
           const mine = shiftsBy.get(cell(establishmentId, p.id, day)) ?? [];
-          row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
           row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
           const ev = eventsBy.get(cell(establishmentId, p.id, day)) ?? [];
           // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
           const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
           row.plannedMin += h.plannedMin;
+          row.meals += dayMeals(mine, ev, h);
           row.pendingClock += h.pendingClock;
           const worked = h.minutes;
+          if (absentButClocked(mine, ev)) row.absentClocked.push(day);
           // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.
           const okEv = ev.filter((x) => x.status === "ok");
           const lastKind = okEv[okEv.length - 1]?.kind;
@@ -540,7 +568,8 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         r.plannedMin > 0 ||
         Object.keys(r.absences).length > 0 ||
         r.pendingClock > 0 ||
-        r.incompleteDays.length > 0,
+        r.incompleteDays.length > 0 ||
+        r.absentClocked.length > 0,
     )
     .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
 

@@ -8,7 +8,7 @@
  * Fonction pure : aucune lecture en base, aucun montant.
  */
 import { buildSessions, parisDate, parisHHMM, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
-import { realWorkedMinutes } from "./planning";
+import { realWorkedMinutes, shiftMeals } from "./planning";
 
 export type HoursMethod = "validated" | "clock" | "planning";
 
@@ -75,6 +75,35 @@ export function chooseDayMinutes(
     out.draftMinutes = planned;
   }
   return out;
+}
+
+/**
+ * Journée validée « non venu » alors que le salarié a pointé son arrivée (C02-152) : marqué absent à 10 h 15, arrivé à 10 h 40.
+ * La validation passe avant le pointage, donc la paie compte 0 heure : le responsable doit trancher.
+ */
+export const absentButClocked = (
+  shifts: readonly { validatedAt: Date | null; noShow: boolean }[],
+  events: readonly { kind: string; status: string }[],
+): boolean =>
+  shifts.length > 0 &&
+  shifts.every((s) => s.validatedAt && s.noShow) &&
+  events.some((e) => e.status === "ok" && e.kind === "in");
+
+/**
+ * Repas pris sur place retenus pour un jour, avec la même règle que ses heures (C02-151) : journée validée, les repas validés ;
+ * sinon, dès que des heures sont retenues, les repas prévus sur les services, et au moins un par départ où le salarié a coché
+ * son repas (comme le report des pointages, C02-068). Sans cela, les heures pointées partaient à la paie sans leurs repas.
+ */
+export function dayMeals(
+  shifts: readonly (DayShift & { meals: number })[],
+  events: readonly (DayClockEvent & { mealTaken?: boolean | null })[],
+  h: DayHours,
+): number {
+  const known = shiftMeals(shifts.map((s) => ({ meals: s.meals, noShow: !!s.validatedAt && s.noShow })));
+  if (h.method === "validated") return known;
+  if (h.minutes <= 0) return 0;
+  const ticked = events.filter((e) => e.status === "ok" && e.kind === "out" && e.mealTaken === true).length;
+  return Math.max(known, ticked);
 }
 
 /**

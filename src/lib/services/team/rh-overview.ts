@@ -21,6 +21,7 @@ import {
   SICKNESS_KINDS,
   absenteeismRate,
   cpMonthRow,
+  frShort,
   monthEndOf,
   sortWatchItems,
   watchItems,
@@ -448,6 +449,19 @@ async function planningAndHoursItems(
       title: "Heures à confirmer",
       detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""})`,
       href: `/pointeuse/emargement${e}${firstDay ? `&d=${firstDay}` : ""}`,
+      action: "Émargement",
+    });
+  const came = p.filter((r) => r.absentClocked?.length);
+  if (came.length)
+    out.push({
+      key: "absent-pointe",
+      severity: "orange",
+      title: "Marqué absent, mais pointé",
+      detail: `${came
+        .slice(0, 4)
+        .map((r) => `${r.name} (${r.absentClocked!.map(frShort).join(", ")})`)
+        .join(", ")}${came.length > 4 ? "…" : ""} : aucune heure comptée pour la paie`,
+      href: `/pointeuse/emargement${e}&d=${came.flatMap((r) => r.absentClocked!).sort()[0]}`,
       action: "Émargement",
     });
   const pending = p.reduce((t, r) => t + r.pendingClock, 0);
