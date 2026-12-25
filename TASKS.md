@@ -277,6 +277,9 @@
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
 - [x] Audit 360°, chantier 16, notifications, tour 40 (v0.1480) : échéances RH annoncées aux responsables (essai, contrat, DPAE, titre de séjour, visite médicale).
 - [x] Audit 360°, chantier 16, notifications, tour 41 (v0.1497) : un rappel quand une demande d'absence ou d'acompte reste sans réponse.
+- [x] Audit 360°, chantier 16, notifications, tour 42 (v0.1513) : seuil de trésorerie, TVA proche et factures en retard annoncés, sans montant.
+- [x] Audit 360°, chantier 16, notifications, tour 41 (v0.1645) : un rappel quand une demande d'absence ou d'acompte reste sans réponse.
+- [x] Audit 360°, chantier 16, notifications, tour 40 (v0.1480) : échéances RH annoncées aux responsables (essai, contrat, DPAE, titre de séjour, visite médicale).
 - [x] Audit 360°, chantier 16, notifications (v0.912) : cloche en direct, liste par jour, silence de la nuit, doublons, bonne application, réglages au téléphone, Mon espace.
 - [x] Audit 360°, chantier 16, notifications, tours 11 et 12 (v0.1124) : rappels HACCP qui se remplacent, alertes lues effacées du téléphone, alertes éteintes une fois le travail fait.
 - [x] Audit 360°, chantier 16, notifications, tours 11 et 12 (v0.1143) : rappels HACCP qui se remplacent, alertes lues effacées du téléphone, alertes éteintes une fois le travail fait.
