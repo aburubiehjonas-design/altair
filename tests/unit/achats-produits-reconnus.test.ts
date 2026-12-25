@@ -27,6 +27,19 @@ describe("produits courants d'une mercuriale (C03-252)", () => {
     for (const name of ["Jack Daniel's 70cl", "Jack Daniels", "Absolut 1L", "Havana Club 3 ans", "Vieille prune"])
       expect(guessVat({ name }), name).toBe("0.2000");
   });
+  it("une couleur ou un parfum ne fait pas un aliment", () => {
+    for (const name of [
+      "Éponge raie",
+      "Nappe figue",
+      "Bougie grenade",
+      "Set de table courge",
+      "Serviette prune",
+      "Gel douche figue",
+    ]) {
+      expect(guessProductSheet(name).category, name).not.toBe("food");
+      expect(guessVat({ name }), name).toBe("0.2000");
+    }
+  });
   it("un nom ambigu reste à choisir", () => {
     expect(guessVat({ name: "Blanquette" })).toBeNull();
     expect(guessVat({ name: "Article ZK 88" })).toBeNull();

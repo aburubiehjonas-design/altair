@@ -12,6 +12,11 @@ import { valeurDe } from "@/lib/format/dictionnaire";
 const RULES: ReadonlyArray<readonly [string, string]> = [
   // Couverts d'abord (bug porteur 19/12, v0.619) : « Cuillère à café » montrait une tasse de café.
   ["cuillere|fourchette|couteau|couvert", "fork-and-knife-with-plate"],
+  // Avant les poissons : « Éponge raie » n'en est pas un (C03-252).
+  ["eponge|lavette|microfibre", "sponge"],
+  // Couleurs et parfums d'un article de table : « Nappe figue », « Bougie grenade ».
+  ["nappe|bougie|set de table|chemin de table", "takeout-box"],
+  ["gel douche|shampoing", "soap"],
   // « Chocolat au lait » était rangé en crèmerie, à cause du mot « lait » (25/12/2026).
   ["chocolat au lait|chocolat lait", "chocolate-bar"],
   // « Sucre glace » était rangé avec les glaces, « Fond de veau » avec les viandes (C03-252).
@@ -131,7 +136,6 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
     "savon|liquide vaisselle|detergent|lessive|degraissant|desinfectant|javel|nettoyant|produit vaisselle|tablette lave",
     "soap",
   ],
-  ["eponge|lavette|microfibre", "sponge"],
   ["sac poubelle|poubelle|sac a dechet", "wastebasket"],
   ["gant|film|aluminium|barquette|boite|gobelet|couvert|paille|emballage|carton|sachet|pot", "takeout-box"],
   // Produits courants jamais reconnus, donc sans famille ni TVA à l'import (C03-252). En dernier : aucun nom déjà rangé ne change.
