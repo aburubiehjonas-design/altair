@@ -191,7 +191,14 @@ describe("Accueil › chiffres clés", () => {
   it("aucune vente : une seule invitation à relier la caisse", async () => {
     const co = await createCompany(B.ctx, { legalName: "Vide SAS" });
     const vide = (await createEstablishment(B.ctx, { companyId: co.id, name: "Vide" })).id;
-    expect((await tiles([vide], B.ctx)).f?.noSales).toBe(true);
+    expect((await tiles([vide], B.ctx)).f).toMatchObject({ noSales: true, lastSale: null });
+  });
+
+  it("ventes arrêtées depuis plus de six semaines : la dernière date connue, pas l'accueil d'un nouveau restaurant", async () => {
+    const f = await homeFigures(A.ctx, FINANCE, [cafe, bistrot], "2027-02-28");
+    expect(f).toMatchObject({ noSales: true, lastSale: "2026-12-22" });
+    expect((await homeFigures(A.ctx, FINANCE, [bistrot], "2027-02-28"))?.lastSale).toBe("2026-12-20");
+    expect((await tiles([cafe])).f?.lastSale).toBeNull();
   });
 
   it("droits : ni sans le module, ni sans « finance.view », ni pour le restaurant d'un autre compte", async () => {

@@ -215,6 +215,8 @@ export interface WatchEmployee {
   hiredOn: string | null;
   /** Contrats qui commencent (racines) sans DPAE enregistrée. */
   dpaeMissing: boolean;
+  /** Premier jour du contrat sans DPAE : passé, la déclaration est en retard et l'alerte le dit. */
+  dpaeHireDate?: string | null;
   workPermitExpiry: string | null;
   /** v0.326 : une autorisation de travail est marquée « pas encore reçue » (et aucune autre n'est valable aujourd'hui). */
   workPermitPending?: boolean;
@@ -321,7 +323,10 @@ export function watchItems(
         key: `dpae-${e.id}`,
         severity: "rouge",
         title: "DPAE non enregistrée",
-        detail: `${e.name} · à déclarer avant l'embauche`,
+        detail:
+          e.dpaeHireDate && e.dpaeHireDate <= today
+            ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate)} · à déclarer, ou à noter si c'est déjà fait`
+            : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate)}` : ""}`,
         href: `${fiche(e.id)}?onglet=contrats#dpae`,
         action: "Contrat",
       });
