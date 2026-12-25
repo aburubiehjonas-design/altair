@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
@@ -752,7 +753,13 @@ export const heuresSup: Reponseur = async (d) => {
   const C = schema.employeeContracts;
   const contrats = equipe.length
     ? await db
-        .select({ id: C.employeeId, startDate: C.startDate, endDate: C.endDate, weeklyHours: C.weeklyHours })
+        .select({
+          id: C.employeeId,
+          startDate: C.startDate,
+          endDate: C.endDate,
+          weeklyHours: C.weeklyHours,
+          kind: C.kind,
+        })
         .from(C)
         .where(
           and(
@@ -767,9 +774,19 @@ export const heuresSup: Reponseur = async (d) => {
     : [];
   const heuresLe = (id: string, jour: string) =>
     contrats.findLast((c) => c.id === id && isActiveOn(c, jour))?.weeklyHours ?? null;
+  // Un contrat qui change en cours de semaine : le seuil au prorata des jours, comme la paie (C02-182).
+  const semaineMelee = (id: string, l: string) =>
+    mixedWeekMinutes(
+      [0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const jour = addDaysIso(l, i);
+        const c = contrats.findLast((x) => x.id === id && isActiveOn(x, jour));
+        return c && c.kind !== "extra" ? weekMinutes(c.weeklyHours) : null;
+      }),
+    );
   let planning = 0,
     connues = 0,
-    melees = 0;
+    melees = 0,
+    prorata = 0;
   const lignes = equipe
     .map(({ employee: e }) => {
       const semaines = new Map<string, number>();
@@ -784,8 +801,10 @@ export const heuresSup: Reponseur = async (d) => {
       }
       const minutes = [...semaines].reduce((n, [l, m]) => {
         const vus = contratsDe.get(l)!;
-        if (new Set(vus).size > 1) melees += 1;
-        const s = splitBeyondContract(m, weekMinutes(vus.at(-1)!));
+        const melee = semaineMelee(e.id, l);
+        if (melee !== null) prorata += 1;
+        else if (new Set(vus).size > 1) melees += 1;
+        const s = splitBeyondContract(m, melee ?? weekMinutes(vus.at(-1)!));
         return n + s.ot10 + s.ot20 + s.ot50;
       }, 0);
       return { nom: nomDe(e), minutes };
@@ -817,6 +836,11 @@ export const heuresSup: Reponseur = async (d) => {
       : {}),
     aSavoir: [
       "Heures au-delà de 35 h et du contrat, par semaine du lundi au dimanche. Une semaine compte dans la période où elle finit.",
+      ...(prorata
+        ? [
+            "Un contrat a changé en milieu de semaine : le seuil de cette semaine suit chaque contrat, au prorata des jours.",
+          ]
+        : []),
       ...(melees
         ? [
             "Un contrat a changé en milieu de semaine : cette semaine est comparée au nouveau. La paie fait le calcul exact.",

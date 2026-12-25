@@ -6,8 +6,7 @@ import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
-
-const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+import { mots, type RegleDite } from "./urgences";
 
 /** La dernière valeur connue d'un repas : elle change avec le SMIC. */
 const REPAS = MINIMUM_GARANTI.at(-1)!;
@@ -19,6 +18,21 @@ const CONSERVATION = {
 /** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
 const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
 
+const SANS_CHAUFFAGE = {
+  titre: "Pas de chauffage",
+  texte:
+    "La loi ne fixe pas de température minimale. Mais vous devez chauffer les locaux fermés où l'équipe travaille en saison froide, à une température convenable. Appelez le chauffagiste, prévenez les clients qui ont réservé, et fermez la salle si l'équipe ou les clients ont vraiment froid. N'utilisez jamais à l'intérieur un chauffage de terrasse à gaz ou un barbecue : ils produisent du monoxyde de carbone. Source pour la règle : INRS.",
+  source: { label: "INRS, travail au froid", url: "https://www.inrs.fr/risques/froid/reglementation.html" },
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+};
+
+const CHALEUR_EN_CUISINE = {
+  titre: "Chaleur en cuisine",
+  texte:
+    "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Il peut se retirer de son poste seulement devant un danger grave et imminent. Source : INRS.",
+  source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
+};
+
 /** Un client qui dit avoir été malade, avec ses mots. */
 const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
 const CONTROLE_HYGIENE: Definition = {
@@ -28,7 +42,200 @@ const CONTROLE_HYGIENE: Definition = {
   page: { href: "/administratif/controles", label: "Préparer le contrôle" },
 };
 
-const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
+const USAGES: readonly RegleDite[] = [
+  {
+    si: [
+      mots("perim\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
+      mots("demain|bientot|dans|ce soir|aujourd hui|apres demain|courtes?"),
+      mots(
+        "que faire|quoi faire|(?:je|on|en) fais quoi|(?:on|en) fait quoi|j en fais quoi|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder",
+      ),
+    ],
+    sauf: mots("combien|quels?|liste|documents?|contrats?|titres?"),
+    dit: {
+      titre: "Un produit bientôt périmé",
+      texte:
+        "Il se sert et se cuisine jusqu'au jour écrit, compris. Mettez-le en premier dans le frigo, proposez-le en plat du jour ou au menu de l'équipe, et notez-le pour toute la cuisine. Congeler se fait bien avant la date, et seulement si votre plan de maîtrise sanitaire le prévoit. Le lendemain de la DLC, jetez ce qui reste et notez la perte.",
+      page: { href: "/stocks", label: "Voir le stock" },
+    },
+  },
+  {
+    si: [
+      mots("numeros?|telephone|appeler|contacter|joindre"),
+      mots("pompiers|samu|police|secours|urgences?|gendarmes?|gendarmerie|antipoison"),
+    ],
+    sauf: mots("combien|fournisseurs?"),
+    dit: {
+      titre: "Numéros d'urgence",
+      texte:
+        "15 : SAMU. 18 : pompiers. 17 : police ou gendarmerie. 112 : partout en Europe. 114 : par SMS, pour une personne sourde ou qui ne peut pas parler. Odeur de gaz : 0 800 47 33 33. Affichez-les près du téléphone et en cuisine.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    si: [
+      mots("ou (?:est|sont|se trouve|se trouvent|ranger|mettre)|c est ou|ou trouver"),
+      mots("trousses?(?: de)? (?:secours|pharmacie)|extincteurs?|defibrillateurs?"),
+    ],
+    dit: {
+      titre: "Où est le matériel de secours",
+      texte:
+        "Regardez le registre de sécurité : l'emplacement s'y trouve s'il a été noté. S'il n'y est pas, demandez au responsable, puis notez-le tout de suite. Toute l'équipe doit savoir où sont la trousse, les extincteurs et le défibrillateur sans chercher.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    },
+  },
+  {
+    si: [
+      mots("combien|liste|nombre"),
+      mots("accidents?"),
+      mots("annee|mois|semaine|travail|equipe|20\\d\\d|j ai eu|on a eu|total|d accidents"),
+    ],
+    sauf: mots("delais?|heures|temps|coute\\w*|declarer|arrets?|absen\\w*"),
+    dit: {
+      titre: "Compter les accidents",
+      texte:
+        "Je ne compte pas les accidents ici. Les accidents bénins notés sont dans le registre de sécurité, et les arrêts pour accident du travail dans les absences de l'équipe.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("chauffage|chauffe|chaudiere|froid|temperature"),
+      mots("salle|resto|restaurant|clients?|cuisine|equipe"),
+      mots("panne|marche pas|marche plus|casse|coupe|froid|ouvrir|minimum|minimale|legale?"),
+    ],
+    sauf: mots(
+      "frigos?|chambres?|vitrines?|plats?|produits?|releves?|congelateurs?|parasols?|chauffants?|combien coute|facture|stock\\w*|viande|poisson|eau",
+    ),
+    dit: SANS_CHAUFFAGE,
+  },
+  {
+    // « Le chauffage est en panne » : quoi faire, et non la liste des pannes signalées.
+    si: [
+      /^(?:le |mon |notre |la |ma )?(?:chauffage|chaudiere)(?: de la salle| du resto| du restaurant)? (?:est |ne |n )?(?:(?:tomb\w+ )?en panne|marche (?:pas|plus)|a lache|s est (?:arretee?|coupee?)|casse|coupee?)(?= |$)/,
+    ],
+    sauf: mots("combien|signaler|noter|facture|reparat\\w*"),
+    dit: SANS_CHAUFFAGE,
+  },
+  {
+    si: [
+      mots("chaud|chaude|chauffe|chaleur|etouffe|etouffant|clim|climatisation"),
+      mots("trop|fait|panne|marche pas|marche plus|casse\\w*|plaign\\w*|plainte?s?|insupportable|intenable"),
+      mots("salle|clients?|terrasse"),
+    ],
+    sauf: mots("plats?|assiettes?|frigos?|produits?|combien|huile|eau|facture|temperatures?|servir"),
+    dit: {
+      titre: "Il fait trop chaud en salle",
+      texte:
+        "Baissez les stores, créez un courant d'air loin de la cuisine, vérifiez la climatisation et la hotte, et proposez de l'eau aux clients. Placez les personnes âgées et les enfants à l'endroit le plus frais. Si une personne se sent mal, appelez le 15 ou le 112. Si la climatisation est en panne, signalez-la.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots("acomptes?|arrhes"),
+      mots("client|groupe|reservations?|table|mariage|banquet|privatisation|annul\\w*"),
+      mots("garder|rembourser|rendre|rembourse|annul\\w*|perd\\w*"),
+    ],
+    sauf: mots("salarie\\w*|salaire|paie|combien|comment|liste|quelles?"),
+    dit: {
+      titre: "Acompte ou arrhes d'un client",
+      texte:
+        "Tout dépend du mot écrit sur le devis signé. Arrhes : si le client annule, vous les gardez ; si c'est vous, vous rendez le double. Acompte : les deux sont engagés, vous le gardez si le client annule. Vos conditions d'annulation écrites passent avant. Sans rien d'écrit, demandez un conseil avant de refuser le remboursement. Source : Service-Public.",
+      source: {
+        label: "Service-Public, arrhes et acompte",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F31187",
+      },
+    },
+  },
+  {
+    si: [
+      mots("salariee?|serveu\\w+|cuisini\\w+|commis|employee?|equipe"),
+      mots("demande\\w*|veut|voudrait|reclame"),
+      mots("conges?|vacances|semaine|jours?|repos|noel|jour de l an"),
+      mots("noel|fetes?|conges?|vacances|repos|semaine de|sa semaine|son week end"),
+    ],
+    sauf: mots("combien|quels?|qui|avance|acompte|augment\\w*|sup\\w*|reste\\w*|solde"),
+    dit: {
+      titre: "Une demande de congé",
+      texte:
+        "C'est vous qui fixez les dates, en tenant compte de sa situation. Regardez qui est déjà absent et les réservations de ces jours, puis répondez vite et par écrit. Si vous refusez, proposez d'autres dates. Traitez tout le monde avec la même règle, par exemple une année sur deux pour Noël. La demande se valide dans les congés, et le planning suit.",
+      page: { href: "/equipe/conges", label: "Voir les congés" },
+    },
+  },
+  {
+    si: [
+      mots("il y a|j ai vu|on a vu|j ai trouve|on a trouve|j ai|on a|vu"),
+      mots(
+        "(?:une?|des|deux|plusieurs) (?:petite?s? )?(?:souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|vers)",
+      ),
+    ],
+    sauf: mots("combien|contrat|passage|vendu\\w*|avis"),
+    dit: {
+      titre: "Un nuisible au restaurant",
+      texte:
+        "Jetez les aliments touchés ou ouverts à côté, et fermez les autres dans des boîtes. Nettoyez et désinfectez la zone, puis cherchez le passage : trou, tuyau, bas de porte. Appelez votre société de lutte contre les nuisibles aujourd'hui, et ne posez pas de poison près des aliments. Notez la date et ce que vous avez fait : un contrôleur peut le demander.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:le |mon |notre )?livreur (?:n est |est )?(?:toujours |encore )?(?:pas |jamais )(?:encore )?(?:passe|venu|arrive|la)|(?:ma |la |notre )?(?:livraison|commande) n est (?:toujours |encore )?pas (?:encore )?(?:arrivee?|venue|la|livree)|(?:je n ai|on n a|j ai) (?:toujours )?pas ete livree?s?",
+      ),
+    ],
+    sauf: mots("combien|quelles?|quels?|liste"),
+    dit: {
+      titre: "Une livraison qui n'arrive pas",
+      texte:
+        "Appelez le fournisseur avec le numéro de la commande et demandez une heure. En attendant, regardez le stock et retirez de la carte ce qui manquera au service. Si elle ne vient plus, demandez un avoir ou une annulation par écrit avant de commander ailleurs. Une livraison qui arrive en retard se contrôle comme les autres, température comprise.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|cuistots?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|apprentie?s?",
+      ),
+      mots("refuse(?:nt)? (?:de |d )(?:venir|travailler|faire|obeir|aller|mettre|porter|servir|nettoyer)"),
+    ],
+    sauf: mots("signer|combien|\\d+ ?(?:°c?|degres?)|chaleur|chaude?"),
+    dit: {
+      titre: "Un salarié refuse une tâche",
+      texte:
+        "Demandez-lui d'abord pourquoi : un danger, un horaire changé trop tard ou une tâche hors de son contrat peuvent lui donner raison. Si la demande est normale, redites-la par écrit et notez la date et les faits. Un refus répété peut mener à une sanction : demandez conseil à votre cabinet de paie ou à un avocat avant de la donner.",
+    },
+  },
+  {
+    si: [
+      mots(
+        "retenir|retenue|retire\\w*|deduire|deduis|preleve\\w*|enlever|enleve|faire payer|rembourser|rembourse|payer",
+      ),
+      mots("vaisselle|casse\\w*|verres?|assiettes?|materiel|caisse|erreurs?|perte|perdu\\w*|trou de caisse"),
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|employee?s?|plongeu\\w+|equipe|salaires?|paies?|payes?"),
+    ],
+    sauf: mots("combien|quand|clients?|notes? de frais|avanc\\w*|acomptes?"),
+    dit: {
+      titre: "Casse ou perte par un salarié",
+      texte:
+        "Non : un salarié ne rembourse pas ce qu'il a cassé ou perdu sans le vouloir, et vous ne pouvez pas le retenir sur sa paie. Seule exception, la faute lourde : un geste voulu pour vous nuire, à prouver. Notez la casse dans vos pertes et revoyez l'organisation si cela se répète. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, matériel cassé ou perdu",
+        url: "https://code.travail.gouv.fr/fiche-service-public/un-salarie-doit-il-rembourser-du-materiel-de-lentreprise-casse-ou-perdu",
+      },
+    },
+  },
+  {
+    si: [mots("regle|regler|reglage|allumer"), mots("feux?|plaques?|induction|bruleurs?")],
+    sauf: mots("combien|factures?|registre|payer|extincteurs?|reglement"),
+    dit: {
+      titre: "Régler une plaque",
+      texte:
+        "Je ne sais pas à quelle force régler une plaque : cela dépend de la recette et de l'appareil. Notez le réglage et la durée dans la fiche technique du plat, pour que toute l'équipe fasse pareil. Si la flamme est jaune, s'éteint seule ou sent le gaz, fermez l'arrivée et appelez un professionnel.",
+      page: { href: "/menus", label: "Voir les fiches" },
+    },
+  },
   {
     si: [
       ...GARDER,
@@ -156,7 +363,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|s etouffe|etouffement|brulee?s?|blessee?s?")],
+    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|brulee?s?|blessee?s?")],
     sauf: mots("combien|quels?"),
     dit: {
       titre: "Un client fait un malaise ou se blesse",
@@ -322,17 +529,53 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
-      mots("(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?) ?(?:°c?|degres?|c)?"),
-      mots("cuisine|equipe|salariee?s?|travailler|bosser|service"),
-      mots("legale?|droit|interdit|normal|maximum|max|limite|obliges?|que faire|je fais quoi|autorise|trop"),
+      mots("chauff\\w*|radiateurs?|braseros?|parasols? chauffants?|climatis\\w*|clim"),
+      mots("terrasses?|dehors|exterieur|trottoir"),
+    ],
+    sauf: mots("coute\\w*|combien|panne|plats?|assiettes?|repas|marche (?:pas|plus)"),
+    dit: {
+      titre: "Chauffer la terrasse",
+      texte:
+        "Sur le domaine public, comme un trottoir, c'est interdit depuis le 31 mars 2022, avec tout type de chauffage ou de climatisation. L'exception : une terrasse entièrement couverte et fermée par des parois rigides, étanche à l'air. L'amende peut atteindre 1 500 €, et plus en cas de récidive. Sur votre terrain privé, cette règle ne s'applique pas. Vérifiez aussi votre autorisation de terrasse. Source : CCI Paris Île-de-France.",
+      source: {
+        label: "CCI Paris Île-de-France, terrasses chauffées",
+        url: "https://www.entreprises.cci-paris-idf.fr/web/reglementation/nos-produits/docpratic/actualites-juridiques/terrasses-interdiction-chauffer-climatiser",
+      },
+    },
+  },
+  {
+    // « Quelle quantité de pain pour 80 couverts ? » : une ration, et non le nombre de couverts servis.
+    si: [
+      /(?<= |^)(?:quelles? quantites? (?:de |d )|combien (?:de |d )(?:kilos?|kg|litres?|grammes?|baguettes?|pains?|bouteilles?)(?: (?:de |d )[a-z]+)?(?= ))/,
+      /(?<= )pour \d+ (?:couverts?|personnes?|clients?|convives|repas)(?= |$)/,
+    ],
+    dit: {
+      titre: "Quantité pour un nombre de couverts",
+      texte:
+        "Je ne connais pas vos portions, donc je ne donne pas de quantité au hasard. Prenez la quantité par personne de votre fiche technique et multipliez-la par le nombre de couverts. Écrivez-moi le calcul, par exemple « 80 x 60 », et je le fais.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    // « Il fait 32 en cuisine » : la chaleur, et non les personnes prévues en cuisine.
+    si: [
+      /(?<= |^)(?:il |ca )?fait (?:presque |plus de |deja )?(?:2[89]|[34]\d) ?(?:°c?|degres?|c)? (?:en|dans la) (?:cuisine|plonge)(?= |$)/,
+    ],
+    dit: CHALEUR_EN_CUISINE,
+  },
+  {
+    si: [
+      mots(
+        "(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?|temperatures? (?:maxi\\w*|max|legales?)) ?(?:°c?|degres?|c)?",
+      ),
+      mots("cuisine|equipe|salariee?s?|travail|travailler|bosser|service"),
+      mots(
+        "legale?|droit|interdit|normal|maximum|max|limite|obliges?|que faire|je fais quoi|autorise|trop|refus\\w*|arreter",
+      ),
     ],
     sauf: mots("plats?|frigos?|chambres?|huile|soupe|h|heures?|euros?|€|%|clients?|ventes?|heures? par"),
-    dit: {
-      titre: "Chaleur en cuisine",
-      texte:
-        "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Source : INRS.",
-      source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
-    },
+    dit: CHALEUR_EN_CUISINE,
   },
   {
     si: [
@@ -467,8 +710,205 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
+    si: [mots("affich\\w*|obliges?|obligatoires?|obligation|dois|doit|ecrire|ecrits?|faut"), mots("allergenes?")],
+    sauf: mots("quels? (?:plats?|allergenes?)|contien\\w*|sans|manqu\\w*|imprim\\w*|oubli\\w*|combien"),
+    dit: {
+      titre: "Informer sur les allergènes",
+      texte:
+        "Oui, pour les repas pris sur place : tous les allergènes de vos plats doivent être écrits et faciles à lire pour le client, sans qu'il ait à demander. Une ardoise, un cahier ou la carte conviennent. Source : Service-Public.",
+      source: {
+        label: "Service-Public, allergènes",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32192?lang=fr",
+      },
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
+  {
     si: [
-      mots("ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu"),
+      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)/,
+    ],
+    dit: {
+      titre: "La caisse ne tombe pas juste",
+      texte:
+        "Recomptez à deux, puis cherchez dans l'ordre : un retrait non noté, un paiement carte tapé en espèces, un ticket annulé, un rendu de monnaie. Notez l'écart et son explication le jour même. Je ne lis pas l'argent du tiroir : la clôture reçue de votre caisse est dans la page Caisse. Ne retirez jamais cette somme de la paie d'un salarié.",
+    },
+  },
+  {
+    si: [
+      mots("augmenter|monter|ameliorer|faire monter|booster|gonfler"),
+      mots("(?:ticket|panier)(?: moyen)?"),
+      mots("comment|que faire|idees?|conseils?|je veux|il faut"),
+    ],
+    sauf: mots("combien|\\d+.*"),
+    dit: {
+      titre: "Faire monter le ticket moyen",
+      texte:
+        "Quatre gestes simples : proposer une boisson et un apéritif dès l'arrivée, montrer les desserts au lieu de demander « un dessert ? », mettre en haut de la carte deux plats à bonne marge, et offrir une formule un peu au-dessus de votre ticket actuel. Essayez un geste à la fois pendant deux semaines, puis demandez-moi « Quel est mon ticket moyen ? » pour comparer. Ce sont des usages du métier, pas une règle.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("musique|playlist|spotify|deezer|sacem|radio|concert|dj"),
+      mots(
+        "droit|peux|peut|mettre|passer|diffuser|obliges?|obligatoire|payer|declarer|autorisation|faut|dois|doit|sacem",
+      ),
+    ],
+    sauf: mots("combien|bruit|plaint\\w*|voisins?|salariee?s?"),
+    dit: {
+      titre: "Musique dans la salle",
+      texte:
+        "Oui, avec une autorisation de la Sacem, à demander avant. Vous payez la Sacem, selon le nombre de places et la taille de la ville, et la Spré. En déclarant avant d'installer le matériel, le tarif Sacem baisse de 20 %. Cela vaut aussi pour la radio et une plateforme de streaming. Source : Service-Public.",
+      source: {
+        label: "Service-Public, diffuser de la musique",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F3094?lang=fr",
+      },
+    },
+  },
+  {
+    si: [
+      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|carte bancaire|cb"),
+      mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
+    ],
+    sauf: mots("combien|hier|encaiss\\w*"),
+    dit: {
+      titre: "Le terminal de paiement est en panne",
+      texte:
+        "Redémarrez-le, vérifiez la prise, le réseau et le papier, puis essayez en partage de connexion avec un téléphone. S'il ne repart pas, appelez l'assistance écrite sur l'appareil ou votre banque. En attendant, prévenez les clients avant la commande et prenez les autres moyens de paiement. Ne notez jamais un numéro de carte sur un papier.",
+    },
+  },
+  {
+    si: [
+      mots("cles?|trousseau|badge"),
+      mots("perdu\\w*|egare\\w*|vole\\w*|disparu\\w*|retrouve (?:plus|pas)|oublie\\w*"),
+      mots("restaurant|resto|clefs?|cles?|local|locaux|porte|reserve|bureau"),
+    ],
+    sauf: mots("clients?|clientes?|combien|bouteille|cle usb"),
+    dit: {
+      titre: "Clés perdues ou volées",
+      texte:
+        "Notez qui avait les clés et depuis quand. Si on peut savoir à quelle porte elles servent, faites changer la serrure sans attendre, et le code de l'alarme aussi. En cas de vol, portez plainte et prévenez votre assurance. Prévenez aussi le bailleur si l'immeuble est partagé.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|commis|plongeu\\w+|equipe"),
+      mots("refuse\\w*|veut pas|veulent pas|oublie\\w*|porte pas|portent pas"),
+      mots("tenues?|uniformes?|tabliers?|charlottes?|coiffes?|toques?|chaussures?|gants?"),
+    ],
+    dit: {
+      titre: "Un salarié ne porte pas sa tenue",
+      texte:
+        "Demandez-lui d'abord pourquoi : taille, usure, gêne ou allergie. En cuisine, une tenue propre et adaptée est une règle d'hygiène, et les chaussures de sécurité protègent des accidents : il ne prend pas son poste sans. En salle, regardez ce que disent son contrat et le règlement intérieur. S'il continue, écrivez-lui et prenez conseil avant toute sanction.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("combien de temps|quelle duree|duree"), mots("arrets? (?:maladie|de travail)")],
+    sauf: mots("mois|semaine|annee|hier|mon|ma|mes|paye\\w*|carence"),
+    dit: {
+      titre: "Durée d'un arrêt maladie",
+      texte:
+        "C'est le médecin qui fixe la durée et écrit les dates sur l'arrêt. Il peut le prolonger. Notez les dates dans les absences dès que vous recevez le document, pour prévoir un remplaçant.",
+      page: { href: "/rh/absences", label: "Ouvrir les absences" },
+    },
+  },
+  {
+    si: [
+      mots("concurrents?|voisins?|restaurant d en face|resto d en face|restaurant d a cote"),
+      mots("baisse\\w*|moins chers?|casse les prix|ouvre\\w*|ouvert|promos?|vole\\w*"),
+      mots("je fais quoi|que faire|quoi faire|comment reagir|je reagis|on fait quoi|dois je|je dois"),
+    ],
+    dit: {
+      titre: "Un concurrent bouge",
+      texte:
+        "Ne baissez pas tous vos prix par réflexe : la baisse vient de votre marge. Regardez d'abord si vos couverts reculent vraiment, sur les mêmes jours. Si oui, gardez vos plats qui marchent, ajoutez une formule simple au bon coût, et mettez en avant ce que vous faites mieux. C'est un usage du métier, pas une règle.",
+      page: { href: "/ventes/analyse", label: "Voir mes ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:quel )?message|quoi (?:ecrire|repondre|dire)|que (?:repondre|dire|ecrire)|comment repondre"),
+      mots("mecontente?s?|fachee?s?|enervee?s?|decue?s?"),
+    ],
+    sauf: mots("avis"),
+    dit: {
+      titre: "Répondre à un client mécontent",
+      texte:
+        "Restez court et calme : « Bonjour, merci de nous l'avoir dit. Nous sommes désolés pour votre repas du [date]. Ce n'est pas le service que nous voulons offrir. Nous en avons parlé avec l'équipe. Appelez-nous au [numéro] : nous voulons arranger cela. » Répondez vite, sans vous justifier longuement, et sans rien publier de personnel sur le client.",
+      page: { href: "/reputation", label: "Voir les avis" },
+    },
+  },
+  {
+    // « Je peux servir de l'alcool à un client ivre ? » : l'interdiction, et non les couverts.
+    si: [
+      mots("ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|trop bu"),
+      mots("servir|sert|sers|resservir|donner|vendre|encore|alcools?|verres?|bieres?|vins?|clients?|clientes?|table"),
+    ],
+    sauf: mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|combien"),
+    dit: {
+      titre: "Un client ivre",
+      texte:
+        "Ne lui servez plus d'alcool : la loi interdit de donner à boire à une personne manifestement ivre. Proposez de l'eau et de quoi manger, ne la laissez pas conduire et appelez un taxi ou un proche. Si elle devient violente, appelez le 17. Si elle va mal ou ne se réveille pas, appelez le 15 ou le 112. Source : Service-Public.",
+      source: {
+        label: "Service-Public, règles d'un bar ou d'un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/actualites/A15510",
+      },
+    },
+  },
+  {
+    si: [
+      mots("(?:tickets?|titres?|cheques?|cartes?) (?:resto\\w*|restaurants?|dejeuner)"),
+      mots("alcools?|vins?|bieres?|aperitifs?|champagnes?|cigarettes?|tabac"),
+    ],
+    dit: {
+      titre: "Titres-restaurant et alcool",
+      texte:
+        "Un titre-restaurant paie de la nourriture : le ministère de l'Économie parle d'aliments à manger tout de suite ou qui servent à préparer le repas. Je n'ai pas lu de règle officielle sur un verre pris avec le repas. Pour un achat d'alcool seul, refusez le titre, et demandez à votre émetteur en cas de doute.",
+      source: {
+        label: "Ministère de l'Économie, titres-restaurant",
+        url: "https://www.economie.gouv.fr/particuliers/titres-restaurant-salarie",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("huiles?|graisses?"),
+      mots("usagees?|usees?|vieilles?|jeter|jette|evier|recycl\\w*|collect\\w*|debarrass\\w*|poubelle"),
+    ],
+    sauf: mots("combien|moteur|quand|changer?|controle\\w*"),
+    dit: {
+      titre: "Huiles de friture usagées",
+      texte:
+        "Jamais à l'évier ni à la poubelle : c'est interdit. Laissez l'huile refroidir, versez-la dans un bidon fermé et faites-la enlever par un collecteur spécialisé, souvent gratuitement. Gardez les bordereaux d'enlèvement : ils prouvent que vous êtes en règle. Source : Ville de Paris.",
+      source: {
+        label: "Ville de Paris, guide du restaurateur (PDF)",
+        url: "https://cdn.paris.fr/paris/2025/10/21/plaquette-restaurateur-p4Lv.pdf",
+      },
+    },
+  },
+  {
+    si: [
+      mots("promos?|promotions?|happy hour|remises?|reductions?|offres?"),
+      mots("bonne idee|utile|vaut le coup|rentable|interessante?|conseille\\w*|je devrais|ca marche|ca vaut"),
+    ],
+    sauf: mots("\\d+(?:,\\d+)? ?%|combien|quels? jours?|hier|dernier|derniere|fournisseurs?"),
+    dit: {
+      titre: "Faire une promotion",
+      texte:
+        "Utile seulement si le service est calme et si le plat garde une bonne marge. Regardez d'abord vos ventes par jour, choisissez un jour creux et un plat peu coûteux à faire, puis essayez quatre semaines. Comparez ensuite avec les mêmes jours d'avant. Préférez un plat ou une boisson offerts à une baisse de prix : le client garde le vrai prix en tête. C'est un usage du métier, pas une règle. Pour le calcul, demandez-moi « Avec 10 % de remise, il me faut combien de clients en plus ? ».",
+      page: { href: "/ventes/analyse", label: "Voir les ventes par jour" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
+      ),
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
     ],
     dit: {
@@ -542,6 +982,41 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       titre: "Refuser un client",
       texte:
         "Seulement pour une vraie raison : salle complète, client ivre, violent ou qui dérange les autres. Jamais pour son origine, son handicap, sa religion, son sexe ou son âge : c'est un délit, puni de prison et d'une amende. Restez calme, dites la raison, et notez l'incident.",
+    },
+  },
+  {
+    si: [
+      mots(
+        "alcools?|vins?|bieres?|pintes?|cocktails?|aperitifs?|aperos?|mojitos?|spritz|champagnes?|kirs?|whiskys?|vodkas?|rhums?|pastis|digestifs?|shots?|cidres?",
+      ),
+      mots(
+        "(?:clients?|clientes?|dames?|hommes?|femmes?|monsieur|jeunes?|filles?|garcons?|quelqu un) (?:\\w+ ){0,3}(?:1[89]|[2-9]\\d) ans",
+      ),
+    ],
+    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*|sans alcool|ivres?|saoule?s?|soule?s?"),
+    dit: {
+      titre: "Alcool et client majeur",
+      texte:
+        "Oui, dès 18 ans. Si vous avez un doute sur son âge, demandez une pièce d'identité. Ne servez pas une personne déjà ivre. Source : Service-Public.",
+      source: {
+        label: "Service-Public, réglementation dans un bar ou un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34287",
+      },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table|quelqu un|personne"),
+      mots("oubliee?s?|laissee?s?|perdue?s?"),
+      mots(
+        "manteaux?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un objet oublié",
+      texte:
+        "Mettez-le à l'abri avec une étiquette : la date, l'heure et la table. Si la réservation donne un numéro, appelez le client. Ne le rendez qu'à une personne qui sait le décrire. Sans nouvelles, demandez au service des objets trouvés de votre mairie.",
     },
   },
   {
@@ -643,7 +1118,66 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("etudiante?s?"), mots("combien|max\\w*|limite|droit|peut|peuvent|heures?")],
+    si: [
+      // « Un salarié veut un acompte » mène aux étapes de l'Aide ; ici, ce qu'on doit accepter ou non.
+      mots(
+        "avances?|(?:refuser|oblige\\w*|accepter|droit|regles?|peux|dois) (?:\\w+ ){0,5}acomptes?|acomptes? (?:\\w+ ){0,5}(?:refuser|obligatoires?|oblige\\w*|droit|maximum|max)",
+      ),
+      mots("salaires?|salariee?s?|employee?s?|paies?|payes?|serveu\\w+|cuisini\\w+|equipe|commis|plongeu\\w+|extra"),
+      mots("demand\\w*|veut|refuser|accepter|oblige\\w*|dois|doit|droit|peut|peux|regles?|combien max\\w*"),
+    ],
+    sauf: mots("fournisseurs?|factures?|reservations?|total|liste|quels?|verses?|en cours|impots?|clients?"),
+    dit: {
+      titre: "Acompte ou avance sur salaire",
+      texte:
+        "Un acompte paie un travail déjà fait : à partir du 15 du mois, vous ne pouvez pas le refuser, jusqu'à la moitié du salaire net du mois. Une avance paie un travail pas encore fait : vous êtes libre de refuser. Elle se rembourse sur les paies suivantes, 10 % du salaire net au plus à chaque fois. Faites signer un papier dans les deux cas. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, acompte et avance sur salaire",
+        url: "https://code.travail.gouv.fr/information/demande-dacompte-ou-davance-sur-salaire-les-regles-a-savoir",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cheques?"),
+      mots(
+        "combien de temps|encaisser|valable|validite|delais?|perime\\w*|date|refuser|refuse|accepter|oblige\\w*|droit",
+      ),
+    ],
+    sauf: mots(
+      "cheques? (?:vacances|cadeaux?|resto\\w*|restaurants?|dejeuner)|combien de cheques?|total|encaisses|recus?|mois|semaine|hier",
+    ),
+    dit: {
+      titre: "Paiement par chèque",
+      texte:
+        "Un chèque s'encaisse pendant 1 an et 8 jours. Vous pouvez refuser les chèques si vous prévenez les clients, par une affiche par exemple. Si vous les acceptez, vous pouvez demander une pièce d'identité. Si vous adhérez à un centre de gestion agréé, vous devez accepter la carte ou le chèque. Source : Service-Public.",
+      source: {
+        label: "Service-Public, paiement par chèque",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2402",
+      },
+    },
+  },
+  {
+    si: [
+      mots("fum(?:er|e|ent|eurs?)|cigarettes?|tabac"),
+      mots("terrasses?|salle|restaurant|clients?|interdit|permis|droit|autorise\\w*|legal"),
+    ],
+    sauf: mots("salariee?s?|equipe|serveu\\w+|pauses?|combien|vend\\w*|poissons?|saumons?|hotte|four"),
+    dit: {
+      titre: "Fumer au restaurant",
+      texte:
+        "C'est interdit dans un lieu fermé et couvert, donc en salle. Affichez l'interdiction : sans affiche, ou si vous laissez faire, vous risquez jusqu'à 750 € d'amende. Pour une terrasse, tout dépend si elle est couverte et fermée sur les côtés : je ne peux pas trancher pour la vôtre. Source : Service-Public.",
+      source: {
+        label: "Service-Public, interdiction de fumer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F160",
+      },
+    },
+  },
+  {
+    si: [
+      mots("etudiante?s?"),
+      mots("embauch\\w*|recrut\\w*|prendre|combien|max\\w*|limite|droit|peut|peuvent|heures?"),
+    ],
     sauf: mots("repas|menus?|reduction|tarifs?|clients?|ventes?"),
     dit: {
       titre: "Heures d'un étudiant",
@@ -760,14 +1294,14 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   {
     si: [
       mots(
-        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?)|s etouffe)",
+        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?))",
       ),
     ],
     sauf: mots("combien|qui|liste"),
     dit: {
       titre: "Un client blessé",
       texte:
-        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
+        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
     },
   },
   {
@@ -796,12 +1330,12 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       ),
     ],
     sauf: mots(
-      "delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
+      "chiffres?|ventes?|delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
     ),
     dit: {
       titre: "Accident au travail",
       texte:
-        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
+        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
       page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
       source: {
         label: "Assurance Maladie, accident du travail : les démarches de l'employeur",
@@ -994,10 +1528,13 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   {
     si: [
       mots("dlc|dates? limites?(?: de consommation)?|perimee?s?"),
+      // « Qui périme demain » n'est pas dépassé : jeter serait une perte pour rien.
       mots("depassee?s?|passee?s?|perimee?s?"),
       mots("jett?e\\w*|gard\\w*|serv\\w+|utilis\\w*|cuisin\\w*|cui(?:re|s|t)|congel\\w*|que faire|je fais quoi"),
     ],
-    sauf: mots("combien|quels?|liste|ddm|documents?|contrats?|titres?|hier|semaine|mois"),
+    sauf: mots(
+      "combien|quels?|liste|ddm|documents?|contrats?|titres?|hier|semaine|mois|demain|bientot|dans|ce soir|aujourd hui",
+    ),
     dit: {
       titre: "DLC dépassée",
       texte:
