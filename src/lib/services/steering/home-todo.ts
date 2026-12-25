@@ -47,6 +47,7 @@ import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
 import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
+import { ADS_BACK } from "@/lib/services/marketing/ads";
 import { brokenConnections } from "@/lib/services/account/connect";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
@@ -62,6 +63,7 @@ import { fromTreasury } from "@/lib/home/todo-treasury";
 import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { unansweredReviews } from "@/lib/services/marketing/reputation";
+import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -415,7 +417,8 @@ export async function homeTodo(
           date: null,
           amount: null,
           minutes: 5,
-          href: `/administration/connexions#cx-${c.key}`,
+          // La publicité se relie sur sa propre page.
+          href: c.key === "meta_ads" ? ADS_BACK : `/administration/connexions#cx-${c.key}`,
           action: "Relier",
         })),
       ),
@@ -474,12 +477,13 @@ export async function homeTodo(
     for (const e of ests)
       jobs.push(
         safe("marketing", "en-attente", async () => {
-          const [failed, toApprove, broken, club, xhs] = await Promise.all([
+          const [failed, toApprove, broken, club, xhs, news] = await Promise.all([
             publish ? failedPosts(ctx, e.id, now) : [],
             publish ? postsToApprove(ctx, e.id, now) : [],
             reply ? brokenPublishedReplies(ctx, e.id) : [],
             groups ? listGroupBookings(ctx, e.id, today) : null,
             publish ? listXhsPosts(ctx, e.id, now) : null,
+            reply ? googlePostQueue(ctx, [e.id]) : [],
           ]);
           const alert = failedPostsAlert(failed, e.id);
           return fromMarketingWaiting(
@@ -487,6 +491,7 @@ export async function homeTodo(
               failed: alert ? { count: failed.length, href: alert.href } : null,
               toApprove,
               broken: broken.length,
+              stuckNews: news.filter(isStoppedGooglePost),
               groups: club?.stats.toValidate ?? 0,
               xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,
             },

@@ -11,6 +11,7 @@
  *   préremplie n'est pas enregistré : il suit automatiquement les données d'ALTAIR (seule une saisie différente le fige).
  * - Photo justificative : JPEG, PNG ou WebP vérifiés sur les premiers octets, 5 Mo au plus.
  */
+import { mentionsRestaurant } from "@/lib/team/mentions-restaurant";
 import { createHash } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -109,7 +110,9 @@ async function prefillValues(
   const licence = profile?.licence && profile.licence !== "inconnue" ? alcoholLicenceLabel(profile.licence) : null;
   // Les affiches destinées aux salariés n'utilisent pas la carte : pas de calcul inutile.
   const menu = withMenu ? await soldMenuUnchecked(ctx, dbx) : null;
-  const health = row?.hr?.occupationalHealth?.trim() || null;
+  const health =
+    (row && mentionsRestaurant(row.hr, { id: establishmentId, postalCode: row.postal }).occupationalHealth?.trim()) ||
+    null;
   const [inspection, healthOffice, templates] = withStaff
     ? await Promise.all([
         findLabourInspection(row?.postal),

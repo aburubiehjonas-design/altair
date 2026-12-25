@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight, Download, type LucideIcon } from "lucide-react";
+import { ponctuation } from "@/lib/format/ponctuation";
 import { cn } from "./cn";
 
 /**
@@ -91,17 +92,17 @@ function RowBody({
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-fg">{label}</span>
-        {/* Audit 360° C07-010 : au téléphone, une explication passe à la ligne au lieu d'être coupée. Une explication
+        {/* Audit 360° C07-010 : une explication passe à la ligne au lieu d'être coupée (à l'ordinateur aussi depuis C18-053). Une explication
             composée (adresse, SIRET…) garde sa propre mise en page. */}
         {hint && (
           <span
             data-setting-hint
             className={cn(
               "text-meta text-muted [overflow-wrap:anywhere]",
-              typeof hint === "string" ? "line-clamp-3 sm:line-clamp-1" : "block sm:truncate",
+              typeof hint === "string" ? "line-clamp-4" : "block sm:truncate",
             )}
           >
-            {hint}
+            {typeof hint === "string" ? ponctuation(hint) : hint}
           </span>
         )}
       </span>

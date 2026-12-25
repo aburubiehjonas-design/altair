@@ -2,6 +2,7 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { insecable } from "@/lib/format/espaces";
 import { requirePage } from "@/lib/auth/session";
 import { HISTORY_MODULES, haccpHistoryPage, isHistoryModule } from "@/lib/services/haccp/haccp-history";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass, SEARCH_INPUT } from "@/components/ui/primitives";
@@ -151,7 +152,7 @@ export default async function HaccpHistoryPage({
                     <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="min-w-0 font-medium text-fg">{r.item}</p>
-                        <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
+                        <p className="num shrink-0 font-semibold text-fg">{insecable(r.value || "—")}</p>
                       </div>
                       {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
                       <p className="mt-0.5 text-xs text-muted">
@@ -206,7 +207,7 @@ export default async function HaccpHistoryPage({
                             {r.item}
                             {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
                           </td>
-                          <td className="num whitespace-nowrap">{r.value || "—"}</td>
+                          <td className="num whitespace-nowrap">{insecable(r.value || "—")}</td>
                           <td>
                             {r.conform === null ? (
                               <span className="text-xs text-muted">—</span>

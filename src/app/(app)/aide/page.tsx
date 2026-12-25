@@ -29,6 +29,7 @@ import {
   type HelpHits,
 } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
+import { HURT_GUIDES } from "@/lib/help/search-rules";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
@@ -109,6 +110,8 @@ export default async function AidePage({
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
     const maybe = other || away || own || locked ? [] : (hits.maybe ?? []);
+    // « Un salarié s'est brûlé » sur un compte sans ce droit : « Changer son mot de passe » n'aide personne.
+    const hurt = !!locked && HURT_GUIDES.some((x) => x === locked.slug);
     const none =
       !maybe.length &&
       !other &&
@@ -160,12 +163,13 @@ export default async function AidePage({
           </Card>
         )}
         {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
-        {!away && hits.guides.length > 0 && (
+        {!away && !hurt && hits.guides.length > 0 && (
           <Card>
-            <CardTitle>Comment faire</CardTitle>
+            {/* Le vrai geste est refusé à ce compte : ceux qui restent ne sont que des voisins (tour 55). */}
+            <CardTitle>{locked ? "Peut-être aussi" : "Comment faire"}</CardTitle>
             {!other && !locked && <UnknownWords words={hits.unknown} />}
-            <GuideList guides={hits.guides.slice(0, hits.sure)} />
-            {hits.sure !== undefined && hits.sure < hits.guides.length && (
+            <GuideList guides={hits.guides.slice(0, locked ? 3 : hits.sure)} />
+            {!locked && hits.sure !== undefined && hits.sure < hits.guides.length && (
               <div className="mt-4 border-t border-border pt-4" data-help-also>
                 <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
                 <GuideList guides={hits.guides.slice(hits.sure)} />

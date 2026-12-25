@@ -80,6 +80,8 @@ import {
   mapLanes,
   type EmbeddedImage,
   ocrImageFile,
+  merit,
+  unbend,
   pageForOcr,
   pageImage,
   parseTesseractTsv,
@@ -129,9 +131,12 @@ import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, pairPages, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { pdfVersExcel } from "./excel";
-import { loadImageSafe } from "@/lib/images/safe-image";
+import { logged } from "@/lib/fallback";
+import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
+import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { type RealFormat } from "./sniff";
 import { removeLines } from "./text-remove";
+import { flattenFile, type Bend } from "./flatten";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
 /** Réglage chiffré : un nombre refusé est dit, jamais remplacé en silence par un autre. */
@@ -1255,6 +1260,8 @@ interface ReadResult {
   nativePages: number[];
   ocrPages: number[];
   meanConf: number | null;
+  /** Passages que l'OCR n'a pas su lire, par page. */
+  unread: Map<number, Box[]>;
   /** Texte de chaque page (natif, ou lu par OCR), et le PDF d'où il vient. */
   pdf?: { path: string; pages: string[] };
 }
@@ -1268,9 +1275,13 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     if (images.length > OCR_MAX_PAGES_PER_JOB)
       throw new PdfEngineError(`${images.length} pages à lire par OCR, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois.`);
     const read = [];
+    const unread = new Map<number, Box[]>();
     for (const [i, m] of images.entries()) {
       if (images.length > 1) reportStep(`Lecture de la page ${i + 1} sur ${images.length}`);
-      read.push(await ocrImageFile(dir, (await uprightForOcr(dir, await imageForOcr(dir, m, i))).path, lang, i + 1));
+      const { path } = await uprightForOcr(dir, await imageForOcr(dir, m, i));
+      const r = await ocrImageFile(dir, path, lang, i + 1);
+      unread.set(i + 1, await unreadAfter(path, r.words));
+      read.push(r);
     }
     const words = read.flatMap((r) => r.words);
     return {
@@ -1279,6 +1290,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
       nativePages: [],
       ocrPages: read.map((_, i) => i + 1),
       meanConf: mean(words),
+      unread,
     };
   }
   const p = await preparePdf(dir, 0, f);
@@ -1291,6 +1303,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   if (toOcr.length) await assertLang(dir, lang);
   const texts: string[] = [];
   const words: OcrWord[] = [];
+  const unread = new Map<number, Box[]>();
   for (let pg = 1; pg <= p.info.pages; pg++) {
     if (!toOcr.includes(pg)) {
       texts.push(p.seenText[pg - 1] ?? "");
@@ -1299,6 +1312,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
     const image = await pageForOcr(dir, p, pg);
     const r = await ocrImageFile(dir, image.path, lang, pg);
+    unread.set(pg, await unreadAfter(image.path, r.words));
     await eraseImages(dir, `ocr-${pg}`);
     texts.push(r.text);
     words.push(...r.words);
@@ -1309,6 +1323,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     nativePages: p.info.textPages,
     ocrPages: toOcr,
     meanConf: mean(words),
+    unread,
     pdf: { path: p.viewPath, pages: texts },
   };
 }
@@ -1336,6 +1351,7 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       status: (r.meanConf ?? 0) >= 85 && doubtful.length / Math.max(1, r.words.length) < 0.05 ? "ok" : "attention",
       detail: `${r.meanConf ?? 0} % en moyenne, ${pluriel(doubtful.length, "mot")} douteux à relire`,
     });
+  checks.push(...unreadCheck(r.unread));
   return {
     outputs: [{ name: `${stem(inputs[0]!.name)}-texte.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
     notes: [
@@ -1395,31 +1411,46 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   const layers: string[] = [];
   const words: OcrWord[] = [];
   const turns: UprightImage[] = [];
+  const bends: (Bend | null)[] = [];
+  const unread = new Map<number, Box[]>();
   for (const [i, pg] of toOcr.entries()) {
     reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
     const prefix = join(dir, `ocr-${pg}`);
     const img = await uprightForOcr(dir, await hideOwnText(dir, p, pg, await pageImage(dir, p, pg)));
     turns.push(img);
-    const r = await runEngine(
-      "tesseract",
-      [img.path, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
-      { cwd: dir },
-    );
-    if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
-    await eraseImages(dir, `ocr-${pg}`);
-    layers.push(`${prefix}-texte.pdf`);
-    try {
-      words.push(...parseTesseractTsv(await readFile(`${prefix}-texte.tsv`, "utf8"), pg).words);
-    } catch {
-      /* TSV absent : la confiance n'est pas affichée pour cette page */
+    const read = async (path: string, to: string) => {
+      const args = [path, to, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"];
+      const r = await runEngine("tesseract", args, { cwd: dir });
+      if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
+      // TSV absent : la confiance n'est pas affichée pour cette page.
+      const tsv = await readFile(`${to}.tsv`, "utf8").catch(() => null);
+      return { layer: `${to}.pdf`, words: tsv === null ? null : parseTesseractTsv(tsv, pg).words };
+    };
+    let best = await read(img.path, `${prefix}-texte`);
+    let seen = best.words;
+    let bend = await flattenFile(img.path, `${prefix}-plat.png`).catch(logged("altair-pdf-plat", null));
+    if (bend) {
+      const flat = await read(`${prefix}-plat.png`, `${prefix}-texte-plat`);
+      if (merit(flat.words ?? []) > merit(best.words ?? [])) {
+        const { width, height } = readImageHeader(await readFile(img.path))!;
+        best = flat;
+        seen = flat.words!.map((w) => ({ ...w, box: unbend(w.box, bend!, width, height) }));
+      } else bend = null;
     }
+    bends.push(bend);
+    layers.push(best.layer);
+    if (seen) {
+      words.push(...seen);
+      unread.set(pg, await unreadAfter(img.path, seen));
+    }
+    await eraseImages(dir, `ocr-${pg}`);
   }
   const layer = join(dir, "couche-texte.pdf");
   await qpdfOk(dir, ["--empty", "--pages", ...layers, "--", layer], "OCR");
   // La couche est mise à l'échelle de chaque page d'origine (pages de tailles différentes) par pdf-lib.
   const out = await withPdfLib(dir, p, async (doc) => {
     const src = await openPdf(await readFile(layer));
-    turns.forEach(({ tilt }, i) => tilt && settleLayer(src, i, tilt));
+    turns.forEach(({ tilt }, i) => (tilt || bends[i]) && settleLayer(src, i, tilt, bends[i]));
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);
@@ -1450,6 +1481,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
       status: m >= 85 ? "ok" : "attention",
       detail: `${m} % en moyenne`,
     });
+  res.checks.push(...unreadCheck(unread));
   return {
     outputs: [res],
     notes: [

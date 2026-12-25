@@ -82,7 +82,10 @@ const PLACE =
   /(?<= |^)(frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines?) (?:du|de la|de l|des|au|a cote du) bar(?= |$)/g;
 
 function horsLimite(ecrit: string): Definition | null {
-  const texte = ecrit.replace(PLACE, "$1");
+  // « Depuis ce matin » dit la durée, pas un relevé à lire.
+  const texte = ecrit
+    .replace(PLACE, "$1")
+    .replace(/ (?:depuis|des) (?:hier|ce matin|ce midi)(?: (?:soir|matin|midi))?(?= |$)/, "");
   const lu = DEGRES.exec(texte) ?? APPAREIL_A.exec(texte);
   if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
   const degres = `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`;
@@ -124,6 +127,9 @@ function horsLimite(ecrit: string): Definition | null {
 /** « Que faire si la livraison arrive chaude ? » : la règle à l'arrivée, sans degré donné dans la question. */
 const LIVRAISON_CHAUDE =
   /(?<= |^)(?:livraisons?|marchandises?|produits?|camion|livreur)(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|mauvaise temperature)(?= |$)/;
+/** « Le poisson est arrivé tiède », « le livreur a apporté de la viande chaude » : un aliment reçu trop chaud. */
+const RECU_CHAUD =
+  /^(?!.*(?<= |^)(?:clients?|assiettes?|table|salle|combien)(?= |$))(?=.*(?<= |^)(?:livr\w*|apport\w*|recue?s?|recoit|arrivee?s?|camion)(?= |$)).*(?<= |^)(?:poissons?|viandes?|poulets?|volailles?|steaks?|saumons?|fruits de mer|crevettes?|surgeles?|glaces?|yaourts?|lait|creme|fromages?|beurre|charcuterie|produits? (?:frais|laitiers?))(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|fondue?s?)(?= |$)/;
 const limiteDe = (code: string) => {
   const c = RECEPTION_CATEGORIES.find((x) => x.code === code);
   return c?.max ? formatTemperature(c.max) : "";
@@ -180,12 +186,12 @@ function huileMesuree(texte: string): Definition | null {
 const CUISSON = /(?<= |^)(?:a coeur|cui(?:t|re|s|sent|sson)|cuite?s?)(?= |$)/;
 const HACHE = /(?<= |^)(?:hachee?s?|burgers?|boulettes?|tartares?)(?= |$)/;
 const ENTIERE =
-  /(?<= |^)(?:steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|lieu|bar|dorades?|daurades?)(?= |$)/;
+  /(?<= |^)(?:steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|lieu|bar|dorades?|daurades?|rougets?|truites?|merlans?|merlus|lottes?|turbots?|sardines?|maquereaux?|colins?)(?= |$)/;
 /** Une viande ou un poisson nommé : un degré annoncé à son sujet parle de cuisson, jamais du seul service. */
 const PROTEINE =
-  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|nuggets?|tenders?|brochettes?|escalopes?|cotelettes?|jambons?|andouillettes?|boudins?|kebabs?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?)(?= |$)/;
+  /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|nuggets?|tenders?|brochettes?|escalopes?|cotelettes?|jambons?|andouillettes?|boudins?|kebabs?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?|rougets?|truites?|merlans?|merlus|lottes?|turbots?|sardines?|maquereaux?|colins?)(?= |$)/;
 const BLANCHE =
-  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|lapins?|porcs?|cochons?|echine|travers|saucisses?|merguez|poissons?|saumons?|cabillauds?|thons?)(?= |$)/;
+  /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|lapins?|porcs?|cochons?|echine|travers|saucisses?|merguez|poissons?|saumons?|cabillauds?|thons?)(?= |$)/;
 /** Le froid ou l'arrivée : le degré annoncé n'est pas une cuisson. */
 const AU_FROID =
   /(?<= |^)(?:livr\w*|arriv\w*|recue?s?|reception|frigos?|refrigerateurs?|chambres?|vitrines?|camion|transport|fournisseur|congel\w*|surgel\w*)(?= |$)/;
@@ -202,7 +208,7 @@ const HACHE_CUIT: Definition = {
   source: SOURCE_HACHE,
 };
 const PLAT_CHAUD =
-  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie)(?= |$)/;
+  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
 const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
 const HAUT = 63;
 
@@ -210,9 +216,10 @@ const HAUT = 63;
 const mesureDite = (texte: string) =>
   /(?<= )(\d{1,3}(?:,\d)?) ?(?:°c?|degres?|c|(?:a|au) coeur|au (?:centre|milieu))(?= |$)/.exec(texte)?.[1] ??
   // « Mon gratin sort du bain-marie à 65, je sers ? » : le mot « degrés » est sous-entendu entre 40 et 99.
-  /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$))/.exec(
+  /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$)| dans (?:le|la|les|l|mon|ma|mes) )/.exec(
     texte,
   )?.[1] ??
+  /(?<= )a ([4-9]\d(?:,\d)?) (?:au|dans le) bain marie(?= |$)/.exec(texte)?.[1] ??
   null;
 
 const SAIGNANT = /(?<= |^)(?:saignante?s?|bleue?s?|rosee?s?)(?= |$)/;
@@ -247,7 +254,11 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
 }
 
 /** Cuisson, réchauffage et service : une température haute. `undefined` : la question parle d'autre chose. */
-function plutotChaud(texte: string): Definition | null | undefined {
+function plutotChaud(ecrit: string): Definition | null | undefined {
+  // « Magret mesuré à 54 » : la mesure est donnée, et non demandée. « Sort du four » dit où était le plat, pas l'appareil.
+  const texte = ecrit
+    .replace(/(?<= |^)(?:mesuree?s?|relevee?s?|controlee?s?) (?=a \d)/, "est ")
+    .replace(/ (?:qui )?(?:sort|sorti|sortie|sortent|sortis|sorties) du four(?= |$)/, "");
   const rechauffer = RECHAUFFER.test(texte);
   const viande = PROTEINE.test(texte);
   const cuisson =
@@ -335,7 +346,21 @@ const DECONGELER: Definition = {
   page: { href: "/haccp/decongelation", label: "Noter une décongélation" },
 };
 
+/** « Coupure de courant pendant 3 heures, le poisson est encore bon ? » : on mesure, aucune durée ne suffit à répondre. */
+const SANS_COURANT =
+  /(?<= |^)(?:(?:coupures?|pannes?) (?:de |d |du )?(?:courant|electricite|electriques?|secteur)|plus (?:de |d )(?:courant|electricite)|sans (?:courant|electricite)|courant (?:a |est )?(?:saute|coupe|disjoncte)|disjonct\w*)(?= |$)/;
+const COURANT_COUPE: Definition = {
+  titre: "Coupure de courant et produits froids",
+  texte: `La durée ne suffit pas pour répondre : mesurez les produits. Au plus : ${limiteDe("viande_hachee")} pour la viande hachée et le poisson, ${limiteDe("plat_prepare")} pour les plats préparés, ${limiteDe("viande")} pour la viande et la volaille. Plus chaud, sans savoir depuis quand : jetez. Un produit décongelé ne se recongèle pas. Pendant la coupure, gardez les portes fermées. Notez l'heure, les températures et ce que vous jetez : votre assurance peut le demander.`,
+  page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+};
+
 export function temperatureConseillee(texte: string): Definition | null {
+  if (
+    SANS_COURANT.test(texte) &&
+    !/(?<= |^)(?:combien coute|coutent?|factures?|prix|liste|historique)(?= |$)/.test(texte)
+  )
+    return COURANT_COUPE;
   const huile = huileMesuree(texte);
   if (huile) return huile;
   const refroidi = refroidiEn(texte);
@@ -349,6 +374,7 @@ export function temperatureConseillee(texte: string): Definition | null {
     return DECONGELER;
   const chaud = plutotChaud(texte);
   if (chaud !== undefined) return chaud;
+  if (RECU_CHAUD.test(texte) && !DEGRES.test(texte)) return RECEPTION_CHAUDE;
   if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
     return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);

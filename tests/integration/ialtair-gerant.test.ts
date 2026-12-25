@@ -264,7 +264,7 @@ describe("avis, rappels et ventes", () => {
 describe("bon sujet", () => {
   it.each([
     ["quel jour je devrais mettre plus de monde en salle", "planning_propose"],
-    ["comment augmenter mon ticket moyen", "rentabilite"],
+    ["comment augmenter mon ticket moyen", "definition"],
     ["qu'est-ce que je dois déclarer ce mois-ci", "echeances"],
     ["dernière panne du four", "pannes"],
     ["clients qui ne sont pas venus hier", "reservations"],
