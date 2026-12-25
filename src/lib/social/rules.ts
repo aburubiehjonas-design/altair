@@ -243,11 +243,23 @@ export const STAT_METRICS = [
   { code: "saved", label: "Enregistrements" },
 ] as const;
 
+/**
+ * Indicateurs que Meta donne pour ce réseau : Facebook ne donne ni les vues ni les enregistrements d'une publication ;
+ * une story Instagram n'a ni j'aime, ni commentaires, ni enregistrements (référence « Instagram Media Insights »).
+ */
+export const networkMetrics = (n: string, kind?: string) =>
+  STAT_METRICS.filter((m) =>
+    n !== "instagram"
+      ? m.code !== "views" && m.code !== "saved"
+      : kind !== "story" || ["views", "reach", "shares"].includes(m.code),
+  );
+
 type StatRow = {
   stats: Record<string, Record<string, string>>;
   statsAt: Date | null;
   publishedAt: Date | null;
   networks: string[];
+  kind?: string;
   id: string;
 };
 
@@ -270,6 +282,7 @@ export function statFigures(
     let lastSync: Date | null = null;
     for (const r of published) {
       for (const n of network === "all" ? r.networks : r.networks.filter((x) => x === network)) {
+        if (!networkMetrics(n, r.kind).some((x) => x.code === m.code)) continue; // jamais donné : il ne manque pas au total
         expected++;
         const v = r.stats[n]?.[m.code];
         if (v !== undefined && /^\d+$/.test(v)) {

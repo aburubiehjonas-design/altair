@@ -22,6 +22,7 @@ import {
   LATE_APPROVAL_CONFIRM,
   SOCIAL_STATUSES,
   STAT_METRICS,
+  networkMetrics,
   addDaysIso,
   frLongDay,
   kindLabel,
@@ -727,10 +728,8 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
     socialStats(...args, "instagram"),
     socialStats(...args, "facebook"),
   ]);
-  const metricsOf = (n: SocialNetwork) =>
-    STAT_METRICS.filter((m) => n === "instagram" || (m.code !== "views" && m.code !== "saved"));
   const keep = (figs: typeof all.figures, n: SocialNetwork | "all") =>
-    figs.filter((f) => (n === "all" ? STAT_METRICS : metricsOf(n)).some((m) => `social.${m.code}` === f.key));
+    figs.filter((f) => (n === "all" ? STAT_METRICS : networkMetrics(n)).some((m) => `social.${m.code}` === f.key));
   const rows = all.posts.flatMap((p) =>
     (["instagram", "facebook"] as const).filter((n) => p.networks.includes(n)).map((n) => ({ p, n })),
   );
@@ -817,27 +816,29 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                     <p className="text-xs text-muted">
                       {LABEL[n]} · {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
                     </p>
-                    {metricsOf(n).every((m) => !p.stats[n]?.[m.code]) ? (
+                    {networkMetrics(n, p.kind).every((m) => !p.stats[n]?.[m.code]) ? (
                       <p className="mt-2 text-xs text-muted">Chiffres : Donnée manquante</p>
                     ) : (
                       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 min-[360px]:grid-cols-3">
-                        {STAT_METRICS.filter((m) => metricsOf(n).some((x) => x.code === m.code)).map((m) => (
-                          <div key={m.code} className="min-w-0">
-                            <dt className="text-xs text-muted">{m.label}</dt>
-                            <dd className="num text-sm font-semibold">
-                              {p.stats[n]?.[m.code] ? (
-                                nombre(Number(p.stats[n]![m.code]))
-                              ) : (
-                                <span
-                                  data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
-                                  className="text-xs font-normal text-muted"
-                                >
-                                  Donnée manquante
-                                </span>
-                              )}
-                            </dd>
-                          </div>
-                        ))}
+                        {STAT_METRICS.filter((m) => networkMetrics(n, p.kind).some((x) => x.code === m.code)).map(
+                          (m) => (
+                            <div key={m.code} className="min-w-0">
+                              <dt className="text-xs text-muted">{m.label}</dt>
+                              <dd className="num text-sm font-semibold">
+                                {p.stats[n]?.[m.code] ? (
+                                  nombre(Number(p.stats[n]![m.code]))
+                                ) : (
+                                  <span
+                                    data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                                    className="text-xs font-normal text-muted"
+                                  >
+                                    Donnée manquante
+                                  </span>
+                                )}
+                              </dd>
+                            </div>
+                          ),
+                        )}
                       </dl>
                     )}
                   </li>
@@ -870,7 +871,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                         <td>{LABEL[n]}</td>
                         {STAT_METRICS.map((m) => (
                           <td key={m.code} className="num text-right">
-                            {metricsOf(n).some((x) => x.code === m.code) ? (
+                            {networkMetrics(n, p.kind).some((x) => x.code === m.code) ? (
                               p.stats[n]?.[m.code] ? (
                                 nombre(Number(p.stats[n]![m.code]))
                               ) : (
