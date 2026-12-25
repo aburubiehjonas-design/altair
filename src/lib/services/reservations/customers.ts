@@ -456,7 +456,10 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
   });
 }
 
-/** Fiche fusionnée ou effacée entre l'ouverture et l'enregistrement (C12-039) : avant, la réponse était un succès, sans rien écrire. */
+/**
+ * Fiche fusionnée ou effacée entre l'ouverture et l'enregistrement (C12-039) : avant, la réponse était un succès, sans rien
+ * écrire. Effacée au même instant (C13-131) : le nom et le téléphone revenaient sur la fiche rendue anonyme.
+ */
 const FICHE_PARTIE =
   "Cette fiche vient d'être fusionnée ou effacée : rien n'a été enregistré. Recherchez le client et recommencez.";
 
@@ -473,7 +476,7 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })
-      .where(eq(schema.customers.id, id))
+      .where(and(eq(schema.customers.id, id), isNull(schema.customers.anonymizedAt)))
       .returning();
     if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) =>
@@ -534,7 +537,7 @@ export async function setConsent(
         consentSource: any ? d.source : "retrait",
         updatedAt: now,
       })
-      .where(eq(schema.customers.id, id))
+      .where(and(eq(schema.customers.id, id), isNull(schema.customers.anonymizedAt)))
       .returning();
     if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     await writeAudit(tx, {
