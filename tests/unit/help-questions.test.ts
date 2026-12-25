@@ -3,6 +3,7 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "afficher-ou-masquer-un-module": ["ajouter un module", "gérer mes modules"],
   "retirer-des-pages-dun-pdf": ["supprimer des pages blanches", "retirer une page d'un pdf"],
   "comparer-deux-pdf": ["comparer deux documents", "comparer deux pdf"],
   "verifier-la-signature-dun-pdf": ["vérifier une signature"],
