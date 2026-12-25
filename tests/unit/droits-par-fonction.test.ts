@@ -73,6 +73,20 @@ function fonctionsDe(fichier: string, source: string): Fonction[] {
       for (const d of n.declarationList.declarations)
         if (d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)))
           ajoute(d.name.getText(), exportee, d.initializer);
+        // Fonction enveloppée (`recommenceSiDoublon(uneFois)`) : elle vérifie ce que vérifie la fonction donnée.
+        else if (
+          d.initializer &&
+          ts.isCallExpression(d.initializer) &&
+          d.initializer.expression.getText() === "recommenceSiDoublon" &&
+          ts.isIdentifier(d.initializer.arguments[0]!)
+        )
+          out.push({
+            fichier: path.basename(fichier),
+            nom: d.name.getText(),
+            exportee,
+            contexte: true,
+            corps: `${d.initializer.arguments[0]!.getText()}(ctx)`,
+          });
   });
   return out;
 }
@@ -117,8 +131,15 @@ describe("droit vérifié fonction par fonction (C13-158)", () => {
       `export async function nue(ctx: X, id: string) { await requireEstablishment(ctx, id); await writeAudit(tx, { userId: ctx.userId }); }
        export async function directe(ctx: X) { assertPermission(ctx, "team.view"); }
        export const indirecte = async (ctx: X) => directe(ctx);
-       export async function jamaisAppelee(ctx: X) { return 1; }`,
+       export async function jamaisAppelee(ctx: X) { return 1; }
+       export const enveloppeSure = recommenceSiDoublon(directe);
+       export const enveloppeNue = recommenceSiDoublon(nue);`,
     );
-    expect(sansControle(f, "nue(s.ctx, id); directe(s.ctx); indirecte(s.ctx)")).toEqual(["essai.ts#nue"]);
+    expect(
+      sansControle(
+        f,
+        "nue(s.ctx, id); directe(s.ctx); indirecte(s.ctx); enveloppeSure(s.ctx); enveloppeNue(s.ctx, id)",
+      ),
+    ).toEqual(["essai.ts#enveloppeNue", "essai.ts#nue"]);
   });
 });
