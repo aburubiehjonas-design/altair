@@ -1267,7 +1267,7 @@ export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.t
 
 export const charges: Reponseur = async (d) => {
   const p = moisEntierDe(d, "charges");
-  const { r, avant, k } = await resultats(d, p);
+  const { r, avant, c, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
   const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
@@ -1329,12 +1329,23 @@ export const charges: Reponseur = async (d) => {
           }))
           .filter((y) => y.ecart.compare(Money.zero()) > 0)
           .sort((a, b) => b.ecart.compare(a.ecart));
+  // « Mes charges ont-elles augmenté ? » : l'évolution du total d'abord, sauf si des achats manquent d'un côté (C19-178).
+  const leTotal = (hausse || recul) && !fixes && !variables && !/(?<= |^)(?:quel(?:le)?s?|plus)(?= |$)/.test(d.texte);
+  const change =
+    leTotal && comparable(r, avant)
+      ? evolution(r.chargesHt, avant.chargesHt, avecDates(minuscule(c.avantDit), c.avant))
+      : null;
+  const sens = !leTotal
+    ? ""
+    : change
+      ? `Charges : ${change}. `
+      : "Je ne peux pas dire si le total a bougé : des achats manquent sur une des deux périodes. ";
   if ((hausse || recul) && rows.length)
     return blocChiffres("charges", d, p, {
       titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
       texte: montees.length
-        ? `${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
-        : `Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à la période d'avant.`,
+        ? `${sens}${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : `${sens}Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à la période d'avant.`,
       chiffres: [],
       sources: r.chargesHt.sources,
       certitude: douteux(r) ? "partielle" : "sure",
@@ -1357,25 +1368,12 @@ export const charges: Reponseur = async (d) => {
       aSavoir: manque(r),
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
-  // « Mes charges ont-elles augmenté ? » : l'évolution du total d'abord, sauf si des achats manquent d'un côté (C19-178).
-  const bouge =
-    !ligne && !fixes && !variables && /(?<= |^)(?:augmente|baisse|monte|grimpe|(?:en )?hausse)\w*(?= |$)/.test(d.texte);
-  const c = references(d, p);
-  const change =
-    bouge && comparable(r, avant)
-      ? evolution(r.chargesHt, avant.chargesHt, avecDates(minuscule(c.avantDit), c.avant))
-      : null;
-  const sens = !bouge
-    ? ""
-    : change
-      ? `Charges : ${change}. `
-      : "Je ne peux pas dire si le total a bougé : des achats manquent sur une des deux périodes. ";
   return blocChiffres("charges", d, p, {
     ...(fixes ? { titre: "Charges fixes" } : variables ? { titre: "Charges variables" } : {}),
     texte: rows.length
       ? fixes || variables
         ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : "variables"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-        : `${sens}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes && !variables ? [k("chargesHt", true)] : [],
     ...(fixes || variables ? { sources: r.chargesHt.sources } : {}),
