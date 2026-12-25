@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getPreferences } from "@/lib/services/core/notification-center";
-import { CHANNELS, topicShown } from "@/lib/notify/catalog";
+import { CHANNELS, TOPIC_GROUPS, topicShown } from "@/lib/notify/catalog";
 import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
 import { moduleVisible, type ModuleView } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
@@ -10,6 +10,7 @@ import { phoneAction, removePushAction, testNotificationAction } from "@/app/(ap
 import { PrefToggle, PushActivate } from "@/app/(app)/notifications/preferences/client";
 import { frDateTime } from "@/lib/format/date-heure";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Nom court du canal à côté de la case, au téléphone. */
 const SHORT: Record<string, string> = { in_app: "ALTAIR", email: "E-mail", push: "Téléphone", sms: "SMS" };
@@ -45,6 +46,65 @@ export async function NotificationSettings({
     channels.length === 4
       ? "@2xl:grid-cols-[minmax(0,1fr)_repeat(4,6.5rem)]"
       : "@2xl:grid-cols-[minmax(0,1fr)_repeat(3,7rem)]";
+  // Peu de sujets (compte salarié) : une seule liste, rien à ouvrir.
+  const groups =
+    topics.length > 6
+      ? TOPIC_GROUPS.map((g) => ({
+          label: g.label,
+          topics: g.codes.flatMap((code) => topics.filter((t) => t.code === code)),
+        })).filter((g) => g.topics.length > 0)
+      : [];
+  /** « 5 sujets · téléphone 5, e-mail 3 » : ce qui est allumé se lit sans ouvrir le groupe. */
+  const summaryOf = (list: typeof topics) => {
+    const count = (channel: string) =>
+      list.filter((t) => t.channels.some((ch) => ch.channel === channel && ch.mode === "choice" && ch.enabled)).length;
+    return `${pluriel(list.length, "sujet")} · ${count("push")} sur le téléphone, ${count("email")} par e-mail`;
+  };
+  const row = (c: (typeof topics)[number]) => (
+    <li
+      key={c.code}
+      data-pref-topic={c.code}
+      className={`grid gap-x-3 gap-y-1 px-4 py-3 @2xl:items-center ${channels.length === 4 ? "grid-cols-2" : "grid-cols-3"} @max-[15rem]:grid-cols-1 ${cols}`}
+    >
+      <div className="col-span-full @2xl:col-span-1">
+        <p className="text-sm font-semibold text-fg">{c.label}</p>
+        <p className="mt-0.5 text-xs leading-snug text-muted">{c.description}</p>
+      </div>
+      {c.channels
+        .filter((ch) => ch.channel !== "sms" || p.sms.real)
+        .map((ch) => (
+          <div key={ch.channel} className="flex min-h-11 items-center gap-2 @2xl:justify-center">
+            {ch.mode === "choice" ? (
+              <PrefToggle
+                category={c.code}
+                channel={ch.channel}
+                enabled={ch.enabled}
+                short={SHORT[ch.channel] ?? ""}
+                label={`${c.label} : ${CHANNELS.find((x) => x.code === ch.channel)?.label}`}
+              />
+            ) : ch.mode === "always" ? (
+              <Badge tone="neutral" title="Toujours affiché dans ALTAIR">
+                Toujours
+              </Badge>
+            ) : ch.mode === "elsewhere" ? (
+              <Link
+                href={ch.href!}
+                className="inline-flex min-h-11 items-center text-xs text-accent hover:underline"
+                title={`Réglé ${ch.where}`}
+                aria-label={`Réglé ${ch.where}`}
+              >
+                Réglé ailleurs
+              </Link>
+            ) : (
+              <span className="text-xs text-muted">
+                <span className="sr-only">Pas envoyé par ce moyen</span>
+                <span aria-hidden>—</span>
+              </span>
+            )}
+          </div>
+        ))}
+    </li>
+  );
   return (
     <>
       <p className="text-sm text-muted" data-pref-autosave>
@@ -190,53 +250,32 @@ export async function NotificationSettings({
             </span>
           ))}
         </div>
-        <ul className="divide-y divide-border">
-          {topics.map((c) => (
-            <li
-              key={c.code}
-              data-pref-topic={c.code}
-              className={`grid gap-x-3 gap-y-1 px-4 py-3 @2xl:items-center ${channels.length === 4 ? "grid-cols-2" : "grid-cols-3"} @max-[15rem]:grid-cols-1 ${cols}`}
-            >
-              <div className="col-span-full @2xl:col-span-1">
-                <p className="text-sm font-semibold text-fg">{c.label}</p>
-                <p className="mt-0.5 text-xs leading-snug text-muted">{c.description}</p>
-              </div>
-              {c.channels
-                .filter((ch) => ch.channel !== "sms" || p.sms.real)
-                .map((ch) => (
-                  <div key={ch.channel} className="flex min-h-11 items-center gap-2 @2xl:justify-center">
-                    {ch.mode === "choice" ? (
-                      <PrefToggle
-                        category={c.code}
-                        channel={ch.channel}
-                        enabled={ch.enabled}
-                        short={SHORT[ch.channel] ?? ""}
-                        label={`${c.label} : ${CHANNELS.find((x) => x.code === ch.channel)?.label}`}
-                      />
-                    ) : ch.mode === "always" ? (
-                      <Badge tone="neutral" title="Toujours affiché dans ALTAIR">
-                        Toujours
-                      </Badge>
-                    ) : ch.mode === "elsewhere" ? (
-                      <Link
-                        href={ch.href!}
-                        className="inline-flex min-h-11 items-center text-xs text-accent hover:underline"
-                        title={`Réglé ${ch.where}`}
-                        aria-label={`Réglé ${ch.where}`}
-                      >
-                        Réglé ailleurs
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-muted">
-                        <span className="sr-only">Pas envoyé par ce moyen</span>
-                        <span aria-hidden>—</span>
-                      </span>
-                    )}
-                  </div>
-                ))}
-            </li>
-          ))}
-        </ul>
+        {groups.length > 1 ? (
+          <div className="divide-y divide-border">
+            {groups.map((g) => (
+              // Replié au téléphone, toujours ouvert à l'ordinateur (règles .phone-fold de globals.css).
+              <details key={g.label} className="phone-fold group" data-pref-group={g.label}>
+                <summary className="phone-fold-summary flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-fg">{g.label}</span>
+                    <span className="mt-0.5 block text-xs text-muted">{summaryOf(g.topics)}</span>
+                  </span>
+                  <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+                    ▾
+                  </span>
+                </summary>
+                <div className="max-sm:border-t max-sm:border-border">
+                  <h2 className="bg-surface-2/60 px-4 py-2 text-xs font-semibold text-muted max-sm:hidden">
+                    {g.label}
+                  </h2>
+                  <ul className="divide-y divide-border sm:border-t sm:border-border">{g.topics.map(row)}</ul>
+                </div>
+              </details>
+            ))}
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">{topics.map(row)}</ul>
+        )}
       </div>
       {p.sms.real && (
         <Card className="mt-4">
