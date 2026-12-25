@@ -42,7 +42,6 @@ import {
   productivity,
   realWorkedMinutes,
   dstWeekendDays,
-  shiftMeals,
   span,
   toMinutes,
   weekDates,
@@ -55,7 +54,7 @@ import {
   type ShiftVu,
 } from "@/lib/team/planning";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
-import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { chooseDayMinutes, dayMeals } from "@/lib/team/day-hours";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled, hourBankYear, hourBankYearStart } from "@/lib/services/team/hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
@@ -2711,6 +2710,7 @@ export async function monthPlanningData(
       kind: schema.clockEvents.kind,
       at: schema.clockEvents.at,
       status: schema.clockEvents.status,
+      mealTaken: schema.clockEvents.mealTaken,
     })
     .from(schema.clockEvents)
     .where(
@@ -2790,24 +2790,21 @@ export async function monthPlanningData(
           da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
         const present = ds.filter((s) => !(s.validatedAt && s.noShow));
         // Mêmes heures que la préparation de la paie : validées, sinon pointées, sinon prévues (v0.855).
-        const h = chooseDayMinutes(
-          ds,
-          clocked.filter((x) => x.day === d),
-          { plannedFallback: "any" },
-        );
+        const ev = clocked.filter((x) => x.day === d);
+        const h = chooseDayMinutes(ds, ev, { plannedFallback: "any" });
         const m = h.minutes;
         minutes += m;
         // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
         const main = da.find((a) => a.part === "journee") ?? da[0];
         if (present.length || (h.method === "clock" && m > 0)) {
           worked += 1;
-          const dayMeals = shiftMeals(present);
-          meals += dayMeals;
+          const eaten = dayMeals(ds, ev, h);
+          meals += eaten;
           return {
             text: fmtHours(m),
             style: "work",
             ...(main ? { half: main.kind } : {}),
-            ...(dayMeals ? { meals: dayMeals } : {}),
+            ...(eaten ? { meals: eaten } : {}),
           };
         }
         if (main)

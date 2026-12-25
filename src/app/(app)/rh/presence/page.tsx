@@ -241,7 +241,7 @@ function MonthTable({
               })}
             </tr>
             <tr className="text-xs text-muted">
-              <th className="sticky left-0 z-10 min-w-[8.5rem] border-b border-border bg-surface px-3 py-1.5 text-left font-semibold">
+              <th className="sticky left-0 z-10 min-w-34 border-b border-border bg-surface px-3 py-1.5 text-left font-semibold">
                 Salarié
               </th>
               <th
@@ -256,7 +256,7 @@ function MonthTable({
                   key={d}
                   className={cn(
                     // Audit RH du 21/12 (RH-14) : au doigt, chaque jour fait au moins 44 px (le tableau défile).
-                    "min-w-[2.15rem] border-b border-l border-border px-0.5 py-1 text-center font-semibold [@media(pointer:coarse)]:min-w-[2.75rem]",
+                    "min-w-[2.15rem] border-b border-l border-border px-0.5 py-1 text-center font-semibold [@media(pointer:coarse)]:min-w-11",
                     (wd(d) === 0 || wd(d) === 6) && "bg-surface-2/60",
                     d === today && "text-accent",
                   )}

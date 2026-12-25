@@ -737,6 +737,11 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     sens: "futur",
     motifs: [
+      // « Je peux acheter un piano à 12 000 € ? »
+      [
+        15,
+        "(?:peux|peut|puis|pouvons)(?: je| on)? (?:me |m |nous )?(?:acheter|investir|financer|changer) (?:\\w+ ){0,6}\\d{3,7}",
+      ],
       [
         16,
         "assez (?:d argent |de tresorerie )?(?:en banque |sur le compte )?pour (?:payer|verser|sortir) (?:les |mes |nos )?(?:salaires?|paies?|equipe|loyer|charges|factures|fournisseurs?|tva)",
@@ -1790,7 +1795,7 @@ const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   ventes_detail: ["ca"],
   meilleures_ventes: ["ca"],
   objectif: ["ca", "prevision_ca"],
-  seuil: ["ca", "charges", "resultat", "ventes_detail"],
+  seuil: ["ca", "charges", "resultat", "ventes_detail", "reservations"],
   resultat: ["ca", "ventes_detail"],
   tresorerie: ["resultat"],
   tva: ["ca"],
@@ -1850,6 +1855,9 @@ export function reconnaitre(texte: string): IntentionId[] {
     /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*)(?= |$)/.test(texte)
   )
     inutiles.add("ca");
+  // « Combien coûte l'électricité par jour » : la charge, et non les ventes de chaque jour.
+  if (gardes.some((g) => g.id === "charges") && !/(?<= |^)(?:ventes?|ca|chiffre|vends?|vendu\w*)(?= |$)/.test(texte))
+    inutiles.add("ventes_detail");
   // « Combien on fait quand il pleut » : une seule réponse, les ventes comparées avec et sans pluie.
   if (gardes.some((g) => g.id === "meteo") && demandePluieEtVentes(texte))
     for (const x of ["ca", "ventes_detail", "couverts", "anomalies", "resultat"] as const) inutiles.add(x);

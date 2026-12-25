@@ -6,6 +6,7 @@ import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock"
 import { offlinePunchBlocked } from "@/lib/team/geofence";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
+import { lirePosition, type PositionTelephone } from "@/lib/web/position";
 import { SessionPerdue, demanderJson } from "@/lib/web/demande-json";
 import { PUNCH_WAIT_MS, ROUTE_POINTAGE, type EnvoiGarde, type EnvoiPointage } from "./types";
 
@@ -21,8 +22,6 @@ const KIND_CLASS: Record<ClockKind, string> = {
   break_end: "bg-accent",
 };
 
-type Pos = { lat: number; lng: number; accuracy: number };
-
 /**
  * Audit performance PERF-17 (v0.643) : sans réseau, le pointage (heure du téléphone, position, signature) est gardé sur
  * le téléphone puis envoyé au retour du réseau ; ALTAIR l'enregistre « à valider » par le responsable.
@@ -32,7 +31,7 @@ type Kept = {
   establishmentId: string;
   kind: ClockKind;
   at: string;
-  position: Pos | null;
+  position: PositionTelephone | null;
   signature: string;
 };
 /** Une file par compte (v0.866) : sur un téléphone partagé, le pointage gardé de l'un ne part jamais au nom d'un autre. */
@@ -70,18 +69,6 @@ const jour = (iso: string) =>
 
 /** ALTAIR a répondu mais n'a pas pu enregistrer (panne, pas un refus). */
 class Panne extends Error {}
-
-/** Lit la position du téléphone (GPS précis, sans cache). Rien n'est envoyé si la zone n'est pas demandée. */
-function locate(): Promise<Pos | null> {
-  return new Promise((resolve) => {
-    if (!("geolocation" in navigator)) return resolve(null);
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
-    );
-  });
-}
 
 /** Boutons de pointage depuis le téléphone, avec contrôle de la zone quand l'établissement en a posé une. */
 export function PhonePunch({
@@ -153,10 +140,10 @@ export function PhonePunch({
       setResult(null);
       // L'heure du geste, pas celle de la fin de la recherche de position.
       const at = new Date().toISOString();
-      let position: Pos | null = null;
+      let position: PositionTelephone | null = null;
       if (zoneRadius !== null) {
         setStep("Vérification de votre position…");
-        position = await locate();
+        position = await lirePosition(navigator.geolocation);
       }
       setStep("Enregistrement…");
       let r: EnvoiPointage;

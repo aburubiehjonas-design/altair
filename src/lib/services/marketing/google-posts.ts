@@ -77,6 +77,9 @@ import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionActualite } from "@/lib/marketing/version-vue";
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
+import { openBookingToken } from "@/lib/services/reservations/online-booking";
+import { choiceOf } from "@/lib/services/reservations/booking-channels";
+import { resolveTarget } from "@/lib/reservations/channels";
 import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
@@ -95,7 +98,7 @@ import {
   safeError,
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
-import { loadImageSafe } from "@/lib/images/safe-image";
+import { publicPhoto } from "@/lib/images/public-photo";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 import { fusionner } from "@/lib/web/saisie-fusion";
@@ -228,13 +231,20 @@ const appUrlFromEnv = (env: NodeJS.ProcessEnv = process.env) =>
  * « Actualités Google » : il mène au canal choisi pour la fiche Google (page ALTAIR, TheFork…) et ses clics sont comptés.
  */
 async function bookingUrl(organizationId: string, establishmentId: string, dbx: DB) {
-  const set = schema.reservationSettings;
-  const [b] = await dbx
-    .select({ enabled: set.onlineEnabled, token: set.onlineToken })
-    .from(set)
-    .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
+  const set = schema.reservationSettings,
+    bc = schema.bookingChannels;
   const origin = appUrlFromEnv();
-  return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}/bouton/actualites` : null;
+  const [b] = await dbx
+    .select({ token: set.onlineToken, ch: bc })
+    .from(set)
+    .leftJoin(bc, eq(bc.establishmentId, set.establishmentId))
+    .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
+  if (!b?.token || !origin) return null;
+  // Le lien mène quelque part : page ALTAIR qui prend vraiment des réservations, ou plateforme choisie (C21-131).
+  const open = !!(await openBookingToken(organizationId, establishmentId, dbx));
+  return resolveTarget(choiceOf(b.ch ?? undefined, open), "actualites")
+    ? `${origin}/reserver/${b.token}/bouton/actualites`
+    : null;
 }
 
 /**
@@ -1616,7 +1626,7 @@ async function photoUsable(organizationId: string, mediaId: string, dbx: DB) {
   return ok;
 }
 
-/** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus ; WebP et grandes photos convertis en JPEG. null si illisible. */
+/** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus, sans lieu ni date de prise de vue (`publicPhoto`). null si illisible. */
 export async function photoImage(
   organizationId: string,
   mediaId: string,
@@ -1626,24 +1636,17 @@ export async function photoImage(
     .select({ data: M.data, mime: M.mime })
     .from(M)
     .where(and(eq(M.id, mediaId), eq(M.organizationId, organizationId)));
-  if (!m) return null;
-  try {
-    const { createCanvas } = await import("@napi-rs/canvas");
-    const img = await loadImageSafe(m.data);
-    if (img.width < 250 || img.height < 250) return null; // Google refuse les images de moins de 250 px
-    if (
-      (m.mime === "image/jpeg" || m.mime === "image/png") &&
-      m.data.length <= PHOTO_MAX_BYTES &&
-      Math.max(img.width, img.height) <= PHOTO_MAX_SIDE
-    )
-      return { data: m.data, mime: m.mime };
-    const k = Math.min(1, PHOTO_MAX_SIDE / Math.max(img.width, img.height));
-    const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k));
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    return { data: Buffer.from(await c.encode("jpeg", 88)), mime: "image/jpeg" };
-  } catch {
-    return null;
-  }
+  // Google refuse les images de moins de 250 px.
+  return m
+    ? publicPhoto(m.data, m.mime, {
+        maxBytes: PHOTO_MAX_BYTES,
+        maxWidth: PHOTO_MAX_SIDE,
+        maxHeight: PHOTO_MAX_SIDE,
+        minSide: 250,
+        quality: 88,
+        png: true,
+      })
+    : null;
 }
 
 interface Suggestion {
@@ -2251,6 +2254,12 @@ export async function publishDueGooglePosts(
   return res;
 }
 
+/** Même texte, aux espaces près (doubles, insécables, retours à la ligne) : mal reconnue, l'actualité partait une seconde fois. */
+const sameText = (a: string | null | undefined, b: string) => {
+  const n = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
+  return n(a ?? "") === n(b);
+};
+
 /** Publication interrompue (processus arrêté pendant l'envoi) : retrouvée chez Google (même texte, créée après la réservation) ou nouvel essai. Jamais de doublon. */
 async function reconcile(
   p: DuePost,
@@ -2266,7 +2275,7 @@ async function reconcile(
     const since = p.updatedAt.getTime() - 5 * 60_000;
     found =
       list.find(
-        (x) => x.name && x.summary?.trim() === p.summary.trim() && (!x.createTime || x.createTime.getTime() >= since),
+        (x) => x.name && sameText(x.summary, p.summary) && (!x.createTime || x.createTime.getTime() >= since),
       ) ?? null;
   } catch (e) {
     console.error("[actualités Google] rapprochement", p.id, safeError(e));

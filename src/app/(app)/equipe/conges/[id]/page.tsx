@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { LeaveError, leaveDetail } from "@/lib/services/team/leave";
+import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import {
   ADJUSTMENT_COUNTERS,
   LEAVE_RULES_NOTE,
@@ -25,10 +26,16 @@ import {
   Label,
   PageHeader,
   Select,
+  buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { addAdjustmentAction, adoptPayslipBalanceAction, deleteAdjustmentAction } from "../actions";
+import {
+  addAdjustmentAction,
+  adoptPayslipBalanceAction,
+  deleteAdjustmentAction,
+  noteSickReturnAction,
+} from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Détail des congés" };
@@ -78,6 +85,8 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   const canManage = hasPermission(s.ctx, "team.manage");
   const unit = LEAVE_UNITS.find((u) => u.code === cp.unit)!;
   const periods = [...cp.periods].reverse();
+  const told = row.sickReturn ? (await sickReturnsTold(s.ctx, [row.employee.id])).get(row.employee.id) : undefined;
+  const toldOn = told && told.returnOn === row.sickReturn?.returnOn ? told.on : null;
   return (
     <>
       <PageHeader
@@ -143,8 +152,12 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
           {row.sickReturn && (
             <div id="retour-arret" className="scroll-mt-24">
               <Alert
-                tone="warning"
-                title={`Retour d'arrêt : informer le salarié avant le ${fr(row.sickReturn.informBy)}`}
+                tone={toldOn ? "success" : "warning"}
+                title={
+                  toldOn
+                    ? `Retour d'arrêt : information donnée au salarié, notée le ${fr(toldOn)}`
+                    : `Retour d'arrêt : informer le salarié avant le ${fr(row.sickReturn.informBy)}`
+                }
               >
                 Arrêt du {fr(row.sickReturn.from)} au {fr(row.sickReturn.to)}. Dans le mois qui suit la reprise, le
                 salarié doit connaître son nombre de jours de congés ({fmtDays(cp.total)}) et la date jusqu&apos;à
@@ -153,6 +166,17 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                 S&apos;il a accès à son espace salarié, il l&apos;y voit ; un courrier ou le bulletin de paie le
                 confirme.
               </Alert>
+              {canManage && (
+                <div className="mt-2">
+                  <ActionForm
+                    key={toldOn ?? "a-faire"}
+                    action={noteSickReturnAction}
+                    hidden={{ employeeId: row.employee.id, fait: toldOn ? "non" : "oui" }}
+                    submit={toldOn ? "Annuler cette note" : "C'est fait"}
+                    buttonClass={buttonClass(toldOn ? "ghost" : "primary", "md")}
+                  />
+                </div>
+              )}
             </div>
           )}
 

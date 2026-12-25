@@ -590,7 +590,9 @@ describe("une question courte après une réponse, et ce qu'un poste change (C15
     expect((await suite("masse salariale de novembre", "si on baisse de 10 %")).texte).toContain(
       "500,00 € HT de moins",
     );
-    expect((await suite("seuil de rentabilité en novembre", "en couverts")).texte).toContain("couverts, à");
+    expect((await suite("seuil de rentabilité en novembre", "en couverts")).texte).toContain(
+      "couverts sur la période, à",
+    );
   });
   it("classe les jours à venir d'après la prévision", async () => {
     const b = await un("quel jour sera le plus fort la semaine prochaine");
@@ -690,9 +692,12 @@ describe("contre-audit du 25 décembre (CA15-27 à CA15-37)", () => {
       "tresorerie",
       /^Je ne peux pas décider pour vous\. Avec 3 000,00 € de moins/,
     ],
+    ["je peux acheter un four à 3 000 €", "tresorerie", /^Je ne peux pas décider pour vous\. Avec 3 000,00 € de moins/],
     ["quand serai-je à découvert", "tresorerie", /découvert prévu|passerait sous zéro/],
     ["combien coûte un client en novembre", "charges", /^Un couvert vous coûte environ/],
     ["combien de clients par serveur", "incompris", /^Je ne sais pas qui a servi quelle table/],
+    ["est-ce qu'on ouvre le 31 décembre", "prevision_ca", /^Aucune fermeture n'est notée ce jour-là/],
+    ["on est fermés quand", "prevision_ca", /^Aucune fermeture n'est notée sur cette période/],
     ["fermé le 31 décembre", "prevision_ca", /^Aucune fermeture n'est notée ce jour-là/],
     ["slt cbn g fai hier", "ca", /HT/],
   ])("« %s »", async (q, sujet, texte) => {

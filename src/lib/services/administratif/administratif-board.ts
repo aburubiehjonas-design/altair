@@ -129,7 +129,14 @@ export function documentVerdict(
 ): Verdict {
   if (!docs.length) return def.optional ? v("na", def.optional) : v("manquant", "À déposer");
   const files = docs.filter((d) => d.fileName);
-  if (!files.length) return v("verifier", "Fichier à joindre", false);
+  if (!files.length) {
+    // Échéance notée sans fichier : une fois passée, la page disait seulement « Fichier à joindre » quand l'accueil disait échu.
+    const past = docs.flatMap((d) => remindersOf(d, today)).filter((r) => r.kind === "echeance" && r.days < 0);
+    const first = past.sort((a, b) => a.days - b.days)[0];
+    return first
+      ? { ...v("manquant", `Expiré le ${fr(first.on)}, fichier à joindre`), badge: "Expiré", days: first.days }
+      : v("verifier", "Fichier à joindre", false);
+  }
   const current = stillCurrent(files);
   const first = current.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!))[0];
   const act = current.flatMap((d) => remindersOf(d, today)).sort((a, b) => a.days - b.days);

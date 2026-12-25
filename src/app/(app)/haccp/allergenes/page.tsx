@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -66,12 +67,15 @@ export default async function HaccpAllergensPage({
                   Voir ce qui manque
                 </summary>
                 <ul className="mt-1 space-y-0.5">
-                  {toComplete.map((d) => (
-                    <li key={d.id}>
-                      <strong>{d.name}</strong>&nbsp;: {missing(d).slice(0, 4).join(", ")}
-                      {d.undeclared.length > 4 ? "…" : ""}
-                    </li>
-                  ))}
+                  <StagedRows
+                    first={0}
+                    rows={toComplete.map((d) => (
+                      <li key={d.id}>
+                        <strong>{d.name}</strong>&nbsp;: {missing(d).slice(0, 4).join(", ")}
+                        {d.undeclared.length > 4 ? "…" : ""}
+                      </li>
+                    ))}
+                  />
                 </ul>
               </details>
               <p className="mt-2">

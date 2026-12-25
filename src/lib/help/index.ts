@@ -25,6 +25,11 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   ...SALARIE_GUIDES,
 ];
 
+/** Guides réunis avec un autre : leur ancienne adresse mène au guide qui reste. */
+export const RENAMED: Readonly<Record<string, string>> = {
+  "preparer-une-campagne-du-groupe": "lancer-une-campagne-de-groupe",
+};
+
 export const guideBySlug = (slug: string): HelpGuide | null => HELP_GUIDES.find((g) => g.slug === slug) ?? null;
 
 /** Ce que le compte peut faire : ses droits, et les pages ouvertes par son abonnement. */
@@ -73,7 +78,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
+    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y jai cest jarrive qu peux peut pouvoir pourrai pourra tout toute tous toutes temps toujours encore jamais deja vient viennent ete etait la-bas alors tres bien chose quelqu'un quelque tellement vraiment juste as avez avons ont sera ca lui eux week end weekend matin midi apre midi doit doivent finalement debarque rentrer nos vos notre votre rien besoin aimerais voudrais sais arrive arrivent janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre trois quatre cinq six sept huit neuf dix vingt trente",
   ).split(" "),
 );
 
@@ -92,33 +97,59 @@ const keyed = (o: Record<string, string>) =>
 const ALIASES = keyed({
   collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
   salarié:
-    "employé employée serveur serveuse cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
+    "employé employée serveur serveuse cheffe cuisto extra runner cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
   pointage: "badger badgé badgeage pointé",
-  marchandise: "poisson viande légume fruit boisson vin bière pain café épicerie",
+  panne: "bruit chauffe fuit grince éteint disjoncte bouché bouchée courant électricité dégivre givre",
+  perte: "renversé jeté pourri moisi",
+  nuisible: "moucheron mouche fourmi",
+  groupe: "touriste autocar banquet séminaire mariage baptême anniversaire",
+  refroidissement: "refroidir refroidis",
+  facture: "ticket",
+  marchandise:
+    "tomate salade fromage beurre lait œuf farine huître soda bouteille cagette poisson viande légume fruit boisson vin bière pain café épicerie",
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
   absence: "malade absent absente",
   loyer: "crédit leasing",
   restaurant: "resto",
+  fournisseur: "grossiste",
+  son: "bip sonnerie",
+  relier: "connecter brancher raccorder",
   étiquette: "étiqueter",
   contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
 });
 
+/** Même famille de mot : « livré », « livreur » et « livraison » donnent « livr » ; il doit rester quatre lettres. */
+const stem = (w: string) =>
+  w.replace(
+    /^(.{4,}?)(?:issement|ation|ement|ment|aison|euse|eur|erai|era|ion|iez|ons|ait|ent|ant|er|ir|ee|ez|e|i|u)$/,
+    "$1",
+  );
+
 /** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
 const VERBS = new Set(
   searchKey(
-    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle",
+    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle demande prendre prend recevoir reçois appeler acheter gérer choisir garder arrêter commencer finir sortir laisser regarder montrer afficher toucher marcher jour mois semaine année truc site logiciel application gêner gêne",
   ).split(" "),
 );
+
+/** « je ne trouve plus », « affiche », « achetons » : le même verbe, conjugué. */
+const VERB_STEMS = new Set([...VERBS].map(stem));
+/** Des noms qui ressemblent à un verbe : « mon arrêt » (maladie) n'est pas « arrêter ». */
+const NOUNS = new Set(["arret", "service"]);
+const isWeak = (x: string) => VERBS.has(x) || (!NOUNS.has(x) && VERB_STEMS.has(stem(x)));
 
 /** Mots pris en entier : début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
 const WHOLE = new Set(["prime", "meteo", "retard", "pause", "repas"]);
 
-type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[] };
+const usefulWords = (key: string) => key.split(" ").filter((x) => x && !EMPTY.has(x));
+
+type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[]; groups: string[][] };
 const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
   title: searchKey(title).split(" "),
   words: words.map(searchKey).join(" ").split(" "),
   body: searchKey(body).split(" "),
   phrases: words.map(searchKey).filter((x) => x.includes(" ")),
+  groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
 });
 
 /** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
@@ -129,18 +160,24 @@ const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
   return d;
 };
 
-/** Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes. */
-function wordScore(x: string, d: Indexed): number {
+/**
+ * Trois lettres suffisent au mot en train d'être tapé ; ailleurs, « bar » n'est pas le début de « barquette ».
+ * Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes.
+ */
+function wordScore(x: string, d: Indexed, typing = true, known = false): number {
   const whole = WHOLE.has(x);
-  const start = (list: readonly string[]) => x.length >= 3 && !whole && list.some((y) => y.startsWith(x));
+  const start = (list: readonly string[]) =>
+    x.length >= (typing ? 3 : 4) && !whole && list.some((y) => y.startsWith(x));
   // Même première lettre : « acompte » n'est pas une faute de frappe pour « compte » (C08-085).
-  const near = (list: readonly string[]) => !whole && list.some((y) => y[0] === x[0] && nearWord(x, y));
+  const near = (list: readonly string[]) => !whole && !known && list.some((y) => y[0] === x[0] && nearWord(x, y));
   if (d.title.includes(x)) return 10;
   if (d.words.includes(x)) return 9;
   if (start(d.title)) return 8;
   if (start(d.words)) return 7;
   if (near(d.title)) return 6;
   if (near(d.words)) return 5;
+  if (!whole && x.length >= 5 && [d.title, d.words].some((l) => l.some((y) => y.length >= 5 && stem(y) === stem(x))))
+    return 5;
   return d.body.includes(x) ? 2 : 0;
 }
 
@@ -148,6 +185,7 @@ export type HelpHits = {
   guides: HelpGuide[];
   terms: GlossaryTerm[];
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
+  /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
 };
 
 /** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
@@ -313,24 +351,27 @@ export function searchHelp(
     // « je dois combien ? » : que des petits mots, mais une expression connue d'un guide.
     const said = ` ${all.join(" ")} `;
     const known = guides.filter((g) => g.words.map(searchKey).some((p) => p.includes(" ") && said.includes(` ${p} `)));
-    return { guides: known.slice(0, limit), terms: [], missing: null };
+    return { guides: known.slice(0, limit), terms: [], missing: null, unknown: [] };
   }
-  const solid = useful.filter((x) => !VERBS.has(x));
+  const solid = useful.filter((x) => !isWeak(x));
   const main = solid.length ? solid : useful;
-  const verbs = solid.length ? useful.filter((x) => VERBS.has(x)) : [];
+  const verbs = solid.length ? useful.filter((x) => isWeak(x)) : [];
   const asked = ` ${all.join(" ")} `;
   const missing = missingFor(asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
-  if (missing) return { guides: [], terms: [], missing };
+  if (missing) return { guides: [], terms: [], missing, unknown: [] };
   const rank = <T extends object>(items: readonly T[], of: (x: T) => Indexed): T[] => {
     const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
-      const s = docs.map((d) => Math.max(wordScore(x, d), alias ? wordScore(alias, d) - 2 : 0));
+      const known = docs.some((d) => d.title.includes(x) || d.words.includes(x));
+      const s = docs.map((d) =>
+        Math.max(wordScore(x, d, x === all.at(-1), known), alias ? wordScore(alias, d) - 2 : 0),
+      );
       // « salarié » est partout, « retard » presque nulle part : le mot rare dit de quoi on parle. Un mot inconnu de
       // tous les guides pèse peu : « combien il me reste en banque » parle de la banque.
-      const known = s.filter((v) => v >= 5).length;
-      return { s, weight: known ? 1 / Math.sqrt(known) : 0.4 };
+      const hit = s.filter((v) => v >= 5).length;
+      return { s, weight: hit ? 1 / Math.sqrt(Math.max(hit, 2)) : 0.25 };
     });
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items
@@ -344,8 +385,11 @@ export function searchHelp(
         const share = found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
         // Expression entière (« fin de CDD », « prix de revient ») : c'est ce guide.
-        if (docs[i]!.phrases.some((p) => asked.includes(` ${p} `))) points += 6;
-        return { x, i, points, share };
+        const said = docs[i]!.phrases.some((p) => asked.includes(` ${p} `));
+        if (said) points += 6;
+        // Même expression, dite autrement : « j'ai jeté trois kilos de tomates » dit « jeté tomates ».
+        else if (docs[i]!.groups.some((g) => g.every((w) => useful.includes(w)))) points += 4;
+        return { x, i, points, share: said ? 1 : share };
       })
       // Une question longue peut contenir un mot inconnu : une bonne part du sens doit être là.
       .filter((r) => r.share >= 0.35)
@@ -356,10 +400,38 @@ export function searchHelp(
       .slice(0, limit)
       .map((r) => r.x);
   };
+  const found = rank(guides, (g) => indexed(g.title, g.words, g.steps.join(" ")));
+  // « réserver un hôtel » : les guides trouvés répondent à « réserver » seulement. La page le dit, au lieu de faire croire.
+  const covers = (d: Indexed) =>
+    d.phrases.some((p) => asked.includes(` ${p} `)) || d.groups.some((g) => g.every((w) => useful.includes(w)));
+  const typed = raw.split(/[^\p{L}\p{N}]+/u);
+  const lost =
+    found[0] && !covers(once(found[0], (g) => indexed(g.title, g.words, g.steps.join(" "))))
+      ? solid.filter(
+          (x) =>
+            x.length > 3 &&
+            !ALIASES.has(x) &&
+            !guides.some(
+              (g) =>
+                wordScore(
+                  x,
+                  once(g, () => indexed(g.title, g.words, g.steps.join(" "))),
+                ) > 0,
+            ) &&
+            !GLOSSARY.some(
+              (t) =>
+                wordScore(
+                  x,
+                  once(t, () => indexed(t.term, t.words)),
+                ) > 0,
+            ),
+        )
+      : [];
   return {
-    guides: rank(guides, (g) => indexed(g.title, g.words, g.steps.join(" "))),
+    guides: found.slice(0, limit),
     terms: rank(GLOSSARY, (t) => indexed(t.term, t.words)).slice(0, 4),
     missing,
+    unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
   };
 }
 

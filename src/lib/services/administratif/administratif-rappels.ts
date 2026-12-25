@@ -22,7 +22,7 @@ import {
 import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, reachedSomeone } from "@/lib/services/core/notification-center";
 import { todayParis } from "@/lib/web/scope";
 
 export const REMINDER_CATEGORY = "papiers";
@@ -46,6 +46,12 @@ interface Row extends DatedDoc {
 }
 type Due = { doc: Row; reminder: Reminder };
 
+/**
+ * Restaurants où personne ne reçoit ce sujet, avec le jour de l'essai (C16-128) : un essai par jour suffit. Refait à chaque
+ * passe, il écrivait une ligne « non envoyé » par personne et par canal toutes les 15 minutes dans l'historique.
+ */
+const unheard = new Map<string, string>();
+
 export async function runDocumentReminders(
   now = new Date(),
   opts: { hour?: number } = {},
@@ -62,6 +68,7 @@ export async function runDocumentReminders(
     .where(and(isNull(B.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), isNull(O.deletedAt), near));
   const suite = chacun("papiers à renouveler");
   for (const p of places) {
+    if (unheard.get(p.est) === today) continue;
     try {
       const sent = await remindEstablishment(p.org, p.est, today, dbx);
       if (sent) out.establishments++;
@@ -132,15 +139,17 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
     }
     for (const { users, mine } of groups.values()) {
       const { title, body, href } = reminderMessage(mine, est);
-      await dispatchNotification(tx, org, users, {
+      const r = await dispatchNotification(tx, org, users, {
         category: REMINDER_CATEGORY,
         kind: REMINDER_KIND,
         title,
         body,
         href,
       });
-      for (const x of mine) told.add(x);
+      // Sujet coupé par tous, ou module fermé (C16-127) : rien n'est noté, le rappel partira quand il pourra arriver.
+      if (reachedSomeone(r)) for (const x of mine) told.add(x);
     }
+    if (groups.size && !told.size) unheard.set(est, today);
     for (const { doc, reminder } of told)
       await writeAudit(tx, {
         organizationId: org,

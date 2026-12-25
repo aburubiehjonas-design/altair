@@ -14,6 +14,7 @@ import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { INTERVENTION_KINDS, interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
+import { Ailleurs } from "@/components/ui/ailleurs";
 import { ActionForm } from "@/components/ui/action-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
@@ -111,6 +112,13 @@ export default async function IssuesPage({
         </>
       }
     >
+      <Ailleurs
+        here={est.id}
+        restaurants={scope.establishments}
+        count={async (id) => (await listIssues(s.ctx, id)).filter((i) => i.status !== "resolu" && !i.retired).length}
+        label={(n) => `${pluriel(n, "panne")} en cours`}
+        href={(id) => `/administratif/pannes?e=${id}`}
+      />
       {quotes.length > 0 && (
         <Card className="mb-5" data-pending-quotes>
           <CardTitle hint={can("maintenance.approve") ? "À valider par vous" : "En attente de la direction"}>

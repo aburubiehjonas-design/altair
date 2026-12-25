@@ -261,7 +261,7 @@ export function PacksHome({
                               >
                                 <I className="h-5 w-5" />
                               </span>
-                              <span className="min-w-0 flex-1 basis-[7.5rem]">
+                              <span className="min-w-0 flex-1 basis-30">
                                 <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg">
                                   {t.title}
                                 </span>
@@ -413,6 +413,7 @@ export function PacksHome({
           <CardTitle hint="Cochez les modules à afficher.">Modules de votre compte</CardTitle>
           <ActionForm
             action={saveModulePacksAction}
+            hidden={{ packsVus: packs.join(",") }}
             submit="Enregistrer les modules"
             buttonClass={buttonClass("primary", "md")}
             className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full"

@@ -6,6 +6,9 @@
  * - Droits : chaque sujet exige ses droits et son module ouvert, revérifiés par les services et à la relecture de l'historique.
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
+import { calculette } from "@/lib/ialtair/calculette";
+import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direTendance } from "@/lib/ialtair/tendance";
 import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -63,6 +66,8 @@ import {
   demandeFactures,
   demandeHeures,
   demandeHeuresSup,
+  demandeJoursDeCouverts,
+  demandeCouvertsParJour,
   demandeHuile,
   motifAbsence,
   compteDeCaisse,
@@ -117,6 +122,8 @@ import {
   demandeSmic,
   jourFerie,
   regleDuTravail,
+  heuresDuSmic,
+  memeCalcul,
   smicDuJour,
   type Definition,
 } from "@/lib/ialtair/savoir";
@@ -613,6 +620,12 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je n'ai pas les chiffres des restaurants qui ne sont pas à vous. Je compare vos ventes à votre passé, et vos coûts à des repères du métier : demandez « Comment être plus rentable ? ».",
   },
   {
+    mots: /^(?:est ce que )?(?:la |ma |notre )?(?:compta|comptabilite) (?:est|sont) (?:bien )?(?:a jour|faite|ok|terminee|finie)$/,
+    titre: "Comptabilité à jour",
+    texte:
+      "Je ne peux pas le vérifier : votre comptabilité officielle est dans Pennylane. Je peux dire si des achats manquent sans doute dans mes calculs : demandez « Y a-t-il des anomalies ? ».",
+  },
+  {
     mots: /^(?:quand|a quel moment)(?: est ce que| est ce qu)? (?:.* )?(?:faire|compter|refaire) (?:l |mon |un |le )?(?:inventaire|stock)$/,
     titre: "Quand faire l'inventaire",
     texte:
@@ -719,6 +732,20 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte:
       "Je n'écris pas les recettes ici. Les ingrédients et les quantités de vos plats sont dans leur fiche technique.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement)(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
+    titre: "Fin de contrat",
+    texte:
+      "Je ne conseille pas sur un licenciement ou un préavis : cela dépend du contrat, de l'ancienneté et du motif, et une erreur coûte cher. Demandez à votre comptable ou à un avocat avant d'agir.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /^(?!.*(?<= |^)(?:ventes?|vendre|(?:de|mon) ca|chiffre|financer|embauch\w*|recrut\w*|prends|prendre|marge|smic|facture\w*)(?= |$)).*(?<= |^)\d{3,5}(?: ?(?:€|euros?))? (?:net|brut)(?= |$).*(?<= )(?:combien|net|brut|patron|employeur|charge)(?= |$)/,
+    titre: "Net, brut et coût total",
+    texte:
+      "Je ne convertis pas un salaire entre net, brut et coût pour l'entreprise : cela dépend des cotisations, des repas et des réductions du mois. Le simulateur officiel de l'Urssaf le fait, sur mon-entreprise.urssaf.fr.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
     mots: /(?<= |^)combien (?:de |d )(?:portions?|assiettes?) (?:\w+ ){0,5}(?:avec|dans|pour|a partir) (?:\w+ ){0,2}\d/,
@@ -1064,6 +1091,8 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
 
 /** « CA de novembre par rapport à octobre » : la période, et celle à laquelle la comparer. */
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
+  // « A dépassé 4 degrés en novembre » : une limite, et non deux choses comparées.
+  if (/(?<= |^)depasse\w* (?:les )?\d+(?:,\d+)? ?degres?(?= |$)/.test(texte)) return { principal: texte, contre: null };
   const m =
     /^(.*?) (?:par rapport (?:a|au|aux)|compare(?:e?s|e)? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
       texte,
@@ -1720,8 +1749,17 @@ function avantLu(avant: Contexte, today: string): Avant {
   };
 }
 
+/** « Résume-moi la semaine en 3 lignes » : le compte rendu seul, sans les cinq autres sujets. */
+const enBref = (question: string, blocs: Bloc[]): Bloc[] =>
+  blocs[0]?.sujet === "compte_rendu" &&
+  /(?<= |^)(?:en (?:\d|une|deux|trois|quatre|cinq|quelques) (?:lignes?|phrases?|mots)|en bref|en resume|vite fait|rapidement)(?= |$)/.test(
+    question,
+  )
+    ? blocs.slice(0, 1)
+    : blocs;
+
 const COUTE =
-  /^(?:et )?(?:combien (?:ca |il |elle )(?:me |nous )?coute|(?:ca |il |elle )(?:me |nous )?coute combien|ca coute)$/;
+  /^(?:et )?(?:combien (?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute|(?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute combien|ca coute)$/;
 
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
 export async function repondre(
@@ -1740,19 +1778,29 @@ export async function repondre(
   }
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
+  const motsEcrits = sansSites(normaliser(brut), tousSites);
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
   const pronom =
-    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera) (?:la|present|absent|en (?:conge|repos))|travaille|bosse|commence|finit|arrive|vient)/;
+    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera|a ete|etait) (?:souvent |encore |toujours )?(?:la|present|absent|en (?:conge|repos|retard))|a pointe|travaille|bosse|commence|finit|arrive|vient)/;
+  // « Heures de Yanis », puis « son contrat finit quand ? », « combien de repos ? » : toujours de lui.
+  const sien =
+    /^(?:et |quand finit |quand se termine )*(?:son |sa |ses |combien de (?:jours de )?)(contrat|planning|horaires|heures|retards|absences|conges|repos|visite medicale)( (?:finit|se termine|commence) quand| cette semaine| ce mois(?: ci)?| la semaine (?:derniere|prochaine))?$/.exec(
+      normaliser(brut),
+    );
+  const surQui = avant?.precision ?? avant?.question;
   if (
-    avant?.precision &&
-    avant.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
-    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)))
+    surQui &&
+    avant!.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
+    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien)
   ) {
     const d = { ctx, ids: tousSites.map((s) => s.id), today };
-    const cites = (await presence.personnesDites(d, normaliser(avant.precision), true))?.cites ?? [];
+    const cites = (await presence.personnesDites(d, normaliser(surQui), true))?.cites ?? [];
     // « Combien ça me coûte ? » après ses heures : sa rémunération, qui reste dans sa fiche.
     if (cites.length === 1 && COUTE.test(normaliser(brut)))
       brut = `combien coute ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
+    else if (cites.length === 1 && sien)
+      brut = `${sien[1]} de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;
     else if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
   }
   // « Factures de Metro », puis « la plus grosse » ou « et celles en retard ? » : toujours les siennes.
@@ -1776,6 +1824,7 @@ export async function repondre(
       normaliser(brut),
     )?.[1];
   if (decoupage && ordinal) brut = `et le ${ordinal} ${decoupage}`;
+  if (avant?.calcul) brut = memeCalcul(avant.calcul, normaliser(brut)) ?? brut;
   const personnes = await presence.personnesDites(
     { ctx, ids: tousSites.map((s) => s.id), today },
     sansSites(normaliser(brut), tousSites),
@@ -1854,6 +1903,13 @@ export async function repondre(
     if (sans?.intentions.length && !sans.devine && !["ca", "objectif"].includes(sans.intentions[0]!))
       l = { ...l, intentions: sans.intentions, autres: sans.autres };
   }
+  // « Quel jour j'ai le plus de couverts ? », « couverts par jour » : des couverts, sans les ventes en plus.
+  if (
+    (demandeJoursDeCouverts(l.texte) || demandeCouvertsParJour(l.texte)) &&
+    l.intentions.some((x) => x === "couverts" || x === "ventes_detail" || x === "ca") &&
+    l.intentions.every((x) => ["couverts", "ventes_detail", "ca"].includes(x))
+  )
+    l = { ...l, intentions: ["couverts"], autres: [], devine: false };
   // « Combien je fais en moyenne les jours de semaine » : le CA, tant qu'aucun client n'est nommé.
   if (
     l.intentions[0] === "couverts" &&
@@ -2070,17 +2126,27 @@ export async function repondre(
       ],
       propose(),
     );
-  const calcul = calculer(l.texte);
+  const calcul = calculette(ditBrut) ?? calculer(l.texte);
   if (calcul)
     return fin(
       [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],
       [],
+      /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC))/.test(calcul.titre)
+        ? {
+            sujets: avant?.sujets ?? [],
+            periode: avant?.periode ?? null,
+            precision: avant?.precision,
+            question: avant?.question,
+            etablissement: avant?.etablissement ?? null,
+            calcul: l.texte,
+          }
+        : avant,
     );
   const def =
     compte?.genre === "feries" || compte?.genre === "fermer"
       ? null
-      : demandeSmic(l.texte)
-        ? smicDuJour(today)
+      : demandeSmic(l.texte) || heuresDuSmic(l.texte)
+        ? smicDuJour(today, heuresDuSmic(l.texte))
         : (jourFerie(l.texte) ?? vacancesScolaires(l.texte, today) ?? definir(l.texte));
   if (def) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
@@ -2138,8 +2204,15 @@ export async function repondre(
     );
   }
 
-  const pages = (q: string) =>
+  const chercher = (q: string) =>
     (vue.chercherPages?.(q) ?? []).filter((x) => !pathHidden(x.href.split("?")[0]!, vue.view)).slice(0, 5);
+  // « Comment ajouter un salarié ? » : la page s'appelle Équipe.
+  const pages = (q: string) => {
+    const lues = chercher(q);
+    return lues.length || !/^(?:salaries?|employes?|serveu\w*|cuisini\w*|collaborateurs?|personnes?)$/.test(q)
+      ? lues
+      : chercher("equipe");
+  };
   // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
   const ecrit = redite ?? (rel?.genre === "autre" ? rel.question : normaliser(site.texte || brut));
   const dansDocuments = documentDemande(ecrit) !== null;
@@ -2227,7 +2300,7 @@ export async function repondre(
           sujet: "definition",
           titre: "Jours fériés",
           texte: jours.length
-            ? `${pluriel(jours.length, "jour férié", "jours fériés")} ${annee ? `(${periodeTexte(p)})` : "dans les 12 mois à venir"}.`
+            ? `${!annee && /(?<= |^)prochaine?(?= |$)(?! \d)/.test(l.texte) ? `Le prochain est ${jours[0]!.date === today ? "aujourd'hui" : `le ${nomJour(jours[0]!.date)} ${jours[0]!.date.split("-").reverse().join("/")}`} : ${jours[0]!.label}. ` : ""}${pluriel(jours.length, "jour férié", "jours fériés")} ${annee ? `(${periodeTexte(p)})` : "dans les 12 mois à venir"}.`
             : `Aucun jour férié (${periodeTexte(p)}).`,
           points: jours
             .slice(0, 13)
@@ -2269,7 +2342,10 @@ export async function repondre(
   if (
     salaireDUnePersonne(l.texte) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
-    (personnes?.cites.length === 1 && /^(?:combien|que) (?:me |nous )?coute (?!le |la |les |l )/.test(l.texte))
+    (personnes?.cites.length === 1 &&
+      /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?) (?!le |la |les |l )/.test(
+        l.texte,
+      ))
   )
     return refuser(
       bloc({
@@ -2642,7 +2718,10 @@ export async function repondre(
     })
     .slice(0, l.autres.length ? 4 : 3);
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
-  return fin(blocs.flat(), suites, {
+  // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
+  const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
+  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)));
+  return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.
@@ -2671,6 +2750,9 @@ export async function repondre(
         : null,
   });
 }
+
+/** La même précision, donnée par la période et par le calcul, n'est dite qu'une fois. */
+const sansRedite = (b: Bloc): Bloc => (b.aSavoir ? { ...b, aSavoir: uniquesTexte(b.aSavoir) } : b);
 
 /** « Combien la brasserie a fait hier » : « hier », la plus longue suite de mots qui ne dit qu'une période. */
 function motsDePeriode(texte: string, today: string): string {

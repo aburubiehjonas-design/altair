@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR tirées des registres d'hygiène : dernier nettoyage d'un poste, températures relevées. */
+import { todayParis } from "@/lib/web/scope";
 import { toDecimal } from "@/lib/finance";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -8,7 +9,7 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { correspond, motsPropres } from "@/lib/ialtair/precision";
 import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
-import { listReadings, todayRound } from "@/lib/services/haccp/haccp";
+import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { cleaningPlan, listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
 import {
@@ -23,13 +24,15 @@ import {
 const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
 const nonLus = (d: Demande) =>
   d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
-const le = (at: Date) => `le ${nomJour(serviceDay(at))} ${frDate(at)} à ${fmtTime(at)}`;
+const le = (at: Date) => `le ${nomJour(todayParis(at))} ${frDate(at)} à ${fmtTime(at)}`;
 const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
 const objet = (phrase: string) => {
-  // « Trop chauds » décrit l'appareil, il ne le nomme pas.
+  // « Trop chauds » décrit l'appareil, il ne le nomme pas ; « 4,5 degrés » est la limite et « 2026 » la période.
   const texte = phrase
+    .replace(/(?<= |^)\d+(?:,\d+)? ?(?:degres?|c)(?= |$)|(?<= |^)\d+,\d+(?= |$)|(?<= |^)20\d\d(?= |$)/g, "")
+    .replace(/(?<=(?:depasse\w*|au dessus de|plus de) )\d+(?= |$)/g, "")
     .replace(
       /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|anorma(?:les?|l|ux)|normales?)(?= |$)/g,
       "",
@@ -206,62 +209,49 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
     liens: [lienSite(d, "/haccp/temperatures", "Voir les températures")],
   };
   if (passee) {
-    const lignes = (
-      await listReadings(
-        d.ctx,
-        lus(d).map((s) => s.id),
-        passee.period,
-        { limit: 5000 },
-      )
-    ).filter((x) => !x.reading.cancelledAt);
-    const par = new Map<string, typeof lignes>();
-    for (const x of lignes) {
-      const nom = avecSite(d, x.establishmentName, x.equipmentName);
-      if (vise(x.equipmentName)) par.set(nom, [...(par.get(nom) ?? []), x]);
-    }
+    const tous = await readingsByEquipment(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      passee.period,
+      { seuil: seuil?.replace(",", ".") },
+    );
+    const par = tous.filter((x) => vise(x.equipmentName));
     // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
-    const au = seuil
-      ? [...par.values()]
-          .flat()
-          .filter((x) => toDecimal(x.reading.temperature).gt(toDecimal(seuil.replace(",", "."))))
-          .sort((a, b) => toDecimal(b.reading.temperature).comparedTo(toDecimal(a.reading.temperature)))
-      : [];
-    const hors = [...par.values()].flat().filter((x) => !x.reading.conform).length;
-    const pire = [...par]
-      .flatMap(([nom, xs]) => xs.filter((x) => !x.reading.conform).map((x) => ({ nom, x })))
-      .sort((a, b) => Date.parse(String(b.x.reading.readAt)) - Date.parse(String(a.x.reading.readAt)))[0];
-    const total = [...par.values()].reduce((n, xs) => n + xs.length, 0);
+    const au = par.reduce((n, x) => n + x.above, 0);
+    const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
+    const hors = par.reduce((n, x) => n + x.nonConform, 0);
+    const total = par.reduce((n, x) => n + x.n, 0);
+    const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
     return blocChiffres("haccp", d, passee, {
       ...base,
       texte:
         total && seuil
-          ? `${au.length ? pluriel(au.length, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au[0] ? ` Le plus haut : ${degres(au[0].reading.temperature)}, ${le(new Date(au[0].reading.readAt))}.` : ""}`
+          ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
           : total
-            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${pire!.nom}, ${degres(pire!.x.reading.temperature)}, ${le(new Date(pire!.x.reading.readAt))}` : "tous dans les limites"}.`
-            : lignes.length && mot
+            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.`
+            : tous.length && mot
               ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
               : "Aucune température n'a été relevée sur cette période.",
-      certitude: total ? (lignes.length >= 5000 ? "partielle" : "sure") : "absente",
+      certitude: total ? "sure" : "absente",
       ...(total
         ? {
             tableau: {
               colonnes: ["Appareil", "Relevés", "Plus basse", "Plus haute", "Hors limites"],
               nombres: [1, 2, 3, 4],
-              lignes: [...par].slice(0, LIGNES_MAX).map(([nom, xs]) => {
-                const t = xs.map((x) => x.reading.temperature).sort((a, b) => toDecimal(a).comparedTo(toDecimal(b)));
-                return [
-                  nom,
-                  String(xs.length),
-                  degres(t[0]!),
-                  degres(t.at(-1)!),
-                  String(xs.filter((x) => !x.reading.conform).length),
-                ];
-              }),
-              ...(par.size > LIGNES_MAX ? { reste: `${par.size - LIGNES_MAX} autres appareils.` } : {}),
+              lignes: par
+                .slice(0, LIGNES_MAX)
+                .map((x) => [
+                  avecSite(d, x.establishmentName, x.equipmentName),
+                  String(x.n),
+                  degres(x.min),
+                  degres(x.max),
+                  String(x.nonConform),
+                ]),
+              ...(par.length > LIGNES_MAX ? { reste: `${par.length - LIGNES_MAX} autres appareils.` } : {}),
             },
           }
         : {}),
-      aSavoir: [...(lignes.length >= 5000 ? ["Je lis les 5 000 derniers relevés de la période."] : []), ...nonLus(d)],
+      aSavoir: nonLus(d),
     });
   }
   const tournees = (
