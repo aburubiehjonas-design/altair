@@ -11,6 +11,7 @@ import { PermissionDeniedError, assertPermission, hasPermission, type AccessCont
 import { D, resolvePurchaseControl, type PurchaseControl, type PurchaseControlRow } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 const rowOf = (r: typeof schema.purchaseControlSettings.$inferSelect | undefined): PurchaseControlRow | null =>
   r
@@ -108,7 +109,8 @@ export const purchaseControlSchema = z.object({
 export type PurchaseControlInput = z.input<typeof purchaseControlSchema>;
 
 /** Enregistre (upsert) le réglage de l'organisation ou d'un établissement. Champs vides = hériter. */
-export async function savePurchaseControl(
+export const savePurchaseControl = recommenceSiDoublon(savePurchaseControlUneFois);
+async function savePurchaseControlUneFois(
   ctx: AccessContext,
   input: PurchaseControlInput,
   dbx: DB = defaultDb,

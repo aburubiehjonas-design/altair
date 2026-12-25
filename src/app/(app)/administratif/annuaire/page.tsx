@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Printer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { contactDirectory, retiredContacts } from "@/lib/services/administratif/administratif-annuaire";
-import { EmptyState } from "@/components/ui/primitives";
+import { Alert, EmptyState } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
@@ -52,6 +53,33 @@ export default async function AnnuairePage({
         </a>
       }
     >
+      {(d.sheetGaps.address.length > 0 || d.sheetGaps.phones.length > 0) && (
+        <div className="mb-5 space-y-3">
+          {d.sheetGaps.address.length > 0 && (
+            <Alert
+              tone="warning"
+              title={`Adresse incomplète sur la fiche urgences : ${d.sheetGaps.address.join(", ")}`}
+            >
+              <p>Les secours ont besoin de l&apos;adresse entière. Complétez-la avant d&apos;imprimer.</p>
+              {hasPermission(s.ctx, "structure.manage") ? (
+                <Link
+                  href={`/administration/etablissements/${est.id}`}
+                  className="inline-flex min-h-11 items-center font-medium underline"
+                >
+                  Ouvrir la fiche de l&apos;établissement
+                </Link>
+              ) : (
+                <p>Demandez à la direction de l&apos;ajouter.</p>
+              )}
+            </Alert>
+          )}
+          {d.sheetGaps.phones.length > 0 && (
+            <Alert tone="warning" title="Numéro d'urgence à vérifier">
+              Il manque des chiffres au numéro de {d.sheetGaps.phones.join(", ")}. Corrigez-le avant d&apos;imprimer.
+            </Alert>
+          )}
+        </div>
+      )}
       <DirectoryList
         key={`${est.id}|${search}`}
         search={search}

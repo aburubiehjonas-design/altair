@@ -94,9 +94,16 @@ describe("annuaire", () => {
     await saveContact(A.ctx, contact({ phone: "01 99 00 45 11", note: "24h/24" }), id);
     expect(await directorySummary(A.ctx, est)).toEqual({ contacts: 1, urgent: 1 });
     expect((await emergencySheet(A.ctx, est)).contacts).toMatchObject([{ phone: "01 99 00 45 11", note: "24h/24" }]);
+    // CA05-06 : établissement créé sans adresse, l'annuaire et la fiche le disent.
+    expect((await emergencySheet(A.ctx, est)).missing).toEqual(["Rue", "Code postal", "Ville"]);
+    expect((await contactDirectory(A.ctx, est)).sheetGaps).toEqual({
+      address: ["Rue", "Code postal", "Ville"],
+      phones: [],
+    });
     for (const bad of [
       { phone: "", email: "" },
       { phone: "abc" },
+      { phone: "+33 1 42 68 00" },
       { trade: "licorne" as never },
       { phone: "", email: "a@exemple.test", urgent: true },
       { siret: "12345678901234" },

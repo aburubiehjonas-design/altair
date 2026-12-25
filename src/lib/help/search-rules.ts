@@ -1,0 +1,108 @@
+/**
+ * Règles de l'aide quand la ressemblance des mots ne suffit pas (tour 51) : une blessure a un délai légal, un geste sans
+ * retour ne se propose pas à la place d'un autre, et un appareil de la maison n'est pas celui du restaurant.
+ * Règles pures. `asked` est la question passée par `searchKey` (sans accents ni pluriels), une espace de chaque côté.
+ */
+import { searchKey } from "@/lib/search/pages";
+
+/** Un des mots, tel que `searchKey` l'écrit. */
+const oneOf = (words: string) =>
+  `(?:${words
+    .split(", ")
+    .map((w) => searchKey(w))
+    .join("|")})`;
+
+/** « S'est coupé » se dit d'une personne seule ; « s'est ouvert » ou « a cassé » demandent une partie du corps. */
+const HURT_ALONE = oneOf(
+  "brûlé, brûlée, coupé, coupée, blessé, blessée, entaillé, entaillée, cogné, cognée, piqué, piquée, électrocuté, électrocutée, ébouillanté, ébouillantée",
+);
+const HURT = oneOf(
+  "brûlé, brûlée, coupé, coupée, blessé, blessée, entaillé, entaillée, cogné, cognée, piqué, piquée, cassé, cassée, tordu, tordue, foulé, foulée, ouvert, ouverte, coincé, coincée, écrasé, écrasée, fracturé, fracturée, démis, luxé, luxée, bloqué, bloquée, arraché, arrachée",
+);
+const BODY = oneOf(
+  "main, doigt, pouce, bras, jambe, pied, cheville, poignet, genou, dos, tête, œil, yeux, épaule, coude, visage, orteil, nez, front, avant-bras, cou, hanche, tibia, cuisse, mollet, talon, paume, ventre, lèvre, oreille, menton, crâne, nuque, ongle, peau",
+);
+/** Des mots qui ne se disent que d'une personne. */
+const ALWAYS = oneOf(
+  "brûlure, blessure, fracture, entorse, blessé, blessée, malaise, évanoui, évanouie, électrocuté, électrocutée, ébouillanté, ébouillantée, aux urgences, à l'hôpital, points de suture, s'est fait mal, s'est faite mal, me suis fait mal, me suis faite mal, luxation, commotion, perdu connaissance, tour de reins, fait renverser, fait mordre, mordu, mordue, hémorragie, coup de couteau, en ambulance, coupure profonde, bout de doigt, dans l'œil, dans les yeux, claquage, crise cardiaque, renversée par, renversé par, claqué un muscle, dérapé sur, décharge électrique, égratignure, égratignures",
+);
+const FALL = oneOf("tombé, tombée, glissé, glissée, chuté, trébuché, trébuchée, chute, dérapé, saigne, saignait");
+const SOMEONE = oneOf(
+  "il, elle, je, quelqu'un, salarié, salariée, employé, employée, serveur, serveuse, cuisinier, cuisinière, commis, chef, cheffe, second, plongeur, plongeuse, apprenti, apprentie, barman, barmaid, extra, stagiaire, collègue, équipier, équipière, runner, pizzaiolo, pâtissier, pâtissière, livreur, saisonnier, saisonnière, alternant, alternante",
+);
+
+const LINK = "(?:(?:est|sui|etait|ete|bien|encore|a|ai) )*";
+const hurtHimself = new RegExp(` (?:s|me|m) ${LINK}${HURT_ALONE} `);
+const hurtBody = new RegExp(` (?:s|me|m|a|ai) ${LINK}${HURT} `);
+/** « Les doigts brûlés ». */
+const bodyHurt = new RegExp(` ${BODY} ${HURT} `);
+const body = new RegExp(` ${BODY} `);
+const always = new RegExp(` ${ALWAYS} `);
+const hurtBy = / (?:recu|pri|renverse|tombe) .*sur (?:les?|la|se|son|sa|mon|ma) /;
+/** « La friteuse m'a brûlé ». */
+const hurtMe = new RegExp(` m (?:a|ont) ${HURT_ALONE} `);
+/** « Karim s'est planté un couteau dans la main » : n'importe quel verbe, avec une partie du corps. */
+const wound =
+  / (?:coupure|entaille|plaie|eclat|verre|couteau|huile|eau bouillante) (?:\w+ )*(?:au|a la|dans? les?|dans? la|sur la|sur les?) /;
+const itself = / (?:s est|me sui) (?!lave|rase|tatoue|coiffe|fait tatouer)/;
+/** « Le chef a mal au dos », « accident de vélo en allant au travail ». */
+const ache = / a (?:tre )?mal (?:au|a la|a l|aux|a son|a sa) /;
+const trip = / accident .*(?:allant|venant|rentrant|trajet|boulot|travail|chemin) /;
+/** « Les pompiers l'ont emmené », pas « les pompiers passent jeudi ». */
+const taken = / (?:pompier|samu|ambulance) .*(?:emmene|cherche|embarque|transporte|pour (?:un|une|mon|ma|le|la)) ?/;
+const fall = new RegExp(` ${FALL} `);
+const someone = new RegExp(` ${SOMEONE} `);
+/** Un client blessé n'est pas un accident du travail, et ces mots-là parlent d'autre chose. */
+const notWork = new RegExp(
+  ` ${oneOf("client, cliente, clients, risques, duerp, prévention, extincteur, extincteurs, numéro, numéros, téléphone, prix, vente, ventes, chiffre, alarme, revenu, revenue, reprend, reprise, corriger, combien, annuler, liste, visite, affiche, affichage, contrôle, commission, internet, courant, électricité, caisse s'est, veau, bœuf, porc, agneau, cochon, vendu, vendue, marge, menu, recette, CA")} `,
+);
+/** « Le frigo, il s'est coupé » : c'est l'appareil. */
+const thing = new RegExp(
+  ` ${oneOf("frigo, congélateur, four, imprimante, tablette, connexion, wifi, réseau, écran, lumière, hotte, machine, chambre froide, friteuse, stock, note, steak, viande, assiette, plat, chiffre d'affaires")} (?:.* )?(?:s|est|a|sont) `,
+);
+const SMALL = new RegExp(
+  ` ${oneOf("petit, petite, léger, légère, bénin, bénigne, registre, trousse, pansement, pansements, égratignure, sans arrêt, sans gravité, pas grave, noter, écrire, imprimer")} `,
+);
+
+/** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
+export function someoneHurt(asked: string): "petit" | "oui" | null {
+  if (notWork.test(asked)) return null;
+  const hurt =
+    always.test(asked) ||
+    taken.test(asked) ||
+    ((hurtBody.test(asked) || bodyHurt.test(asked)) && body.test(asked)) ||
+    (!thing.test(asked) && hurtHimself.test(asked) && someone.test(asked)) ||
+    (!thing.test(asked) &&
+      fall.test(asked) &&
+      someone.test(asked) &&
+      !/ (?:en panne|malade|enceinte|shift|planning|horaire|photo|fichier) /.test(asked)) ||
+    hurtMe.test(asked) ||
+    trip.test(asked) ||
+    (ache.test(asked) && someone.test(asked) && body.test(asked)) ||
+    ((hurtBy.test(asked) || wound.test(asked) || itself.test(asked)) && body.test(asked.replace(" a la main ", " ")));
+  return hurt ? (SMALL.test(asked) ? "petit" : "oui") : null;
+}
+
+/** La déclaration a 48 heures : pour une blessure, elle sort toujours, avec le registre des petites blessures à côté. */
+export const HURT_GUIDES = ["declarer-un-accident-du-travail", "tenir-le-registre-de-securite"] as const;
+
+const ERASE = / (?:supprim|effac|resili|clotur|detrui)\w* /;
+const MY_ACCOUNT =
+  / (?:mon|notre|le|ce|tout mon) compte(?: altair| client altair)?(?: (?:definitivement|pour toujour|maintenant|entierement|completement))* $/;
+
+/** « Supprimer définitivement mon compte » : le compte ALTAIR, pas un restaurant ni le compte d'un réseau. */
+export const erasesAccount = (asked: string): boolean => ERASE.test(asked) && MY_ACCOUNT.test(asked);
+
+/** Un geste sans retour ne sort en premier que si la question nomme ce qu'il efface. */
+export const NO_RETURN: Readonly<Record<string, RegExp>> = {
+  "supprimer-un-restaurant":
+    / (?:restaurant|resto|etablissement|societe|entreprise|brasserie|bistrot|bar|cafe|pizzeria|creperie|boutique|adresse|site|enseigne|affaire|fond) /,
+  "effacer-les-donnees-dun-client": / (?:client|cliente|convive|habitue|rgpd|coordonnee|fiche|personnelle) /,
+};
+
+const HOME_THING =
+  / (?:machine a laver|lave linge|seche linge|aspirateur|tele|television|canape|lit|frigo|frigidaire|four|lave vaisselle|congelateur|chaudiere|cuisine|salon|jardin|baignoire|douche|evier|chauffage|climatisation|robinet) (?:\w+ ){0,3}(?:(?:de|a) la maison|chez (?:moi|nou)|(?:de|dan) (?:mon|notre) (?:appartement|appart|salon|logement)) /;
+
+/** « La machine à laver de la maison » : un appareil personnel, sans guide ici. */
+export const atHome = (asked: string): boolean =>
+  HOME_THING.test(asked) && !/ (?:alerte|temperature|surveill\w*|voir|suivre) /.test(asked);

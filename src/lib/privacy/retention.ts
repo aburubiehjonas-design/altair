@@ -213,6 +213,17 @@ export const AUDIT_IP_MONTHS = 12;
 /** Lignes traitées au plus par nuit (le reste passe la nuit suivante). */
 export const AUDIT_IP_BATCH = 20_000;
 
+/** Règles rangées par sujet pour l'écran « Durées de conservation » : chaque règle est dans un seul groupe (testé). */
+export const RETENTION_GROUPS: readonly { title: string; keys: readonly RetentionRuleKey[] }[] = [
+  { title: "Équipe", keys: ["salarie_identite", "salarie_banque", "pointages", "signatures", "candidats"] },
+  {
+    title: "Clients",
+    keys: ["clients", "prospects", "devis_acceptes", "devis_autres", "reservations", "liste_attente", "marketing"],
+  },
+  { title: "Hygiène", keys: ["photos_haccp"] },
+  { title: "ALTAIR", keys: ["telechargements", "emails"] },
+];
+
 export const ruleOf = (key: string) => RETENTION_RULES.find((r) => r.key === key) ?? null;
 export const durationLabel = (months: number) =>
   months % 12 === 0 ? `${months / 12} an${months >= 24 ? "s" : ""}` : `${months} mois`;

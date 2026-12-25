@@ -4,7 +4,8 @@
  * la même personne reconnectée dans la même société. Rien n'est jamais envoyé automatiquement ; ni mot de passe, ni code,
  * ni fichier n'est gardé.
  */
-import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { CLE_SAISIE, OUVERTE_LE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { CHAMPS_LUS } from "@/lib/web/saisie-fusion";
 
 /** Au-delà, la saisie est oubliée. */
 export const DUREE_SAISIE_MS = 30 * 60_000;
@@ -55,9 +56,13 @@ export type Saisie = {
   recherche?: string;
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
   tapeLe?: number;
+  /** Ce qui était enregistré quand la personne a commencé : empreinte (`version-vue.ts`) ou champs lus (`saisie-fusion.ts`). */
+  debut?: Record<string, string>;
+  /** Première ouverture du formulaire (`<OpenedSince />`). */
+  ouverteLe?: number;
 };
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis">;
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
@@ -102,8 +107,54 @@ function idsDe(form: HTMLFormElement): string {
 const boutonDe = (form: HTMLFormElement) =>
   form.querySelector('button[type="submit"], button:not([type])')?.textContent?.trim() ?? "";
 
+/** Empreinte jointe au formulaire (24 signes) ; les autres champs « vue » du logiciel sont des noms d'écran. */
+const estEmpreinte = (v: string) => /^[0-9a-f]{24}$/.test(v);
+
+/** Champs cachés qui disent au serveur ce que la personne avait sous les yeux en commençant. */
+function debutDe(form: HTMLFormElement): Record<string, string> {
+  const garde = form.dataset?.debut;
+  if (garde) return JSON.parse(garde) as Record<string, string>;
+  const debut: Record<string, string> = {};
+  for (const e of form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'))
+    if (e.name === CHAMPS_LUS || (e.name === "vue" && estEmpreinte(e.value))) debut[e.name] = e.value;
+  return debut;
+}
+
+/**
+ * Texte retrouvé après un détour : un collègue a pu réécrire la fiche entre-temps. L'envoi joint ce qui était affiché au
+ * début, pas ce que montre la page rouverte : le serveur refuse, ou garde les champs du collègue, au lieu de les remplacer
+ * sans qu'ils soient lus (tour 54 de l'appli Marketing). Fait au moment de l'envoi, car React réécrit les champs cachés à
+ * chaque mise à jour. Fini dès que le formulaire est remis à zéro.
+ */
+function garderDebut(form: HTMLFormElement, { ids, debut, ouverteLe }: Formulaire): void {
+  if (ouverteLe && idsDe(form) === ids) form.dispatchEvent(new CustomEvent(OUVERTE_LE, { detail: ouverteLe }));
+  if (!debut || form.dataset.debut || idsDe(form) !== ids) return;
+  form.dataset.debut = JSON.stringify(debut);
+  const joindre = (e: FormDataEvent) => {
+    for (const [nom, v] of Object.entries(debut)) if (e.formData.has(nom)) e.formData.set(nom, v);
+  };
+  form.addEventListener("formdata", joindre);
+  form.addEventListener(
+    "reset",
+    () => {
+      form.removeEventListener("formdata", joindre);
+      delete form.dataset.debut;
+    },
+    { once: true },
+  );
+}
+
+/** Heure d'ouverture tenue par `<OpenedSince />`. */
+function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
+  const at = Number(form.querySelector<HTMLInputElement>('input[name="ouvertDepuis"]')?.dataset?.ouvertLe);
+  return at > 0 ? { ouverteLe: at } : {};
+}
+
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
+  const debut = debutDe(form);
   return {
+    ...(Object.keys(debut).length ? { debut } : {}),
+    ...ouverture(form),
     ids: idsDe(form),
     bouton: boutonDe(form),
     appuis: appuisDe(form),
@@ -173,6 +224,7 @@ export function remettreSaisie(form: HTMLFormElement, saisie: Formulaire): () =>
       ?.click();
   }
   const passer = () => {
+    garderDebut(form, saisie);
     if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs);
   };
   if (!aRefaire.length) passer();
