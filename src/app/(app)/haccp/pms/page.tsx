@@ -88,7 +88,7 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table className={tableClass} data-cartes>
+          <table className={tableClass} data-cartes={b.columns.length > 5 ? "tablette" : ""} data-serre>
             <thead>
               <tr>
                 {b.columns.map((c) => (

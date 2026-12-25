@@ -501,7 +501,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/reseaux-sociaux",
     specSection: 25,
     summary:
-      "Calendrier des publications Instagram et Facebook à partir d'une photo de Mes photos : programmation, validation, annulation ; préparation automatique (désactivée par défaut) des fermetures exceptionnelles et des beaux avis (sans le nom du client, toujours à valider), à l'heure choisie ; statistiques par publication. Application Meta d'ALTAIR créée le 14/12/2026, Instagram relié le 18/12/2026 ; examen Meta (App Review) pas encore envoyé : seuls les comptes du porteur peuvent publier.",
+      "Calendrier des publications Instagram et Facebook à partir d'une photo de Mes photos : programmation, validation, annulation ; préparation automatique (désactivée par défaut) des fermetures exceptionnelles et des beaux avis (sans le nom du client, toujours à valider), à l'heure choisie ; statistiques par publication. Application Meta d'ALTAIR créée le 14/12/2026, Instagram relié le 18/12/2026 ; examen Meta (App Review) envoyé le 21/12/2026, réponse attendue : seuls les comptes du porteur peuvent publier.",
   },
   {
     slug: "reputation",

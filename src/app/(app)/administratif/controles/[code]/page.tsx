@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Eye, Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { pieceAction } from "@/lib/administratif/piece-action";
 import {
   DEFAULT_PERIOD,
   FREE_CONTROL,
@@ -41,17 +43,6 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 }
 /** Pièces d'une famille montrées tout de suite au choix à la carte. */
 const FAMILY_FIRST = 15;
-/** Ce qu'il reste à faire sur une pièce, là où elle se tient. */
-const fix = (x: PieceView) =>
-  x.source === "affichage"
-    ? "Préparer"
-    : x.source === "document" && !x.href.startsWith("/administratif/securite")
-      ? x.docs.length
-        ? x.undated
-          ? "Dater"
-          : "Renouveler"
-        : "Déposer"
-      : "Ouvrir";
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
@@ -71,6 +62,10 @@ export default async function ControlePage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const give = canGive(s.ctx);
+  const can = {
+    deposit: hasPermission(s.ctx, "documents.manage"),
+    postings: hasPermission(s.ctx, "compliance.manage") || hasPermission(s.ctx, "team.manage"),
+  };
   const n = PERIOD_CHOICES.find((x) => String(x.n) === sp.p)?.n ?? DEFAULT_PERIOD;
   const period = lastMonths(n);
   const custom = cleanPieces([sp.pieces ?? []].flat());
@@ -233,9 +228,9 @@ export default async function ControlePage({
                     <span className="max-sm:flex-1">
                       <StateBadge state={x.state} label={x.badge} />
                     </span>
-                    {(x.state === "manquant" || x.state === "verifier") && (
-                      <Link href={x.href} aria-label={`${fix(x)} : ${x.label}`} className={linkButton()}>
-                        {fix(x)}
+                    {(x.state === "manquant" || x.state === "verifier") && pieceAction(x, can) && (
+                      <Link href={x.href} aria-label={`${pieceAction(x, can)} : ${x.label}`} className={linkButton()}>
+                        {pieceAction(x, can)}
                       </Link>
                     )}
                     {give && x.available && (
