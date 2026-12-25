@@ -88,14 +88,16 @@ function flatColumn(lines: ProfitLine[], pick: (l: ProfitLine) => Figure): strin
   return mode && n >= 3 && n * 10 >= v.length * 6 ? mode : null;
 }
 
-function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
+function Delta({ cur, prev, incomplete }: { cur: Figure; prev: Figure | undefined; incomplete?: boolean }) {
   if (!prev) return null;
   const d = profitDelta(cur, prev);
   if (!d || d.pct === null) return null;
   const neg = d.amount.startsWith("-"),
     zero = Money.of(d.amount).isZero();
   return (
-    <span className={`block text-xs font-normal ${zero ? "text-muted" : neg ? "text-danger" : "text-success"}`}>
+    <span
+      className={`block text-xs font-normal ${zero ? "text-muted" : neg ? "text-danger" : incomplete ? "text-muted" : "text-success"}`}
+    >
       {prev.value !== null && !Money.of(prev.value).isNegative() && !Money.of(prev.value).isZero()
         ? evolutionText(d.pct)
         : // Base négative (perte l'an dernier) : un pourcentage n'a pas de sens, on montre l'écart en euros.
@@ -111,6 +113,7 @@ function Row({
   losses,
   sub,
   avg,
+  incomplete,
 }: {
   label: React.ReactNode;
   line: ProfitLine;
@@ -118,6 +121,8 @@ function Row({
   losses: string | null | undefined;
   sub?: string;
   avg?: { payroll: string | null; cogs: string | null };
+  /** Factures d'achat sans doute manquantes : pas de hausse en vert sur le bénéfice (C19-232). */
+  incomplete?: boolean;
 }) {
   return (
     <>
@@ -148,7 +153,7 @@ function Row({
       )}
       <td className="num text-right">
         <Amount f={line.profitBeforeTax} revenue={line.revenueHt} strong />
-        <Delta cur={line.profitBeforeTax} prev={prev?.profitBeforeTax} />
+        <Delta cur={line.profitBeforeTax} prev={prev?.profitBeforeTax} incomplete={incomplete} />
       </td>
     </>
   );
@@ -416,6 +421,7 @@ export default async function MyMoneyPage({
                           emphasis={part === "main"}
                           lowerIsBetter={c.lowerIsBetter}
                           compact={part !== "main"}
+                          incomplete={!!gap && c.key !== "revenue" && c.key !== "payroll"}
                           previous={p1?.amount}
                           previousLabel={y1?.label}
                           previous2={p2?.amount}
@@ -427,6 +433,7 @@ export default async function MyMoneyPage({
                             share={afterTax.share}
                             emphasis
                             compact
+                            incomplete={!!gap}
                             previous={afterTax.prev ?? undefined}
                             previousLabel={y1?.label}
                           />
@@ -640,6 +647,7 @@ export default async function MyMoneyPage({
                       {b.hourly.current.rows.map((r) => (
                         <tr key={r.hour} data-hour={r.hour}>
                           <Row
+                            incomplete={!!gap}
                             label={r.label}
                             line={r.line}
                             prev={b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line}
@@ -650,6 +658,7 @@ export default async function MyMoneyPage({
                       {b.hourly.current.untimedRow && (
                         <tr>
                           <Row
+                            incomplete={!!gap}
                             label="Sans heure"
                             line={b.hourly.current.untimedRow}
                             prev={b.hourly.previous?.untimedRow ?? undefined}
@@ -659,6 +668,7 @@ export default async function MyMoneyPage({
                       )}
                       <tr className="font-semibold">
                         <Row
+                          incomplete={!!gap}
                           label="Journée"
                           line={b.rows[0]!.line}
                           prev={b.rows[0]!.compare?.line}
@@ -671,6 +681,7 @@ export default async function MyMoneyPage({
                       {b.rows.map((r) => (
                         <tr key={r.key} data-bucket={r.key}>
                           <Row
+                            incomplete={!!gap}
                             label={
                               granularity === "day" ? (
                                 <Link
@@ -697,6 +708,7 @@ export default async function MyMoneyPage({
                       ))}
                       <tr className="font-semibold" data-bucket="total">
                         <Row
+                          incomplete={!!gap}
                           label="Total"
                           line={totalLine(b.total.line, cur)}
                           prev={b.total.compare?.line}
@@ -763,55 +775,64 @@ export default async function MyMoneyPage({
           )}
           <Card data-section="money-marketing">
             <CardTitle hint="Dépenses Marketing face au CA et aux tickets.">Marketing</CardTitle>
-            <PhoneTable className={tableClass}>
-              <thead>
-                <tr>
-                  <th>
-                    <span className="sr-only">Poste</span>
-                  </th>
-                  <th className="text-right">Dépensé</th>
-                  <th className="text-right">CA HT</th>
-                  <th className="text-right">Tickets</th>
-                </tr>
-              </thead>
-              <tbody>
-                {links.marketing.map((m) => {
-                  const sh =
-                    m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
-                      ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
-                      : null;
-                  return (
-                    <tr key={m.label} data-marketing={m.label}>
-                      <td>{m.label}</td>
-                      <td className="num text-right">
-                        {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
-                        {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
-                      </td>
-                      <td className="num text-right text-muted">
-                        {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
-                      </td>
-                      <td className="num text-right text-muted" data-tickets={m.groupedSales ? "groupees" : undefined}>
-                        {m.tickets === null ? (
-                          m.groupedSales ? (
-                            <span
-                              data-manque="La caisse envoie des ventes regroupées, pas un ticket par client."
-                              className="text-xs"
-                              title="La caisse envoie des ventes regroupées, pas un ticket par client."
-                            >
-                              Donnée manquante
-                            </span>
+            {links.marketing.every((m) => m.spendHt === null) ? (
+              <p className="text-sm text-muted" data-no-marketing>
+                Aucune dépense Marketing enregistrée sur ces périodes.
+              </p>
+            ) : (
+              <PhoneTable className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>
+                      <span className="sr-only">Poste</span>
+                    </th>
+                    <th className="text-right">Dépensé</th>
+                    <th className="text-right">CA HT</th>
+                    <th className="text-right">Tickets</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {links.marketing.map((m) => {
+                    const sh =
+                      m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
+                        ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
+                        : null;
+                    return (
+                      <tr key={m.label} data-marketing={m.label}>
+                        <td>{m.label}</td>
+                        <td className="num text-right">
+                          {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
+                          {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
+                        </td>
+                        <td className="num text-right text-muted">
+                          {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
+                        </td>
+                        <td
+                          className="num text-right text-muted"
+                          data-tickets={m.groupedSales ? "groupees" : undefined}
+                        >
+                          {m.tickets === null ? (
+                            m.groupedSales ? (
+                              <span
+                                data-manque="La caisse envoie des ventes regroupées, pas un ticket par client."
+                                className="text-xs"
+                                title="La caisse envoie des ventes regroupées, pas un ticket par client."
+                              >
+                                Donnée manquante
+                              </span>
+                            ) : (
+                              "—"
+                            )
                           ) : (
-                            "—"
-                          )
-                        ) : (
-                          m.tickets.toLocaleString("fr-FR")
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </PhoneTable>
+                            m.tickets.toLocaleString("fr-FR")
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </PhoneTable>
+            )}
           </Card>
           {links.dishes && (
             <Card data-section="money-dishes">
