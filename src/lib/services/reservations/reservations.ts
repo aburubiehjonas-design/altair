@@ -1390,7 +1390,14 @@ export async function setReservationStatus(
           ? await offerFreedPlace(
               tx,
               ctx,
-              { id, establishmentId: r.establishmentId, day: r.day, time: r.time, covers: r.covers },
+              {
+                id,
+                establishmentId: r.establishmentId,
+                day: r.day,
+                time: r.time,
+                covers: r.covers,
+                startsAt: r.startsAt,
+              },
               now,
             )
           : null;
