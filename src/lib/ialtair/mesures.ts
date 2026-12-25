@@ -138,7 +138,13 @@ export function mesureDemande(texte: string): Mesure | null {
       pct: achat[3]!.replace(",", "."),
       sens: /^(?:baiss|diminu)/.test(achat[2]!) ? -1 : 1,
     };
-  if (AUTONOMIE.test(texte) && !ici("commandes?|stocks?|livraisons?|conges?|repos|factures?|retards?").test(texte))
+  // « Tenir sans vendre » : la réponse sur la banque l'a déjà, établissement par établissement (C19-174).
+  if (
+    AUTONOMIE.test(texte) &&
+    !ici(
+      "commandes?|stocks?|livraisons?|conges?|repos|factures?|retards?|tenir (?:\\w+ ){0,4}(?:avec|sans) (?:\\w+ ){0,3}(?:argent|tresorerie|vendre|ventes?|rentrees?|recettes?|clients?)",
+    ).test(texte)
+  )
     return { genre: "autonomie" };
   const quoi = PAR_COUVERT.exec(texte)?.[1];
   if (quoi) return { genre: "par_couvert", quoi };
