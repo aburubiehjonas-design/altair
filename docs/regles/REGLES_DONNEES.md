@@ -147,6 +147,9 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   signalent (C12-080). Elle peut donc encore tourner pendant les étapes d'après : ne jamais compter sur l'ordre pour la justesse.
 - Une boucle qui appelle un service extérieur pour chaque restaurant s'arrête après quelques échecs de suite et reprend à la passe
   suivante (C12-081). Le plafond par passe compte les essais, pas les seules réussites.
+- Le serveur redémarre à chaque mise en ligne, donc au milieu d'une tâche. « Fait » s'écrit dans la même transaction que le travail, ou
+  après lui si le refaire est sans effet (C12-088). Un travail sur plusieurs restaurants garde un état « en cours » qui se reprend
+  (`price_list_mails`, C12-086).
 - Une source publique qui note son erreur dans `context_sources` est signalée après deux jours de retard : lui donner un nom et un
   rythme dans `platform/public-sources.ts` (C12-084).
 
