@@ -68,6 +68,8 @@
 - [x] v0.2234.0 : audit 360° Sécurité, tour 55, rappels ouverts au bon endroit (C06-170, C06-171).
 - [x] v0.3005.0 : audit 360° Sécurité, tour 53, lien du rappel d’accident (C06-169).
 - [x] v0.2262.0 : audit 360° Sécurité, tour 56, liste « À faire » et lecteur d'écran (C06-172 à C06-175).
+- [x] v0.2274.0 : audit 360° Sécurité, tour 57, boutons selon les droits (C06-176, C06-177).
+- [x] v0.3290.0 : audit 360° Sécurité, tour 56, liste « À faire » et lecteur d'écran (C06-172 à C06-175).
 - [x] v0.2234.0 : audit 360° Sécurité, tour 55, rappels ouverts au bon endroit (C06-170, C06-171).
 - [x] v0.2216.0 : audit 360° Sécurité, tour 53, lien du rappel d’accident (C06-169).
 - [x] v0.2186.1 : audit 360° Sécurité, tour 52, rappel d'accident lu au planning (C06-168).
