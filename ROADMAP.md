@@ -7,6 +7,7 @@
 
 **25/12/2026 (v0.2062, numéro provisoire)** : audit 360°, chantier 06, tour 41 : attestations de vigilance suivies entre établissements (C06-147, C06-148).
 **25/12/2026 (v0.2064)** : Mon compte, audit 360°, contre-audit : gestes simultanés sur un même compte (C18-023 à C18-025).
+**25/12/2026 (v0.2065)** : Cybersécurité, audit 360°, tour 46 : les coordonnées des clients n'entrent plus dans le journal d'audit (C13-124).
 
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 
