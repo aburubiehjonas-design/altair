@@ -386,6 +386,12 @@ export function memeCalcul(avant: string, suite: string): string | null {
     : null;
 }
 
+/** Le prix de carte : 20 % de TVA pour un verre d'alcool, 10 % pour le reste. */
+const ttcDe = (ht: Money, q: string): string => {
+  const tva = ALCOOL.test(q) ? "20" : "10";
+  return `${formatEUR(ht.mul(new D(tva).div(100).plus(1)).round())} TTC avec une TVA de ${tva} %`;
+};
+
 export interface Calcul {
   titre: string;
   texte: string;
@@ -398,11 +404,15 @@ const ALCOOL =
 
 /** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
 export function calculer(texte: string): Calcul | null {
-  const q = texte
+  let q = texte
     .replace(/€/g, " € ")
     .replace(/euros?/g, "€")
     .replace(/ ?%/g, " %")
     .replace(/\s+/g, " ")
+    // « Me revient à 4,20 € », « coût de 4 € multiplié par 3,5 », « gagner 70 % » (CA15-52) : les mots du calcul.
+    .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
+    .replace(/(?<= )(?:(?:a )?multipli\w* par) (?=\d+(?:,\d+)?(?: |$)(?!%|€))/, "coefficient ")
+    .replace(/(?<=(?: |^)(?:gagner|gagne|marger|garder) \d{1,2}(?:,\d+)? %)(?! de)/, " de marge")
     .trim();
   let m = new RegExp(
     `${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`,
@@ -434,6 +444,23 @@ export function calculer(texte: string): Calcul | null {
         : `${formatEUR(base)} ${de.toUpperCase()}, selon le taux de TVA :`,
       detail: lignes.map((l) => l.texte),
     };
+  }
+  // « Coefficient 4 sur 11 € », « si je multiplie par 3,5 un coût de 4 € », « 4 € coefficient 3,5 ».
+  // « Marge de 65 % sur un cocktail à 2,40 € » : ce qu'il coûte, le prix de vente reste à trouver.
+  const surCout = new RegExp(
+    `^(?:une |avec (?:une )?|je veux (?:une )?)?(?:marge de ${NOMBRE} %|${NOMBRE} % de marge) (?:sur|pour) (?:un |une |mon |ma |le |la )?((?:[a-z]+ ){1,3})a ${NOMBRE}(?: €)?$`,
+  ).exec(q);
+  if (surCout) q = `${surCout[3]}cout ${surCout[4]} ${surCout[1] ?? surCout[2]} % de marge`;
+  const seul =
+    new RegExp(
+      `^(?:avec |un |le |si |je |j applique |on )*(?:multipli\\w* par|coef(?:ficient)?(?: de)?) ${NOMBRE} (?:(?:a|sur|pour|avec|un|une|mon|le|cout|matiere|achat|de) )*${NOMBRE}(?: €)?(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
+    ).exec(q) ??
+    new RegExp(
+      `^${NOMBRE} € (?:avec (?:un )?|au )?coef(?:ficient)?(?: de)? ${NOMBRE}(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
+    ).exec(q);
+  if (seul) {
+    const [coef, cout] = q.startsWith(`${seul[1]} €`) ? [seul[2]!, seul[1]!] : [seul[1]!, seul[2]!];
+    return calculer(`cout ${cout} coefficient ${coef}`);
   }
   m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
   // « Un vin acheté 8 €, vendu 32 € » : les deux prix sont là, c'est la marge de ce produit.
@@ -484,13 +511,14 @@ export function calculer(texte: string): Calcul | null {
       const ht = (c ? cout.mul(c) : cout.div(part!.div(100))).round();
       return {
         titre: "Prix de vente conseillé",
-        texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
+        texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
         detail: [
           c
             ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
             : enMarge
               ? `${ratio![1]} % de marge laissent ${pc(part!)} pour le coût : ${formatEUR(cout)} ÷ ${pc(part!)} = ${formatEUR(ht)} HT`
               : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
+          ...(surCout ? [`${formatEUR(cout)} est lu comme ce que le produit vous coûte.`] : []),
         ],
       };
     }
@@ -504,7 +532,7 @@ export function calculer(texte: string): Calcul | null {
       const ht = cout.div(BENCHMARKS.materialPct.div(100)).round();
       return {
         titre: "Prix de vente au repère",
-        texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
+        texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
         detail: [
           `${formatEUR(cout)} ÷ ${pc(BENCHMARKS.materialPct)} = ${formatEUR(ht)} HT`,
           "C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous. Pour un autre taux, écrivez-le : « coût 4 € à 25 % ».",

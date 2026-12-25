@@ -29,6 +29,33 @@ const DEBUT =
   "^(?:et |si |combien (?:font |fait |coutent |coute )?|j ai vendu |je vends |on vend |on a vendu |calcule )*";
 
 type Regle = readonly [RegExp, (m: RegExpExecArray) => Calcul | null];
+const QUI = "personnes?|salariee?s?|serveurs?|serveuses?|cuisiniers?|commis|plongeurs?|extras?|employee?s?";
+/** « 13 € de l'heure pendant 7 heures pour 3 extras » : les trois nombres, dans n'importe quel ordre (CA15-52). */
+function coutHeures(q: string): Calcul | null {
+  let reste = q;
+  const prendre = (re: string) => {
+    const m = new RegExp(`(?<= |^)${re}(?= |$)`).exec(reste);
+    if (m) reste = reste.replace(m[0], " ");
+    return m?.[1] ?? null;
+  };
+  const taux = prendre(`${N}${E}(?: brut| net)?(?: de l | par | l |/| )h(?:eure)?(?: brut| net)?`);
+  const h = taux && prendre(`${N} ?h(?:eures?)?(?: chacune?)?`);
+  const n = h && prendre(`${N} (?:${QUI})`);
+  if (!taux || !h || !n) return null;
+  if (
+    !/^(?: |a|et|si|je|on|prends?|combien|coutent?|ca|cela|fait|payee?s?|pendant|pour|sur|avec|de|en|tout|total|au|me|x|fois|chacune?)*$/.test(
+      reste,
+    )
+  )
+    return null;
+  const total = lire(n).times(lire(h));
+  return {
+    titre: "Coût de ces heures",
+    texte: `${eur(total.times(lire(taux)))} pour ${heures(total)} de travail, avant cotisations patronales.`,
+    detail: [`${dit(lire(n))} × ${eur(lire(taux))} × ${heures(lire(h))}`],
+  };
+}
+
 const REGLES: readonly Regle[] = [
   // « 3 personnes à 12 € de l'heure pendant 5 heures »
   [
@@ -52,6 +79,77 @@ const REGLES: readonly Regle[] = [
     (m) => ({
       titre: "Total",
       texte: `${dit(lire(m[1]!))} ${m[2]} à ${eur(lire(m[3]!))} font ${eur(lire(m[1]!).times(lire(m[3]!)))}${m[4] ? ` ${m[4].toUpperCase()}` : ""}.`,
+      detail: [],
+    }),
+  ],
+  // « Combien de burgers à 16 € pour faire 2 000 € »
+  [
+    new RegExp(
+      `^(?:il faut (?:vendre )?|je dois vendre )?combien (?:de |d )((?!(?:couverts?|clients?|personnes?|heures?|jours?)(?= ))[a-z]{3,}(?: [a-z]{3,})?) a ${N}${E}(?: (ht|ttc))? (?:pour|il faut vendre pour) (?:faire|atteindre|encaisser|avoir|vendre) ${N}${E}(?: (ht|ttc))?$`,
+    ),
+    (m) => {
+      const prix = lire(m[2]!);
+      if (prix.isZero() || (m[3] && m[5] && m[3] !== m[5])) return null;
+      return {
+        titre: "Quantité à vendre",
+        texte: `${dit(lire(m[4]!).div(prix).toDecimalPlaces(0, D.ROUND_UP))} ${m[1]} à ${eur(prix)} pour faire ${eur(lire(m[4]!))} de ventes.`,
+        detail: ["C'est du chiffre d'affaires, pas du bénéfice."],
+      };
+    },
+  ],
+  // « Un crédit de 30 000 € sur 5 ans (à 4 %), ça fait combien par mois »
+  [
+    new RegExp(
+      `^(?:avec |pour |si je prends )?(?:un |mon )?(?:credit|pret|emprunt)(?: (?:bancaire|pro|professionnel))? de ${N}${E}(?: (?:a|avec) ${N} ?%)? (?:sur|pendant) ${N} (ans?|mois)(?: (?:a|avec) (?:un taux de )?${N} ?%)?(?: (?:ca |cela )?(?:fait|coute|represente|donne) (?:combien|quoi|quelle mensualite)(?: par mois)?| quelle mensualite| combien par mois)*$`,
+    ),
+    (m) => {
+      const [capital, duree] = [lire(m[1]!), lire(m[3]!)];
+      const n = duree.times(m[4]!.startsWith("an") ? 12 : 1);
+      if (n.lt(1) || n.gt(480) || !n.isInteger()) return null;
+      const taux = m[2] ?? m[5];
+      const t = taux ? lire(taux).div(1200) : null;
+      if (!t || t.isZero())
+        return {
+          titre: "Mensualité d'un crédit",
+          texte: `${eur(capital.div(n))} par mois sans compter les intérêts ni l'assurance.`,
+          detail: [
+            `${eur(capital)} ÷ ${dit(n)} mois`,
+            "Donnez le taux pour les compter : « crédit de 30 000 € sur 5 ans à 4 % ».",
+          ],
+        };
+      const mois = capital.times(t).div(new D(1).minus(t.plus(1).pow(n.negated())));
+      const total = mois.toDecimalPlaces(2, D.ROUND_HALF_UP).times(n);
+      return {
+        titre: "Mensualité d'un crédit",
+        texte: `${eur(mois)} par mois, sans l'assurance. Les intérêts coûtent environ ${eur(total.minus(capital))} en tout.`,
+        detail: [`${eur(capital)} sur ${dit(n)} mois à ${dit(lire(taux!))} % par an, mensualités égales`],
+      };
+    },
+  ],
+  // « Le quart de 3 200 € », « la moitié de 850 »
+  [
+    new RegExp(
+      `^(?:combien (?:fait|font) )?(?:le |la |les )?(quart|tiers|moitie|double|triple|dixieme) de ${N}${E}?${FIN}`,
+    ),
+    (m) => {
+      const v = lire(m[2]!);
+      const [f, div] = {
+        quart: [1, 4],
+        tiers: [1, 3],
+        moitie: [1, 2],
+        double: [2, 1],
+        triple: [3, 1],
+        dixieme: [1, 10],
+      }[m[1]!] as [number, number];
+      return { titre: "Calcul", texte: `${eur(v.times(f).div(div))}.`, detail: [] };
+    },
+  ],
+  // « 4 € fois 3,5 »
+  [
+    new RegExp(`${DEBUT}${N}${E} (?:fois|x) ${N}${FIN}`),
+    (m) => ({
+      titre: "Total",
+      texte: `${eur(lire(m[1]!))} × ${dit(lire(m[2]!), 4)} = ${eur(lire(m[1]!).times(lire(m[2]!)))}.`,
       detail: [],
     }),
   ],
@@ -383,5 +481,5 @@ export function calculette(texte: string): Calcul | null {
     const c = m && faire(m);
     if (c) return c;
   }
-  return null;
+  return coutHeures(q);
 }

@@ -124,6 +124,14 @@ const SUITES: readonly Suite[] = [
       return `${poste ?? "charges"} mois par mois`;
     },
   },
+  // « Alex commence à quelle heure samedi ? », puis « et il finit quand ? » : l'heure est dans ses horaires.
+  {
+    apres: ["equipe_jour"],
+    mots: seule(
+      "(?:il |elle |ils |elles )?(?:finit|finissent|termine|terminent|commence|commencent|arrive|arrivent|part|partent) (?:quand|a quelle heure)|(?:quand|a quelle heure) (?:il |elle |ils |elles )?(?:finit|termine|commence|arrive|part)(?: il| elle)?",
+    ),
+    question: pareil,
+  },
   // « Combien de réservations ce soir », puis « à quelle heure la première ? » : l'heure est dans la liste.
   {
     mots: seule(

@@ -136,3 +136,39 @@ describe("calculette", () => {
     },
   );
 });
+
+describe("tour 36 : tournures des prix, des heures et du crédit (CA15-52)", () => {
+  it("ce que le plat me revient, ce que je veux gagner, le coefficient seul", () => {
+    expect(prix("un burger me revient à 4,20 €, je veux 72 % de marge")).toContain("15,00 € HT");
+    expect(prix("mon plat me revient à 5 € et je veux gagner 70 %")).toContain("16,67 € HT");
+    for (const q of ["coefficient 4 sur 11 €", "si je multiplie par 4 un coût de 11 €", "11 € multiplié par 4"])
+      expect(prix(q), q).toContain("44,00 € HT, soit 48,40 € TTC");
+  });
+  it("un cocktail se vend avec 20 % de TVA", () => {
+    for (const q of [
+      "un cocktail me revient à 2,40 €, je veux 65 % de marge",
+      "marge de 65 % sur un cocktail à 2,40 €",
+    ])
+      expect(prix(q), q).toBe("Prix de vente : 6,86 € HT, soit 8,23 € TTC avec une TVA de 20 %.");
+  });
+  it("les trois nombres d'un coût d'extras, dans tous les ordres", () => {
+    for (const q of [
+      "13 € de l'heure pendant 7 heures pour 3 extras",
+      "3 extras à 13 € de l'heure pendant 7 heures",
+      "7 heures à 13 € de l'heure pour 3 extras",
+    ])
+      expect(dire(q), q).toContain("273,00 € pour 21 h");
+    // Il manque un nombre, ou la question parle d'autre chose : rien n'est deviné.
+    expect(calculette(normaliser("13 € de l'heure pour 3 extras"))).toBeNull();
+    expect(calculette(normaliser("3 extras 7 heures à 13 € de l'heure hier soir au bar"))).toBeNull();
+  });
+  it("crédit, quantité à vendre, fraction", () => {
+    expect(dire("Un crédit de 30 000 € sur 5 ans, ça fait combien par mois ?")).toContain(
+      "500,00 € par mois sans compter",
+    );
+    expect(dire("crédit de 30 000 € sur 5 ans à 4 %")).toContain("552,50 € par mois");
+    expect(dire("Combien de burgers à 16 € pour faire 2 000 € ?")).toContain("125 burgers");
+    expect(dire("Le quart de 3 200 €")).toBe("800,00 €.");
+    expect(dire("4 € fois 3,5")).toBe("4,00 € × 3,5 = 14,00 €.");
+  });
+});

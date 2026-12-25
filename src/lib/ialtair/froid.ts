@@ -44,7 +44,14 @@ const PRODUITS: readonly [RegExp, string][] = [
 const plage = (min: string | null, max: string | null) =>
   min === null && max !== null ? `${formatTemperature(max)} au plus` : formatRange(min, max);
 
+const PLAT_TEMOIN: Definition = {
+  titre: "Plats témoins",
+  texte:
+    "En restauration collective (cantine, crèche, maison de retraite), un échantillon de chaque plat se garde au froid au moins 5 jours après le dernier service. Un restaurant ouvert au public n'y est pas obligé, sauf si votre plan de maîtrise sanitaire le prévoit. Source : arrêté du 21 décembre 2009, annexe IV.",
+};
+
 export function temperatureConseillee(texte: string): Definition | null {
+  if (/(?<= |^)(?:plats?|echantillons?|repas) temoins?(?= |$)/.test(texte)) return PLAT_TEMOIN;
   if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
   const produit = PRODUITS.find(([mots]) => mots.test(texte));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);

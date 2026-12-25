@@ -97,7 +97,7 @@ function relireQuotidien(texte: string): string | null {
 
   // « Mes clients augmentent ou pas », « mes ventes sont stables ? » : le sens est dit par `direTendance`.
   const clients =
-    /^(?:est ce que )?(?:mes |les |nos |le nombre de )clients (?:baiss|augment|diminu|recul|progress)\w*(?: ou (?:pas|non))?(?: depuis quand)?$/;
+    /^(?:est ce que |pourquoi )?(?:mes |les |nos |le nombre de )(?:clients|couverts) (?:baiss|augment|diminu|recul|progress)\w*(?: ou (?:pas|non))?(?: depuis quand)?$/;
   if (clients.test(texte)) return "couverts et ticket moyen";
   if (/^(?:est ce que )?(?:mes |les )?ventes (?:sont|restent) stables?$/.test(texte)) return "mes ventes baissent";
 
@@ -312,7 +312,7 @@ function relireQuotidien(texte: string): string | null {
 
   // « Il y a des gros groupes ce week-end ? », « des groupes de plus de 10 samedi » : les grandes tables réservées (CA15-49).
   const groupe =
-    /^(?:est ce qu )?(?:il y a |y a t il |j ai |on a )?(?:des |de |combien de |les )?(?:(?:tres )?(?:gros|grands?|grosses|grandes) )?(?:groupes?|tables?(?= de plus de))(?: reservee?s?)?(?: de (plus de \d{1,3})(?: personnes?| couverts?)?)?(?: (?:de )?(?:prevus?|reservee?s?|attendus?))?((?: .*)?)$/.exec(
+    /^(?:est ce qu )?(?:il y a |y a t il |j ai |on a )?(?:des |de |un |une |combien de |les )?(?:(?:tres )?(?:gros|grands?|grosses|grandes) )?(?:groupes?|tables?(?= de plus de))(?: reservee?s?)?(?: de (plus de \d{1,3})(?: personnes?| couverts?)?)?(?: (?:de )?(?:prevus?|reservee?s?|attendus?))?((?: .*)?)$/.exec(
       texte,
     );
   if (groupe && !/(?<= |^)(?:whatsapp|sites?|ventes?|ca|chiffre)(?= |$)/.test(texte))
@@ -374,6 +374,86 @@ function relireQuotidien(texte: string): string | null {
     );
   if (hausse) return `${hausse[1]} le mois dernier par rapport a l an dernier`;
 
+  // « Combien de couverts pour payer mon loyer » : la même question que « combien je dois vendre ».
+  const chargeEnCouverts = new RegExp(
+    `^(?:il faut |il me faut )?combien de (?:couverts|clients|repas) (?:il (?:me )?faut )?pour (?:payer|couvrir|rembourser) (?:le |la |les |l |mon |ma |mes )(${A_PAYER})$`,
+  ).exec(texte)?.[1];
+  if (chargeEnCouverts) return `combien je dois vendre pour payer mon ${chargeEnCouverts}`;
+
+  // « Combien de couverts pour payer un salaire de 2 500 € » : les ventes à faire, dites aussi en couverts.
+  const couvertsPour =
+    /^(?:il faut |il me faut )?combien de (?:couverts|clients|repas) (?:en plus )?(?:il faut )?pour (?:payer|financer|couvrir|rembourser) (?:un |une |le |la |mon |ma )?((?:[a-z]+ ){1,3}?)(?:de |a |d )?(\d{2,6}) ?(?:€|euros?)?(?: de plus)?$/.exec(
+      texte,
+    );
+  if (couvertsPour) return `combien de ventes pour payer ${couvertsPour[1]}a ${couvertsPour[2]} euros`;
+
+  // « Si j'augmente mes prix de 5 %, je gagne combien de plus ? » : la simulation, sans la fin de la phrase.
+  const prix =
+    /^(si (?:j |je |on |nous )?(?:augmente|monte|baisse|reduis|diminue)(?: tous)? (?:mes |les |nos )prix de \d{1,2}(?:,\d+)? ?(?:%|pour ?cents?))(?: (?:je|on|ca|cela|combien|quoi|gagne|gagnerais|gagnerai|perds|perdrais|rapporte|rapporterait|fait|ferait|donne|me|nous|de|en|plus|moins|par|mois))+$/.exec(
+      texte,
+    )?.[1];
+  if (prix && !/(?<= )(?:vendre|dois|faut|perdre)(?= |$)/.test(texte)) return prix;
+
+  // « Combien d'anomalies HACCP ce mois-ci ? » : les contrôles, et non les chiffres inhabituels.
+  if (
+    /(?<= |^)(?:anomalies?|problemes?|ecarts?|non conformites?|soucis?)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:haccp|hygiene)(?= |$)/.test(texte)
+  )
+    return `controles haccp ${jours(texte) || quand(texte)}`.trim();
+
+  // « Comment baisser mon coût matière ? » : des pistes, et non le chiffre seul.
+  if (
+    /^(?:comment|que faire pour|quoi faire pour) (?:faire )?(?:baisser|reduire|diminuer|ameliorer|faire baisser) (?:mon |ma |mes |le |la |les )(?:cout matieres?|food cost|ratio matieres?|masse salariale|cout du personnel|charges|depenses|couts?|rentabilite)$/.test(
+      texte,
+    )
+  )
+    return "comment gagner plus d argent";
+
+  // « Pourquoi samedi dernier était faible ? » : les ventes de ce jour, avec d'où vient l'écart.
+  const faible = new RegExp(
+    `^pourquoi (?:(?:le |ce )?((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?|hier|avant hier|(?:la )?semaine derniere|mois dernier|(?:mois de )?(?:${MOIS}))) (?:etait|a ete|fut)(?: si| aussi| tres| trop)? (?:faible|calme|mauvaise?|nulle?|mou|bas|basse|vide|bonne?|fort|forte)$`,
+  ).exec(texte)?.[1];
+  if (faible) return `ca de ${faible.replace(/^(?:la|le) /, "").replace(/^mois de /, "")}`;
+
+  // « Combien de tables pour le 31 décembre ? », « le plus gros groupe à venir »
+  const tables = /^combien (?:de |j ai de |on a de )tables? (?:pour |le |au )(.+)$/.exec(texte)?.[1];
+  if (tables && !/(?<= |^)(?:faire|gagner|atteindre|payer|salle|terrasse)(?= |$)/.test(tables))
+    return `combien de reservations ${tables}`;
+  if (
+    /^(?:quel(?:le)? est |c est quand )?(?:le |la |mon |ma )?(?:plus )?(?:gros|grosse|grand|grande|prochain|prochaine) (?:groupe|tablee?|reservation)(?: (?:a venir|prevue?|attendue?|reservee?))?$/.test(
+      texte,
+    )
+  )
+    return "grandes tables reservees des 30 prochains jours";
+
+  // « Il manque quelqu'un ce week-end ? » : le planning suffit-il ?
+  const manque =
+    /^(?:est ce qu )?(?:il |nous )?(?:me )?manque(?: t il)? (?:quelqu un|du monde|des gens)((?: .+)?)$/.exec(texte);
+  if (manque) return `est ce que j ai assez de monde au planning${manque[1]}`;
+
+  // « Le café me revient à combien ? »
+  const revient =
+    /^(?:le |la |les |l |mon |ma )?([a-z]{3,}(?: [a-z]+)?) (?:me |nous )(?:revient|reviennent) a combien$/.exec(
+      texte,
+    )?.[1];
+  if (revient) return `prix du ${revient}`;
+
+  // « Lequel de mes deux restaurants est le plus rentable ? »
+  const lequel =
+    /^(?:lequel|laquelle) (?:de |des |entre )?(?:mes |nos |ces )?(?:deux |trois |2 |3 )?(?:restaurants?|etablissements?|sites?|adresses?) (.+)$/.exec(
+      texte,
+    )?.[1];
+  if (lequel) return `quel restaurant ${lequel}`;
+
+  // « Est-ce que le midi marche mieux que le soir en ce moment ? », « que disent les clients en ce moment ? » : une
+  // tendance, et non la journée qui commence.
+  if (
+    / (?:en ce moment|ces temps ci)$/.test(texte) &&
+    /(?<= |^)(?:mieux|disent|pensent|avis|plus|moins)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:midis?|soirs?|clients|avis|vendu\w*|marche\w*)(?= |$)/.test(texte)
+  )
+    return texte.replace(/ (?:en ce moment|ces temps ci)$/, "");
+
   const froid = relireFroid(texte);
   if (froid) return froid;
 
@@ -394,7 +474,7 @@ function relireQuotidien(texte: string): string | null {
 
   // « Nettoyage fait hier soir ? », « le ménage a été fait ? »
   if (
-    /^(?:est ce que )?(?:le |mon )?(?:nettoyage|menage) (?:(?:a|a bien|est|est bien) (?:ete )?)?(?:bien )?(?:fait|ok|valide|termine)(?= |$)/.test(
+    /^(?:est ce que )?(?:le |mon )?(?:nettoyage|menage) (?:(?:d hier(?: soir)?|du jour|du matin|du soir) )?(?:(?:a|a bien|est|est bien) (?:ete )?)?(?:bien )?(?:fait|ok|valide|termine)(?= |$)/.test(
       texte,
     )
   )
