@@ -38,6 +38,7 @@ import {
   PDFOperator,
   PDFOperatorNames,
   PDFName,
+  PDFStream,
   PDFDict,
   PDFArray,
   StandardFonts,
@@ -116,6 +117,7 @@ import {
   type PreparedPdf,
 } from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
+import { layersOff } from "./hidden";
 import { joinedContent, joinedFiles } from "./attachments";
 import { onPages } from "./signature-verdict";
 import { compareWithSigned } from "./signed-changes";
@@ -390,7 +392,7 @@ async function blankPages(dir: string, p: PreparedPdf): Promise<number[]> {
     const to = Math.min(p.info.pages, from + 19);
     reportStep(`Recherche des pages blanches, page ${from} sur ${p.info.pages}`);
     const seen = await renderPages(dir, p.viewPath, [[from, to]], BLANK_DPI, true);
-    for (const [n, page] of seen) if (!p.textPages[n - 1]?.trim() && isBlankScan(page)) found.push(n);
+    for (const [n, page] of seen) if (!p.seenText[n - 1]?.trim() && isBlankScan(page)) found.push(n);
   }
   return found.sort((a, b) => a - b);
 }
@@ -1285,7 +1287,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   const words: OcrWord[] = [];
   for (let pg = 1; pg <= p.info.pages; pg++) {
     if (!toOcr.includes(pg)) {
-      texts.push(p.textPages[pg - 1] ?? "");
+      texts.push(p.seenText[pg - 1] ?? "");
       continue;
     }
     reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
@@ -1683,53 +1685,57 @@ const ACTIVE_ACTIONS = new Set([
   "/GoToE",
 ]);
 
-function drop(dict: PDFDict, key: string): number {
-  dict.delete(PDFName.of(key));
-  return 1;
+const ACTIVE_ANNOTATIONS = new Set(["/RichMedia", "/Screen", "/Movie", "/Sound", "/3D"]);
+
+/** Entrées d'un objet rangées en lui, listes comprises : une action peut être écrite dans son lien, son signet ou la précédente. */
+function* innerDicts(o: PDFObject, depth = 0): Generator<PDFDict> {
+  // Au-delà, ce n'est plus un document ordinaire : le contrôle final refuse le fichier s'il reste un script.
+  if (depth > 60) return;
+  if (o instanceof PDFStream) yield* innerDicts(o.dict, depth);
+  else if (o instanceof PDFArray) for (const v of o.asArray()) yield* innerDicts(v, depth + 1);
+  else if (o instanceof PDFDict) {
+    yield o;
+    for (const v of o.values()) yield* innerDicts(v, depth + 1);
+  }
 }
 
 /** Retire scripts, actions automatiques, contenus multimédias et (au choix) pièces jointes. Rend le nombre d'éléments retirés. */
 function stripActive(doc: PDFDocument, removeAttachments: boolean): number {
   let n = 0;
-  const cat = doc.catalog;
-  for (const k of ["OpenAction", "AA"]) if (cat.has(PDFName.of(k))) n += drop(cat, k);
-  const names = cat.lookupMaybe(PDFName.of("Names"), PDFDict);
-  if (names) {
-    for (const k of ["JavaScript", ...(removeAttachments ? ["EmbeddedFiles"] : [])])
-      if (names.has(PDFName.of(k))) n += drop(names, k);
-  }
-  // Fichiers associés (PDF 2.0, /AF) : autre chemin vers les pièces jointes.
-  if (removeAttachments && cat.has(PDFName.of("AF"))) n += drop(cat, "AF");
-  const form = cat.lookupMaybe(PDFName.of("AcroForm"), PDFDict);
-  if (form?.has(PDFName.of("XFA"))) n += drop(form, "XFA");
-  for (const page of doc.getPages()) {
-    const node = page.node;
-    if (node.has(PDFName.of("AA"))) n += drop(node, "AA");
-    if (removeAttachments && node.has(PDFName.of("AF"))) n += drop(node, "AF");
-    const annots = node.lookupMaybe(PDFName.of("Annots"), PDFArray);
-    if (!annots) continue;
-    const keep: PDFObject[] = [];
-    for (let i = 0; i < annots.size(); i++) {
-      const ref: PDFObject = annots.get(i);
-      const a: PDFDict | undefined = doc.context.lookupMaybe(ref, PDFDict);
-      if (!a) continue;
-      const sub = a.get(PDFName.of("Subtype"))?.toString();
-      const action = a.lookupMaybe(PDFName.of("A"), PDFDict);
-      const s = action?.get(PDFName.of("S"))?.toString();
-      const bad =
-        (s && ACTIVE_ACTIONS.has(s)) ||
-        sub === "/RichMedia" ||
-        sub === "/Screen" ||
-        sub === "/Movie" ||
-        sub === "/Sound" ||
-        (removeAttachments && sub === "/FileAttachment");
-      if (bad) n++;
-      else {
-        if (a.has(PDFName.of("AA"))) n += drop(a, "AA");
-        keep.push(ref);
-      }
+  const { context: ctx, catalog: cat } = doc;
+  const drop = (d: PDFDict | undefined, ...keys: string[]) => {
+    for (const k of keys) if (d?.delete(PDFName.of(k))) n++;
+  };
+  drop(cat, "OpenAction");
+  drop(cat.lookupMaybe(PDFName.of("Names"), PDFDict), "JavaScript", ...(removeAttachments ? ["EmbeddedFiles"] : []));
+  drop(cat.lookupMaybe(PDFName.of("AcroForm"), PDFDict), "XFA");
+
+  const isActive = (o: PDFObject | undefined) => {
+    const a = ctx.lookup(o);
+    return a instanceof PDFDict && ACTIVE_ACTIONS.has(String(ctx.lookup(a.get(PDFName.of("S")))));
+  };
+  for (const [, o] of ctx.enumerateIndirectObjects())
+    for (const d of innerDicts(o)) {
+      drop(d, "AA");
+      // Fichiers associés (PDF 2.0, /AF) : autre chemin vers les pièces jointes.
+      if (removeAttachments) drop(d, "AF");
+      // Lien, bouton, signet : son action, et celles qui s'enchaînent après elle.
+      if (isActive(d.get(PDFName.of("A")))) drop(d, "A");
+      const next = ctx.lookup(d.get(PDFName.of("Next")));
+      if (d.has(PDFName.of("S")) && (isActive(next) || (next instanceof PDFArray && next.asArray().some(isActive))))
+        drop(d, "Next");
     }
-    node.set(PDFName.of("Annots"), doc.context.obj(keep));
+  for (const page of doc.getPages()) {
+    const annots = page.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+    if (!annots) continue;
+    const keep = annots.asArray().filter((ref) => {
+      const a = ctx.lookup(ref);
+      if (!(a instanceof PDFDict)) return false;
+      const sub = String(ctx.lookup(a.get(PDFName.of("Subtype"))));
+      return !ACTIVE_ANNOTATIONS.has(sub) && !(removeAttachments && sub === "/FileAttachment");
+    });
+    n += annots.size() - keep.length;
+    page.node.set(PDFName.of("Annots"), ctx.obj(keep));
   }
   return n;
 }
@@ -1744,9 +1750,11 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   requirePdfPermission(p, "modify");
   const removeAtt = optBool(o, "pieces", true);
   let removed = 0;
+  let layers = 0;
   const out = await rewriteClean(
     dir,
     await withPdfLib(dir, p, (doc) => {
+      layers = layersOff(doc).size;
       removed = stripActive(doc, removeAtt);
       stripMetadata(doc);
     }),
@@ -1766,6 +1774,12 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     outputs: [res],
     notes: [
       "Scripts, actions automatiques, multimédia" + (removeAtt ? ", pièces jointes" : "") + " et métadonnées retirés.",
+      p.info.formFields && p.info.active.javascript
+        ? "Un champ calculé garde sa valeur, mais ne se recalcule plus tout seul."
+        : "",
+      layers || p.viewPath !== p.path
+        ? `Attention : ${[layers ? "un calque masqué" : "", p.viewPath !== p.path ? "ce qui a été rogné" : ""].filter(Boolean).join(" et ")} reste dans le fichier sans se voir. Pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`
+        : "",
     ].filter(Boolean),
     engines: ["pdf-lib", "qpdf"],
   };
@@ -2078,11 +2092,11 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   requirePdfPermission(a, "copy");
   requirePdfPermission(b, "copy");
   // Pages scannées : leur texte est lu, sinon un prix changé d'un scan à l'autre ne se verrait pas.
-  const bare = [a, b].map((p) => p.textPages.flatMap((t, i) => (t.trim() ? [] : [i + 1])));
+  const bare = [a, b].map((p) => p.seenText.flatMap((t, i) => (t.trim() ? [] : [i + 1])));
   const count = bare.flat().length;
   const tooMany = count > OCR_MAX_PAGES_PER_JOB;
   if (count && !tooMany) await assertLang(dir, "fra+eng");
-  const texts = [a.textPages, b.textPages].map((t) => [...t]);
+  const texts = [a.seenText, b.seenText].map((t) => [...t]);
   for (const [i, p] of [a, b].entries())
     for (const n of tooMany ? [] : bare[i]!) {
       reportStep(`Lecture de la page scannée ${n} de ${p.name}`);
