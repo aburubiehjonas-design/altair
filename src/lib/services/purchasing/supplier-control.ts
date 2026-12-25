@@ -41,6 +41,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/steering/ai-budget";
 import { notify } from "@/lib/services/core/feedback";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
@@ -396,6 +397,8 @@ export async function scanDeliveryNote(
   });
   const control = status === "lu" ? await deliveryNoteControlUnchecked(ctx, o, dbx) : null;
   if (control?.match) await learnReferencesUnchecked(ctx, o, scan.id, control.match, dbx);
+  // Nouvelle page ou photo reprise : l'alerte précédente, pas encore lue, annonçait des manquants qui n'en sont plus.
+  if (status === "lu") await settleGapAlerts(ctx, o.id, dbx);
   // Écart à la lecture : notification immédiate aux personnes qui gèrent les achats de l'établissement.
   if (control?.match && control.match.status === "ecart") {
     const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter(
@@ -424,6 +427,13 @@ export async function scanDeliveryNote(
   }
   return { scanId: scan.id, status, error, control };
 }
+
+/** Alertes d'écart encore non lues d'une commande : réglées, leur texte ne vaut plus. */
+const settleGapAlerts = (ctx: AccessContext, orderId: string, dbx: Parameters<typeof settleNotifications>[0]) =>
+  settleNotifications(dbx, ctx.organizationId, {
+    kinds: ["ecart_fournisseur"],
+    href: `/achats/commandes/${orderId}`,
+  });
 
 type NotePage = NonNullable<Scan["extracted"]>;
 /**
@@ -472,6 +482,7 @@ export async function removeDeliveryNoteScan(ctx: AccessContext, orderId: string
       entityId: o.id,
       before: { scanId, status: r[0]!.status },
     });
+    await settleGapAlerts(ctx, o.id, tx);
   });
 }
 
@@ -1090,6 +1101,7 @@ export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: strin
       before: { ackAt: o.supplierGapsAckAt },
       after: { invoice: ackInvoice },
     });
+    await settleGapAlerts(ctx, o.id, tx);
   });
 }
 
