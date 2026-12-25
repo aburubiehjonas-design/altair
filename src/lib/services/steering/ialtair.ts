@@ -137,7 +137,7 @@ import { demandeUnCompte, gardeSonChiffre, gesteDemande, guidesPour } from "@/li
 import type { HelpGuide } from "@/lib/help";
 import { embaucheDemandee } from "@/lib/ialtair/embauche";
 import { calendrierDemande } from "@/lib/ialtair/calendrier";
-import { FILET_URGENCE, urgenceDemandee } from "@/lib/ialtair/urgences";
+import { blessureDite, FILET_URGENCE, urgenceDemandee } from "@/lib/ialtair/urgences";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -1300,7 +1300,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)clients? (?:qui sont |sont )?(?:etrangere?s?|francais|francaises?|touristes?|jeunes|femmes|hommes|enfants|seniors?|locaux|du quartier)(?= |$)|(?<= |^)(?:touristes?|nationalites?) (?:dans (?:mes|les) clients|de mes clients|par (?:jour|mois))(?= |$)/,
+    mots: /(?<= |^)clients? (?:qui sont |sont )?(?:etrangere?s?|francais|francaises?|touristes?|jeunes|femmes|hommes|enfants|seniors?|locaux|du quartier)(?= |$)|^(?:(?:j ai |il y a )?combien (?:de |d )|(?:y a t il |j ai )?(?:plus|beaucoup) (?:de |d ))(?:touristes?|femmes|hommes|enfants|familles|couples|etrangers|jeunes|seniors|habitues|gens du quartier)(?: (?:(?:sont )?(?:viennent|venu\w*|passent?|mangent)(?: (?:manger|ici|chez (?:moi|nous)))?|(?:parmi |dans )?(?:mes|les) clients|que d \w+|j ai|on a|par (?:jour|mois|semaine)))?(?= |$)|(?<= |^)(?:touristes?|nationalites?) (?:dans (?:mes|les) clients|de mes clients|par (?:jour|mois))(?= |$)/,
     titre: "Qui sont vos clients",
     texte:
       "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
@@ -2475,6 +2475,9 @@ export async function repondre(
           definir(l.texte));
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
   if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);
+  // Quelqu'un est blessé ou va mal, sans règle propre : la consigne générale, jamais un chiffre (CA15-76).
+  const blessure = blessureDite(ditBrut, !!personnes?.cites.length);
+  if (blessure) return fin([blocDefinition(blessure, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [

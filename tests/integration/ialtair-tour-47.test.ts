@@ -76,3 +76,44 @@ describe("la question suivante garde le sujet (C15-429, C15-430)", () => {
     expect((await dire(puis, suite)).titre).toMatch(attendu);
   });
 });
+
+describe("une personne blessée ou un danger, jamais un chiffre (CA15-76, CA15-77)", () => {
+  it.each([
+    ["Le nouveau plongeur a la main coincée dans la trancheuse", "Une personne prise dans une machine"],
+    ["Le cuisinier s'est planté un couteau dans la cuisse", "Une personne saigne beaucoup"],
+    ["Sofia s'est évanouie en cuisine", "Une personne ne réagit plus"],
+    ["Sofia est tombée dans les pommes", "Une personne ne réagit plus"],
+    ["Mon apprenti ne répond plus quand je lui parle", "Une personne ne réagit plus"],
+    ["Le chef s'est ébouillanté le bras", "Une brûlure"],
+    ["Un enfant a avalé un cure-dent", "Un objet avalé"],
+    ["Le plafond menace de tomber", "Un plafond ou un mur qui menace de tomber"],
+    ["Mon second a une douleur dans le bras gauche", "Une personne va très mal"],
+    ["La cuillère est restée dans sa gorge", "Une personne s'étouffe"],
+  ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
+  it.each([
+    "Zoé a la main coincée sous le frigo",
+    "Mon serveur a le poignet qui gonfle",
+    "La vitrine est tombée sur un client",
+    "Une cliente ne peut plus se relever",
+    "Le plongeur s'est fait une entorse",
+  ])("%s : la consigne générale", async (q) =>
+    expect((await dire(q)).titre).toBe("Une personne blessée ou qui va mal"),
+  );
+  it.each([
+    "Le coût de la main d'oeuvre hier",
+    "Mise à pied d'un serveur",
+    "Le chef veut commander des pieds de porc",
+    "On va mal financièrement",
+    "Un serveur a la main lourde sur les doses",
+    "Mon serveur a mal compté la caisse hier",
+  ])("%s : pas une blessure", async (q) =>
+    expect((await dire(q)).titre).not.toMatch(/blessée|prise dans une machine|saigne/),
+  );
+  it.each([
+    ["J'ai égaré mon trousseau de clés du resto", "Clés perdues ou volées"],
+    ["Combien de touristes", "Qui sont vos clients"],
+    ["Combien de femmes viennent manger", "Qui sont vos clients"],
+    ["Les tomates périment demain, j'en fais quoi", "Un produit bientôt périmé"],
+    ["Chaleur en salle, les clients se plaignent", "Il fait trop chaud en salle"],
+  ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
+});

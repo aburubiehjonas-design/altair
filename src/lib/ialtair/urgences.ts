@@ -67,7 +67,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|brulures?",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -182,7 +182,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|fausse route|(?:arete|os|noyau|bouchon|coquille|morceau)(?= ).*(?<= )(?:coincee?|avalee?|gorge|travers)|(?:coincee?|avale\\w*)(?= ).*(?<= )(?:arete|gorge)",
+        "(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|(?:coince\\w*|reste\\w*|bloque\\w*) (?:dans|en travers de) (?:la|sa|ma) gorge|fausse route|(?:arete|os|noyau|bouchon|coquille|morceau)(?= ).*(?<= )(?:coincee?|avalee?|gorge|travers)|(?:coincee?|avale\\w*)(?= ).*(?<= )(?:arete|gorge)",
       ),
     ],
     sauf: mots("combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?"),
@@ -196,10 +196,42 @@ const URGENCES: readonly RegleDite[] = [
       },
     },
   },
+  // Une partie du corps prise dans une machine (CA15-76) : la machine d'abord.
   {
     si: [
       mots(
-        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
+        "(?:coince\\w*|bloque\\w*|prise?s?|happe\\w*|passe\\w*|rest(?:e|ee|es|ees)|attrape\\w*)(?= ).*(?<= )(?:trancheu\\w*|hachoirs?|laminoir|petrin|batteu\\w*|melangeu\\w*|mixeu\\w*|robot|eplucheu\\w*|coupe legumes|broyeur|machine|monte charge|essoreuse)|(?:trancheu\\w*|hachoir|laminoir|petrin|batteur|robot|machine|broyeur)(?= ).*(?<= )(?:coince\\w*|happe\\w*|attrape\\w*)",
+      ),
+      mots("mains?|doigts?|bras|manche|cheveux|pouce|poignet|pied|tablier"),
+    ],
+    sauf: mots("combien|chiffons?|torchons?|en main|main d oeuvre|formation|risques?"),
+    dit: {
+      titre: "Une personne prise dans une machine",
+      texte:
+        "Arrêtez la machine et débranchez-la, sans la remettre en marche même un instant. Appelez le 18 ou le 112. Ne tirez pas sur la main ou le bras : attendez les secours, sauf s'ils vous disent autre chose. Si ça saigne, appuyez fort avec un linge propre là où vous le pouvez. Restez avec la personne et parlez-lui. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:avale\\w*|gobe\\w*|mange) (?:un |une |le |la |des |son |sa |du )?(?:petite? |gros |grosse |bout de |morceau de |eclat de |bouts de |morceaux de )*(?:cure dents?|verre|plastique|metal|pieces?|piles?|billes?|jouets?|objets?|capsules?|bouchons?|clous?|vis|agrafes?|epingles?|aimants?|bagues?|punaises?|pics?)",
+      ),
+    ],
+    sauf: mots("combien|verre d\\w* \\w+|formules?|menus?|etouff\\w*|gorge|travers"),
+    dit: {
+      titre: "Un objet avalé",
+      texte:
+        "Si la personne respire mal, tousse sans arrêt ou sent l'objet dans sa gorge, appelez tout de suite le 15 ou le 112. Pour un objet pointu, coupant ou gros, appelez aussi le 15 sans attendre : un médecin vous dit quoi faire. Une pile brûle de l'intérieur : direction les urgences de l'hôpital, même sans douleur. Gardez un objet pareil à celui qui a été avalé pour le montrer. Source : VIDAL.",
+      source: {
+        label: "VIDAL, un enfant a avalé un objet",
+        url: "https://www.vidal.fr/sante/enfants/prevention-accidents/ingestion-objet/que-faire.html",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
       ),
     ],
     sauf: mots("combien"),
@@ -216,7 +248,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|n arrive plus a (?:parler|respirer)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
+        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|n arrive plus a (?:parler|respirer)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
       ),
     ],
     sauf: mots("combien|formation"),
@@ -251,7 +283,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:doigts?|main|bras|pied|orteil|pouce)(?= ).*(?<= )(?:tranchee?s?|sectionnee?s?|arrachee?s?|amputee?s?)|(?:tranche\\w*|sectionne\\w*|arrache\\w*)(?= ).*(?<= )(?:doigts?|main|pouce)|saigne\\w*|hemorragie|perd (?:beaucoup de |du |son )sang|(?:beaucoup de|plein de|du) sang",
+        "(?:doigts?|main|bras|pied|orteil|pouce)(?= ).*(?<= )(?:tranchee?s?|sectionnee?s?|arrachee?s?|amputee?s?)|(?:tranche\\w*|sectionne\\w*|arrache\\w*)(?= ).*(?<= )(?:doigts?|main|pouce)|saigne\\w*|(?:plante\\w*|enfonce\\w*|poignarde\\w*)(?= ).*(?<= )(?:couteau|lame|fourchette|tesson|verre)(?= ).*(?<= )(?:dans|jambe|cuisse|ventre|bras|main|pied)|coup de couteau|(?:grosse|profonde|vilaine) coupure|coupure (?:profonde|au|a la)|hemorragie|perd (?:beaucoup de |du |son )sang|(?:beaucoup de|plein de|du) sang",
       ),
     ],
     sauf: mots("combien|viandes?|steaks?|boudins?|cuisson|saignante?s?|nettoy\\w*|taches?"),
@@ -277,6 +309,23 @@ const URGENCES: readonly RegleDite[] = [
       source: {
         label: "Pompiers de France, électrocution et électrisation",
         url: "https://www.pompiers.fr/electrocution-et-electrisation/",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:plafond|murs?|plancher|escalier|balcon|enseigne|facade|toit|immeuble|batiment|poutre|mezzanine|lustre|hotte)(?= ).*(?<= )(?:menace|s effondre\\w*|s ecroule\\w*|effondree?|ecroulee?|(?:va|risque de|en train de|commence a|pret a) (?:tomber|ceder|s effondrer|s ecrouler|lacher)|est tombee?|se detache|craque)",
+      ),
+    ],
+    sauf: mots("combien|en panne|heures?|salaires?|factures?|prix"),
+    dit: {
+      titre: "Un plafond ou un mur qui menace de tomber",
+      texte:
+        "Faites sortir tout le monde de la zone et fermez-la. N'essayez pas de le retenir et ne restez pas dessous pour prendre des photos. Si quelque chose est déjà tombé, bouge ou craque, évacuez le restaurant et appelez le 18 ou le 112. Prévenez ensuite la mairie, le propriétaire et votre assurance. Ne rouvrez pas avant l'avis d'un professionnel. Source pour la mairie : Service-Public.",
+      source: {
+        label: "Service-Public, bâtiment qui menace de s'effondrer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F301",
       },
     },
   },
@@ -331,6 +380,36 @@ const URGENCES: readonly RegleDite[] = [
 
 export function urgenceDemandee(texte: string): Definition | null {
   return URGENCES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+}
+
+const PERSONNE = mots(
+  "^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)",
+);
+/** Des mots qui ne disent presque jamais autre chose qu'une blessure ou un malaise. */
+const MAL = mots(
+  "blesse\\w*|assomme\\w*|vomi\\w*|malaises?|vertiges?|nausees?|(?:ne |n )?(?:peut|arrive|peux) (?:plus|pas) (?:a )?(?:se relever|se lever|bouger|marcher|tenir debout)|fievre|entorse|fracture\\w*|foul(?:e|ee)|entaill\\w*|poignard\\w*|mordu\\w*|(?:fait|faire) mordre|douleurs?|tetanis\\w*|(?:se sent|va|vont|sens) (?:tres |vraiment )?mal|mal (?:au|aux|a la|a l|partout)|souffre\\w*|(?:renverse\\w*|percute\\w*|ecrase\\w*)(?= ).*(?<= )(?:scooter|moto|velo|voiture|camion)|tombee? (?:dans (?:l |les )?escaliers?|de (?:l |une )?(?:echelle|escabeau)|sur (?:un |une |le |la |mon |ma )?(?:cliente?|salariee?|serveu\\w+|commis|cuisini\\w+|chef|enfant|tete|dos))",
+);
+const CORPS = mots(
+  "(?:l |la |le |les |sa |son |ses |ma |mon |mes |au |aux |un |une |deux |d )(?:mains?|doigts?|pouces?|paume|poignets?|bras|avant bras|coudes?|epaules?|cou|gorge|tete|crane|front|visage|nez|oreilles?|oeil|yeux|dents?|machoire|dos|ventre|thorax|poitrine|hanches?|jambes?|cuisses?|genoux?|tibia|mollets?|chevilles?|pieds?|orteils?|peau)",
+);
+const PAS_UNE_BLESSURE = mots(
+  "combien|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
+);
+
+/**
+ * Une personne et un mal, ou une personne et une partie du corps, sans règle propre plus haut (CA15-76, CA15-77) : la
+ * consigne générale, jamais un chiffre. Lue après les définitions, qui connaissent des cas plus précis.
+ */
+export function blessureDite(texte: string, nommee = false): Definition | null {
+  if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte))) return null;
+  if (!MAL.test(texte) && !CORPS.test(texte)) return null;
+  return {
+    titre: "Une personne blessée ou qui va mal",
+    texte:
+      "Appelez tout de suite le 15, le 18 ou le 112 si elle saigne beaucoup, respire mal, a très mal, ne peut plus bouger, a reçu un choc à la tête ou ne répond pas normalement. Dans le doute, appelez : c'est le médecin qui décide. En attendant, écartez le danger, ne la laissez pas seule, ne la déplacez pas après une chute et ne retirez pas un objet planté. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures. Pour un client, notez l'heure, le lieu et les témoins.",
+    page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    certitude: "partielle",
+  };
 }
 
 /** Dite quand la question n'est pas comprise : aucune liste ne couvre tous les dangers. */

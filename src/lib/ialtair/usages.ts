@@ -45,9 +45,11 @@ const CONTROLE_HYGIENE: Definition = {
 const USAGES: readonly RegleDite[] = [
   {
     si: [
-      mots("perime\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
+      mots("perim\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
       mots("demain|bientot|dans|ce soir|aujourd hui|apres demain|courtes?"),
-      mots("que faire|quoi faire|je fais quoi|on fait quoi|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder"),
+      mots(
+        "que faire|quoi faire|(?:je|on|en) fais quoi|(?:on|en) fait quoi|j en fais quoi|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder",
+      ),
     ],
     sauf: mots("combien|quels?|liste|documents?|contrats?|titres?"),
     dit: {
@@ -119,7 +121,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("chaud|chaude|chauffe|chaleur|etouffe|etouffant|clim|climatisation"),
-      mots("trop|fait|panne|marche pas|marche plus|casse\\w*"),
+      mots("trop|fait|panne|marche pas|marche plus|casse\\w*|plaign\\w*|plainte?s?|insupportable|intenable"),
       mots("salle|clients?|terrasse"),
     ],
     sauf: mots("plats?|assiettes?|frigos?|produits?|combien|huile|eau|facture|temperatures?|servir"),
@@ -778,7 +780,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cles?|trousseau|badge"),
-      mots("perdu\\w*|vole\\w*|disparu\\w*|retrouve (?:plus|pas)|oublie\\w*"),
+      mots("perdu\\w*|egare\\w*|vole\\w*|disparu\\w*|retrouve (?:plus|pas)|oublie\\w*"),
       mots("restaurant|resto|clefs?|cles?|local|locaux|porte|reserve|bureau"),
     ],
     sauf: mots("clients?|clientes?|combien|bouteille|cle usb"),
@@ -1328,7 +1330,7 @@ const USAGES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
+      "chiffres?|ventes?|delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
     ),
     dit: {
       titre: "Accident au travail",
