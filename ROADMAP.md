@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2510)** : Marketing : publications automatiques sur Instagram et Facebook comme sur Google ; Xiaohongshu prête sans validation, avec sonnerie.
+**25/12/2026 (v0.2150)** : Marketing : publications automatiques sur Instagram et Facebook comme sur Google ; Xiaohongshu prête sans validation, avec sonnerie.
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
