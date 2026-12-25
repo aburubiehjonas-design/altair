@@ -99,7 +99,7 @@ export async function publishNowAction(_p: FormState, f: FormData): Promise<Form
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await publishNow(s.ctx, str(f, "id"));
+    await publishNow(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }

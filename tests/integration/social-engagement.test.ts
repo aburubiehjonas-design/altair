@@ -152,6 +152,25 @@ describe("commentaires (v0.699)", () => {
       replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: done.id, message: "Merci encore" }),
     ).rejects.toThrow(/déjà une réponse/);
   });
+
+  it("deux personnes au même instant, ou une réponse que Meta ne montre pas encore : une seule part (tour 51)", async () => {
+    const c = { id: "17800000000777", text: "Ouvert lundi ?", username: "lea", timestamp: "2026-12-19T10:00:00+0000" };
+    let sent = 0;
+    const lent: MetaFetcher = async (_url, init) => {
+      await new Promise((ok) => setTimeout(ok, 50));
+      if (init.method === "POST") return { status: 200, text: async () => JSON.stringify({ id: `1782${++sent}` }) };
+      return { status: 200, text: async () => JSON.stringify({ data: [c] }) };
+    };
+    const go = (message: string) =>
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: c.id, message }, db, lent);
+    const both = await Promise.allSettled([go("Oui !"), go("Oui, dès midi.")]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(String((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
+      /déjà en train/,
+    );
+    await expect(go("Oui, encore")).rejects.toThrow(/déjà une réponse/);
+    expect(sent).toBe(1);
+  });
 });
 
 describe("recopier une publication (v0.699)", () => {

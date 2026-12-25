@@ -75,7 +75,7 @@ import {
   type Tx,
 } from "@/lib/services/marketing/google-connection";
 import { DomainError } from "@/lib/errors";
-import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
+import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { REVIEW_GONE, isReviewDeleted } from "@/lib/google/moderation";
 import { parisInstant } from "@/lib/social/rules";
@@ -1732,6 +1732,18 @@ export async function publishReply(
     if (r.replyOrigin !== "manuel" && last?.state !== "DELETED")
       throw new AutopublishError("Cette réponse est déjà en ligne.");
   }
+  // Une réponse prévue entre-temps (collègue, réponse automatique) attend peut-être 8 h : elle n'est jamais remplacée sans
+  // être lue. La page la montre alors dans « Réponse prévue », modifiable. Le même texte renvoyé après une coupure passe.
+  const dejaPrevue = async (tx: DB) => {
+    const [prevue] = await tx
+      .select({ status: P.status, text: P.text, replaces: P.replaces })
+      .from(P)
+      .where(and(eq(P.reviewId, reviewId), eq(P.organizationId, ctx.organizationId)))
+      .for("update");
+    return (
+      !!prevue && EDITABLE.includes(prevue.status) && (!r.replyText || !!prevue.replaces) && !sameReply(prevue.text, t)
+    );
+  };
   const values = {
     status: "scheduled",
     rating: r.rating,
@@ -1748,6 +1760,8 @@ export async function publishReply(
     updatedAt: now,
   };
   await dbx.transaction(async (tx) => {
+    if (await dejaPrevue(tx as unknown as DB))
+      throw new AutopublishError("Une réponse est déjà prévue pour cet avis : rechargez la page pour la relire.");
     const [done] = await tx
       .insert(P)
       .values({ organizationId: ctx.organizationId, establishmentId: r.establishmentId, reviewId, ...values })
@@ -1800,16 +1814,27 @@ export async function cancelScheduledReply(
 }
 
 /** Publier au prochain passage du planificateur (mêmes contrôles qu'une publication automatique). */
-export async function publishNow(ctx: AccessContext, reviewId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function publishNow(
+  ctx: AccessContext,
+  reviewId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  /** Empreinte de la réponse affichée : un texte réécrit par un collègue ne part pas sans être relu. */
+  vue = "",
+) {
   const p = await loadPublication(ctx, reviewId, dbx);
   if (p.status !== "scheduled") throw new AutopublishError("Seule une réponse prévue peut être avancée.");
+  if (vue && vue !== versionTexte(p.text)) throw new AutopublishError(CHANGE_AVANT_ENVOI);
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(P)
       .set({ nextAttemptAt: now, updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.status, "scheduled")))
+      .where(and(eq(P.id, p.id), eq(P.status, "scheduled"), vue ? eq(P.text, p.text) : undefined))
       .returning({ id: P.id });
-    if (!done) throw new AutopublishError(ALREADY_LEFT);
+    if (!done) {
+      const reste = await loadPublication(ctx, reviewId, tx as unknown as DB);
+      throw new AutopublishError(reste.status === "scheduled" ? CHANGE_AVANT_ENVOI : ALREADY_LEFT);
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
