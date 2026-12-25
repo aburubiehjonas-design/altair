@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  decimalHours,
-  mondaysOfMonth,
-  payrollSpan,
-  splitBeyondContract,
-  splitWeek,
-  splitWeekAcross,
-} from "@/lib/team/payroll";
+import { decimalHours, mondaysOfMonth, splitBeyondContract, splitWeek, splitWeekAcross } from "@/lib/team/payroll";
 import { payrollSpan } from "@/lib/team/payroll-span";
 
 const h = (n: number) => n * 60;
