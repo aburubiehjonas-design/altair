@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import {
   exportStatus,
   ledgerEntryLines,

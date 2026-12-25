@@ -1,12 +1,9 @@
 import { ZodError } from "zod";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  PrivacyError,
-  PrivacyExportTooLargeError,
-  exportCustomerData,
-  exportEmployeeData,
-} from "@/lib/services/compliance/privacy";
+import { PrivacyError, PrivacyExportTooLargeError } from "@/lib/services/compliance/privacy-commun";
+import { exportCustomerData } from "@/lib/services/compliance/privacy-export-client";
+import { exportEmployeeData } from "@/lib/services/compliance/privacy-export-salarie";
 import { zipStream } from "@/lib/files/zip";
 import { requestIp } from "@/lib/web/request-ip";
 

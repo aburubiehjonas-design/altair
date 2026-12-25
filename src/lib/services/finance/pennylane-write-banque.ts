@@ -3,7 +3,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { type Fetcher, PennylaneError, notDueInPennylane } from "@/lib/pennylane/client";
-import { connection } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { target, post, write } from "@/lib/services/finance/pennylane-write-commun";

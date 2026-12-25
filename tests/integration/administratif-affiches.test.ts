@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { postingsVerdict } from "@/lib/services/administratif/administratif-board";
+import { FREE_CONTROL } from "@/lib/administratif/catalogue";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
+import { adminBoard, postingsVerdict } from "@/lib/services/administratif/administratif-board";
+import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import {
   fillPostingFields,
   listPostings,
@@ -58,7 +61,7 @@ describe("affiches au mur", () => {
     expect(await get("convention")).toMatchObject({ onWall: true, outdated: false });
   });
 
-  it("noter l'emplacement garde la date de pose ; changer le texte l'efface (C05-068)", async () => {
+  it("noter l'emplacement garde la date de pose ; changer le texte passe l'affiche « à réimprimer » (C05-068, C05-102)", async () => {
     await markPostingsPosted(A.ctx, est, "conges", D1);
     await savePosting(A.ctx, { establishmentId: est, code: "conges", values: {}, location: "Vestiaire" });
     expect(await get("conges")).toMatchObject({ onWall: true, record: { installedOn: D1, location: "Vestiaire" } });
@@ -68,11 +71,26 @@ describe("affiches au mur", () => {
       values: { periode: "Du 1er juin au 31 octobre" },
       location: "Vestiaire",
     });
-    expect(await get("conges")).toMatchObject({ onWall: false, record: { installedOn: null } });
+    // L'ancienne feuille est encore au mur : le dire, au lieu d'une affiche « jamais posée ».
+    expect(await get("conges")).toMatchObject({ onWall: false, outdated: true, record: { installedOn: D1 } });
+    // Revenir au texte affiché : la feuille du mur redevient la bonne.
+    await savePosting(A.ctx, { establishmentId: est, code: "conges", values: {}, location: "Vestiaire" });
+    expect(await get("conges")).toMatchObject({ onWall: true, outdated: false });
     // Même règle par « À compléter ».
     await markPostingsPosted(A.ctx, est, "conges", D1);
     await fillPostingFields(A.ctx, est, [{ code: "conges", key: "ordre", value: "Ordre fictif" }]);
-    expect(await get("conges")).toMatchObject({ onWall: false, record: { installedOn: null, location: "Vestiaire" } });
+    expect(await get("conges")).toMatchObject({ outdated: true, record: { installedOn: D1, location: "Vestiaire" } });
+    await markPostingsPosted(A.ctx, est, "conges", D2);
+    expect(await get("conges")).toMatchObject({ onWall: true, outdated: false, record: { installedOn: D2 } });
+  });
+
+  it("vider un champ obligatoire d'une affiche posée retire la date : elle n'est plus comparable (C05-102)", async () => {
+    const save = (values: Record<string, string>) =>
+      savePosting(A.ctx, { establishmentId: est, code: "incendie", values });
+    await save({ rassemblement: "Trottoir fictif" });
+    await markPostingsPosted(A.ctx, est, "incendie", D1);
+    await save({});
+    expect(await get("incendie")).toMatchObject({ onWall: false, outdated: false, record: { installedOn: null } });
   });
 
   it("« C'est au mur » pour toutes : les dates déjà notées restent vraies, les affiches écartées aussi (C05-069)", async () => {
@@ -84,5 +102,25 @@ describe("affiches au mur", () => {
     await expect(markPostingsPosted(A.ctx, est, null, D2, undefined, {}, (c) => c === "fumer_clients")).rejects.toThrow(
       "déjà notées au mur",
     );
+  });
+
+  it("le contrôleur ne reçoit que des affiches complètes, jamais une feuille « À compléter » (C05-104)", async () => {
+    const period = { from: "2026-12", to: "2026-12" };
+    const piece = async (code: string) =>
+      (await adminBoard(A.ctx, est, { only: [code], period })).pieces.find((p) => p.code === code)!;
+    const dossier = (pieces: string[]) =>
+      adminDossier(A.ctx, { establishmentId: est, pieces, period, control: FREE_CONTROL, author: "D", bare: true });
+    // Rien de rempli : la pièce n'est pas proposée et ne se donne pas.
+    expect(await piece("prix")).toMatchObject({ state: "verifier", available: false });
+    await expect(dossier(["prix"])).rejects.toThrow("Aucun fichier disponible");
+    await fillPostingFields(A.ctx, est, [{ code: "origine_viandes", key: "origines", value: "Boeuf : France" }]);
+    expect(await piece("prix")).toMatchObject({ available: true, detail: expect.stringContaining("non jointes") });
+    expect((await dossier(["prix"])).files).toEqual([expect.stringMatching(/affiche-origine-viandes\.pdf$/)]);
+    // Affiches du personnel : une page par affiche complète.
+    const ready = (await all()).filter((p) => p.model.audience === "salaries" && p.applies && !p.missing.length);
+    const due = (await all()).filter((p) => p.model.audience === "salaries" && p.applies);
+    expect(ready.length).toBeLessThan(due.length);
+    for await (const f of (await dossier(["affs"])).entries)
+      expect((await openPdf(f.bytes!)).getPageCount()).toBe(ready.length);
   });
 });

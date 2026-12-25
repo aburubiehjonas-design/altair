@@ -98,7 +98,7 @@ export default function CguPage() {
           </li>
           <li>
             ALTAIR ne donne aucun conseil juridique, comptable, social, fiscal ou sanitaire. Les calculs automatiques et
-            suggestions (y compris par intelligence artificielle) sont indicatifs et peuvent contenir des erreurs.
+            suggestions (y compris celles d&apos;IA.LTAIR) sont indicatifs et peuvent contenir des erreurs.
           </li>
           <li>
             Les informations venant d&apos;autres membres ou de sources publiques (prix, fournisseurs, fiches, photos,

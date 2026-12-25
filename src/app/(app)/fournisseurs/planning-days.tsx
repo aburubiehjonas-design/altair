@@ -198,7 +198,7 @@ export function PlanningRowCells({
             {termsError}
           </span>
         ) : saved && saved !== "minOrderHt" && saved !== "orderNote" ? (
-          <span className="mt-0.5 block text-xs text-success" data-planning-saved>
+          <span role="status" className="mt-0.5 block text-xs text-success" data-planning-saved>
             Enregistré
           </span>
         ) : null}
@@ -249,7 +249,11 @@ export function PlanningRowCells({
         ) : (
           <span className="text-muted">Sans franco</span>
         )}
-        {saved === "minOrderHt" && !termsError && <span className="mt-0.5 block text-xs text-success">Enregistré</span>}
+        {saved === "minOrderHt" && !termsError && (
+          <span role="status" className="mt-0.5 block text-xs text-success">
+            Enregistré
+          </span>
+        )}
       </td>
       <td className="min-w-48 max-w-64 px-3 py-2 text-xs font-medium text-danger">
         {canEdit ? (
@@ -281,7 +285,9 @@ export function PlanningRowCells({
           savedNote || ""
         )}
         {saved === "orderNote" && !termsError && (
-          <span className="mt-0.5 block px-2 text-xs text-success">Enregistré</span>
+          <span role="status" className="mt-0.5 block px-2 text-xs text-success">
+            Enregistré
+          </span>
         )}
       </td>
       {WEEKDAYS.map((d, i) => {

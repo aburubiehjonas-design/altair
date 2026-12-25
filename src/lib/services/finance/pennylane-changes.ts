@@ -10,7 +10,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
-import { PENNYLANE_PROVIDER, runPennylaneSync } from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
+import { runPennylaneSync } from "@/lib/services/finance/pennylane";
 
 type Reperes = Record<(typeof CHANGE_FEEDS)[number], string>;
 const CHANGE_FEEDS = ["supplier_invoices", "customer_invoices", "transactions"] as const;

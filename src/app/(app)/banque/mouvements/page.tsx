@@ -8,7 +8,7 @@ import { Pager } from "@/components/ui/pager";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { OPERATIONS_PAGE, listOperations, type OperationFilter } from "@/lib/services/finance/bank-operations";
 import { NeverReadAlert } from "@/components/finance/never-read";
-import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane-commun";
 import { loadScope } from "../../scope-data";
 import { pageParam, param } from "@/lib/web/params";
 

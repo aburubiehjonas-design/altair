@@ -4,7 +4,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { type Fetcher, PennylaneError, cancelledInPennylane } from "@/lib/pennylane/client";
 import { Money } from "@/lib/finance";
-import { connection } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
 import { clearPennylaneLists } from "@/lib/services/finance/pennylane-lists";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";

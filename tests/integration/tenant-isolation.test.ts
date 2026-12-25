@@ -30,14 +30,10 @@ import {
   readDocumentFile,
   updateDocumentDetailed,
 } from "@/lib/services/finance/business-docs";
-import {
-  PrivacyError,
-  createPrivacyRequest,
-  exportCustomerData,
-  exportEmployeeData,
-  listPrivacyRequests,
-  updatePrivacyRequest,
-} from "@/lib/services/compliance/privacy";
+import { PrivacyError } from "@/lib/services/compliance/privacy-commun";
+import { createPrivacyRequest, listPrivacyRequests, updatePrivacyRequest } from "@/lib/services/compliance/privacy";
+import { exportCustomerData } from "@/lib/services/compliance/privacy-export-client";
+import { exportEmployeeData } from "@/lib/services/compliance/privacy-export-salarie";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import {
   complianceOverview,

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane-commun";
 
 /**
  * Audit Finance F-01, F-16, F-30 (v0.459) : quand Pennylane répond, trois onglets seulement ; tout vient de Pennylane.

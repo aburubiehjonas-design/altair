@@ -283,7 +283,7 @@ export function DirectoryList({
         {found.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted" role="status">
             {needle ? "Personne à ce nom." : "Aucun contact pour le moment."}
-            {manage && " Ajoutez-le avec le bouton « Ajouter »."}
+            {manage && " Ajoutez-le avec le bouton « Ajouter un contact »."}
           </p>
         ) : (
           <ul className="divide-y divide-border">

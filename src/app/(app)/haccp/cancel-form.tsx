@@ -25,7 +25,12 @@ export function CancelForm({
 }) {
   const [s, a, p] = useActionState(sansCoupure(action), idle);
   const aSubmit = useKeptSubmit(s, a);
-  if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
+  if (s.status === "success")
+    return (
+      <p role="status" className="text-xs text-success">
+        {s.message}
+      </p>
+    );
   return (
     <LazyDetails
       data-annuler=""

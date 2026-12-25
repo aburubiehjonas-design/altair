@@ -7,12 +7,10 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense, expenseInputs, stopExpense } from "@/lib/services/finance/expenses";
-import {
-  CATEGORY_SYNC_MAX,
-  pennylaneOverview,
-  runPennylaneSync,
-  savePennylaneToken,
-} from "@/lib/services/finance/pennylane";
+import { CATEGORY_SYNC_MAX } from "@/lib/services/finance/pennylane-synchro";
+import { pennylaneOverview } from "@/lib/services/finance/pennylane-apercu";
+import { runPennylaneSync } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { diagnosePennylane } from "@/lib/services/finance/pennylane-diagnostic";
 import { payables } from "@/lib/services/finance/payables";
 import { cashPosition } from "@/lib/services/finance/cash-position";

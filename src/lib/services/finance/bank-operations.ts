@@ -12,7 +12,7 @@ import { Money, addDays } from "@/lib/finance";
 import { isCreditNote } from "@/lib/pennylane/categories";
 import { notDueInPennylane, pennylaneList, transactionToJustify, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { connection } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
 
 export const OPERATIONS_PAGE = 50;
 /**

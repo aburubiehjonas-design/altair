@@ -15,7 +15,7 @@ const sharp = fromNext("sharp");
 const DIR = "public/site";
 // Ces images de partage sont dessinées par `scripts/site-partage.mjs` : ne pas les remplacer par un simple recadrage.
 const DESSINEES = Object.keys(JSON.parse(readFileSync(new URL("./site-partage.json", import.meta.url), "utf8")));
-const WIDTHS = { d: [640, 960, 1280], t: [480, 800], m: [280] };
+const WIDTHS = { d: [640, 960, 1280], t: [480, 800], m: [280, 420] };
 
 for (const f of readdirSync(DIR)) {
   const m = /^(.+)-(d|t|m)\.webp$/.exec(f);
