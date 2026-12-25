@@ -149,6 +149,21 @@ describe("QCM", () => {
     b = await quizBoard(A.ctx, est, "2026-12-20");
     expect([b.chosen, b.positions.length]).toEqual([["Chef de rang"], 3]);
   });
+  it("la date de l'affiche suit sa version, pas les réglages du QCM (C05-084)", async () => {
+    const old = new Date("2026-01-05T10:00:00Z");
+    const G = schema.salesGuides;
+    await db.update(G).set({ updatedAt: old }).where(eq(G.establishmentId, est));
+    const before = await salesGuide(A.ctx, est);
+    await saveQuizSettings(A.ctx, est, settings, false);
+    await redrawQuiz(A.ctx, est);
+    const step = before.steps[0]!;
+    await saveStep(A.ctx, est, step, step.id);
+    expect(await salesGuide(A.ctx, est)).toMatchObject({ version: before.version, updatedAt: old });
+    await saveStep(A.ctx, est, { ...step, instruction: `${step.instruction} Merci.` }, step.id);
+    const after = await salesGuide(A.ctx, est);
+    expect(after.version).toBe(before.version + 1);
+    expect(after.updatedAt!.getTime()).toBeGreaterThan(old.getTime());
+  });
   it("rien dans Mon espace sans activation ; la note d'information d'abord", async () => {
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
     await saveQuizSettings(A.ctx, est, settings, true, db, "2026-12-21");

@@ -3,6 +3,8 @@ import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenL
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
+import { parisHHMM } from "@/lib/team/clock";
+import { runningNightShift } from "@/lib/team/night-shift";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -45,6 +47,18 @@ export default async function MyPlanningApp({
     myCounters(s.ctx, { today }),
     myQuizStatus(s.ctx).catch(logged("mon-planning", null)),
   ]);
+  // Après minuit, le service d'hier soir encore en cours. Dans la nuit de dimanche à lundi, il est dans l'autre semaine.
+  const hhmm = parisHHMM(new Date());
+  const night =
+    sp.date || hhmm >= "12:00"
+      ? null
+      : runningNightShift(
+          mondayOf(today) === today
+            ? await myPlanningWeek(s.ctx, addDays(today, -1)).then((x) => x.shifts, logged("mon-planning", []))
+            : w.shifts,
+          today,
+          hhmm,
+        );
   const changed = new Set(w.myChange?.days ?? []);
   const atParis = (d: Date) =>
     d
@@ -97,6 +111,15 @@ export default async function MyPlanningApp({
   return (
     <>
       <h1 className="mb-3 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
+      {night && (
+        <div className="mb-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm" data-night-shift>
+          <p className="font-semibold text-fg">Votre service en cours</p>
+          <p className="text-xs text-muted">
+            Depuis hier {night.startTime}, fin prévue à {night.endTime}
+            {night.place ? ` (en prêt : ${night.place})` : ""}
+          </p>
+        </div>
+      )}
       {/* v0.272 : périodes envoyées à signer par le responsable. */}
       {toSign.length > 0 && (
         <Link

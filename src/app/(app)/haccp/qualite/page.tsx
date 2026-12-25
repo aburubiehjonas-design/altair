@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
@@ -204,37 +205,44 @@ export default async function QualitePage({
                       </tr>
                     </thead>
                     <tbody>
-                      {stats.map((r) => (
-                        <tr key={r.recipeId}>
-                          <td>{r.recipeName}</td>
-                          <td data-label="Contrôles" className="num text-right">
-                            {r.count}
-                          </td>
-                          <td data-label="Conformes" className="num text-right">
-                            <Badge
-                              tone={
-                                r.conform === r.count ? "success" : r.conform * 10 >= r.count * 8 ? "warning" : "danger"
-                              }
-                            >
-                              {r.conform} / {r.count}
-                            </Badge>
-                          </td>
-                          <td data-label="Trop légères" className="num text-right">
-                            {r.light}
-                          </td>
-                          <td data-label="Trop lourdes" className="num text-right">
-                            {r.heavy}
-                          </td>
-                          <td data-label="Dressage KO" className="num text-right">
-                            {r.platingKo}
-                          </td>
-                          <td data-label="Écart moyen" className="num text-right">
-                            {r.avgDeltaG === null
-                              ? "—"
-                              : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}
-                          </td>
-                        </tr>
-                      ))}
+                      <StagedRows
+                        first={30}
+                        rows={stats.map((r) => (
+                          <tr key={r.recipeId}>
+                            <td>{r.recipeName}</td>
+                            <td data-label="Contrôles" className="num text-right">
+                              {r.count}
+                            </td>
+                            <td data-label="Conformes" className="num text-right">
+                              <Badge
+                                tone={
+                                  r.conform === r.count
+                                    ? "success"
+                                    : r.conform * 10 >= r.count * 8
+                                      ? "warning"
+                                      : "danger"
+                                }
+                              >
+                                {r.conform} / {r.count}
+                              </Badge>
+                            </td>
+                            <td data-label="Trop légères" className="num text-right">
+                              {r.light}
+                            </td>
+                            <td data-label="Trop lourdes" className="num text-right">
+                              {r.heavy}
+                            </td>
+                            <td data-label="Dressage KO" className="num text-right">
+                              {r.platingKo}
+                            </td>
+                            <td data-label="Écart moyen" className="num text-right">
+                              {r.avgDeltaG === null
+                                ? "—"
+                                : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}
+                            </td>
+                          </tr>
+                        ))}
+                      />
                     </tbody>
                   </table>
                   <MotsDuTableau
@@ -259,45 +267,50 @@ export default async function QualitePage({
                 <EmptyState title="Aucun contrôle">Rien pour l&apos;instant.</EmptyState>
               ) : (
                 <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
-                  {checks.slice(0, 100).map((c) => {
-                    const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
-                    return (
-                      <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
-                        <div className="min-w-0">
-                          <p className="font-medium">
-                            {c.recipeName}{" "}
-                            <span className="text-xs font-normal text-muted">
-                              · {fmtDateTime(c.checkedAt)} · {c.by}
-                            </span>
-                          </p>
-                          <p className="text-xs">
-                            {c.weightG ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · ` : ""}
-                            {VERDICT_LABEL[w.verdict]}
-                            {w.deltaG !== null && w.verdict !== "conforme"
-                              ? ` (${deltaText(w.deltaG, w.deltaPermille)})`
-                              : ""}
-                            {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}
-                            {c.temperatureOk === false ? " · température non conforme" : ""}
-                          </p>
-                          {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {c.hasPhoto && (
-                            <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
-                              <Img
-                                src={`/haccp/qualite/photo?id=${c.id}`}
-                                alt={`Assiette ${c.recipeName}`}
-                                className="h-14 w-20 rounded-xl border border-border object-cover"
-                              />
-                            </a>
-                          )}
-                          <Badge tone={c.conform ? "success" : "danger"}>
-                            {c.conform ? "Conforme" : "Non conforme"}
-                          </Badge>
-                        </div>
-                      </li>
-                    );
-                  })}
+                  <StagedRows
+                    first={30}
+                    rows={checks.slice(0, 100).map((c) => {
+                      const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
+                      return (
+                        <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                          <div className="min-w-0">
+                            <p className="font-medium">
+                              {c.recipeName}{" "}
+                              <span className="text-xs font-normal text-muted">
+                                · {fmtDateTime(c.checkedAt)} · {c.by}
+                              </span>
+                            </p>
+                            <p className="text-xs">
+                              {c.weightG
+                                ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · `
+                                : ""}
+                              {VERDICT_LABEL[w.verdict]}
+                              {w.deltaG !== null && w.verdict !== "conforme"
+                                ? ` (${deltaText(w.deltaG, w.deltaPermille)})`
+                                : ""}
+                              {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}
+                              {c.temperatureOk === false ? " · température non conforme" : ""}
+                            </p>
+                            {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {c.hasPhoto && (
+                              <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
+                                <Img
+                                  src={`/haccp/qualite/photo?id=${c.id}`}
+                                  alt={`Assiette ${c.recipeName}`}
+                                  className="h-14 w-20 rounded-xl border border-border object-cover"
+                                />
+                              </a>
+                            )}
+                            <Badge tone={c.conform ? "success" : "danger"}>
+                              {c.conform ? "Conforme" : "Non conforme"}
+                            </Badge>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  />
                 </ul>
               )}
             </Card>

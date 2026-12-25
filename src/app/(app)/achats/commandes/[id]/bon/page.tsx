@@ -61,7 +61,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
         </div>
       </section>
       <div role="region" aria-label="Produits" tabIndex={0} className="mt-6 overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[34rem] border-collapse print:min-w-0">
+        <table className="w-full min-w-136 border-collapse print:min-w-0">
           <thead>
             <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
               <th className="py-2">Réf.</th>

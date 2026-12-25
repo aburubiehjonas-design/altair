@@ -46,7 +46,7 @@ async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMa
     .where(and(eq(I.organizationId, organizationId), isNull(I.archivedAt)));
   if (!items.length) return [];
   const labels = await dbx
-    .selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
+    .select({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
     .from(schema.purchaseInvoiceLines)
     .where(
       and(
@@ -54,6 +54,9 @@ async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMa
         sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
       ),
     )
+    // Les libellés les plus courants d'abord : le plafond gardait des lignes au hasard, et le rapprochement changeait (C12-113).
+    .groupBy(schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
+    .orderBy(sql`count(*) DESC`, schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
     .limit(5000);
   const offers = await dbx
     .select({

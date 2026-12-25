@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
+import { souffleur } from "@/lib/web/souffleur";
 import { and, asc, between, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
@@ -1153,31 +1154,45 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
 async function avisQuiParlent(d: Demande, mot: string): Promise<Bloc> {
   assertPermission(d.ctx, "reviews.view");
   const V = schema.reviews;
-  const lusAvis = await db
-    .select({ note: V.rating, texte: V.text, le: V.reviewedOn })
-    .from(V)
-    .where(
-      and(
-        eq(V.organizationId, d.ctx.organizationId),
-        inArray(V.establishmentId, d.ids),
-        sql`coalesce(${V.text}, '') <> ''`,
-        ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
-      ),
-    )
-    .orderBy(desc(V.reviewedOn))
-    .limit(3000);
   // « Bruit » se lit aussi dans « bruyant » : les quatre premières lettres d'un mot long suffisent.
   const racine = mot.length > 5 ? mot.slice(0, -2) : mot.replace(/[sx]$/, "");
-  const cites = lusAvis.filter((x) =>
-    normaliser(x.texte!)
-      .split(" ")
-      .some((w) => w.startsWith(racine)),
-  );
+  // Tous les avis, par paquets (C12-118) : au-delà de 3 000, les plus anciens n'étaient pas lus et la réponse disait « aucun ».
+  const PAQUET = 2000;
+  const souffle = souffleur();
+  const cites: { note: number; texte: string | null; le: string }[] = [];
+  let nbLus = 0;
+  for (let debut = 0; ; debut += PAQUET) {
+    const paquet = await db
+      .select({ note: V.rating, texte: V.text, le: V.reviewedOn })
+      .from(V)
+      .where(
+        and(
+          eq(V.organizationId, d.ctx.organizationId),
+          inArray(V.establishmentId, d.ids),
+          sql`coalesce(${V.text}, '') <> ''`,
+          ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
+        ),
+      )
+      .orderBy(desc(V.reviewedOn), V.id)
+      .limit(PAQUET)
+      .offset(debut);
+    nbLus += paquet.length;
+    for (const x of paquet) {
+      await souffle();
+      if (
+        normaliser(x.texte!)
+          .split(" ")
+          .some((w) => w.startsWith(racine))
+      )
+        cites.push(x);
+    }
+    if (paquet.length < PAQUET) break;
+  }
   return blocChiffres("avis", d, null, {
     titre: `Avis qui parlent de « ${mot} »`,
     texte: cites.length
-      ? `${pluriel(cites.length, "avis contient", "avis contiennent")} ce mot, sur ${lusAvis.length} avec un texte.`
-      : `Aucun avis ne contient le mot « ${mot} », sur ${lusAvis.length} avec un texte.`,
+      ? `${pluriel(cites.length, "avis contient", "avis contiennent")} ce mot, sur ${nbLus} avec un texte.`
+      : `Aucun avis ne contient le mot « ${mot} », sur ${nbLus} avec un texte.`,
     chiffres: [],
     certitude: "partielle",
     sources: ["Avis reçus dans Réputation"],

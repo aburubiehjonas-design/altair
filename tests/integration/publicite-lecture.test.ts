@@ -175,6 +175,20 @@ describe("publicité en lecture", () => {
     const read = () => syncAdSpend(TODAY, new Date(NOW.getTime() + (h += 7) * 3_600_000), undefined, fake);
     await db.update(schema.organizations).set({ modulePacks: ["haccp", "marketing"] });
     await setAdBudget(A.ctx, est, "meta", "900");
+    // C16-131 : sujet coupé par tous, rien n'est noté ; rallumé, l'alerte part.
+    const P = schema.notificationPreferences;
+    await db.insert(P).values(
+      (["in_app", "push", "email"] as const).map((channel) => ({
+        organizationId: A.org.id,
+        userId: A.ctx.userId,
+        category: "publicite",
+        channel,
+        enabled: false,
+      })),
+    );
+    await read();
+    expect(await bell()).toHaveLength(0);
+    await db.delete(P).where(eq(P.category, "publicite"));
     await read();
     await read();
     const [n, ...others] = await bell();

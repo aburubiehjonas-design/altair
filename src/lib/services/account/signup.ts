@@ -48,6 +48,8 @@ import {
 import { enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { platformMail } from "@/lib/services/core/mail";
+import { BOITE_PLATEFORME } from "@/lib/services/account/password-reset";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { slugify } from "@/lib/services/account/setup";
 
 type Meta = { ip: string | null; userAgent: string | null };
@@ -301,6 +303,9 @@ async function issueVerification(
   mail: { organizationId: string; cfg: MailConfig },
   ip: string | null,
 ) {
+  // Limites par compte et de la boîte d'ALTAIR : tenues même si les demandes arrivent ensemble (C13-128).
+  await unSeulGeste(tx, `lien-compte:${user.id}`);
+  await unSeulGeste(tx, BOITE_PLATEFORME);
   const [recent] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.accountInvites)
@@ -509,7 +514,7 @@ export async function registerRestaurant(
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
   const v = parsed.data;
-  const policy = validatePasswordPolicy(v.password);
+  const policy = validatePasswordPolicy(v.password, v.email);
   if (policy) return { ok: false, error: policy };
   if (!(await reserverPlace(meta.ip, "signup", 60, SIGNUP_LIMITS.perIpHour, dbx)))
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };

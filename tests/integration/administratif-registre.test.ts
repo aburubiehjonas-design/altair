@@ -370,6 +370,11 @@ describe("accident et document unique", () => {
     await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
     const v = await publishDuerp(A.ctx, e, { note: "Création", authorName: "Direction Fictive" });
     expect(await before()).toBeNull();
+    // Le même jour, mais noté après la publication : à relire (C06-150).
+    const after = await addAccident(A.ctx, { ...accident, establishmentId: e, circumstances: "Le soir (fictif)" }, T);
+    expect(await before()).toBe(T);
+    await cancelAccident(A.ctx, after.id, "Essai");
+    expect(await before()).toBeNull();
     const piece = async () => (await adminBoard(A.ctx, e, { only: ["duerp"] })).pieces[0]!;
     expect((await piece()).state).toBe("pret");
     await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "brulure", situation: "Friteuse" });
@@ -434,16 +439,24 @@ describe("accident et document unique", () => {
     await stop("accident_travail", 23, 20);
     await stop("accident_trajet", 10, 8);
     await stop("accident_travail", 7, 6, "refusee");
+    // Notés il y a longtemps : la déclaration n'est plus rappelée.
+    await db.execute(
+      sql`UPDATE absence_requests SET created_at = ${back(8).toISOString()}::timestamptz WHERE employee_id = ${p.id}`,
+    );
     expect(await todo()).toEqual([]);
     expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBeNull();
     await stop("accident_travail", 5, 2);
     const list = await todo();
-    expect(list).toEqual([expect.stringMatching(/à relire après un accident/)]);
+    // Les arrêts viennent d'être notés : le délai de 48 heures se rappelle en premier (C06-151).
+    expect(list).toEqual([
+      expect.stringMatching(/à déclarer sous 48 h/),
+      expect.stringMatching(/à relire après un accident/),
+    ]);
     // Donnée de santé : ni le nom ni la date de l'arrêt.
     expect(list.join()).not.toMatch(/Sacha|Fictif/);
     expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBe(day(30));
     await publishDuerp(A.ctx, e, { note: "Relu après accident", authorName: "Direction Fictive" });
-    expect(await todo()).toEqual([]);
+    expect(await todo()).toEqual([expect.stringMatching(/à déclarer sous 48 h/)]);
   });
 });
 

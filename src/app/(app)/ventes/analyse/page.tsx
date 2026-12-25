@@ -494,7 +494,7 @@ export default async function SalesDetailPage({
               {products.length === 0 ? (
                 <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p>
               ) : (
-                <div className="max-h-[36rem] overflow-auto">
+                <div className="max-h-144 overflow-auto">
                   <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                     <thead>
                       <tr>

@@ -1,3 +1,5 @@
+import { souffleur } from "@/lib/web/souffleur";
+import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { and, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -90,17 +92,51 @@ export async function getSalesDetail(
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
   ]);
+  // Des dizaines de milliers de lignes de caisse : entre deux étapes, le serveur répond aux autres personnes (C12-115).
+  await auTourSuivant();
+  const lines = sales.map(toLine),
+    previousLines = previous ? previous.map(toLine) : null;
+  await auTourSuivant();
   return computeSalesDetail({
     period,
     previousPeriod: opts.compare ?? null,
-    lines: sales.map(toLine),
-    previousLines: previous ? previous.map(toLine) : null,
+    lines,
+    previousLines,
     filters: safeFilters(ctx, opts.filters ?? {}),
     servicePeriods,
     withServerDetail,
     lastSyncAt,
     isDemo: org?.isDemo ?? false,
   });
+}
+
+/**
+ * `buildTickets` jour par jour, du plus récent au plus ancien : même liste dans le même ordre (le jour est son premier
+ * critère de tri), mais un mois de caisse ne bloque plus le serveur d'un seul tenant (C12-115).
+ */
+async function ticketsByDay(
+  lines: readonly ReturnType<typeof toLine>[],
+  payments: readonly ReturnType<typeof toPayment>[],
+  servicePeriods: Parameters<typeof buildTickets>[2],
+) {
+  const byDay = <T extends { businessDate: string }>(xs: readonly T[]) => {
+    const out = new Map<string, T[]>();
+    for (const x of xs) {
+      const day = out.get(x.businessDate);
+      if (day) day.push(x);
+      else out.set(x.businessDate, [x]);
+    }
+    return out;
+  };
+  const sold = byDay(lines),
+    paid = byDay(payments);
+  const souffle = souffleur();
+  const out: ReturnType<typeof buildTickets> = [];
+  for (const day of [...sold.keys()].sort().reverse()) {
+    await souffle();
+    for (const t of buildTickets(sold.get(day)!, paid.get(day), servicePeriods)) out.push(t);
+  }
+  return out;
 }
 
 /** Liste paginée des tickets de la période (recherche par numéro, produit ou code article ; filtres ; tri). */
@@ -118,12 +154,15 @@ export async function listTickets(
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     getOrganization(ctx, dbx),
   ]);
+  await auTourSuivant();
   const lines = sales.map(toLine);
-  const tickets = buildTickets(lines, payments.map(toPayment), servicePeriods);
+  const tickets = await ticketsByDay(lines, payments.map(toPayment), servicePeriods);
+  await auTourSuivant();
   const withServerDetail = hasPermission(ctx, "team.view");
   const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
   const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T =>
     withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
+  await auTourSuivant();
   return {
     ...res,
     rows: res.rows.map(strip),

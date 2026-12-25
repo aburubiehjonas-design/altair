@@ -50,13 +50,15 @@ const TODAY: [string, string][] = [
     "Avec le module Finance et votre compte Pennylane : tout le groupe ou un seul établissement, comparé à l'an dernier. IA.LTAIR répond aussi à « Quel restaurant gagne le plus ? ».",
   ],
   [
-    "Structure juridique",
-    "Sociétés, participations et établissements, tels qu'ils existent réellement dans votre groupe.",
+    "Comparaison des établissements",
+    "L'hygiène du jour, le coût matière et le bénéfice : trois tableaux où vos restaurants sont côte à côte. Le classement des achats peut arriver par e-mail chaque lundi.",
   ],
 ];
 const SOON: [string, string][] = [
-  ["Comparaison des établissements", "les mêmes indicateurs côte à côte, sur un seul écran."],
-  ["Alertes et tableaux de bord de groupe", "avec le module Pilotage."],
+  [
+    "Tableau de bord de groupe",
+    "toutes les activités et toutes les alertes sur un seul écran, avec le module Pilotage.",
+  ],
 ];
 
 export default async function GroupsPage() {
@@ -135,9 +137,9 @@ export default async function GroupsPage() {
         <SectionHead
           eyebrow="Bientôt"
           title="Ce qui arrive ensuite."
-          lead="Nous préférons vous le dire clairement : ces deux vues ne sont pas encore ouvertes aux membres. Elles arriveront avec le module Pilotage, dans le même compte."
+          lead="Nous préférons vous le dire clairement : cette vue n'est pas encore ouverte aux membres. Elle arrivera dans le même compte."
         />
-        <ul className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-2">
+        <ul className="mx-auto mt-12 grid max-w-2xl gap-3">
           {SOON.map(([t, d], i) => (
             <li
               key={t}

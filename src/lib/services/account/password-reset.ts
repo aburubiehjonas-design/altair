@@ -31,6 +31,7 @@ import {
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 export class ResetError extends DomainError {}
@@ -40,6 +41,9 @@ export const RESET_MAX_PER_HOUR = 3;
 /** Limite globale des liens envoyés par la boîte de la plateforme (protège cette boîte contre l'envoi en masse). */
 export const PLATFORM_RESET_MAX_PER_HOUR = 30;
 type Meta = { ip: string | null; userAgent: string | null };
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Une demande à la fois quand la boîte d'ALTAIR compte ce qu'elle a déjà envoyé. */
+export const BOITE_PLATEFORME = "boite-plateforme";
 
 /**
  * Les comptes sont communs à toutes les organisations : un lien qui fixe le mot de passe (invitation, lien donné par un
@@ -147,12 +151,14 @@ export async function assertAttachable(
  * organisation ; les invitations d'une autre organisation ne sont pas touchées.
  */
 export async function createResetToken(
-  tx: DB,
+  tx: Tx,
   organizationId: string,
   userId: string,
   createdBy: string,
   ttlMs: number,
 ) {
+  // Deux liens demandés au même instant : le second attend et annule le premier (C13-128).
+  await unSeulGeste(tx, `lien-compte:${userId}`);
   await tx
     .update(schema.accountInvites)
     .set({ usedAt: new Date() })
@@ -194,40 +200,42 @@ export async function requestPasswordReset(
     await recordFailure(meta.ip, "login", dbx);
     return { ok: true, sent: false };
   }
-  const [recent] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.accountInvites)
-    .where(
-      and(
-        eq(schema.accountInvites.userId, user.id),
-        eq(schema.accountInvites.purpose, "reset"),
-        gt(schema.accountInvites.createdAt, new Date(Date.now() - 3_600_000)),
-      ),
-    );
-  if ((recent?.n ?? 0) >= RESET_MAX_PER_HOUR) return { ok: true, sent: false };
-  const orgs = await dbx
-    .select({ organizationId: schema.memberships.organizationId, role: schema.memberships.role })
-    .from(schema.memberships)
-    .where(eq(schema.memberships.userId, user.id))
-    .orderBy(asc(schema.memberships.createdAt), asc(schema.memberships.id));
-  // Une seule boîte possible : celle de sa seule organisation, sinon celle d'une organisation dont la personne est propriétaire.
-  // Sinon rien n'est envoyé (la personne demande un lien à son administrateur).
-  const home = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
-  if (home) {
-    const { organizationId } = home;
-    // Propriétaire ou administrateur : la boîte d'ALTAIR seulement, tant qu'elle existe (limite de l'heure comprise).
-    const direction = home.role === "owner" || home.role === "admin";
-    const platform = await platformResetMailbox(dbx, organizationId, user, direction);
-    if (platform === "limite" && direction) return { ok: true, sent: false };
-    const own = platform && platform !== "limite" ? null : await activeMailConfig(organizationId, dbx);
-    const box: { organizationId: string; cfg: MailConfig; kind: string; via: "organisation" | "plateforme" } | null =
-      platform && platform !== "limite"
-        ? platform
-        : own
-          ? { organizationId, cfg: own, kind: "invitation", via: "organisation" }
-          : null;
-    if (!box) return { ok: true, sent: false };
-    const sent = await dbx.transaction(async (tx) => {
+  // Limites par compte, par restaurant et de la boîte d'ALTAIR : tenues même si les demandes arrivent ensemble (C13-128).
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `lien-compte:${user.id}`);
+    const [recent] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.accountInvites)
+      .where(
+        and(
+          eq(schema.accountInvites.userId, user.id),
+          eq(schema.accountInvites.purpose, "reset"),
+          gt(schema.accountInvites.createdAt, new Date(Date.now() - 3_600_000)),
+        ),
+      );
+    if ((recent?.n ?? 0) >= RESET_MAX_PER_HOUR) return { ok: true, sent: false };
+    const orgs = await tx
+      .select({ organizationId: schema.memberships.organizationId, role: schema.memberships.role })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.userId, user.id))
+      .orderBy(asc(schema.memberships.createdAt), asc(schema.memberships.id));
+    // Une seule boîte possible : celle de sa seule organisation, sinon celle d'une organisation dont la personne est propriétaire.
+    // Sinon rien n'est envoyé (la personne demande un lien à son administrateur).
+    const home = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
+    if (home) {
+      const { organizationId } = home;
+      // Propriétaire ou administrateur : la boîte d'ALTAIR seulement, tant qu'elle existe (limite de l'heure comprise).
+      const direction = home.role === "owner" || home.role === "admin";
+      const platform = await platformResetMailbox(tx, organizationId, user, direction);
+      if (platform === "limite" && direction) return { ok: true, sent: false };
+      const own = platform && platform !== "limite" ? null : await activeMailConfig(organizationId, tx);
+      const box: { organizationId: string; cfg: MailConfig; kind: string; via: "organisation" | "plateforme" } | null =
+        platform && platform !== "limite"
+          ? platform
+          : own
+            ? { organizationId, cfg: own, kind: "invitation", via: "organisation" }
+            : null;
+      if (!box) return { ok: true, sent: false };
       const { token, expiresAt } = await createResetToken(
         tx,
         organizationId,
@@ -263,11 +271,10 @@ export async function requestPasswordReset(
           ...(box.via === "plateforme" ? { via: "plateforme", mailOrganizationId: box.organizationId } : {}),
         },
       });
-      return ok;
-    });
-    return { ok: true, sent, organizationId: box.organizationId };
-  }
-  return { ok: true, sent: false };
+      return { ok: true, sent: ok, organizationId: box.organizationId };
+    }
+    return { ok: true, sent: false };
+  });
 }
 
 /** Liens de nouveau mot de passe envoyés par la boîte de la plateforme pour un même restaurant, par heure (v0.376). */
@@ -286,7 +293,7 @@ export const PLATFORM_RESET_MAX_PER_ORG_HOUR = 10;
  * Direction : un compte déjà connecté suffit, même créé par une autre organisation (propriétaire de plusieurs sociétés).
  */
 async function platformResetMailbox(
-  dbx: DB,
+  dbx: Tx,
   organizationId: string,
   user: {
     id: string;
@@ -320,6 +327,7 @@ async function platformResetMailbox(
   if (!org || org.isDemo || org.suspendedAt) return null;
   const mail = await platformMail(dbx);
   if (!mail || !mail.isTest || mail.organizationId === organizationId) return null;
+  await unSeulGeste(dbx, BOITE_PLATEFORME);
   const hourAgo = new Date(Date.now() - 3_600_000);
   const [perOrg] = await dbx
     .select({ n: sql<number>`count(*)::int` })
@@ -374,10 +382,10 @@ export async function completePasswordReset(
   /** Notifications de l'appareil d'où part la demande : gardées s'il était déjà celui de la personne. */
   keepPushId: string | null = null,
 ) {
-  const policy = validatePasswordPolicy(password);
-  if (policy) throw new ResetError(policy);
   const r = await loadReset(token, dbx);
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
+  const policy = validatePasswordPolicy(password, r.user.email);
+  if (policy) throw new ResetError(policy);
   const passwordHash = await hashPassword(password);
   return dbx.transaction(async (tx) => {
     // Le compte d'abord, puis ses liens : même ordre que Mon compte, sinon deux gestes simultanés se bloquent.

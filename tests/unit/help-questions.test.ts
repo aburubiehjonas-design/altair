@@ -71,7 +71,11 @@ const QUESTIONS: Record<string, string[]> = {
   "comparer-deux-pdf": ["comparer deux documents", "comparer deux pdf"],
   "verifier-la-signature-dun-pdf": ["vérifier une signature"],
   "exporter-ses-clients": ["exporter mes clients", "fichier clients excel"],
-  "reclamer-un-ecart-au-fournisseur": ["montant à réclamer au fournisseur", "facturé trop cher"],
+  "reclamer-un-ecart-au-fournisseur": [
+    "il manque des cartons dans la livraison",
+    "montant à réclamer au fournisseur",
+    "facturé trop cher",
+  ],
   "effacer-les-donnees-dun-client": ["effacer un client", "supprimer une fiche client", "rgpd client"],
   "rapprocher-une-facture-de-la-banque": [
     "rapprocher une facture",
@@ -135,7 +139,7 @@ const QUESTIONS: Record<string, string[]> = {
   "transferer-la-direction": ["transférer la direction"],
   "supprimer-un-restaurant": ["supprimer un restaurant", "supprimer ma société"],
   "relier-les-ventes-aux-fiches": ["meilleur plat"],
-  "obtenir-plus-davis": ["changer le logo"],
+  "obtenir-plus-davis": ["avoir plus d'etoiles", "changer le logo"],
   "retirer-un-produit": ["archiver un produit utilisé dans une recette", "ingrédient archivé", "supprimer un produit"],
   "relier-une-tablette": ["la tablette est déconnectée"],
   "comparer-les-salaires-aux-ventes": ["salaires sur ventes"],
@@ -307,7 +311,6 @@ const QUESTIONS: Record<string, string[]> = {
     "livraison en deux fois",
     "livraison en retard",
     "fournisseur livre pas",
-    "il manque des cartons dans la livraison",
   ],
   "demander-un-avoir": [
     "demande d'avoir déjà faite",
@@ -338,7 +341,6 @@ const QUESTIONS: Record<string, string[]> = {
     "tripadvisor",
     "mauvais avis google",
     "quelqu'un a mis une etoile",
-    "avoir plus d'etoiles",
   ],
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
   "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],

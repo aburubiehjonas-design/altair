@@ -1,0 +1,97 @@
+/** IA.LTAIR : calculs dont la question donne tous les nombres. Attendus posés à la main (C15-269, C15-270). */
+import { describe, expect, it } from "vitest";
+import { calculette } from "@/lib/ialtair/calculette";
+import { calculer, memeCalcul } from "@/lib/ialtair/savoir";
+import { normaliser } from "@/lib/ialtair/texte";
+
+const plat = (s?: string) => s?.replace(/[\u202f\u00a0]/g, " ");
+const dire = (q: string) => plat(calculette(normaliser(q))?.texte);
+const prix = (q: string) => plat(calculer(normaliser(q))?.texte);
+
+describe("prix de vente : une marge n'est pas un coût matière", () => {
+  it.each([
+    // Coût 9 € et 75 % de marge : le coût est le quart du prix, donc 36 €, et non 9 ÷ 0,75 = 12 €.
+    [
+      "prix de vente pour un coût de 9 euros avec 75 % de marge",
+      "Prix de vente : 36,00 € HT, soit 39,60 € TTC avec une TVA de 10 %.",
+    ],
+    ["coût 9 euros marge 70 %", "Prix de vente : 30,00 € HT, soit 33,00 € TTC avec une TVA de 10 %."],
+    [
+      "un plat me coûte 3 euros je veux un food cost de 30 %",
+      "Prix de vente : 10,00 € HT, soit 11,00 € TTC avec une TVA de 10 %.",
+    ],
+    ["prix de vente pour un coût de 4,50 à 30 %", "Prix de vente : 15,00 € HT, soit 16,50 € TTC avec une TVA de 10 %."],
+    ["un vin acheté 8 euros vendu 32", "Marge : 24,00 € HT par portion, soit 75 % du prix."],
+  ])("« %s »", (q, attendu) => {
+    expect(prix(q)).toBe(attendu);
+  });
+  it("la suite refait le même calcul", () => {
+    const avant = normaliser("à combien je dois vendre une entrecôte qui me coûte 9 euros");
+    const refait = (suite: string, de = avant) => prix(memeCalcul(de, normaliser(suite)) ?? "");
+    expect(refait("et avec 75 % de marge")).toMatch(/^Prix de vente : 36,00 € HT/);
+    expect(refait("et à 25 % de coût matière")).toMatch(/^Prix de vente : 36,00 € HT/);
+    expect(refait("et s'il coûte 12 euros")).toMatch(/ 40,00 € HT/);
+    expect(refait("et à 10 %", normaliser("250 euros HT en TTC à 20 %"))).toBe("250,00 € HT font 275,00 € TTC.");
+    expect(memeCalcul(avant, "et la semaine derniere")).toBeNull();
+  });
+});
+
+describe("calculette", () => {
+  it.each([
+    ["j'ai vendu 80 plats à 15 euros ça fait combien", "80 plats à 15,00 € font 1 200,00 €."],
+    ["7 h 30 fois 5 jours", "7 h 30 × 5 = 37 h 30."],
+    [
+      "3 personnes à 12,50 € de l'heure pendant 5 heures",
+      "187,50 € pour 15 h de travail, avant cotisations patronales.",
+    ],
+    [
+      "combien d'heures dans un mois à 39 heures",
+      "39 heures par semaine font 169 heures par mois en moyenne, pauses non payées à part.",
+    ],
+    [
+      "500 euros de vente par jour ça fait combien par mois",
+      "15 000,00 € pour 30 jours ouverts, ou 13 000,00 € pour 26 jours, avec un jour de fermeture par semaine.",
+    ],
+    ["prix au kilo si 250 grammes coûtent 4 euros", "16,00 € le kilo."],
+    ["prix au litre si 75 cl coûtent 6 euros", "8,00 € le litre."],
+    ["combien de portions dans 5 kg à 180 grammes", "27 portions de 180 g, avant pertes (épluchage, parage, cuisson)."],
+    ["remise de 10 % sur 45 euros", "Il reste 40,50 € à payer : la remise est de 4,50 €."],
+    ["coefficient pour 70 % de marge", "Coefficient 3,33 : le prix de vente HT est le coût multiplié par ce nombre."],
+    [
+      "quel prix pour gagner 10 euros sur un plat qui coûte 4 euros",
+      "14,00 € HT, soit 15,40 € TTC avec une TVA de 10 %.",
+    ],
+  ])("« %s »", (q, attendu) => {
+    expect(dire(q)).toBe(attendu);
+  });
+  it("baisser ses prix : 100 ÷ 95, soit 5,3 % de ventes en plus", () => {
+    expect(dire("si je baisse mes prix de 5 % je dois vendre combien en plus")).toMatch(
+      /^Il faut vendre 5,3 % de plus/,
+    );
+  });
+  it.each([
+    "combien de plats vendus hier",
+    "si j'augmente mes prix de 5 %",
+    "si j'embauche un serveur à 2000 euros",
+    "prix au kilo du beurre",
+    "prix au litre si 250 grammes coûtent 4 euros",
+    "combien de portions dans 5 kg à 0 grammes",
+    "coefficient pour 100 % de marge",
+    "10 jours à 15 euros",
+    "ca du 12 novembre",
+  ])("laisse passer « %s »", (q) => {
+    expect(dire(q)).toBeUndefined();
+  });
+  // Audit 360°, chantier 13, tour 52 : une fin de phrase répétée ne doit jamais bloquer le serveur.
+  it.each([" ca fait en tout", " ca fait combien au total", " en tout", " cela donne quoi", " combien"])(
+    "une fin répétée se lit d'un trait : « %s »",
+    (fin) => {
+      const debut = performance.now();
+      for (const n of [1, 12, 28]) {
+        dire(`12 plats à 15 €${fin.repeat(n)} !x`);
+        dire(`12 plats à 15 €${fin.repeat(n)} alors`);
+      }
+      expect(performance.now() - debut).toBeLessThan(1_000);
+    },
+  );
+});

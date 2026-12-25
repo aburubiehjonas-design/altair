@@ -4,6 +4,7 @@
  * Un objectif n'est jamais un chiffre réalisé ; le réalisé reste une estimation de gestion (Pennylane fait foi).
  * Mois en cours : l'objectif en montant est ramené au prorata des jours écoulés pour juger « à date ».
  */
+import { souffleur } from "@/lib/web/souffleur";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -524,7 +525,13 @@ async function resultsFor(ctx: AccessContext, establishmentId: string, periods: 
     .sort()
     .pop()!;
   const inputs = await loadOperatingInputs(ctx, [establishmentId], { from, to }, dbx);
-  return periods.map((p) => operatingResultFromInputs(inputs, p, [establishmentId], false));
+  const souffle = souffleur();
+  const out: ReturnType<typeof operatingResultFromInputs>[] = [];
+  for (const p of periods) {
+    await souffle();
+    out.push(operatingResultFromInputs(inputs, p, [establishmentId], false));
+  }
+  return out;
 }
 
 function checkGrowth(raw: string) {

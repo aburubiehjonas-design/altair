@@ -1,4 +1,5 @@
 import { LateSalesAlert } from "@/components/finance/late-sales";
+import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
@@ -350,6 +351,7 @@ export default async function MyMoneyPage({
               )
             }
           />
+          <UninvoicedAlert warnings={b?.total.line.profitBeforeTax.warnings ?? []} />
           {gap && y1 && (
             <div className="mb-4" data-purchases-gap>
               <Alert tone="warning" title="Achats sans doute incomplets : le bénéfice est trop beau">
@@ -521,7 +523,7 @@ export default async function MyMoneyPage({
                 <p className="flex justify-between gap-3 border-b border-border pb-1.5 text-xs font-medium text-muted">
                   <span>{unit}</span>
                   <span className="ml-auto">CA HT</span>
-                  <span className="w-[7.5rem] text-right">Bénéfice avant impôt</span>
+                  <span className="w-30 text-right">Bénéfice avant impôt</span>
                 </p>
                 <ul className="divide-y divide-border sm:hidden" data-section="money-list">
                   {(b.hourly
@@ -568,7 +570,7 @@ export default async function MyMoneyPage({
                             <Amount f={r.line.revenueHt} />
                             <Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} />
                           </span>
-                          <span className="num ml-auto w-[7.5rem] shrink-0 text-right">
+                          <span className="num ml-auto w-30 shrink-0 text-right">
                             <Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong />
                           </span>
                         </summary>

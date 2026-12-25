@@ -4,6 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createProduct } from "@/lib/services/purchasing/products";
 import { getRecipe, listRecipes, saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
 import { importRecipes, planRecipeImport } from "@/lib/services/purchasing/recipe-import";
+import { listItems } from "@/lib/services/purchasing/stock";
 import { extractRecipes } from "@/lib/imports/recipe-file";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -105,6 +106,42 @@ describe("Import de fiches techniques (v0.325)", () => {
     const r = await importRecipes(A.ctx, extractRecipes(t).recipes, { createMissing: true });
     expect([r.created.length, r.productsCreated]).toEqual([1, 2]);
     expect((await getRecipe(A.ctx, r.created[0]!.id))!.cost.totalCost).toBeNull();
+  });
+
+  it("préfère le nom exact d'une préparation à un produit qui commence pareil (C03-213)", async () => {
+    await createProduct(A.ctx, { name: "Sauce tomate en boîte", unit: "kg", category: "food" });
+    await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food" });
+    await createProduct(A.ctx, { name: "Beurre demi-sel", unit: "kg", category: "food" });
+    const prep = await saveRecipe(A.ctx, null, {
+      name: "Fond brun",
+      course: "preparation",
+      portions: "1",
+      yieldQuantity: "1",
+      yieldUnit: "L",
+      lines: [],
+    });
+    await setRecipeArchived(A.ctx, prep.id, true);
+    const t = [
+      ["Fiche", "Portions", "Rendement", "Ingrédient", "Quantité", "Unité"],
+      ["Sauce tomate", "1", "2 L", "Sucre", "10", "g"],
+      ["Pâtes", "8 à 10", "", "Sauce tomate", "20", "cl"],
+      ["Rôti", "4", "", "Fond brun", "10", "cl"],
+      ["Tartine", "1", "", "Beurre", "10", "g"],
+      ["Salade", "1", "", "Vinaigre de vin", "2", "cl"],
+      ["Cocktail", "1", "", "Vermouth rouge", "2", "cl"],
+    ];
+    const plan = await planRecipeImport(A.ctx, extractRecipes(t).recipes, false);
+    const by = Object.fromEntries(plan.recipes.map((r) => [r.name, r]));
+    expect(by["Pâtes"]!.lines[0]!.match).toMatchObject({ kind: "file", name: "Sauce tomate" });
+    expect(by["Pâtes"]!.problems.join(" ")).toContain("portions « 8 à 10 » illisibles");
+    expect(by["Rôti"]!.problems.join(" ")).toContain("est archivée");
+    expect(by["Tartine"]!.problems.join(" ")).toContain("plusieurs produits possibles");
+    await importRecipes(A.ctx, extractRecipes(t).recipes, { createMissing: true, only: ["Salade", "Cocktail"] });
+    const made = (await listItems(A.ctx)).filter((i) => /^(Vinaigre|Vermouth)/.test(i.name));
+    expect(made.map((i) => [i.name, i.category]).sort()).toEqual([
+      ["Vermouth rouge", "beverage"],
+      ["Vinaigre de vin", "food"],
+    ]);
   });
 
   it("ne voit ni ne touche les produits d'une autre organisation", async () => {

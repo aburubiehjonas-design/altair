@@ -12,6 +12,8 @@ import {
   isFileKind,
   type FileKind,
 } from "@/lib/fichiers/rules";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
+import { cleEnvoi, exigerMemeCompte } from "@/lib/web/envoi-par-compte";
 import {
   ecouterFichiers,
   etatFichiers,
@@ -46,36 +48,49 @@ export function UploadForm({
   // Gardé hors de l'écran : l'envoi continue si l'on change d'onglet, et le résultat attend au retour.
   const { step, done, error, left } = useSyncExternalStore(
     ecouterFichiers,
-    () => etatFichiers(establishmentId),
+    () => etatFichiers(cleEnvoi(establishmentId)),
     etatFichiersServeur,
   );
-  const setStep = (s: string) => noterFichiers(establishmentId, { step: s });
 
-  useEffect(() => () => quitterFichiers(establishmentId), [establishmentId]);
+  useEffect(() => {
+    const cle = cleEnvoi(establishmentId);
+    return () => quitterFichiers(cle);
+  }, [establishmentId]);
   useEffect(() => {
     if (left.length && zone.current) keepChosen(zone.current, left);
   }, [left]);
 
-  async function sendOne(file: File, kind: FileKind, fileDate: string, label: string): Promise<string | null> {
+  async function sendOne(
+    file: File,
+    kind: FileKind,
+    fileDate: string,
+    compte: string | null,
+    setPercent: (percent: number) => void,
+  ): Promise<string | null> {
     if (file.size > MAX_FILE_BYTES) return `${file.name} : ${frSize(file.size)}, ${frSize(MAX_FILE_BYTES)} au plus.`;
+    exigerMemeCompte(compte);
     const start = await startFileUploadAction({ size: file.size, fileName: file.name });
     if (!start.ok) return `${file.name} : ${start.message}`;
     for (let i = 0; i < start.chunks; i++) {
-      if (start.chunks > 1) setStep(`${label} ${Math.round((i / start.chunks) * 100)} %`);
+      if (start.chunks > 1) setPercent(Math.round((i / start.chunks) * 100));
       const part = new FormData();
       part.set("uploadId", start.uploadId);
       part.set("index", String(i));
       part.set("chunk", file.slice(i * start.chunkBytes, Math.min(file.size, (i + 1) * start.chunkBytes)), "part");
+      exigerMemeCompte(compte);
       const r = await putFileChunkAction(part);
       if (!r.ok) return `${file.name} : ${r.message}`;
     }
+    exigerMemeCompte(compte);
     const r = await finishFileUploadAction({ uploadId: start.uploadId, establishmentId, kind, title: "", fileDate });
     return r.ok ? null : `${file.name} : ${r.message}`;
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (etatFichiers(establishmentId).step) return;
+    const compte = compteOuvert();
+    const cle = cleEnvoi(establishmentId, compte);
+    if (etatFichiers(cle).step) return;
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
     const chosen = form.getAll("files").filter((f): f is File => f instanceof File && !!f.name);
@@ -84,7 +99,7 @@ export function UploadForm({
     const choice = String(form.get("kind") ?? "");
     const fileDate = String(form.get("fileDate") ?? "");
     if (!files.length) {
-      noterFichiers(establishmentId, { error: empty.join(" ") || "Choisissez un ou plusieurs fichiers." });
+      noterFichiers(cle, { error: empty.join(" ") || "Choisissez un ou plusieurs fichiers." });
       return;
     }
     const errors: string[] = [...empty];
@@ -96,9 +111,9 @@ export function UploadForm({
     try {
       for (const [n, file] of files.entries()) {
         const label = files.length > 1 ? `Envoi ${n + 1} / ${files.length}…` : "Envoi…";
-        setStep(label);
+        noterFichiers(cle, { step: label });
         const kind = isFileKind(choice) ? choice : guessKind(file.name, "autre");
-        const err = await sendOne(file, kind, fileDate, label);
+        const err = await sendOne(file, kind, fileDate, compte, (p) => noterFichiers(cle, { step: `${label} ${p} %` }));
         rest.delete(file);
         if (err) errors.push(err);
         else {
@@ -114,7 +129,7 @@ export function UploadForm({
           : `Envoi interrompu : « ${[...rest][0]!.name} » reste choisi. Vérifiez votre connexion, puis touchez « Ranger ».`,
       );
     }
-    noterFichiers(establishmentId, {
+    noterFichiers(cle, {
       done: !ok ? null : ok > 1 ? `${ok} fichiers rangés.` : `Fichier rangé dans « ${place} ».`,
       error: errors.join(" · ") || null,
       left: interrupted ? [...rest] : [],
