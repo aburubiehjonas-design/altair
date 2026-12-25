@@ -12,7 +12,8 @@ import { cn } from "./cn";
 
 export type SettingsTone = "haccp" | "achats" | "rh" | "marketing" | "reglages" | "pilotage" | "finance" | "clients";
 
-const TONE: Record<SettingsTone, string> = {
+/** Fond et couleur d'une pastille d'icône, par module. */
+export const SETTINGS_TONE: Record<SettingsTone, string> = {
   haccp: "bg-[var(--mod-haccp-soft)] text-[var(--mod-haccp)]",
   achats: "bg-[var(--mod-achats-soft)] text-[var(--mod-achats)]",
   rh: "bg-[var(--mod-rh-soft)] text-[var(--mod-rh)]",
@@ -54,7 +55,7 @@ export function SettingsGroup({
     <section {...data}>
       <h2 className="mb-2 flex items-center gap-2 px-1 text-lead font-semibold text-fg">
         {Icon && tone && (
-          <span aria-hidden className={cn("grid h-5 w-5 place-items-center rounded-md", TONE[tone])}>
+          <span aria-hidden className={cn("grid h-5 w-5 place-items-center rounded-md", SETTINGS_TONE[tone])}>
             <Icon className="h-3.5 w-3.5" />
           </span>
         )}
@@ -84,7 +85,7 @@ function RowBody({
   return (
     <>
       {Icon && (
-        <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", TONE[tone])}>
+        <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", SETTINGS_TONE[tone])}>
           <Icon className="h-4 w-4" />
         </span>
       )}

@@ -11,7 +11,8 @@ import { strFromU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
-import { unitFromText } from "@/lib/purchasing/product-images";
+import { isMeasureUnit } from "@/lib/finance/stock";
+import { readFileUnit } from "@/lib/purchasing/file-unit";
 import { fileVatColumn } from "@/lib/purchasing/import-vat";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
@@ -393,11 +394,17 @@ export function parsePriceCell(raw: string): string | null {
   return d.isNegative() ? null : d.toFixed();
 }
 
-/** « 12,50 €/kg », « 12,50 € HT / L » : le prix et l'unité écrits dans la même case (C03-230). */
-function priceWithUnit(raw: string): { price: string | null; unit: string | null } {
-  const m = raw.length <= 60 ? /^(.*\d.*?)\s*(?:\/|par)\s*([a-zé]{1,10})\.?$/i.exec(raw.trim()) : null;
-  const unit = m && unitFromText(m[2]!) ? m[2]! : null;
-  return { price: parsePriceCell(unit ? m![1]! : raw), unit };
+/**
+ * « 12,50 €/kg », « 0,55 €/pièce », « 12 €/100 g » : le prix et l'unité écrits dans la même case (C03-230). Cette unité dit de
+ * quoi c'est le prix : « 12,50 €/kg » à côté de « Colis 5 kg » devenait 2,50 € le kilo (C19-234). La colonne garde la main
+ * quand la case ne nomme qu'un contenant qu'elle détaille (« 24 €/carton », « Carton 6 x 75 cl »).
+ */
+function priceWithUnit(raw: string, column: string | null): { price: string | null; unit: string | null } {
+  const m = raw.length <= 60 ? /^(.*\d.*?)\s*(?:\/|par)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})\.?$/i.exec(raw.trim()) : null;
+  const own = m && readFileUnit(m[2]!);
+  if (!m || !own) return { price: parsePriceCell(raw), unit: column };
+  const detail = isMeasureUnit(own.unit) || own.unit === "pièce" ? null : readFileUnit(column);
+  return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]! };
 }
 
 /** Repère l'en-tête et extrait les lignes de prix. */
@@ -418,8 +425,8 @@ export function extractPriceRows(table: string[][]): PriceList {
         name = at(row, "name"),
         rawPrice = at(row, "price") ?? "";
       if (!ref && !name) continue;
-      const read = priceWithUnit(rawPrice);
-      rows.push({ line: j + 1, ref, name, unit: at(row, "unit") ?? read.unit, price: read.price, rawPrice });
+      const read = priceWithUnit(rawPrice, at(row, "unit"));
+      rows.push({ line: j + 1, ref, name, unit: read.unit, price: read.price, rawPrice });
       if (rows.length > MAX_PRICE_LIST_ROWS)
         throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
     }

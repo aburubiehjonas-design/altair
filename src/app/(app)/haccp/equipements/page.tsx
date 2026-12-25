@@ -169,6 +169,7 @@ export default async function EquipmentPage({
                                   hidden={{ id: e.id }}
                                   className="space-y-0"
                                   submit="Supprimer"
+                                  quoi={e.name}
                                   pending="…"
                                   confirm={`Supprimer « ${e.name} » ? S'il a déjà des relevés, ils restent dans les registres.`}
                                   buttonClass="inline-flex h-8 items-center rounded-btn px-2.5 max-sm:h-11 text-meta font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"

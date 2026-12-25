@@ -27,6 +27,7 @@ import {
 } from "@/lib/reputation/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { ReputationPolicyError } from "@/lib/reputation/rules";
 const P = schema.reputationPolicies;
@@ -187,7 +188,8 @@ export async function reviewRecipients(
 export type ReputationPolicySaveInput = Parameters<typeof parsePolicyInput>[0];
 
 /** Enregistre le réglage de l'organisation ou d'un établissement (et, pour un établissement, la signature des réponses). */
-export async function saveReputationPolicy(ctx: AccessContext, input: ReputationPolicySaveInput, dbx: DB = defaultDb) {
+export const saveReputationPolicy = recommenceSiDoublon(saveReputationPolicyUneFois);
+async function saveReputationPolicyUneFois(ctx: AccessContext, input: ReputationPolicySaveInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.manage");
   const v = parsePolicyInput(input);
   // Le réglage de l'organisation s'applique à tous les établissements : refusé à un accès restreint.
@@ -269,7 +271,8 @@ export async function saveReputationPolicy(ctx: AccessContext, input: Reputation
  * N'écrit que les textes de l'établissement : action, mots-clés, ton, langue, mots interdits, alertes et signature déjà
  * enregistrés restent intacts. Texte vide = réponse écrite par ALTAIR (règles héritées).
  */
-export async function saveReplyTexts(
+export const saveReplyTexts = recommenceSiDoublon(saveReplyTextsUneFois);
+async function saveReplyTextsUneFois(
   ctx: AccessContext,
   establishmentId: string,
   texts: Partial<Record<LevelKey, string>>,

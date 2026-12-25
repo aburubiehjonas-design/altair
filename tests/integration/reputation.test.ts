@@ -8,6 +8,8 @@ import {
   getReview,
   getSettings,
   importReviews,
+  reviewFigures,
+  unansweredReviews,
   listReviews,
   saveNote,
   saveReply,
@@ -124,6 +126,13 @@ describe("réputation", () => {
     const { rows, stats } = await listReviews(A.ctx, { selection: est }, TODAY);
     expect(stats).toMatchObject({ count: 3, average: "3.7" });
     // Appli MARKETING : la liste seule, mêmes avis, sans les chiffres.
+    // Accueil : mêmes nombres que la page Avis, sans relire la liste (C10-056).
+    expect(await reviewFigures(A.ctx, est, TODAY)).toEqual(stats);
+    const open = rows.filter((r) => !r.repliedAt);
+    expect(await unansweredReviews(A.ctx, est)).toEqual({
+      count: open.length,
+      low: open.filter((r) => r.rating <= 2).length,
+    });
     const light = await listReviews(A.ctx, { selection: est, statistics: false }, TODAY);
     expect(light.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));
     expect(light.stats.count).toBe(0);

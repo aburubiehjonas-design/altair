@@ -13,6 +13,7 @@ import { addDays, isClock, normalizeLabelKey, periodsOverlap } from "@/lib/finan
 import { writeAudit } from "@/lib/services/core/audit";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class SalesSettingsError extends DomainError {}
 
@@ -185,7 +186,8 @@ export async function archiveFamily(ctx: AccessContext, id: string, now: Date = 
   });
 }
 
-export async function setFamilyRule(
+export const setFamilyRule = recommenceSiDoublon(setFamilyRuleUneFois);
+async function setFamilyRuleUneFois(
   ctx: AccessContext,
   input: { kind: "category" | "product"; label: string; familyId: string },
   dbx: DB = defaultDb,
@@ -279,9 +281,18 @@ export async function listUnmappedLabels(
     inArray(S.establishmentId, establishmentIds),
     gte(S.businessDate, since),
   );
-  const [cats, prods, rules] = await Promise.all([
-    dbx.selectDistinct({ v: S.category }).from(S).where(where).orderBy(asc(S.category)).limit(2000),
-    dbx.selectDistinct({ v: S.product }).from(S).where(where).orderBy(asc(S.product)).limit(2000),
+  const [labels, rules] = await Promise.all([
+    // Catégories et produits en une seule lecture des ventes (deux avant, C10-056).
+    dbx
+      .select({
+        category: S.category,
+        product: S.product,
+        isProduct: sql<boolean>`grouping(${S.category}) = 1`,
+      })
+      .from(S)
+      .where(where)
+      .groupBy(sql`grouping sets ((${S.category}), (${S.product}))`)
+      .orderBy(asc(S.category), asc(S.product)),
     // C19-055 : une correspondance vers une famille archivée ne classe plus rien, le libellé redevient à classer.
     dbx
       .select({ kind: R.matchKind, key: R.matchKey })
@@ -299,7 +310,16 @@ export async function listUnmappedLabels(
     }
     return [...out.values()].sort((a, b) => a.localeCompare(b, "fr"));
   };
-  return { categories: pick("category", cats), products: pick("product", prods) };
+  return {
+    categories: pick(
+      "category",
+      labels.filter((l) => !l.isProduct).map((l) => ({ v: l.category })),
+    ),
+    products: pick(
+      "product",
+      labels.filter((l) => l.isProduct).map((l) => ({ v: l.product })),
+    ),
+  };
 }
 
 export const since90Days = (today: string) => addDays(today, -90);
@@ -318,7 +338,8 @@ export async function listServicePeriods(ctx: AccessContext, establishmentIds: s
     .orderBy(asc(P.establishmentId), asc(P.sortOrder), asc(P.startTime));
 }
 
-export async function saveServicePeriod(
+export const saveServicePeriod = recommenceSiDoublon(saveServicePeriodUneFois);
+async function saveServicePeriodUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { id?: string; name: string; start: string; end: string },

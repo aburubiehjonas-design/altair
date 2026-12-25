@@ -8,7 +8,7 @@ import { listCompanies, listEstablishments } from "@/lib/services/account/struct
 import { coversCompany } from "@/lib/services/core/scope";
 import { employerOf } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
-import { mentionsHref } from "@/lib/team/contract-mentions";
+import { MENTION_SIRET, mentionsHref } from "@/lib/team/contract-mentions";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
 import { SettingsDisclosure, SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
@@ -97,16 +97,21 @@ export default async function AdminPage({
             const needs = contractNeeds.get(e.id) ?? [];
             const address =
               [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée";
+            // Une information absente se dit une seule fois : dans la phrase des contrats si elle la réclame, sinon ici.
+            const ids = [
+              e.siret ? `SIRET ${e.siret}` : needs.includes(MENTION_SIRET) ? "" : "SIRET non renseigné",
+              e.apeCode ? `APE ${e.apeCode}` : "APE non renseigné",
+              e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée",
+            ]
+              .filter(Boolean)
+              .join(" · ");
             const where = (
               <>
                 <span className="block sm:truncate">
                   {address} · {companyName} ·{" "}
                   {ESTABLISHMENT_KIND_LABEL[e.kind as keyof typeof ESTABLISHMENT_KIND_LABEL] ?? e.kind}
                 </span>
-                <span className="num block sm:truncate">
-                  SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} ·{" "}
-                  {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}
-                </span>
+                {ids && <span className="num block whitespace-normal">{ids}</span>}
                 {needs.length > 0 && (
                   <span className="block whitespace-normal text-wait-deep">
                     {/* Audit design D-16 (v0.755) : au téléphone, une ligne ; la liste complète reste sur la fiche du
@@ -126,6 +131,8 @@ export default async function AdminPage({
               <div>
                 <SettingsLink
                   href={needs.length ? mentionsHref(e.id, needs) : `/administration/etablissements/${e.id}`}
+                  icon={Store}
+                  tone="reglages"
                   label={e.name}
                   hint={where}
                   value={value}
@@ -133,7 +140,11 @@ export default async function AdminPage({
                 />
                 {/* Audit 360° C07-001 : chaque partie de la fiche à un toucher (avant : ouvrir la fiche, puis l'onglet). */}
                 {canTeam && (
-                  <nav aria-label={`Fiche de ${e.name}`} className="flex flex-wrap gap-x-4 px-4 pb-2" data-fiche-links>
+                  <nav
+                    aria-label={`Fiche de ${e.name}`}
+                    className="flex flex-wrap gap-x-4 pb-2 pl-14 pr-4"
+                    data-fiche-links
+                  >
                     {FICHE_PARTS.map((p) => (
                       <Link
                         key={p.label}

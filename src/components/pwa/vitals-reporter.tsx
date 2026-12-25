@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ComponentType } from "react";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
+import { whenIdle } from "@/lib/web/au-repos";
 
 /**
  * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : LCP, INP, CLS, FCP, TTFB et erreurs du navigateur
@@ -40,16 +41,6 @@ function onMetric(m: Metric) {
       path: location.pathname,
       value: Math.round(m.value * (m.name === "CLS" ? 1000 : 1)) / (m.name === "CLS" ? 1000 : 1),
     });
-}
-
-/** Au repos du navigateur, ou après 3 s (Safari n'a pas `requestIdleCallback`). */
-function whenIdle(run: () => void): () => void {
-  if (typeof requestIdleCallback === "function") {
-    const id = requestIdleCallback(run, { timeout: 5000 });
-    return () => cancelIdleCallback(id);
-  }
-  const id = setTimeout(run, 3000);
-  return () => clearTimeout(id);
 }
 
 export function VitalsReporter() {

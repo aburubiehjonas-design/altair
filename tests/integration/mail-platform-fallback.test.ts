@@ -274,6 +274,9 @@ describe("boîte ALTAIR en secours", () => {
     const send = (title: string, est: string, kind = "haccp_en_retard") =>
       dispatchNotification(db, R.org.id, [R.userId], { category: "hygiene", kind, title, href: `/haccp?e=${est}` });
     const D = schema.notificationDeliveries;
+    // Un essai plus haut a laissé cette adresse refusée : au repos (C16-150), puis oublié pour la suite.
+    expect((await send("Avant", "a")).email).toBe(0);
+    await db.delete(O).where(and(eq(O.organizationId, R.org.id), eq(O.status, "echec")));
     expect((await send("Ouverture", "a")).email).toBe(1);
     expect(await send("Midi et 1 autre", "a")).toMatchObject({ email: 0, inApp: 1 });
     // Autre restaurant, autre sujet, ou premier e-mail refusé : il part.
