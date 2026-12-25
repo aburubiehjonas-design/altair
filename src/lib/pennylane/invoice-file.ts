@@ -125,9 +125,11 @@ export function feeFromText(text: string): string | null {
   let total = new D(0);
   let found = false;
   for (const row of text.split(/\r?\n/)) {
+    // Une ligne de frais tient en quelques dizaines de signes.
+    if (row.length > 1000) continue;
     const n = normalizeLabel(row);
     if (!FEE.test(n) || /\b(adresse|livre a|date|offert|gratuit|franco)\b/.test(n)) continue;
-    const amounts = [...row.matchAll(/(\d{1,3}(?:[ .  ]\d{3})*,\d{2}|\d+\.\d{2})(?!\d)/gu)]
+    const amounts = [...row.matchAll(/(?<!\d)(\d{1,3}(?:[ .\u00a0\u202f]\d{3}){1,4},\d{2}|\d{1,13}[.,]\d{2})(?!\d)/gu)]
       .map((m) => parseFrenchAmount(m[1]!))
       .filter((x): x is string => x !== null);
     const last = amounts[amounts.length - 1];
