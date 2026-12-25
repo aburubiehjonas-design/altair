@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "template-packs.ts":
+    "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":
     "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
   "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",

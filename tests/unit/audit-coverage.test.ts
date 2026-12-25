@@ -22,6 +22,7 @@ const EXEMPT: Record<string, string> = {
   "administratif-contenu.ts":
     "texte tiré d'un fichier déjà déposé (dépôt journalisé), relu par le planificateur pour la recherche : aucune action d'une personne",
   "weather.ts": "météo publique mise en cache, aucune personne",
+  "template-packs.ts": "interne : le nombre de lignes changées est écrit au journal par l'appelant (product.update)",
   "recipe-doses.ts":
     "interne : le nombre de lignes changées est écrit au journal par l'appelant (product.update, purchase_item.content_unit)",
   "public-data.ts":

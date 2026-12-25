@@ -1,5 +1,7 @@
+import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { moveRecipeDosesUnchecked } from "./recipe-doses";
+import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { lossQuantityInStock } from "@/lib/purchasing/loss-units";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -285,16 +287,19 @@ export async function updateProduct(
   input: ProductInput,
   dbx: DB = defaultDb,
   uniteVue?: string | null,
+  /** Cases que la personne n'a pas touchées : elles gardent ce qu'une mercuriale, une réception ou un collègue y a mis entre-temps. */
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const { allergensVerified, ...data } = productSchema.parse(input);
-  data.family = await orgFamily(ctx, data.family, dbx);
+  const { allergensVerified, ...typed } = productSchema.parse(input);
+  typed.family = await orgFamily(ctx, typed.family, dbx);
   const [before] = await dbx
     .select()
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!before) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+  const data = garder(typed, before, inchanges);
   // Unité corrigée : même nombre, autre nom ; les offres fournisseurs suivent. Jamais figée (porteur, 14/12/2026), même pour kg ou L
   // d'un produit déjà utilisé : les quantités et prix enregistrés gardent leur nombre (l'écran le dit avant d'enregistrer).
   const relabel = data.unit !== before.unit;
@@ -368,6 +373,7 @@ export async function updateProduct(
         // « 1 bouteille » dans une fiche technique devient « 1 fût », même nombre : le coût du plat reste connu et inchangé.
         recipeLines = await moveRecipeDosesUnchecked(tx, ctx.organizationId, id, before.unit, data.unit, (q) => q);
       }
+      const templateLines = await repackTemplatesUnchecked(tx, ctx.organizationId, id, before, row!);
       if (priceChanged)
         await tx.insert(schema.catalogPriceChanges).values({
           organizationId: ctx.organizationId,
@@ -386,7 +392,7 @@ export async function updateProduct(
         entityType: "purchase_item",
         entityId: id,
         before,
-        after: recipeLines ? { ...row, recipeLines } : row,
+        after: { ...row, ...(recipeLines ? { recipeLines } : {}), ...(templateLines ? { templateLines } : {}) },
         ...(supplierChanged ? { reason: "Nouveau fournisseur principal : allergènes à revérifier" } : {}),
       });
       return row!;
@@ -633,7 +639,14 @@ export function parseOverstockDays(raw: string | null | undefined): number | nul
 export async function saveStockSettings(
   ctx: AccessContext,
   establishmentId: string,
-  rows: { itemId: string; minStock?: string | null; targetStock?: string | null; overstockDays?: string | null }[],
+  rows: {
+    itemId: string;
+    minStock?: string | null;
+    targetStock?: string | null;
+    overstockDays?: string | null;
+    /** Unité affichée pendant la saisie : « 2 fûts » enregistrés après un passage en litres devenaient 2 L. */
+    unit?: string;
+  }[],
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "stock.manage");
@@ -662,7 +675,7 @@ export async function saveStockSettings(
   });
   if (!parsed.length) return 0;
   const owned = await dbx
-    .select({ id: schema.purchaseItems.id })
+    .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
     .from(schema.purchaseItems)
     .where(
       and(
@@ -674,6 +687,13 @@ export async function saveStockSettings(
       ),
     );
   if (owned.length !== new Set(parsed.map((p) => p.itemId)).size) throw new ProductError("Produit inconnu.");
+  const seen = new Map(rows.map((r) => [r.itemId, r.unit]));
+  const moved = owned.find((i) => seen.get(i.id) && seen.get(i.id) !== i.unit);
+  if (moved)
+    throw new ProductError(
+      `« ${moved.name} » se compte maintenant en ${moved.unit} : rechargez la page, puis vérifiez ses seuils.`,
+      { code: "conflit" },
+    );
   await dbx.transaction(async (tx) => {
     for (const p of parsed) {
       await tx
