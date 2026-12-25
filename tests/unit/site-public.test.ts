@@ -820,3 +820,15 @@ it("accueil : une capture n'est demandée qu'au premier regard sur son onglet, e
   expect(ex).toMatch(/role="status">\s*\{choisi && `\$\{role\.label\}/);
   expect(ex).toContain("prefers-reduced-motion: reduce");
 });
+
+// Tour 28 (25/12) : la question « et si Internet coupe ? » n'avait pas de réponse sur le site.
+describe("site : ce qui marche sans Internet", () => {
+  it("la FAQ répond, et chaque geste cité a sa file d'attente dans l'application", () => {
+    const a = FAQ.find((f) => f.q.includes("Internet coupe"))!.a;
+    expect(a).toContain("attend l'accord du responsable");
+    expect(a).toContain("demande une connexion");
+    expect(readFileSync("src/lib/haccp/offline-queue.ts", "utf8")).toContain("OFFLINE_KEY");
+    expect(readFileSync("src/components/purchasing/offline-queue.tsx", "utf8")).toContain("useOfflineQueue");
+    expect(readFileSync("src/app/(app)/pointeuse/actions.ts", "utf8")).toContain("kioskOfflineAction");
+  });
+});
