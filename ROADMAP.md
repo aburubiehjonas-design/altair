@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3290)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
+**25/12/2026 (v0.2247)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
