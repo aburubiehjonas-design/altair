@@ -55,6 +55,17 @@ describe("Même page, autre adresse : les champs suivent (audit 360°, C11-085)"
     expect([liste.value, coche.checked, texte.value]).toEqual(["bistrot", false, "Alex"]);
   });
 
+  it("une liste sans valeur de départ revient à son premier choix, jamais à rien", () => {
+    const motif = el("SELECT", { type: "select-one", value: "casse" }, { defaultValue: "casse" });
+    // Le navigateur ne choisit rien quand la valeur demandée n'existe pas.
+    Object.defineProperty(motif, "value", { set: () => Object.assign(motif, { selectedIndex: -1 }), get: () => "" });
+    const s = suivreDeparts();
+    s.noter([motif]);
+    adresse(motif, {});
+    s.remettre([motif]);
+    expect(motif).toMatchObject({ selectedIndex: 0 });
+  });
+
   it("un champ commencé dont le départ n'a pas changé garde sa saisie", () => {
     const note = el("TEXTAREA", { type: "textarea", value: "Brouillon" }, {});
     const liste = el("SELECT", { type: "select-one", value: "b" }, { defaultValue: "a" });

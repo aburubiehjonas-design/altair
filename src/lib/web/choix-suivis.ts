@@ -55,6 +55,8 @@ export function suivreDeparts() {
       if (!remettre || avant === undefined || avant === d || e === document.activeElement) continue;
       if (typeof d === "boolean") (e as HTMLInputElement).checked = d;
       else (e as HTMLInputElement).value = d;
+      // Sans valeur de départ, une liste montre son premier choix, comme à l'ouverture de la page.
+      if ((e as HTMLSelectElement).selectedIndex === -1) (e as HTMLSelectElement).selectedIndex = 0;
     }
   };
   return {
