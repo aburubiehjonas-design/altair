@@ -5,6 +5,7 @@
  * C'est une aide à la saisie : le bulletin reste établi par le cabinet de paie (contingent, repos compensateur,
  * modulation, cadres au forfait et temps partiel aménagé ne sont pas traités).
  */
+import { addDays } from "@/lib/team/planning";
 import { paidAbsenceTenths, type PaidAbsenceDay } from "./hour-bank-absences";
 
 export const LEGAL_WEEK_MIN = 35 * 60;
@@ -184,6 +185,12 @@ export function mondaysOfMonth(month: string): string[] {
     if (d.getUTCDay() === 1) out.push(d.toISOString().slice(0, 10));
   }
   return out;
+}
+
+/** Semaines entières rattachées au mois : du premier lundi du mois au dimanche qui suit le dernier. */
+export function payrollSpan(month: string): { from: string; to: string } {
+  const mondays = mondaysOfMonth(month);
+  return { from: mondays[0]!, to: addDays(mondays[mondays.length - 1]!, 6) };
 }
 
 /** « 7,50 » : minutes en heures décimales, à la française (pour le cabinet). */
