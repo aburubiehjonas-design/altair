@@ -278,6 +278,27 @@ describe("Bon de livraison photographié", () => {
     expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
   });
 
+  it("ligne photographiée sur deux pages comptée une fois ; deux téléphones en même temps, aucune page perdue", async () => {
+    const page = (...noms: string[]) =>
+      scanDeliveryNote(
+        A.ctx,
+        po,
+        note({ ...BL, lignes: noms.map((libelle) => ({ ...BL.lignes[2], libelle })) }),
+        undefined,
+        undefined,
+        false,
+        true,
+      );
+    const labels = async () => (await deliveryNoteControl(A.ctx, po)).scan!.extracted!.lines.map((l) => l.label);
+    const start = await labels();
+    const a = await page("Persil plat", "Menthe");
+    expect(await labels()).toEqual([...start, "Menthe"]);
+    const both = await Promise.all([page("Aneth"), page("Cerfeuil")]);
+    expect((await labels()).sort()).toEqual([...start, "Menthe", "Aneth", "Cerfeuil"].sort());
+    for (const s of [...both, a]) await removeDeliveryNoteScan(A.ctx, po, s.scanId);
+    expect(await labels()).toEqual(start);
+  });
+
   it("page suivante sans première page : refusée", async () => {
     const o = (await getOrder(A.ctx, po))!;
     const other = (
