@@ -31,6 +31,8 @@ export type HelpGuide = {
   open: string;
   /** Droits nécessaires pour ouvrir la page ET faire le geste : le guide ne s'affiche pas sans eux. */
   needs: readonly Permission[];
+  /** Le bouton n'existe que dans ce cas : plusieurs restaurants, ou équipe gérée dans HACCP faute de module RH. */
+  when?: "plusieurs-restaurants" | "equipe-dans-haccp";
   /** Mots du métier qui ne sont pas dans le titre (recherche). */
   words: readonly string[];
   /** Autres pages où ce guide est proposé dans « Aide sur cette page » (avec `href`). */

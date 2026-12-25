@@ -109,7 +109,7 @@ const QUESTIONS: Record<string, string[]> = {
   "rouvrir-une-panne": ["rouvrir une panne", "devis mal saisi", "panne pas réparée"],
   "comparer-son-instagram": ["comparer mon instagram"],
   "valider-une-publication": ["publication en retard", "publication à valider"],
-  "preparer-une-campagne-du-groupe": ["campagne du groupe"],
+  "lancer-une-campagne-de-groupe": ["campagne du groupe"],
   "ajouter-une-hotte": ["ajouter une hotte"],
   "personnaliser-laccueil": ["personnaliser l'accueil", "masquer mise en place"],
   "retrouver-un-lot": ["clore un lot"],

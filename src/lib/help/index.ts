@@ -25,6 +25,11 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   ...SALARIE_GUIDES,
 ];
 
+/** Guides réunis avec un autre : leur ancienne adresse mène au guide qui reste. */
+export const RENAMED: Readonly<Record<string, string>> = {
+  "preparer-une-campagne-du-groupe": "lancer-une-campagne-de-groupe",
+};
+
 export const guideBySlug = (slug: string): HelpGuide | null => HELP_GUIDES.find((g) => g.slug === slug) ?? null;
 
 /** Ce que le compte peut faire : ses droits, et les pages ouvertes par son abonnement. */
@@ -73,7 +78,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y jai cest jarrive qu peux peut pouvoir pourrai pourra tout toute tous toutes temps toujours encore jamais deja vient viennent ete etait la-bas alors tres bien chose quelqu'un quelque tellement vraiment juste as avez avons ont sera ca lui eux nos vos notre votre rien besoin aimerais voudrais sais arrive arrivent",
+    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y jai cest jarrive qu peux peut pouvoir pourrai pourra tout toute tous toutes temps toujours encore jamais deja vient viennent ete etait la-bas alors tres bien chose quelqu'un quelque tellement vraiment juste as avez avons ont sera ca lui eux week end weekend matin midi apre midi doit doivent finalement debarque rentrer nos vos notre votre rien besoin aimerais voudrais sais arrive arrivent",
   ).split(" "),
 );
 
@@ -106,6 +111,8 @@ const ALIASES = keyed({
   absence: "malade absent absente",
   loyer: "crédit leasing",
   restaurant: "resto",
+  fournisseur: "grossiste",
+  relier: "connecter brancher raccorder",
   étiquette: "étiqueter",
   contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
 });
@@ -121,6 +128,13 @@ const VERBS = new Set(
 const WHOLE = new Set(["prime", "meteo", "retard", "pause", "repas"]);
 
 const usefulWords = (key: string) => key.split(" ").filter((x) => x && !EMPTY.has(x));
+
+/** Même famille de mot : « livré », « livreur » et « livraison » donnent « livr » ; il doit rester quatre lettres. */
+const stem = (w: string) =>
+  w.replace(
+    /^(.{4,}?)(?:issement|ation|ement|ment|aison|euse|eur|erai|era|ion|iez|ons|ait|ent|ant|er|ir|ee|ez|e|i|u)$/,
+    "$1",
+  );
 
 type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[]; groups: string[][] };
 const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
@@ -143,18 +157,20 @@ const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
  * Trois lettres suffisent au mot en train d'être tapé ; ailleurs, « bar » n'est pas le début de « barquette ».
  * Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes.
  */
-function wordScore(x: string, d: Indexed, typing = true): number {
+function wordScore(x: string, d: Indexed, typing = true, known = false): number {
   const whole = WHOLE.has(x);
   const start = (list: readonly string[]) =>
     x.length >= (typing ? 3 : 4) && !whole && list.some((y) => y.startsWith(x));
   // Même première lettre : « acompte » n'est pas une faute de frappe pour « compte » (C08-085).
-  const near = (list: readonly string[]) => !whole && list.some((y) => y[0] === x[0] && nearWord(x, y));
+  const near = (list: readonly string[]) => !whole && !known && list.some((y) => y[0] === x[0] && nearWord(x, y));
   if (d.title.includes(x)) return 10;
   if (d.words.includes(x)) return 9;
   if (start(d.title)) return 8;
   if (start(d.words)) return 7;
   if (near(d.title)) return 6;
   if (near(d.words)) return 5;
+  if (!whole && x.length >= 5 && [d.title, d.words].some((l) => l.some((y) => y.length >= 5 && stem(y) === stem(x))))
+    return 5;
   return d.body.includes(x) ? 2 : 0;
 }
 
@@ -308,11 +324,14 @@ export function searchHelp(
     const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
-      const s = docs.map((d) => Math.max(wordScore(x, d, x === all.at(-1)), alias ? wordScore(alias, d) - 2 : 0));
+      const known = docs.some((d) => d.title.includes(x) || d.words.includes(x));
+      const s = docs.map((d) =>
+        Math.max(wordScore(x, d, x === all.at(-1), known), alias ? wordScore(alias, d) - 2 : 0),
+      );
       // « salarié » est partout, « retard » presque nulle part : le mot rare dit de quoi on parle. Un mot inconnu de
       // tous les guides pèse peu : « combien il me reste en banque » parle de la banque.
-      const known = s.filter((v) => v >= 5).length;
-      return { s, weight: known ? 1 / Math.sqrt(known) : 0.4 };
+      const hit = s.filter((v) => v >= 5).length;
+      return { s, weight: hit ? 1 / Math.sqrt(Math.max(hit, 2)) : 0.25 };
     });
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items

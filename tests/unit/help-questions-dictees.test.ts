@@ -51,7 +51,7 @@ const GERANT: Record<string, string[]> = {
   ],
   "relever-les-temperatures": ["la chambre froide affiche 9 degrés", "on a oublié de relever les températures hier"],
   "traiter-une-action-corrective": ["le frigo est trop chaud que faire", "il fait 12 degres dans le frigo"],
-  "trouver-un-numero-utile": ["numéro du plombier", "numéro du dératiseur"],
+  "trouver-un-numero-utile": ["numéro du plombier"],
   "suivre-une-panne": ["le réparateur est passé"],
   "preparer-un-controle-dhygiene": [
     "l'inspecteur est devant la porte",

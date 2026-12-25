@@ -572,6 +572,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "compte fermé",
       "arrêter ALTAIR",
       "quitter ALTAIR",
+      "arrêter mon abonnement",
     ],
   },
   {
@@ -678,7 +679,13 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     href: "/notifications/preferences",
     open: "Mes notifications",
     needs: [],
-    words: ["notifications en congé", "notifications pendant mes vacances", "dérangé en congé", "je suis en congé"],
+    words: [
+      "notifications en congé",
+      "notifications pendant mes vacances",
+      "dérangé en congé",
+      "je suis en congé",
+      "dormir tranquille",
+    ],
   },
   {
     slug: "changer-de-restaurant-affiche",
@@ -925,7 +932,14 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     href: "/mon-planning/absences",
     open: "Absences",
     needs: ["self.view"],
-    words: ["annuler mon congé", "annuler une demande", "retirer", "me suis trompé de date"],
+    words: [
+      "annuler mon congé",
+      "annuler une demande",
+      "retirer",
+      "me suis trompé de date",
+      "je peux plus venir en vacances",
+      "je pars plus en vacances",
+    ],
   },
   {
     slug: "supprimer-mon-compte",
@@ -982,7 +996,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     href: "/mon-planning/acompte",
     open: "Acompte",
     needs: ["self.view"],
-    words: ["avance", "acompte", "argent", "salaire"],
+    words: ["avance", "acompte", "argent", "salaire", "argent avant la fin du mois"],
   },
   {
     slug: "annuler-mon-acompte",
@@ -1050,6 +1064,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "école",
       "cours",
       "préférence",
+      "je suis étudiant",
+      "je peux pas le mardi",
     ],
   },
   {
@@ -1196,6 +1212,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "prévenir",
       "e-mail",
       "rappel",
+      "téléphone sonne pas",
     ],
     pages: ["/mon-planning/notifications"],
   },
