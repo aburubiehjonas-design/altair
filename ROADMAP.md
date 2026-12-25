@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2970.0)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
+**25/12/2026 (v0.2211.1)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
 
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
