@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2265)** : Aide, tour 41 : la recherche compare le sens de la question à environ 700 phrases de tous les jours, sans service extérieur.
+
 **25/12/2026 (v0.2135)** : Aide, tour 40 : le sujet de la question compte plus que le verbe, mot inconnu dit franchement, « œuf » et « bœuf » bien lus.
 
 **25/12/2026 (v0.2115)** : Aide, questions dictées mieux comprises (383 questions neuves), guide « changer les infos d'un salarié », et six pages signalent ce qui attend dans un autre restaurant.
