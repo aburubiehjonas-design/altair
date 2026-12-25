@@ -313,28 +313,30 @@ export async function restoreArchivedItemUnchecked(
   unit: string,
 ): Promise<string | null> {
   const I = schema.purchaseItems;
-  const [row] = await dbx
-    .update(I)
-    .set({ archivedAt: null, updatedAt: new Date() })
-    .where(
-      and(
-        eq(I.organizationId, ctx.organizationId),
-        isNotNull(I.archivedAt),
-        sql`lower(${I.name}) = lower(${name.trim()})`,
-        sql`${I.unit} = ${unit}`,
-      ),
-    )
-    .returning({ id: I.id });
-  if (!row) return null;
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "product.restore",
-    entityType: "purchase_item",
-    entityId: row.id,
-    after: { source: "import" },
+  return await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(I)
+      .set({ archivedAt: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(I.organizationId, ctx.organizationId),
+          isNotNull(I.archivedAt),
+          sql`lower(${I.name}) = lower(${name.trim()})`,
+          sql`${I.unit} = ${unit}`,
+        ),
+      )
+      .returning({ id: I.id });
+    if (!row) return null;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "product.restore",
+      entityType: "purchase_item",
+      entityId: row.id,
+      after: { source: "import" },
+    });
+    return row.id;
   });
-  return row.id;
 }
 
 export async function createSupplier(ctx: AccessContext, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {
@@ -416,23 +418,29 @@ export async function updateSupplier(
   inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "purchases.manage");
-  const before = await getSupplier(ctx, id, dbx);
-  if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
-  if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
-  // Le franco est un montant et son unité : touché d'un côté, les deux viennent de la saisie.
-  const franco = inchanges.has("minOrderHt") && inchanges.has("minOrderUnit");
-  const garde = new Set([...inchanges].filter((k) => franco || !["minOrderHt", "minOrderUnit"].includes(k)));
-  const minimum = before.minOrderUnit ? before.minOrderQuantity : before.minOrderHt;
-  const enregistre = {
-    ...before,
-    // La base rend « 200.0000 », refusé à la saisie.
-    minOrderHt: minimum === null ? null : toDecimal(minimum).toString(),
-    minOrderUnit: before.minOrderUnit ?? "eur",
-  };
-  const merged = fusionner(input, enregistre as Partial<typeof input>, garde);
-  const data = await cleanFamily(ctx, supplierSchema.parse(merged), dbx);
+  if (!z.uuid().safeParse(id).success) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   try {
     return await dbx.transaction(async (tx) => {
+      // Relue en la tenant (C12-100) : deux enregistrements au même instant remettaient les cases de l'autre.
+      const [before] = await tx
+        .select()
+        .from(schema.suppliers)
+        .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)))
+        .for("no key update");
+      if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
+      if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
+      // Le franco est un montant et son unité : touché d'un côté, les deux viennent de la saisie.
+      const franco = inchanges.has("minOrderHt") && inchanges.has("minOrderUnit");
+      const garde = new Set([...inchanges].filter((k) => franco || !["minOrderHt", "minOrderUnit"].includes(k)));
+      const minimum = before.minOrderUnit ? before.minOrderQuantity : before.minOrderHt;
+      const enregistre = {
+        ...before,
+        // La base rend « 200.0000 », refusé à la saisie.
+        minOrderHt: minimum === null ? null : toDecimal(minimum).toString(),
+        minOrderUnit: before.minOrderUnit ?? "eur",
+      };
+      const merged = fusionner(input, enregistre as Partial<typeof input>, garde);
+      const data = await cleanFamily(ctx, supplierSchema.parse(merged), tx as unknown as DB);
       const [row] = await tx
         .update(schema.suppliers)
         .set(data)

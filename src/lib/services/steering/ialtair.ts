@@ -47,6 +47,7 @@ import {
   joursHabituels,
   demandeRecord,
   moisAClasser,
+  priseDemandee,
   produitsQuiBougentDans,
   demandeParDate,
   demandeDeparts,
@@ -101,6 +102,7 @@ import {
   nonCompris,
   nonPrisEnCompte,
   paiementDemande,
+  produitVendu,
   produitsVendus,
   quantiteVendue,
   salaireDUnePersonne,
@@ -130,6 +132,7 @@ import {
   type Lien,
   type Reponse,
 } from "@/lib/ialtair/reponse";
+import { relireSuite, type Avant } from "@/lib/ialtair/suites";
 import { classerSites } from "@/lib/ialtair/classement-sites";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
@@ -158,7 +161,7 @@ import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
 import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
-import { produitsQuiBougent } from "@/lib/services/steering/ialtair-produits";
+import { produitsQuiBougent, tauxDePrise } from "@/lib/services/steering/ialtair-produits";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
@@ -347,7 +350,7 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   resultat: ["Quelles sont mes plus grosses charges ?", "Quel est mon seuil de rentabilité ?"],
   charges: ["Quel est mon résultat estimé ?", "Quelles factures dois-je payer ?"],
   tresorerie: ["Quelles factures dois-je payer ?", "Quel CA est prévu la semaine prochaine ?"],
-  a_payer: ["Combien ai-je en banque ?", "Combien ai-je acheté ce mois-ci ?"],
+  a_payer: ["Combien d'argent va sortir ?", "Combien ai-je en banque ?"],
   tva: ["Quel est mon CA du mois ?", "Et le mois dernier ?"],
   paiements: ["Quel est mon ticket moyen ?", "Et la semaine dernière ?"],
   prevision_ca: ["Propose un planning pour la semaine prochaine", "Où en est mon objectif du mois ?"],
@@ -467,6 +470,20 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /(?<= |^)ecarts? (?:d |de l |des )?inventaires?(?= |$)/,
+    titre: "Écart d'inventaire",
+    texte:
+      "Je ne donne pas ce calcul ici. La page Théorique / réel compare, entre deux inventaires, ce qui a été consommé et ce qui aurait dû l'être.",
+    lien: { href: "/stocks/ecarts", label: "Voir les écarts" },
+  },
+  {
+    mots: /(?<= |^)affichages? (?:obligatoires?|legal|legaux|reglementaires?)(?= |$)/,
+    titre: "Affichage obligatoire",
+    texte:
+      "Je ne vérifie pas ici ce qui est affiché au mur. La page Affichage prépare chaque panneau avec les informations de votre restaurant, prêt à imprimer.",
+    lien: { href: "/administratif/affichage", label: "Voir l'affichage" },
+  },
   {
     mots: /^(?:les |mes )?(?:fiches|bulletins) de (?:paie|paye|salaire)(?: (?:de|du|en|d)(?: \w+){1,3})?$|(?<= |^)(?:(?:qui|quel(?:le)?s? \w+|combien de \w+) (?:\w+ ){0,5}(?:fiches?|bulletins?) de (?:paie|paye|salaire)|(?:fiches?|bulletins?) de (?:paie|paye|salaire) (?:\w+ ){0,2}(?:manquante?s?|en retard|envoyee?s?|distribuee?s?))(?= |$)/,
     titre: "Fiches de paie",
@@ -1293,6 +1310,8 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   if (mois?.sujet === id) return [await moisClasses(d, mois)];
   const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
   if (bougent) return [await produitsQuiBougent(d, bougent)];
+  const prise = id === "meilleures_ventes" ? priseDemandee(d.texte) : null;
+  if (prise) return [await tauxDePrise(d, prise)];
   const compte = compteDe(d.texte, d.today, d.periode);
   if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
@@ -1406,6 +1425,10 @@ const precise = (texte: string): boolean =>
   /(?<= |^)(?:evolution|moins vendus?|pires? ventes?|flops?)(?= |$)/.test(texte);
 /** Un angle du sujet que la question suivante ne redit pas : « combien de démissions ? », puis « et l'année dernière ? ». */
 const FACETTES = [
+  (t: string) => priseDemandee(t) !== null || produitsQuiBougentDans(t) !== null,
+  // « Ce qui va sortir la semaine prochaine », puis « et la semaine d'après ? ».
+  (t: string) => finance.SORTIES_PREVUES.test(t) || finance.RENTREES_PREVUES.test(t),
+  (t: string) => finance.QUEL_JOUR_SERA.test(t),
   demandeAlertesPlanning,
   demandeCongesEnAttente,
   demandeHuile,
@@ -1484,12 +1507,16 @@ function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null 
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
   if (
     avant.periodeAvant &&
-    a("ca", "resultat", "couverts") &&
+    a("ca", "resultat", "couverts", "compte_rendu") &&
     /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|(?:plus|moins) (?:fort|haut|gros|bas|basse|faible|bon|bonne|mauvais|mauvaise)e?|pire)|(?:le |la )(?:meilleure?|pire|moins bonne?|plus mauvaise?)|la difference|quelle (?:est la )?difference|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
       ecrit,
     )
   )
-    return { genre: "autre", question: `et par rapport a ${avant.periodeAvant}`, sujets: [] };
+    return {
+      genre: "autre",
+      question: `et par rapport a ${avant.periodeAvant}`,
+      sujets: a("compte_rendu") ? ["ca"] : [],
+    };
   const dit = avant.precision ?? avant.question ?? "";
   // « Comment s'est passé hier ? », puis « et le midi ? » : les ventes du service, et non le compte rendu entier.
   const service = /^et (?:le |ce |au )?(midi|soir)$/.exec(ecrit)?.[1];
@@ -1609,20 +1636,50 @@ function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null 
 /** « Au café », « le midi », « les desserts » écrits seuls après une réponse : la suite de la question, sans son « et ». */
 function avecEt(t: string, avant: Contexte, sites: readonly { name: string }[]): string | null {
   const mots = t.split(" ");
-  if (mots.length > 3) return null;
+  if (mots.length > 4) return null;
   // Le mot propre à une adresse : « brasserie » pour « Brasserie Démo ».
   const noms = sites.map((s) => normaliser(s.name).split(" "));
   const dernier = mots.at(-1)!;
   if (sites.length > 1 && noms.filter((n) => n.includes(dernier)).length === 1) {
     if (/^(?:et )?\w+$/.test(t)) return `et a la ${dernier}`;
     if (/^(?:au|a la|a l|chez) \w+$/.test(t)) return `et ${t}`;
+    // « CA de la brasserie », puis « et du café ? » : l'autre adresse, et non les cafés vendus.
+    if (avant.etablissement && /^(?:et )?(?:du|de la|de l|celui du|celui de la|pour (?:le|la)|le|la) \w+$/.test(t))
+      return `et a la ${dernier}`;
   }
+  if (
+    sites.length > 1 &&
+    avant.etablissement &&
+    !relance(t, avant.sujets) &&
+    /^(?:et )?(?:les deux|(?:les |la )?(?:tous|toutes|totalite|total|deux))(?: (?:ensemble|reunis|confondus|restaurants?|etablissements?))*$/.test(
+      t,
+    )
+  )
+    return "et tous les restaurants";
+  if (mots.length > 3) return null;
   if (/^(?:(?:le|ce|au) )?(?:midi|soir|matin)$/.test(t)) return `et ${t}`;
   if (!avant.sujets.some((x) => MEME_QUESTION[x]) || !/^(?:les?|la|l|des|du|de la) \w+$/.test(t)) return null;
   const seul = lireQuestion(relireRaccourci(t));
   const produit = seul.intentions.every((x) => seul.devine && MEME_QUESTION[x]);
   return produit && !relance(t, avant.sujets) && !/^le \w+di$/.test(t) ? `et ${t}` : null;
 }
+
+/** La question d'avant, avec la période de sa réponse, telle que `relireSuite` la reprend. */
+function avantLu(avant: Contexte, today: string): Avant {
+  const dit = avant.precision ?? avant.question ?? "";
+  const date = /^\d{2}\/\d{2}\/\d{4}$/.test(avant.periode ?? "");
+  const quand = date ? `le ${avant.periode}` : motsDePeriode(avant.periode ?? "", today);
+  const sien = motsDePeriode(dit, today);
+  return {
+    sujets: avant.sujets,
+    quand,
+    question: !quand || sien === quand ? dit : sien ? dit.replace(sien, quand) : `${dit} ${quand}`.trim(),
+    produit: avant.sujets[0] === "stock" ? stockDemande(dit) : produitVendu(dit),
+  };
+}
+
+const COUTE =
+  /^(?:et )?(?:combien (?:ca |il |elle )(?:me |nous )?coute|(?:ca |il |elle )(?:me |nous )?coute combien|ca coute)$/;
 
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
 export async function repondre(
@@ -1644,10 +1701,31 @@ export async function repondre(
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
   const pronom =
     /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera) (?:la|present|absent|en (?:conge|repos))|travaille|bosse|commence|finit|arrive|vient)/;
-  if (avant?.precision && avant.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) && pronom.test(normaliser(brut))) {
+  if (
+    avant?.precision &&
+    avant.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
+    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)))
+  ) {
     const d = { ctx, ids: tousSites.map((s) => s.id), today };
     const cites = (await presence.personnesDites(d, normaliser(avant.precision), true))?.cites ?? [];
-    if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
+    // « Combien ça me coûte ? » après ses heures : sa rémunération, qui reste dans sa fiche.
+    if (cites.length === 1 && COUTE.test(normaliser(brut)))
+      brut = `combien coute ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
+    else if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
+  }
+  // « Factures de Metro », puis « la plus grosse » ou « et celles en retard ? » : toujours les siennes.
+  if (avant?.sujets[0] === "achats" && avant.question && /(?<= |^)factures?(?= |$)/.test(avant.question)) {
+    const dit = normaliser(brut);
+    const tri = /^(?:et )?(?:(?:quelle est|c est quoi) )?la (plus (?:grosse|petite|recente)|derniere)$/.exec(dit)?.[1];
+    if (tri)
+      brut = `la ${tri} ${avant.question.replace(/(?<= |^)(?:la |ma )?(?:plus (?:grosse|petite|recente)|derniere) (?=facture)/, "").replace(/^(?:les|mes|la|ma|quelles? (?:sont|est)) /, "")}`;
+    else if (
+      /^(?:et )?(?:(?:celles?|les factures) )?(?:qui sont )?(?:en retard|a payer|impayees?|pas payees?)$/.test(dit)
+    ) {
+      const chez = /(?<= |^)(?:chez|factures? (?:de la|de|du)) (.+)$/.exec(avant.question)?.[1];
+      const nom = chez && !lirePeriode(chez, todayParis(now)) ? ` chez ${chez}` : "";
+      brut = `factures a payer${nom}`;
+    }
   }
   // « CA du premier semestre », puis « et du second ? » : le même découpage.
   const decoupage = /(?<= |^)(semestre|trimestre|quinzaine)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
@@ -1673,6 +1751,9 @@ export async function repondre(
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
+  // « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse.
+  const suiteLue = avant?.sujets.length ? relireSuite(normaliser(brut), avantLu(avant, today)) : null;
+  if (suiteLue) brut = suiteLue;
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
@@ -1695,9 +1776,32 @@ export async function repondre(
   // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
   const classe = moisAClasser(l.texte);
   if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  // « Résultat de novembre sans le loyer » : le résultat, ce poste remis, et non le loyer.
+  if (finance.resultatSansPoste(l.texte)) l = { ...l, intentions: ["resultat"], autres: [], devine: false };
+  else if (
+    /^(?:(?:mes|les|total des|quelles sont mes) )?(?:charges|depenses|frais) (?!fixes|variables)/.test(l.texte) &&
+    finance.posteRetire(l.texte)
+  )
+    l = { ...l, intentions: ["charges"], autres: [], devine: false };
+  // « Quel jour sera le plus fort la semaine prochaine ? » : la prévision de chaque jour.
+  if (
+    finance.QUEL_JOUR_SERA.test(l.texte) &&
+    (/(?<= |^)(?:sera|seront|va etre|vont etre)(?= |$)/.test(l.texte) ||
+      (lirePeriode(l.texte, today)?.entiere.from ?? "") > today)
+  )
+    l = { ...l, intentions: ["prevision_ca"], autres: [], devine: false };
+  // « Rentrées d'argent prévues » : la banque, et non les ventes.
+  if (finance.RENTREES_PREVUES.test(l.texte)) l = { ...l, intentions: ["tresorerie"], autres: [], devine: false };
   // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
-  const bougent = produitsQuiBougentDans(l.texte);
+  const bougent = produitsQuiBougentDans(l.texte) ?? priseDemandee(l.texte);
   if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };
+  // « Quel mois j'ai le moins vendu ? » : un classement de mois ou de jours, et non de produits.
+  if (
+    /^quel (?:jour|mois) (?!.*(?<= )(?:de|des|du) (?:plat|dessert|produit|boisson|vin|cafe)s?(?= |$)).*moins (?:bien )?vendu$|^quel (?:jour|mois) .*moins (?:bien )?vendu (?:en|cette|ce|depuis|de|l) /.test(
+      l.texte,
+    )
+  )
+    l = { ...l, intentions: ["ventes_detail"], autres: [], devine: false };
   // « Le résultat de novembre par rapport à l'an dernier » : le résultat, que la comparaison faisait lire comme le CA.
   if (l.intentions[0] === "ca" && !/(?<= |^)(?:ca|chiffres?|ventes?|vendu\w*|recettes?)(?= |$)/.test(l.texte)) {
     const { principal, contre } = separerComparaison(l.texte);
@@ -2114,7 +2218,11 @@ export async function repondre(
       }),
       [],
     );
-  if (salaireDUnePersonne(l.texte))
+  if (
+    salaireDUnePersonne(l.texte) ||
+    // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
+    (personnes?.cites.length === 1 && /^(?:combien|que) (?:me |nous )?coute (?!le |la |les |l )/.test(l.texte))
+  )
     return refuser(
       bloc({
         sujet: "page",
@@ -2229,7 +2337,8 @@ export async function repondre(
   const suiteAVenir = !!dAvant && (lirePeriode(dAvant, today)?.period.from ?? today) > today;
   const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
   const choisi =
-    site.id ?? (site.tous ? null : reprend || (avant && !avant.sujets.length) ? avant!.etablissement : null);
+    site.id ??
+    (site.tous ? null : reprend || suiteLue || (avant && !avant.sujets.length) ? avant!.etablissement : null);
   const nommes = site.plusieurs;
   const sites = nommes
     ? tousSites.filter((s) => nommes.includes(s.id))

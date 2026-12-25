@@ -898,25 +898,27 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         const lastError = by
           ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
           : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";
-        const [stopped] = await dbx
-          .update(C)
-          .set({ status: "error", lastError })
-          .where(and(eq(C.id, c.id), eq(C.secretEnc, c.secretEnc!), eq(C.status, "connected")))
-          .returning({ id: C.id });
-        if (!stopped) continue; // compte relié à nouveau entre-temps
-        await notify(dbx, c.organizationId, await connectManagers(dbx, c.organizationId), {
-          kind: "avis_alerte",
-          title: "Google : avis plus lus",
-          body: lastError,
-          href: "/administration/connexions",
-        });
-        await writeAudit(dbx, {
-          organizationId: c.organizationId,
-          userId: null,
-          action: "google.sync_stopped",
-          entityType: "integration",
-          entityId: c.id,
-          after: { reason: by ? "rights" : "unknown_user" },
+        await dbx.transaction(async (tx) => {
+          const [stopped] = await tx
+            .update(C)
+            .set({ status: "error", lastError })
+            .where(and(eq(C.id, c.id), eq(C.secretEnc, c.secretEnc!), eq(C.status, "connected")))
+            .returning({ id: C.id });
+          if (!stopped) return; // compte relié à nouveau entre-temps
+          await notify(tx, c.organizationId, await connectManagers(tx, c.organizationId), {
+            kind: "avis_alerte",
+            title: "Google : avis plus lus",
+            body: lastError,
+            href: "/administration/connexions",
+          });
+          await writeAudit(tx, {
+            organizationId: c.organizationId,
+            userId: null,
+            action: "google.sync_stopped",
+            entityType: "integration",
+            entityId: c.id,
+            after: { reason: by ? "rights" : "unknown_user" },
+          });
         });
         continue;
       }

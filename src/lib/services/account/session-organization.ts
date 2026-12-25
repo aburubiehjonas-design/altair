@@ -25,17 +25,19 @@ export async function moveSessionToOrganization(
   // Le droit est vérifié juste avant (membre de la société choisie).
   await withoutTenant(async () => {
     await assertMember(p.userId, p.organizationId, dbx);
-    await dbx
-      .update(schema.sessions)
-      .set({ organizationId: p.organizationId })
-      .where(and(eq(schema.sessions.id, p.sessionId), eq(schema.sessions.userId, p.userId)));
-    await writeAudit(dbx, {
-      organizationId: p.organizationId,
-      userId: p.userId,
-      action: "session.switch_organization",
-      entityType: "organization",
-      entityId: p.organizationId,
-      source: p.source,
+    await dbx.transaction(async (tx) => {
+      await tx
+        .update(schema.sessions)
+        .set({ organizationId: p.organizationId })
+        .where(and(eq(schema.sessions.id, p.sessionId), eq(schema.sessions.userId, p.userId)));
+      await writeAudit(tx, {
+        organizationId: p.organizationId,
+        userId: p.userId,
+        action: "session.switch_organization",
+        entityType: "organization",
+        entityId: p.organizationId,
+        source: p.source,
+      });
     });
   });
 }

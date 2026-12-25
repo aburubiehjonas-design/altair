@@ -3,7 +3,7 @@ import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { salesSide } from "@/lib/finance/my-money";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Calcul } from "@/lib/ialtair/calculs";
-import { desSalaires } from "@/lib/ialtair/mesures";
+import { desSalaires, toutesLesCharges } from "@/lib/ialtair/mesures";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
@@ -1080,7 +1080,8 @@ export const sujetDuCalcul = (
   if (c.genre === "ventes_du_jour" || c.genre === "ventes_du_service") return "meilleures_ventes";
   if (c.genre === "heures") return "ventes_detail";
   if (c.genre === "par_couvert") return "couverts";
-  if (c.genre === "prix_achat") return desSalaires(c.quoi) ? "personnel" : chargeDite(c.quoi) ? "charges" : "achats";
+  if (c.genre === "prix_achat")
+    return desSalaires(c.quoi) ? "personnel" : toutesLesCharges(c.quoi) || chargeDite(c.quoi) ? "charges" : "achats";
   if (c.genre === "autonomie" || c.genre === "tenir_baisse") return "tresorerie";
   if (c.genre === "fermer") return "resultat";
   return "ca";

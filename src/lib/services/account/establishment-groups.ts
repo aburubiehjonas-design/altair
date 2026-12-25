@@ -10,6 +10,7 @@
  * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
 import { closeInvites } from "@/lib/services/account/close-invites";
@@ -75,7 +76,13 @@ export const groupManagerSchema = z.object({
   email: z
     .string()
     .transform((v) => uneLigne(v).toLowerCase())
-    .pipe(z.string().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").max(200)),
+    .pipe(
+      z
+        .string()
+        .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+        .max(200)
+        .refine((v) => !estAdresseReservee(v), ADRESSE_RESERVEE),
+    ),
 });
 
 function parse<T>(s: z.ZodType<T>, v: unknown): T {

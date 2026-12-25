@@ -216,27 +216,29 @@ export async function updateCampaign(
     if (versionCampagne(v) === versionCampagne(c)) return;
     throw new CampaignError(CHANGE_AVANT_SAISIE);
   }
-  const [done] = await dbx
-    .update(schema.marketingCampaigns)
-    .set({ ...v, updatedAt: new Date() })
-    .where(
-      and(
-        eq(schema.marketingCampaigns.id, id),
-        eq(schema.marketingCampaigns.status, "brouillon"),
-        vue ? inchangee(c.updatedAt) : undefined,
-      ),
-    )
-    .returning({ id: schema.marketingCampaigns.id });
-  if (!done && vue && (await load(ctx, id, dbx)).status === "brouillon") throw new CampaignError(CHANGE_AVANT_SAISIE);
-  if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "campaign.update",
-    entityType: "campaign",
-    entityId: id,
-    before: { title: c.title, segment: c.segment },
-    after: { title: v.title, segment: v.segment },
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(schema.marketingCampaigns)
+      .set({ ...v, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.marketingCampaigns.id, id),
+          eq(schema.marketingCampaigns.status, "brouillon"),
+          vue ? inchangee(c.updatedAt) : undefined,
+        ),
+      )
+      .returning({ id: schema.marketingCampaigns.id });
+    if (!done && vue && (await load(ctx, id, tx)).status === "brouillon") throw new CampaignError(CHANGE_AVANT_SAISIE);
+    if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.update",
+      entityType: "campaign",
+      entityId: id,
+      before: { title: c.title, segment: c.segment },
+      after: { title: v.title, segment: v.segment },
+    });
   });
 }
 

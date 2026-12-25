@@ -125,21 +125,23 @@ export async function setProductCiqual(ctx: AccessContext, itemId: string, code:
       .where(eq(schema.ciqualFoods.code, code));
     if (!f) throw new Error("Aliment Ciqual introuvable.");
   }
-  await dbx
-    .update(p)
-    .set(
-      code === null
-        ? { ciqualCode: null, ciqualSource: null, ciqualForName: null }
-        : { ciqualCode: code, ciqualSource: "choisi", ciqualForName: item.name },
-    )
-    .where(and(eq(p.id, itemId), eq(p.organizationId, ctx.organizationId)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "purchase_item.ciqual",
-    entityType: "purchase_item",
-    entityId: itemId,
-    before: { ciqualCode: item.ciqualCode },
-    after: { ciqualCode: code, source: code === null ? "auto" : "choisi" },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(p)
+      .set(
+        code === null
+          ? { ciqualCode: null, ciqualSource: null, ciqualForName: null }
+          : { ciqualCode: code, ciqualSource: "choisi", ciqualForName: item.name },
+      )
+      .where(and(eq(p.id, itemId), eq(p.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "purchase_item.ciqual",
+      entityType: "purchase_item",
+      entityId: itemId,
+      before: { ciqualCode: item.ciqualCode },
+      after: { ciqualCode: code, source: code === null ? "auto" : "choisi" },
+    });
   });
 }
