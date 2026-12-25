@@ -762,7 +762,8 @@ export async function deliverOutbox(
             block === "suspendue" ? eq(schema.emailOutbox.kind, SUSPENSION_KIND) : undefined,
           ),
         )
-        .orderBy(asc(schema.emailOutbox.createdAt))
+        // La newsletter en dernier : une alerte de température attendait derrière des centaines de clients (C16-139).
+        .orderBy(sql`${schema.emailOutbox.kind} = 'campagne'`, asc(schema.emailOutbox.createdAt))
         .limit(50)
         .for("update", { skipLocked: true });
       if (rows.length)
