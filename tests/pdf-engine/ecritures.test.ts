@@ -7,6 +7,7 @@ import { salesPosterPdf } from "@/lib/administratif/sales-pdf";
 import { renderPosters } from "@/lib/compliance/posting-pdf";
 import { renderPdf } from "@/lib/documents/pdf";
 import { pdfPen } from "@/lib/documents/pdf-scripts";
+import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { renderOrderPdf } from "@/lib/purchasing/order-pdf";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
@@ -67,6 +68,34 @@ describe("autres écritures dans les PDF, avec les polices du serveur (C06-156)"
     const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: true });
     expect(text).toMatch(/Nom : \?+/);
   });
+
+  it.each(["62x29", "62x100", "102x152"])(
+    "étiquette de cuisine %s : produit et auteur lisibles (C01-264)",
+    async (f) => {
+      const label = (productLabel: string, printedBy: string) => ({
+        kind: "production",
+        productLabel,
+        lotNumber: "L261225-02",
+        supplierLot: null,
+        producedAt: "25/12/2026 14:05",
+        dlc: "2026-12-28",
+        service: null,
+        quantity: null,
+        allergens: ["soja"],
+        allergenTraces: [],
+        ingredients: [],
+        storageNote: null,
+        establishment: "Brasserie",
+        printedBy,
+        copies: 1,
+        qrUrl: null,
+      });
+      const pdf = await renderKitchenLabelsPdf([label("红烧肉", "王小明"), label("Борщ украинский", "محمد")], f);
+      const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: true });
+      for (const t of ["红烧肉", "王小明", "Борщ", "украинский"]) expect(text).toContain(t);
+      expect(text).not.toContain("?");
+    },
+  );
 
   const n = "王小明 Иван";
   const party = { name: n, lines: [n] };

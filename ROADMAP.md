@@ -15,6 +15,8 @@
 - v0.2194.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 49. Équipements remis et formations corrigés sans annuler (C06-162 à C06-164).
 **25/12/2026 (v0.2195.0)** : audit 360°, chantier 21 (Google), tour 39 : réponses aux avis étrangers fidèles à la note, langue des avis courts mieux lue, calendrier des actualités plus court (C21-140 à C21-142).
 - v0.2196.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 51. Envoi du document unique noté, photo d’une panne modifiable (C06-166, C06-167).
+**25/12/2026 (v0.2200.0)** : HACCP, audit 360°, tour 36 : étiquettes de cuisine en chinois, arabe et cyrillique, libellés visibles sur tablette, page publique des allergènes (C01-261 à C01-264).
+
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 

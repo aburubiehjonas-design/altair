@@ -93,6 +93,7 @@
 }
 /* Même présentation jusqu'à 1024 px pour un tableau trop large pour une tablette tenue debout. */
 @media (max-width: 1023.98px) {
+  /* `!important` : la marge serrée des registres sur tablette (plus bas) effaçait la place des libellés, invisibles (C01-262). */
   table[data-cartes="tablette"],
   table[data-cartes="tablette"] tbody {
     display: block;
@@ -116,7 +117,7 @@
   table[data-cartes="tablette"] tbody > tr > td {
     display: block;
     min-width: 0;
-    padding: 0.125rem 0;
+    padding: 0.125rem 0 !important;
     border: 0;
     text-align: left;
     white-space: normal;
@@ -126,7 +127,7 @@
   }
   table[data-cartes="tablette"] tbody > tr > td[data-label] {
     display: flow-root;
-    padding-left: 8.25rem;
+    padding-left: 8.25rem !important;
   }
   table[data-cartes="tablette"] tbody > tr > td[data-label]::before {
     content: attr(data-label);
