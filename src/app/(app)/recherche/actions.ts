@@ -36,7 +36,7 @@ export async function quickSearchAction(
   );
   const help = helpGroup(q, await guidesOf(session));
   const open = openSearchGroups(
-    [...withSettings(pages, searchSettings(settingEntries(session), q), groups), ...(help ? [help] : [])],
+    [...withSettings(pages, searchSettings(settingEntries(session), q), groups, q), ...(help ? [help] : [])],
     viewOf(s.org),
     isCentralPurchasing(s.user),
   );

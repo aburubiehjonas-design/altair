@@ -37,6 +37,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
 - [x] Audit 360°, chantier 06 Sécurité, tour 23 (v0.1342) : actions du document unique et moyens de secours jamais contrôlés rappelés (C06-112, C06-113).
 - [x] Audit 360°, chantier 06 Sécurité, tour 22 (v0.1329) : correction d'une ligne du registre, versions d'un accident (C06-109 à C06-111).
+- [x] Audit 360°, chantier 08, tour 34 (v0.1740) : une personne avant une page au nom ressemblant, fenêtre de recherche sur téléphone couché, noms très longs (C08-114 à C08-118).
 - [x] Audit 360°, chantier 04 Marketing, tour 21 (v0.1349) : 10 défauts de Xiaohongshu, de la carte d'avis et des réponses types (C04-146 à C04-155).
 - [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
 - [x] Audit 360°, chantier 17, Aide, lot 25 (v0.1312) : guides alignés sur les notes 0.1264 à 0.1289.

@@ -187,7 +187,7 @@ export function QuickSearchDialogs({
         ref={dialog}
         aria-label="Rechercher"
         data-quick-search
-        className={`${box} mt-[12vh] w-[min(640px,calc(100vw-2rem))]`}
+        className={`${box} mt-[12vh] w-[min(640px,calc(100vw-2rem))] [@media(max-height:500px)]:mt-2`}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current?.close();
         }}
@@ -240,7 +240,7 @@ export function QuickSearchDialogs({
           id={listId}
           role="listbox"
           aria-label="Résultats"
-          className="max-h-[60vh] overflow-y-auto p-2"
+          className="max-h-[min(60vh,calc(100dvh-10rem))] overflow-y-auto p-2"
           data-quick-results
         >
           {rows.length === 0 && (

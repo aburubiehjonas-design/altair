@@ -302,18 +302,30 @@ export function searchSettings(entries: readonly SettingEntry[], rawQuery: strin
   return found.length ? { key: "reglages", label: "Réglages", ...bestMatches(found, limit) } : null;
 }
 
+/** Une fiche (salarié, produit, fournisseur…) dont le nom contient un mot qui commence par la recherche. */
+const named = (found: readonly SearchGroup[], rawQuery: string) => {
+  const q = searchKey(rawQuery);
+  return q.length >= 2 && found.some((g) => g.items.some((i) => ` ${searchKey(i.title)}`.includes(` ${q}`)));
+};
+
 /**
  * Réglages juste après les pages du menu ; une page déjà proposée comme réglage n'est pas répétée. Si l'un des deux n'a
  * qu'une ressemblance et l'autre un vrai résultat, la ressemblance disparaît (« acompte » proposait « Mon compte »).
+ * Une simple ressemblance passe après les fiches qui portent vraiment le mot tapé : « camille » ouvrait « Familles et services ».
  * Un réglage dont le titre est tapé en entier passe devant : « Mon compte » ouvrait d'abord « Compteurs de congés payés ».
  */
 export function withSettings(
   pages: SearchGroup | null,
   settings: SearchGroup | null,
   found: readonly SearchGroup[],
+  rawQuery = "",
 ): SearchGroup[] {
   const sure = [pages, settings].some((g) => g && !g.weak);
   const [p, s] = [pages, settings].map((g) => (g && sure && g.weak ? null : g));
+  if (!s || !p) {
+    const only = p ?? s;
+    if (only?.weak && named(found, rawQuery)) return [...found, only];
+  }
   if (!s) return p ? [p, ...found] : [...found];
   // Page du menu tapée par son titre exact (« Mes restaurants ») : elle reste devant, et n'est pas répétée comme réglage.
   const keep = p?.exact && !s.exact ? p.items[0]!.href : null;
@@ -322,5 +334,6 @@ export function withSettings(
   const left = p?.items.filter((i) => !shown.has(i.href)) ?? [];
   const others = p && left.length ? [{ ...p, items: left }] : [];
   const rest = settingItems.length ? [{ ...s, items: settingItems }] : [];
+  if (p?.weak && s.weak && named(found, rawQuery)) return [...found, ...others, ...rest];
   return s.exact || (p?.shortened && !s.weak) ? [...rest, ...others, ...found] : [...others, ...rest, ...found];
 }
