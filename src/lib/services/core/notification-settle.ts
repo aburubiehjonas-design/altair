@@ -188,7 +188,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.
-    kinds: ["reservation_en_ligne", "reservation_annulee_client"],
+    kinds: ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"],
     open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
         >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
       and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
@@ -220,6 +220,20 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and starts_with(${N}.body, lower(u.email) || ' : ')
         and exists (select 1 from ${schema.emailOutbox} o where o.organization_id = x.organization_id
           and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
+  },
+  {
+    // C16-146 : adresse corrigée, salarié parti, planning reçu depuis, ou nouvelle alerte pour la même personne.
+    kinds: ["planning_non_remis"],
+    open: sql`select 1 from ${schema.employees} x join ${schema.emailOutbox} o
+        on o.organization_id = x.organization_id and lower(o.to_email) = lower(x.email)
+      where x.organization_id = ${N}.organization_id and x.archived_at is null and ${HREF} like '/equipe/' || x.id::text || '%'
+        and o.kind = 'planning' and o.status = 'echec' and o.created_at <= ${N}.created_at
+        and not exists (select 1 from ${schema.emailOutbox} o2 where o2.organization_id = o.organization_id
+          and o2.kind = 'planning' and o2.status = 'envoye' and lower(o2.to_email) = lower(o.to_email)
+          and o2.created_at > o.created_at)
+        and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+          and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href
+          and n2.created_at > ${N}.created_at)`,
   },
   {
     // C16-145 : demande soldée ou annulée, ou fournisseur relancé depuis.
