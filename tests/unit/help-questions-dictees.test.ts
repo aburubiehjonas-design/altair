@@ -140,7 +140,9 @@ const GERANT: Record<string, string[]> = {
   "installer-la-pointeuse": ["la pointeuse ne marche plus"],
   "suivre-un-titre-de-sejour": ["salarié sans papiers", "carte de séjour bientôt finie"],
   "suivre-les-visites-medicales": ["visite du medecin du travail"],
-  "tenir-le-registre-de-securite": ["mon extincteur est périmé", "exercice incendie", "accident de travail"],
+  "tenir-le-registre-de-securite": ["mon extincteur est périmé", "exercice incendie"],
+  "declarer-un-accident-du-travail": ["accident de travail", "un salarié est en arrêt après une chute"],
+  "mettre-la-tva-des-produits": ["des produits sans tva", "quelle tva pour les sodas"],
   "noter-une-saisie-sur-salaire": ["huissier salaire"],
   "savoir-si-je-peux-embaucher": ["est ce que je peux prendre quelqu'un en plus"],
   "savoir-si-je-gagne-de-largent": [

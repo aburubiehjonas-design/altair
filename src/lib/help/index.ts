@@ -357,6 +357,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["pourboire"],
+    unless: ["prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
   },
   {
@@ -402,6 +403,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["note de frais"],
+    unless: ["client", "cliente"],
     text: "ALTAIR n'a pas de notes de frais. Envoyez les tickets à votre comptable ou dans Pennylane.",
   },
   {
@@ -454,6 +456,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["formation", "entretien", "tenue", "uniforme", "prime"],
+    unless: ["ma paie", "ma paye", "mon salaire", "bulletin", "fiche de paie"],
     text: "Cela ne se demande pas dans ALTAIR. Parlez-en à votre responsable.",
   },
   {
