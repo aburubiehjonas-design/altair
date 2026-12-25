@@ -1748,7 +1748,7 @@
 - [x] Tour 36 (v0.1368) : marchandises notées en charges et frais bancaires dans IA.LTAIR (C19-165, C19-166).
 - [x] Tour 29 (v0.1335) : demandes d'avoir, stock d'un mois clôturé protégé et produit offert manquant (C19-146, C19-147).
 - [x] Tour 30 (v0.1318) : charges des jours sans vente dites dans Bénéfice et Mon argent, part des ventes sans heure (C19-148, C19-149).
-- [x] Tour 41 (v0.1440) : ventes en retard hors des comparaisons d'IA.LTAIR, évolution des charges (C19-177..179).
+- [x] Tours 41 et 42 (v0.1440) : ventes en retard hors des comparaisons et des ratios, évolution des charges (C19-177..181).
 - [x] Tour 40 (v0.1432) : comparaisons de quelques jours et N-1 identiques entre pages et IA.LTAIR (C19-175, C19-176).
 - [x] Tour 37 (v0.1374) : « par an », « par mois » et « à la fin de l'année » dans IA.LTAIR (C19-167, C19-168).
 - [x] Tour 39 (v0.1381) : week-ends comparés entre eux, durée sans vente, coût d'un serveur, seuil (C19-171..174).

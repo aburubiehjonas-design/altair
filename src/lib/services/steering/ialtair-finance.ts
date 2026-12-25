@@ -17,8 +17,6 @@ import {
   type Period,
 } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
-import { db } from "@/lib/db/pool";
-import { missingSales, type LateSales } from "@/lib/home/late-sales";
 import { dureeSansVente } from "@/lib/ialtair/autonomie";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
@@ -48,7 +46,8 @@ import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
-import { enteredClosuresUnchecked, profitability } from "@/lib/services/finance/forecast";
+import { profitability } from "@/lib/services/finance/forecast";
+import { arreteeAuxVentes, ventesEnRetard } from "@/lib/services/steering/ialtair-retard";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
@@ -221,25 +220,6 @@ function classement(d: Demande, p: PeriodeLue, ici: Figure, autre: Figure, unite
   return `Le plus ${d.classer === "haut" ? "haut" : "bas"} : ${un!.dit}, ${valeur(un!.f)}${unite}, contre ${valeur(deux!.f)}${unite} pour ${deux!.dit}. `;
 }
 
-/** Ventes récentes pas encore reçues, avec le seul droit de voir les ventes (déjà vérifié par la lecture des totaux). */
-async function ventesEnRetard(d: Demande, period: Period): Promise<LateSales[]> {
-  const hier = addDaysIso(d.today, -1);
-  const to = period.to < hier ? period.to : hier;
-  if (to < period.from) return [];
-  const rows = await listSalesTotals(d.ctx, d.ids, { from: addDaysIso(to, -92), to: hier });
-  const jours = rows.map((r) => ({
-    establishmentId: r.establishmentId,
-    date: r.businessDate,
-    amountHt: r.amountHt,
-    covers: r.covers,
-    status: r.dataStatus,
-  }));
-  const clos = { from: period.from, to };
-  // Rien en retard sans même compter les fermetures notées : pas de seconde lecture.
-  if (!missingSales(jours, d.ids, clos, []).length) return [];
-  return missingSales(jours, d.ids, clos, await enteredClosuresUnchecked(d.ctx, d.ids, clos, db));
-}
-
 type Ventes = Awaited<ReturnType<typeof ventes>>;
 
 /**
@@ -248,7 +228,9 @@ type Ventes = Awaited<ReturnType<typeof ventes>>;
  */
 async function ventesComparees(d: Demande, p: PeriodeLue) {
   const c = references(d, p);
-  const [v, tard] = await Promise.all([ventes(d, p.period), d.contre ? [] : ventesEnRetard(d, p.period)]);
+  // Une période demandée d'une autre durée (« cette semaine face à octobre ») n'est pas raccourcie.
+  const memeDuree = !d.contre || nbJours(d.contre.period) === nbJours(p.period);
+  const [v, tard] = await Promise.all([ventes(d, p.period), memeDuree ? ventesEnRetard(d, p.period) : []]);
   const jusqua = tard.map((t) => t.until).sort()[0];
   const paire = (x: { avant: Period; an: Period }) => Promise.all([ventes(d, x.avant), ventes(d, x.an)]);
   if (!jusqua || absent(v.ca)) {
@@ -1028,7 +1010,7 @@ const pasPrevu = (d: Demande, p: PeriodeLue) =>
 const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
 
 export const personnel: Reponseur = async (d) => {
-  const p = moisEntierDe(d, "personnel");
+  const p = await arreteeAuxVentes(d, moisEntierDe(d, "personnel"));
   const [{ r, avant, c, k }, seuils] = await Promise.all([
     resultats(d, p),
     laborAlertThresholds(d.ctx, d.ids, d.today),
@@ -1074,7 +1056,7 @@ export const personnel: Reponseur = async (d) => {
 };
 
 export const matiere: Reponseur = async (d) => {
-  const p = periodeDe(d, "matiere");
+  const p = await arreteeAuxVentes(d, periodeDe(d, "matiere"));
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.costOfGoods);
   return blocChiffres("matiere", d, p, {
@@ -1095,7 +1077,7 @@ export const matiere: Reponseur = async (d) => {
 };
 
 export const primeCost: Reponseur = async (d) => {
-  const p = periodeDe(d, "prime_cost");
+  const p = await arreteeAuxVentes(d, periodeDe(d, "prime_cost"));
   const { r, k } = await resultats(d, p);
   return blocChiffres("prime_cost", d, p, {
     texte: absent(r.primeCostRatio)
@@ -1113,7 +1095,7 @@ export const primeCost: Reponseur = async (d) => {
 };
 
 export const marge: Reponseur = async (d) => {
-  const p = periodeDe(d, "marge");
+  const p = await arreteeAuxVentes(d, periodeDe(d, "marge"));
   const { r, avant, c, k } = await resultats(d, p);
   const e = comparable(r, avant) ? evolution(r.grossMargin, avant.grossMargin, minuscule(c.avantDit)) : null;
   return blocChiffres("marge", d, p, {
@@ -1219,7 +1201,7 @@ export const resultat: Reponseur = async (d) => {
     (/evolu/.test(d.texte) && !!d.periode && moisDe(d.periode).length > 1)
   )
     return resultatParMois(d);
-  const p = periodeDe(d, "resultat");
+  const p = await arreteeAuxVentes(d, periodeDe(d, "resultat"));
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
   const perte = connu && r.operatingResult.value!.startsWith("-");

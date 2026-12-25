@@ -100,7 +100,11 @@ export const aVenir = (d: Demande, p: PeriodeLue) => p.period.from > d.today;
 export function references(d: Demande, p: PeriodeLue) {
   const c = comparaisons(p);
   if (!d.contre) return { ...c, avantDit: majuscule(c.avantDit) };
-  return { avant: d.contre.period, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
+  // Ventes pas encore reçues : la période demandée perd les mêmes derniers jours, si elle avait la même durée.
+  const q = d.contre.period;
+  const meme = p.sansVentes && nbJours(q) === nbJours(p.period) + p.sansVentes;
+  const avant = meme ? { from: q.from, to: addDaysIso(q.to, -p.sansVentes!) } : q;
+  return { avant, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
 }
 
 export function blocChiffres(
@@ -122,7 +126,11 @@ export function blocChiffres(
       ...(d.absents ?? []).map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`),
       ...(p?.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
       ...(p?.enCours && nbJours(p.entiere) > 1 && p.period.to < d.today
-        ? ["Période en cours : calcul arrêté à hier soir, comparé à la même durée."]
+        ? [
+            p.sansVentes
+              ? `Ventes reçues jusqu'au ${frDate(p.period.to)} : calcul arrêté à ce jour, comparé à la même durée.`
+              : "Période en cours : calcul arrêté à hier soir, comparé à la même durée.",
+          ]
         : []),
       ...(b.aSavoir ?? avertissements(figures)),
     ],

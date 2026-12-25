@@ -83,6 +83,19 @@ describe("ventes récentes pas encore reçues", () => {
     expect(c.points).toContain("Couverts stable par rapport à la période d'avant");
     expect(c.savoir).toContain("Ventes reçues jusqu'au 15/12/2026");
   });
+  it("« par rapport à la semaine dernière » : la période demandée perd les mêmes jours", async () => {
+    // Le vendredi 18 : lundi 14 et mardi 15 reçus, mercredi et jeudi non.
+    const b = await poser("compare cette semaine à la semaine dernière", "2026-12-18");
+    expect(b.texte).toContain("200,00 € HT");
+    expect(b.texte).toContain("stable par rapport à la semaine dernière (du 7 au 8 décembre 2026)");
+  });
+  it("le compte rendu et les alertes s'arrêtent à la dernière vente reçue", async () => {
+    const b = await poser("fais-moi le point de la semaine", "2026-12-18");
+    expect(b.points).toContain("Ventes stable par rapport à la semaine d'avant");
+    expect(b.savoir).toContain("Ventes reçues jusqu'au 15/12/2026 : calcul arrêté à ce jour");
+    const r = await poser("bénéfice de cette semaine", "2026-12-18");
+    expect(r.portee).toContain("du 14 au 15 décembre 2026");
+  });
   it("à jour : la comparaison entière, sans remarque", async () => {
     const b = await poser("mon CA des 7 derniers jours", "2026-12-16");
     expect(b.texte).toContain("700,00 € HT");

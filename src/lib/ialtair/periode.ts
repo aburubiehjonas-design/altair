@@ -19,6 +19,8 @@ export interface PeriodeLue {
   dit: string;
   /** Aucune période écrite : la période habituelle a été prise, et la réponse le dit. */
   parDefaut: boolean;
+  /** Jours retirés à la fin parce que leurs ventes ne sont pas encore reçues. */
+  sansVentes?: number;
 }
 
 const MOIS = [

@@ -36,6 +36,7 @@ import {
   type Demande,
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
+import { arreteeAuxVentes } from "@/lib/services/steering/ialtair-retard";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import { aPayer, objectif, tresorerie } from "@/lib/services/steering/ialtair-finance";
 
@@ -68,7 +69,7 @@ const trier = (xs: Constat[]) =>
 export async function anomalies(d: DemandeVue): Promise<Bloc> {
   const rates: string[] = [];
   const fin = addDaysIso(d.today, -1);
-  const mois = d.periode ?? periodeDe(d, "resultat");
+  const mois = await arreteeAuxVentes(d, d.periode ?? periodeDe(d, "resultat"));
   const sites = d.sites.slice(0, SITES_MAX);
   const seul = d.sites.length === 1;
   const [ventes, couts, factures, prix, banque, avoirs] = await Promise.all([
@@ -432,9 +433,11 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
 /** Compte rendu : l'essentiel de la période, puis les sujets qui demandent une décision. */
 export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   // « Ça marche comment en ce moment ? » : la semaine, et non la journée qui commence.
-  const p = periodeDe(/en ce moment/.test(d.texte) ? { ...d, periode: null } : d, "compte_rendu");
+  const lue = periodeDe(/en ce moment/.test(d.texte) ? { ...d, periode: null } : d, "compte_rendu");
+  // Le résumé, le ratio de personnel et les alertes s'arrêtent à la dernière vente reçue ; les autres blocs gardent la période.
+  const p = await arreteeAuxVentes(d, lue);
   const c = references(d, p);
-  const avecPeriode: DemandeVue = { ...d, periode: { ...p, parDefaut: false } };
+  const avecPeriode: DemandeVue = { ...d, periode: { ...lue, parDefaut: false } };
   const [r, avant, an, seuils] = await Promise.all([
     getOperatingResult(d.ctx, d.ids, p.period).then((x) => withSideRatios(d.ctx, d.ids, p.period, x)),
     getOperatingResult(d.ctx, d.ids, c.avant),
