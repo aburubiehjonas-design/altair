@@ -6,6 +6,7 @@
 - [x] Audit 360°, chantier 08, tour 39 (v0.2105) : numéros, montants et dates retrouvés quelle que soit leur écriture, accueil personnalisé sur deux écrans (C08-130 à C08-133).
 - [x] v0.2106.0 : audit 360° Sécurité, tour 44 (C06-153).
 - [x] v0.2114.0 : audit 360° Sécurité, tour 46 (C06-156).
+- [x] Audit 360°, chantier 08, tour 40 (v0.2115) : case du menu dans une zone de page pour tout le logiciel, accueil plus court, boutons qui disent le geste (C08-017, C08-134 à C08-137).
 - [x] Audit 360°, chantier 14, tour 39 (v0.2063) : les gestes de personnes extérieures et les messages classés par ALTAIR ne comptent plus comme de l'activité d'un restaurant (C14-135, C14-136).
 - [x] Audit 360°, chantier 18, contre-audit (v0.2064) : gestes simultanés sur un même compte (C18-023 à C18-025).
 - [x] Audit 360°, chantier 06, tour 42 (v0.2074, provisoire) : document unique ouvert à l'équipe dans Mon espace (C06-149, C06-150).
