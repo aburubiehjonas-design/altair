@@ -18,6 +18,10 @@ describe("un texte collé n'est jamais coupé sans le dire (appli MARKETING, tou
       expect(zone(f, name), `${f} ${name}`).toBeTruthy();
       expect(zone(f, name), `${f} ${name}`).not.toContain("maxLength");
     }
+    // Réponses par note : le serveur refuse (checkTemplate), la zone ne coupe pas.
+    const reponses = readFileSync(`${APP}/reponses/page.tsx`, "utf8");
+    expect(reponses).toContain("name={`text_${k}`}");
+    expect(reponses).not.toContain("maxLength={1000}");
   });
   it("conditions d'une offre trop longues : refus en français, avec la limite", () => {
     const r = contentSchema.safeParse({ topicType: "OFFER", summary: "x", offerTerms: "a".repeat(2001) });

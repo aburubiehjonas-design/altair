@@ -165,7 +165,7 @@ export default async function ReplyRulesPage({
               hidden={{ establishmentId: est.id }}
               submit={`Tout corriger sur Google (${prog.toSend} réponse${prog.toSend > 1 ? "s" : ""})`}
               pending="Mise en file…"
-              confirm={`Remplacer sur Google les ${prog.toSend} réponses publiées par leur version corrigée ? Envoi en arrière-plan, 40 par minute de 8 h à 22 h.`}
+              confirm={`Remplacer sur Google ${prog.toSend > 1 ? `les ${prog.toSend} réponses publiées par leur version corrigée` : "la réponse publiée par sa version corrigée"} ? Envoi en arrière-plan, 40 par minute de 8 h à 22 h.`}
               className="mt-4"
               buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
             />
@@ -199,7 +199,6 @@ export default async function ReplyRulesPage({
                   <textarea
                     id={`text_${k}`}
                     name={`text_${k}`}
-                    maxLength={1000}
                     defaultValue={text(k)}
                     className={area}
                     placeholder={EXAMPLE[k]}
