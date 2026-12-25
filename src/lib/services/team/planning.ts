@@ -3492,6 +3492,53 @@ function sameState(row: typeof schema.shifts.$inferSelect | undefined, s: StateR
   );
 }
 
+/** Ce que dit une validation : qui, quand, et les heures réelles retenues. */
+const validationOf = (v: unknown): string => {
+  const r = v as Partial<Record<keyof StateRow, unknown>>;
+  const at = r.validatedAt ? new Date(r.validatedAt as string).getTime() : null;
+  return JSON.stringify([at, r.validatedBy, r.noShow, r.actualStart, r.actualEnd, r.actualBreakMinutes]);
+};
+
+/**
+ * Shifts de `put` dont la validation a vraiment existé : elle est encore sur le shift, ou au journal. L'état vient du navigateur :
+ * sans cette preuve, on pourrait valider des heures au nom d'un collègue ou à une autre date (C02-104, C13-120).
+ */
+async function provenValidations(
+  ctx: AccessContext,
+  put: StateRow[],
+  current: { id: string }[],
+  dbx: DB,
+): Promise<Set<string>> {
+  const asked = new Map(put.filter((p) => p.validatedAt).map((p) => [p.id, validationOf(p)]));
+  const proven = new Set<string>();
+  const look = (rows: unknown) => {
+    for (const r of [rows].flat() as ({ id?: string } | null)[])
+      if (r?.id && asked.get(r.id) === validationOf(r)) proven.add(r.id);
+  };
+  look(current);
+  const left = [...asked.keys()].filter((id) => !proven.has(id));
+  if (!left.length) return proven;
+  const J = schema.auditLog;
+  const told = await dbx
+    .select({ before: J.before, after: J.after })
+    .from(J)
+    .where(
+      and(
+        eq(J.organizationId, ctx.organizationId),
+        or(
+          and(eq(J.entityType, "shift"), inArray(J.entityId, left)),
+          // Suppression groupée : une seule ligne pour tous les shifts. « Annuler » suit de près.
+          and(eq(J.action, "shift.bulk_delete"), gte(J.createdAt, new Date(Date.now() - 2 * 86_400_000))),
+        ),
+      ),
+    );
+  for (const t of told) {
+    look(t.before);
+    look(t.after);
+  }
+  return proven;
+}
+
 /**
  * Remet la grille dans un état mémorisé : `put` = shifts à remettre tels quels (recréés avec le même identifiant s'ils
  * ont été supprimés), `remove` = shifts créés depuis, à retirer. Mêmes gardes qu'une saisie (droits, établissement,
@@ -3526,25 +3573,10 @@ export async function restoreShifts(
     const c = byId.get(id);
     if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
   }
-  // Le nom du valideur vient du navigateur : gardé s'il est ou a été de l'organisation, sinon la personne qui annule (C02-104).
-  const named = [...new Set(put.flatMap((p) => p.validatedBy ?? []))];
-  const M = schema.memberships,
-    J = schema.auditLog;
-  const members = named.length
-    ? await dbx
-        .select({ userId: M.userId })
-        .from(M)
-        .where(and(eq(M.organizationId, ctx.organizationId), inArray(M.userId, named)))
-    : [];
-  const known = new Set([...members.map((m) => m.userId), ...current.flatMap((c) => c.validatedBy ?? [])]);
-  // Parti depuis : ses gestes sont encore au journal.
-  const left = named.filter((id) => !known.has(id));
-  if (left.length)
-    for (const r of await dbx
-      .selectDistinct({ userId: J.userId })
-      .from(J)
-      .where(and(eq(J.organizationId, ctx.organizationId), inArray(J.userId, left))))
-      known.add(r.userId!);
+  const proven = await provenValidations(ctx, put, current, dbx);
+  for (const p of put)
+    if (p.validatedAt && !proven.has(p.id) && (!p.employeeId || p.date > todayParis()))
+      throw new PlanningError("Un shift ne se valide qu'une fois le jour arrivé, avec un salarié.");
   return dbx.transaction(async (tx) => {
     let changed = 0;
     if (expected && ids.length) {
@@ -3579,8 +3611,8 @@ export async function restoreShifts(
       const before = byId.get(p.id) ?? null;
       const values = {
         ...p,
-        validatedAt: p.validatedAt ? new Date(p.validatedAt) : null,
-        validatedBy: !p.validatedAt ? null : p.validatedBy && known.has(p.validatedBy) ? p.validatedBy : ctx.userId,
+        validatedAt: !p.validatedAt ? null : proven.has(p.id) ? new Date(p.validatedAt) : new Date(),
+        validatedBy: !p.validatedAt ? null : proven.has(p.id) ? p.validatedBy : ctx.userId,
       };
       const [row] = before
         ? await tx
