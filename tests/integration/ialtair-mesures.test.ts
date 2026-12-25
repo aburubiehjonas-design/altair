@@ -605,4 +605,63 @@ describe("argent qui va sortir, part des clients, suites (C15-223 à C15-230)", 
   it("« pannes en cours » n'est pas le CA de la période en cours", async () => {
     expect((await un("pannes en cours")).sujet).toBe("pannes");
   });
+  it("« quel jour j'ai le moins vendu » classe des jours, pas des produits (CA15-23)", async () => {
+    for (const q of ["quel jour j'ai le moins vendu en novembre", "quel mois j'ai le moins vendu"]) {
+      const { blocs } = await repondre(A.ctx, q, vue, null, NOW);
+      expect(
+        blocs.map((b) => b.sujet),
+        q,
+      ).toEqual(["ventes_detail"]);
+    }
+  });
+  it("le meilleur ticket moyen est dit en premier, même avec moins de couverts (CA15-22)", async () => {
+    const [c] = await db
+      .select({ id: schema.companies.id })
+      .from(schema.companies)
+      .where(eq(schema.companies.organizationId, A.ctx.organizationId));
+    const { id: bar } = await createEstablishment(A.ctx, { companyId: c!.id, name: "Bar Colette" });
+    const o = A.ctx.organizationId;
+    const [lot] = await db
+      .insert(schema.salesImportBatches)
+      .values({
+        organizationId: o,
+        establishmentId: bar,
+        source: "csv",
+        fileName: "bar.csv",
+        fileSha256: "bar",
+        rowCount: 1,
+        totalHt: "0",
+        totalTtc: "0",
+        periodFrom: "2026-11-02",
+        periodTo: "2026-11-02",
+        status: "completed",
+        importedBy: A.ctx.userId,
+      })
+      .returning({ id: schema.salesImportBatches.id });
+    await db.insert(schema.salesEntries).values({
+      organizationId: o,
+      establishmentId: bar,
+      batchId: lot!.id,
+      businessDate: "2026-11-02",
+      ticketRef: "B1",
+      formatVersion: 2,
+      soldTime: "19:00:00",
+      product: "Planche",
+      category: "Cuisine",
+      quantity: "2",
+      amountHt: "120.00",
+      vatRate: "0.1000",
+      vatAmount: "0.00",
+      amountTtc: "120.00",
+      covers: 2,
+      rowHash: "bar-1",
+    });
+    // Bar : 120 € pour 2 couverts. Café Martin : 11 700 € pour 580 couverts, soit 20,17 €.
+    expect((await un("quel restaurant a le meilleur ticket moyen en novembre")).texte).toMatch(
+      /^Bar Colette a le meilleur ticket moyen : 60,00 € TTC, contre 20,17 € pour Café Martin\./,
+    );
+    expect((await un("quel restaurant reçoit le plus de monde en novembre")).texte).toMatch(
+      /^Café Martin reçoit le plus/,
+    );
+  });
 });

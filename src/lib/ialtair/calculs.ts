@@ -623,6 +623,15 @@ export const relireRaccourci = (texte: string): string =>
       /^(?:(?:quand (?:est|a lieu) )?(?:le |la )?(?:prochaine?|dernier|derniere) )?(?:entretien|revision|maintenance) (?:de la |des |du |de l )(?:clim|climatisation|chaudiere|ascenseur|chambre froide|four|lave vaisselle|frigos?|machine a \w+)$/,
       "entretiens a prevoir",
     )
+    // « Quel restaurant a le ticket moyen le plus bas », « quel restaurant reçoit le plus de monde ».
+    .replace(
+      /^quel(?:le)? (?:restaurant|etablissement|site|adresse) (?:a |fait )(?:eu )?(?:le |la )?(?:(?:meilleur|plus (?:gros|grand|haut|petit|bas|faible)) )?(ticket|panier) moyen(?: le plus (?:gros|grand|haut|eleve|petit|bas|faible))?(?= |$)/,
+      "$1 moyen par restaurant",
+    )
+    .replace(
+      /^quel(?:le)? (?:restaurant|etablissement|site|adresse) (?:a |fait |recoit |accueille )(?:eu |recu |accueilli )?(?:le |la )?(?:plus|moins) (?:de |d )(?:monde|clients?|couverts?|affluence)(?= |$)/,
+      "couverts par restaurant",
+    )
     // « Il reste combien samedi ? » : le résultat du jour, et non le stock.
     .replace(
       /^(?:il |ca )(?:me |nous )?(?:reste|laisse) combien (?=(?:hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce mois|cette semaine|le mois|la semaine|en \w+)(?= |$))/,

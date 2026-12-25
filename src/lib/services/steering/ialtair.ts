@@ -1755,6 +1755,13 @@ export async function repondre(
   // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
   const bougent = produitsQuiBougentDans(l.texte) ?? priseDemandee(l.texte);
   if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };
+  // « Quel mois j'ai le moins vendu ? » : un classement de mois ou de jours, et non de produits.
+  if (
+    /^quel (?:jour|mois) (?!.*(?<= )(?:de|des|du) (?:plat|dessert|produit|boisson|vin|cafe)s?(?= |$)).*moins (?:bien )?vendu$|^quel (?:jour|mois) .*moins (?:bien )?vendu (?:en|cette|ce|depuis|de|l) /.test(
+      l.texte,
+    )
+  )
+    l = { ...l, intentions: ["ventes_detail"], autres: [], devine: false };
   // « Le résultat de novembre par rapport à l'an dernier » : le résultat, que la comparaison faisait lire comme le CA.
   if (l.intentions[0] === "ca" && !/(?<= |^)(?:ca|chiffres?|ventes?|vendu\w*|recettes?)(?= |$)/.test(l.texte)) {
     const { principal, contre } = separerComparaison(l.texte);

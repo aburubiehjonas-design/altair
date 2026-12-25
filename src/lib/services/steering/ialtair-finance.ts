@@ -463,7 +463,19 @@ export const couverts: Reponseur = async (d) => {
           )
         ).sort((a, b) => Number(b.v.couverts.value ?? -1) - Number(a.v.couverts.value ?? -1))
       : [];
-  if (sites.length && !absent(sites[0]!.v.couverts))
+  // « Quel restaurant a le meilleur ticket moyen ? » : le premier au ticket, et non au nombre de couverts.
+  const auTicket =
+    /(?<= |^)(?:tickets?|paniers?)(?= |$)/.test(d.texte) && !/(?<= |^)couverts?(?= |$)/.test(d.texte)
+      ? sites
+          .filter((x) => !absent(x.v.ticket))
+          .sort((a, b) => Money.of(b.v.ticket.value!).compare(Money.of(a.v.ticket.value!)))
+      : [];
+  if (auTicket.length > 1 && auTicket.length === sites.length)
+    texte = `${auTicket[0]!.nom} a le meilleur ticket moyen : ${valeur(auTicket[0]!.v.ticket)} TTC, contre ${auTicket
+      .slice(1)
+      .map((x) => `${valeur(x.v.ticket)} pour ${x.nom}`)
+      .join(" et ")}. En tout : ${texte}`;
+  else if (sites.length && !absent(sites[0]!.v.couverts))
     texte = `${sites[0]!.nom} reçoit le plus de monde : ${valeur(sites[0]!.v.couverts)} couverts. En tout : ${texte}`;
   return blocChiffres("couverts", d, p, {
     ...(sites.length
