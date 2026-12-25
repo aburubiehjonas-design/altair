@@ -266,6 +266,7 @@
 - [x] AltairPDF, factures et confidentialité (v0.1183) : remises, frais, consignes, acomptes, avoirs ; métadonnées des notes et des images ; calques éteints.
 - [x] AltairPDF, ce qu'un document porte en plus de ses pages (v0.1211) : signets, liens, fichiers joints, champs ; feuilles Excel larges ; scan en PowerPoint ; gras et couleur des scans. Reste : essai dans Microsoft Office et sur altair.paris avec un compte.
 - [x] AltairPDF, Word des scans et des dessins (v0.1140) : OCR, logos, graphiques, encadrés, limites de Word. Reste : essai dans Microsoft Word, gras et couleur des textes scannés (K-1105).
+- [x] Audit 360°, chantier 11, lot 34 (v0.1955) : ALTAIR qui redémarre n'est plus pris pour une coupure de réseau ; 608 formulaires envoyés pendant une panne simulée, rien de bloqué ni de perdu.
 - [x] AltairPDF, à plusieurs et de travers (v0.1082) : files d'attente séparées, annulation immédiate, taches d'encre redressées une à une, comparaison par pages appariées, archive écrite au fil de l'eau.
 - [x] AltairPDF, conversions et images (v0.1017) : CSV et textes d'Excel français acceptés, refus Office expliqués, images d'un bloc modifiables (K-924).
 - [x] AltairPDF, documents difficiles et vitesse (v0.997) : 32 outils passés sur 13 documents, refus injustifiés corrigés, contrôles menés trois à la fois.
@@ -273,7 +274,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
-- [x] Audit 360°, chantier 11, lot 35 (v0.1960) : AltairPDF, « Ranger » et « Effacer maintenant » ne restent plus éteints après une panne ; 1 310 gestes hors formulaire essayés.
+- [x] Audit 360°, chantier 11, lot 35 (v0.2125) : AltairPDF, « Ranger » et « Effacer maintenant » ne restent plus éteints après une panne ; 1 310 gestes hors formulaire essayés.
 - [x] Audit 360°, chantier 11, lot 33 (v0.1514) : dans les accès d'un membre, « gérer » va avec « voir » ; 71 droits retirés un par un, plus de 500 pages à chaque fois.
 - [x] Audit 360°, chantier 11, lot 32 (v0.1472) : Commander reste ouvert en lecture seule (la page partait vers « Accès refusé ») ; boutons, fenêtres et pages laissées ouvertes essayés par rôle.
 - [x] Audit 360°, chantier 11, lot 31 (v0.1472) : environ 1 280 formulaires envoyés avec dix rôles ; plus de bouton affiché puis refusé (trames de contrat, carte de fidélité d'un autre restaurant).

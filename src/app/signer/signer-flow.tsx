@@ -11,7 +11,7 @@ import {
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { SignaturePad } from "@/components/ui/signature-pad";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
@@ -144,7 +144,10 @@ export function SignerFlow({ id }: { id?: string }) {
                   setCode(
                     await sendCodeAction(loc).catch((e: unknown): SignState => {
                       if (!estCoupureReseau(e)) throw e;
-                      return { status: "error", message: "Pas de connexion : le code n'est pas parti. Réessayez." };
+                      return {
+                        status: "error",
+                        message: selonPanne(e, "Pas de connexion : le code n'est pas parti. Réessayez."),
+                      };
                     }),
                   ),
                 )
