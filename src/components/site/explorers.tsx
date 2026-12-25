@@ -20,12 +20,21 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
   const count = MODULES.length;
+  // Une capture n'est demandée qu'au premier regard sur son onglet (survol, doigt posé, clavier) : au téléphone, l'accueil
+  // téléchargeait les sept d'un coup, soit les deux tiers de ses images pour rien.
+  const [vus, setVus] = useState<readonly number[]>([0]);
+  const voir = (k: number) => setVus((v) => (v.includes(k) ? v : [...v, k]));
   useEffect(() => {
     // Au doigt, jamais : chaque module a sa hauteur, et la page bougeait sous les yeux du lecteur toutes les 5 secondes.
     if (!auto || !window.matchMedia(AUTO_OK).matches) return;
-    const t = setInterval(() => setI((v) => (v + 1) % count), 5200);
-    return () => clearInterval(t);
-  }, [auto, count]);
+    const suivant = (i + 1) % count;
+    const avance = setTimeout(() => voir(suivant), 2000);
+    const t = setTimeout(() => setI(suivant), 5200);
+    return () => {
+      clearTimeout(avance);
+      clearTimeout(t);
+    };
+  }, [auto, count, i]);
   const m = MODULES[i] ?? MODULES[0]!;
   return (
     <div onPointerEnter={() => setAuto(false)} onFocusCapture={() => setAuto(false)}>
@@ -58,11 +67,15 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
                         : null;
               if (to === null) return;
               e.preventDefault();
+              voir(to);
               setI(to);
               setAuto(false);
               document.getElementById(`explorer-tab-${MODULES[to]!.slug}`)?.focus();
             }}
+            onPointerEnter={() => voir(k)}
+            onPointerDown={() => voir(k)}
             onClick={() => {
+              voir(k);
               setI(k);
               setAuto(false);
             }}
@@ -115,8 +128,9 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
           {/* Téléphone : la page captée sur téléphone, lisible ; la capture d'ordinateur y tombait à 340 px de large. */}
           <div className="st-coupe sm:hidden">
             <figure className="st-phone mx-auto w-[68%] max-w-[280px]">
-              <div className="grid">
+              <div className="grid aspect-[560/1212]" style={{ background: m.soft }}>
                 {MODULES.map((mod, k) => {
+                  if (!vus.includes(k)) return null;
                   const src = phoneVariant(mod.shots.desktop.src) ?? mod.shots.desktop.src;
                   return (
                     <Img
@@ -144,23 +158,26 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
               <i />
               <span>altair.paris</span>
             </div>
-            {/* Toutes les captures sont empilées : le changement d'onglet est un fondu, sans image blanche. */}
-            <div className="relative aspect-[16/10]">
-              {MODULES.map((mod, k) => (
-                <Img
-                  key={mod.slug}
-                  src={mod.shots.desktop.src}
-                  srcSet={shotSrcSet(mod.shots.desktop.src)}
-                  sizes="(max-width: 1024px) 94vw, 55vw"
-                  alt={k === i ? mod.shots.desktop.alt : ""}
-                  aria-hidden={k !== i}
-                  width={1600}
-                  height={1000}
-                  loading="lazy"
-                  decoding="async"
-                  className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${k === i ? "opacity-100" : "opacity-0"}`}
-                />
-              ))}
+            {/* Les captures déjà vues restent empilées : le changement d'onglet est un fondu, sans image blanche. */}
+            <div className="relative aspect-[16/10]" style={{ background: m.soft }}>
+              {MODULES.map(
+                (mod, k) =>
+                  vus.includes(k) && (
+                    <Img
+                      key={mod.slug}
+                      src={mod.shots.desktop.src}
+                      srcSet={shotSrcSet(mod.shots.desktop.src)}
+                      sizes="(max-width: 1024px) 94vw, 55vw"
+                      alt={k === i ? mod.shots.desktop.alt : ""}
+                      aria-hidden={k !== i}
+                      width={1600}
+                      height={1000}
+                      loading="lazy"
+                      decoding="async"
+                      className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${k === i ? "opacity-100" : "opacity-0"}`}
+                    />
+                  ),
+              )}
             </div>
           </figure>
         </div>
@@ -186,12 +203,19 @@ export function RoleExplorer({
 }) {
   const moduleBySlug = (slug: string) => modules.find((m) => m.slug === slug);
   const [id, setId] = useState("patron");
+  const [choisi, setChoisi] = useState(false);
   const fiche = useRef<HTMLDivElement>(null);
   // Au téléphone, la fiche est sous la liste des métiers : on y descend, sinon le choix semblait ne rien faire.
   const choisir = (metier: string) => {
     setId(metier);
+    setChoisi(true);
     if (window.matchMedia("(max-width: 1023px)").matches)
-      requestAnimationFrame(() => fiche.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+      requestAnimationFrame(() =>
+        fiche.current?.scrollIntoView({
+          block: "start",
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        }),
+      );
   };
   const role = ROLES.find((r) => r.id === id) ?? ROLES[0]!;
   return (
@@ -217,7 +241,11 @@ export function RoleExplorer({
         ))}
       </div>
       <div>
-        <div ref={fiche} key={role.id} className="st-tab-in st-card st-spot scroll-mt-24 p-6 sm:p-9" aria-live="polite">
+        {/* Annonce courte pour un lecteur d'écran : la fiche est remplacée en entier, elle n'était jamais lue. */}
+        <p className="sr-only" role="status">
+          {choisi && `${role.label} : ${role.headline}`}
+        </p>
+        <div ref={fiche} key={role.id} className="st-tab-in st-card st-spot scroll-mt-24 p-6 sm:p-9">
           <p className="st-eyebrow">{role.label}</p>
           <p className="st-h3 mt-3 font-display">{role.headline}</p>
           <ul className="mt-7 space-y-4">
