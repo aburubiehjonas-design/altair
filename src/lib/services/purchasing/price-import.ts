@@ -58,7 +58,13 @@ async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
   const [s] = await dbx
     .select()
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, id),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!s) throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
   return s;
 }
