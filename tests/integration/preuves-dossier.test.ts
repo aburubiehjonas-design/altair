@@ -9,7 +9,11 @@ import { exportOrganizationData } from "@/lib/services/account/organization-expo
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { clockEventPhoto, clockEventSignature, punch, purgeExpiredPunchProofs } from "@/lib/services/team/clock";
-import { deplacerPreuves, nettoyerDossierPreuves } from "@/lib/services/team/preuves-pointage";
+import {
+  deplacerPreuves,
+  entretenirDossierPreuves,
+  nettoyerDossierPreuves,
+} from "@/lib/services/team/preuves-pointage";
 import { createEmployee } from "@/lib/services/team/team";
 import { testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -166,5 +170,17 @@ describe("preuves de pointage dans un dossier (C12-010)", () => {
     // 31 jours passés : la ligne puis le fichier.
     await purgeExpiredPunchProofs(new Date(Date.now() + 40 * 86400_000));
     expect(await nettoyerDossierPreuves(new Date(Date.now() + 40 * 86400_000))).toBe(4);
+  });
+
+  it("l'entretien passe une fois par nuit après 4 h, et jamais si le dossier n'a pas servi", async () => {
+    const nuit = new Date("2026-12-18T04:10:00+01:00");
+    vi.stubEnv("ALTAIR_FILE_STORAGE", "base");
+    expect(await entretenirDossierPreuves(nuit, { hour: 4 })).toBeNull();
+    await pointer();
+    vi.stubEnv("ALTAIR_FILE_STORAGE", "dossier");
+    expect(await entretenirDossierPreuves(nuit, { hour: 3 })).toBeNull();
+    expect(await entretenirDossierPreuves(nuit, { hour: 4 })).toEqual({ deplaces: 2, effaces: 0 });
+    expect(await entretenirDossierPreuves(nuit, { hour: 5 })).toBeNull();
+    expect(await entretenirDossierPreuves(new Date(nuit.getTime() + 86400_000), { hour: 4 })).not.toBeNull();
   });
 });

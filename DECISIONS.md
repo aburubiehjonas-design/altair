@@ -1098,3 +1098,9 @@ De 23 h à 7 h (Paris), un push qui peut attendre est gardé et part à 7 h ; la
 toujours : température hors plage, panne, sécurité du compte, et ce dont la personne a choisi l'heure. Activé par défaut,
 parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Rangé dans `notification_preferences`
 (catégorie `nuit`, canal `push`) : aucune migration. La liste des exceptions est dans `src/lib/notify/priority.ts`.
+
+## ADR-460 : photos et signatures de pointage dans un dossier du serveur (C12-010, 25/12/2026)
+- Contexte : à 1 000 restaurants, elles pèsent 2,2 Go sur données d'essai très légères ; avec de vraies photos (jusqu'à 300 Ko), elles feraient l'essentiel de la base et de chaque sauvegarde.
+- Décision : un volume du serveur, gratuit, plutôt qu'un stockage payant. Éteint par défaut : avec quelques restaurants, tout garder dans la base reste plus simple. À allumer quand la base dépasse environ 10 Go (Admin ALTAIR › Base de données › Santé).
+- Sans migration : la ligne garde un contenu vide. Le retour arrière est un réglage, et les images restent lisibles pendant le déplacement.
+- Limite : avec plusieurs serveurs, ce dossier doit être commun à tous.

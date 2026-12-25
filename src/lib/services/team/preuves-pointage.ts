@@ -7,11 +7,13 @@
  * - Retour arrière : ALTAIR_FILE_STORAGE=base en gardant ALTAIR_FILE_DIR ; tout revient dans la base, la nuit aussi.
  * - Un fichier n'est effacé d'un côté qu'une fois relu et identique de l'autre.
  */
-import { readdir, stat, utimes } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
+import { parisDate } from "@/lib/team/clock";
 import { fileFolder, folderFileStore, writesToFolder } from "@/lib/storage/file-store";
 
 export type SortePreuve = "signature" | "photo";
@@ -20,6 +22,13 @@ const SORTES = Object.keys(TABLES) as SortePreuve[];
 const RACINE = "pointage";
 const cle = (sorte: SortePreuve, organizationId: string, eventId: string) =>
   `${RACINE}/${sorte}/${organizationId}/${eventId}`;
+/** Fichier ou dossier absent : le repli. Toute autre erreur (disque, droits) remonte. */
+const siAbsent =
+  <T>(repli: T) =>
+  (e: NodeJS.ErrnoException): T => {
+    if (e.code === "ENOENT") return repli;
+    throw e;
+  };
 const VIDE = Buffer.alloc(0);
 
 /** Sorte de preuve gardée par cette table, null pour toute autre table. */
@@ -64,6 +73,7 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
   const versDossier = writesToFolder();
   return withoutTenant(async () => {
     let faits = 0;
+    let absents = 0;
     for (const sorte of SORTES) {
       const T = TABLES[sorte];
       let apres = "00000000-0000-0000-0000-000000000000";
@@ -89,9 +99,15 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
             if (!relu || !l.data.equals(relu)) throw new Error(`Preuve ${l.id} différente dans le dossier.`);
             await dbx.update(T).set({ data: VIDE }).where(eq(T.eventId, l.id));
           } else {
-            const data = await lirePreuve(sorte, l.org, l.id, VIDE);
-            if (!data) continue;
-            await dbx.update(T).set({ data }).where(eq(T.eventId, l.id));
+            const data = await magasin.get(k);
+            if (!data) {
+              absents++;
+              continue;
+            }
+            await dbx
+              .update(T)
+              .set({ data: Buffer.from(data) })
+              .where(eq(T.eventId, l.id));
             // Le fichier reste encore AGE_MIN_MS : la sauvegarde de la base de la nuit peut encore le désigner.
             const maintenant = new Date();
             await utimes(join(dossier, k), maintenant, maintenant);
@@ -100,6 +116,7 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
         }
       }
     }
+    if (absents) console.error(`[preuves de pointage] ${absents} fichier(s) absent(s) du dossier, non remis en base`);
     return faits;
   });
 }
@@ -115,7 +132,7 @@ export async function nettoyerDossierPreuves(now: Date = new Date(), dbx: DB = d
   const dossier = fileFolder();
   if (!dossier) return 0;
   const magasin = folderFileStore(dossier);
-  const lister = (...p: string[]) => readdir(join(dossier, RACINE, ...p)).catch(() => [] as string[]);
+  const lister = (...p: string[]) => readdir(join(dossier, RACINE, ...p)).catch(siAbsent<string[]>([]));
   return withoutTenant(async () => {
     let effaces = 0;
     for (const sorte of SORTES) {
@@ -125,7 +142,7 @@ export async function nettoyerDossierPreuves(now: Date = new Date(), dbx: DB = d
         for (let i = 0; i < noms.length; i += 1000) {
           const vieux: string[] = [];
           for (const n of noms.slice(i, i + 1000)) {
-            const s = await stat(join(dossier, RACINE, sorte, org, n)).catch(() => null);
+            const s = await stat(join(dossier, RACINE, sorte, org, n)).catch(siAbsent(null));
             if (s && now.getTime() - s.mtimeMs > AGE_MIN_MS) vieux.push(n);
           }
           const ids = vieux.filter((n) => /^[0-9a-f-]{36}$/.test(n));
@@ -149,4 +166,29 @@ export async function nettoyerDossierPreuves(now: Date = new Date(), dbx: DB = d
     }
     return effaces;
   });
+}
+
+const HEURE_MIN = 4;
+
+/**
+ * Déplacement et ménage, une fois par jour à partir de 4 h (heure de Paris). Le jour fait est noté dans le dossier : les deux
+ * copies du serveur le voient, et un échec se reprend à la passe suivante. null : rien à faire maintenant.
+ */
+export async function entretenirDossierPreuves(
+  now: Date,
+  { hour }: { hour: number },
+  dbx: DB = defaultDb,
+): Promise<{ deplaces: number; effaces: number } | null> {
+  const dossier = fileFolder();
+  // Jamais utilisé et éteint : la base n'est pas parcourue.
+  if (!dossier || (!writesToFolder() && !existsSync(join(dossier, RACINE)))) return null;
+  if (hour < HEURE_MIN) return null;
+  const jour = parisDate(now);
+  const trace = join(dossier, ".entretien-pointage");
+  if ((await readFile(trace, "utf8").catch(siAbsent(""))) === jour) return null;
+  const deplaces = await deplacerPreuves(dbx);
+  const effaces = await nettoyerDossierPreuves(now, dbx);
+  await mkdir(dossier, { recursive: true });
+  await writeFile(trace, jour);
+  return { deplaces, effaces };
 }
