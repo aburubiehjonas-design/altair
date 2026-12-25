@@ -11,6 +11,8 @@ import {
   runRetentionRule,
   upcomingRecords,
 } from "@/lib/services/compliance/retention";
+import { insertUser } from "@/lib/services/core/auth";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { maskLinkKeys } from "@/lib/mail/liens";
 import { RETENTION_RULES } from "@/lib/privacy/retention";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -64,6 +66,19 @@ describe("durées de conservation", () => {
     const present = await employee(A.ctx.organizationId, est, 3, null); // présent : rien
     const other = await employee(B.ctx.organizationId, estB, 1, 6 * 365); // autre restaurant : traité pour lui seul
 
+    // Prénom gardé aussi par le compte de la tablette HACCP (C14-129).
+    const onTablet = async (id: string) =>
+      (
+        await insertUser(db, {
+          email: tabletPersonEmail(crypto.randomUUID(), id),
+          displayName: "Inès T. · Tablette HACCP Cuisine",
+          disabled: true,
+          createdByOrganizationId: A.ctx.organizationId,
+        })
+      ).id;
+    const goneTablet = await onTablet(gone);
+    const presentTablet = await onTablet(present);
+
     // Premier passage : préavis seulement.
     const first = await runRetentionRule(A.ctx.organizationId, "salarie_identite", NOW);
     expect(first).toEqual({ notified: 1, applied: 0 });
@@ -94,6 +109,10 @@ describe("durées de conservation", () => {
       registry_number: 1,
     });
     expect(row!.anonymized_at).not.toBeNull();
+    const shown = async (id: string) =>
+      (await q<{ display_name: string }>(`SELECT display_name FROM users WHERE id = $1`, [id]))[0]!.display_name;
+    expect(await shown(goneTablet)).toBe("Compte supprimé");
+    expect(await shown(presentTablet)).toMatch(/^Inès/);
     for (const id of [recent, present])
       expect(
         (await q<{ first_name: string }>(`SELECT first_name FROM employees WHERE id = $1`, [id]))[0]!.first_name,

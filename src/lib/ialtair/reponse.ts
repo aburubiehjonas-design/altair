@@ -92,7 +92,7 @@ export const heures = (minutes: number) =>
   `${Math.trunc(minutes / 60)} h${minutes % 60 ? ` ${String(Math.abs(minutes % 60)).padStart(2, "0")}` : ""}`;
 
 /** « Mois d'avant » devient « au mois d'avant », « Semaine d'avant » « à la semaine d'avant ». */
-const article = (dit: string) => {
+export const article = (dit: string) => {
   const d = minuscule(dit);
   if (/^(?:l'|la |les )/.test(d)) return `à ${d}`.replace(/^à les /, "aux ");
   if (/^mêmes /.test(d)) return `aux ${d}`;

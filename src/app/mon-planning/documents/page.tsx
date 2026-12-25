@@ -48,12 +48,7 @@ function FileRow({ f, label }: { f: File; label: string }) {
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
       {/* Largeur minimale : sans elle, « Retirer ce document » réduisait le titre à une lettre par ligne sur téléphone. */}
-      <a
-        href={`/fichiers/${f.id}`}
-        target="_blank"
-        rel="noopener"
-        className="flex min-w-[8rem] flex-1 items-center gap-3"
-      >
+      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-32 flex-1 items-center gap-3">
         <span aria-hidden className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
           <FileText className="h-4 w-4" />
         </span>
@@ -249,7 +244,7 @@ export default async function MyDocuments() {
         <h2 className="mb-1 text-body font-bold text-fg">À générer</h2>
         <ul className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs">
           <li className="flex flex-wrap items-center gap-3 py-3">
-            <span className="min-w-[8rem] flex-1 text-sm font-semibold text-fg">
+            <span className="min-w-32 flex-1 text-sm font-semibold text-fg">
               Attestation employeur{" "}
               <span
                 className="block text-xs font-normal text-muted"
@@ -270,7 +265,7 @@ export default async function MyDocuments() {
           </li>
           {left && (
             <li className="flex flex-wrap items-center gap-3 py-3">
-              <span className="min-w-[8rem] flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
+              <span className="min-w-32 flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
               <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className={gen}>
                 Générer
               </a>

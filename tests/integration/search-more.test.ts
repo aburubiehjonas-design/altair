@@ -1,4 +1,5 @@
 /** Audit 360°, chantier 08, tour 14 : fiches que la recherche ne trouvait pas. Données fictives. */
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -92,6 +93,17 @@ describe("recherche : fiches ajoutées", () => {
     expect(f).toMatchObject({ title: "Marée Zinnia · n° FA-7781", href: `/finance/factures/${f!.id}` });
     expect(f!.detail).toMatch(/^02\/12\/2026 · 185,26\s€ TTC · à payer$/);
     expect(await find(A.ctx, "FA-7781", "pennylane")).toHaveLength(2);
+    // C19-201 : retirée de Pennylane, elle reste trouvable, en dernier, sans « à payer ».
+    const other = (await find(A.ctx, "FA-7781", "pennylane"))[0]!;
+    const R = schema.pennylaneRecords;
+    await db
+      .update(R)
+      .set({ raw: { archived_at: "2026-12-06T08:00:00Z" } })
+      .where(eq(R.id, other.id));
+    const last = (await find(A.ctx, "FA-7781", "pennylane"))[1]!;
+    expect(last.id).toBe(other.id);
+    expect(last.detail).toMatch(/ · retirée de Pennylane$/);
+    await db.update(R).set({ raw: {} }).where(eq(R.id, other.id));
     // Un débit est négatif en base : le montant du relevé suffit.
     expect((await find(A.ctx, "185,26", "operations")).map((x) => x.title).sort()).toEqual([
       "PRLV Annexe",

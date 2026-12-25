@@ -6,6 +6,11 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import { dataRoom, dataRoomCsv, moduleOfAction } from "@/lib/services/platform/data-room";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { insertUser } from "@/lib/services/core/auth";
+import { runCube } from "@/lib/services/platform/db-cube";
+import { clientUsage } from "@/lib/services/platform/platform-accounts";
+import { tabletDeviceEmail, tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot A « rachat » (v0.661) : chiffres clés d'Admin ALTAIR. Comptes fictifs uniquement.
@@ -61,6 +66,62 @@ describe("chiffres clés (lot A rachat)", () => {
     expect(csv).toContain("Comptes ouverts;2");
     expect(csv).toContain("Donnée manquante");
     expect(csv).not.toContain("Bistrot");
+  });
+
+  it("une tablette n'est pas une personne ; un salarié sur deux tablettes compte une fois (C14-128)", async () => {
+    const before = await dataRoom(A.userId);
+    const cube = async () =>
+      Number(
+        (await runCube(A.userId, { mesure: "personnes", lignes: "client", colonnes: "role", org: R.org.id })).total ??
+          0,
+      );
+    const cubeBefore = await cube();
+    const usageBefore = (await clientUsage(A.userId, R.org.id)).people30;
+    const company = await createCompany(R.ctx, { legalName: "Bistrot SAS" });
+    const place = await createEstablishment(R.ctx, { companyId: company.id, name: "Bistrot" });
+    const fiche = { organizationId: R.org.id, establishmentId: place.id, team: "cuisine" as const };
+    const [linked, alone] = await db
+      .insert(schema.employees)
+      .values([
+        {
+          ...fiche,
+          registryNumber: 1,
+          birthName: "Essai",
+          firstName: "Léa",
+          lastName: "Essai",
+          userId: R.userId,
+        },
+        {
+          ...fiche,
+          registryNumber: 2,
+          birthName: "Essai",
+          firstName: "Tom",
+          lastName: "Essai",
+        },
+      ])
+      .returning({ id: schema.employees.id });
+    const [t1, t2] = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const email of [
+      tabletDeviceEmail(t1),
+      tabletPersonEmail(t1, linked!.id),
+      tabletPersonEmail(t1, alone!.id),
+      tabletPersonEmail(t2, alone!.id),
+    ]) {
+      const u = await insertUser(db, {
+        email,
+        displayName: "Tablette",
+        disabled: true,
+        createdByOrganizationId: R.org.id,
+      });
+      await act(R.org.id, u.id, "temperature.record", "tablette");
+    }
+    const d = await dataRoom(A.userId);
+    // Léa est déjà comptée par son propre compte (R) ; il ne reste que Tom.
+    expect(d.active.people30).toBe(before.active.people30 + 1);
+    expect((await clientUsage(A.userId, R.org.id)).people30).toBe(usageBefore + 1);
+    expect(await cube()).toBe(cubeBefore + 1);
+    const byRole = await runCube(A.userId, { mesure: "evenements", lignes: "role", colonnes: "mois", org: R.org.id });
+    expect(byRole.rows.find((r) => r.label === "Tablette partagée")?.total).toBe("4");
   });
 
   it("s'inscrire et choisir ses modules n'est pas utiliser ALTAIR (C14-065)", async () => {

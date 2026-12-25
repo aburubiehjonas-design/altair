@@ -4,6 +4,7 @@ import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR } from "@/lib/site/legal";
 import { formatPhone } from "@/lib/contact";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
+import { telHref } from "@/components/purchasing/order-mail-notice";
 
 export const metadata: Metadata = {
   title: "Assistance",
@@ -20,8 +21,9 @@ export const metadata: Metadata = {
 export default function AssistancePage() {
   const e = EDITOR;
   const mail = e.email;
+  const phone = formatPhone(e.phone);
   return (
-    <LegalPage title="Assistance">
+    <LegalPage title="Assistance" dated={false}>
       <section data-support-contact>
         <h2>Nous contacter</h2>
         <p>
@@ -42,7 +44,14 @@ export default function AssistancePage() {
             )}
           </li>
           <li>
-            Téléphone : <Value v={formatPhone(e.phone) || null} what="téléphone" />
+            Téléphone :{" "}
+            {phone ? (
+              <a href={telHref(phone)} className="text-accent hover:underline" data-support-phone>
+                {phone}
+              </a>
+            ) : (
+              <Value v={null} what="téléphone" />
+            )}
           </li>
           <li>
             Éditeur : {e.name}, <Value v={e.address} what="adresse du siège" />
@@ -71,6 +80,52 @@ export default function AssistancePage() {
           .
         </p>
       </section>
+      <section data-support-faq>
+        <h2>Questions fréquentes</h2>
+        <h3 className="mt-4 mb-1 font-semibold">Comment me connecter ?</h3>
+        <p>
+          Avec l&apos;e-mail (ou le nom d&apos;utilisateur) et le mot de passe de votre compte ALTAIR. Salarié : votre
+          responsable vous donne vos identifiants, ou un code pour appairer l&apos;appareil du restaurant (HACCP,
+          Pointeuse, Commande).
+        </p>
+        <h3 className="mt-4 mb-1 font-semibold">J&apos;ai oublié mon mot de passe</h3>
+        <p>
+          Demandez un lien sur la page{" "}
+          <Link href="/mot-de-passe-oublie" className="text-accent hover:underline">
+            Mot de passe oublié
+          </Link>{" "}
+          : il arrive par e-mail et reste valable une heure. Rien reçu ? Regardez les indésirables, ou demandez un lien
+          à votre responsable : il le crée depuis Équipe et accès.
+        </p>
+        <h3 className="mt-4 mb-1 font-semibold">L&apos;application affiche « Pas de connexion »</h3>
+        <p>
+          Vérifiez le Wi-Fi ou les données mobiles : la page revient dès que la connexion est rétablie. Les relevés
+          HACCP et les pointages faits sans réseau restent sur l&apos;appareil, puis partent tout seuls.
+        </p>
+        <h3 className="mt-4 mb-1 font-semibold">Je ne vois pas un module</h3>
+        <p>
+          Chaque application n&apos;ouvre que son module, et seulement si votre responsable vous en a donné
+          l&apos;accès.
+        </p>
+        <h3 id="supprimer-mon-compte" className="mt-4 mb-1 font-semibold">
+          Supprimer mon compte et mes données
+        </h3>
+        <ul>
+          <li>
+            Salarié : ouvrez Mon compte, puis « Supprimer mon compte » tout en bas. Votre accès s&apos;arrête aussitôt.
+            Téléchargez d&apos;abord vos bulletins et vos contrats.
+          </li>
+          <li>Propriétaire du restaurant : ouvrez Réglages › Journal et données › Fermer mon compte.</li>
+          <li>Vous n&apos;arrivez plus à vous connecter : écrivez-nous.</li>
+        </ul>
+        <p>
+          Le détail de ce qui est effacé ou gardé est dans la{" "}
+          <Link href="/confidentialite" className="text-accent hover:underline">
+            politique de confidentialité
+          </Link>
+          .
+        </p>
+      </section>
       <section>
         <h2>Les applications ALTAIR</h2>
         <ul>
@@ -85,39 +140,6 @@ export default function AssistancePage() {
         <p data-store-publisher>
           Sur l&apos;App Store et Google Play, l&apos;éditeur affiché est « KLENCIO » et le vendeur AJM : c&apos;est le
           compte développeur de la société AJM, qui édite ALTAIR. Ce sont bien les applications officielles.
-        </p>
-      </section>
-      <section>
-        <h2>Questions fréquentes</h2>
-        <p>
-          <strong>Comment me connecter ?</strong> Avec l&apos;e-mail (ou le nom d&apos;utilisateur) et le mot de passe
-          de votre compte ALTAIR. Salarié : votre responsable vous donne vos identifiants, ou un code pour appairer
-          l&apos;appareil du restaurant (HACCP, Pointeuse, Commande).
-        </p>
-        <p>
-          <strong>J&apos;ai oublié mon mot de passe.</strong> Sur l&apos;écran de connexion, touchez « Mot de passe
-          oublié ? » : un lien de réinitialisation part sur votre e-mail.{" "}
-          <Link href="/mot-de-passe-oublie" className="text-accent hover:underline">
-            Réinitialiser mon mot de passe
-          </Link>
-          .
-        </p>
-        <p>
-          <strong>L&apos;application affiche « Pas de connexion ».</strong> Vérifiez le Wi-Fi ou les données mobiles :
-          l&apos;application réessaie toute seule dès que la connexion revient.
-        </p>
-        <p>
-          <strong>Je ne vois pas un module.</strong> Chaque application n&apos;ouvre que son module, et seulement si
-          votre responsable vous en a donné l&apos;accès.
-        </p>
-        <p>
-          <strong>Supprimer mon compte et mes données.</strong> Salarié : demandez-le à votre restaurant, ou
-          écrivez-nous. Restaurant : depuis Réglages › Journal et données › Fermer mon compte, ou par e-mail. Détails
-          dans la{" "}
-          <Link href="/confidentialite" className="text-accent hover:underline">
-            politique de confidentialité
-          </Link>
-          .
         </p>
       </section>
     </LegalPage>

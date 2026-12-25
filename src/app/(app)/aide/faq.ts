@@ -15,7 +15,7 @@ export const faqFor = (search: boolean): { q: string; a: string }[] => [
   },
   {
     q: "Je ne vois pas une page dont on me parle.",
-    a: "Deux raisons possibles : votre rôle ne l'ouvre pas, ou le module n'est pas dans l'abonnement du restaurant. Demandez à la personne qui gère le restaurant.",
+    a: "Deux raisons possibles : votre rôle ne l'ouvre pas, ou le module est masqué pour ce restaurant. Demandez à la personne qui gère le restaurant.",
   },
   {
     q: "Les chiffres d'ALTAIR sont-ils ceux de ma comptabilité ?",
@@ -27,7 +27,7 @@ export const faqFor = (search: boolean): { q: string; a: string }[] => [
   },
   {
     q: "Et si je n'ai plus de réseau ?",
-    a: "Restez sur la page : ce que vous avez tapé est gardé. Quand le réseau revient, réessayez.",
+    a: "Restez sur la page : ce que vous avez tapé est gardé. En HACCP, à la réception et à l'inventaire, tout part seul au retour du réseau. Ailleurs, réessayez.",
   },
   {
     q: "J'ai oublié mon mot de passe.",
