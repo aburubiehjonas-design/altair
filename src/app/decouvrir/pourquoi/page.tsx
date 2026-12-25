@@ -4,7 +4,7 @@ import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { ALTAIR_ORIGIN } from "@/components/brand/origin";
-import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = sitePageMeta({
@@ -13,6 +13,11 @@ export const metadata: Metadata = sitePageMeta({
     "ALTAIR a été créé par un restaurateur pour que chaque restaurant, même le plus petit, ait au même endroit les outils d'un établissement bien tenu.",
   path: "/decouvrir/pourquoi",
 });
+
+const HOME_SHOT = {
+  src: "/site/accueil-d.webp",
+  alt: "Accueil d'ALTAIR : l'essentiel du jour, les chiffres clés, l'équipe, l'hygiène et les livraisons sur un seul écran",
+};
 
 const BELIEFS: [string, string][] = [
   [
@@ -63,6 +68,10 @@ export default async function WhyPage() {
           <p className="mt-8 border-l-2 border-aube pl-5 text-body italic text-muted" data-reveal data-brand-origin>
             {ALTAIR_ORIGIN}
           </p>
+        </div>
+        <div className="mx-auto mt-14 max-w-4xl" data-reveal>
+          <AdaptiveShot shot={HOME_SHOT} />
+          <Captured />
         </div>
       </section>
       <section className="border-y border-border bg-bg st-serre py-24 sm:py-32">
