@@ -184,7 +184,7 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
   return {
     status: "success",
     message: enabled.length
-      ? `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${enabled.join(", ")} ★. Les avis ${negative.length ? `${negative.join(" et ")} ★, ` : ""}sensibles ou dans une autre langue vous attendent.`
+      ? `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${enabled.join(", ")} ★. Les avis ${negative.length ? `${negative.join(" et ")} ★, ` : ""}sensibles vous attendent. Un client étranger reçoit sa réponse dans sa langue.`
       : "Réponses enregistrées. Rien n'est publié tout seul.",
   };
 }

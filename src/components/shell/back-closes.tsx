@@ -31,7 +31,7 @@ export function BackCloses() {
   // Une page choisie dans le menu du téléphone s'ouvrait derrière lui : il restait ouvert.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      const link = (e.target as Element | null)?.closest?.("#nav-toggle ~ aside a[href]");
+      const link = (e.target as Element | null)?.closest?.("[data-tiroir] a[href]");
       if (link) document.querySelector<HTMLInputElement>("#nav-toggle:checked")?.click();
     };
     document.addEventListener("click", onClick);

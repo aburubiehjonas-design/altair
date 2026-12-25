@@ -229,8 +229,8 @@ export function InvoiceForm({
           l&apos;enregistrement, la demande passe en « Avoir reçu ».
         </Alert>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="max-sm:col-span-2">
           <Label htmlFor="i-sup" required>
             Fournisseur
           </Label>
@@ -249,7 +249,7 @@ export function InvoiceForm({
             ))}
           </Select>
         </div>
-        <div>
+        <div className="max-sm:col-span-2">
           <Label htmlFor="i-est" required>
             Établissement
           </Label>
@@ -320,7 +320,7 @@ export function InvoiceForm({
               : "Facultatif"}
           </p>
         </div>
-        <div>
+        <div className="max-sm:col-span-2">
           <Label htmlFor="i-printed">TTC imprimé sur la pièce</Label>
           <Input
             id="i-printed"
@@ -330,7 +330,7 @@ export function InvoiceForm({
             placeholder="Pour contrôle"
           />
         </div>
-        <div>
+        <div className="max-sm:col-span-2">
           <Label htmlFor="i-notes">Note</Label>
           <Input id="i-notes" value={head.notes} onChange={(e) => setHead({ ...head, notes: e.target.value })} />
         </div>
@@ -447,7 +447,9 @@ export function InvoiceForm({
                     className="h-4 w-4 align-middle"
                   />
                 </td>
-                <td className="p-2 pr-3 max-xl:col-span-2 sm:max-xl:col-span-4 max-xl:flex max-xl:justify-end max-xl:border-t max-xl:border-border/60 max-xl:p-0 max-xl:pt-2">
+                <td
+                  className={`p-2 pr-3 max-xl:col-span-2 sm:max-xl:col-span-4 max-xl:justify-end max-xl:border-t max-xl:border-border/60 max-xl:p-0 max-xl:pt-2 ${lines.length === 1 ? "max-xl:hidden" : "max-xl:flex"}`}
+                >
                   <button
                     type="button"
                     onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}

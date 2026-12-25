@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
+  TOPIC_GROUPS,
   CHANNEL_CODES,
   categoryOf,
   defaultEnabled,
@@ -20,6 +21,10 @@ describe("catalogue du centre de notifications", () => {
     const kinds = CATEGORIES.flatMap((c) => c.kinds);
     expect(new Set(kinds).size).toBe(kinds.length);
     for (const c of CATEGORIES) expect(Object.keys(c.channels).sort()).toEqual([...CHANNEL_CODES].sort());
+  });
+
+  it("chaque sujet est rangé dans un seul groupe des réglages (C16-133)", () => {
+    expect(TOPIC_GROUPS.flatMap((g) => g.codes).sort()).toEqual(CATEGORIES.map((c) => c.code).sort());
   });
 
   it("range les anciens kinds des modules dans leur sujet ; un kind inconnu reste visible dans la cloche", () => {

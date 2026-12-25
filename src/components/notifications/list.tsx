@@ -19,6 +19,7 @@ import { Pager } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { clearNotificationsAction, readAllNotificationsAction } from "@/app/(app)/notifications/actions";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { nombre } from "@/lib/format/nombre";
 import { LiveCount } from "@/components/notifications/live-count";
 import { listNotifications } from "@/lib/services/core/feedback";
 import { groupNotifications, notificationDay } from "@/lib/notifications/group";
@@ -121,7 +122,7 @@ export async function NotificationList({
           active={onlyUnread ? "non-lues" : "toutes"}
           items={[
             { key: "toutes", label: "Toutes", count: <LiveCount total={l.total} />, href: base },
-            { key: "non-lues", label: "Pas encore lues", count: left, href: `${base}?filtre=non-lues` },
+            { key: "non-lues", label: "Pas encore lues", count: nombre(left), href: `${base}?filtre=non-lues` },
           ]}
         />
       )}
@@ -172,7 +173,7 @@ export async function NotificationList({
                         </p>
                         {n.body && (
                           // Alerte urgente en entier : sur un téléphone, le dernier frigo et sa température étaient coupés.
-                          <p className={`mt-0.5 text-sm leading-snug text-muted ${urgent ? "" : "line-clamp-3"}`}>
+                          <p className={`mt-0.5 text-sm leading-snug text-muted ${urgent ? "" : "line-clamp-4"}`}>
                             {n.body}
                           </p>
                         )}

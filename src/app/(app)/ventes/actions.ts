@@ -26,6 +26,7 @@ import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { ServerLinkError, setServerLink } from "@/lib/services/team/server-productivity";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
@@ -109,7 +110,7 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
       errors: [],
       warnings: [],
     };
-  const bytes = Buffer.from(await file.arrayBuffer());
+  const bytes = Buffer.from(await octetsRecus(file));
   let content: string;
   if (/\.xlsx$/i.test(file.name)) {
     // v0.657.0 : un export « Synthèse » Cashpad (totaux par mois) va dans l'historique mensuel, jamais dans les ventes.

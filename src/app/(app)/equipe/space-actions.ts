@@ -17,6 +17,7 @@ import {
   setEmployeePassword,
   uploadEmployeeFileDetailed,
 } from "@/lib/services/team/employee-space";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { postedAbsencesText } from "@/lib/team/planning";
 import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
@@ -139,7 +140,7 @@ export async function uploadFileAction(_p: FormState, f: FormData): Promise<Form
         title: str(f, "title"),
         period: str(f, "period"),
         fileName: file.name,
-        bytes: new Uint8Array(await file.arrayBuffer()),
+        bytes: await octetsRecus(file),
         visibleToEmployee: f.get("hidden") !== "on",
       })
     ).duplicate;

@@ -83,6 +83,16 @@ beforeAll(async () => {
     vatRate: "0",
     dataStatus: "real_unvalidated",
   } as never);
+  await createExpense(A.ctx, {
+    establishmentId,
+    category: "insurance",
+    label: "Assurance fictive",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    amountHt: "310",
+    vatRate: "0",
+    dataStatus: "real_unvalidated",
+  } as never);
 }, 120_000);
 afterAll(() => pool.end());
 
@@ -126,6 +136,24 @@ describe("rythme visé (C15-263)", () => {
     const [b] = await suite("si je fais 500 € par jour");
     expect(b!.texte).toMatch(/^Vous finiriez à environ 6 300,00 € HT : 8 jours à 500,00 €/);
     expect(b!.certitude).toBe("partielle");
+  });
+});
+
+describe("une charge à un autre montant (C15-277)", () => {
+  it("l'écart avec le mois dernier, par mois et sur un an, puis un autre montant", async () => {
+    const q = "si mon assurance passe à 500 euros";
+    // Novembre : 310 € d'assurance.
+    expect((await suite(q))[0]!.texte).toBe(
+      "190,00 € HT de plus par mois, soit 2 280,00 € HT sur un an. Aujourd'hui, cette charge coûte 310,00 € HT par mois.",
+    );
+    expect((await suite(q, "et à 200"))[0]!.texte).toMatch(
+      /^110,00 € HT de moins par mois, soit 1 320,00 € HT sur un an/,
+    );
+  });
+  it("une charge inconnue ne s'invente pas", async () => {
+    const [b] = await suite("si mon loyer passe à 5000 euros");
+    expect(b!.certitude).toBe("absente");
+    expect(b!.texte).toMatch(/^Aucune charge « loyer » n'est connue le mois dernier/);
   });
 });
 

@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
-import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
-import { dateTimeFr } from "../../tabs";
-import { CHANNEL, READ_ONLY_NOTE } from "../format";
+import { Badge, Card, CardTitle, Input, Select, buttonClass } from "@/components/ui/primitives";
+import { DbEventList } from "../event-list";
+import { READ_ONLY_NOTE } from "../format";
 import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -70,47 +70,13 @@ export default async function DatabaseActivityPage({
           </label>
           <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
             Action ou type
-            <Input name="q" defaultValue={q} placeholder="ex. employee, delete" className="w-52 max-w-full" />
+            <Input name="q" defaultValue={q} placeholder="ex. salarié, connexion" className="w-52 max-w-full" />
           </label>
           <button className={buttonClass("secondary", "sm")} type="submit">
             Filtrer
           </button>
         </form>
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <caption className="sr-only">Derniers événements du journal</caption>
-            <thead>
-              <tr>
-                <th scope="col">Quand</th>
-                <th scope="col">Rôle</th>
-                <th scope="col">Client</th>
-                <th scope="col">Action</th>
-                <th scope="col">Fiche</th>
-                <th scope="col">Champs</th>
-                <th scope="col">Canal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.events.map((e) => (
-                <tr key={e.id}>
-                  <td className="whitespace-nowrap">{dateTimeFr(new Date(e.at))}</td>
-                  <td>{e.who ?? "Système"}</td>
-                  <td>{e.org ?? "Plateforme"}</td>
-                  <td className="font-mono text-xs">{e.action}</td>
-                  <td className="font-mono text-xs text-muted">
-                    {e.entityType}
-                    {e.entityId ? ` · ${e.entityId.slice(0, 8)}` : ""}
-                  </td>
-                  <td className="text-xs text-muted">
-                    {e.changed?.slice(0, 6).join(", ") ?? "Aucun détail"}
-                    {e.changed && e.changed.length > 6 ? "…" : ""}
-                  </td>
-                  <td className="text-muted">{e.source ? (CHANNEL[e.source] ?? e.source) : "Non précisé"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DbEventList events={d.events} />
         {d.events.length === 0 && <p className="py-4 text-sm text-muted">Aucun événement ne correspond.</p>}
         {/* Pas de total : le compter obligerait à relire tout le journal à chaque page. */}
         {(page > 1 || d.more) && (
