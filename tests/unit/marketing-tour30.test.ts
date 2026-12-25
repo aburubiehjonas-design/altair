@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { emptyWeek, fromGoogleSpecialHours } from "@/lib/google/fiche-edit";
-import { closedStatus, slotLabel, specialDaysLd, upcomingSpecialDays } from "@/lib/seo/opening-ld";
+import { closedButBookable, closedStatus, slotLabel, specialDaysLd, upcomingSpecialDays } from "@/lib/seo/opening-ld";
 import { publicRestaurantLd } from "@/lib/seo/public-page";
 import { hoursText } from "@/lib/seo/rules";
 
@@ -74,6 +74,20 @@ describe("horaires publics", () => {
       validThrough: "2026-12-25",
     });
     expect(upcomingSpecialDays(undefined, "2026-12-25")).toEqual([]);
+  });
+
+  it("fermé sur Google mais encore réservable : seulement les jours où un service tourne sans fermeture", () => {
+    const services = [
+      { name: "Midi", active: true, weekdays: [5] },
+      { name: "Soir", active: true, weekdays: [5] },
+      { name: "Brunch", active: false, weekdays: [7] },
+    ];
+    const shut = (service: string | null) => ({ day: "2026-12-25", closed: true, service });
+    expect(closedButBookable(days, services, [])).toEqual(["2026-12-25"]);
+    expect(closedButBookable(days, services, [shut("Midi")])).toEqual(["2026-12-25"]);
+    expect(closedButBookable(days, services, [shut("Midi"), shut("Soir")])).toEqual([]);
+    expect(closedButBookable(days, services, [shut(null)])).toEqual([]);
+    expect(closedButBookable([{ date: "2026-12-27", slots: [] }], services, [])).toEqual([]);
   });
 
   it("la page montre les jours particuliers, et plus d'horaires quand la fiche est fermée", async () => {

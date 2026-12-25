@@ -19,9 +19,9 @@ const showPhone = (p: string) => (/^\+33\d{9}$/.test(p) ? `0${p.slice(3)}`.repla
 
 /** « vendredi 25 décembre ». */
 const showDay = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
+    .format(new Date(`${iso}T12:00:00Z`))
+    .replace(/ 1 /, " 1er ");
 
 /** Description pour les moteurs : 200 caractères au plus, coupée entre deux mots. */
 const clip = (s: string) => (s.length <= 200 ? s : `${s.slice(0, 199).replace(/[\s,;:]+\S*$/, "")}…`);
@@ -155,7 +155,14 @@ export default async function RestaurantPage({ params }: Props) {
                 {r.specialDays.map((d) => (
                   <li key={d.date}>
                     <span className="inline-block text-muted first-letter:uppercase">{showDay(d.date)}</span> :{" "}
-                    {d.slots.length ? d.slots.map(slotLabel).join(", ") : "Fermé"}
+                    {d.slots.length
+                      ? d.slots.map((s, n) => (
+                          <Fragment key={s.open}>
+                            {n > 0 && ", "}
+                            <span className="whitespace-nowrap">{slotLabel(s)}</span>
+                          </Fragment>
+                        ))
+                      : "Fermé"}
                   </li>
                 ))}
               </ul>

@@ -52,3 +52,23 @@ export const specialDaysLd = (days: readonly PublicSpecialDay[]) =>
       // Une soirée finie après minuit reste datée du jour où elle commence.
       .map((s) => ({ ...s, validFrom: d.date, validThrough: d.date })),
   );
+
+/**
+ * Jours fermés sur Google où la page de réservation accepte encore des clients : un service actif ce jour-là, sans fermeture
+ * (jour entier, ou ce service) enregistrée dans ALTAIR.
+ */
+export function closedButBookable(
+  days: readonly PublicSpecialDay[],
+  services: readonly { name: string; active: boolean; weekdays: readonly number[] }[],
+  exceptions: readonly { day: string; closed: boolean; service: string | null }[],
+): string[] {
+  return days
+    .filter((d) => {
+      if (d.slots.length) return false;
+      const weekday = new Date(`${d.date}T12:00:00Z`).getUTCDay() || 7;
+      const shut = exceptions.filter((x) => x.day === d.date && x.closed);
+      if (shut.some((x) => x.service === null)) return false;
+      return services.some((s) => s.active && s.weekdays.includes(weekday) && !shut.some((x) => x.service === s.name));
+    })
+    .map((d) => d.date);
+}
