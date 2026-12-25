@@ -9,7 +9,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Cherchez un produit ou touchez une catégorie.",
       "Touchez « Ajouter », puis réglez la quantité avec + et −.",
-      "Touchez « Voir mon panier » : les produits sont rangés par fournisseur.",
+      "Touchez « Voir mon panier » (« Vérifier mon panier » sur un ordinateur) : les produits sont rangés par fournisseur.",
       "Choisissez la date de livraison, puis touchez « Valider et envoyer ».",
     ],
     tip: "Le bon de commande part par e-mail au fournisseur. Vérifiez que sa fiche a bien une adresse e-mail.",

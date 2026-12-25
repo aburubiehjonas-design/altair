@@ -1,7 +1,7 @@
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { AccessPartsFields } from "@/components/team/access-parts-fields";
-import { describeParts } from "@/lib/team/access-parts";
+import { describeParts, partsFingerprint } from "@/lib/team/access-parts";
 import { accessKindAction, grantAccessAction, revokeAccessAction, setPasswordAction } from "../space-actions";
 import { Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
 import { setManagerAction } from "../fiche-actions";
@@ -13,6 +13,8 @@ import type { EmployeeView } from "./view-data";
 /** Onglet Accès à ALTAIR : responsable, accès salarié, transfert, sortie. */
 export function AccesSection({ v }: { v: EmployeeView }) {
   const { hiddenParts, tab, blockers, canManage, today, access, origin, hierarchy, targets, candidates, e } = v;
+  // Rien pour un accès pas encore ouvert ou un compte de responsable.
+  const shown = access?.linked && access.active ? partsFingerprint(access.parts) : "";
   return (
     <>
       {tab === "acces" && (
@@ -83,7 +85,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
                     <ActionForm
                       action={grantAccessAction}
-                      hidden={{ employeeId: e.id }}
+                      hidden={{ employeeId: e.id, shown }}
                       submit={access.linked && access.active ? "Enregistrer" : "Ouvrir l'accès"}
                       pending="Ouverture…"
                       className="min-w-0 flex-1"
@@ -99,7 +101,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
                     <ActionForm
                       action={accessKindAction}
-                      hidden={{ employeeId: e.id }}
+                      hidden={{ employeeId: e.id, shown }}
                       submit="Enregistrer les accès"
                       buttonClass="inline-flex h-10 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                       className="min-w-0 flex-1"

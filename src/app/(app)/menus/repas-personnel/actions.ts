@@ -50,9 +50,11 @@ export async function recordStaffMealAction(_p: FormState, f: FormData): Promise
 
 /** Équipe du jour choisi (C01-208) : la date changée, « au planning » restait celle d'aujourd'hui. Null : pas pu être lue. */
 export async function mealPeopleAction(establishmentId: string, day: string) {
+  day = asText(day);
+  establishmentId = asText(establishmentId);
   const s = await requirePage("stock.manage");
   try {
-    return await mealPeople(s.ctx, asText(establishmentId), asText(day));
+    return await mealPeople(s.ctx, establishmentId, day);
   } catch (e) {
     toError(e);
     return null;

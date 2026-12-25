@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { allFor } from "@/lib/db/concurrency";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -24,6 +25,7 @@ import {
   parseVatRate,
   priceChangePct,
   type Period,
+  toDecimal,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
@@ -410,12 +412,25 @@ export async function updateSupplier(
   id: string,
   input: z.input<typeof supplierSchema>,
   dbx: DB = defaultDb,
+  /** Cases non touchées : elles gardent ce qu'un collègue y a mis depuis un autre écran, comme le planning (C12-078). */
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "purchases.manage");
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
-  const data = await cleanFamily(ctx, supplierSchema.parse(input), dbx);
+  // Le franco est un montant et son unité : touché d'un côté, les deux viennent de la saisie.
+  const franco = inchanges.has("minOrderHt") && inchanges.has("minOrderUnit");
+  const garde = new Set([...inchanges].filter((k) => franco || !["minOrderHt", "minOrderUnit"].includes(k)));
+  const minimum = before.minOrderUnit ? before.minOrderQuantity : before.minOrderHt;
+  const enregistre = {
+    ...before,
+    // La base rend « 200.0000 », refusé à la saisie.
+    minOrderHt: minimum === null ? null : toDecimal(minimum).toString(),
+    minOrderUnit: before.minOrderUnit ?? "eur",
+  };
+  const merged = fusionner(input, enregistre as Partial<typeof input>, garde);
+  const data = await cleanFamily(ctx, supplierSchema.parse(merged), dbx);
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = await tx

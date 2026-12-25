@@ -176,4 +176,13 @@ describe("Tableau de bord des achats", () => {
       purchaseDashboard({ ...A.ctx, role: "module", permissions: new Set() }, [est], TODAY),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
+
+  it("C10-032 : un mois passé compte dans l'historique et l'année, jamais dans le détail du mois en cours", async () => {
+    const d = await purchaseDashboard(A.ctx, [est], "2026-01-10");
+    const nov = d.months.find((m) => m.period.from === "2025-11-01");
+    const dec = d.months.find((m) => m.period.from === "2025-12-01");
+    expect([nov?.ht?.toFixed(), dec?.ht?.toFixed()]).toEqual(["20.00", "100.00"]);
+    expect([d.bySupplier, d.byFamily, d.top]).toEqual([[], [], []]);
+    expect(d.month.value).toBe("0.00");
+  });
 });
