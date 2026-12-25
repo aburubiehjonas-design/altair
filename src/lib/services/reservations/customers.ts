@@ -17,6 +17,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 import { writeAudit } from "@/lib/services/core/audit";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
 import { DomainError, seulementRefus } from "@/lib/errors";
@@ -766,7 +767,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   assertPermission(ctx, "customers.manage");
   const before = await loadCustomer(ctx, id, dbx);
   if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
-  return dbx.transaction(async (tx) => {
+  const done = await dbx.transaction(async (tx) => {
     const label = "Client anonymisé";
     // D'abord les traces : elles se retrouvent par le nom des réservations, effacé juste après.
     await eraseCustomerTraces(tx, ctx.organizationId, id, before, now);
@@ -813,7 +814,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
     const cards = await tx
       .delete(schema.loyaltyCards)
       .where(and(eq(schema.loyaltyCards.customerId, id), eq(schema.loyaltyCards.organizationId, ctx.organizationId)))
-      .returning({ id: schema.loyaltyCards.id });
+      .returning({ id: schema.loyaltyCards.id, google: schema.loyaltyCards.googleWalletAt });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -822,8 +823,11 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
       entityId: id,
       after: { reservations: res.length, loyaltyCards: cards.length },
     });
-    return { reservations: res.length };
+    return { reservations: res.length, google: cards.filter((c) => c.google).map((c) => c.id) };
   });
+  // La copie rangée dans Google Wallet garde le prénom tant qu'elle n'est pas vidée (C21-127).
+  const wallet = await closeGoogleCards(ctx, done.google, dbx);
+  return { reservations: done.reservations, walletFailed: wallet.failed };
 }
 
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
@@ -907,9 +911,9 @@ const joinText = (a: string | null, b: string | null) =>
 /**
  * Cartes de fidélité lors d'une fusion (C12-023) : elles partaient avec la fiche retirée, et la carte du client (QR, Wallet)
  * ne s'ouvrait plus. Elles passent sur la fiche gardée. Un restaurant n'a qu'une carte par client : si les deux fiches en
- * avaient une, celle qui a servi en dernier reste. Rend le nombre de cartes déplacées.
+ * avaient une, celle qui a servi en dernier reste. Rend le nombre de cartes déplacées et celles à désactiver chez Google.
  */
-async function moveLoyaltyCards(tx: Tx, org: string, keepId: string, dropId: string): Promise<number> {
+async function moveLoyaltyCards(tx: Tx, org: string, keepId: string, dropId: string) {
   const lc = schema.loyaltyCards;
   const rows = await tx
     .select()
@@ -918,14 +922,22 @@ async function moveLoyaltyCards(tx: Tx, org: string, keepId: string, dropId: str
   const used = (c: (typeof rows)[number]) =>
     Math.max(...[c.lastStampAt, c.appleWalletAt, c.googleWalletAt].map((d) => d?.getTime() ?? 0));
   let moved = 0;
+  const google: string[] = [];
+  const gone = (c: (typeof rows)[number]) => c.googleWalletAt && google.push(c.id);
   for (const moving of rows.filter((c) => c.customerId === dropId)) {
     const own = rows.find((c) => c.customerId === keepId && c.establishmentId === moving.establishmentId);
-    if (own && used(own) >= used(moving)) continue; // la carte la moins utilisée part avec la fiche retirée
-    if (own) await tx.delete(lc).where(eq(lc.id, own.id));
+    if (own && used(own) >= used(moving)) {
+      gone(moving); // la carte la moins utilisée part avec la fiche retirée
+      continue;
+    }
+    if (own) {
+      await tx.delete(lc).where(eq(lc.id, own.id));
+      gone(own);
+    }
     await tx.update(lc).set({ customerId: keepId }).where(eq(lc.id, moving.id));
     moved++;
   }
-  return moved;
+  return { moved, google };
 }
 
 /**
@@ -936,7 +948,7 @@ async function moveLoyaltyCards(tx: Tx, org: string, keepId: string, dropId: str
 export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   if (keepId === dropId) throw new CustomerError("Choisissez deux fiches différentes.");
-  return dbx.transaction(async (tx) => {
+  const { moved, google } = await dbx.transaction(async (tx) => {
     // Fiches tenues, toujours dans le même ordre (C12-023) : un désabonnement ou une allergie notée au même instant n'est pas perdu.
     if (isUuid(keepId) && isUuid(dropId))
       await tx
@@ -1038,10 +1050,12 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       action: "customer.merge",
       entityType: "customer",
       entityId: keepId,
-      after: { merged: dropId, ...moved, loyaltyCards: cards },
+      after: { merged: dropId, ...moved, loyaltyCards: cards.moved },
     });
-    return moved;
+    return { moved, google: cards.google };
   });
+  await closeGoogleCards(ctx, google, dbx);
+  return moved;
 }
 
 /** Étiquettes utilisées dans l'organisation, avec le nombre de fiches (les plus fréquentes d'abord), pour les filtres et les suggestions. */

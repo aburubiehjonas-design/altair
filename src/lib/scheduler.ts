@@ -8,6 +8,7 @@ import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders"
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
+import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
@@ -728,6 +729,13 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await signalerConnexionsCoupees();
         if (n) info(`connexions coupées signalées : ${n}`);
+      },
+    },
+    {
+      name: "pages de réservation coupées",
+      run: async () => {
+        const n = await signalerPagesCoupees();
+        if (n) info(`pages de réservation coupées signalées : ${n}`);
       },
     },
     // Avant les push : une alerte réglée pendant la nuit ne sonne pas au matin.
