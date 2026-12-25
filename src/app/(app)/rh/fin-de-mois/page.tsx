@@ -278,10 +278,10 @@ export default async function RhMonthClosePage({
               <PhoneTable className={cn(tableClass, "text-xs")} data-variables>
                 <thead>
                   <tr>
-                    <th>Salarié</th>
+                    <th className="align-bottom">Salarié</th>
                     {fields.map((f) => (
                       <th key={f.key} className="min-w-22 align-bottom">
-                        {f.label}
+                        {f.label.replace(/ (?=%|h\b|\d)/g, "\u00a0")}
                       </th>
                     ))}
                   </tr>
@@ -289,7 +289,7 @@ export default async function RhMonthClosePage({
                 <tbody>
                   {v.rows.map((r) => (
                     <tr key={r.employeeId} data-variable-row={r.name}>
-                      <td className="whitespace-nowrap">
+                      <td className="whitespace-nowrap align-top">
                         <Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">
                           {r.name}
                         </Link>

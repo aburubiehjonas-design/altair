@@ -51,6 +51,9 @@ export default async function PlanningProposalPage({
   const canManage = hasPermission(s.ctx, "team.manage");
   const byDay = (d: string) => p.shifts.filter((x) => x.date === d);
   const base = `/planning/proposition?e=${est.id}`;
+  // Même origine pour toute la semaine : dite une fois au-dessus du tableau, pas à chaque ligne.
+  const origins = [...new Set(p.days.filter((d) => d.forecastHt !== null).map((d) => p.source[d.date] ?? "aucune"))];
+  const origin = origins.length === 1 ? SOURCE[origins[0]!] : null;
 
   return (
     <>
@@ -100,6 +103,7 @@ export default async function PlanningProposalPage({
         <CardTitle hint="Heures nécessaires = CA HT prévu ÷ productivité visée. Les shifts déjà posés comptent et ne sont jamais modifiés.">
           Ce qu&apos;il faut, jour par jour
         </CardTitle>
+        {origin && <p className="text-sm text-muted">CA HT prévu : {origin}.</p>}
         <p className="mb-3 text-sm" data-auto-productivity>
           Productivité visée :{" "}
           {p.productivity.value === null ? (
@@ -168,8 +172,10 @@ export default async function PlanningProposalPage({
                       </span>
                     ) : (
                       <>
-                        {formatEUR(Money.of(d.forecastHt))}{" "}
-                        <span className="text-xs text-muted">({SOURCE[p.source[d.date] ?? "aucune"]})</span>
+                        {formatEUR(Money.of(d.forecastHt))}
+                        {!origin && (
+                          <span className="block text-xs text-muted">{SOURCE[p.source[d.date] ?? "aucune"]}</span>
+                        )}
                       </>
                     )}
                   </td>

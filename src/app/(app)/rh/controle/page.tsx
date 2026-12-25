@@ -220,7 +220,7 @@ export default async function RhControlePage({
               <p className="text-sm text-muted">Aucun salarié sur la période.</p>
             ) : (
               <div className="overflow-x-auto">
-                <PhoneTable className="w-full text-sm">
+                <PhoneTable compact className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted">
                       <th className="py-2 pr-3 font-medium">Salarié</th>

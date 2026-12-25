@@ -111,9 +111,9 @@ export default async function PayrollPage({
             Excel.{" "}
             <Link href={`/rh/fin-de-mois?e=${est.id}&mois=${month}`} className="font-medium underline">
               Ouvrir la Fin de mois
-            </Link>{" "}
-            « Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le salaire
-            mensuel.
+            </Link>
+            <br />« Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le
+            salaire mensuel.
           </Alert>
           <p className="text-sm text-muted">
             {est.name} · paie {deMois(label)} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks}{" "}
@@ -317,7 +317,8 @@ export default async function PayrollPage({
                           ]
                             .filter(Boolean)
                             .map((x, i) => (
-                              <span key={i} className="mr-1">
+                              <span key={i}>
+                                {i > 0 && " · "}
                                 {x}
                               </span>
                             ))}

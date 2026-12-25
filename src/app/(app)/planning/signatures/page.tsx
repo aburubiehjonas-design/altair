@@ -221,7 +221,7 @@ export default async function SendSignaturePage({
             <p className="text-sm text-muted" data-signature-none>
               {candidates.every((c) => c.state.status === "signe")
                 ? "Tout le monde a signé."
-                : "Personne à qui envoyer : corrigez ce qui est indiqué en rouge devant chaque nom."}
+                : "Aucun envoi possible pour l'instant : corrigez ce qui est indiqué en rouge pour chaque salarié."}
             </p>
           )}
         </ActionForm>
