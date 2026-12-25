@@ -1179,14 +1179,20 @@ export async function requestProfileCorrection(
 export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
-  return dbx
-    .select()
-    .from(schema.absenceRequests)
-    .where(
-      and(eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.employeeId, me.id)),
-    )
-    .orderBy(desc(schema.absenceRequests.createdAt))
-    .limit(30);
+  return (
+    dbx
+      .select()
+      .from(schema.absenceRequests)
+      .where(
+        and(
+          eq(schema.absenceRequests.organizationId, ctx.organizationId),
+          eq(schema.absenceRequests.employeeId, me.id),
+        ),
+      )
+      // En attente d'abord : une demande faite tôt reste visible, et annulable, même après beaucoup d'autres.
+      .orderBy(sql`${schema.absenceRequests.status} = 'en_attente' DESC`, desc(schema.absenceRequests.createdAt))
+      .limit(100)
+  );
 }
 
 export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

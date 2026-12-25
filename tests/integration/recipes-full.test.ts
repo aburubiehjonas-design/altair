@@ -111,7 +111,7 @@ describe("Sous-recettes", () => {
     expect(t.shares.map((x) => x!.toString())).toEqual(["73.7", "26.3"]);
     expect(t.lines[0]).toMatchObject({ kind: "recipe", name: "Pâte sablée" });
     expect(t.allergens).toEqual({ contains: ["gluten", "oeufs", "lait"], traces: ["fruits_coque", "sesame"] });
-    expect((await getRecipe(A.ctx, pate))!.usedBy).toEqual([{ id: tarte, name: "Tarte aux pommes" }]);
+    expect((await getRecipe(A.ctx, pate))!.usedBy).toEqual([{ id: tarte, name: "Tarte aux pommes", archived: false }]);
     // Prix conseillé : 0,285 / (1 − 0,75) = 1,14 HT ; × 1,10 = 1,254 → 1,30 TTC
     const sug = suggestedPrice(t.cost.costPerPortion!, t.recipe.targetMarginPct!, t.recipe.vatRate)!;
     expect(sug.ht.round().toFixed()).toBe("1.14");

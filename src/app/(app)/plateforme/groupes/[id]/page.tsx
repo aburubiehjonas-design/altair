@@ -50,7 +50,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
     <>
       <Link
         href="/plateforme/groupes"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg"
+        className="mb-3 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Tous les groupes

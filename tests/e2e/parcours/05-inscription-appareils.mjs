@@ -766,8 +766,16 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.goto(BASE + "/haccp");
       await m.locator("[data-tablet-home]").waitFor();
       await m.goto(BASE + "/mon-planning");
+      // C13-100 : une saisie coupée ne reste pas dans l'onglet après une déconnexion voulue (elle attend après une session expirée).
+      await m.evaluate(() =>
+        sessionStorage.setItem(
+          "altair:saisie-gardee",
+          JSON.stringify({ path: "/x", owner: "x", at: Date.now(), ids: "", bouton: "", champs: [] }),
+        ),
+      );
       await m.click('button[aria-label="Se déconnecter"]:visible');
-      await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
+      await m.waitForURL(/\/login\?suite=%2Fmon-planning&quitte=1$/);
+      await m.waitForFunction(() => sessionStorage.getItem("altair:saisie-gardee") === null);
       await phone.close();
     },
   );

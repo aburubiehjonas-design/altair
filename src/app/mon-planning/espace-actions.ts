@@ -17,6 +17,7 @@ import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/emplo
 import type { FormState } from "@/components/ui/action-form";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import { asForm, asText } from "@/lib/web/action-args";
+import { switchOrganizationAction } from "../(app)/actions";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
@@ -152,4 +153,14 @@ export async function lookupMyAddressAction(
     if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
     return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
   }
+}
+
+/** Salarié de plusieurs sociétés : ouvre l'autre (appartenance vérifiée par l'action commune), sur son planning. */
+export async function switchMyCompanyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  f.set("back", "/mon-planning");
+  // Le cadre (nom de la société, onglets, cloche) est commun à toutes les pages : sans cela, il gardait l'ancienne société.
+  revalidatePath("/mon-planning", "layout");
+  await switchOrganizationAction(f);
+  return { status: "error", message: "Société introuvable. Rechargez la page." };
 }

@@ -234,8 +234,11 @@ const BUILTIN_DATE: Record<number, CellKind> = {
   58: "date",
 };
 function kindOfFormat(code: string): CellKind {
-  // Textes entre guillemets, caractères échappés et blocs [$€-409], [Red]… ne comptent pas.
-  const c = code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, "").toLowerCase();
+  // Textes entre guillemets, caractères échappés et blocs [$€-409], [Red]… ne comptent pas. Excel limite un format à 255 signes.
+  const c = code
+    .slice(0, 255)
+    .replace(/"[^"]*"|\\.|\[[^\]]*\]/g, "")
+    .toLowerCase();
   const time = /[hs]/.test(c);
   if (/[dy]/.test(c)) return time ? "datetime" : "date";
   return time ? "time" : c.includes("%") ? "percent" : null;

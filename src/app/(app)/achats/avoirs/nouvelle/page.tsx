@@ -7,12 +7,15 @@ import { listItemRefs } from "@/lib/services/purchasing/purchases-read";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import {
   CREDIT_REASONS,
+  CREDIT_STATUS_LABELS,
+  creditRequestsFor,
   suggestionsFromInvoice,
   suggestionsFromOrder,
   type CreditSuggestion,
 } from "@/lib/services/finance/credit-requests";
+import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { CreditRequestForm } from "../credit-forms";
 
@@ -39,6 +42,7 @@ export default async function NewCreditRequestPage({
     reference: string | null = null;
   let initial: CreditSuggestion[] = [],
     received: CreditSuggestion[] = [];
+  const notices: string[] = [];
   if (typeof sp.commande === "string") {
     const r = await suggestionsFromOrder(s.ctx, sp.commande);
     if (r) {
@@ -47,6 +51,10 @@ export default async function NewCreditRequestPage({
       initial = r.suggestions;
       received = r.received;
       reference = `Commande ${r.order.number ?? ""}${r.order.deliveryNoteNumber ? ` · BL ${r.order.deliveryNoteNumber}` : ""}${r.suggestions.length ? "" : r.hasBackorder ? " · rien à réclamer, le reste suit dans un reliquat" : " · aucun écart détecté à la réception"}${r.pennylane?.added ? ` · ${r.pennylane.added} ligne${r.pennylane.added > 1 ? "s" : ""} reprise${r.pennylane.added > 1 ? "s" : ""} de la facture Pennylane ${r.pennylane.number ?? ""}`.trimEnd() : ""}`;
+      if (r.suggestions.some((x) => x.reason === "manquant"))
+        notices.push("Facture pas encore connue : gardez un produit manquant seulement s'il vous est facturé.");
+      if (r.notBilled.length)
+        notices.push(`Pas livré et pas facturé, donc rien à réclamer : ${r.notBilled.join(", ")}.`);
     }
   } else if (typeof sp.facture === "string") {
     const r = await suggestionsFromInvoice(s.ctx, sp.facture);
@@ -57,6 +65,13 @@ export default async function NewCreditRequestPage({
       reference = `Facture ${r.invoice.invoiceNumber} : ajoutez les produits concernés`;
     }
   }
+  // Déjà demandé pour cette commande ou cette facture : dit avant la saisie, pour ne pas réclamer deux fois (C03-180).
+  const already =
+    purchaseOrderId || invoiceId
+      ? (
+          await creditRequestsFor(s.ctx, { orderId: purchaseOrderId ?? undefined, invoiceId: invoiceId ?? undefined })
+        ).filter((x) => x.status !== "cancelled" && x.status !== "refused")
+      : [];
   // Prix mercuriale du fournisseur (v0.250) : préremplit « Prix mercuriale » d'une erreur de prix.
   const offers = supplierId
     ? await offerPricesFor(
@@ -87,6 +102,29 @@ export default async function NewCreditRequestPage({
           </Link>
         }
       />
+      {already.length > 0 && (
+        <div className="mb-4" data-credit-already>
+          <Alert tone="warning" title="Une demande existe déjà pour cette livraison">
+            <ul className="space-y-1">
+              {already.map((x) => (
+                <li key={x.id}>
+                  <Link href={`/achats/avoirs/${x.id}`} className="font-medium text-accent underline">
+                    {x.number}
+                  </Link>{" "}
+                  · {CREDIT_STATUS_LABELS[x.status as keyof typeof CREDIT_STATUS_LABELS]} ·{" "}
+                  {formatEUR(Money.of(x.totalHt))} HT
+                </li>
+              ))}
+            </ul>
+            Ne gardez ci-dessous que ce qui n&apos;a pas encore été réclamé.
+          </Alert>
+        </div>
+      )}
+      {notices.map((n) => (
+        <div key={n} className="mb-4">
+          <Alert tone="info" title={n} />
+        </div>
+      ))}
       <Card>
         {!scope.establishments.length ? (
           <EmptyState title="Aucun établissement accessible" />

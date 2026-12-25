@@ -97,7 +97,7 @@ export default async function CorrectivePage({
               </EmptyState>
             ) : (
               rows.map(({ action: a, closedByName, createdByName, proposedByName }, i) => (
-                <Card key={a.id}>
+                <Card key={a.id} role="group" aria-label={`${a.title}, ${fmtDateTime(new Date(a.detectedAt))}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-fg">{a.title}</p>

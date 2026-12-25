@@ -3,6 +3,7 @@ import { myEmployee } from "@/lib/services/team/employee-space";
 import { myTransport } from "@/lib/services/team/transport";
 import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
@@ -115,7 +116,7 @@ export default async function MyTransport() {
         {!t.passes.length ? (
           <p className="py-2 text-sm text-muted">Aucun abonnement déposé.</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <FoldedList>
             {t.passes.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
@@ -154,7 +155,7 @@ export default async function MyTransport() {
                 </span>
               </li>
             ))}
-          </ul>
+          </FoldedList>
         )}
         {t.perMonth !== "0.00" && (
           <p className="mt-2 text-sm">

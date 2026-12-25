@@ -73,6 +73,7 @@ import { addDaysIso, isHHMM, parisDay, parisInstant, parisTime } from "@/lib/soc
 import { formatOf, formatPrice, isTemplate, parseContent } from "@/lib/studio/rules";
 import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionActualite } from "@/lib/marketing/version-vue";
+import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -825,23 +826,26 @@ export async function createGooglePost(
   notAfterEvent(content, at);
   return dbx.transaction(async (tx) => {
     // Double clic ou deux onglets (tour 6 Marketing) : la même actualité enregistrée deux fois partirait deux fois sur
-    // Google. Verrou par établissement, puis refus d'un texte identique déjà prévu depuis moins de 10 minutes.
+    // Google. Verrou par établissement, puis refus d'un texte identique enregistré depuis moins de 10 minutes, même déjà
+    // en ligne : la réponse a pu se perdre dans le réseau (appli MARKETING, tour 28).
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`google_post:${establishmentId}`}))`);
     const [twin] = await tx
-      .select({ id: P.id })
+      .select({ status: P.status })
       .from(P)
       .where(
         and(
           eq(P.organizationId, ctx.organizationId),
           eq(P.establishmentId, establishmentId),
           eq(P.summary, content.summary),
-          eq(P.status, "planifie"),
+          inArray(P.status, ["planifie", "publishing", "publie"]),
           gte(P.createdAt, new Date(now.getTime() - 10 * 60_000)),
         ),
       )
       .limit(1);
     if (twin)
-      throw new GooglePostError("Cette actualité est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
+      throw new GooglePostError(
+        `Cette actualité est déjà ${twin.status === "planifie" ? "prévue" : "partie"} (enregistrée à l'instant) : rien n'est ajouté.`,
+      );
     const [r] = await tx
       .insert(P)
       .values({
@@ -1003,7 +1007,7 @@ async function transition(
   assertPermission(ctx, "reviews.manage");
   const before = await getPostRow(ctx, id, dbx);
   if (!from.includes(before.status as GooglePostStatus))
-    throw new GooglePostError("Action impossible dans l'état actuel de l'actualité.");
+    throw new GooglePostError(dejaFait("actualité", before.status));
   if (vue && vue !== versionActualite(before)) throw new GooglePostError(CHANGE_AVANT_ENVOI);
   if (check) await check(before);
   await dbx.transaction(async (tx) => {

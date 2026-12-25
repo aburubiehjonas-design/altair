@@ -1,5 +1,6 @@
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, myAdvances } from "@/lib/services/team/payroll-deductions";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { NotLinked } from "@/components/team/my-space/not-linked";
@@ -84,7 +85,7 @@ export default async function MyAdvance() {
       <section className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs" data-my-advances>
         <h2 className="text-body font-bold text-fg">Mes demandes</h2>
         {list.length ? (
-          <ul className="divide-y divide-border">
+          <FoldedList>
             {list.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
@@ -114,7 +115,7 @@ export default async function MyAdvance() {
                 </span>
               </li>
             ))}
-          </ul>
+          </FoldedList>
         ) : (
           <p className="py-2 text-sm text-muted">Aucune demande pour l&apos;instant.</p>
         )}

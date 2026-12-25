@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equipeDansHaccp, sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { conseilContrat, equipeDansHaccp, sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { pathHidden, viewFor } from "@/lib/modules/packs";
 
 const seul = viewFor(["haccp"]);
@@ -13,10 +13,18 @@ describe("appli HACCP, tour 27 : restaurant qui n'a que le HACCP", () => {
   });
 
   it("n'envoie jamais vers une page que la personne ne peut pas ouvrir", () => {
-    expect(sansFicheTechnique(seul, false)).toContain("module Achats");
-    expect(sansFicheTechnique(seul, true)).not.toContain("Demandez");
-    expect(sansFicheTechnique(complet, true)).toContain("responsable");
-    expect(sansFicheTechnique(complet, false)).toContain("Menus");
+    expect(sansFicheTechnique(seul, true)).toContain("module Achats");
+    expect(sansFicheTechnique(seul, false)).not.toContain("Demandez");
+    expect(sansFicheTechnique(complet, false)).toContain("responsable");
+    expect(sansFicheTechnique(complet, true)).toContain("Menus");
+  });
+
+  it("le conseil sur le contrat s'adresse à la personne qui peut l'enregistrer (tour 45)", () => {
+    for (const cas of ["absent", "bientot", "echu"] as const) {
+      expect(conseilContrat(cas, "laboratoire", false)).toContain("votre responsable");
+      expect(conseilContrat(cas, "laboratoire", true)).not.toContain("responsable");
+    }
+    expect(conseilContrat("bientot", "prestataire", true)).toContain("Appelez votre prestataire");
   });
 
   it("tout le stock suit le module Achats, pas seulement les inventaires (tour 29)", () => {

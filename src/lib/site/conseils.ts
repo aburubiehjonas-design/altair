@@ -135,7 +135,7 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     h1: "Traçabilité : garder la bonne preuve, le bon temps.",
     lead: "En cas d'alerte sur un produit, vous devez pouvoir dire d'où il vient et quand vous l'avez reçu. Voici ce qu'il faut garder, et pendant combien de temps.",
     altair:
-      "Dans ALTAIR, vous photographiez l'étiquette : le lot et la date limite y sont lus quand ils sont lisibles, vous vérifiez, et le produit se retrouve en quelques secondes en cas d'alerte.",
+      "Dans ALTAIR, vous photographiez l'étiquette : le lot et la date limite y sont lus quand ils sont lisibles, vous vérifiez, et le produit se retrouve en quelques secondes. Chaque matin, les rappels officiels de RappelConso sont comparés à vos produits.",
     sections: [
       {
         h2: "Ce que dit la règle",

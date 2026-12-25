@@ -5,7 +5,7 @@
 import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -645,6 +645,8 @@ export type RecipeLineView = {
   itemUnit: string;
   price: PriceInfo | null;
   allergens: { contains: string[]; traces: string[] };
+  /** Produit ou préparation archivé : la fiche garde son dernier coût, mais il n'est plus proposé à la commande. */
+  archived: boolean;
 };
 
 /**
@@ -762,6 +764,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
           itemUnit: it?.unit ?? l.unit,
           price: prices.get(l.itemId) ?? null,
           allergens: { contains: it?.allergens ?? [], traces: it?.allergenTraces ?? [] },
+          archived: !!it?.archivedAt,
         };
       }
       const sub = recipesById.get(l.subRecipeId!)?.recipe;
@@ -772,12 +775,13 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         itemUnit: l.unit === PORTION_UNIT ? PORTION_UNIT : (sub?.yieldUnit ?? l.unit),
         price: null,
         allergens: allergensOf(l.subRecipeId!),
+        archived: !!sub?.archivedAt,
       };
     });
     const cost = costs.get(r.id)!;
     const usedBy = graph
       .filter((g) => g.lines.some((l) => l.subRecipeId === r.id))
-      .map((g) => ({ id: g.recipe.id, name: g.recipe.name }));
+      .map((g) => ({ id: g.recipe.id, name: g.recipe.name, archived: !!g.recipe.archivedAt }));
     return { recipe: r, lines, cost, shares: costShares(cost.lineCosts), allergens: allergensOf(r.id), usedBy };
   });
 }
@@ -807,16 +811,50 @@ export async function getRecipe(ctx: AccessContext, id: string, dbx: DB = defaul
   return r ? (await costRecipes(ctx, [r], dbx))[0]! : null;
 }
 
+/** Fiches en service qui utilisent directement ce produit, par ordre alphabétique (question avant de l'archiver). */
+export async function recipesUsingItem(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  if (!isUuid(itemId)) return [];
+  const rows = await dbx
+    .selectDistinct({ id: schema.recipes.id, name: schema.recipes.name })
+    .from(schema.recipeLines)
+    .innerJoin(schema.recipes, eq(schema.recipes.id, schema.recipeLines.recipeId))
+    .where(
+      and(
+        eq(schema.recipeLines.organizationId, ctx.organizationId),
+        eq(schema.recipes.organizationId, ctx.organizationId),
+        eq(schema.recipeLines.itemId, itemId),
+        isNull(schema.recipes.archivedAt),
+      ),
+    );
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
 /** Marge brute minimum par défaut quand une fiche n'en précise pas (soit un food cost de 30 %). */
 export const DEFAULT_TARGET_MARGIN_PCT = "70";
 
 /** Seuil indicatif de coût matière au-delà duquel une fiche est signalée (en % du prix de vente HT). */
 export const FOOD_COST_ALERT_PCT = new D(32);
 
-/** Articles proposables comme ingrédients, avec leur dernier prix connu (tous établissements accessibles). */
-export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Articles proposables comme ingrédients, avec leur dernier prix connu (tous établissements accessibles). `keep` : produits
+ * archivés déjà dans la fiche qu'on modifie ; ils y restent, nommés « (archivé) », au lieu de devenir « indisponibles ».
+ */
+export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb, keep: readonly string[] = []) {
   assertPermission(ctx, "recipes.view");
-  const items = await listItems(ctx, dbx);
+  const kept = keep.length
+    ? await dbx
+        .select()
+        .from(schema.purchaseItems)
+        .where(
+          and(
+            eq(schema.purchaseItems.organizationId, ctx.organizationId),
+            inArray(schema.purchaseItems.id, [...keep]),
+            isNotNull(schema.purchaseItems.archivedAt),
+          ),
+        )
+    : [];
+  const items = [...(await listItems(ctx, dbx)), ...kept];
   const prices = await lastPricesUnchecked(
     ctx,
     await accessibleEstablishmentIds(ctx, dbx),
@@ -827,7 +865,7 @@ export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb)
   );
   return items.map((i) => ({
     id: i.id,
-    name: i.name,
+    name: i.archivedAt ? `${i.name} (archivé)` : i.name,
     unit: i.unit,
     content: resolveItemContent(i),
     price: prices.get(i.id)?.price ?? null,
@@ -837,12 +875,14 @@ export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 /** Préparations proposables comme sous-recettes : coût par unité de base, unités possibles. */
-export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb, keep: readonly string[] = []) {
   assertPermission(ctx, "recipes.view");
-  const all = await listRecipes(ctx, {}, dbx);
+  const all = (await listRecipes(ctx, { includeArchived: keep.length > 0 }, dbx)).filter(
+    (r) => !r.recipe.archivedAt || keep.includes(r.recipe.id),
+  );
   return all.map((r) => ({
     id: r.recipe.id,
-    name: r.recipe.name,
+    name: r.recipe.archivedAt ? `${r.recipe.name} (archivée)` : r.recipe.name,
     course: r.recipe.course,
     units: subRecipeUnits(r.recipe),
     portions: r.recipe.portions,

@@ -411,6 +411,11 @@ const joinEn = (xs: string[]) =>
 /** Mots qui ouvrent un pseudonyme, un titre ou un nom d'entreprise : jamais un prénom. */
 const NOT_A_FIRST_NAME =
   /^(?:m|mr|mrs|ms|mme|mlle|monsieur|madame|mademoiselle|dr|docteur|le|la|les|l|un|une|des|du|de|the|a|famille|family|restaurant|hotel|hôtel|agence|societe|société|sarl|sas|local|guide|google)$/i;
+/**
+ * Début d'un prénom composé, jamais un prénom à lui seul : « عبد الرحمن » donnait « Bonjour عبد », c'est-à-dire « Bonjour
+ * serviteur » (appli MARKETING, tour 27). « Abou » et « Ben » sont aussi des prénoms : gardés.
+ */
+const HALF_A_FIRST_NAME = /^(?:abd|abdul|ibn|bin|umm|oum|el|al|عبد|أبو|ابو|أم|ام|ابن|بن|آل|ال)$/iu;
 const isUpper = (w: string) => w.length > 1 && !/\p{Ll}/u.test(w);
 /**
  * Prénom de l'auteur d'un avis, ou null quand rien n'y ressemble. « LE GALL Pierre » → Pierre, « MARIE » → Marie ;
@@ -426,7 +431,12 @@ export const firstNameOf = (author: string | null): string | null => {
   const mixed = words.find((w) => /^\p{Lu}[\p{Ll}\p{M}]+(?:[-'’]\p{L}+)*$/u.test(w));
   const first = words[0] && isUpper(words[0]) && !words[0].endsWith(".") && mixed ? mixed : words[0];
   if (!first || !/^\p{L}[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*$/u.test(first)) return null;
-  if (NOT_A_FIRST_NAME.test(first) || /anonyme|utilisateur|client|anonymous|guest|user/i.test(first)) return null;
+  if (
+    NOT_A_FIRST_NAME.test(first) ||
+    HALF_A_FIRST_NAME.test(first) ||
+    /anonyme|utilisateur|client|anonymous|guest|user/i.test(first)
+  )
+    return null;
   const base = isUpper(first) ? first.toLocaleLowerCase("fr-FR") : first;
   return base.replace(/(^|-)(\p{Ll})/gu, (_, sep: string, c: string) => sep + c.toLocaleUpperCase("fr-FR"));
 };

@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createOrder, saveOrderDraft, sendOrRequestApproval } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder, sendOrRequestApproval } from "@/lib/services/purchasing/orders";
 import { prepareFromTemplate, runOrderTemplates, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
@@ -78,6 +78,43 @@ describe("Commandes récurrentes", () => {
     };
     expect(await livraison("2027-01-11T08:00:00Z")).toBe("2027-01-12"); // 9 h à Paris
     expect(await livraison("2027-01-11T14:00:00Z")).toBe("2027-01-13"); // 15 h
+  });
+
+  it("déjà commandée pour cette livraison : ni deuxième commande le jour coché suivant, ni après l'heure limite (C03-183, C03-184)", async () => {
+    // Livraison le jeudi seulement ; préparation cochée tous les jours.
+    const jeudi = (
+      await createSupplier(A.ctx, {
+        name: "Livreur du jeudi",
+        orderCutoff: "11:00",
+        leadTimeDays: 1,
+        deliveryDays: [4],
+      } as never)
+    ).id;
+    const t = await saveOrderTemplate(chef, null, {
+      establishmentId: est,
+      supplierId: jeudi,
+      name: "Pour jeudi",
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      lines: [{ itemId: beurre, amount: "2" }],
+    });
+    await db.update(schema.orderTemplates).set({ active: false }).where(eq(schema.orderTemplates.id, id));
+    const orders = () =>
+      db
+        .select({ id: schema.purchaseOrders.id, day: schema.purchaseOrders.expectedDate })
+        .from(schema.purchaseOrders)
+        .where(eq(schema.purchaseOrders.templateId, t.id));
+    expect((await runOrderTemplates(new Date("2027-02-01T07:00:00Z"))).prepared).toBe(1); // lundi
+    const [first] = await orders();
+    expect(first!.day).toBe("2027-02-04");
+    await sendOrder(A.ctx, first!.id);
+    for (const now of ["2027-02-02T07:00:00Z", "2027-02-03T07:00:00Z", "2027-02-03T14:00:00Z"])
+      expect((await runOrderTemplates(new Date(now))).prepared).toBe(0);
+    expect(await orders()).toHaveLength(1);
+    // Le jour de la livraison, la suivante se prépare normalement.
+    expect((await runOrderTemplates(new Date("2027-02-04T07:00:00Z"))).prepared).toBe(1);
+    expect((await orders()).map((o) => o.day).sort()).toEqual(["2027-02-04", "2027-02-11"]);
+    await db.update(schema.orderTemplates).set({ active: false }).where(eq(schema.orderTemplates.id, t.id));
+    await db.update(schema.orderTemplates).set({ active: true }).where(eq(schema.orderTemplates.id, id));
   });
 
   it("créateur parti : les responsables sont prévenus, et l'enregistrer à nouveau la relance", async () => {

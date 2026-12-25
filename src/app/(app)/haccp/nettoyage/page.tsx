@@ -137,7 +137,13 @@ export default async function CleaningPage({
                           ) : (
                             <span />
                           )}
-                          {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
+                          {canManage && !r.cancelledAt && (
+                            <CancelForm
+                              id={r.id}
+                              action={cancelCleaningAction}
+                              quoi={`${task}, ${fmtDateTime(r.doneAt)}`}
+                            />
+                          )}
                         </div>
                       </li>
                     ))}
@@ -184,7 +190,13 @@ export default async function CleaningPage({
                             </td>
                             <td className="text-xs">{by}</td>
                             <td className="text-right">
-                              {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
+                              {canManage && !r.cancelledAt && (
+                                <CancelForm
+                                  id={r.id}
+                                  action={cancelCleaningAction}
+                                  quoi={`${task}, ${fmtDateTime(r.doneAt)}`}
+                                />
+                              )}
                             </td>
                           </tr>
                         ))}

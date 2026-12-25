@@ -156,7 +156,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   { words: ["pourboire"], text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
   {
     words: ["sms", "texto"],
-    text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail ; pour l'équipe, les notifications.",
+    text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
     words: ["langue", "anglais", "espagnol", "traduire", "traduction"],

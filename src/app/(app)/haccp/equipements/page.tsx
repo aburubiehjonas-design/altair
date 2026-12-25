@@ -139,6 +139,7 @@ export default async function EquipmentPage({
                               {!e.archivedAt && (
                                 <Link
                                   href={`/haccp/equipements?e=${est.id}&edit=${e.id}#modifier`}
+                                  aria-label={`Modifier ${e.name}`}
                                   className="inline-flex h-8 items-center rounded-btn px-2.5 max-sm:h-11 text-meta font-semibold text-accent hover:bg-accent-soft"
                                 >
                                   Modifier

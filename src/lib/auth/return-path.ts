@@ -20,6 +20,12 @@ export function loginUrlFor(path: string): string {
   return back ? `/login?suite=${encodeURIComponent(back)}` : "/login";
 }
 
+/** Connexion affichée après « Se déconnecter » : `quitte` la distingue d'une session expirée, où la saisie coupée attend son retour. */
+export function loginAfterLogout(path: string): string {
+  const url = loginUrlFor(path);
+  return `${url}${url.includes("?") ? "&" : "?"}quitte=1`;
+}
+
 /**
  * Page affichée après la déconnexion (v0.309). Dans le navigateur : la page d'accueil publique du site (« / », qui
  * montre le site vitrine à un visiteur sans session). Dans une application installée (icône HACCP, Achats…) : sa
@@ -27,7 +33,7 @@ export function loginUrlFor(path: string): string {
  * connexion (les salariés n'ont rien à faire sur le site vitrine). Règle pure.
  */
 export function logoutDestination(moduleStartUrl: string | null, installedApp: boolean): string {
-  if (moduleStartUrl === "/mon-planning") return loginUrlFor(moduleStartUrl);
+  if (moduleStartUrl === "/mon-planning") return loginAfterLogout(moduleStartUrl);
   if (!installedApp) return "/";
-  return moduleStartUrl ? loginUrlFor(moduleStartUrl) : "/login";
+  return moduleStartUrl ? loginAfterLogout(moduleStartUrl) : "/login";
 }

@@ -61,7 +61,8 @@ export async function weekSpendUnchecked(
   const { monday, sunday } = weekBounds(todayParis(now));
   const o = O();
   const orderedDay = sql`(${o.orderedAt} at time zone 'Europe/Paris')::date`;
-  const amount = sql<string>`coalesce(sum(case when ${o.status} = 'received' then coalesce(${o.receivedHt}, ${o.totalHt}) else ${o.totalHt} end), 0)::text`;
+  // Même règle que `orderAmountHt` : les frais de livraison restent comptés une fois la commande reçue (C03-185).
+  const amount = sql<string>`coalesce(sum(case when ${o.status} = 'received' then coalesce(${o.receivedHt} + case when ${o.receivedHt} = 0 then 0 else ${o.deliveryFeeHt} end, ${o.totalHt}) else ${o.totalHt} end), 0)::text`;
   const [spentRows, pendingRows] = await allFor(dbx, [
     () =>
       dbx

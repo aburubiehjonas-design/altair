@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { saveShelfLifeAction } from "../actions";
+import { usePret } from "@/lib/react/use-pret";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
@@ -74,12 +75,21 @@ export function ShelfList({ target, rows, canManage }: { target: Target; rows: S
       startTransition(() => setStates((m) => ({ ...m, [id]: { pending: false, s, n: (m[id]?.n ?? 0) + 1 } })));
     });
   }, []);
+  const pret = usePret();
   const rest = rows.length - FOLDED;
   return (
     <>
       <ul className={`divide-y divide-border ${open ? "" : "max-[1199.98px]:[&>li:nth-child(n+21)]:hidden"}`}>
         {(shown >= rows.length ? rows : rows.slice(0, shown)).map((r) => (
-          <ShelfRow key={r[0]} target={target} r={r} canManage={canManage} st={states[r[0]]} onSubmit={submit} />
+          <ShelfRow
+            key={r[0]}
+            target={target}
+            r={r}
+            canManage={canManage}
+            st={states[r[0]]}
+            pret={pret}
+            onSubmit={submit}
+          />
         ))}
       </ul>
       {rest > 0 && !open && (
@@ -101,12 +111,14 @@ const ShelfRow = memo(function ShelfRow({
   r: [id, name, days, storageNote],
   canManage,
   st,
+  pret,
   onSubmit,
 }: {
   target: Target;
   r: ShelfRowData;
   canManage: boolean;
   st: RowState | undefined;
+  pret: boolean;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }) {
   if (!canManage)
@@ -152,7 +164,7 @@ const ShelfRow = memo(function ShelfRow({
         )}
         <button
           type="submit"
-          disabled={p}
+          disabled={p || !pret}
           className="h-10 rounded-btn border border-border bg-surface px-3 font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {p ? "…" : "OK"}
