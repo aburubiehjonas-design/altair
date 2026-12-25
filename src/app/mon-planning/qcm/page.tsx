@@ -33,6 +33,12 @@ export default async function MyQuizPage() {
       <p className="mb-4 text-sm text-muted">
         {q.size} questions, QCM du {quizDayLabel(q.day)}
       </p>
+      {q.state === "sans_note" && (
+        <EmptyState title="Vous n'avez rien à faire pour l'instant">
+          Votre responsable doit d&apos;abord vous envoyer une note qui explique le QCM. Elle arrivera dans vos
+          documents.
+        </EmptyState>
+      )}
       {q.state === "note" && (
         <EmptyState
           title="Une note à signer d'abord"
