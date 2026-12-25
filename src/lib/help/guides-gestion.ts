@@ -1280,7 +1280,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "marketing",
     title: "Changer les heures d'ouverture sur Google",
     steps: [
-      "Descendez jusqu'à « Horaires sur Google ». Sur un téléphone, ouvrez d'abord « Fiche publique : description, liens, mots-clés ».",
+      "Sur un téléphone, ouvrez « Fiche publique : description, liens, mots-clés ». Descendez jusqu'à « Horaires sur Google ».",
       "Écrivez l'ouverture et la fermeture de chaque jour, midi et soir. Laissez vide un jour fermé.",
       "Enregistrez cette partie : elle part tout de suite sur votre fiche Google.",
       "Un jour férié ou des vacances ? Remplissez plutôt « Horaires exceptionnels (jours fériés, vacances, événements) ».",
@@ -1362,7 +1362,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Cherchez le client par son nom, son téléphone ou son e-mail.",
       "Ouvrez sa fiche : visites, réservations et allergies y sont.",
-      "Changez ce qu'il faut, puis touchez « Enregistrer la fiche ». Sur un téléphone, ouvrez d'abord « Modifier les coordonnées et les notes ».",
+      "Sur un téléphone, ouvrez « Modifier les coordonnées et les notes ». Changez ce qu'il faut, puis touchez « Enregistrer la fiche ».",
     ],
     tip: "Une fiche se crée toute seule à chaque réservation avec un téléphone ou un e-mail.",
     href: "/clients",
@@ -1584,7 +1584,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Préparer son bilan de l'année",
     steps: [
       "Choisissez l'année et le restaurant : les chiffres changent tout de suite.",
-      "Lisez « Résultat avant impôt » dans « Mois par mois ». Au téléphone, touchez « Voir les mois ».",
+      "Allez à « Mois par mois » (au téléphone, touchez « Voir les mois ») et lisez « Résultat avant impôt ».",
       "Réglez les points de « Avant la clôture » avant de voir votre comptable.",
     ],
     tip: "Ce n'est pas le bilan officiel : votre expert-comptable le fait.",
@@ -2071,7 +2071,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Voir vos meilleures heures et vos meilleurs jours",
     steps: [
       "Choisissez la période en haut de la page.",
-      "Descendez jusqu'à « Affluence : jours × heures ». Sur un téléphone, ouvrez « Voir l’affluence par jour et par heure ».",
+      "Sur un téléphone, ouvrez « Voir l’affluence par jour et par heure ». Descendez jusqu'à « Affluence : jours × heures ».",
       "Plus une case est foncée, plus ce moment rapporte.",
     ],
     tip: "Rien ne s'affiche ? Votre caisse ne donne pas l'heure des ventes.",
