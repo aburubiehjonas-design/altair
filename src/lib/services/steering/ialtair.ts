@@ -2279,7 +2279,8 @@ export async function repondre(
           tauxTva(l.texte) ??
           usageDemande(l.texte) ??
           definir(l.texte));
-  if (def) return fin([blocDefinition(def, vue.view)], []);
+  // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
+  if (def && !personnes?.inconnu) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [
@@ -2309,6 +2310,7 @@ export async function repondre(
     heuresDUnePersonne(l.texte) !== null && !/(?<= |^)(?:sup\w*|max\w*|legal\w*|droit|peut|doit)(?= |$)/.test(l.texte);
   const regle =
     sesHeures ||
+    personnes?.inconnu ||
     demandeRepos(l.texte) ||
     demandeReposDe(l.texte) ||
     demandeAlertesPlanning(l.texte) ||
@@ -2472,6 +2474,10 @@ export async function repondre(
     );
   if (
     salaireDUnePersonne(l.texte) ||
+    // « Combien coûte Lou ? », puis « et Alex ? » : le même refus.
+    (avant?.refus?.titre === SALAIRE_DE &&
+      personnes?.cites.length &&
+      /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
     (personnes?.cites.length === 1 &&
       /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?) (?!le |la |les |l )/.test(
@@ -2481,7 +2487,7 @@ export async function repondre(
     return refuser(
       bloc({
         sujet: "page",
-        titre: "Salaire d'une personne",
+        titre: SALAIRE_DE,
         texte:
           "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
         liens: [
@@ -2890,6 +2896,8 @@ export async function repondre(
     contre: contre ?? null,
   });
 }
+
+const SALAIRE_DE = "Salaire d'une personne";
 
 /** La même précision, donnée par la période et par le calcul, n'est dite qu'une fois. */
 const sansRedite = (b: Bloc): Bloc => (b.aSavoir ? { ...b, aSavoir: uniquesTexte(b.aSavoir) } : b);

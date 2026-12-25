@@ -558,7 +558,18 @@ export function calculer(texte: string): Calcul | null {
       detail: [],
     };
   }
-  m = new RegExp(`(?:^| )${NOMBRE}(?: €)? (fois|x|plus|moins|divise par) ${NOMBRE}(?: |$)`).exec(q);
+  m = new RegExp(`(?:^| )${NOMBRE}(?: €)? (fois|x|plus|moins|divise par) ${NOMBRE}( %)?(?: |$)`).exec(q);
+  // « 1 200 moins 15 % » : le pourcentage du premier nombre, et non 15.
+  if (m?.[4] && (m[2] === "plus" || m[2] === "moins")) {
+    const base = lire(m[1]!);
+    const part = Money.of(base.times(lire(m[3]!)).div(100)).round();
+    const nu = (x: Money) => formatEUR(x).replace(/\s?€$/, "");
+    return {
+      titre: "Calcul",
+      texte: `${m[1]} ${m[2]} ${m[3]} % font ${nu(m[2] === "plus" ? Money.of(base).add(part) : Money.of(base).sub(part))}.`,
+      detail: [`${m[3]} % de ${m[1]} = ${nu(part)}`],
+    };
+  }
   if (m) {
     const a = lire(m[1]!),
       b = lire(m[3]!);

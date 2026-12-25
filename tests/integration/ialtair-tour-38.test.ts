@@ -5,6 +5,7 @@ import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { repondre } from "@/lib/services/steering/ialtair";
+import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-24T11:00:00Z");
@@ -25,6 +26,14 @@ beforeAll(async () => {
   const organizationId = A.ctx.organizationId;
   const companyId = (await createCompany(A.ctx, { legalName: "Tour38 SAS" })).id;
   const establishmentId = (await createEstablishment(A.ctx, { companyId, name: "Table Test" })).id;
+  for (const firstName of ["Lou", "Alex"])
+    await createEmployee(A.ctx, {
+      establishmentId,
+      team: "Cuisine",
+      firstName,
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-03-02", position: "Commis", weeklyHours: "35", hourlyRateGross: "13" },
+    });
   const [batch] = await db
     .insert(schema.salesImportBatches)
     .values({
@@ -150,4 +159,23 @@ describe("IA.LTAIR, tour 38 : questions de tous les jours", () => {
       expect(b.certitude).toBe("partielle");
     },
   );
+
+  it("le refus de donner une paie vaut aussi pour la personne suivante (CA15-54)", async () => {
+    const attendu = "Salaire d'une personne";
+    expect((await dire("Combien coûte Lou ?", "et Alex ?")).titre).toBe(attendu);
+    expect((await dire("Salaire de Lou", "et celui d'Alex ?")).titre).toBe(attendu);
+  });
+
+  it.each([
+    "Est-ce que Kevin travaille lundi ?",
+    "Kevin est en retard ?",
+    "Quand Kevin est en repos ?",
+    "Est-ce que Martin travaille demain ?",
+  ])("un prénom absent de l'équipe est dit (CA15-56) : %s", async (q) =>
+    expect((await dire(q)).texte).toMatch(/^Je ne trouve personne du nom de « (?:Kevin|Martin) »/),
+  );
+  it("un prénom de l'équipe et un mot courant ne sont pas des inconnus (CA15-56)", async () => {
+    for (const q of ["Est-ce que Lou travaille lundi ?", "Cuisine travaille demain ?", "Qui travaille lundi ?"])
+      expect((await dire(q)).titre).not.toBe("Personne introuvable");
+  });
 });

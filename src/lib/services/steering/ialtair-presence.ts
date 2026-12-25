@@ -65,6 +65,9 @@ export const supDe = (texte: string): boolean => {
   const nom = /heures? sup\w* (?:pour |de |d )?([a-z]{3,})$/.exec(texte)?.[1];
   return !!nom && motsPropres(nom).length > 0;
 };
+/** « Est-ce que Kevin travaille lundi ? », « quand Kevin est en repos ? » : le mot avant le verbe, sans article, est un nom. */
+const NOM_SUJET =
+  /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|est (?:bien )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
 export interface Personnes {
   texte: string;
   lus: NomLu[];
@@ -90,6 +93,7 @@ export async function personnesDites(
   // « Planning de Yanis », puis « et Kevin ? » : le mot seul est aussi un nom.
   const attendu =
     NOM_ATTENDU.exec(relu)?.slice(1).find(Boolean) ??
+    NOM_SUJET.exec(relu)?.[1] ??
     (suite ? /^et (?:de |d |pour )?([a-z]{3,})$/.exec(relu)?.[1] : undefined);
   const inconnu =
     !cites.length && attendu && motsPropres(attendu).length && !lirePeriode(attendu, d.today) ? attendu : null;

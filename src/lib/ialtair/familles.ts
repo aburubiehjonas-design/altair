@@ -151,6 +151,13 @@ function relireQuotidien(texte: string): string | null {
     )?.[1];
   if (trimestre) return `chiffre d affaires du ${trimestre}`;
 
+  // « Quand Yanis est en repos ? » : ses jours, et non la règle du repos.
+  const enRepos =
+    /^(?:quand (?:est ce que |est ce qu )?|quels? jours? )?(?!(?:qui|on|je|il|elle|personne|equipe|tout|salarie|cuisine|salle|combien)(?= ))([a-z]{3,}) est (?:en|de) repos(?: (?:quand|quels? jours?|cette semaine|la semaine prochaine|demain|aujourd hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?$/.exec(
+      texte,
+    );
+  if (enRepos) return texte.replace(enRepos[0], `jours de repos de ${enRepos[1]}`);
+
   // « Combien de cuisiniers j'ai », « combien j'ai de serveurs » : l'effectif, et non le service du jour.
   const effectif =
     /^combien (?:(?:j ai|on a|nous avons|ai je) )?(?:de |d )?(cuisiniers?|cuisinieres?|serveurs?|serveuses?|personnes en (?:cuisine|salle))(?: (?:j ai|on a|nous avons|ai je|a t on|est ce que j ai|dans (?:mon|l) equipe|en tout|au total))*$/.exec(

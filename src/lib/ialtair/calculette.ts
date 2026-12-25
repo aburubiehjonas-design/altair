@@ -523,6 +523,88 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Combien de verres dans une bouteille ? », « de verres de 12 cl dans une bouteille de 75 » : 75 cl et 12,5 cl sinon.
+  [
+    new RegExp(
+      `^(?:je (?:sers|fais) |on (?:sert|fait) )?combien de verres(?: de (?:vin|blanc|rouge|rose|champagne))?(?: (?:de |a )?${N} ?(?:cl)?)? (?:dans|par|pour|avec|en) (?:une |1 )?bouteille(?: de (?:vin|blanc|rouge|rose|champagne))?(?: de ${N}(?: ?(?:cl))?)?$`,
+    ),
+    (m) => {
+      const verre = m[1] ? lire(m[1]) : new D("12.5");
+      const total = m[2] ? lire(m[2]) : new D(75);
+      if (verre.isZero() || verre.gt(total)) return null;
+      const n = total.div(verre).toDecimalPlaces(0, D.ROUND_DOWN);
+      return {
+        titre: "Verres par bouteille",
+        texte: `${pluriel(n, "verre")} de ${dit(verre)} cl dans une bouteille de ${dit(total)} cl.`,
+        detail: [`${dit(total)} cl ÷ ${dit(verre)} cl, il reste ${dit(total.minus(n.times(verre)))} cl`],
+      };
+    },
+  ],
+  // « Pourcentage de hausse entre 8 200 et 9 430 », « je suis passé de 1 200 € à 900 €, ça fait quelle baisse en % ? »
+  [
+    new RegExp(
+      `^(?=.*(?<= |^)(?:%|pourcentage|pour ?cent|hausse|baisse|augmentation|diminution|evolution|progression|ecart|variation)(?= |$))(?!.*(?<= |^)(?:couverts?|clients?|plats?|menus?)(?= |$))(?:(?:quel|quelle|quels|est|le|la|l|un|une|en|de|d|combien|ca|cela|fait|represente|calcule|pourcentage|%|hausse|baisse|augmentation|diminution|evolution|progression|ecart|variation|si|je|on|suis|passe|passer|ventes?|chiffre|mon|mes|prix|loyer) )*?(?:de |d |entre )${N}${E}? (?:a|et|vers) ${N}${E}?(?: (?:quel|quelle|est|le|la|l|un|une|en|de|d|combien|ca|cela|fait|represente|pourcentage|%|hausse|baisse|augmentation|diminution|evolution|progression|ecart|variation))*$`,
+    ),
+    (m) => {
+      const [a, b] = [lire(m[1]!), lire(m[2]!)];
+      // « Entre 2025 et 2026 » : deux années, et non deux montants.
+      const annee = (x: D) => x.gte(2000) && x.lte(2100) && x.isInteger();
+      if (a.isZero() || (!m[0].includes("€") && annee(a) && annee(b))) return null;
+      const taux = b.minus(a).div(a).times(100);
+      return {
+        titre: "Évolution en pourcentage",
+        texte: taux.isZero()
+          ? "Aucune différence."
+          : `${taux.gt(0) ? "Hausse" : "Baisse"} de ${dit(taux.abs(), 1)} %, soit ${dit(b.minus(a).abs())} ${taux.gt(0) ? "de plus" : "de moins"}.`,
+        detail: [`(${dit(b)} − ${dit(a)}) ÷ ${dit(a)}`],
+      };
+    },
+  ],
+  // « Mon menu de 24 à 26 € sur 300 couverts, je gagne combien ? »
+  [
+    new RegExp(
+      `^(?:si )?(?:(?:je |on )(?:passe|monte|augmente|baisse|mets) )?(?:mon |ma |le |la |un |une )?(?:(?:prix|menu|formule|plat|ticket)(?: (?:du|de la|moyen|midi|soir))* )*(?:passe )?de ${N}${E}? a ${N}${E} (?:sur|avec|pour) ${N} (?:couverts?|clients?|ventes|menus?|plats?|formules?|personnes?)(?: (?:je gagne|ca rapporte|ca fait|ca donne|combien|en plus|de plus|par mois|par jour|par semaine))*$`,
+    ),
+    (m) => {
+      const ecart = lire(m[2]!).minus(lire(m[1]!));
+      if (ecart.isZero()) return null;
+      return {
+        titre: "Changer un prix",
+        texte: `${eur(ecart.abs().times(lire(m[3]!)))} de ventes ${ecart.gt(0) ? "en plus" : "en moins"}, si vous vendez toujours autant.`,
+        detail: [`${eur(ecart.abs())} × ${dit(lire(m[3]!))}. Un prix de carte est TTC : la TVA est comprise.`],
+      };
+    },
+  ],
+  // « 12 bouteilles à 8 € moins 5 % »
+  [
+    new RegExp(
+      `${DEBUT}${N} ([a-z]{3,}) a ${N}${E}(?: l unite| piece| chacune?)?(?: (?:avec|moins|a moins))? ${N} ?%(?: de (?:remise|reduction|rabais))?${FIN}`,
+    ),
+    (m) => {
+      const brut = lire(m[1]!).times(lire(m[3]!)),
+        remise = brut.times(lire(m[4]!)).div(100);
+      return {
+        titre: "Total avec remise",
+        texte: `${eur(brut.minus(remise))}, au lieu de ${eur(brut)}.`,
+        detail: [`${dit(lire(m[1]!))} × ${eur(lire(m[3]!))}, moins ${dit(lire(m[4]!))} % (${eur(remise)})`],
+      };
+    },
+  ],
+  // « 3 kg de bœuf à 24 € le kilo pour 15 portions, combien la portion ? »
+  [
+    new RegExp(
+      `^(?:avec |si j ai )?${N} ?(?:kg|kilos?|litres?|l)(?: (?:de |d )[a-z]+(?: [a-z]+)?)? a ${N}${E}(?: (?:le |du |par |au )?(?:kg|kilo|litre|l))? (?:pour|je fais|on fait|ca fait|donnent|font) ${N} (?:portions?|assiettes?|parts?|personnes?|couverts?)(?: (?:combien|coute|ca|la|une|par|cout|de|portion|assiette|part|personne|quel|est|le))*$`,
+    ),
+    (m) => {
+      const [total, n] = [lire(m[1]!).times(lire(m[2]!)), lire(m[3]!)];
+      if (n.isZero()) return null;
+      return {
+        titre: "Coût d'une portion",
+        texte: `${eur(total.div(n))} la portion.`,
+        detail: [`${eur(total)} en tout ÷ ${dit(n)} portions, sans compter les pertes`],
+      };
+    },
+  ],
   // « Une bouteille de 75 cl fait combien de verres de 12 cl »
   [
     new RegExp(

@@ -227,6 +227,10 @@ export function normaliser(v: string): string {
       .replace(/(?<=\b(?:le|la|les|de|en) ?)\+(?= ?[a-z])/g, " plus ")
       .replace(/\bc\.\s?a\.?(?=\W|$)/g, "ca")
       .replace(/(\d)[\s\u202f\u00a0](?=\d{3}(?!\d))/g, "$1")
+      // « 1 200 + 350 », « 12 × 14,50 », « 145 ÷ 5 » : le signe d'un calcul, écrit entre deux nombres.
+      .replace(/(?<=[\d€] ?)\+(?= ?\d)/g, " plus ")
+      .replace(/(?<=[\d€] ?)[×*](?= ?\d)/g, " fois ")
+      .replace(/(?<=[\d€] ?)÷(?= ?\d)|(?<=[\d€] )\/(?= \d)/g, " divise par ")
       .replace(/(\d)([.,/])(?=\d)/g, (_m, a: string, sep: string) => `${a}${sep === "/" ? "/" : ","}`)
       .replace(/[^a-z0-9/,%€]+/g, " ")
       .replace(/,(?!\d)/g, " ")
