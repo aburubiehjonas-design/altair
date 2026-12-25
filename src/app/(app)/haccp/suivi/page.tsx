@@ -90,8 +90,9 @@ export default async function HaccpDailyPage({
             >
               <ChevronLeft className="h-5 w-5" aria-hidden />
             </Link>
-            <p className="text-sm text-muted">
+            <p className="text-center text-sm text-muted">
               Du {grid.days[0]!.day.split("-").reverse().join("/")} au {last!.day.split("-").reverse().join("/")}
+              <span className="block text-xs sm:hidden">Glissez le tableau pour voir les 7 jours</span>
             </p>
             {last!.today ? (
               <span className="h-11 w-11" aria-hidden />
