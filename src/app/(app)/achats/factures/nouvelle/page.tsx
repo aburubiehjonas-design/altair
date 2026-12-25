@@ -44,7 +44,8 @@ export default async function NewInvoicePage({
             category: l.category,
             quantity: formatQuantity(l.line.receivedQuantity!).replace(",", "."),
             unit: l.unit,
-            unitPriceHt: l.line.receivedUnitPriceHt!.replace(/0+$/, "").replace(/\.$/, ""),
+            unitPriceHt: l.line.receivedUnitPriceHt!,
+            vatRate: l.vatRate,
           })),
       };
     }
@@ -63,7 +64,8 @@ export default async function NewInvoicePage({
           category: l.category,
           quantity: l.quantity.replace(/0+$/, "").replace(/\.$/, ""),
           unit: l.unit,
-          unitPriceHt: l.unitPriceHt.replace(/0+$/, "").replace(/\.$/, ""),
+          unitPriceHt: l.unitPriceHt,
+          vatRate: items.find((i) => i.name === l.label)?.vatRate ?? null,
         })),
       };
     }
@@ -100,7 +102,11 @@ export default async function NewInvoicePage({
             }))}
             items={items}
             prefill={prefill}
-            draftKey={prefill ? null : invoiceDraftKey(s.ctx.organizationId, s.ctx.userId)}
+            draftKey={invoiceDraftKey(
+              s.ctx.organizationId,
+              s.ctx.userId,
+              prefill?.purchaseOrderId ?? prefill?.creditRequestId,
+            )}
             defaults={{
               establishmentId: estDefault,
               supplierId: suppliers.some((x) => x.id === wanted)

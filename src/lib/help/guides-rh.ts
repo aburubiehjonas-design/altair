@@ -584,7 +584,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Suivre les Navigo et les transports",
     steps: [
       "Choisissez le restaurant et le mois : chaque abonnement et son justificatif sont listés.",
-      "Regardez le justificatif, puis touchez « Valider » ou « Refuser ».",
+      "Regardez le justificatif, puis touchez « Valider ». Pour « Refuser », écrivez d'abord le motif : le salarié le lit.",
       "Il manque un justificatif ? Touchez « Relancer ».",
     ],
     href: "/rh/transports",

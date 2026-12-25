@@ -169,7 +169,7 @@ export async function deleteTrame(ctx: AccessContext, establishmentId: string, p
   });
 }
 
-/** Les 21 postes de la liste, avec la trame déposée par l'établissement pour chacun (ou rien). */
+/** Les postes de la liste, avec la trame déposée par l'établissement pour chacun (ou rien). */
 export async function listTrames(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);

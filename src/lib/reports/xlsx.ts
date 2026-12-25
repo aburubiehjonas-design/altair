@@ -55,11 +55,11 @@ function colName(i: number): string {
   return out;
 }
 
-/** Styles : 1 en-tête en gras, 2 montant en euros, 3 date, 4 nombre à deux décimales. */
+/** Styles : 1 en-tête en gras, 2 montant en euros, 3 date, 4 nombre à deux décimales, 5 à 7 pourcentage (0 à 2 décimales). */
 const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0.0%"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
 export function xlsxDoc(
   sheetName: string,
@@ -98,14 +98,16 @@ export function xlsxDoc(
 }
 
 /** Case d'un classeur : texte, nombre (écriture décimale « 1234.56 ») ou date (numéro de série Excel). */
-export type BookCell = { text: string } | { number: string; euros?: boolean } | { date: number };
+/** `percent` : pourcentage affiché avec ce nombre de décimales (`number` vaut 0.055 pour « 5,5 % »). */
+export type BookCell = { text: string } | { number: string; euros?: boolean; percent?: number } | { date: number };
 
 /** Classeur de plusieurs feuilles, sans ligne d'en-tête imposée (conversion d'un document en tableur). */
 export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]): Uint8Array {
   const cell = (v: BookCell | null, ref: string) => {
     if (!v) return "";
     if ("number" in v) {
-      const style = v.euros ? ' s="2"' : /\.\d{2}$/.test(v.number) ? ' s="4"' : "";
+      const percent = v.percent === undefined ? "" : ` s="${5 + Math.min(2, v.percent)}"`;
+      const style = percent || (v.euros ? ' s="2"' : /\.\d{2}$/.test(v.number) ? ' s="4"' : "");
       return `<c r="${ref}"${style}><v>${v.number}</v></c>`;
     }
     if ("date" in v) return `<c r="${ref}" s="3"><v>${v.date}</v></c>`;

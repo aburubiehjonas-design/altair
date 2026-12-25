@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eraser,
@@ -127,6 +128,7 @@ export function PdfEditor({
   history,
   images,
   addImage,
+  imageAccept,
   saveButton,
   checkFont,
   previewEdits,
@@ -139,6 +141,8 @@ export function PdfEditor({
   images: EditorImage[];
   /** Envoie une image ; renvoie son rang et sa taille, ou un message. */
   addImage: (file: File) => Promise<{ i: number; image: EditorImage } | string>;
+  /** Formats proposés au choix d'une image. */
+  imageAccept: string;
   /** « Enregistrer », à portée de pouce sur téléphone (le grand bouton est tout en bas). */
   saveButton: ReactNode;
   /** Police qui écrira une ligne corrigée (demandée au serveur, montrée avant l'enregistrement). */
@@ -165,7 +169,8 @@ export function PdfEditor({
   const [picked, setPicked] = useState<number | string | null>(null);
   const [sending, setSending] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const modes = useRef<HTMLDivElement>(null);
+  /** Téléphone : la liste des outils est repliée, seul celui qui sert est affiché. */
+  const [toolsOpen, setToolsOpen] = useState(false);
   /** Image du document à remplacer par le prochain fichier choisi. */
   const replacing = useRef<{ k: number; box: ItemBox } | null>(null);
   const [sig, setSig] = useState<[number, number][][]>([]);
@@ -210,14 +215,6 @@ export function PdfEditor({
 
   // Aperçu exact : la page est redessinée par le serveur (même code que l'enregistrement) après chaque correction.
   // Une seule demande par état de la page ; la réponse n'est gardée que si la page n'a pas changé entre-temps.
-  // Téléphone : les outils défilent sur le côté, celui qui sert est ramené au milieu (ses voisins restent à portée).
-  useEffect(() => {
-    const bar = modes.current;
-    const on = bar?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!bar || !on) return;
-    const [b, o] = [bar.getBoundingClientRect(), on.getBoundingClientRect()];
-    bar.scrollBy({ left: o.left + o.width / 2 - b.left - b.width / 2, behavior: "smooth" });
-  }, [mode]);
   const asked = useRef<Record<number, string>>({});
   useEffect(() => {
     if (!fixKey || asked.current[page] === fixKey) return;
@@ -415,6 +412,7 @@ export function PdfEditor({
       (x): x is Extract<Edit, { t: "remplacer" }> => x.t === "remplacer" && lineKey(x.p, x) === lineKey(page, l),
     );
 
+  const current = MODES.find((m) => m.mode === mode)!;
   const scale = r ? px / r.widthPt : 1;
   const pickedEdit = typeof picked === "number" ? edits[picked] : undefined;
   const tint = pickedEdit && "c" in pickedEdit ? pickedEdit.c : null;
@@ -427,8 +425,9 @@ export function PdfEditor({
     <div className="space-y-3" data-pdf-editor>
       <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(env(safe-area-inset-top)+0.5rem)] max-xl:z-20 max-xl:shadow-sm">
         <div
-          ref={modes}
-          className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap"
+          id="pdf-editor-tools"
+          className={`gap-1 max-md:absolute max-md:-inset-x-px max-md:top-full max-md:mt-1 max-md:rounded-card max-md:border max-md:border-border max-md:bg-surface max-md:p-1.5 max-md:shadow-lg md:flex md:flex-wrap md:pb-1 ${toolsOpen ? "grid grid-cols-3" : "hidden"}`}
+          onKeyDown={(e) => e.key === "Escape" && setToolsOpen(false)}
           role="toolbar"
           aria-label="Outils de l'éditeur"
         >
@@ -438,6 +437,7 @@ export function PdfEditor({
               type="button"
               onClick={() => {
                 setMode(m);
+                setToolsOpen(false);
                 if (m !== "choisir") setPicked(null);
                 if (m === "image") {
                   replacing.current = null;
@@ -446,16 +446,16 @@ export function PdfEditor({
               }}
               aria-pressed={mode === m}
               data-pdf-mode={m}
-              className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-btn px-2.5 text-sm lg:h-10 ${mode === m ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
+              className={`inline-flex items-center gap-1.5 rounded-btn text-sm max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:p-1 max-md:text-center max-md:text-xs md:h-11 md:whitespace-nowrap md:px-2.5 lg:h-10 ${mode === m ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
             >
-              <Icon className="h-4 w-4" aria-hidden /> {label}
+              <Icon className="h-4 w-4 shrink-0" aria-hidden /> {label}
             </button>
           ))}
         </div>
         <input
           ref={picker}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={imageAccept}
           className="sr-only"
           tabIndex={-1}
           aria-label="Choisir une image"
@@ -466,7 +466,27 @@ export function PdfEditor({
             void onImage(file);
           }}
         />
-        <div className="flex flex-wrap items-center gap-1 border-t border-border pt-1">
+        <div className="flex flex-wrap items-center gap-1 border-border md:border-t md:pt-1">
+          <button
+            type="button"
+            onClick={() => setToolsOpen((o) => !o)}
+            aria-expanded={toolsOpen}
+            aria-controls="pdf-editor-tools"
+            data-pdf-tools
+            className="inline-flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-btn bg-accent-soft px-2.5 text-sm font-semibold text-accent md:hidden"
+          >
+            <current.Icon className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">
+              <span className="sr-only">Outil : </span>
+              {current.label}
+            </span>
+            <ChevronDown
+              className={`ml-auto h-4 w-4 shrink-0 transition ${toolsOpen ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </button>
+          <span className="md:order-last md:ml-auto xl:hidden">{saveButton}</span>
+          <span className="basis-full md:hidden" aria-hidden />
           <button
             type="button"
             onClick={undoOnce}
@@ -551,7 +571,6 @@ export function PdfEditor({
               <ZoomIn className="h-4 w-4" aria-hidden />
             </button>
           </span>
-          <span className="ml-auto xl:hidden">{saveButton}</span>
         </div>
       </div>
       <p className="text-sm text-muted">{HINT[mode]}</p>

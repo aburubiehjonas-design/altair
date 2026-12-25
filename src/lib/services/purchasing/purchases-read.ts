@@ -10,6 +10,7 @@ export async function listTrackedItemNames(ctx: AccessContext, dbx: DB = default
       name: schema.purchaseItems.name,
       unit: schema.purchaseItems.unit,
       category: schema.purchaseItems.category,
+      vatRate: schema.purchaseItems.vatRate,
     })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))

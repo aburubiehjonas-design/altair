@@ -330,6 +330,65 @@ export type BudgetLine = {
   favourable: boolean | null;
 };
 
+type CostGoalKey = "foodCostPct" | "beverageCostPct" | "laborCostPct";
+type GoalRow = Record<CostGoalKey, string | null> & { revenueHt: string | null };
+
+/** Objectif de coût commun à plusieurs restaurants, pondéré par le CA visé ; null s'il en manque un. */
+function weightedGoal(rows: readonly GoalRow[], k: CostGoalKey): D | null {
+  if (!rows.length || rows.some((x) => x[k] === null)) return null;
+  if (rows.length === 1) return toDecimal(rows[0]![k]!, k);
+  if (rows.some((x) => x.revenueHt === null)) return null;
+  const rev = rows.reduce<D>((a, x) => a.plus(toDecimal(x.revenueHt!, "CA")), new D(0));
+  if (rev.isZero()) return null;
+  return rows.reduce<D>((a, x) => a.plus(toDecimal(x[k]!, k).times(toDecimal(x.revenueHt!, "CA"))), new D(0)).div(rev);
+}
+
+export interface CostOverGoal {
+  label: "nourriture" | "boissons";
+  actual: Figure;
+  target: string;
+}
+
+/**
+ * Coût nourriture ou boissons au-dessus de l'objectif du mois, le plus grand écart ; null s'il est tenu ou incomparable.
+ * Même calcul que la page Budget (C-03), à partir d'un résultat déjà lu : l'accueil ne relit que les objectifs (C08-166).
+ */
+export async function purchaseCostOverGoal(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  result: OperatingResult,
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<CostOverGoal | null> {
+  assertPermission(ctx, "finance.view");
+  const t = schema.monthlyBudgets;
+  const rows = await dbx
+    .select()
+    .from(t)
+    .where(
+      and(
+        eq(t.organizationId, ctx.organizationId),
+        inArray(t.establishmentId, establishmentIds),
+        eq(t.month, monthOf(period.from).from),
+      ),
+    );
+  if (rows.length !== establishmentIds.length) return null;
+  const goals = [
+    { label: "nourriture", side: "food", target: weightedGoal(rows, "foodCostPct") },
+    { label: "boissons", side: "beverage", target: weightedGoal(rows, "beverageCostPct") },
+  ] as const;
+  if (goals.every((g) => g.target === null)) return null;
+  const split = await revenueSplit(ctx, establishmentIds, period, dbx);
+  const over = goals.flatMap((g) => {
+    const actual = costOnSide(result, split, g.side);
+    if (g.target === null || actual.value === null) return [];
+    const gap = toDecimal(actual.value, actual.label).minus(g.target);
+    return gap.gt(0) ? [{ label: g.label, actual, target: g.target.toDecimalPlaces(2).toFixed(2), gap }] : [];
+  });
+  const worst = over.sort((a, b) => b.gap.comparedTo(a.gap))[0];
+  return worst ? { label: worst.label, actual: worst.actual, target: worst.target } : null;
+}
+
 /**
  * Budget du mois contre le réalisé estimé, pour un ou plusieurs établissements.
  * `complete` est faux si au moins un établissement n'a pas d'objectif ce mois-là : le cumul est alors partiel.
@@ -390,16 +449,7 @@ export async function budgetVsActual(
     if (!complete || vals.some((x) => x === null)) return null;
     return vals.reduce<D>((acc, x) => acc.plus(toDecimal(String(x), k)), new D(0));
   };
-  const weighted = (k: "foodCostPct" | "beverageCostPct" | "laborCostPct") => {
-    if (!complete || rows.some((x) => x[k] === null)) return null;
-    if (rows.length === 1) return toDecimal(rows[0]![k]!, k);
-    if (rows.some((x) => x.revenueHt === null)) return null;
-    const rev = rows.reduce<D>((a, x) => a.plus(toDecimal(x.revenueHt!, "CA")), new D(0));
-    if (rev.isZero()) return null;
-    return rows
-      .reduce<D>((a, x) => a.plus(toDecimal(x[k]!, k).times(toDecimal(x.revenueHt!, "CA"))), new D(0))
-      .div(rev);
-  };
+  const weighted = (k: CostGoalKey) => (complete ? weightedGoal(rows, k) : null);
 
   const volume = (
     key: "revenueHt" | "covers" | "chargesHt",
@@ -429,11 +479,7 @@ export async function budgetVsActual(
       favourable,
     };
   };
-  const ratio = (
-    key: "foodCostPct" | "beverageCostPct" | "laborCostPct",
-    label: string,
-    actual: Figure,
-  ): BudgetLine => {
+  const ratio = (key: CostGoalKey, label: string, actual: Figure): BudgetLine => {
     const target = weighted(key);
     const gap =
       target === null || actual.value === null ? null : toDecimal(actual.value, label).minus(target).toDecimalPlaces(2);
