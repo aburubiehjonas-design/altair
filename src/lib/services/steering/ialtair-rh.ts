@@ -1,5 +1,5 @@
 /** Réponses d'IA.LTAIR sur l'équipe : effectif, fins de contrat et titres de séjour, solde de congés. Lecture seule. */
-import { and, between, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, between, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { demandeNouveaux } from "@/lib/ialtair/precision";
@@ -29,6 +29,40 @@ import { nomDe, nommees } from "@/lib/services/steering/ialtair-presence";
 const LIGNES = 40;
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const fiches = async (d: Demande) => listEmployees(d.ctx, d.ids.slice(0, SITES_MAX));
+
+/**
+ * La vraie fin du contrat de chacun. Un avenant prévu ferme la version en cours la veille de son effet : cette date n'est pas
+ * la fin du contrat, qui est celle de la dernière version. `avenant` = le début de la version qui suit.
+ */
+async function finsReelles<
+  X extends {
+    employee: { id: string };
+    contract: { id: string; endDate: string | null; endReason: string | null } | null;
+  },
+>(d: Demande, xs: X[]): Promise<(X & { fin: string | null; avenant: string | null })[]> {
+  const suivis = xs.filter((x) => x.contract?.endReason === "avenant").map((x) => x.employee.id);
+  const C = schema.employeeContracts;
+  const versions = suivis.length
+    ? await db
+        .select({ amendsId: C.amendsId, id: C.id, startDate: C.startDate, endDate: C.endDate })
+        .from(C)
+        .where(and(eq(C.organizationId, d.ctx.organizationId), inArray(C.employeeId, suivis), isNotNull(C.amendsId)))
+    : [];
+  const apres = new Map(versions.map((v) => [v.amendsId!, v]));
+  return xs.map((x) => {
+    const suite = x.contract ? apres.get(x.contract.id) : undefined;
+    let derniere = suite;
+    for (let v = suite, i = 0; v && i < versions.length; i++, v = apres.get(v.id)) derniere = v;
+    return {
+      ...x,
+      fin: derniere ? derniere.endDate : (x.contract?.endDate ?? null),
+      avenant: suite?.startDate ?? null,
+    };
+  });
+}
+/** « Un avenant prend la suite le 01/02/2027. » */
+const suiteDite = (x: { avenant: string | null } | null) =>
+  x?.avenant ? ` Un avenant est déjà prévu à partir du ${frDate(x.avenant)}.` : "";
 
 /** « Qui est le plus ancien ? » : la date d'embauche des contrats, de la plus ancienne à la plus récente. */
 export const anciennete: Reponseur = async (d) => {
@@ -208,7 +242,7 @@ export const effectif: Reponseur = async (d) => {
 
 /** « Quand finit le contrat de Camille ? » : sa date de fin ; sans nom, les contrats qui se terminent sur la période. */
 export const finsDeContrat: Reponseur = async (d) => {
-  const tous = await fiches(d);
+  const tous = await finsReelles(d, await fiches(d));
   const cites = nommees(
     tous.map((x) => x.employee),
     d.ecrit,
@@ -218,18 +252,18 @@ export const finsDeContrat: Reponseur = async (d) => {
   const { from, to } = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 365) };
   const xs = cites.length
     ? tous.filter((x) => cites.includes(x.employee))
-    : tous.filter((x) => x.contract?.endDate && x.contract.endDate >= from && x.contract.endDate <= to);
+    : tous.filter((x) => x.fin && x.fin >= from && x.fin <= to);
   const un = cites.length === 1 ? xs[0]! : null;
-  const fin = un?.contract?.endDate;
-  const lignes = xs.sort((a, b) => (a.contract?.endDate ?? "9").localeCompare(b.contract?.endDate ?? "9"));
+  const fin = un?.fin;
+  const lignes = xs.sort((a, b) => (a.fin ?? "9").localeCompare(b.fin ?? "9"));
   return blocChiffres("equipe_jour", d, null, {
     titre: un ? `Fin de contrat : ${nomDe(un.employee)}` : "Contrats qui se terminent",
     texte: un
       ? !un.contract
         ? `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`
         : fin
-          ? `Le contrat de ${nomDe(un.employee)} se termine le ${frDate(fin)}.`
-          : `Le contrat de ${nomDe(un.employee)} n'a pas de date de fin.`
+          ? `Le contrat de ${nomDe(un.employee)} se termine le ${frDate(fin)}.${suiteDite(un)}`
+          : `Le contrat de ${nomDe(un.employee)} n'a pas de date de fin.${suiteDite(un)}`
       : cites.length
         ? "Voici les contrats de ces personnes."
         : `${xs.length ? pluriel(xs.length, "contrat se termine", "contrats se terminent") : "Aucun contrat ne se termine"} du ${frDate(from)} au ${frDate(to)}.`,
@@ -240,9 +274,7 @@ export const finsDeContrat: Reponseur = async (d) => {
       ? {
           tableau: {
             colonnes: ["Personne", "Fin du contrat"],
-            lignes: lignes
-              .slice(0, LIGNES)
-              .map((x) => [nomDe(x.employee), x.contract?.endDate ? frDate(x.contract.endDate) : "Sans date de fin"]),
+            lignes: lignes.slice(0, LIGNES).map((x) => [nomDe(x.employee), x.fin ? frDate(x.fin) : "Sans date de fin"]),
             ...(lignes.length > LIGNES ? { reste: `${lignes.length - LIGNES} autres personnes.` } : {}),
           },
         }
@@ -262,7 +294,7 @@ export async function contratDe(d: Demande): Promise<Bloc | null> {
   );
   const xs = tous.filter((x) => cites.includes(x.employee));
   if (!xs.length) return null;
-  const un = xs.length === 1 ? xs[0]! : null;
+  const un = xs.length === 1 ? (await finsReelles(d, xs))[0]! : null;
   const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) =>
     c.weeklyHours ? `${nombreFr(c.weeklyHours)} h par semaine` : "—";
   const c = un?.contract;
@@ -271,7 +303,7 @@ export async function contratDe(d: Demande): Promise<Bloc | null> {
     texte: !un
       ? "Voici les contrats de ces personnes."
       : c
-        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${c.weeklyHours ? `, ${duree(c)}` : ""}. ${c.endDate ? `Du ${frDate(c.startDate)} au ${frDate(c.endDate)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}`
+        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${c.weeklyHours ? `, ${duree(c)}` : ""}. ${un.fin ? `Du ${frDate(c.startDate)} au ${frDate(un.fin)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}${suiteDite(un)}`
         : `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`,
     chiffres: [],
     certitude: un && !c ? "absente" : "sure",

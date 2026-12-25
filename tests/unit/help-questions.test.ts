@@ -137,7 +137,12 @@ const QUESTIONS: Record<string, string[]> = {
     "pourquoi je ne reçois pas de mail la nuit",
     "plusieurs rappels en un seul mail",
   ],
-  "fermer-son-compte": ["supprimer mon compte", "arreter altair", "annuler la fermeture du compte"],
+  "fermer-son-compte": [
+    "supprimer mon compte",
+    "arreter altair",
+    "abonnement altair",
+    "annuler la fermeture du compte",
+  ],
   "transferer-la-direction": ["transférer la direction"],
   "supprimer-un-restaurant": ["supprimer un restaurant", "supprimer ma société"],
   "relier-les-ventes-aux-fiches": ["meilleur plat"],
@@ -386,7 +391,7 @@ const QUESTIONS: Record<string, string[]> = {
   "faire-le-duerp": ["duerp"],
   "ajouter-une-mutuelle": ["changer de mutuelle", "mutuelle", "mutuelle refusée"],
   "suivre-la-formation-hygiene": ["formation", "formation haccp obligatoire"],
-  "telecharger-ses-donnees": ["archive complète", "abonnement altair", "sauvegarde", "exporter mes données"],
+  "telecharger-ses-donnees": ["archive complète", "sauvegarde", "exporter mes données"],
   "inviter-un-collegue": ["ajouter un deuxieme compte", "ajouter mon associé", "donner acces au comptable"],
   "choisir-ses-notifications": [
     "prévenir quand un cdd se termine",

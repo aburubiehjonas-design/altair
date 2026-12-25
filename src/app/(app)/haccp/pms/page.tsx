@@ -1,3 +1,4 @@
+import { insecable } from "@/lib/format/espaces";
 import type { PermissionSubject } from "@/lib/auth/permissions";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
@@ -105,7 +106,7 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
                       data-label={j ? b.columns[j] : undefined}
                       className={c === "Donnée manquante" ? "text-danger" : undefined}
                     >
-                      {c}
+                      {insecable(c)}
                     </td>
                   ))}
                 </tr>
