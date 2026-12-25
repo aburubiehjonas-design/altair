@@ -58,7 +58,7 @@ describe("affiches au mur", () => {
     expect(await get("convention")).toMatchObject({ onWall: true, outdated: false });
   });
 
-  it("noter l'emplacement garde la date de pose ; changer le texte l'efface (C05-068)", async () => {
+  it("noter l'emplacement garde la date de pose ; changer le texte passe l'affiche « à réimprimer » (C05-068, C05-102)", async () => {
     await markPostingsPosted(A.ctx, est, "conges", D1);
     await savePosting(A.ctx, { establishmentId: est, code: "conges", values: {}, location: "Vestiaire" });
     expect(await get("conges")).toMatchObject({ onWall: true, record: { installedOn: D1, location: "Vestiaire" } });
@@ -68,11 +68,26 @@ describe("affiches au mur", () => {
       values: { periode: "Du 1er juin au 31 octobre" },
       location: "Vestiaire",
     });
-    expect(await get("conges")).toMatchObject({ onWall: false, record: { installedOn: null } });
+    // L'ancienne feuille est encore au mur : le dire, au lieu d'une affiche « jamais posée ».
+    expect(await get("conges")).toMatchObject({ onWall: false, outdated: true, record: { installedOn: D1 } });
+    // Revenir au texte affiché : la feuille du mur redevient la bonne.
+    await savePosting(A.ctx, { establishmentId: est, code: "conges", values: {}, location: "Vestiaire" });
+    expect(await get("conges")).toMatchObject({ onWall: true, outdated: false });
     // Même règle par « À compléter ».
     await markPostingsPosted(A.ctx, est, "conges", D1);
     await fillPostingFields(A.ctx, est, [{ code: "conges", key: "ordre", value: "Ordre fictif" }]);
-    expect(await get("conges")).toMatchObject({ onWall: false, record: { installedOn: null, location: "Vestiaire" } });
+    expect(await get("conges")).toMatchObject({ outdated: true, record: { installedOn: D1, location: "Vestiaire" } });
+    await markPostingsPosted(A.ctx, est, "conges", D2);
+    expect(await get("conges")).toMatchObject({ onWall: true, outdated: false, record: { installedOn: D2 } });
+  });
+
+  it("vider un champ obligatoire d'une affiche posée retire la date : elle n'est plus comparable (C05-102)", async () => {
+    const save = (values: Record<string, string>) =>
+      savePosting(A.ctx, { establishmentId: est, code: "incendie", values });
+    await save({ rassemblement: "Trottoir fictif" });
+    await markPostingsPosted(A.ctx, est, "incendie", D1);
+    await save({});
+    expect(await get("incendie")).toMatchObject({ onWall: false, outdated: false, record: { installedOn: null } });
   });
 
   it("« C'est au mur » pour toutes : les dates déjà notées restent vraies, les affiches écartées aussi (C05-069)", async () => {
