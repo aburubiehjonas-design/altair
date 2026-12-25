@@ -1,6 +1,7 @@
 /** Audit 360°, chantier 06, tour 43 : accident avec arrêt à déclarer, accident bénin qui ne l'est plus. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
+import { effectivePermissions } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addAccident, cancelAccident, safetyRegister } from "@/lib/services/administratif/administratif-registre";
@@ -71,7 +72,7 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
       expect(list).toHaveLength(1);
       expect(list[0]).toMatchObject({ level: "urgent", href: `/administratif/securite?e=${e.id}#accidents` });
       expect(JSON.stringify(list)).not.toMatch(/Sacha|Fictif/);
-      expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toBe(day(1));
+      expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toEqual({ on: day(1) });
       // Sans le module RH, les absences ne sont pas à l'écran.
       expect(await todo(e, false)).toEqual([]);
     }
@@ -133,5 +134,25 @@ describe("accident bénin suivi d'un arrêt (C06-152)", () => {
     await stop(p.id, "accident_travail", 125, 121);
     await stop(p.id, "accident_travail", 10, 8);
     expect((await safetyRegister(A.ctx, e.id, T)).accidents!.map((x) => x.stopOn)).toEqual([null]);
+  });
+
+  it("voir l'équipe sans gérer ses dossiers : le motif et la date de l'arrêt ne se lisent pas (C13-143)", async () => {
+    const e = await place("Bistrot Discret");
+    const p = await person(e.id, "Lou");
+    await addAccident(
+      A.ctx,
+      { ...fact, establishmentId: e.id, employeeId: p.id, personName: "", occurredOn: day(2) },
+      T,
+    );
+    await stop(p.id, "accident_travail", 1, 0);
+    const complet = await safetyRegister(A.ctx, e.id, T);
+    expect([complet.toDeclare, complet.accidents![0]!.stopOn]).toEqual([{ on: day(1) }, day(1)]);
+    const chef = {
+      ...A.ctx,
+      role: "chef" as const,
+      permissions: effectivePermissions("chef", ["compliance.view", "compliance.manage"]),
+    };
+    const vu = await safetyRegister(chef, e.id, T);
+    expect([vu.toDeclare, vu.accidents![0]!.stopOn]).toEqual([{ on: null }, null]);
   });
 });

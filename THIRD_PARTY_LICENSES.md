@@ -8,15 +8,14 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 
 | Licence | Paquets |
 |---|---|
-| MIT | 170 |
+| MIT | 162 |
 | ISC | 19 |
 | Apache-2.0 | 9 |
-| BSD-3-Clause | 6 |
-| BSD-2-Clause | 5 |
+| BSD-3-Clause | 5 |
+| (MIT OR EUPL-1.1+) | 2 |
 | (BSD-3-Clause OR GPL-2.0) | 1 |
 | (MIT AND Zlib) | 1 |
 | (MIT OR CC0-1.0) | 1 |
-| (MIT OR EUPL-1.1+) | 1 |
 | 0BSD | 1 |
 | CC-BY-4.0 | 1 |
 | MIT-0 | 1 |
@@ -60,7 +59,6 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | @pdf-lib/standard-fonts | 1.0.0 | MIT | Andrew Dillon |
 | @pdf-lib/upng | 1.0.1 | MIT | photopea |
 | @pinojs/redact | 0.4.0 | MIT | Matteo Collina |
-| @selderee/plugin-htmlparser2 | 0.12.0 | MIT | KillyMXI |
 | @sentry/conventions | 0.38.0 | MIT |  |
 | @sentry/core | 11.29.0 | MIT | Sentry |
 | @stablelib/base64 | 1.0.1 | MIT | Dmitry Chestnykh |
@@ -71,6 +69,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | @types/pg | 8.23.1 | MIT |  |
 | @types/react | 19.3.4 | MIT |  |
 | @zone-eu/mailsplit | 5.4.32 | (MIT OR EUPL-1.1+) | Andris Reinman |
+| @zone-eu/mailsplit | 5.4.33 | (MIT OR EUPL-1.1+) | Andris Reinman |
 | adm-zip | 0.6.1 | MIT | Nasca Iacob |
 | agent-base | 7.1.4 | MIT | Nathan Rajlich |
 | ansi-regex | 5.0.1 | MIT | Sindre Sorhus |
@@ -94,23 +93,16 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | debug | 4.4.3 | MIT | Josh Junon |
 | decamelize | 1.2.0 | MIT | Sindre Sorhus |
 | decimal.js | 10.6.0 | MIT | Michael Mclaughlin |
-| deepmerge-ts | 8.0.3 | BSD-3-Clause | Rebecca Stevens |
 | define-data-property | 1.1.4 | MIT | Jordan Harband |
 | define-properties | 1.2.1 | MIT | Jordan Harband |
 | detect-libc | 2.1.2 | Apache-2.0 | Lovell Fuller |
 | detect-node | 2.1.0 | MIT | Ilya Kantor |
 | dijkstrajs | 1.0.3 | MIT |  |
-| dom-serializer | 2.0.0 | MIT | Felix Boehm |
-| domelementtype | 2.3.0 | BSD-2-Clause | Felix Boehm |
-| domhandler | 5.0.3 | BSD-2-Clause | Felix Boehm |
-| domutils | 3.2.2 | BSD-2-Clause | Felix Boehm |
 | drizzle-orm | 0.45.4 | Apache-2.0 | Drizzle Team |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 | D2L Corporation |
 | electron-to-chromium | 1.5.507 | ISC | Kilian Valkhof |
 | emoji-regex | 8.0.0 | MIT | Mathias Bynens |
 | encoding-japanese | 2.5.0 | MIT | polygonplanet |
-| entities | 4.5.0 | BSD-2-Clause | Felix Boehm |
-| entities | 7.0.1 | BSD-2-Clause | Felix Boehm |
 | es-define-property | 1.0.1 | MIT | Jordan Harband |
 | es-errors | 1.3.0 | MIT | Jordan Harband |
 | es6-error | 4.1.1 | MIT | Ben Youngblood |
@@ -126,8 +118,6 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | gopd | 1.2.0 | MIT | Jordan Harband |
 | has-property-descriptors | 1.0.2 | MIT | Jordan Harband |
 | he | 1.2.0 | MIT | Mathias Bynens |
-| html-to-text | 10.0.1 | MIT | Malte Legenhausen |
-| htmlparser2 | 10.1.0 | MIT | Felix Boehm |
 | http_ece | 1.2.0 | MIT | Martin Thomson |
 | https-proxy-agent | 7.0.6 | MIT | Nathan Rajlich |
 | iconv-lite | 0.7.3 | MIT | Alexander Shtuchkin |
@@ -143,7 +133,6 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | jsqr | 1.4.0 | Apache-2.0 |  |
 | jwa | 2.0.1 | MIT | Brian J. Brennan |
 | jws | 4.0.1 | MIT | Brian J Brennan |
-| leac | 0.7.0 | MIT | KillyMXI |
 | libbase64 | 1.4.1 | MIT | Andris Reinman |
 | libmime | 5.6.5 | MIT | Andris Reinman |
 | libqp | 3.0.2 | MIT | Andris Reinman |
@@ -151,7 +140,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | locate-path | 5.0.0 | MIT | Sindre Sorhus |
 | lru-cache | 5.1.1 | ISC | Isaac Z. Schlueter |
 | lucide-react | 1.94.0 | ISC | Eric Fennis |
-| mailparser | 3.15.6 | MIT | Andris Reinman |
+| mailparser | 3.15.12 | MIT | Andris Reinman |
 | matcher | 3.0.0 | MIT | Sindre Sorhus |
 | minimalistic-assert | 1.0.1 | ISC |  |
 | minimist | 1.2.8 | MIT | James Halliday |
@@ -160,7 +149,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | next | 16.5.3 | MIT |  |
 | node-forge | 1.4.5 | (BSD-3-Clause OR GPL-2.0) | Digital Bazaar, Inc. |
 | node-releases | 2.0.69 | MIT | Sergey Rubanov |
-| nodemailer | 10.6.8 | MIT-0 | Andris Reinman |
+| nodemailer | 11.2.0 | MIT-0 | Andris Reinman |
 | object-keys | 1.1.1 | MIT | Jordan Harband |
 | on-exit-leak-free | 2.1.2 | MIT | Matteo Collina |
 | onnxruntime-common | 1.23.2 | MIT | fs-eire |
@@ -170,10 +159,8 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | p-try | 2.2.0 | MIT | Sindre Sorhus |
 | pako | 1.0.11 | (MIT AND Zlib) |  |
 | papaparse | 5.7.2 | MIT | Matthew Holt |
-| parseley | 0.13.1 | MIT | KillyMXI |
 | path-exists | 4.0.0 | MIT | Sindre Sorhus |
 | pdf-lib | 1.17.1 | MIT | Andrew Dillon |
-| peberminta | 0.10.0 | MIT | KillyMXI |
 | pg | 8.23.1 | MIT | Brian Carlson |
 | pg-cloudflare | 1.4.1 | MIT |  |
 | pg-connection-string | 2.14.1 | MIT | Blaine Bublitz |
@@ -207,7 +194,6 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | safe-stable-stringify | 2.5.0 | MIT | Ruben Bridgewater |
 | safer-buffer | 2.1.2 | MIT | Nikita Skovoroda |
 | scheduler | 0.28.0 | MIT |  |
-| selderee | 0.12.0 | MIT | KillyMXI |
 | semver | 6.3.2 | ISC | GitHub Inc. |
 | semver | 7.8.6 | ISC | GitHub Inc. |
 | semver-compare | 1.0.0 | MIT | James Halliday |

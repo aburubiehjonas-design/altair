@@ -3,13 +3,42 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { supplierRecallAction, tiacAction, type AlertState } from "./actions";
+import { RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: AlertState = { status: "idle", message: null, steps: [], items: [] };
 const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
 const label = "block text-meta font-medium text-fg";
 const submit =
-  "h-12 w-full rounded-xl bg-danger px-4 text-base font-semibold text-white hover:brightness-110 disabled:opacity-50";
+  "h-12 w-full rounded-btn bg-danger px-4 text-base font-semibold text-white hover:brightness-110 disabled:opacity-50";
+const requis = (
+  <span className="text-danger" aria-hidden>
+    {" "}
+    *
+  </span>
+);
+
+/** C01-235 : quoi faire tout de suite, lisible avant même d'enregistrer ; après l'envoi, les mêmes étapes suivent le résultat. */
+function QuoiFaire({ steps }: { steps: readonly string[] }) {
+  return (
+    <div className="border-t border-border pt-4">
+      <h3 className="text-sm font-semibold text-fg">Quoi faire tout de suite</h3>
+      <ol className="mt-2 space-y-2">
+        {steps.map((x, i) => (
+          <li key={x} className="flex gap-3 text-sm leading-snug text-fg">
+            <span
+              aria-hidden
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-muted"
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0 pt-0.5">{x}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 function Result({ s, testId }: { s: AlertState; testId: string }) {
   if (!s.message) return null;
@@ -52,24 +81,32 @@ export function RecallForm({
 }) {
   const [s, action, pending] = useActionState(sansCoupure(supplierRecallAction, { uneFois: true }), idle);
   return (
-    <form action={action} className="space-y-3" data-testid="alerte-rappel">
+    <form action={action} className="space-y-4" data-testid="alerte-rappel">
       {establishmentIds.map((id) => (
         <input key={id} type="hidden" name="establishmentId" value={id} />
       ))}
       <input type="hidden" name="fallbackId" value={fallbackId} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={label}>
-          Produit
-          <input name="product" required minLength={2} maxLength={120} className={`${input} mt-1.5 font-normal`} />
+          Produit{requis}
+          <input
+            name="product"
+            required
+            minLength={2}
+            maxLength={120}
+            placeholder="Ex. crème fraîche"
+            className={`${input} mt-1.5 font-normal`}
+          />
         </label>
         <label className={label}>
-          N° de lot
+          N° de lot{requis}
           <input
             name="lot"
             required
             minLength={2}
             maxLength={60}
             defaultValue={lot}
+            placeholder="Ex. L2311A"
             className={`${input} mt-1.5 font-normal`}
           />
         </label>
@@ -86,6 +123,7 @@ export function RecallForm({
         {pending ? "Enregistrement…" : "Signaler le lot à l'équipe"}
       </button>
       <Result s={s} testId="alerte-rappel-resultat" />
+      {s.status !== "success" && <QuoiFaire steps={RECALL_STEPS} />}
     </form>
   );
 }
@@ -101,7 +139,7 @@ export function TiacForm({
 }) {
   const [s, action, pending] = useActionState(sansCoupure(tiacAction, { uneFois: true }), idle);
   return (
-    <form action={action} className="space-y-3" data-testid="alerte-tiac">
+    <form action={action} className="space-y-4" data-testid="alerte-tiac">
       {establishments.length > 1 ? (
         <label className={label}>
           Établissement
@@ -118,7 +156,7 @@ export function TiacForm({
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={label}>
-          Date du repas
+          Date du repas{requis}
           <input
             type="date"
             name="mealDate"
@@ -141,8 +179,15 @@ export function TiacForm({
         </label>
       </div>
       <label className={label}>
-        Plats servis ou suspectés
-        <input name="dishes" required minLength={2} maxLength={300} className={`${input} mt-1.5 font-normal`} />
+        Plats servis ou suspectés{requis}
+        <input
+          name="dishes"
+          required
+          minLength={2}
+          maxLength={300}
+          placeholder="Ex. tartare, mousse"
+          className={`${input} mt-1.5 font-normal`}
+        />
       </label>
       <label className={label}>
         Symptômes (sans nom)
@@ -157,6 +202,7 @@ export function TiacForm({
         {pending ? "Enregistrement…" : "Déclarer la suspicion"}
       </button>
       <Result s={s} testId="alerte-tiac-resultat" />
+      {s.status !== "success" && <QuoiFaire steps={TIAC_STEPS} />}
     </form>
   );
 }

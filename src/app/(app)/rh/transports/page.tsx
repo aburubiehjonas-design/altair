@@ -10,7 +10,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Ailleurs } from "@/components/ui/ailleurs";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, EmptyState, Input, Label, Select, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, Label, Select, fileInputClass, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
@@ -423,7 +423,13 @@ export default async function RhTransportsPage({
               </div>
               <div className="md:col-span-2">
                 <Label htmlFor="t-file">Justificatif (photo ou PDF)</Label>
-                <Input id="t-file" name="file" type="file" accept="application/pdf,image/*" />
+                <Input
+                  id="t-file"
+                  name="file"
+                  type="file"
+                  accept="application/pdf,image/*"
+                  className={fileInputClass}
+                />
               </div>
               <label className="flex items-center gap-2 self-end text-sm">
                 <input type="checkbox" name="verified" /> J&apos;ai vu le justificatif : compter dans la paie

@@ -88,12 +88,18 @@ export default async function DatabaseSourcesPage() {
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {d.channels.map((c) => (
               <li key={c.source ?? "?"} className="rounded-xl border border-border p-4">
-                <p className="font-semibold text-fg">
+                <p className="text-sm text-muted">
                   {CHANNEL[c.source ?? ""] ?? c.source ?? "Non précisé (anciennes lignes)"}
                 </p>
-                <p className="text-sm text-muted">
-                  {pluriel(num(c.n), "écriture")} ({total ? Math.round((c.n / total) * 100) : 0} %) ·{" "}
-                  {pluriel(num(c.orgs), "organisation")}
+                <p className="mt-1 text-xl font-semibold tabular-nums text-fg">{share(c.n, total)}</p>
+                <span className="mt-2 block h-1.5 rounded-full bg-surface-2" aria-hidden>
+                  <span
+                    className="block h-1.5 rounded-full bg-accent"
+                    style={{ width: `${total ? Math.max(1, Math.round((c.n / total) * 100)) : 0}%` }}
+                  />
+                </span>
+                <p className="mt-2 text-sm text-muted">
+                  {pluriel(num(c.n), "écriture")} · {pluriel(num(c.orgs), "organisation")}
                 </p>
               </li>
             ))}
@@ -103,4 +109,11 @@ export default async function DatabaseSourcesPage() {
       </div>
     </>
   );
+}
+
+/** Part d'un canal : une part infime n'est pas « 0 % ». */
+function share(n: number, total: number): string {
+  if (!total) return "0 %";
+  const pct = Math.round((n / total) * 100);
+  return pct === 0 && n > 0 ? "Moins de 1 %" : `${pct} %`;
 }

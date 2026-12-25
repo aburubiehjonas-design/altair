@@ -1,4 +1,5 @@
 /** Onglet « Contrats » de la fiche salarié (v0.211) : contrat en cours et ses actions, historique, mutuelle, indemnités de transport. */
+import { PhoneTable } from "@/components/ui/phone-table";
 import { OpenedSince } from "@/components/ui/opened-since";
 import Link from "next/link";
 import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus, ShieldPlus } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   listCoverages,
   listTransport,
 } from "@/lib/services/team/employee-file";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/team/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 import { ActionForm } from "@/components/ui/action-form";
@@ -71,7 +73,7 @@ const pay = (c: Contract, canSeePay: boolean) =>
     : c.monthlyGross
       ? `${eur(c.monthlyGross)} brut par mois`
       : c.hourlyRateGross
-        ? `${num(c.hourlyRateGross)} € brut de l'heure`
+        ? `${eur(c.hourlyRateGross)} brut de l'heure`
         : "Donnée manquante";
 const iconBtn =
   "inline-flex h-8 items-center rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger";
@@ -178,6 +180,7 @@ export async function ContratsTab({
   const editable = canManage && !e.archivedAt;
   const win = sp.fenetre;
   const detail = win === "detail" ? (contracts.find((c) => c.id === sp.contrat) ?? current) : null;
+  const renewedEnd = detail ? (await renewedTrialEnds(ctx.organizationId, [detail])).get(detail.id) : undefined;
   const period = sp.mutuelle === "futur" ? "futur" : sp.mutuelle === "passe" ? "passe" : "en_cours";
   const covShown = coverages.filter((c) => periodOf(c, today) === period);
   const contractLabel = (id: string | null) => {
@@ -396,7 +399,7 @@ export async function ContratsTab({
           ))}
         </nav>
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Contrat de travail</th>
@@ -481,7 +484,7 @@ export async function ContratsTab({
                 </tr>
               )}
             </tbody>
-          </table>
+          </PhoneTable>
           {!covShown.length && !(period === "en_cours" && current) && (
             <EmptyRows
               title={
@@ -509,7 +512,7 @@ export async function ContratsTab({
         }
       >
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Nom du dispositif</th>
@@ -569,7 +572,7 @@ export async function ContratsTab({
                 );
               })}
             </tbody>
-          </table>
+          </PhoneTable>
           {!transports.length && <EmptyRows title="Aucune indemnité de transport" />}
         </div>
       </Section>
@@ -581,7 +584,12 @@ export async function ContratsTab({
           <LockedField label="Mesure du temps de travail" value={measure(detail)} required />
           <LockedField label="Date de début de contrat" value={day(detail.startDate)} required />
           {detail.endDate && <LockedField label="Date de fin" value={day(detail.endDate)} />}
-          {detail.trialEndDate && <LockedField label="Fin de la période d'essai" value={day(detail.trialEndDate)} />}
+          {detail.trialEndDate && (
+            <LockedField
+              label="Fin de la période d'essai"
+              value={`${day(renewedEnd ?? detail.trialEndDate)}${renewedEnd ? " (renouvelée)" : ""}`}
+            />
+          )}
           <LockedField label="Durée hebdomadaire" value={detail.weeklyHours ? `${num(detail.weeklyHours)} h` : null} />
           <LockedField label="Rémunération brute" value={pay(detail, canSeePay)} />
           {detail.partTimeSchedule && <LockedField label="Répartition par jour" value={detail.partTimeSchedule} />}

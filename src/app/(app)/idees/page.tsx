@@ -70,7 +70,7 @@ export default async function IdeasPage({
           <span className="text-info">IA</span>.LTAIR
         </h1>
         <div className="scene mt-14 sm:mt-24">
-          <div className="glass">
+          <div className="glass relative">
             <SubmitForm
               key={`${kind ?? ""}:${subject}`}
               pagePath={from}

@@ -15,6 +15,8 @@
  * Les adresses sont déduites d'une seule clé (secret GitHub HEALTHCHECKS_PING_KEY, deploy.sh, TECH-003). Rien n'est appelé sans elle.
  * Taille de la base : alerte au-delà de DB_SIZE_ALERT_GB, seuil où les fichiers sortent de la base (TECH-004, ADR-282).
  */
+import { ecouterCopies, etatRelais, plusieursServeurs, prevenirCopies } from "@/lib/cache/relais-serveurs";
+import { dossierPartageOk } from "@/lib/files/dossier-partage";
 import { pluriel } from "@/lib/format/pluriel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,6 +28,7 @@ import { STALE_DAYS, STALE_REASON, SUSPENSION_KIND } from "@/lib/services/core/m
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
 import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
+import { etatAntivirus } from "@/lib/files/antivirus";
 import { serverResources } from "@/lib/platform/server-resources";
 import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
@@ -53,17 +56,11 @@ export function noteSchedulerTick(at: Date, durationMs: number, error: unknown) 
   s.lastTickAt = at;
   s.durationMs = durationMs;
   s.lastError = error ? (error instanceof Error ? error.message : String(error)).slice(0, 300) : null;
-  // Plusieurs copies de l'application (scripts/cluster-server.cjs) : la passe est relayée aux autres copies.
-  if (typeof process.send === "function")
-    process.send(
-      { altairSchedulerTick: { at: at.toISOString(), durationMs, error: s.lastError } },
-      undefined,
-      {},
-      () => undefined,
-    );
+  // Plusieurs copies de l'application, sur ce serveur ou sur d'autres : la passe est relayée.
+  prevenirCopies({ altairSchedulerTick: { at: at.toISOString(), durationMs, error: s.lastError } });
 }
 
-/** Passe faite par une autre copie de l'application, relayée par le processus parent. */
+/** Passe faite par une autre copie de l'application. */
 export function receiveSchedulerTick(m: unknown): boolean {
   const t = (m as { altairSchedulerTick?: { at?: unknown; durationMs?: unknown; error?: unknown } } | null)
     ?.altairSchedulerTick;
@@ -77,13 +74,7 @@ export function receiveSchedulerTick(m: unknown): boolean {
   s.lastError = typeof t.error === "string" ? t.error.slice(0, 300) : null;
   return true;
 }
-const gl = globalThis as { __altairTickListener?: boolean };
-if (typeof process.send === "function" && typeof process.on === "function" && !gl.__altairTickListener) {
-  gl.__altairTickListener = true;
-  process.on("message", (m) => {
-    receiveSchedulerTick(m);
-  });
-}
+ecouterCopies("planificateur", { message: receiveSchedulerTick });
 
 /** Signal de vie vers un service extérieur (Healthchecks.io ou équivalent) : jamais bloquant, jamais d'erreur levée. */
 export async function pingHeartbeat(
@@ -330,6 +321,23 @@ export async function collectChecks(
     checks.push(await dbGuardCheck(dbx, now));
     // Ressources de la machine (C14-013) : disque, mémoire et charge.
     checks.push(...(await serverResources()));
+    // Antivirus des fichiers reçus (K-703) : ligne absente tant qu'il n'est pas installé.
+    const av = await etatAntivirus(now, env);
+    if (av) checks.push({ code: "antivirus", label: "Antivirus des fichiers reçus", ...av });
+    // Plusieurs serveurs sur la même base (C12-125) : écoute entre serveurs et dossier commun, sinon des envois échouent.
+    if (plusieursServeurs(env)) {
+      const [ecoute, dossier] = [etatRelais(), await dossierPartageOk(env)];
+      checks.push({
+        code: "serveurs",
+        label: "Plusieurs serveurs",
+        status: ecoute && dossier ? "ok" : "panne",
+        detail: `${ecoute ? "Les serveurs se préviennent entre eux" : "Les messages des autres serveurs n'arrivent pas"} ; ${
+          dossier
+            ? "dossier partagé accessible."
+            : "dossier partagé absent ou fermé (ALTAIR_DOSSIER_PARTAGE) : un gros fichier envoyé peut échouer."
+        }`,
+      });
+    }
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({

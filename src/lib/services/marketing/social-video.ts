@@ -11,6 +11,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { estInfecte } from "@/lib/services/core/fichiers-recus";
+import { REFUS_VIRUS } from "@/lib/files/antivirus";
 import { fastStart, inspectMp4 } from "@/lib/social/mp4";
 import { DomainError } from "@/lib/errors";
 
@@ -68,6 +70,7 @@ export async function startVideoUpload(
 export async function putVideoPart(ctx: AccessContext, id: string, idx: number, data: Uint8Array, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
   const v = await ownVideo(ctx, id, dbx);
+  if (v.status === "efface") throw new VideoError("Envoi trop ancien : choisissez de nouveau la vidéo.");
   if (v.status !== "envoi") throw new VideoError("Cette vidéo est déjà envoyée.");
   if (!Number.isInteger(idx) || idx < 0 || idx >= v.parts) throw new VideoError("Morceau inattendu.");
   const expected = idx < v.parts - 1 ? VIDEO_PART_BYTES : v.size - VIDEO_PART_BYTES * (v.parts - 1);
@@ -93,6 +96,10 @@ export async function finishVideoUpload(ctx: AccessContext, id: string, dbx: DB 
     throw new VideoError("Envoi incomplet : renvoyez la vidéo.");
   const whole = Buffer.concat(rows.map((r) => r.data));
   if (whole.byteLength !== v.size) throw new VideoError("Envoi incomplet : renvoyez la vidéo.");
+  if (await estInfecte(whole, ctx.userId)) {
+    await dbx.delete(VP).where(eq(VP.videoId, v.id));
+    throw new VideoError(REFUS_VIRUS);
+  }
   const info = inspectMp4(whole);
   if (!info.ok) throw new VideoError(info.problem ?? "Vidéo illisible.");
   let file: Uint8Array = whole;

@@ -4,6 +4,7 @@
  * ouverture : avec 100 lignes, 30 accidents et 40 salariés, la page pesait 2,6 Mo de formulaires jamais ouverts (C06-114).
  */
 import { createContext, useContext, type ReactNode } from "react";
+import { AddLabel, addBox, addSummary } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
@@ -22,11 +23,10 @@ import {
   correctEntryAction,
   updateDeviceAction,
 } from "./actions";
-import { opener } from "../long-list";
 import { small } from "./styles";
 
 const area = "w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm text-fg";
-const fold = "flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8";
+const fold = "flex min-h-11 cursor-pointer items-center text-xs font-medium text-muted hover:text-fg lg:min-h-8";
 
 /** Champ libellé : `id` et `name` restent liés au même mot. */
 function Field({
@@ -353,55 +353,61 @@ export function AccidentCorrect({ a, today }: { a: Accident; today: string }) {
 export function GearForm({ est, today }: { est: string; today: string }) {
   const employees = useContext(People);
   return (
-    <LazyDetails summary="Noter un équipement remis" summaryClassName={opener}>
+    <LazyDetails
+      summary={<AddLabel>Noter un équipement remis</AddLabel>}
+      summaryClassName={addSummary}
+      className={`mt-3 ${addBox}`}
+    >
       {() => (
-        <ActionForm action={addGearAction} hidden={{ establishmentId: est }} submit="Noter la remise" reset uneFois>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="gear-e" label="Salarié" required>
-              <Select id="gear-e" name="employeeId" required defaultValue="">
-                <option value="">Choisir…</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field id="gear-t" label="Équipement" required>
-              <Select id="gear-t" name="topic" required defaultValue="">
-                <option value="">Choisir…</option>
-                {TOPICS.epi.map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field id="gear-n" label="Nom, si autre équipement">
-              <Input id="gear-n" name="title" maxLength={160} placeholder="Casque antibruit" />
-            </Field>
-            <Field id="gear-d" label="Remis le" required>
-              <Input id="gear-d" name="performedOn" type="date" required max={today} defaultValue={today} />
-            </Field>
-            <Field id="gear-s" label="Taille">
-              <Input id="gear-s" name="size" maxLength={20} />
-            </Field>
-            <Field id="gear-q" label="Quantité">
-              <Input
-                id="gear-q"
-                name="quantity"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={1000}
-                defaultValue={1}
-              />
-            </Field>
-            <Field id="gear-r" label="À remplacer le (pour être prévenu)">
-              <Input id="gear-r" name="nextDueOn" type="date" />
-            </Field>
-          </div>
-        </ActionForm>
+        <div className="border-t border-border p-4">
+          <ActionForm action={addGearAction} hidden={{ establishmentId: est }} submit="Noter la remise" reset uneFois>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="gear-e" label="Salarié" required>
+                <Select id="gear-e" name="employeeId" required defaultValue="">
+                  <option value="">Choisir…</option>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="gear-t" label="Équipement" required>
+                <Select id="gear-t" name="topic" required defaultValue="">
+                  <option value="">Choisir…</option>
+                  {TOPICS.epi.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="gear-n" label="Nom, si autre équipement">
+                <Input id="gear-n" name="title" maxLength={160} placeholder="Casque antibruit" />
+              </Field>
+              <Field id="gear-d" label="Remis le" required>
+                <Input id="gear-d" name="performedOn" type="date" required max={today} defaultValue={today} />
+              </Field>
+              <Field id="gear-s" label="Taille">
+                <Input id="gear-s" name="size" maxLength={20} />
+              </Field>
+              <Field id="gear-q" label="Quantité">
+                <Input
+                  id="gear-q"
+                  name="quantity"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={1000}
+                  defaultValue={1}
+                />
+              </Field>
+              <Field id="gear-r" label="À remplacer le (pour être prévenu)">
+                <Input id="gear-r" name="nextDueOn" type="date" />
+              </Field>
+            </div>
+          </ActionForm>
+        </div>
       )}
     </LazyDetails>
   );
@@ -411,50 +417,56 @@ export function GearForm({ est, today }: { est: string; today: string }) {
 export function TrainingForm({ est, today }: { est: string; today: string }) {
   const employees = useContext(People);
   return (
-    <LazyDetails summary="Noter une formation" summaryClassName={opener}>
+    <LazyDetails
+      summary={<AddLabel>Noter une formation</AddLabel>}
+      summaryClassName={addSummary}
+      className={`mt-3 ${addBox}`}
+    >
       {() => (
-        <ActionForm
-          action={addTrainingAction}
-          hidden={{ establishmentId: est }}
-          submit="Noter la formation"
-          reset
-          uneFois
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="tr-e" label="Salarié" required>
-              <Select id="tr-e" name="employeeId" required defaultValue="">
-                <option value="">Choisir…</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field id="tr-c" label="Formation" required>
-              <Select id="tr-c" name="category" required defaultValue="">
-                <option value="">Choisir…</option>
-                {SAFETY_TRAININGS.map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field id="tr-n" label="Nom, si autre formation">
-              <Input id="tr-n" name="title" maxLength={160} placeholder="Gestes et postures" />
-            </Field>
-            <Field id="tr-d" label="Faite le" required>
-              <Input id="tr-d" name="doneOn" type="date" required max={today} />
-            </Field>
-            <Field id="tr-o" label="Organisme">
-              <Input id="tr-o" name="provider" maxLength={160} />
-            </Field>
-            <Field id="tr-v" label="À renouveler le (secouriste : deux ans si vide)">
-              <Input id="tr-v" name="validUntil" type="date" />
-            </Field>
-          </div>
-        </ActionForm>
+        <div className="border-t border-border p-4">
+          <ActionForm
+            action={addTrainingAction}
+            hidden={{ establishmentId: est }}
+            submit="Noter la formation"
+            reset
+            uneFois
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="tr-e" label="Salarié" required>
+                <Select id="tr-e" name="employeeId" required defaultValue="">
+                  <option value="">Choisir…</option>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="tr-c" label="Formation" required>
+                <Select id="tr-c" name="category" required defaultValue="">
+                  <option value="">Choisir…</option>
+                  {SAFETY_TRAININGS.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="tr-n" label="Nom, si autre formation">
+                <Input id="tr-n" name="title" maxLength={160} placeholder="Gestes et postures" />
+              </Field>
+              <Field id="tr-d" label="Faite le" required>
+                <Input id="tr-d" name="doneOn" type="date" required max={today} />
+              </Field>
+              <Field id="tr-o" label="Organisme">
+                <Input id="tr-o" name="provider" maxLength={160} />
+              </Field>
+              <Field id="tr-v" label="À renouveler le (secouriste : deux ans si vide)">
+                <Input id="tr-v" name="validUntil" type="date" />
+              </Field>
+            </div>
+          </ActionForm>
+        </div>
       )}
     </LazyDetails>
   );
@@ -473,37 +485,46 @@ export function VigilanceForm({
   const k = supplierId ?? "vig";
   return (
     <LazyDetails
-      summary={supplierId ? "Noter l'attestation reçue" : "Noter l'attestation d'un autre prestataire"}
-      summaryClassName={supplierId ? fold : opener}
+      summary={
+        supplierId ? (
+          "Noter l'attestation reçue"
+        ) : (
+          <AddLabel>Noter l&apos;attestation d&apos;un autre prestataire</AddLabel>
+        )
+      }
+      summaryClassName={supplierId ? fold : addSummary}
+      className={supplierId ? undefined : `mt-3 ${addBox}`}
     >
       {() => (
-        <ActionForm
-          action={addVigilanceAction}
-          hidden={{ establishmentId: est, ...(supplierId ? { supplierId } : {}) }}
-          submit="Noter l'attestation"
-          buttonClass={supplierId ? small : undefined}
-          className="max-w-sm"
-          reset
-          uneFois
-        >
-          <div className="grid gap-3">
-            {!supplierId && (
-              <Field id={`${k}-s`} label="Prestataire" required>
-                <Select id={`${k}-s`} name="supplierId" required defaultValue="">
-                  <option value="">Choisir…</option>
-                  {suppliers?.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
+        <div className={supplierId ? undefined : "border-t border-border p-4"}>
+          <ActionForm
+            action={addVigilanceAction}
+            hidden={{ establishmentId: est, ...(supplierId ? { supplierId } : {}) }}
+            submit="Noter l'attestation"
+            buttonClass={supplierId ? small : undefined}
+            className="max-w-sm"
+            reset
+            uneFois
+          >
+            <div className="grid gap-3">
+              {!supplierId && (
+                <Field id={`${k}-s`} label="Prestataire" required>
+                  <Select id={`${k}-s`} name="supplierId" required defaultValue="">
+                    <option value="">Choisir…</option>
+                    {suppliers?.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              <Field id={`${k}-d`} label="Date écrite sur l'attestation" required>
+                <Input id={`${k}-d`} name="performedOn" type="date" required max={today} />
               </Field>
-            )}
-            <Field id={`${k}-d`} label="Date écrite sur l'attestation" required>
-              <Input id={`${k}-d`} name="performedOn" type="date" required max={today} />
-            </Field>
-          </div>
-        </ActionForm>
+            </div>
+          </ActionForm>
+        </div>
       )}
     </LazyDetails>
   );

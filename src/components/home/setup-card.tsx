@@ -34,7 +34,7 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
       className="mb-6 rounded-2xl border border-accent/30 bg-surface px-4 pb-2 pt-4 shadow-xs"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold leading-snug tracking-[-0.01em] sm:text-xl">
+        <h2 className="text-lead font-semibold leading-snug text-fg">
           Mise en place
           {establishmentName ? (
             <span className="font-normal text-muted wrap-anywhere"> · {establishmentName}</span>

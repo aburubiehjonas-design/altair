@@ -17,6 +17,7 @@ import {
   buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { cn } from "@/components/ui/cn";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -31,6 +32,10 @@ const FILTERS: { code: ContractFilter; label: string }[] = [
   { code: "sortis", label: "Contrats terminés" },
   { code: "tous", label: "Tous les contrats" },
 ];
+
+/** Rien de l'année précédente : trois cases à zéro de moins sur la carte du téléphone. */
+const noPrev = (cp: { acquiredPrev: string; takenPrev: string; balancePrev: string }) =>
+  [cp.acquiredPrev, cp.takenPrev, cp.balancePrev].every((v) => Number(v) === 0);
 
 function Days({ v, strong }: { v: string; strong?: boolean }) {
   return (
@@ -103,8 +108,13 @@ export default async function LeaveCountersPage({
           </div>
         }
       />
-      <form method="get" action="/equipe/conges" className="mb-4 flex flex-wrap items-end gap-2" role="search">
-        <div>
+      <form
+        method="get"
+        action="/equipe/conges"
+        className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex"
+        role="search"
+      >
+        <div className="min-w-0">
           <label htmlFor="l-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
@@ -112,7 +122,7 @@ export default async function LeaveCountersPage({
             id="l-e"
             name="e"
             defaultValue={scope.selection}
-            className="h-10 rounded-btn border border-border px-3 text-sm text-fg"
+            className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
           >
             {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
             {scope.establishments.map((e) => (
@@ -122,7 +132,7 @@ export default async function LeaveCountersPage({
             ))}
           </select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="l-c" className="mb-1.5 block text-meta font-medium text-fg">
             Contrats
           </label>
@@ -130,7 +140,7 @@ export default async function LeaveCountersPage({
             id="l-c"
             name="c"
             defaultValue={filter}
-            className="h-10 rounded-btn border border-border px-3 text-sm text-fg"
+            className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
           >
             {FILTERS.map((f) => (
               <option key={f.code} value={f.code}>
@@ -139,7 +149,7 @@ export default async function LeaveCountersPage({
             ))}
           </select>
         </div>
-        <div className="min-w-48 flex-1">
+        <div className="min-w-0 flex-1">
           <label htmlFor="l-q" className="mb-1.5 block text-meta font-medium text-fg">
             Rechercher
           </label>
@@ -176,7 +186,7 @@ export default async function LeaveCountersPage({
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className={tableClass} data-leave-table>
+            <table className={cn(tableClass, PHONE_CARDS_TROIS)} data-leave-table>
               <thead>
                 <tr>
                   <th>Collaborateur</th>
@@ -199,7 +209,7 @@ export default async function LeaveCountersPage({
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.employee.id} data-leave-row={r.employee.id}>
-                    <td>
+                    <td className="case-titre">
                       <Link
                         href={`/equipe/${r.employee.id}`}
                         className="text-accent underline-offset-2 hover:underline"
@@ -207,10 +217,12 @@ export default async function LeaveCountersPage({
                         {r.employee.name}
                       </Link>
                     </td>
-                    <td>{r.employee.establishment}</td>
-                    <td>{r.employee.team}</td>
+                    <td data-label="Établissement">{r.employee.establishment}</td>
+                    <td data-label="Équipe" className="case-large">
+                      {r.employee.team}
+                    </td>
                     {!r.cp.eligible ? (
-                      <td colSpan={8} className="border-l border-border text-xs text-muted">
+                      <td colSpan={8} className="border-l border-border text-xs text-muted case-pleine">
                         Non concerné (
                         {r.contractKind === "extra"
                           ? "extra : indemnité de 10 % versée avec chaque contrat"
@@ -221,29 +233,29 @@ export default async function LeaveCountersPage({
                       </td>
                     ) : (
                       <>
-                        <td className="border-l border-border">
+                        <td className={cn("border-l border-border", vide(noPrev(r.cp)))} data-label="Acquis N-1">
                           <Days v={r.cp.acquiredPrev} />
                         </td>
-                        <td>
+                        <td className={vide(noPrev(r.cp))} data-label="Pris N-1">
                           <Days v={r.cp.takenPrev} />
                         </td>
-                        <td>
+                        <td className={vide(noPrev(r.cp))} data-label="Solde N-1">
                           <Days v={r.cp.balancePrev} />
                           {r.cp.toConfirm && <span className="block text-xs text-warning">à confirmer</span>}
                         </td>
-                        <td className="border-l border-border">
+                        <td className="border-l border-border" data-label="Acquis N">
                           <Days v={r.cp.acquiredCur} />
                         </td>
-                        <td>
+                        <td data-label="Pris N">
                           <Days v={r.cp.takenCur} />
                         </td>
-                        <td>
+                        <td data-label="Solde N">
                           <Days v={r.cp.balanceCur} />
                         </td>
-                        <td className="border-l border-border">
+                        <td className="border-l border-border" data-label="Solde total">
                           <Days v={r.cp.total} strong />
                         </td>
-                        <td>
+                        <td data-label="Posés à venir" className={cn("case-large", vide(r.cp.upcoming === "0.00"))}>
                           {r.cp.upcoming !== "0.00" ? (
                             <span className="text-muted">
                               <Days v={r.cp.upcoming} /> → <Days v={r.cp.projected} />
@@ -255,7 +267,7 @@ export default async function LeaveCountersPage({
                       </>
                     )}
                     {anyRc && (
-                      <td className="border-l border-border tabular-nums">
+                      <td className="border-l border-border tabular-nums" data-label="Repos comp.">
                         {r.rc.shown ? (
                           <span className={cn(r.rc.balanceMin < 0 && "font-semibold text-danger")}>
                             {fmtRestHours(r.rc.balanceMin)}
@@ -265,7 +277,7 @@ export default async function LeaveCountersPage({
                         )}
                       </td>
                     )}
-                    <td>
+                    <td className="case-pleine">
                       <Link
                         href={`/equipe/conges/${r.employee.id}`}
                         className={buttonClass("secondary", "sm") + " whitespace-nowrap"}

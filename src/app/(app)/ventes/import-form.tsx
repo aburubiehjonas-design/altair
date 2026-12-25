@@ -74,8 +74,8 @@ export function ImportForm({
           <Label htmlFor="format">Format du fichier</Label>
           <Select id="format" name="format" defaultValue="auto">
             <option value="auto">Détection automatique</option>
-            <option value="v1">ALTAIR v1 (simple)</option>
-            <option value="v2">ALTAIR v2 (enrichi)</option>
+            <option value="v1">Simple (v1)</option>
+            <option value="v2">Détaillé (v2)</option>
           </Select>
         </div>
       </div>
@@ -91,7 +91,7 @@ export function ImportForm({
         {state.status === "success" && (
           <Alert
             tone="success"
-            title={`${pluriel(state.rows, "ligne importée")} depuis ${state.fileName}${state.profile ? ` avec le profil « ${state.profile} »` : state.format === "v2" ? ` (format v2, ${pluriel(state.payments, "paiement")})` : ""}`}
+            title={`${pluriel(state.rows, "ligne importée")} depuis ${state.fileName}${state.profile ? ` avec le profil « ${state.profile} »` : state.format === "v2" ? ` (format détaillé, ${pluriel(state.payments, "paiement")})` : ""}`}
           >
             Total TTC {formatEUR(Money.of(state.totals.ttc))} · HT {formatEUR(Money.of(state.totals.ht))} · TVA{" "}
             {formatEUR(Money.of(state.totals.vat))}. Statut : donnée réelle non validée.

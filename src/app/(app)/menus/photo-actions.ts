@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MediaError, removeRecipePhoto, setRecipePhoto } from "@/lib/services/marketing/media";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -24,7 +25,7 @@ export async function setRecipePhotoAction(_p: FormState, f: FormData): Promise<
     else {
       const file = f.get("photo");
       if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez une photo." };
-      await setRecipePhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+      await setRecipePhoto(s.ctx, id, await octetsRecus(file));
     }
   } catch (e) {
     return fail(e);

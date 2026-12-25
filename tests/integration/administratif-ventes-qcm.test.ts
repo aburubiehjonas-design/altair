@@ -288,6 +288,17 @@ describe("QCM", () => {
     await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, sick!.id));
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
   });
+  it("sans question à poser, pas de « QCM à faire » qui mène à une page vide", async () => {
+    const at = new Date("2027-01-25T11:00:00Z");
+    const guide = eq(schema.salesGuides.establishmentId, est);
+    const [kept] = await db.select().from(schema.salesGuides).where(guide);
+    await db.delete(schema.salesQuizzes).where(eq(schema.salesQuizzes.day, "2027-01-25"));
+    await db.update(schema.salesGuides).set({ steps: [], quizCustom: [] }).where(guide);
+    expect(await myQuiz(A.ctx, at)).toBeNull();
+    expect(await myQuizStatus(A.ctx, at)).toBeNull();
+    await db.update(schema.salesGuides).set({ steps: kept!.steps, quizCustom: kept!.quizCustom }).where(guide);
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
+  });
   it("arrêté : plus rien dans Mon espace ; notes effacées après 12 mois", async () => {
     await saveQuizSettings(A.ctx, est, settings, false);
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();

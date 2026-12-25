@@ -4,6 +4,8 @@ import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primiti
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
+import { SanitaryAlertBanner } from "../recall-banner";
 import { RecallForm, TiacForm } from "./forms";
 
 export const metadata: Metadata = { title: "Alerte sanitaire" };
@@ -20,6 +22,7 @@ export default async function AlertePage({
   const lot = typeof sp.lot === "string" ? sp.lot.slice(0, 60) : "";
   const all = scope.establishments;
   const selected = all.find((e) => e.id === scope.selection)?.id ?? all[0]?.id ?? "";
+  const open = selected ? await openSanitaryAlerts(s.ctx, selected) : [];
   return (
     <>
       <PageHeader
@@ -33,19 +36,32 @@ export default async function AlertePage({
       {!selected ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card>
-            <CardTitle hint={all.length > 1 ? "Tous vos établissements" : all[0]!.name}>Rappel fournisseur</CardTitle>
-            <RecallForm establishmentIds={all.map((e) => e.id)} fallbackId={selected} lot={lot} />
-          </Card>
-          <Card>
-            <CardTitle hint="TIAC">Suspicion d&apos;intoxication</CardTitle>
-            <TiacForm
-              establishments={all.map((e) => ({ id: e.id, name: e.name }))}
-              selected={selected}
-              today={todayParis()}
-            />
-          </Card>
+        <div className="space-y-6">
+          <SanitaryAlertBanner alerts={open} query={`?e=${selected}`} />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Card>
+              <CardTitle
+                hint={
+                  all.length > 1
+                    ? "Un lot à retirer, dans tous vos établissements"
+                    : `Un lot à retirer · ${all[0]!.name}`
+                }
+              >
+                Rappel fournisseur
+              </CardTitle>
+              <RecallForm establishmentIds={all.map((e) => e.id)} fallbackId={selected} lot={lot} />
+            </Card>
+            <Card>
+              <CardTitle hint="Plusieurs clients malades après un même repas (TIAC)">
+                Suspicion d&apos;intoxication
+              </CardTitle>
+              <TiacForm
+                establishments={all.map((e) => ({ id: e.id, name: e.name }))}
+                selected={selected}
+                today={todayParis()}
+              />
+            </Card>
+          </div>
         </div>
       )}
     </>

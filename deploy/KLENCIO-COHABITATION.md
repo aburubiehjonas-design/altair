@@ -20,7 +20,7 @@ l'installation d'ALTAIR fait et ne fait pas, pour le mainteneur de Klencio.
 | Jamais de mot de passe, de clé ni de fichier de configuration dans une conversation | Mot de passe de la base et jeton d'installation générés sur le serveur dans `/opt/altair/.env` (600, jamais affiché). La clé de déploiement est créée sur le PC de Jonas et rangée directement dans les secrets GitHub. |
 
 Ressources : tout ce que lance `altair` est plafonné à 3 vCPU et 6 Go de RAM (tranche systemd `user-<uid>.slice`),
-sur 8 vCPU / 24 Go. Dans ce plafond : application 2 vCPU / 2 Go (2 copies du serveur, 2 Go depuis la panne du 13/12/2026), base 1 vCPU / 2 Go. Conteneur facultatif des tâches planifiées (`./worker.sh on`, ARC-25) : 0,5 vCPU / 768 Mo de plus, dans le même plafond, sans port publié.
+sur 8 vCPU / 24 Go. Dans ce plafond : application 2 vCPU / 2 Go (2 copies du serveur, 2 Go depuis la panne du 13/12/2026), base 1 vCPU / 2 Go. Conteneur facultatif des tâches planifiées (`./worker.sh on`, ARC-25) : 0,5 vCPU / 768 Mo de plus, dans le même plafond, sans port publié. Antivirus facultatif (`./antivirus.sh on`, K-703) : 1 vCPU / 1,5 Go de plus (environ 1 Go utilisé), dans le même plafond.
 
 ## Ce que l'installation ajoute au serveur (liste exhaustive)
 - Paquets du dépôt officiel Docker : `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-compose-plugin`,

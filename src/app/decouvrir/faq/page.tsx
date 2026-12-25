@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
-import { FAQ } from "@/lib/site/catalog";
+import { FAQ, FAQ_THEMES, faqOf } from "@/lib/site/catalog";
 import { SiteLink as Link } from "@/components/site/link";
 import { CONTACT } from "@/lib/site/nav-links";
 import { siteSignupOpen } from "@/lib/site/signup";
@@ -31,11 +31,21 @@ export default async function FaqPage() {
         lead="Tout ce que l'on nous demande avant de créer un compte."
       />
       <section className="st-wrap py-20 sm:py-28">
-        <FaqList items={FAQ} />
+        {FAQ_THEMES.map((t, i) => (
+          <section key={t.id} aria-labelledby={t.id} className={i ? "mt-12 sm:mt-16" : undefined}>
+            <h2
+              id={t.id}
+              className="mx-auto mb-4 max-w-3xl scroll-mt-24 font-display text-2xl font-bold tracking-[-0.02em]"
+            >
+              {t.title}
+            </h2>
+            <FaqList items={faqOf(t.starts)} />
+          </section>
+        ))}
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-muted">
           Votre question n&apos;est pas dans la liste&nbsp;?{" "}
           <Link href={CONTACT.href} className="font-medium text-accent underline-offset-2 hover:underline">
-            Contactez-nous
+            Contactez&#8209;nous
           </Link>{" "}
           par e-mail ou par téléphone.
         </p>

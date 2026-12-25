@@ -6,9 +6,11 @@
  */
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
+import { dossierPartage } from "@/lib/files/dossier-partage";
+import { REFUS_VIRUS } from "@/lib/files/antivirus";
+import { estInfecte } from "@/lib/services/core/fichiers-recus";
+import { CHUNK_BYTES, ENVOI_EXPIRE, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
 
 export class FileUploadError extends Error {}
 
@@ -17,7 +19,7 @@ type Meta = Owner & { size: number; chunks: number; fileName: string; createdAt:
 
 const TTL_MS = 60 * 60 * 1000;
 const ID_RE = /^[0-9a-f-]{36}$/;
-const root = () => join(process.env.ALTAIR_UPLOAD_STAGING_DIR || tmpdir(), "altair-fichiers");
+const root = () => join(dossierPartage(process.env.ALTAIR_UPLOAD_STAGING_DIR), "altair-fichiers");
 const dirOf = (id: string) => join(root(), id);
 
 /** Efface les dépôts de plus d'une heure (appelé aussi toutes les 5 minutes par le nettoyage d'ALTAÏR PDF). */
@@ -46,7 +48,7 @@ async function metaOf(owner: Owner, id: string): Promise<Meta> {
   try {
     meta = JSON.parse(await readFile(join(dirOf(id), "meta.json"), "utf8")) as Meta;
   } catch {
-    throw new FileUploadError("Envoi expiré ou interrompu : redéposez le fichier.");
+    throw new FileUploadError(ENVOI_EXPIRE);
   }
   if (meta.organizationId !== owner.organizationId || meta.userId !== owner.userId)
     throw new FileUploadError("Envoi inconnu : redéposez le fichier.");
@@ -111,6 +113,10 @@ export async function takeUpload(
   const bytes = Buffer.concat(parts);
   if (bytes.length !== meta.size)
     throw new FileUploadError("Envoi incomplet : vérifiez votre connexion et redéposez le fichier.");
+  if (await estInfecte(bytes, owner.userId)) {
+    await rm(dirOf(uploadId), { recursive: true, force: true });
+    throw new FileUploadError(REFUS_VIRUS);
+  }
   return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), fileName: meta.fileName };
 }
 

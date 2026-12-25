@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { loadImage } from "@/lib/react/use-loaded-image";
+import { loadImageOrGone } from "@/lib/react/use-loaded-image";
+import { avecReprises, estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { useRouter } from "next/navigation";
 import { layoutVisual, parseContent, type Brand, type StudioTemplate } from "@/lib/studio/rules";
 import { canvasMeasure, paint } from "@/lib/studio/paint";
@@ -38,8 +39,8 @@ export function ImageRenderer({ items }: { items: PendingImage[] }) {
           const c = canvas.getContext("2d");
           if (!c) throw new Error("Dessin impossible sur cet appareil.");
           const [photo, logo] = await Promise.all([
-            it.photoUrl ? loadImage(it.photoUrl).catch(() => null) : null,
-            it.logoUrl ? loadImage(it.logoUrl).catch(() => null) : null,
+            it.photoUrl ? avecReprises(() => loadImageOrGone(it.photoUrl!)) : null,
+            it.logoUrl ? avecReprises(() => loadImageOrGone(it.logoUrl!)) : null,
           ]);
           const content = parseContent(it.template, it.content);
           const layout = layoutVisual({
@@ -56,12 +57,18 @@ export function ImageRenderer({ items }: { items: PendingImage[] }) {
           if (!blob) throw new Error("Export PNG impossible.");
           const f = new FormData();
           f.set("image", new File([blob], "publication.png", { type: "image/png" }));
-          const r = await attachImageAction(it.id, f);
+          const r = await avecReprises(() => attachImageAction(it.id, f));
           if (!r.ok) throw new Error(r.message ?? "Enregistrement refusé.");
           done++;
           setState({ done, errors: [...errors] });
         } catch (e) {
-          errors.push(e instanceof Error ? e.message : "Erreur");
+          errors.push(
+            estCoupureReseau(e)
+              ? selonPanne(e, "Pas de connexion : l'image sera préparée à la prochaine ouverture de cette page.")
+              : e instanceof Error
+                ? e.message
+                : "Erreur",
+          );
           setState({ done, errors: [...errors] });
         }
       }

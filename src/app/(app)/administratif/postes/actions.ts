@@ -17,6 +17,7 @@ import {
   sendJobSheet,
   sendJobSheetToAll,
 } from "@/lib/services/administratif/administratif-postes";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
@@ -55,14 +56,7 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
       if (str(f, "mode") === "pdf" && (!id || (file instanceof File && file.size))) {
         if (!(file instanceof File) || !file.size)
           return { status: "error", message: "Choisissez le PDF de la fiche." };
-        saved = (
-          await importJobSheet(
-            s.ctx,
-            base,
-            { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
-            id,
-          )
-        ).id;
+        saved = (await importJobSheet(s.ctx, base, { fileName: file.name, bytes: await octetsRecus(file) }, id)).id;
       } else {
         saved = (
           await saveJobSheet(

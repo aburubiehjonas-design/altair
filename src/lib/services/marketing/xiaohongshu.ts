@@ -4,6 +4,7 @@
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */
 import { PHOTO_LIBRARY_MAX, newestUnusedFirst } from "@/lib/social/photo-order";
+import { dejaFait } from "@/lib/marketing/deja-fait";
 import { CHANGE_AVANT_SAISIE, CHANGE_AVANT_VALIDATION, versionXhs } from "@/lib/marketing/version-vue";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -592,13 +593,13 @@ async function move(
   assertPermission(ctx, "marketing.manage");
   return dbx.transaction(async (tx) => {
     const r = await loadPost(ctx, id, tx, true);
+    // Ligne tenue : l'état lu ici est encore le bon à l'écriture. Dire ce qui s'est passé, pas « a changé d'état ».
+    if (!from.includes(r.status as XhsStatus)) throw new XiaohongshuError(dejaFait("publication", r.status));
     const set = change(r, await loadProfile(ctx.organizationId, r.establishmentId, tx));
-    const done = await tx
+    await tx
       .update(P)
       .set({ ...set, updatedAt: now })
-      .where(and(eq(P.id, r.id), inArray(P.status, [...from])))
-      .returning({ id: P.id });
-    if (!done.length) throw new XiaohongshuError("Cette publication a déjà changé d'état : rechargez la page.");
+      .where(eq(P.id, r.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -773,7 +774,7 @@ export async function saveXhsStats(
   }
   assertPermission(ctx, "marketing.manage");
   await dbx.transaction(async (tx) => {
-    const r = await loadPost(ctx, id, tx);
+    const r = await loadPost(ctx, id, tx, true);
     if (r.status !== "publiee") throw new XiaohongshuError("Cette publication n'est pas encore publiée.");
     await tx
       .update(P)

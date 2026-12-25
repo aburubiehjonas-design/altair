@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -236,36 +237,38 @@ export default async function ProductPage({
             >
               Fiche produit
             </CardTitle>
-            <ProductForm
-              unitLocked={p.used}
-              units={PURCHASE_UNITS}
-              categories={productCategories(item.category)}
-              suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}
-              families={vocab.families}
-              zones={vocab.zones}
-              initial={{
-                id,
-                name: item.name,
-                unit: item.unit,
-                category: item.category,
-                family: item.family ?? "",
-                storageZone: item.storageZone ?? "",
-                packLabel: item.packLabel ?? "",
-                packSize: dec(item.packSize),
-                netQuantity: dec(item.netQuantity),
-                netUnit: item.netUnit ?? "",
-                defaultSupplierId: item.defaultSupplierId ?? "",
-                supplierRef: item.supplierRef ?? "",
-                vatRate: item.vatRate,
-                barcode: item.barcode ?? "",
-                catalogPriceHt: item.catalogPriceHt
-                  ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "")
-                  : "",
-                allergens: item.allergens,
-                allergenTraces: item.allergenTraces,
-                allergensVerified: !!item.allergensVerifiedAt,
-              }}
-            />
+            <PhoneFold label="Voir et modifier la fiche" open={!item.catalogPriceHt && !r?.price}>
+              <ProductForm
+                unitLocked={p.used}
+                units={PURCHASE_UNITS}
+                categories={productCategories(item.category)}
+                suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}
+                families={vocab.families}
+                zones={vocab.zones}
+                initial={{
+                  id,
+                  name: item.name,
+                  unit: item.unit,
+                  category: item.category,
+                  family: item.family ?? "",
+                  storageZone: item.storageZone ?? "",
+                  packLabel: item.packLabel ?? "",
+                  packSize: dec(item.packSize),
+                  netQuantity: dec(item.netQuantity),
+                  netUnit: item.netUnit ?? "",
+                  defaultSupplierId: item.defaultSupplierId ?? "",
+                  supplierRef: item.supplierRef ?? "",
+                  vatRate: item.vatRate,
+                  barcode: item.barcode ?? "",
+                  catalogPriceHt: item.catalogPriceHt
+                    ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "")
+                    : "",
+                  allergens: item.allergens,
+                  allergenTraces: item.allergenTraces,
+                  allergensVerified: !!item.allergensVerifiedAt,
+                }}
+              />
+            </PhoneFold>
           </Card>
         )}
       </div>
@@ -425,12 +428,14 @@ export default async function ProductPage({
       {canManage && est && (
         <Card className="mt-6 max-w-2xl">
           <CardTitle>Déclarer une perte</CardTitle>
-          <LossForm
-            establishments={scope.establishments}
-            items={[{ id, name: item.name, unit: item.unit }]}
-            reasons={LOSS_REASONS}
-            defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }}
-          />
+          <PhoneFold label="Remplir la déclaration">
+            <LossForm
+              establishments={scope.establishments}
+              items={[{ id, name: item.name, unit: item.unit }]}
+              reasons={LOSS_REASONS}
+              defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }}
+            />
+          </PhoneFold>
         </Card>
       )}
     </>

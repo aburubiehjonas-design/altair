@@ -151,13 +151,27 @@ export default async function TemperaturesPage({
                           {formatTemperature(r.temperature)}
                         </p>
                       </div>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                      <p className="mt-0.5 text-xs text-muted">
                         <span className="num">{fmtDateTime(r.readAt)}</span>
-                        {scope.establishments.length > 1 && <span>· {establishmentName}</span>}
-                        {by && <span>· {by}</span>}
-                        {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                        {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">En retard</Badge>}
+                        {scope.establishments.length > 1 && ` · ${establishmentName}`}
+                        {by && ` · ${by}`}
                       </p>
+                      <div className="mt-1 flex items-start justify-between gap-2">
+                        <p className="flex flex-wrap items-center gap-1.5">
+                          {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
+                          {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">En retard</Badge>}
+                        </p>
+                        {canManage && !r.cancelledAt && (
+                          // C01-243 : à droite du badge ; seul sur sa ligne, « Annuler » allongeait chaque relevé de 44 px.
+                          <div className="-my-2.5 shrink-0">
+                            <CancelForm
+                              id={r.id}
+                              action={cancelReadingAction}
+                              quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                            />
+                          </div>
+                        )}
+                      </div>
                       {!r.conform && (
                         <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
                       )}
@@ -179,13 +193,6 @@ export default async function TemperaturesPage({
                         <p className="mt-1 text-xs">
                           <Badge>Annulé</Badge> {r.cancelReason}
                         </p>
-                      )}
-                      {canManage && !r.cancelledAt && (
-                        <CancelForm
-                          id={r.id}
-                          action={cancelReadingAction}
-                          quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
-                        />
                       )}
                     </li>
                   ))}

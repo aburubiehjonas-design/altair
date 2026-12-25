@@ -51,6 +51,8 @@ export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
 /** Lien d'un dossier de contrôle envoyé par e-mail (v0.797) : effacé de la file après l'envoi, jamais renvoyé. */
 export const INSPECTOR_LINK_KIND = "dossier_controle_lien";
 /** Le lien de carte de fidélité (v0.571) ouvre la carte : effacé du journal une fois envoyé, comme les deux autres. */
+/** Objet montré et gardé à la place de « Votre code de signature : 123456 ». */
+const CODE_SUBJECT = "Votre code de signature";
 export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien", INSPECTOR_LINK_KIND];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
 /**
@@ -762,7 +764,8 @@ export async function deliverOutbox(
             block === "suspendue" ? eq(schema.emailOutbox.kind, SUSPENSION_KIND) : undefined,
           ),
         )
-        .orderBy(asc(schema.emailOutbox.createdAt))
+        // La newsletter en dernier : une alerte de température attendait derrière des centaines de clients (C16-139).
+        .orderBy(sql`${schema.emailOutbox.kind} = 'campagne'`, asc(schema.emailOutbox.createdAt))
         .limit(50)
         .for("update", { skipLocked: true });
       if (rows.length)
@@ -871,7 +874,7 @@ export async function deliverOutbox(
           : logTransport()
             ? {}
             : m.kind === "signature_code"
-              ? { subject: "Votre code de signature", text: "(code masqué après envoi)" }
+              ? { subject: CODE_SUBJECT, text: "(code masqué après envoi)" }
               : m.kind === "invitation" || m.kind === "inscription"
                 ? { text: SCRUBBED_TEXT }
                 : { text: maskLinkKeys(m.text) };
@@ -910,6 +913,8 @@ export async function deliverOutbox(
             status: final ? "echec" : "en_attente",
             nextAttemptAt: final ? null : nextAttempt(attempts, now),
             ...(final && ALWAYS_SCRUBBED.includes(m.kind) ? { text: SCRUBBED_TEXT } : {}),
+            // Jamais renvoyé (le salarié en redemande un) : inutile de garder le code.
+            ...(final && m.kind === "signature_code" ? { subject: CODE_SUBJECT, text: SCRUBBED_TEXT } : {}),
           })
           .where(eq(schema.emailOutbox.id, m.id));
         failed++;
@@ -1104,7 +1109,7 @@ export async function recentMails(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
   // Destinataires et objets de tous les établissements : rien pour une personne limitée à une partie (C13-018).
   if (!(await coversAllEstablishments(ctx, dbx))) return [];
-  return dbx
+  const rows = await dbx
     .select({
       id: schema.emailOutbox.id,
       kind: schema.emailOutbox.kind,
@@ -1121,4 +1126,6 @@ export async function recentMails(ctx: AccessContext, dbx: DB = defaultDb) {
     .where(eq(schema.emailOutbox.organizationId, ctx.organizationId))
     .orderBy(desc(schema.emailOutbox.createdAt))
     .limit(30);
+  // Le code reste dans l'objet tant que l'e-mail attend ou échoue : lu ici, il permettrait de signer à la place du salarié.
+  return rows.map((m) => (m.kind === "signature_code" ? { ...m, subject: CODE_SUBJECT } : m));
 }

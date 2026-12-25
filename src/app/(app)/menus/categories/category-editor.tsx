@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
-import { Alert, Input } from "@/components/ui/primitives";
+import { Alert, Input, buttonClass } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { IconPicker } from "@/components/ui/icon-picker";
@@ -19,12 +19,15 @@ function Row({
   first,
   last,
   canDelete,
+  ranger,
 }: {
   cat: Cat;
   icons: string[];
   first: boolean;
   last: boolean;
   canDelete: boolean;
+  /** Au téléphone, les flèches et la corbeille ne prennent une ligne de plus que si on les demande. */
+  ranger: boolean;
 }) {
   const [s, save, saving] = useActionState(sansCoupure(saveRecipeCategoryAction), IDLE);
   const [m, change, changing] = useActionState(sansCoupure(changeRecipeCategoryAction), IDLE);
@@ -58,7 +61,7 @@ function Row({
             </button>
           )}
         </form>
-        <form action={change} className="flex shrink-0 items-center">
+        <form action={change} className={cn("flex shrink-0 items-center", !ranger && "max-sm:hidden")}>
           <input type="hidden" name="id" value={cat.id} />
           <button
             type="submit"
@@ -157,8 +160,18 @@ export function CategoryEditor({
   /** Faux pour une personne limitée à un établissement : la catégorie sert à tous. */
   canDelete: boolean;
 }) {
+  const [ranger, setRanger] = useState(false);
   return (
     <div>
+      <button
+        type="button"
+        aria-pressed={ranger}
+        onClick={() => setRanger((r) => !r)}
+        className={buttonClass("secondary", "sm") + " mb-2 w-full sm:hidden"}
+        data-categories-ranger
+      >
+        {ranger ? "Terminé" : canDelete ? "Changer l'ordre ou supprimer" : "Changer l'ordre"}
+      </button>
       <ul>
         {categories.map((c, i) => (
           <Row
@@ -168,6 +181,7 @@ export function CategoryEditor({
             first={i === 0}
             last={i === categories.length - 1}
             canDelete={canDelete}
+            ranger={ranger}
           />
         ))}
       </ul>

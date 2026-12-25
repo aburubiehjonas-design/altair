@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { ecartHorloge, lireEcart } from "@/lib/haccp/heure-serveur";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ecartHorloge, lireEcart, mesurerEcart } from "@/lib/haccp/heure-serveur";
 
 const T = Date.parse("2026-12-24T10:00:00Z");
 const entete = new Date(T).toUTCString();
@@ -26,5 +26,26 @@ describe("appli HACCP, tour 25 : chronomètres sur une tablette mal réglée", (
     const s = readFileSync(`src/app/(app)/haccp/${f}.tsx`, "utf8");
     expect(s).toContain("useHeureServeur(");
     expect(s).not.toContain("Date.now()");
+  });
+});
+
+describe("tour 65 : une seule demande d'heure pour tous les chronomètres de la page", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("douze chronomètres ensemble : un appel ; le réveil suivant en refait un", async () => {
+    const appel = vi.fn(async () => new Response("{}", { headers: { date: new Date().toUTCString() } }));
+    vi.stubGlobal("fetch", appel);
+    expect(await Promise.all(Array.from({ length: 12 }, mesurerEcart))).toEqual(Array(12).fill(0));
+    expect(appel).toHaveBeenCalledTimes(1);
+    await mesurerEcart();
+    expect(appel).toHaveBeenCalledTimes(2);
+  });
+  it("sans réseau : rien n'est corrigé, et la demande suivante repart", async () => {
+    const appel = vi.fn(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", appel);
+    expect(await mesurerEcart()).toBeNull();
+    expect(await mesurerEcart()).toBeNull();
+    expect(appel).toHaveBeenCalledTimes(2);
   });
 });

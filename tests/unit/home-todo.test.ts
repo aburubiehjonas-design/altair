@@ -8,6 +8,7 @@ import {
   fitInTime,
   formatMinutes,
   fromHaccpNow,
+  foldTasks,
   fromWatchItem,
   parisHourOf,
   parseTimeChoice,
@@ -83,6 +84,16 @@ describe("accueil « À faire » : règle de priorité", () => {
   });
 });
 
+describe("accueil « À faire » : liste longue (C08-134)", () => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => i);
+  it("cinq tâches puis la suite repliée ; l'urgent toujours entier ; jamais une seule tâche repliée", () => {
+    expect(foldTasks("semaine", list(9))).toEqual({ first: list(5), rest: [5, 6, 7, 8] });
+    expect(foldTasks("semaine", list(6)).rest).toEqual([]);
+    expect(foldTasks("temps", list(7)).rest).toHaveLength(2);
+    expect(foldTasks("urgent", list(30))).toEqual({ first: list(30), rest: [] });
+  });
+});
+
 describe("accueil « À faire » : sources", () => {
   it("une alerte RH garde son lien, prend le niveau de sa couleur et une durée par type", () => {
     const dpae = fromWatchItem({
@@ -109,7 +120,7 @@ describe("accueil « À faire » : sources", () => {
       href: "/equipe/2",
       action: "Fiche",
     });
-    expect(essai).toMatchObject({ level: "semaine", minutes: 10, date: "2026-12-18", action: "Fiche" });
+    expect(essai).toMatchObject({ level: "semaine", minutes: 10, date: "2026-12-18", action: "Décider" });
     const cp = fromWatchItem({
       key: "cp-n1",
       severity: "orange",
@@ -118,7 +129,18 @@ describe("accueil « À faire » : sources", () => {
       href: "/rh/conges",
       action: "Congés",
     });
-    expect(cp.minutes).toBe(10);
+    expect(cp).toMatchObject({ minutes: 10, action: "Planifier" });
+    // Le bouton dit le geste, jamais le nom de la page (C08-135).
+    for (const [key, action] of [
+      ["planning-alertes", "Regarder"],
+      ["heures-a-confirmer", "Confirmer"],
+      ["cp-a-confirmer", "Confirmer"],
+      ["retour-arret-1", "Informer"],
+    ] as const)
+      expect(
+        fromWatchItem({ key, severity: "orange", title: "", detail: "", href: "/rh", action: "Page" }).action,
+        key,
+      ).toBe(action);
     const sig = fromWatchItem({
       key: "signatures",
       severity: "bleu",

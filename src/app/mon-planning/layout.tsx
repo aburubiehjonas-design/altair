@@ -21,7 +21,7 @@ import { DayWatch } from "@/components/shell/store-app-only";
 import { AppPushBridge } from "@/components/shell/app-push";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { MyHelpLink } from "@/components/help/my-help-link";
 import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
 import { myEmployee } from "@/lib/services/team/employee-space";
@@ -30,7 +30,10 @@ import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
 import { KeepInput } from "@/components/shell/keep-input";
+import { RefusalNotice } from "@/components/shell/refusal-notice";
+import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
 import { CompanySwitch } from "@/components/team/my-space/company-switch";
+import { KeptPunches } from "@/components/team/my-space/kept-punches";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -163,9 +166,11 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             {self && <FreshSpace />}
           </Suspense>
           {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
+          <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />
           {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
           <OfflinePlanning savedAt={savedAt} />
           {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
+          {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
