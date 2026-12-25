@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cleanAssistanceReason } from "@/lib/platform/assistance";
-import { memeNom, uneLigne } from "@/lib/platform/texte";
+import { cleanAssistanceReason, memeNom, uneLigne } from "@/lib/platform/texte";
 import { cleanDemande, groupManagerSchema } from "@/lib/services/account/establishment-groups";
 
 describe("Administration ALTAIR : texte collé (C14-117, C14-118)", () => {

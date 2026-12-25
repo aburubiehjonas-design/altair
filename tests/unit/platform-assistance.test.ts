@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  assistanceTimeLeft,
-  cleanAssistanceReason,
-  formatSiret,
-  assistanceDuration,
-  pairAssistanceVisits,
-} from "@/lib/platform/assistance";
+import { assistanceTimeLeft, formatSiret, assistanceDuration, pairAssistanceVisits } from "@/lib/platform/assistance";
+import { cleanAssistanceReason } from "@/lib/platform/texte";
 
 /** Audit admin, lot 2 (v0.528) : temps restant, motif, historique des assistances. */
 describe("assistance ALTAIR", () => {
