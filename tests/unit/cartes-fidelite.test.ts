@@ -4,7 +4,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import forge from "node-forge";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { buildPkpass, passJson } from "@/lib/wallet/apple";
-import { loyaltyObject, objectId, saveUrl } from "@/lib/wallet/google";
+import { loyaltyObject, objectId, saveUrl, updateObject } from "@/lib/wallet/google";
 import { formatCode, isCode, newCode } from "@/lib/services/marketing/loyalty-cards";
 import type { WalletCard } from "@/lib/wallet/card";
 
@@ -105,5 +105,34 @@ describe("cartes de fidélité (v0.571)", () => {
     expect(createVerify("RSA-SHA256").update(`${h}.${b}`).verify(publicKey, Buffer.from(sig!, "base64url"))).toBe(true);
     const payload = JSON.parse(Buffer.from(b!, "base64url").toString()) as Record<string, unknown>;
     expect(payload).toMatchObject({ aud: "google", typ: "savetowallet", origins: ["https://altair.example"] });
+  });
+
+  it("Google : la mise à jour porte aussi la récompense, avec un seul jeton pour plusieurs cartes (tour 29)", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const cfg = {
+      issuerId: "3388000000012345678",
+      clientEmail: "wallet@projet.iam.gserviceaccount.com",
+      privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    };
+    const calls: { url: string; body: string }[] = [];
+    let refuse = false;
+    const f = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: String(init.body) });
+      if (url.includes("oauth2")) return Response.json({ access_token: "jeton-test" });
+      return new Response("{}", { status: refuse ? 401 : 200 });
+    }) as unknown as typeof fetch;
+    await updateObject({ ...card, rewardLabel: "Café offert" }, cfg, f);
+    await updateObject(card, cfg, f);
+    expect(calls.filter((c) => c.url.includes("oauth2"))).toHaveLength(1);
+    expect(JSON.parse(calls[1]!.body)).toMatchObject({
+      accountName: "Léa",
+      textModulesData: [{ id: "recompense", body: "Café offert" }],
+    });
+    // Jeton refusé : le suivant est redemandé.
+    refuse = true;
+    await expect(updateObject(card, cfg, f)).rejects.toThrow(/401/);
+    refuse = false;
+    await updateObject(card, cfg, f);
+    expect(calls.filter((c) => c.url.includes("oauth2"))).toHaveLength(2);
   });
 });

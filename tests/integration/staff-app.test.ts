@@ -179,10 +179,21 @@ describe("pointage depuis le téléphone", () => {
     expect((await getPhoneSettings(A.ctx, est)).autoApplyBy).toBe(A.userId);
     // Avant 6 h : rien.
     expect(await runClockAutoApply(new Date("2026-11-24T05:30:00+01:00"))).toEqual({ establishments: 0, applied: 0 });
-    expect(await runClockAutoApply(new Date("2026-11-24T06:10:00+01:00"))).toMatchObject({
-      establishments: 1,
-      applied: 1,
-    });
+    // Serveur arrêté avant la fin : la journée n'est pas marquée faite, elle est reprise à la passe suivante (C12-088).
+    await pool.query(`CREATE FUNCTION essai_arret() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      RAISE EXCEPTION 'arrêt simulé'; END $$`);
+    await pool.query(
+      "CREATE TRIGGER essai_arret BEFORE UPDATE ON clock_qr_settings FOR EACH ROW EXECUTE FUNCTION essai_arret()",
+    );
+    try {
+      await expect(runClockAutoApply(new Date("2026-11-24T06:10:00+01:00"))).rejects.toThrow();
+    } finally {
+      await pool.query("DROP TRIGGER essai_arret ON clock_qr_settings; DROP FUNCTION essai_arret()");
+    }
+    expect(
+      (await db.select().from(schema.shifts).where(eq(schema.shifts.id, shift.id)))[0]!.validatedAt,
+    ).not.toBeNull();
+    expect(await runClockAutoApply(new Date("2026-11-24T06:20:00+01:00"))).toMatchObject({ establishments: 1 });
     const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, shift.id));
     expect(s).toMatchObject({ actualStart: "09:58", actualEnd: "16:38", actualBreakMinutes: 30 });
     expect(s!.validatedAt).not.toBeNull();

@@ -106,7 +106,8 @@ function pairColumns(text: string): string {
     let a = i;
     while (a < lines.length && TOTAL_LABEL.test(lines[a]!)) a++;
     let b = a;
-    while (b < lines.length && AMOUNT_LINE.test(lines[b]!)) b++;
+    // Sans deux libellés d'abord, les montants qui suivent ne servent pas : les relire à chaque ligne prenait 8 s (C13-106).
+    if (a - i >= 2) while (b < lines.length && AMOUNT_LINE.test(lines[b]!)) b++;
     if (a - i < 2 || b === a) {
       // Tout le groupe avance d'un coup : un document fait de milliers de « Total » reste rapide.
       const next = Math.max(a, i + 1);

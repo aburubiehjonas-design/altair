@@ -101,13 +101,24 @@ describe("bon de commande quitté sans enregistrer (C03-093)", () => {
     values: { a: { amount: "2", price: "1,5" }, supprime: { amount: "1", price: "1" } },
   });
   it("reprend les lignes connues", () => {
-    expect(parseOrderDraft(raw, "v1", (id) => id === "a")).toEqual({
+    expect(parseOrderDraft(raw, "v1", (id) => (id === "a" ? "kg|1" : null))).toEqual({
       head: { expectedDate: "2026-12-28", comment: "avant 10 h" },
       values: { a: { amount: "2", price: "1,5" } },
     });
   });
   it("bon changé entre-temps par quelqu'un d'autre : le brouillon n'est pas proposé", () => {
-    expect(parseOrderDraft(raw, "v2", () => true)).toBeNull();
+    expect(parseOrderDraft(raw, "v2", () => "kg|1")).toBeNull();
+  });
+  it("produit passé du fût au litre entre-temps : sa ligne n'est pas reprise", () => {
+    const d = JSON.stringify({
+      base: "v1",
+      head: {},
+      values: { a: { amount: "3", price: "90" }, b: { amount: "1", price: "2" } },
+      units: { a: "fût|1", b: "kg|1" },
+    });
+    expect(parseOrderDraft(d, "v1", (id) => (id === "a" ? "L|30" : "kg|1"))?.values).toEqual({
+      b: { amount: "1", price: "2" },
+    });
   });
 });
 

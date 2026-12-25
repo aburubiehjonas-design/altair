@@ -74,6 +74,8 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { LostCartLines } from "@/components/purchasing/lost-cart-lines";
+import { RepackedCartLines } from "@/components/purchasing/repacked-cart-lines";
+import type { SharedCartLine } from "@/lib/services/purchasing/purchase-cart";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 import { orderDoubt } from "@/lib/purchasing/typing-doubts";
 import { cn } from "@/components/ui/cn";
@@ -90,7 +92,7 @@ import { logged } from "@/lib/fallback";
 import { noteEarlyGesture, replayEarlyGestures, type EarlyGestures } from "@/lib/purchasing/cart-early-gestures";
 import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
-import { amountAt, fromUnits, packOf, proposedFor, qtyOf } from "@/lib/purchasing/cart-packs";
+import { amountAt, fromUnits, packKey, packOf, proposedFor, qtyOf, repack } from "@/lib/purchasing/cart-packs";
 import { mergeCarts, sameCart } from "@/lib/purchasing/cart-sync";
 import { CartQuantity } from "@/components/purchasing/cart-quantity";
 
@@ -101,7 +103,7 @@ type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean
  */
 const SYNC_WAIT_MS = 12_000;
 const SUBMIT_WAIT_MS = 45_000;
-type CartLine = { itemId: string; supplierId: string; amount: string };
+type CartLine = SharedCartLine;
 
 /** Frais de livraison du bon, comme le serveur les ajoutera ; règle illisible : rien n'est annoncé, le serveur tranche. */
 const feeOf = (s: Supplier, ht: Money) => {
@@ -223,18 +225,52 @@ export function CatalogShop({
   const early = useRef<{ done: boolean; gestures: EarlyGestures }>({ done: false, gestures: new Map() });
   const [offline, setOffline] = useState(false);
   const [sharedBy, setSharedBy] = useState<string | null>(null);
-  const valid = useCallback(
-    (lines: CartLine[]) => lines.filter((l) => byId.get(l.itemId)?.offers.some((o) => o.supplierId === l.supplierId)),
+  const sellable = useCallback(
+    (l: CartLine) => !!byId.get(l.itemId)?.offers.some((o) => o.supplierId === l.supplierId),
     [byId],
+  );
+  /** Lignes que le catalogue sait commander, ramenées au colis d'aujourd'hui. */
+  const valid = useCallback(
+    (lines: CartLine[]) =>
+      lines.filter(sellable).map((l) => {
+        const it = byId.get(l.itemId)!;
+        return {
+          ...l,
+          amount: repack(it, l.supplierId, l.amount, l.pack).amount,
+          pack: packKey(it.unit, packOf(it, l.supplierId).size),
+        };
+      }),
+    [byId, sellable],
   );
   /** Lignes que le catalogue ne sait plus commander, annoncées jusqu'à « J'ai vu ». */
   const [lost, setLost] = useState<CartLine[]>([]);
+  /** Lignes dont le colis a changé depuis leur ajout, annoncées jusqu'à « J'ai vu ». */
+  const [repacked, setRepacked] = useState<{ itemId: string; name: string; was: string; now: string }[]>([]);
   const noteLost = useCallback(
     (lines: CartLine[]) => {
-      const ok = new Set(valid(lines));
-      setLost(lines.filter((l) => !ok.has(l)));
+      setLost(lines.filter((l) => !sellable(l)));
+      setRepacked(
+        lines.filter(sellable).flatMap((l) => {
+          const it = byId.get(l.itemId)!;
+          const { amount, was } = repack(it, l.supplierId, l.amount, l.pack);
+          if (!was) return [];
+          const now = packOf(it, l.supplierId);
+          const text = (n: string, size: string | null, label: string | null, unit: string) =>
+            size && !new D(size).eq(1)
+              ? `${unitCount(n, label ?? "colis")} de ${unitCount(size, unit)}`
+              : unitCount(n, unit);
+          return [
+            {
+              itemId: l.itemId,
+              name: it.name,
+              was: text(was.amount, was.size, null, was.unit),
+              now: text(amount, now.size, now.label, it.unit),
+            },
+          ];
+        }),
+      );
     },
-    [valid],
+    [byId, sellable],
   );
   const applyServer = useCallback(
     (c: { lines: CartLine[]; version: number; updatedBy: string | null }) => {
@@ -296,6 +332,8 @@ export function CatalogShop({
     else setOffline(true);
   }, [establishmentId, valid, keepLocal]);
   useEffect(() => {
+    // Lecture seule : aucun panier. Demander celui du restaurant est refusé et sortait de la page (audit 360°, C11-074).
+    if (!canManage) return;
     let alive = true;
     early.current = { done: false, gestures: new Map() };
     let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[] } = {
@@ -332,7 +370,7 @@ export function CatalogShop({
           .filter((it) => it.usual?.supplierId === habit && !lines.some((l) => l.itemId === it.itemId))
           .map((it) => ({ itemId: it.itemId, supplierId: habit, amount: fromUnits(it, habit, it.usual!.quantity) }));
         if (add.length) {
-          lines = [...lines, ...add];
+          lines = valid([...lines, ...add]);
           sync.current.fromServer = false;
           setCart(lines);
         }
@@ -360,7 +398,7 @@ export function CatalogShop({
     return () => {
       alive = false;
     };
-  }, [storeKey, establishmentId, valid, noteLost, applyServer, push, items]);
+  }, [canManage, storeKey, establishmentId, valid, noteLost, applyServer, push, items]);
   useEffect(() => {
     if (!loaded) return;
     const fromServer = sync.current.fromServer;
@@ -412,7 +450,9 @@ export function CatalogShop({
     if (!early.current.done) noteEarlyGesture(early.current.gestures, itemId, supplierId, amount);
     setCart((c) => {
       const rest = c.filter((l) => l.itemId !== itemId);
-      return new D(amount || "0").gt(0) ? [...rest, { itemId, supplierId, amount }] : rest;
+      const it = byId.get(itemId);
+      const pack = it && packKey(it.unit, packOf(it, supplierId).size);
+      return new D(amount || "0").gt(0) ? [...rest, { itemId, supplierId, amount, pack }] : rest;
     });
   };
   const add = (it: CatalogItem, supplierId?: string) => {
@@ -752,6 +792,19 @@ export function CatalogShop({
     />
   );
 
+  const cartNotices = (
+    <>
+      {lostNotice}
+      <RepackedCartLines
+        lines={repacked.filter((l) => cartById.has(l.itemId))}
+        onSeen={() => {
+          setRepacked([]);
+          void push(); // le panier partagé garde le nouveau colis, sinon l'annonce reviendrait à chaque ouverture
+        }}
+      />
+    </>
+  );
+
   if (open)
     return (
       <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart data-back-closes>
@@ -769,7 +822,7 @@ export function CatalogShop({
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
           <div className="min-w-0 space-y-4 sm:space-y-5">
-            {lostNotice}
+            {cartNotices}
             {!groups.length && (
               <p className="rounded-2xl border border-dashed border-border bg-surface py-10 text-center text-sm text-muted">
                 Le panier est vide.
@@ -1318,7 +1371,7 @@ export function CatalogShop({
           Réception
         </Link>
       </nav>
-      {lostNotice}
+      {cartNotices}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* Audit Achats 23/12 : la colonne des produits est un conteneur ; sur iPad, panier ouvert à droite, elle ne fait

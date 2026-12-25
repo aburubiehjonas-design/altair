@@ -2,7 +2,7 @@
 import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { unitCount } from "@/lib/format/quantite";
 import { trouveMots } from "@/lib/format/sans-accent";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
@@ -249,7 +249,12 @@ export function CountForm({
         .filter((r) => touched.has(r.itemId))
         .map((r) => {
           const t = totalOf(r);
-          return <input key={r.itemId} type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />;
+          return (
+            <Fragment key={r.itemId}>
+              <input type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />
+              <input type="hidden" name={`u:${r.itemId}`} value={r.unit} />
+            </Fragment>
+          );
         })}
 
       {backup && (

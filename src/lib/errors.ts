@@ -59,6 +59,18 @@ export function isMalformedId(e: unknown): boolean {
   return false;
 }
 
+/** Refus attendu (règle, droit, fiche absente, saisie ou identifiant mal formé), par opposition à une panne. */
+export const estRefus = (e: unknown): boolean =>
+  e instanceof DomainError || (e as Error | null)?.name === "ZodError" || isMalformedId(e);
+
+/**
+ * Pour un `catch` qui écarte un refus attendu (« hors périmètre », « mois clos ») : une panne repart, au lieu de passer pour ce
+ * refus (C12-090).
+ */
+export function seulementRefus(e: unknown): void {
+  if (!estRefus(e)) throw e;
+}
+
 /**
  * Raison d'un échec, à montrer telle quelle à l'écran. Un refus dit pourquoi ; une panne (base, réseau, bogue) part au
  * journal et laisse place à `panne` : son texte contient la requête envoyée à la base et ses valeurs (C13-046).

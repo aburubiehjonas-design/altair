@@ -18,6 +18,7 @@ import {
   fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
+  fromMissingPapers,
   fromOpenGaps,
   fromWatchItem,
   fromWeekToPublish,
@@ -51,6 +52,7 @@ import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { overduePayables } from "@/lib/services/finance/payables";
@@ -514,6 +516,12 @@ export async function homeTodo(
         fromDueDocuments(await dueDocuments(ctx, ids, today), (d) => where(d.establishment)),
       ),
     );
+    if (can("documents.view"))
+      jobs.push(
+        safe("administratif", "papiers", async () =>
+          fromMissingPapers(await groupPapers(ctx, { now, ids: ests.map((e) => e.id) }), multi),
+        ),
+      );
   }
 
   // Compte qui consulte le HACCP sans pouvoir y saisir : ses tâches ne lui sont pas montrées, on ne dit pas « tout est à jour ».

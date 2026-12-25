@@ -13,7 +13,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { mapLimit } from "@/lib/db/concurrency";
-import { and, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, not, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { withTenant, withoutTenant } from "@/lib/db/tenant";
@@ -431,6 +431,23 @@ const headerText = (s: string, max: number) => s.replaceAll("\0", "").slice(0, m
 const storedId = (messageId: string) => headerText(messageId, 500);
 
 /** Adresses actives, parmi ces jetons, qui n'ont pas encore cet e-mail et n'ont pas atteint leur plafond du jour. */
+/**
+ * E-mail pris en charge mais pas fini (C12-086) : statut « erreur » avec le numéro de l'essai, remplacé par « traite » à la fin.
+ * Un serveur redémarré au milieu (chaque mise en ligne) le laissait « traité » : les restaurants restants ne recevaient jamais
+ * leurs prix, sans rien savoir. Il est repris après une demi-heure, trois essais au plus.
+ */
+const REPRISE_MS = 30 * 60_000,
+  ESSAIS_MAX = 3;
+const essai = (n: number) => `essai ${n}`;
+const aReprendre = (now: Date) => {
+  const M = schema.priceListMails;
+  return and(
+    eq(M.status, "erreur"),
+    lt(M.createdAt, new Date(now.getTime() - REPRISE_MS)),
+    isNotNull(M.error),
+    ne(M.error, essai(ESSAIS_MAX)),
+  );
+};
 async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: DB) {
   if (!tokens.length) return [];
   const I = schema.priceListInboxes,
@@ -446,7 +463,7 @@ async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: D
           dbx
             .select({ x: sql`1` })
             .from(M)
-            .where(and(eq(M.inboxId, I.id), eq(M.messageId, storedId(messageId)))),
+            .where(and(eq(M.inboxId, I.id), eq(M.messageId, storedId(messageId)), not(aReprendre(now)!))),
         ),
         sql`(SELECT count(*) FROM ${M} WHERE ${M.inboxId} = ${I.id} AND ${M.createdAt} > ${new Date(now.getTime() - 86_400_000)}) < ${INBOX_MAILS_PER_DAY}`,
       ),
@@ -502,14 +519,32 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
           .onConflictDoNothing();
         continue;
       }
+      const M = schema.priceListMails;
       const [mail] = await dbx
-        .insert(schema.priceListMails)
-        .values({ ...header, status: "traite" })
-        .onConflictDoNothing()
+        .insert(M)
+        .values({ ...header, status: "erreur", error: essai(1), createdAt: now })
+        .onConflictDoUpdate({
+          target: [M.inboxId, M.messageId],
+          set: {
+            createdAt: now,
+            error: sql`'essai ' || (split_part(${M.error}, ' ', 2)::int + 1)`,
+          },
+          // Relu au moment d'écrire : si l'autre copie du serveur vient de le reprendre, celle-ci ne prend rien.
+          setWhere: aReprendre(now),
+        })
         .returning();
       if (!mail) continue;
+      const dejaFaits = new Set(
+        (
+          await dbx
+            .select({ id: schema.priceListMailResults.organizationId })
+            .from(schema.priceListMailResults)
+            .where(eq(schema.priceListMailResults.mailId, mail.id))
+        ).map((r) => r.id),
+      );
       const effectiveDate = todayParis(msg.date < now ? msg.date : now);
       for (const [orgId] of await targetsOf(inbox, dbx)) {
+        if (dejaFaits.has(orgId)) continue;
         const [org] = await dbx
           .select({ isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
           .from(schema.organizations)
@@ -532,6 +567,7 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
         await saveOutcome(mail.id, inbox, out, msg, dbx);
         if (out.applied) accounts++;
       }
+      await dbx.update(M).set({ status: "traite", error: null }).where(eq(M.id, mail.id));
     }
     return { accounts };
   });

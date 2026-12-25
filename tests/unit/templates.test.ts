@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
-import { contractDoc, missingFor, type ContractData, type Employer, type Person } from "@/lib/team/documents";
+import {
+  amendmentChanges,
+  contractDoc,
+  missingFor,
+  trialRenewalBlocked,
+  type ContractData,
+  type Employer,
+  type Person,
+} from "@/lib/team/documents";
 import {
   advanceRequestDoc,
   amountInWords,
@@ -183,6 +191,32 @@ describe("modèles du porteur", () => {
     );
   });
 
+  it("avenant à temps partiel : la répartition par jour est écrite, ou demandée (C02-127)", () => {
+    const part = { ...base, id: "c2", startDate: "2026-07-01", weeklyHours: "24", monthlyGross: "1300" };
+    const days = "mardi au vendredi, 6 h par jour";
+    const h = text(hoursAmendmentDoc(em, p, base, base, { ...part, partTimeSchedule: days }, NOW));
+    expect(h).toContain(`répartie entre les jours de la semaine comme suit : ${days}`);
+    expect(h).toContain("L3123-11");
+    expect(amendmentChanges(base, { ...part, partTimeSchedule: days }).join(" ")).toContain(days);
+    expect(missingFor("avenant", em, p, part, base).join(" ")).toContain("L3123-6");
+    expect(missingFor("avenant", em, p, { ...part, partTimeSchedule: days }, base)).toEqual([]);
+    // Un avenant qui ne touche ni la durée ni la répartition n'est pas bloqué, un temps plein non plus.
+    expect(missingFor("avenant", em, p, { ...part, position: "Cheffe de rang" }, part)).toEqual([]);
+    expect(missingFor("avenant", em, p, { ...base, weeklyHours: "42" }, base)).toEqual([]);
+    // Répartition seule modifiée : l'avenant le dit, au lieu de « Aucune modification de fond ».
+    expect(
+      amendmentChanges({ ...part, partTimeSchedule: days }, { ...part, partTimeSchedule: "lundi au jeudi, 6 h" }),
+    ).toHaveLength(1);
+  });
+
+  it("essai non renouvelable au niveau I, échelon 1 et en CDD (C02-128)", () => {
+    expect(trialRenewalBlocked(base)).toBeNull();
+    expect(trialRenewalBlocked({ ...base, step: "1" })).toMatch(/art\. 13/);
+    expect(trialRenewalBlocked({ ...base, kind: "cdd" })).toMatch(/durée déterminée/);
+    expect(text(cdiDoc(em, p, base, { team: "Salle" }, NOW))).toContain("renouvelable 1 fois pour 2 mois");
+    expect(text(cdiDoc(em, p, { ...base, step: "1" }, { team: "Salle" }, NOW))).not.toContain("renouvelable");
+  });
+
   it("avenants : durée et rémunération, intitulé de poste", () => {
     const next = { ...base, id: "c2", startDate: "2026-07-01", weeklyHours: "42", monthlyGross: "2350" };
     const h = text(hoursAmendmentDoc(em, p, base, base, next, NOW));
@@ -243,6 +277,9 @@ describe("modèles du porteur", () => {
     expect(a).toMatch(/Montant demandé : 300,00\s€/);
     expect(a).toContain("trois-cents euros");
     expect(a).toContain("Au titre du mois de : décembre 2026");
+    // C02-129 : l'acompte de quinzaine est un droit (L3242-1).
+    expect(a).toContain("L3242-1");
+    expect(a).not.toContain("ne constitue pas un droit");
     expect(text(advanceRequestDoc(em, p, { position: null, hiredOn: null, amount: null, month: null }, NOW))).toContain(
       "……",
     );

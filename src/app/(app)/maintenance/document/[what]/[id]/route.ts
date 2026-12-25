@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readRepairFile } from "@/lib/services/compliance/maintenance-repairs";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** PDF ou photo d'un devis ou d'une facture de réparation : servi seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ what: string; id: string }> }) {
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ what: s
         "Content-Disposition": `inline; filename="${file.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(file)}`,
       },
     });
-  } catch {
-    return new Response("Document introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "maintenance/document", "Document introuvable");
   }
 }

@@ -3,6 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { beginGoogleConnect, GoogleAccountError } from "@/lib/services/account/google-account";
 import { redirectTo } from "@/lib/http/redirect";
+import { raisonLisible } from "@/lib/errors";
 
 const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
 const GOOGLE_BACK_COOKIE = "altair_google_back";
@@ -31,7 +32,8 @@ export async function GET(req: Request) {
     else jar.delete({ name: GOOGLE_BACK_COOKIE, path: "/connect/oauth" });
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
   } catch (e) {
-    const msg = e instanceof GoogleAccountError ? e.message : "Connexion Google impossible pour le moment.";
+    const msg =
+      e instanceof GoogleAccountError ? e.message : raisonLisible(e, "Connexion Google impossible pour le moment.");
     const back = safeBack(new URL(req.url).searchParams.get("retour")) ?? "/administration/connexions";
     return redirectTo(`${back}?erreur=${encodeURIComponent(msg)}`, 302);
   }

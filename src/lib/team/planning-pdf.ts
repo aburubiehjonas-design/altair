@@ -3,6 +3,7 @@
  * chaque shift coloré comme à l'écran. Sert à l'impression (affichage en cuisine ou en salle) et à l'archive de publication.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
@@ -102,7 +103,7 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
     page.drawText(st, { x: W - M - bold.widthOfTextAtSize(st, 9), y: y - 14, size: 9, font: bold, color: ink });
     y -= 44;
     page.drawRectangle({ x: M, y: y - 16, width: W - 2 * M, height: 16, color: rgb(0.94, 0.94, 0.95) });
-    page.drawText("Salarie", { x: M + 4, y: y - 11.5, size: 8, font: bold, color: ink });
+    page.drawText(clean("Salarié"), { x: M + 4, y: y - 11.5, size: 8, font: bold, color: ink });
     p.dayLabels.forEach((d, i) =>
       page.drawText(clean(d), { x: M + nameW + i * dayW + 4, y: y - 11.5, size: 8, font: bold, color: ink }),
     );

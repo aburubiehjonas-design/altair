@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { googleOAuthConfig } from "@/lib/services/account/google-account";
+import { googleOAuthConfig, GoogleAccountError } from "@/lib/services/account/google-account";
 import { getGoogleStatus, listGoogleLocations } from "@/lib/services/marketing/google-business";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Select } from "@/components/ui/primitives";
 import { setLocationAction, syncNowAction } from "@/app/(app)/reputation/google-actions";
 import { GoogleConnectTutorial } from "@/components/google/google-connect-tutorial";
 import { GoogleError } from "@/lib/google/business";
+import { raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 
 const btn =
@@ -44,7 +45,10 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
     try {
       locations = await listGoogleLocations(s.ctx, new Date(), undefined, undefined, skipped);
     } catch (e) {
-      locError = e instanceof Error ? e.message : "Liste des établissements Google indisponible.";
+      locError =
+        e instanceof GoogleError || e instanceof GoogleAccountError
+          ? e.message
+          : raisonLisible(e, "Liste des établissements Google indisponible.");
       apiPending = (e instanceof GoogleError && e.detail === "quota") || /quota 0/.test(locError);
     }
   }

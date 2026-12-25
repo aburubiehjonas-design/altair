@@ -24,7 +24,8 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["enseigne", [/\benseigne\b/]],
   ["avis", [/commission.{0,30}securite/, /proces.?verbal de visite/]],
   ["alarme", [/alarme incendie/, /\bdesenfumage\b/, /eclairage de securite/, /\bbaes\b/]],
-  ["secu", [/registre de securite/]],
+  // « À annexer au registre de sécurité » est écrit sur presque tous les rapports : ce n'est pas le registre.
+  ["secu", [/(?<!\b(?:au|dans le|dans votre|sur le) )registre de securite/]],
   ["ext", [/extincteurs?/]],
   ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/]],
   ["gaz", [/installations? (de )?gaz/, /appareils de cuisson/]],
@@ -118,20 +119,55 @@ function endOfPeriod(text: string): string | null {
   return null;
 }
 const EXPIRY =
-  "valable jusqu|valide jusqu|date de validite|fin de (?:validite|garantie|contrat)|date de fin|limite de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
+  "valable jusqu|valide jusqu|date de validite|fin de (?:validite|garantie|contrat)|date de fin|limite de validite|expire le|expiration|echeance|jusqu'au|prochaine?s? (?:verification|visite|echeance|controle|entretien|passage|intervention|maintenance|inspection|revision|ramonage|degraissage|nettoyage)s?|a (?:renouveler|verifier|controler|refaire) (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
 const ISSUED =
   "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
+
+/** Ce que le document dit être : le reste du texte cite souvent d'autres pièces (C06-135). */
+const TITLE =
+  /\b(?:rapport|certificat|attestation|proces.?verbal|registre (?!du commerce)|compte.?rendu|bon d'|document unique|contrat|bail commercial|statuts|facture|extrait|bulletin)/;
+/** Pièce citée la première dans un extrait. */
+function firstPiece(extract: string): string | null {
+  let first: { piece: string; at: number } | null = null;
+  for (const [piece, patterns] of WORDS)
+    for (const p of patterns) {
+      const at = extract.search(p);
+      if (at >= 0 && (!first || at < first.at)) first = { piece, at };
+    }
+  return first?.piece ?? null;
+}
+/** Pièce nommée juste après le mot de titre (un en-tête de société peut le précéder), sinon la première du début. */
+function titlePiece(body: string): string | null {
+  const at = body.slice(0, 1500).search(TITLE);
+  return (at >= 0 ? firstPiece(body.slice(at, at + 120)) : null) ?? firstPiece(body.slice(0, 400));
+}
+
+/** Rapports de sécurité : la date qui compte est celle du contrôle, pas celle du papier (C06-134). */
+const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec"]);
+const ACT =
+  "(?:verification|visite|controle|entretien|passage|intervention|maintenance|inspection|ramonage|degraissage|nettoyage)s?";
+const DONE = String.raw`\bdates? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s? (?:le|les|du)\b|\b${ACT} du\b`;
+/** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
+const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");
+function controlDate(body: string): string | null {
+  const text = body.replace(OTHER_VISIT, " ; ");
+  return dateAfter(text, DONE) ?? dateAfter(text, ISSUED) ?? dateAfter(text, String.raw`\bdate ?:`);
+}
 
 export function guessDocument(text: string, fileName: string): DocumentGuess {
   const body = plain(text).trim(),
     name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
+  const title = titlePiece(body);
   let best: { piece: string; score: number } | null = null;
   for (const [piece, patterns] of WORDS) {
-    const score = patterns.reduce((a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0), 0);
+    const score = patterns.reduce(
+      (a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0),
+      piece === title ? 5 : 0,
+    );
     if (score && (!best || score > best.score)) best = { piece, score };
   }
   const expiresOn = dateAfter(body, EXPIRY) ?? endOfPeriod(body);
-  const issuedOn = dateAfter(body, ISSUED);
+  const issuedOn = best && CONTROLS.has(best.piece) ? controlDate(body) : dateAfter(body, ISSUED);
   return {
     piece: best?.piece ?? null,
     expiresOn,

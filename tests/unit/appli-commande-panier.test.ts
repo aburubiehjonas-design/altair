@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { amountAt, fromUnits, proposedFor } from "@/lib/purchasing/cart-packs";
+import { describe, expect, it, test } from "vitest";
+import { amountAt, fromUnits, packKey, proposedFor, repack } from "@/lib/purchasing/cart-packs";
 import { mergeCarts, sameCart, typedQuantity } from "@/lib/purchasing/cart-sync";
 import { isRedirect, keptSends } from "@/lib/purchasing/offline-send";
 import { parseReceptionDraft } from "@/lib/purchasing/reception-draft";
@@ -28,6 +28,26 @@ describe("Colis d'un fournisseur à l'autre", () => {
     expect(proposedFor(it40, "b")).toBe("4");
     expect(fromUnits(it40, "a", "80")).toBe("2");
     expect(proposedFor({ ...it40, suggested: null }, "b")).toBe("1");
+  });
+});
+
+describe("Colis changé après l'ajout au panier (tour 57)", () => {
+  const it = { ...it40, unit: "bouteille" };
+  test("garde la quantité réelle, jamais le nombre de colis", () => {
+    expect(repack(it, "a", "3", "bouteille|1")).toEqual({
+      amount: "1",
+      was: { amount: "3", size: "1", unit: "bouteille" },
+    });
+    expect(repack(it, "c", "2", "bouteille|12").amount).toBe("24");
+    expect(repack(it, "b", "3", "bouteille|40").amount).toBe("6");
+  });
+  test("fût passé en litres : 3 fûts restent 3 colis", () => {
+    const l = { ...it, unit: "L", offers: [{ supplierId: "a", packSize: "30.0000", packLabel: "Fût" }] };
+    expect(repack(l, "a", "3", "fût|1").amount).toBe("3");
+  });
+  test("rien ne change : même colis, ancien panier sans colis noté, ou texte illisible", () => {
+    for (const pack of [packKey("bouteille", "40.0000"), undefined, "", "bouteille", "bouteille|x"])
+      expect(repack(it, "a", "3", pack)).toEqual({ amount: "3", was: null });
   });
 });
 

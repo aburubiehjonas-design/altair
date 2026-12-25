@@ -171,4 +171,30 @@ describe("gestion de la photothèque (v0.440)", () => {
     const ids = (await listLibrary(ADMIN.userId)).filter((p) => p.name.startsWith("sirop")).map((p) => p.id);
     expect(await deleteLibraryPhotos(ADMIN.userId, ids)).toBe(2);
   });
+
+  it("un dossier du ZIP rejoint la catégorie du même nom, sinon il la crée avec ses accents (C14-122)", async () => {
+    const cree = await createLibraryFolder(ADMIN.userId, "Épices et herbes");
+    await addLibraryPhotos(ADMIN.userId, [
+      { file: "Épices et Herbes/zaatar.webp", bytes: testPng(71, 70) },
+      { file: "Crèmes glacées/sorbet cassis.webp", bytes: testPng(72, 70) },
+      { file: "Crèmes glacées/sorbet poire.webp", bytes: testPng(73, 70) },
+    ]);
+    const dossiers = await listLibraryFolders(ADMIN.userId);
+    expect(dossiers.filter((d) => /pices/.test(d.label))).toEqual([
+      { folder: cree, label: "Épices et herbes", count: 1 },
+    ]);
+    expect(dossiers.find((d) => d.folder === "cremes-glacees")).toEqual({
+      folder: "cremes-glacees",
+      label: "Crèmes glacées",
+      count: 2,
+    });
+  });
+
+  it("un nom long n'est plus coupé à 60 caractères quand on enregistre la fiche (C14-123)", async () => {
+    const long = "Filet de poulet fermier jaune des Landes sans peau tranché finement surgelé";
+    await addLibraryPhotos(ADMIN.userId, [{ file: `${long}.webp`, bytes: testPng(74, 70) }]);
+    const p = (await listLibrary(ADMIN.userId)).find((x) => x.name === long)!;
+    await updateLibraryPhoto(ADMIN.userId, p.id, { name: p.name, aliases: "", folder: p.folder });
+    expect((await listLibrary(ADMIN.userId)).find((x) => x.id === p.id)!.name).toBe(long);
+  });
 });

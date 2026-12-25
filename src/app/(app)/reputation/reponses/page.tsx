@@ -165,7 +165,7 @@ export default async function ReplyRulesPage({
               hidden={{ establishmentId: est.id }}
               submit={`Tout corriger sur Google (${prog.toSend} réponse${prog.toSend > 1 ? "s" : ""})`}
               pending="Mise en file…"
-              confirm={`Remplacer sur Google les ${prog.toSend} réponses publiées par leur version corrigée ? Envoi en arrière-plan, 40 par minute de 8 h à 22 h.`}
+              confirm={`Remplacer sur Google ${prog.toSend > 1 ? `les ${prog.toSend} réponses publiées` : "la réponse publiée"} par ${prog.toSend > 1 ? "leur" : "sa"} version corrigée ? Envoi en arrière-plan, 40 par minute de 8 h à 22 h.`}
               className="mt-4"
               buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
             />
@@ -232,7 +232,7 @@ export default async function ReplyRulesPage({
           <Card data-auto-switch>
             <p className="text-sm text-muted">
               {ready ? (
-                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
+                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis 1 ou 2 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
               ) : isDemo ? (
                 "Organisation de démonstration : rien n'est publié sur Google."
               ) : (

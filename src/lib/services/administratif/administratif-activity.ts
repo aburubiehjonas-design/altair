@@ -9,9 +9,13 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { todayParis } from "@/lib/web/scope";
 
-const answer = z.enum(["oui", "non", ""]).transform((v) => (v === "oui" ? true : v === "non" ? false : null));
+const answer = z
+  .enum(["oui", "non", ""])
+  .transform((v) => (v === "oui" ? true : v === "non" ? false : null))
+  .optional();
+/** Une réponse absente n'a pas été changée par la personne : celle déjà enregistrée reste (C05-073). */
 export const activitySchema = z.object({
-  kind: z.enum(ESTABLISHMENT_KINDS, { message: "Type d'établissement invalide" }),
+  kind: z.enum(ESTABLISHMENT_KINDS, { message: "Type d'établissement invalide" }).optional(),
   terrace: answer,
   alcohol: answer,
   music: answer,
@@ -31,21 +35,30 @@ export async function saveActivity(
   const { profile } = await getRegulatoryProfile(ctx, est.id, todayParis(), dbx);
   // La licence précise se choisit ailleurs : « non » l'écarte, « oui » garde celle déjà connue.
   const known = profile?.alcoholLicence && profile.alcoholLicence !== "aucune" ? profile.alcoholLicence : null;
-  const alcoholLicence = d.alcohol === false ? "aucune" : d.alcohol ? (known ?? "inconnue") : null;
+  const alcoholLicence =
+    d.alcohol === undefined
+      ? (profile?.alcoholLicence ?? null)
+      : d.alcohol === false
+        ? "aucune"
+        : d.alcohol
+          ? (known ?? "inconnue")
+          : null;
+  const kept = <K extends "terrace" | "music" | "cameras" | "fryer">(k: K) =>
+    d[k] === undefined ? (profile?.[k] ?? null) : d[k];
   await saveRegulatoryProfile(
     ctx,
     est.id,
     {
       ...(profile ?? {}),
-      terrace: d.terrace,
-      music: d.music,
-      cameras: d.cameras,
-      fryer: d.fryer,
+      terrace: kept("terrace"),
+      music: kept("music"),
+      cameras: kept("cameras"),
+      fryer: kept("fryer"),
       alcoholLicence,
     } as Parameters<typeof saveRegulatoryProfile>[2],
     dbx,
   );
-  if (d.kind !== est.kind && hasPermission(ctx, "structure.manage"))
+  if (d.kind && d.kind !== est.kind && hasPermission(ctx, "structure.manage"))
     await dbx.transaction(async (tx) => {
       await tx
         .update(schema.establishments)
