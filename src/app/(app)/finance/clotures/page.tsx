@@ -226,11 +226,19 @@ export default async function PeriodClosesPage({
                             pending="…"
                             className="space-y-0"
                             buttonClass={buttonClass("secondary", "sm")}
-                            confirm={`${m.salesGap ? `Ventes à vérifier. ${m.salesGap} Après la clôture, leur import sera refusé. ` : ""}Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
+                            confirm={`${m.salesGap ? `Ventes à vérifier. ${m.salesGap} Après la clôture, leur import sera refusé. ` : ""}${m.purchasesShort ? "Factures d'achat sans doute manquantes : après la clôture, elles seront refusées. " : ""}Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
                           />
                         </td>
                       )}
                     </tr>
+                    {m.purchasesShort && (
+                      <tr data-purchases-short>
+                        <td colSpan={canEdit ? 3 : 2} className="text-xs text-warning">
+                          Factures d&apos;achat à vérifier avant de clôturer {monthLabel(m.month)} : les achats sont
+                          bien plus bas que d&apos;habitude, le résultat figé serait trop beau.
+                        </td>
+                      </tr>
+                    )}
                     {m.salesGap && (
                       <tr data-sales-gap>
                         <td colSpan={canEdit ? 3 : 2} className="text-xs text-warning">

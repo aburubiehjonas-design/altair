@@ -114,7 +114,7 @@ export default async function EquipmentPage({
                         id={`equipement-${e.id}`}
                         className={e.archivedAt ? "ligne-annulee scroll-mt-28" : "scroll-mt-28"}
                       >
-                        <td className="min-w-44 font-medium">
+                        <td className="min-w-44 wrap-anywhere font-medium">
                           {e.name}
                           <p className="text-xs font-normal text-muted">
                             {equipmentKindLabel(e.kind)}

@@ -52,8 +52,6 @@ import {
 import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { TabletTabs } from "../tablette/tablet-tabs";
-import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -70,10 +68,12 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
+  KeepAwake,
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
   StoreAppLinkGuard,
+  TabletTabs,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
@@ -163,6 +163,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               prenom={people.length > 0 ? (s.tablet.operator?.employeeId ?? null) : undefined}
               prenomRefuse={!!refusal?.endsWith(REFUS_PRENOM)}
             />
+            {/* Tour 71 : les mêmes veilleurs que sur un compte. Sans eux, « retour » quittait la page avec la fiche ouverte. */}
+            <KeepSearch />
+            <KeepFolds />
+            <ShowReply />
+            <SearchOnTop />
+            <FocusOnScreen />
+            <BackCloses />
             <KeepScroll />
             <AncreAuClavier />
             <FloatingDetails />
@@ -173,6 +180,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Suspense>
           {/* AP2-13 (v0.741) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
           <StoreAppUpdate />
+          {/* Tour 71 : la tablette n'avait aucun moyen d'actualiser sa page, l'appli des stores n'a pas de bouton pour cela. */}
+          {storeAppFromUserAgent((await headers()).get("user-agent")) && <PullToRefresh />}
           <StoreAppFiles />
           <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
           {/* AP2-11 (v0.776) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}

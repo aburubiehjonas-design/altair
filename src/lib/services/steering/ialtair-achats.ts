@@ -668,6 +668,10 @@ const NOURRITURE =
 const familleDeCharge = (mot: string) => (BOISSONS.test(mot) ? "beverage" : NOURRITURE.test(mot) ? "food" : null);
 const estTouteLaFamille = (mot: string) => /^(?:boissons?|nourriture|alimentaires?|alimentation)$/.test(mot);
 
+/** « Mes achats de viande ont augmenté ? » : sans période d'avant, la réponse dit qu'elle ne peut pas comparer. */
+const SENS_DEMANDE =
+  /(?<= |^)(?:augment|baiss|mont|diminu|hausse|grimp|recul)\w*(?= |$)|(?<= |^)(?:plus|moins) en(?= |$)/;
+
 export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
   if (f.inconnu) return fournisseurInconnu("achats", d, f.inconnu);
   const p = periodeDe(d, "achats");
@@ -766,7 +770,7 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
         : []),
       ...(e
         ? [`Achats ${e}.`]
-        : d.contre && !avant.lignes.length
+        : (d.contre || SENS_DEMANDE.test(d.ecrit)) && !avant.lignes.length
           ? [`Rien à comparer : aucun achat ${dit} n'est facturé (${periodeTexte(c.avant)}).`]
           : []),
     ],
