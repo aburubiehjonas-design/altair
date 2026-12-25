@@ -224,6 +224,8 @@ const QUESTIONS: Record<string, string[]> = {
     "le frigo est a 9 degres je fais quoi",
   ],
   "suivre-une-panne": [
+    "fuite d'eau",
+    "la porte est cassee",
     "qui appeler pour une panne",
     "numéro du dépanneur",
     "facture de réparation montant faux",
@@ -476,6 +478,8 @@ const QUESTIONS: Record<string, string[]> = {
     "tamponner la carte",
     "remettre la recompense",
   ],
+  "retirer-sa-page-publique": ["enlever ma page publique", "remettre ma page en ligne"],
+  "signaler-une-panne": ["ampoule grillee"],
   "montrer-les-allergenes": ["menu allergenes"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [

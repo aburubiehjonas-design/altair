@@ -2292,7 +2292,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Signaler une panne",
     steps: [
-      "Touchez l'équipement en panne, puis choisissez la gravité.",
+      "Touchez l'équipement en panne, ou « Locaux » pour une porte, une ampoule ou une fuite. Choisissez la gravité.",
       "Écrivez en quelques mots ce qui ne va pas, et ajoutez une photo si vous pouvez.",
       "Touchez « Signaler la panne » : la direction reçoit une notification.",
     ],
@@ -2300,7 +2300,15 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/maintenance/panne",
     open: "Signaler une panne",
     needs: ["maintenance.report"],
-    words: ["signaler une panne", "prévenir d'une panne", "déclarer une panne", "machine cassée"],
+    words: [
+      "signaler une panne",
+      "prévenir d'une panne",
+      "déclarer une panne",
+      "machine cassée",
+      "fuite d'eau",
+      "porte cassée",
+      "ampoule grillée",
+    ],
     pages: ["/administratif/pannes", "/maintenance/pannes/*"],
   },
   {
@@ -2325,6 +2333,27 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "remettre la récompense",
       "client a sa carte",
       "carte pleine",
+    ],
+  },
+  {
+    slug: "retirer-sa-page-publique",
+    area: "marketing",
+    title: "Retirer sa page publique d'internet",
+    steps: [
+      "Descendez jusqu'à votre page publique.",
+      "Touchez « Retirer la page » et confirmez.",
+      "Pour la faire revenir, touchez « Remettre en ligne ».",
+    ],
+    tip: "Tant qu'elle est retirée, les liens déjà partagés ne marchent plus.",
+    href: "/referencement",
+    open: "Référencement",
+    needs: ["marketing.view", "marketing.manage"],
+    words: [
+      "retirer ma page",
+      "page publique",
+      "ne plus être sur internet",
+      "cacher ma page",
+      "remettre ma page en ligne",
     ],
   },
 ];
