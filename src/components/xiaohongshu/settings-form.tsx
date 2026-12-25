@@ -1,4 +1,6 @@
 import { ActionForm } from "@/components/ui/action-form";
+import { DaysField } from "@/components/social/days-field";
+import { Input, Label } from "@/components/ui/primitives";
 import { saveXhsSettingsAction } from "@/app/(app)/xiaohongshu/actions";
 
 export type XhsToggle = { key: string; label: string; hint?: string; on: boolean };
@@ -8,10 +10,13 @@ export function XhsSettingsForm({
   establishmentId,
   toggles,
   manage,
+  rhythm,
 }: {
   establishmentId: string;
   toggles: XhsToggle[];
   manage: boolean;
+  /** Jours (1 = lundi) et heure des publications avec photo. */
+  rhythm?: { weekdays: readonly number[]; time: string };
 }) {
   const boxes = (
     <ul className="divide-y divide-border">
@@ -34,7 +39,30 @@ export function XhsSettingsForm({
       ))}
     </ul>
   );
-  if (!manage) return boxes;
+  const days = rhythm && (
+    <div className="mb-3 flex flex-wrap items-start gap-x-6 gap-y-4">
+      <DaysField days={rhythm.weekdays} disabled={!manage} />
+      <div>
+        <Label htmlFor="autoTime">Heure (Paris)</Label>
+        <Input
+          id="autoTime"
+          name="autoTime"
+          type="time"
+          required
+          defaultValue={rhythm.time}
+          disabled={!manage}
+          className="w-32"
+        />
+      </div>
+    </div>
+  );
+  if (!manage)
+    return (
+      <>
+        {days}
+        {boxes}
+      </>
+    );
   return (
     <ActionForm
       key={establishmentId}
@@ -42,6 +70,7 @@ export function XhsSettingsForm({
       hidden={{ establishmentId, keys: toggles.map((t) => t.key).join(",") }}
       submit="Enregistrer"
     >
+      {days}
       {boxes}
     </ActionForm>
   );

@@ -14,6 +14,7 @@ export default async function InstagramLayout({ children }: { children: ReactNod
           { href: "/instagram", label: "Publications", exact: true },
           // Programmer demande le droit de publier : en lecture seule, la page serait refusée.
           ...(hasPermission(s.ctx, "marketing.manage") ? [{ href: "/instagram/programmer", label: "Programmer" }] : []),
+          { href: "/instagram/automatique", label: "Automatique" },
           { href: "/instagram/photos", label: "Mes photos" },
           { href: "/instagram/commentaires", label: "Commentaires" },
           { href: "/instagram/comparer", label: "Comparer" },

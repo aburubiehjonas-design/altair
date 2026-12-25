@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-321 tables, 4272 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
+321 tables, 4282 colonnes, 1445 clés étrangères, 1526 index, 592 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -7154,7 +7154,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [seo_listings](#t-seo_listings) | Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). | 11 | RLS par organisation |
 | [seo_profiles](#t-seo_profiles) | Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). | 18 | RLS par organisation |
 | [social_posts](#t-social_posts) | — | 28 | RLS par organisation |
-| [social_settings](#t-social_settings) | Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour, événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans… | 22 | RLS par organisation |
+| [social_settings](#t-social_settings) | Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour, événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans… | 29 | RLS par organisation |
 | [social_video_parts](#t-social_video_parts) | — | 5 | RLS par organisation |
 | [social_videos](#t-social_videos) | Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 Mo (limite des envois du site), gardées dans la base le temps de la publication puis effacées (`purgedAt`) ; Meta lit la vidéo par son adre… | 14 | RLS par organisation |
 | [studio_brands](#t-studio_brands) | Charte graphique d'un établissement pour le Studio : couleurs, police, nom affiché, compte Instagram, contact, logo. | 15 | RLS par organisation |
@@ -7162,7 +7162,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [whatsapp_sends](#t-whatsapp_sends) | Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. | 15 | RLS par organisation |
 | [whatsapp_settings](#t-whatsapp_settings) | WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et, en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois a… | 10 | RLS par organisation |
 | [xiaohongshu_posts](#t-xiaohongshu_posts) | Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791). | 28 | RLS par organisation |
-| [xiaohongshu_profiles](#t-xiaohongshu_profiles) | Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. | 18 | RLS par organisation |
+| [xiaohongshu_profiles](#t-xiaohongshu_profiles) | Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. | 21 | RLS par organisation |
 
 <a id="t-ad_budgets"></a>
 
@@ -8492,7 +8492,7 @@ Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `cr
 
 Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_id_org_uq` (unique) `btree (id, organization_id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_video_idx` `btree (video_id)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
 
-Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_kind_ck` `CHECK (((kind = ANY (ARRAY['post'::text, 'carrousel'::text, 'story'::text, 'reel'::text])) AND (cardinality(media_ids) <= 10) AND ((kind <> 'carrousel'::text) OR (cardinality(media_ids) >= 2)) AND ((kind = 'reel'::text) = (video_id IS NOT NULL))))` ; `social_posts_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
+Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_kind_ck` `CHECK (((kind = ANY (ARRAY['post'::text, 'carrousel'::text, 'story'::text, 'reel'::text])) AND (cardinality(media_ids) <= 10) AND ((kind <> 'carrousel'::text) OR (cardinality(media_ids) >= 2)) AND ((kind = 'reel'::text) = (video_id IS NOT NULL))))` ; `social_posts_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text, 'campagne'::text, 'meilleures_ventes'::text, 'saison'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
 
 <a id="t-social_settings"></a>
 
@@ -8524,12 +8524,19 @@ Réglages de publication automatique d'un établissement : quelles sources gén�
 | `photos_per_week` | integer | non | `3` |  |
 | `photo_time` | text | non | `'12:00'::text` | personnel |
 | `competitors` | text[] | non | `'{}'::text[]` |  |
+| `auto_networks` | text[] | non | `ARRAY['instagram'::text, 'facebook'::text]` |  |
+| `auto_weekdays` | int4[] | non | `'{}'::integer[]` |  |
+| `src_photos` | boolean | non | `true` |  |
+| `src_closures` | boolean | non | `true` |  |
+| `src_best_sellers` | boolean | non | `true` |  |
+| `src_seasonal` | boolean | non | `true` |  |
+| `src_reviews` | boolean | non | `false` |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
 
 Index : `social_settings_org_idx` `btree (organization_id)` ; `social_settings_pkey` (clé primaire) `btree (establishment_id)` ; `social_settings_updated_by_fkx` `btree (updated_by)`.
 
-Contrôles : `social_settings_days_ck` `CHECK (((closure_days_before >= 0) AND (closure_days_before <= 14)))` ; `social_settings_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_settings_photos_ck` `CHECK ((((photos_per_week >= 1) AND (photos_per_week <= 7)) AND (photo_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `social_settings_rating_ck` `CHECK (((review_min_rating >= 4) AND (review_min_rating <= 5)))` ; `social_settings_repeat_ck` `CHECK ((((max_posts_per_day >= 1) AND (max_posts_per_day <= 5)) AND ((repeat_days >= 0) AND (repeat_days <= 90))))` ; `social_settings_times_ck` `CHECK (((menu_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (event_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (review_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))`.
+Contrôles : `social_settings_auto_ck` `CHECK (((auto_networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(auto_networks) >= 1) AND (auto_weekdays <@ ARRAY[1, 2, 3, 4, 5, 6, 7])))` ; `social_settings_days_ck` `CHECK (((closure_days_before >= 0) AND (closure_days_before <= 14)))` ; `social_settings_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_settings_photos_ck` `CHECK ((((photos_per_week >= 1) AND (photos_per_week <= 7)) AND (photo_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `social_settings_rating_ck` `CHECK (((review_min_rating >= 4) AND (review_min_rating <= 5)))` ; `social_settings_repeat_ck` `CHECK ((((max_posts_per_day >= 1) AND (max_posts_per_day <= 5)) AND ((repeat_days >= 0) AND (repeat_days <= 90))))` ; `social_settings_times_ck` `CHECK (((menu_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (event_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (review_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))`.
 
 <a id="t-social_video_parts"></a>
 
@@ -8760,12 +8767,15 @@ Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jama
 | `dish_names` | jsonb | non | `'{}'::jsonb` |  |
 | `updated_by` | uuid | oui |  |  |
 | `updated_at` | timestamptz | non | `now()` |  |
+| `auto_weekdays` | int4[] | non | `ARRAY[2, 5]` |  |
+| `auto_time` | text | non | `'18:30'::text` |  |
+| `auto_ready` | boolean | non | `false` |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `linked_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
 
 Index : `xiaohongshu_profiles_account_uq` (unique) `btree (organization_id, account_key) WHERE (account_key IS NOT NULL)` ; `xiaohongshu_profiles_linked_by_idx` `btree (linked_by)` ; `xiaohongshu_profiles_org_idx` `btree (organization_id)` ; `xiaohongshu_profiles_pkey` (clé primaire) `btree (establishment_id)` ; `xiaohongshu_profiles_updated_by_idx` `btree (updated_by)`.
 
-Contrôles : `xiaohongshu_profiles_link_ck` `CHECK (((account_key IS NULL) = (account_name IS NULL)))`.
+Contrôles : `xiaohongshu_profiles_auto_ck` `CHECK ((((cardinality(auto_weekdays) >= 1) AND (cardinality(auto_weekdays) <= 7)) AND (auto_weekdays <@ ARRAY[1, 2, 3, 4, 5, 6, 7]) AND (auto_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `xiaohongshu_profiles_link_ck` `CHECK (((account_key IS NULL) = (account_name IS NULL)))`.
 
 <a id="outils"></a>
 
