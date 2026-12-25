@@ -39,8 +39,10 @@ import {
   cesJoursLa,
   demandeRecord,
   joursHabituels,
+  joursPresents,
   paiementDemande,
 } from "@/lib/ialtair/precision";
+import { AU_MOIS, AU_PRORATA, memeAuMois } from "@/lib/ialtair/au-mois";
 import { monthPace } from "@/lib/ialtair/regles";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
@@ -202,6 +204,9 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   });
 }
 
+const PAR_RAPPORT_A_L_AN =
+  /(?<= |^)(?:par rapport|compare(?:e?s|e)?|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)/;
+
 /** « 71,6 % du total » ; rien si le total est nul. */
 const partDe = (ht: Money, total: Money) =>
   total.isZero()
@@ -286,12 +291,7 @@ export const ca: Reponseur = async (d) => {
       d.texte,
     );
   // « Novembre par rapport à l'an dernier » : le même mois un an avant est la réponse.
-  const anDemande =
-    !d.contre &&
-    !avantDemande &&
-    /(?<= |^)(?:par rapport|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)/.test(
-      d.texte,
-    );
+  const anDemande = !d.contre && !avantDemande && PAR_RAPPORT_A_L_AN.test(d.texte);
   const [base, baseDite] = anDemande
     ? [an, avecDates(minuscule(c.anDit), c.an)]
     : [avant, avecDates(minuscule(c.avantDit), c.avant)];
@@ -964,7 +964,12 @@ type Cle = {
 }[keyof OperatingResult];
 
 async function resultats(d: Demande, p: PeriodeLue) {
-  const c = references(d, p);
+  const ref = references(d, p);
+  // « Par rapport à l'an dernier » : la comparaison demandée passe devant celle de la période d'avant (C19-184).
+  const c =
+    !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte)
+      ? { avant: ref.an, avantDit: majuscule(ref.anDit), an: ref.avant, anDit: minuscule(ref.avantDit) }
+      : ref;
   // Nourriture et boissons sur leur propre CA, comme les pages vers lesquelles la réponse envoie (C19-099).
   const parFamille = async (q: PeriodeLue["period"]) =>
     withSideRatios(d.ctx, d.ids, q, await getOperatingResult(d.ctx, d.ids, q));
@@ -1200,6 +1205,43 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Est-ce que je suis rentable le lundi ? » : le résultat moyen de ces jours, celui de la page Bénéfice par jour (C19-185). */
+async function resultatHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
+  const longue = d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : null;
+  const p = await arreteeAuxVentes(d, longue ?? lirePeriode("8 dernieres semaines", d.today)!);
+  const [{ rows }, r] = await Promise.all([
+    getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "day", compare: "none" }),
+    getOperatingResult(d.ctx, d.ids, p.period),
+  ]);
+  const jours = rows.filter((x) => rangs.includes(rangJour(x.period.from)) && !absent(x.line.profitBeforeTax));
+  const moyen = (cle: "revenueHt" | "profitBeforeTax") =>
+    Money.sum(jours.map((x) => Money.of(x.line[cle].value ?? "0")))
+      .div(jours.length)
+      .round();
+  const [ca, reste] = jours.length ? [moyen("revenueHt"), moyen("profitBeforeTax")] : [null, null];
+  const perte = !!reste?.isNegative();
+  const enPerte = jours.filter((x) => x.line.profitBeforeTax.value!.startsWith("-")).length;
+  const quand = `${rangs.length > 1 ? "par jour " : ""}${dit}`;
+  return blocChiffres("resultat", d, p, {
+    titre: `Résultat moyen ${dit}`,
+    texte:
+      ca && reste
+        ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(perte ? reste.negate() : reste)} en moyenne ${quand}, pour ${formatEUR(ca)} HT de ventes, sur ${pluriel(jours.length, "jour")}.`
+        : `Je ne peux pas estimer le résultat ${dit} : aucune vente ces jours-là sur cette période.`,
+    points: enPerte ? [`${pluriel(enPerte, "jour")} en perte estimée sur ${jours.length}.`] : [],
+    chiffres: [],
+    certitude: !jours.length ? "absente" : douteux(r) || jours.length < 3 ? "partielle" : "sure",
+    sources: jours[0]?.line.profitBeforeTax.sources ?? [],
+    aSavoir: [
+      ...(longue ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      "Les achats comptent à la date de leur facture : un jour de livraison paraît moins rentable.",
+      ...manque(r),
+      "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
+    ],
+    liens: [lienPeriode(d, "/finance/benefice", "Bénéfice par jour", p)],
+  });
+}
+
 export const resultat: Reponseur = async (d) => {
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
   if (
@@ -1207,6 +1249,8 @@ export const resultat: Reponseur = async (d) => {
     (/evolu/.test(d.texte) && !!d.periode && moisDe(d.periode).length > 1)
   )
     return resultatParMois(d);
+  const habituels = joursPresents(d.texte);
+  if (habituels) return resultatHabituel(d, habituels);
   const p = await arreteeAuxVentes(d, periodeDe(d, "resultat"));
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
@@ -1245,6 +1289,11 @@ export const resultat: Reponseur = async (d) => {
 
 /** Charge nommée, libellé de sa catégorie, nom à écrire. */
 const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
+  [
+    /(?<= |^)(?:commissions?|prend|prennent|coutent?).*(?<= |^)(?:livraisons?|plateformes?)(?= |$)/,
+    /plateforme/,
+    "commissions des plateformes",
+  ],
   [/(?<= |^)loyers?(?= |$)/, /loyer/, "loyer"],
   [/(?<= |^)(?:electricite|gaz|energie|edf|engie)(?= |$)/, /energie/, "énergie"],
   [/(?<= |^)assurances?(?= |$)/, /assurance/, "assurance"],
@@ -1265,8 +1314,16 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
 
 export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
-export const charges: Reponseur = async (d) => {
+/** « Combien je paie de loyer ? » sans période : le dernier mois entier, et non un loyer coupé au jour d'hier (C19-182). */
+function moisDesCharges(d: Demande): PeriodeLue {
   const p = moisEntierDe(d, "charges");
+  if (!p.parDefaut || !p.enCours || p.nature !== "mois" || !AU_MOIS.test(d.texte)) return p;
+  const entier = lirePeriode("le mois dernier", d.today);
+  return entier ? { ...entier, parDefaut: true } : p;
+}
+
+export const charges: Reponseur = async (d) => {
+  const p = moisDesCharges(d);
   const { r, avant, c, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
@@ -1294,13 +1351,14 @@ export const charges: Reponseur = async (d) => {
       ? `Un couvert vous coûte environ ${formatEUR(total.div(servis).round())} HT, toutes charges comprises, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
+  const anDernier = !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte);
   const dite = chargeDite(d.texte);
   const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
   const avantLigne = ligne && avantPar.get(ligne.category);
   const seule = !dite
     ? ""
     : ligne
-      ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} la période d'avant` : ""}. `
+      ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
@@ -1316,6 +1374,8 @@ export const charges: Reponseur = async (d) => {
   // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
   const recul =
     !dite && /(?<= |^)(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:baisse|diminue|recule)\w*(?= |$)/.test(d.texte);
+  // Mois entamé : une charge au mois ne compte que pour les jours passés.
+  const coupe = p.enCours && p.nature === "mois";
   const montees =
     !hausse && !recul
       ? []
@@ -1328,6 +1388,12 @@ export const charges: Reponseur = async (d) => {
             ecart: recul ? Money.of(de).sub(Money.of(x.amountHt)) : Money.of(x.amountHt).sub(Money.of(de)),
           }))
           .filter((y) => y.ecart.compare(Money.zero()) > 0)
+          .filter(
+            (y) =>
+              !coupe ||
+              !isFixedCategory(y.x.category) ||
+              !memeAuMois(Money.of(y.x.amountHt), p.period, Money.of(y.de), c.avant),
+          )
           .sort((a, b) => b.ecart.compare(a.ecart));
   // « Mes charges ont-elles augmenté ? » : l'évolution du total d'abord, sauf si des achats manquent d'un côté (C19-178).
   const leTotal = (hausse || recul) && !fixes && !variables && !/(?<= |^)(?:quel(?:le)?s?|plus)(?= |$)/.test(d.texte);
@@ -1344,8 +1410,8 @@ export const charges: Reponseur = async (d) => {
     return blocChiffres("charges", d, p, {
       titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
       texte: montees.length
-        ? `${sens}${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
-        : `${sens}Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à la période d'avant.`,
+        ? `${sens}${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} ${anDernier ? "qu'un an avant" : "que la période d'avant"} (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : `${sens}Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à ${anDernier ? "un an avant" : "la période d'avant"}.`,
       chiffres: [],
       sources: r.chargesHt.sources,
       certitude: douteux(r) ? "partielle" : "sure",
@@ -1396,8 +1462,9 @@ export const charges: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: fixes
-      ? ["Les salaires et les achats ne sont pas comptés ici."]
+      ? [...(coupe ? [AU_PRORATA] : []), "Les salaires et les achats ne sont pas comptés ici."]
       : [
+          ...(coupe && ligne && isFixedCategory(ligne.category) ? [AU_PRORATA] : []),
           ...(variables
             ? ["Marchandises, commissions de carte et de plateformes, redevances : les salaires n'y sont pas."]
             : []),

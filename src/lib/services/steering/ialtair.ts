@@ -932,9 +932,10 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
 
 /** « CA de novembre par rapport à octobre » : la période, et celle à laquelle la comparer. */
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
-  const m = /^(.*?) (?:par rapport (?:a|au|aux)|compares? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
-    texte,
-  );
+  const m =
+    /^(.*?) (?:par rapport (?:a|au|aux)|compare(?:e?s|e)? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
+      texte,
+    );
   // « Par rapport à l'année dernière, je suis où ? » : la comparaison est écrite en premier.
   const tete =
     /^(?:par rapport (?:a|au|aux)|compare (?:a|au|aux)) (.+?) (?:je suis|on est|j en suis|on en est|je me situe) (?:ou|comment|a combien)$/.exec(
