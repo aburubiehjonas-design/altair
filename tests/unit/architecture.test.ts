@@ -24,6 +24,7 @@ const NO_PERMISSION: Record<string, string> = {
     "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":
     "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
+  "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
   "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
   "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "tablet-people.ts":

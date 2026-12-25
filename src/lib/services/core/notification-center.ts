@@ -70,6 +70,7 @@ import {
 import { devicesForHref } from "@/lib/notify/devices";
 import { linksToCompany, linksToNotice } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
+import { dropWaiting, WITHOUT_NOTICE } from "@/lib/services/core/notification-waiting";
 import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
@@ -374,6 +375,30 @@ export async function dispatchNotification(
             )
         ).map((r) => r.userId),
   );
+  // Cloche coupée par la personne : le doublon se reconnaît à la trace de l'envoi, une empreinte du texte et jamais le texte.
+  const mark = createHash("sha256")
+    .update(`${kind}\n${body}\n${href ?? ""}`)
+    .digest("base64url")
+    .slice(0, 22);
+  if (kind !== "test" && !n.sansDoublon && typeof n.email !== "function")
+    for (const r of await dbx
+      .select({ userId: D.userId })
+      .from(D)
+      .where(
+        and(
+          eq(D.organizationId, organizationId),
+          inArray(
+            D.userId,
+            people.map((p) => p.id),
+          ),
+          eq(D.channel, "in_app"),
+          eq(D.status, "desactive"),
+          eq(D.title, title),
+          gte(D.createdAt, new Date(now.getTime() - REPEAT_MS)),
+          sql`${D.payload} ->> 'mark' = ${mark}`,
+        ),
+      ))
+      if (r.userId) repeated.add(r.userId);
   const prefs = await dbx
     .select()
     .from(P)
@@ -484,7 +509,14 @@ export async function dispatchNotification(
         sentAt: new Date(),
       });
       res.inApp++;
-    } else deliveries.push({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
+    } else
+      deliveries.push({
+        ...base,
+        userId: p.id,
+        channel: "in_app",
+        status: "desactive",
+        payload: { body: "", href, kind, mark },
+      });
     if (resting(p.id)) {
       for (const channel of ["email", "push"] as const)
         if (want(p.id, channel))
@@ -649,6 +681,41 @@ export async function settleNotifications(
       ),
     )
     .returning({ id: N.id });
+  // Personnes qui ont coupé la cloche pour ce sujet (C16-123) : leur téléphone ou leur e-mail gardé pour plus tard s'arrête aussi.
+  const same = and(
+    eq(D.organizationId, organizationId),
+    sql`${D.payload} ->> 'kind' in ${[...n.kinds]}`,
+    n.title === undefined ? undefined : eq(D.title, n.title.slice(0, 200)),
+    n.href === undefined ? undefined : sql`${D.payload} ->> 'href' = ${n.href}`,
+    n.userIds === undefined ? undefined : inArray(D.userId, [...n.userIds]),
+    n.serviceDay === undefined ? undefined : serviceDayIs(D.createdAt, n.serviceDay),
+  );
+  await dropWaiting(
+    dbx,
+    organizationId,
+    and(
+      same,
+      WITHOUT_NOTICE,
+      n.body === undefined
+        ? undefined
+        : sql`(case when ${D.channel} = 'push' then right(${D.payload} ->> 'body', ${n.body.length}::int) = ${n.body}
+            else position(${n.body} in ${schema.emailOutbox.text}) > 0 end)`,
+    ),
+    "Réglée avant l'envoi.",
+  );
+  // La même demande renvoyée aussitôt n'est plus un doublon.
+  await dbx
+    .update(D)
+    .set({ payload: null })
+    .where(
+      and(
+        same,
+        eq(D.channel, "in_app"),
+        eq(D.status, "desactive"),
+        gte(D.createdAt, new Date(Date.now() - REPEAT_MS)),
+        sql`${D.payload} ->> 'mark' is not null`,
+      ),
+    );
   return done.length;
 }
 
@@ -1314,6 +1381,14 @@ export async function setPreference(ctx: AccessContext, input: z.input<typeof pr
         target: [P.organizationId, P.userId, P.category, P.channel],
         set: { enabled: v.enabled, updatedAt: new Date() },
       });
+    // Sujet coupé pendant qu'un envoi attend le matin ou les autres rappels (C16-124) : il ne part plus.
+    if (cat && !v.enabled && cat.code !== "securite" && (v.channel === "push" || v.channel === "email"))
+      await dropWaiting(
+        tx,
+        ctx.organizationId,
+        and(eq(D.userId, ctx.userId), eq(D.category, cat.code), eq(D.channel, v.channel)),
+        "Sujet coupé avant l'envoi.",
+      );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
