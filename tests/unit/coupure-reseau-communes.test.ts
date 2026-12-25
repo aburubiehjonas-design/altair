@@ -146,17 +146,26 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
       expect(code, f).toContain("onInput={verifierConfirmation}");
       expect(code, f).toContain("onSubmit={submit}");
     }
-    const saisir = (password: string, confirm: string) => {
+    // Tour 47 de l'appli PLANNING : aussi pour changer son mot de passe (champ « next »), dans Mon compte et Mon espace.
+    expect(readFileSync("src/app/(app)/profil/forms.tsx", "utf8")).toContain("onInput={verifierConfirmation}");
+    const saisir = (password: string, confirm: string, champ = "password") => {
       let message = "";
       const champs: Record<string, unknown> = {
-        password: { value: password },
+        [champ]: { value: password },
         confirm: { value: confirm, setCustomValidity: (m: string) => (message = m) },
       };
       verifierConfirmation({ currentTarget: { elements: { namedItem: (n: string) => champs[n] } } } as never);
       return message;
     };
     expect(saisir("Une phrase longue", "Une phrase longu")).toContain("ne correspondent pas");
+    expect(saisir("Une phrase longue", "Une phrase longu", "next")).toContain("ne correspondent pas");
+    expect(saisir("Une phrase longue", "Une phrase longue", "next")).toBe("");
     expect(saisir("Une phrase longue", "")).toBe("");
     expect(saisir("Une phrase longue", "Une phrase longue")).toBe("");
+  });
+  it("document signé par code ou refusé dans Mon espace : la page autour est relue (appli PLANNING, tour 50)", () => {
+    const code = readFileSync("src/app/signer/signer-flow.tsx", "utf8");
+    // Sans cela, « Je signe avec ma signature » et le nombre de documents à signer restaient à l'écran.
+    expect(code).toMatch(/if \(!id \|\| !done\) return;\s+showToast\(done\);\s+router\.refresh\(\);/);
   });
 });

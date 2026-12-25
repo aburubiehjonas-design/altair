@@ -337,6 +337,11 @@ describe("achats", () => {
       permissions: new Set<Permission>(["purchases.view"]),
     });
     expect(sans.texte).toBe("Aucune facture d'achat sur cette période.");
+    // « Viande » : le total alimentaire des charges, sans prétendre l'isoler (CA15-30).
+    const v = await un("combien j'ai acheté de viande en octobre", B.ctx);
+    expect(plat(v.texte)).toBe(
+      "3 100,00 € HT d'achats alimentaires dans vos charges. Aucune facture détaillée dans ALTAIR sur cette période : je ne peux pas isoler « viande ».",
+    );
     // Une facture détaillée en plus d'une charge gardée : les deux montants sont dits.
     const s = (await createSupplier(B.ctx, { name: "Maraîcher Fictif" })).id;
     await createInvoice(B.ctx, {

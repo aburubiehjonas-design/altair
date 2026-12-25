@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "../../actualites-actions";
-import { RestaurantLink } from "@/components/ui/restaurant-link";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
@@ -40,8 +40,6 @@ export default async function GooglePostSettingsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const st = await getGooglePostSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
-  const tab = (on: boolean) =>
-    `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const box = (on: boolean) => (on ? "on" : "");
   // En pause : plus rien ne part seul, et l'écran propose de reprendre.
   const running = st.autopublish && !st.pausedReason;
@@ -54,20 +52,7 @@ export default async function GooglePostSettingsPage({
         title="Rythme et publication"
         description="Choisissez quand publier (jours précis ou un nombre par semaine) et à partir de quoi ALTAIR prépare les actualités. Rien n'est inventé : une source sans donnée est simplement ignorée."
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {scope.establishments.map((e) => (
-            <RestaurantLink
-              key={e.id}
-              href={`/reputation/actualites/reglages?e=${e.id}`}
-              aria-current={e.id === est.id ? "page" : undefined}
-              className={tab(e.id === est.id)}
-            >
-              {e.name}
-            </RestaurantLink>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/reputation/actualites/reglages" establishments={scope.establishments} selected={est.id} />
       <div className="mb-4">
         <Alert
           tone={st.readiness.ready ? "success" : st.readiness.code === "demo" ? "demo" : "warning"}

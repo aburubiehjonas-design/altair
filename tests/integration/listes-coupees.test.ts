@@ -93,7 +93,8 @@ describe("listes coupées", () => {
     expect(b.certitude).toBe("sure");
     // Le nombre au-dessus d'une limite, et quand la plus haute a été relevée.
     const [r] = await readingsByEquipment(A.ctx, [estA], { from: "2026-11-01", to: "2026-11-30" }, { seuil: "4" });
-    expect(r).toMatchObject({ n: 6000, above: 1, nonConform: 1, max: "9.5" });
+    expect(r).toMatchObject({ n: 6000, above: 1, nonConform: 1, max: "9.5", lastBad: "9.5" });
+    expect(r!.lastBadAt).toBe(r!.maxAt);
     expect(new Date(r!.maxAt).toISOString()).toBe("2026-11-01T11:00:00.000Z");
     expect((await un("combien de fois la chambre froide a dépassé 2 degrés")).texte).toMatch(
       /^(\d+) relevés au-dessus de 2 °C, sur \1\. Le plus haut : 3,0 °C, le lundi 30\/11\/2026/,

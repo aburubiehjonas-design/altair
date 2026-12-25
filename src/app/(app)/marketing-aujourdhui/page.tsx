@@ -284,7 +284,7 @@ export default async function MarketingTodayPage({
           {hasPermission(s.ctx, "marketing.view") && (
             <Link
               href={`/marketing-aujourdhui/publicite?${e}`}
-              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2"
               data-today-ads
             >
               Publicité : dépenses lues et budget prévu
@@ -293,7 +293,7 @@ export default async function MarketingTodayPage({
           {scope.establishments.length > 1 && hasPermission(s.ctx, "marketing.view") && (
             <Link
               href="/marketing-aujourdhui/campagnes"
-              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2"
               data-today-campaigns
             >
               Campagnes du groupe : écrire une fois, chaque établissement valide

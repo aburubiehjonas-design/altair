@@ -196,6 +196,11 @@ export async function requestPath(): Promise<string> {
   return verifiedPath((n) => h.get(n));
 }
 
+/** La page demandée avec ses paramètres : le lot, le registre ou les dates que le lien visait. */
+export async function requestPathAndSearch(): Promise<string> {
+  return (await requestPath()) + ((await headers()).get(SEARCH_HEADER) ?? "");
+}
+
 /** Tablette appairée à ce navigateur (mémoïsée par requête) ; null sinon. */
 export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   const c = await cookies();
@@ -409,7 +414,7 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
     // le prénom restait allumé et chaque envoi vidait le formulaire sans rien enregistrer ni rien dire.
     await noteRefusal(REFUS_PRENOM);
     // C01-092 : la même page, avec ses paramètres. « Avec le produit » revenait sur la rafale, la saisie était perdue.
-    redirect((await requestPath()) + ((await headers()).get(SEARCH_HEADER) ?? ""));
+    redirect(await requestPathAndSearch());
   }
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {

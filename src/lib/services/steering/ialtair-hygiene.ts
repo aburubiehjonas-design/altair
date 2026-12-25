@@ -191,7 +191,12 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
   const seuil = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:\w+ ){0,2}(\d+(?:,\d+)?)(?= |$)/.exec(d0.texte)?.[1];
   const compte = seuil || /(?<= |^)depasse\w*(?= |$)/.test(d0.texte);
   const d = compte && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
-  const passee = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
+  const passee =
+    lue && lue.nature !== "jour" && lue.period.to === addDaysIso(d.today, -1)
+      ? { ...lue, period: { from: lue.period.from, to: d.today }, enCours: false }
+      : lue;
   const mot = objet(d.texte);
   const vise = (nom: string) => !mot || correspond(nom, mot);
   const base = {
@@ -213,13 +218,14 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
     const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
     const hors = par.reduce((n, x) => n + x.nonConform, 0);
     const total = par.reduce((n, x) => n + x.n, 0);
+    const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
     return blocChiffres("haccp", d, passee, {
       ...base,
       texte:
         total && seuil
           ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
           : total
-            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites` : "tous dans les limites"}.`
+            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.`
             : tous.length && mot
               ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
               : "Aucune température n'a été relevée sur cette période.",

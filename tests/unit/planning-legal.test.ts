@@ -65,6 +65,21 @@ describe("contrôles légaux du planning", () => {
     expect(young.some((m) => m.includes("interdit de 20h à 6h"))).toBe(true);
   });
 
+  it("anniversaire en cours de semaine : les règles du jour suivent l'âge du jour (C02-149)", () => {
+    const [mon, , , thu] = weekDates(MON);
+    const late = [sh(mon!, "18:00", "23:00"), sh(thu!, "18:00", "23:00")];
+    // 18 ans le mercredi : l'alerte reste le lundi, plus le jeudi.
+    const a = msgs(checkEmployeeWeek("e", "Salle", MON, late, [], { birthDate: "2008-12-09" }));
+    expect(a.some((m) => m.includes("Mineur après 22 h le 07/12"))).toBe(true);
+    expect(a.some((m) => /mineur/i.test(m) && m.includes("10/12"))).toBe(false);
+    // 16 ans le mercredi : 7 h par jour le lundi, 8 h le jeudi.
+    const long = [sh(mon!, "10:00", "18:00", 30), sh(thu!, "10:00", "18:00", 30)];
+    const b = msgs(checkEmployeeWeek("e", "Salle", MON, long, [], { birthDate: "2010-12-09" }));
+    expect(b.filter((m) => m.includes("maximum par jour"))).toEqual([
+      expect.stringMatching(/le 07\/12 : 7h maximum par jour pour un mineur/),
+    ]);
+  });
+
   it("pause de 20 min dès 6 h pour un adulte", () => {
     expect(msgs(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:30")], []))).toContain(
       "Shift de 6h30 le 07/12 : pause de 20 min dès 6 h (C. trav. L3121-16)",

@@ -659,6 +659,18 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         title: "Tablettes par établissement",
         text: "Chaque site a ses tablettes appairées, qui s'ouvrent directement sur son HACCP ou sa pointeuse.",
       },
+      {
+        title: "Achats et stocks partagés",
+        text: "Une commande groupée, un bon pour chaque restaurant. Un produit part d'un site à l'autre et les deux stocks suivent.",
+      },
+      {
+        title: "Campagnes du groupe",
+        text: "Vous écrivez une publication une seule fois. Chaque restaurant relit sa version et la valide avant qu'elle parte.",
+      },
+      {
+        title: "Restaurants comparés",
+        text: "Demandez à IA.LTAIR quel restaurant gagne le plus : il les classe, et dit quand il manque des données pour trancher.",
+      },
     ],
     useCases: [
       {

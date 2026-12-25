@@ -169,6 +169,15 @@
 .ligne-annulee :not(a, button, summary, input, textarea, a *, button *, summary *) {
   color: var(--color-muted);
 }
+/* Appli HACCP, tour 58 : entre le téléphone (fiches) et l'ordinateur, un registre tient dans la largeur de la tablette. Avant,
+   « Conformité » et « Fait par » étaient cachés à droite. Une date se coupe entre le jour et l'heure, jamais au milieu. */
+@media screen and (min-width: 640px) and (max-width: 1279.98px) {
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) :is(th, td) { min-width: 0; padding-inline: 0.375rem; overflow-wrap: break-word; }
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.whitespace-nowrap { white-space: normal; }
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.text-right { white-space: nowrap; }
+  /* Le nom du produit, avec son lot : un numéro sans espace se coupe pour laisser la place aux colonnes de droite. */
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td:nth-child(2) { overflow-wrap: anywhere; min-width: 8rem; }
+}
 /* Appli HACCP, tour 53 : registre imprimé depuis le navigateur. Le tableau débordait et la feuille perdait ses dernières
    colonnes (« Fait par », annulation) ; il tient maintenant dans la largeur, ses titres reviennent à chaque page. */
 @media print {
