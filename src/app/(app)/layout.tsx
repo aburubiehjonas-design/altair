@@ -70,6 +70,7 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
+  KeptPunches,
   PullToRefresh,
   StoreAppFiles,
   StoreAppLinkGuard,
@@ -542,6 +543,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {storeApp && <PullToRefresh />}
             {/* Assistance : ce téléphone est celui de l'équipe ALTAIR, il ne s'abonne pas aux alertes du client (C13-042). */}
             {storeApp && !s.assistance && <AppPushBridge />}
+            {(storeApp?.code === "planning" || storeApp?.code === "pointeuse") &&
+              !s.assistance &&
+              hasPermission(s.ctx, "self.view") && <KeptPunches userId={s.user.id} orgId={s.org.id} />}
             {!storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={s.org.id} />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}

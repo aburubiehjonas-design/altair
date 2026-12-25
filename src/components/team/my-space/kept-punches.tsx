@@ -66,12 +66,13 @@ export function KeptNotice({ userId, orgId }: { userId: string; orgId: string })
 }
 
 /**
- * Pointages gardés envoyés depuis toutes les pages de Mon espace (appli Planning, tour 55). Ils ne partaient que de l'écran
+ * Pointages gardés envoyés depuis toutes les pages de Mon espace (appli Planning, tour 55) et des applis PLANNING et POINTEUSE (tour 56). Ils ne partaient que de l'écran
  * Pointer : un départ pointé sans réseau attendait que le salarié rouvre cet écran, souvent le lendemain.
  */
 export function KeptPunches({ userId, orgId }: { userId: string; orgId: string }) {
   // L'écran Pointer envoie et affiche lui-même sa file.
-  const here = usePathname() !== "/mon-planning/pointer";
+  const path = usePathname();
+  const here = path !== "/mon-planning/pointer" && path !== "/moi/pointer";
   useEffect(() => {
     if (!here) return;
     return surveillerEnvoi(() => {
