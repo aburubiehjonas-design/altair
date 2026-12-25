@@ -7,7 +7,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type Period, type StrategyBase } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
-import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
+import { goodsHt } from "@/lib/finance/purchases-check";
+import { monthsShortOfPurchases } from "@/lib/services/finance/purchases-short";
 import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { salesArrivals } from "@/lib/services/finance/forecast";
@@ -116,12 +117,7 @@ export async function strategyBase(
     payroll: !has("payroll"),
     rent: !has("rent"),
     goods: total.purchasesHt === null,
-    shortMonths: monthsOf(period)
-      .filter((m) => {
-        const v = goods(operatingResultFromInputs(inputs, m, establishmentIds, false));
-        return purchasesGap({ ...v, purchasesHt: v.purchasesHt ?? "0" }, total) !== null;
-      })
-      .map((m) => m.from.slice(0, 7)),
+    shortMonths: monthsShortOfPurchases(inputs, establishmentIds, monthsOf(period)),
   };
   // Taux de charges : le plus récent renseigné (un seul établissement en pratique ; en groupe, le premier trouvé, signalé à l'écran).
   const pct = params.find((x) => x.pct !== null)?.pct ?? null;

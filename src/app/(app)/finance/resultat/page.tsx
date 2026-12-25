@@ -1,3 +1,5 @@
+import { PurchasesGapAlert } from "@/components/finance/purchases-gap-alert";
+import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
 import { FirstFigures } from "@/components/finance/first-figures";
 import { todayParis } from "@/lib/web/scope";
 import { LateSalesAlert } from "@/components/finance/late-sales";
@@ -64,6 +66,7 @@ export default async function ResultPage({
     revenueSplit(s.ctx, scope.establishmentIds, scope.period),
     salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis()),
   ]);
+  const purchasesGap = await yearPurchasesGap(s.ctx, scope.establishmentIds, scope.period, r);
   const sales = typeof salesOrVolume === "string" ? null : salesOrVolume;
   const volumeNotice = typeof salesOrVolume === "string" ? salesOrVolume : null;
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
@@ -164,6 +167,7 @@ export default async function ResultPage({
         }
       />
       <UninvoicedAlert warnings={r.operatingResult.warnings} />
+      <PurchasesGapAlert gap={purchasesGap} />
       {volumeNotice && (
         <div className="mb-4" data-sales-volume>
           <Alert tone="info" title="Indicateurs de ventes détaillés non affichés">
