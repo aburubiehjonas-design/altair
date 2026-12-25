@@ -293,7 +293,9 @@ export function ContractFields({
             >
               <option value="">—</option>
               {HCR_LEVELS.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l} value={l}>
+                  {l}
+                </option>
               ))}
             </Select>
           </div>
@@ -312,7 +314,9 @@ export function ContractFields({
             >
               <option value="">—</option>
               {HCR_STEPS.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l} value={l}>
+                  {l}
+                </option>
               ))}
             </Select>
           </div>

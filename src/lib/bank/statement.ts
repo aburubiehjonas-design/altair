@@ -16,6 +16,7 @@ import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { createHash } from "node:crypto";
 import { FinancialInputError, Money } from "@/lib/finance";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export type StatementRow = {
   line: number;
@@ -197,7 +198,7 @@ export function parseCsvStatement(content: string): ParsedStatement {
   let head = -1;
   let roles: (string | undefined)[] = [];
   for (let i = 0; i < Math.min(table.length, 60); i++) {
-    const r = table[i]!.map((c) => ROLE[norm(c)]);
+    const r = table[i]!.map((c) => valeurDe(ROLE, norm(c)));
     if (
       r.includes("date") &&
       (r.includes("montant") || r.includes("debit") || r.includes("credit")) &&

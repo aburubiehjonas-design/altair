@@ -214,6 +214,29 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
       .set({ minStock: times(S.minStock), targetStock: times(S.targetStock), updatedAt: new Date() })
       .where(and(eq(S.organizationId, org), eq(S.itemId, item.id)));
 
+    // Comptages pas encore validés : « 4 fûts » serait relu « 4 L » à la validation (appli Commande, tour 53).
+    const C = schema.inventoryLines,
+      V = schema.inventories;
+    const counts = await tx
+      .select({ id: C.id, establishmentId: V.establishmentId })
+      .from(C)
+      .innerJoin(V, eq(V.id, C.inventoryId))
+      .where(and(eq(C.organizationId, org), eq(C.itemId, item.id), eq(V.status, "draft")));
+    if (counts.some((x) => !canAccessEstablishment(ctx, x.establishmentId)))
+      throw new SharedSettingError(
+        "Un autre établissement est en train de compter ce produit : demandez à un responsable de tous les établissements.",
+      );
+    if (counts.length)
+      await tx
+        .update(C)
+        .set({ quantity: sql`round(${C.quantity} * ${f.toString()}::numeric, 4)` })
+        .where(
+          inArray(
+            C.id,
+            counts.map((c) => c.id),
+          ),
+        );
+
     // Fiches techniques dosées « 1 bouteille » : l'unité n'existe plus sur le produit, le coût devenait inconnu.
     const doses = await moveRecipeDosesUnchecked(tx, org, item.id, plan.from, plan.to, (q) =>
       new D(q).times(f).toDecimalPlaces(4).toString(),
@@ -233,6 +256,7 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
         offers: offers.length,
         openLines: linesDone,
         recipeLines: doses,
+        draftCounts: counts.length,
       },
     });
     return { ...plan, label, offers: offers.length, openLines: linesDone };

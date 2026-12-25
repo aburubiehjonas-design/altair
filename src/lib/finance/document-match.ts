@@ -1,6 +1,7 @@
 import { D } from "./decimal";
 import { Money } from "./money";
 import { contentFromName, convertQuantity, convertToItemUnit, isMeasureUnit, type ItemContent } from "./stock";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 /**
  * Rapprochement d'un document fournisseur (bon de livraison lu sur photo, facture Pennylane) avec les lignes d'une
@@ -327,7 +328,7 @@ const UNIT_ALIASES: Record<string, string> = {
 const COUNT = new Set(["pièce", "bouteille", "botte"]);
 function unitOf(u: string | null | undefined): string | null {
   if (!u) return null;
-  return UNIT_ALIASES[normalizeLabel(u).replace(/ /g, "")] ?? u;
+  return valeurDe(UNIT_ALIASES, normalizeLabel(u).replace(/ /g, "")) ?? u;
 }
 
 /**

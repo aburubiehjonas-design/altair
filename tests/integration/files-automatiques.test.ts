@@ -8,9 +8,12 @@ import {
   AWAITING_ACCESS,
   TOO_LATE,
   cancelPost,
+  generateAutoPosts,
   refreshSocialStats,
+  renderPendingImages,
   retryPost,
   runSocialPublisher,
+  saveSocialSettings,
   saveMetaConnection,
   updatePost,
 } from "@/lib/services/marketing/social";
@@ -490,5 +493,70 @@ describe("vidéo Instagram préparée avant un échec ou une correction (C12-059
     await runSocialPublisher(NOW, URL_SITE, db, instagram({}, envoyes));
     expect(await read(meme)).toMatchObject({ status: "publie" });
     expect(publies(envoyes)[0]).toContain("creation_id=111");
+  });
+});
+
+describe("images des publications dessinées par ALTAIR", () => {
+  it("vingt visuels impossibles à dessiner ne privent pas les autres restaurants de leur image", async () => {
+    const V = schema.studioVisuals;
+    const visuel = async (t: typeof A, establishmentId: string, content: Record<string, unknown>) =>
+      (
+        await db
+          .insert(V)
+          .values({
+            organizationId: t.ctx.organizationId,
+            establishmentId,
+            template: "evenement",
+            format: "carre",
+            title: "Fictif",
+            content,
+            createdBy: t.ctx.userId,
+          })
+          .returning({ id: V.id })
+      )[0]!.id;
+    const abime = await visuel(A, sansMeta, { title: { ancien: "contenu devenu illisible" } }),
+      bon = await visuel(B, relie, { title: "Concert fictif" });
+    const v = { mediaIds: [], imageFormat: "carre" };
+    await add(...Array.from({ length: 20 }, () => post(A, sansMeta, { ...v, visualId: abime, scheduledAt: ago(5) })));
+    const [attendue] = await add(post(B, relie, { ...v, visualId: bon }));
+    expect(await renderPendingImages()).toBe(0);
+    expect(await renderPendingImages()).toBe(1);
+    expect((await read(attendue!)).image).not.toBeNull();
+  });
+
+  it("dix photos illisibles en tête n'arrêtent pas la publication automatique des suivantes", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const bonne = Buffer.from(await createCanvas(640, 480).encode("jpeg"));
+    const M = schema.mediaAssets;
+    const photo = (n: number, data: Buffer) => ({
+      organizationId: B.ctx.organizationId,
+      establishmentId: relie,
+      title: `Photo ${n}`,
+      source: "upload",
+      mime: "image/jpeg",
+      data,
+      size: data.length,
+      sha256: createHash("sha256").update(`${n}`).digest("hex"),
+      createdAt: ago(100 - n),
+    });
+    await db.insert(M).values(Array.from({ length: 10 }, (_, n) => photo(n, Buffer.from("abîmée"))));
+    const [derniere] = await db.insert(M).values(photo(11, bonne)).returning({ id: M.id });
+    await saveSocialSettings(B.ctx, relie, {
+      networks: ["facebook"],
+      requireApproval: true,
+      autoMenu: false,
+      menuTime: "11:00",
+      autoEvents: false,
+      eventTime: "18:00",
+      closureDaysBefore: 3,
+      autoReviews: false,
+      reviewMinRating: 5,
+      reviewTime: "17:30",
+      autoPhotos: true,
+      photosPerWeek: 7,
+      photoTime: "12:00",
+    });
+    expect(await generateAutoPosts(NOW)).toBe(1);
+    expect(await db.select({ m: P.mediaIds }).from(P)).toEqual([{ m: [derniere!.id] }]);
   });
 });

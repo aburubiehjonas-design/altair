@@ -3,7 +3,14 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
-import { getQrEnabled, kioskQrToken, punchQr, qrPunchInfo, setQrEnabled } from "@/lib/services/team/clock";
+import {
+  getQrEnabled,
+  kioskQrToken,
+  punchQr,
+  qrOtherCompany,
+  qrPunchInfo,
+  setQrEnabled,
+} from "@/lib/services/team/clock";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -72,6 +79,7 @@ describe("pointage par QR code", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.qr_settings")));
     expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ before: { enabled: false }, after: { enabled: true } });
   });
 
   it("le code change toutes les 30 s et n'est accepté que 2 minutes", async () => {
@@ -117,6 +125,20 @@ describe("pointage par QR code", () => {
       punchQr(staff, { establishmentId: est, token, kind: "break_start" }, later(20), db, SIG),
     ).rejects.toThrow(/moins d'une minute/);
     expect(await qrPunchInfo(staff, est, token, later(20))).toMatchObject({ state: "present", since: "10:00" });
+  });
+
+  it("borne de l'autre société du salarié : reconnue avec un code valide seulement (appli Planning, tour 42)", async () => {
+    const { token } = (await kioskQrToken(A.ctx, est, later(60)))!;
+    const eva = { id: staff.userId, organizationId: B.org.id };
+    // Session ouverte dans la société B, borne de la société A.
+    expect(await qrOtherCompany(eva, est, token, later(60))).toBe(A.org.id);
+    expect(await qrOtherCompany({ ...eva, organizationId: A.org.id }, est, token, later(60))).toBeNull();
+    expect(await qrOtherCompany(eva, est, "faux-code", later(60))).toBeNull();
+    expect(await qrOtherCompany(eva, est, token, later(400))).toBeNull();
+    expect(await qrOtherCompany(eva, "pas-un-identifiant", token, later(60))).toBeNull();
+    // Membre sans fiche salarié, puis personne d'une autre société : rien ne change.
+    expect(await qrOtherCompany({ id: other.userId, organizationId: B.org.id }, est, token, later(60))).toBeNull();
+    expect(await qrOtherCompany({ id: B.ctx.userId, organizationId: B.org.id }, est, token, later(60))).toBeNull();
   });
 
   it("désactivé : plus aucun pointage par QR code", async () => {

@@ -266,7 +266,7 @@ export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
 }
 
 /** Alerte d'une demande d'acompte : même texte à l'envoi et quand elle est traitée. */
-function advanceNotice(e: { firstName: string; lastName: string }, amount: string, month: string) {
+export function advanceNotice(e: { firstName: string; lastName: string }, amount: string, month: string) {
   return {
     title: `Demande d'acompte : ${e.firstName} ${e.lastName}`,
     body: `${fmtAmount(amount)} sur ${month.slice(5)}/${month.slice(0, 4)}`,

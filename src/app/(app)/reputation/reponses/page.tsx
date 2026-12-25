@@ -199,7 +199,6 @@ export default async function ReplyRulesPage({
                   <textarea
                     id={`text_${k}`}
                     name={`text_${k}`}
-                    maxLength={1000}
                     defaultValue={text(k)}
                     className={area}
                     placeholder={EXAMPLE[k]}

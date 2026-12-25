@@ -6,6 +6,7 @@
  * Réglage commun à toute la plateforme : aucune organisation visée ; écriture réservée à l'administrateur ALTAIR,
  * journalisée (writeAudit).
  */
+import { lireOuSecours } from "@/lib/site/sans-base";
 import { isDeepStrictEqual } from "node:util";
 import { todayParis } from "@/lib/web/scope";
 import { eq } from "drizzle-orm";
@@ -139,18 +140,19 @@ let cached: { at: number; socials: { key: Network; label: string; url: string }[
 /** Comptes d'ALTAIR pour le site public (pied de page, données structurées), gardés une minute en mémoire. */
 export async function publicSocials(now: number = Date.now()) {
   if (cached && now - cached.at < TTL_MS) return cached.socials;
-  let socials: { key: Network; label: string; url: string }[] = [];
-  try {
-    const p = await readPromotion();
-    socials = NETWORKS.filter((n) => p.socials[n.key]).map((n) => ({
-      key: n.key,
-      label: n.label,
-      url: p.socials[n.key]!,
-    }));
-  } catch (e) {
-    // Le site public s'affiche même si la base ne répond pas : sans les liens des réseaux.
-    console.error("[promotion] lecture des réseaux impossible", e);
-  }
+  // Le site public s'affiche même si la base ne répond pas : avec les derniers liens connus, sinon sans eux.
+  const socials = await lireOuSecours(
+    "réseaux d'ALTAIR",
+    async () => {
+      const p = await readPromotion();
+      return NETWORKS.filter((n) => p.socials[n.key]).map((n) => ({
+        key: n.key,
+        label: n.label,
+        url: p.socials[n.key]!,
+      }));
+    },
+    cached?.socials ?? [],
+  );
   cached = { at: now, socials };
   return socials;
 }

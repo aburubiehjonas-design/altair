@@ -5,6 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { deleteTrame, uploadTrames } from "@/lib/services/team/contract-trames";
 import { TrameError } from "@/lib/team/contract-trames";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
 const refresh = (establishmentId: string) => {
@@ -28,7 +29,8 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await uploadTrames(s.ctx, establishmentId, files);
     refresh(establishmentId);
-    const ok = `${r.saved.length} trame${r.saved.length > 1 ? "s" : ""} enregistrée${r.saved.length > 1 ? "s" : ""}.`;
+    const replaced = r.saved.filter((x) => x.replaced).length;
+    const ok = `${r.saved.length} trame${r.saved.length > 1 ? "s" : ""} enregistrée${r.saved.length > 1 ? "s" : ""}${replaced ? `, dont ${pluriel(replaced, "remplacée")}` : ""}.`;
     const ko = r.rejected.length
       ? ` Refusé : ${r.rejected.map((x) => `${x.fileName} (${x.reason})`).join(" ; ")}.`
       : "";

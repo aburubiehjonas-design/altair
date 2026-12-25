@@ -232,7 +232,9 @@ export function EmployeeForm({
           <Select id="e-familySituation" name="familySituation" defaultValue={v("familySituation")}>
             <option value="">Non renseignée</option>
             {FAMILY.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {x}
+              </option>
             ))}
           </Select>
         </div>

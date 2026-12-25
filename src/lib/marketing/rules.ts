@@ -191,13 +191,16 @@ export const rate = (n: number, of: number): number | null => (of > 0 ? Math.rou
 
 /** Longueur maximale de la version SMS (deux SMS concaténés de 153 caractères). */
 export const MAX_SMS_LENGTH = 306;
-/** Nombre de SMS facturés pour un texte (alphabet GSM : 160 caractères seul, 153 par partie au-delà ; 70 / 67 hors GSM). */
+/**
+ * Nombre de SMS facturés pour un texte (alphabet GSM : 160 caractères seul, 153 par partie au-delà ; 70 / 67 hors GSM).
+ * Dans l'alphabet GSM, € ^ { } [ ] ~ | et la barre oblique inverse prennent deux places ; hors GSM, un emoji aussi (UTF-16).
+ */
 export function smsParts(text: string): number {
   if (!text) return 0;
   const gsm = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/u.test(
     text,
   );
-  const n = [...text].length;
+  const n = gsm ? text.length + (text.match(/[\^{}\\[~\]|€]/g)?.length ?? 0) : text.length;
   const [one, many] = gsm ? [160, 153] : [70, 67];
   return n <= one ? 1 : Math.ceil(n / many);
 }

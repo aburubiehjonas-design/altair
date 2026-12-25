@@ -18,6 +18,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, closedMonthsIn, monthBounds } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { connu } from "@/lib/format/dictionnaire";
 
 export class FeeRuleError extends DomainError {}
 const F = schema.establishmentFeeRules;
@@ -54,7 +55,7 @@ export const feeRuleSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || v in SALES_CHANNELS, "Canal invalide"),
+      .refine((v) => v === null || connu(SALES_CHANNELS, v), "Canal invalide"),
     matchPayment: z
       .string()
       .trim()
