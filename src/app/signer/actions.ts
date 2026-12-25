@@ -71,7 +71,12 @@ export async function signAction(l: ClientLocator, _p: SignState, f: FormData): 
       await requestMeta(),
     );
     deliverAfterResponse(r.organizationId);
-    return { status: "success", message: "Document signé. Votre exemplaire vous est envoyé par e-mail." };
+    return {
+      status: "success",
+      message: r.emailed
+        ? "Document signé. Votre exemplaire vous est envoyé par e-mail."
+        : "Document signé. Téléchargez votre exemplaire ci-dessous.",
+    };
   } catch (e) {
     return { status: "error", message: message(e, "signature") };
   }

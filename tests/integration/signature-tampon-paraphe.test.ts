@@ -236,7 +236,16 @@ describe("Mon planning › Ma signature (v0.286)", () => {
       { current: "Responsable-Connu-1", next: "Le-Mien-Rien-Qu-A-Moi-7", keepSessionId: "aucune" },
       META,
     );
-    await signWithMySignature(empCtx, id, META);
+    // Boîte du restaurant déliée entre-temps : aucun e-mail ne part, ALTAIR ne l'annonce pas au salarié.
+    await db
+      .delete(schema.integrationConnections)
+      .where(
+        and(
+          eq(schema.integrationConnections.organizationId, A.org.id),
+          eq(schema.integrationConnections.provider, "gmail"),
+        ),
+      );
+    expect(await signWithMySignature(empCtx, id, META)).toMatchObject({ emailed: false });
     const [r] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
     expect(r!.status).toBe("signe");
     expect(r!.signedName).toBe("Léa Martin");
