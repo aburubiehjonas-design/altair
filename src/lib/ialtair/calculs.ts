@@ -550,6 +550,31 @@ export const relireRaccourci = (texte: string): string =>
       /^(?:un |une |des |les |quels? )?(?:nouveaux? )?contrats? a (?:faire|rediger|preparer)$/,
       "qui n a pas de contrat",
     )
+    .replace(
+      /^comment (?:\w+ ){0,3}(?:calculer?|calcules|fixer?|fixes) (?:le |mon |un |mes |les |des )?(?:bon )?prix de vente(?= |$).*$/,
+      "c est quoi le coefficient multiplicateur",
+    )
+    // « Combien j'ai en banque ce matin » : le solde connu, et non les ventes du matin.
+    .replace(
+      /^(.*(?<= |^)(?:banque|tresorerie|solde|sur (?:le|mon) compte)) (?:de )?(?:ce|du) (?:matin|midi|soir)$/,
+      "$1",
+    )
+    .replace(
+      /^(?:combien )?(?:me |ca me |ca )?coute(?:nt)? (?:un|une|le|les) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))s? (?:en |de )(?:personnel|salaires?|equipe|masse salariale)$/,
+      "cout du personnel le $1",
+    )
+    .replace(
+      /^(?:quel(?:le)? (?:est )?)?(?:le |mon |la )?(meilleure?|plus faible|pire|plus calme) (?:creneau|service) (?:du |le |de )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "$1 service par service le $2",
+    )
+    .replace(
+      /^quel service (?:marche|fonctionne|vend|tourne|rapporte) (?:le (mieux|plus|moins(?: bien)?))(?= |$)/,
+      "ventes par service $1",
+    )
+    .replace(
+      /^(si (?:je |on |nous )?(?:baisse|baissais|reduis|diminue|gagne)(?:s|ns)? )(?:mes |les |mon |le )?(?:achats?|marchandises?|cout d achat)(?= (?:de |d )?\d+(?:,\d+)? points?)/,
+      "$1mon cout matiere",
+    )
     // « Face à la même semaine l'an dernier » : la comparaison à un an, sur les mêmes jours.
     .replace(
       /(?<= |^)(?:face a|contre|par rapport a|compare a) (?:la |le |aux? )?memes? (?:semaine|mois|periode|jours?|date) (?:de |d |il y a )?(?:l )?(?:an dernier|annee derniere|an passe|annee passee|un an)(?= |$)/,
