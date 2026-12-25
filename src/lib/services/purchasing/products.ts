@@ -516,18 +516,20 @@ export async function setProductArchived(ctx: AccessContext, id: string, archive
   assertPermission(ctx, "stock.manage");
   if (archived) await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const r = await dbx
-    .update(schema.purchaseItems)
-    .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
-    .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
-    .returning({ id: schema.purchaseItems.id });
-  if (!r.length) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: archived ? "product.archive" : "product.restore",
-    entityType: "purchase_item",
-    entityId: id,
+  await dbx.transaction(async (tx) => {
+    const r = await tx
+      .update(schema.purchaseItems)
+      .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
+      .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
+      .returning({ id: schema.purchaseItems.id });
+    if (!r.length) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: archived ? "product.archive" : "product.restore",
+      entityType: "purchase_item",
+      entityId: id,
+    });
   });
 }
 

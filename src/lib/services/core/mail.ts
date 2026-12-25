@@ -477,37 +477,41 @@ export async function testMail(
       text,
       html: brandedHtml(text, { subject, sender: name, platform: isPlatform }),
     });
-    await dbx
-      .update(schema.integrationConnections)
-      .set({ status: "connected", lastSyncAt: new Date(), lastError: null })
-      .where(connexionInchangee(c));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "mail.test",
-      entityType: "integration",
-      after: { ok: true },
+    await dbx.transaction(async (tx) => {
+      await tx
+        .update(schema.integrationConnections)
+        .set({ status: "connected", lastSyncAt: new Date(), lastError: null })
+        .where(connexionInchangee(c));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "mail.test",
+        entityType: "integration",
+        after: { ok: true },
+      });
     });
     return { ok: true, error: null };
   } catch (e) {
     const error = explain(e);
     // Panne passagère de Gmail ou du réseau : une boîte déjà reliée le reste, ses e-mails repartiront tout seuls.
-    if (c.status !== "connected" || !isPassing(e))
-      await dbx
-        .update(schema.integrationConnections)
-        .set({
-          status: "error",
-          lastError: error,
-          // La personne qui teste voit l'erreur : pas de notification en plus.
-          publicConfig: sql`${schema.integrationConnections.publicConfig} || ${JSON.stringify({ [PANNE_SIGNALEE]: true })}::jsonb`,
-        })
-        .where(connexionInchangee(c));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "mail.test",
-      entityType: "integration",
-      after: { ok: false, error },
+    await dbx.transaction(async (tx) => {
+      if (c.status !== "connected" || !isPassing(e))
+        await tx
+          .update(schema.integrationConnections)
+          .set({
+            status: "error",
+            lastError: error,
+            // La personne qui teste voit l'erreur : pas de notification en plus.
+            publicConfig: sql`${schema.integrationConnections.publicConfig} || ${JSON.stringify({ [PANNE_SIGNALEE]: true })}::jsonb`,
+          })
+          .where(connexionInchangee(c));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "mail.test",
+        entityType: "integration",
+        after: { ok: false, error },
+      });
     });
     return { ok: false, error };
   }

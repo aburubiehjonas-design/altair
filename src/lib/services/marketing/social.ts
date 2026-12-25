@@ -677,21 +677,23 @@ export async function saveMetaConnection(
 export async function disconnectMeta(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  await dbx
-    .delete(IC)
-    .where(
-      and(
-        eq(IC.organizationId, ctx.organizationId),
-        eq(IC.provider, META_PROVIDER),
-        eq(IC.establishmentId, establishmentId),
-      ),
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "social.meta_disconnect",
-    entityType: "integration",
-    entityId: establishmentId,
+  await dbx.transaction(async (tx) => {
+    await tx
+      .delete(IC)
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.meta_disconnect",
+      entityType: "integration",
+      entityId: establishmentId,
+    });
   });
 }
 
@@ -1325,30 +1327,33 @@ export async function draftCampaignSocialPost(
   if (!m) throw new SocialError("Photo introuvable dans la photothèque de l'établissement.");
   const networks = networksOf(input.networks);
   const caption = checkCaption(input.caption, networks, "post");
-  const [r] = await dbx
-    .insert(P)
-    .values({
+  const r = await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: input.establishmentId,
+        source: "campagne",
+        sourceKey: input.campaignId,
+        kind: "post",
+        mediaIds: [m.id],
+        networks,
+        caption,
+        scheduledAt: input.scheduledAt,
+        status: "a_valider",
+        publicToken: newToken(),
+        createdBy: ctx.userId,
+      })
+      .returning({ id: P.id });
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      establishmentId: input.establishmentId,
-      source: "campagne",
-      sourceKey: input.campaignId,
-      kind: "post",
-      mediaIds: [m.id],
-      networks,
-      caption,
-      scheduledAt: input.scheduledAt,
-      status: "a_valider",
-      publicToken: newToken(),
-      createdBy: ctx.userId,
-    })
-    .returning({ id: P.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "social.post_campaign_draft",
-    entityType: "social_post",
-    entityId: r!.id,
-    after: { establishmentId: input.establishmentId, campaignId: input.campaignId, networks },
+      userId: ctx.userId,
+      action: "social.post_campaign_draft",
+      entityType: "social_post",
+      entityId: r!.id,
+      after: { establishmentId: input.establishmentId, campaignId: input.campaignId, networks },
+    });
+    return r;
   });
   return r!.id;
 }
@@ -1561,17 +1566,19 @@ export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uin
   if (!size) throw new SocialError("L'image doit être un PNG.");
   if (size.w !== f.w || size.h !== f.h)
     throw new SocialError(`Image de ${size.w}×${size.h} : ${f.w}×${f.h} attendu pour ce format.`);
-  await dbx
-    .update(P)
-    .set({ image: Buffer.from(bytes), imageMime: "image/png", updatedAt: new Date() })
-    .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "social.post_image",
-    entityType: "social_post",
-    entityId: before.id,
-    after: { bytes: bytes.length, format: before.imageFormat },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(P)
+      .set({ image: Buffer.from(bytes), imageMime: "image/png", updatedAt: new Date() })
+      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.post_image",
+      entityType: "social_post",
+      entityId: before.id,
+      after: { bytes: bytes.length, format: before.imageFormat },
+    });
   });
 }
 
@@ -1805,22 +1812,24 @@ export async function renderPendingImages(
         dessinsRates.set(r.id, { le: Date.now(), visuel: r.visuel.getTime() });
         throw e;
       }
-      const done = await dbx
-        .update(P)
-        .set({ image: png, imageMime: "image/png", updatedAt: new Date() })
-        .where(and(eq(P.id, r.id), isNull(P.image)))
-        .returning({ id: P.id });
-      if (done.length) {
-        await writeAudit(dbx, {
-          organizationId: r.organizationId,
-          userId: null,
-          action: "social.post_image",
-          entityType: "social_post",
-          entityId: r.id,
-          after: { bytes: png.length, format: r.format, renderer: "serveur" },
-        });
-        n++;
-      }
+      await dbx.transaction(async (tx) => {
+        const done = await tx
+          .update(P)
+          .set({ image: png, imageMime: "image/png", updatedAt: new Date() })
+          .where(and(eq(P.id, r.id), isNull(P.image)))
+          .returning({ id: P.id });
+        if (done.length) {
+          await writeAudit(tx, {
+            organizationId: r.organizationId,
+            userId: null,
+            action: "social.post_image",
+            entityType: "social_post",
+            entityId: r.id,
+            after: { bytes: png.length, format: r.format, renderer: "serveur" },
+          });
+          n++;
+        }
+      });
       dessinsRates.delete(r.id);
     } catch (e) {
       console.error("[réseaux sociaux] dessin de l'image", r.id, e);

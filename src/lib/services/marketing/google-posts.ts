@@ -894,28 +894,31 @@ export async function draftCampaignGooglePost(
     { topicType: "STANDARD", summary: input.summary },
     dbx as DB,
   );
-  const [r] = await dbx
-    .insert(P)
-    .values({
+  const r = await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        source: "campagne",
+        sourceKey: input.campaignId,
+        generator: "humain",
+        ...content,
+        publicToken: newToken(),
+        scheduledFor: input.scheduledAt,
+        status: "brouillon",
+        createdBy: ctx.userId,
+      })
+      .returning({ id: P.id });
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      establishmentId,
-      source: "campagne",
-      sourceKey: input.campaignId,
-      generator: "humain",
-      ...content,
-      publicToken: newToken(),
-      scheduledFor: input.scheduledAt,
-      status: "brouillon",
-      createdBy: ctx.userId,
-    })
-    .returning({ id: P.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google_post.campaign_draft",
-    entityType: "google_post",
-    entityId: r!.id,
-    after: { establishmentId, campaignId: input.campaignId, scheduledFor: input.scheduledAt.toISOString() },
+      userId: ctx.userId,
+      action: "google_post.campaign_draft",
+      entityType: "google_post",
+      entityId: r!.id,
+      after: { establishmentId, campaignId: input.campaignId, scheduledFor: input.scheduledAt.toISOString() },
+    });
+    return r;
   });
   return r!.id;
 }
@@ -2339,37 +2342,39 @@ async function publishOne(
   if (p.approvedBy) {
     actor = await activeCtx(p.approvedBy, p.organizationId, p.establishmentId, dbx);
     if (!actor) {
-      const r = await dbx
-        .update(P)
-        .set({
-          status: "brouillon",
-          approvedBy: null,
-          approvedAt: null,
-          nextAttemptAt: null,
-          lastError:
-            "La personne qui a validé n'a plus les droits sur les avis de cet établissement : à valider de nouveau.",
-          updatedAt: now,
-        })
-        .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"])))
-        .returning({ id: P.id });
-      if (r.length) {
-        await writeAudit(dbx, {
-          organizationId: p.organizationId,
-          userId: null,
-          action: "google_post.unapproved",
-          entityType: "google_post",
-          entityId: p.id,
-          after: { reason: "rights" },
-        });
-        await alert(
-          dbx,
-          p.organizationId,
-          p.establishmentId,
-          "Actualité Google à valider de nouveau",
-          `La personne qui l'avait validée n'a plus accès aux avis de cet établissement : rien n'est parti. Validez-la dans les ${MAX_LATE_HOURS} heures, sinon elle expire.`,
-          `/reputation/actualites/${p.id}`,
-        );
-      }
+      await dbx.transaction(async (tx) => {
+        const r = await tx
+          .update(P)
+          .set({
+            status: "brouillon",
+            approvedBy: null,
+            approvedAt: null,
+            nextAttemptAt: null,
+            lastError:
+              "La personne qui a validé n'a plus les droits sur les avis de cet établissement : à valider de nouveau.",
+            updatedAt: now,
+          })
+          .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"])))
+          .returning({ id: P.id });
+        if (r.length) {
+          await writeAudit(tx, {
+            organizationId: p.organizationId,
+            userId: null,
+            action: "google_post.unapproved",
+            entityType: "google_post",
+            entityId: p.id,
+            after: { reason: "rights" },
+          });
+          await alert(
+            tx,
+            p.organizationId,
+            p.establishmentId,
+            "Actualité Google à valider de nouveau",
+            `La personne qui l'avait validée n'a plus accès aux avis de cet établissement : rien n'est parti. Validez-la dans les ${MAX_LATE_HOURS} heures, sinon elle expire.`,
+            `/reputation/actualites/${p.id}`,
+          );
+        }
+      });
       return null;
     }
   } else if (st?.enabled && st.autopublish && !st.pausedReason) {

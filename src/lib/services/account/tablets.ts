@@ -664,22 +664,24 @@ async function haccpPersonUser(
         await dbx.update(schema.users).set({ displayName: label }).where(eq(schema.users.id, u.id));
       return { userId: u.id, label, name };
     }
-    const created = await insertUser(dbx, {
-      email,
-      displayName: label,
-      disabled: true,
-      createdByOrganizationId: d.organizationId,
+    return await dbx.transaction(async (tx) => {
+      const created = await insertUser(tx, {
+        email,
+        displayName: label,
+        disabled: true,
+        createdByOrganizationId: d.organizationId,
+      });
+      await writeAudit(tx, {
+        organizationId: d.organizationId,
+        userId: null,
+        action: "tablet.person_user_create",
+        entityType: "tablet_device",
+        entityId: d.id,
+        after: { serviceUserId: created!.id, employeeId, displayName: label },
+        source: "systeme",
+      });
+      return { userId: created!.id, label, name };
     });
-    await writeAudit(dbx, {
-      organizationId: d.organizationId,
-      userId: null,
-      action: "tablet.person_user_create",
-      entityType: "tablet_device",
-      entityId: d.id,
-      after: { serviceUserId: created!.id, employeeId, displayName: label },
-      source: "systeme",
-    });
-    return { userId: created!.id, label, name };
   });
 }
 
@@ -739,22 +741,24 @@ export async function chooseHaccpPerson(
   const person = await haccpPersonUser(t.device, employeeId, now, dbx);
   if (!person) throw new TabletError("Salarié inconnu dans cet établissement.");
   const token = randomBytes(24).toString("base64url");
-  await dbx
-    .update(schema.tabletDevices)
-    .set({
-      operatorEmployeeId: employeeId,
-      operatorTokenHash: sha(token),
-      operatorUntil: new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000),
-    })
-    .where(eq(schema.tabletDevices.id, t.device.id));
-  await writeAudit(dbx, {
-    organizationId: t.device.organizationId,
-    userId: person.userId,
-    action: "tablet.person_choose",
-    entityType: "tablet_device",
-    entityId: t.device.id,
-    after: { employeeId },
-    source: "tablette",
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.tabletDevices)
+      .set({
+        operatorEmployeeId: employeeId,
+        operatorTokenHash: sha(token),
+        operatorUntil: new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000),
+      })
+      .where(eq(schema.tabletDevices.id, t.device.id));
+    await writeAudit(tx, {
+      organizationId: t.device.organizationId,
+      userId: person.userId,
+      action: "tablet.person_choose",
+      entityType: "tablet_device",
+      entityId: t.device.id,
+      after: { employeeId },
+      source: "tablette",
+    });
   });
   return token;
 }
@@ -794,20 +798,28 @@ export async function unpairOwnDevice(
 ): Promise<{ mode: TabletMode } | null> {
   if (!token || token.length > 100) return null;
   return withoutTenant(async () => {
-    const [d] = await dbx
-      .update(schema.tabletDevices)
-      .set({ tokenHash: null, pairedAt: null, operatorEmployeeId: null, operatorTokenHash: null, operatorUntil: null })
-      .where(eq(schema.tabletDevices.tokenHash, sha(token)))
-      .returning();
-    if (!d) return null;
-    await writeAudit(dbx, {
-      organizationId: d.organizationId,
-      userId: d.serviceUserId ?? d.createdBy,
-      action: "tablet.unpaired_on_device",
-      entityType: "tablet_device",
-      entityId: d.id,
-      after: { name: d.name, at: now.toISOString() },
+    return await dbx.transaction(async (tx) => {
+      const [d] = await tx
+        .update(schema.tabletDevices)
+        .set({
+          tokenHash: null,
+          pairedAt: null,
+          operatorEmployeeId: null,
+          operatorTokenHash: null,
+          operatorUntil: null,
+        })
+        .where(eq(schema.tabletDevices.tokenHash, sha(token)))
+        .returning();
+      if (!d) return null;
+      await writeAudit(tx, {
+        organizationId: d.organizationId,
+        userId: d.serviceUserId ?? d.createdBy,
+        action: "tablet.unpaired_on_device",
+        entityType: "tablet_device",
+        entityId: d.id,
+        after: { name: d.name, at: now.toISOString() },
+      });
+      return { mode: d.mode as TabletMode };
     });
-    return { mode: d.mode as TabletMode };
   });
 }

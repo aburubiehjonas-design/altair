@@ -224,23 +224,26 @@ export async function checkListing(
     checkedBy: ctx.userId,
     checkedAt: new Date(),
   };
-  const [row] = await dbx
-    .insert(sl)
-    .values({
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(sl)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: v.establishmentId,
+        directory: v.directory,
+        ...values,
+      })
+      .onConflictDoUpdate({ target: [sl.establishmentId, sl.directory], set: values })
+      .returning();
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      establishmentId: v.establishmentId,
-      directory: v.directory,
-      ...values,
-    })
-    .onConflictDoUpdate({ target: [sl.establishmentId, sl.directory], set: values })
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.listing.nap_check",
-    entityType: "seo_listing",
-    entityId: row!.id,
-    after: { directory: v.directory, mismatches: values.mismatches },
+      userId: ctx.userId,
+      action: "seo.listing.nap_check",
+      entityType: "seo_listing",
+      entityId: row!.id,
+      after: { directory: v.directory, mismatches: values.mismatches },
+    });
+    return row;
   });
   return row!;
 }

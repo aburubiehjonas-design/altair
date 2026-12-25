@@ -205,21 +205,28 @@ export async function setMonthlyReport(
     .from(RS)
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
   const by = on ? ctx.userId : null;
-  await dbx
-    .insert(RS)
-    .values({ establishmentId: est.id, organizationId: ctx.organizationId, monthlyReportBy: by, updatedBy: ctx.userId })
-    .onConflictDoUpdate({
-      target: RS.establishmentId,
-      set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(RS)
+      .values({
+        establishmentId: est.id,
+        organizationId: ctx.organizationId,
+        monthlyReportBy: by,
+        updatedBy: ctx.userId,
+      })
+      .onConflictDoUpdate({
+        target: RS.establishmentId,
+        set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "marketing.monthly_report_setting",
+      entityType: "establishment",
+      entityId: est.id,
+      before: { monthlyReportBy: before?.by ?? null },
+      after: { monthlyReportBy: by },
     });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "marketing.monthly_report_setting",
-    entityType: "establishment",
-    entityId: est.id,
-    before: { monthlyReportBy: before?.by ?? null },
-    after: { monthlyReportBy: by },
   });
   const today = todayParis(now),
     month = previousMonth(today.slice(0, 7));
