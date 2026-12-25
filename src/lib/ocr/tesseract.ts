@@ -248,7 +248,13 @@ export async function ocrBest(
   score: (text: string) => number,
   sufficient: number,
 ): Promise<string> {
-  const texts = await ocrReadings(bytes, mime, (all) => Math.max(...all.map(score)) >= sufficient);
+  // Un scan de plusieurs pages est déjà à la bonne taille : deux lectures suffisent, la troisième ferait attendre pour rien.
+  const most = mime === "application/pdf" ? 2 : 3;
+  const texts = await ocrReadings(
+    bytes,
+    mime,
+    (all) => all.length >= most || Math.max(...all.map(score)) >= sufficient,
+  );
   return texts.reduce((best, t) => (score(t) > score(best) ? t : best));
 }
 
