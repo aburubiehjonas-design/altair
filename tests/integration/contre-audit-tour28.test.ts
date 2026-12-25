@@ -10,7 +10,7 @@ import { connexionCommuneTenue } from "@/lib/services/core/sync-journal";
 import { disconnectMail, MAIL_PROVIDER, saveMailSettings } from "@/lib/services/core/mail";
 import { disconnectGoogleAccount, GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { renderPendingImages } from "@/lib/services/marketing/social";
+import { renderPendingImages } from "@/lib/services/marketing/social-images";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";

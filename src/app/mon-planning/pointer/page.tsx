@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { phoneClockOpen } from "@/lib/services/team/clock";
+import { phoneClockOpen } from "@/lib/services/team/clock-telephone";
 import { PunchScreen } from "@/components/team/my-space/punch-screen";
 
 export const metadata: Metadata = { title: "Pointer" };

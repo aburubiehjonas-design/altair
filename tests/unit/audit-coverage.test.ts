@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
   "close-invites.ts":
     "annule les liens d'invitation dans la transaction d'un service qui écrit déjà le retrait d'accès ou le mot de passe fixé",
   "connexions-coupees.ts":
@@ -41,6 +42,8 @@ const EXEMPT: Record<string, string> = {
     "mesures de vitesse anonymes (route, métrique, valeur) et leur purge à 30 jours : aucune action d'une personne à tracer",
   "sync-journal.ts": "journal technique des synchronisations (integration_sync_runs), il est lui-même une trace",
   "sensitive-views.ts": "journal des consultations sensibles, il est lui-même une trace",
+  "preuves-pointage.ts":
+    "déplacement technique des preuves de pointage entre la base et le dossier (C12-010) : même contenu, seul le stockage change ; le planificateur trace le lot",
   "file-encryption.ts":
     "chiffrement en place des anciennes pièces (A-06) : même contenu, seul le stockage change ; le planificateur trace le lot",
   "delivery-alerts.ts": "marque « notification envoyée » sur la commande, pour ne pas renvoyer deux fois",

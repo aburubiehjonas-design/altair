@@ -10,7 +10,7 @@ import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { requestSignature, resendSignature, sendSignatureCode } from "@/lib/services/team/signatures";
 import { createPayslipBatch, distributePayslipBatch } from "@/lib/services/team/payslip-batches";
-import { approveEvent, cancelEvent } from "@/lib/services/team/clock";
+import { approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { cancelRegisterEntry } from "@/lib/services/compliance/registers";
 import { login } from "@/lib/services/core/auth";
 import { noteLoginDevice } from "@/lib/services/account/login-devices";

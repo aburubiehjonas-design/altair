@@ -5,7 +5,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
-import { weekBoard } from "@/lib/services/team/clock";
+import { weekBoard } from "@/lib/services/team/clock-tableaux";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";

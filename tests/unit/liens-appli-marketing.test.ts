@@ -22,7 +22,7 @@ describe("Liens des notifications Marketing", () => {
   });
 
   it("anciens avis à relire : la liste s'ouvre sur « À répondre » ; publications non parues : sur « En échec »", () => {
-    expect(lire("review-autopublish")).toContain('href: "/reputation?f=a_repondre"');
-    expect(lire("social")).toContain("#en-echec`");
+    expect(lire("avis-auto-anciens")).toContain('href: "/reputation?f=a_repondre"');
+    expect(lire("social-envoi")).toContain("#en-echec`");
   });
 });

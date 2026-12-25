@@ -22,26 +22,28 @@ import {
 } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
 import { previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
+import { AWAITING_API, AWAITING_GOOGLE, SETTINGS_RHYTHM_CHANGED } from "@/lib/services/marketing/google-posts-commun";
 import {
-  AWAITING_API,
-  AWAITING_GOOGLE,
-  SETTINGS_RHYTHM_CHANGED,
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
-  expireGoogleDrafts,
-  generateGooglePostDrafts,
-  getGooglePostSettings,
   listGooglePosts,
-  publishDueGooglePosts,
   publishGooglePostNow,
-  readPublicGooglePostImage,
-  regenerateSuggestion,
   retryGooglePost,
-  saveGooglePostSettings,
-  setGooglePostAutopublish,
   updateGooglePost,
 } from "@/lib/services/marketing/google-posts";
+import {
+  expireGoogleDrafts,
+  generateGooglePostDrafts,
+  regenerateSuggestion,
+} from "@/lib/services/marketing/google-posts-brouillons";
+import {
+  getGooglePostSettings,
+  saveGooglePostSettings,
+  setGooglePostAutopublish,
+} from "@/lib/services/marketing/google-posts-reglages";
+import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
+import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -615,6 +617,48 @@ describe("validation et publication", () => {
     await setGooglePostAutopublish(A.ctx, est1, false, null, day);
     expect(await postOf(p!.id)).toMatchObject({ status: "brouillon", nextAttemptAt: null });
     await setGooglePostAutopublish(A.ctx, est1, true, "PUBLIER AUTOMATIQUEMENT", day);
+    // Annonce d'une fermeture retirée du calendrier depuis : retenue avec sa raison, jamais envoyée seule (C04-211).
+    await db
+      .update(G)
+      .set({
+        status: "planifie",
+        nextAttemptAt: day,
+        source: "horaires",
+        sourceKey: "00000000-0000-4000-8000-000000000211",
+        facts: { source: "horaires", day: "2026-12-10", until: null },
+      })
+      .where(eq(G.id, p!.id));
+    expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+    expect(await postOf(p!.id)).toMatchObject({
+      status: "brouillon",
+      lastError: expect.stringMatching(/n'est plus dans le calendrier/),
+    });
+    // Photo retirée de la photothèque depuis : retenue aussi (C04-216).
+    const [gone] = await db
+      .insert(schema.mediaAssets)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est1,
+        title: "Photo retirée",
+        source: "upload",
+        mime: "image/jpeg",
+        data: Buffer.from("x"),
+        size: 1,
+        sha256: "c04-216",
+        archivedAt: day,
+      })
+      .returning({ id: schema.mediaAssets.id });
+    const kept = { source: p!.source, sourceKey: p!.sourceKey, facts: p!.facts };
+    await db
+      .update(G)
+      .set({ ...kept, status: "planifie", nextAttemptAt: day, photoMediaId: gone!.id })
+      .where(eq(G.id, p!.id));
+    expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+    expect(await postOf(p!.id)).toMatchObject({
+      status: "brouillon",
+      lastError: expect.stringMatching(/photo a été retirée/),
+    });
+    await db.update(G).set({ photoMediaId: null }).where(eq(G.id, p!.id));
     await publishGooglePostNow(A.ctx, p!.id, day);
     const pub = await publishDueGooglePosts(later(1, day), null, db, fake);
     expect(pub.published).toBe(1);

@@ -32,7 +32,7 @@ import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
-import { runClockAutoApply } from "@/lib/services/team/clock";
+import { runClockAutoApply } from "@/lib/services/team/clock-validation";
 import { runApeRefresh } from "@/lib/services/account/ape-refresh";
 import { runAutoSyncs } from "@/lib/services/account/connect";
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
@@ -43,7 +43,8 @@ import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
-import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { entretenirDossierPreuves } from "@/lib/services/team/preuves-pointage";
+import { purgeExpiredPunchProofs } from "@/lib/services/team/clock-preuves";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
@@ -55,7 +56,7 @@ import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
 import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
-import { runGooglePosts } from "@/lib/services/marketing/google-posts";
+import { runGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { runPresenceAlerts } from "@/lib/services/marketing/presence";
@@ -73,7 +74,8 @@ import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
-import { refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/marketing/social";
+import { refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { renderPendingImages } from "@/lib/services/marketing/social-images";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -478,6 +480,17 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await purgeExpiredPunchProofs();
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
+      },
+    },
+    // Dossier des preuves (C12-010) : déplacement et ménage, une fois par nuit, après la sauvegarde de 3 h.
+    {
+      name: "dossier des preuves de pointage",
+      quotidienne: true,
+      run: async () => {
+        const r = await entretenirDossierPreuves(now, { hour: parisHour(now) });
+        if (r?.deplaces) info(`preuves de pointage : ${r.deplaces} fichier(s) déplacé(s) entre la base et le dossier`);
+        if (r?.effaces) info(`preuves de pointage : ${r.effaces} fichier(s) sans pointage effacé(s) du dossier`);
+        return r !== null;
       },
     },
     // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).

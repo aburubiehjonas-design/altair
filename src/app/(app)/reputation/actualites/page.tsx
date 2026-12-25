@@ -7,14 +7,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { TOPIC_LABELS, sourceLabel, statusInfo } from "@/lib/google-posts/rules";
-import {
-  accessState,
-  googlePostQueue,
-  isStoppedGooglePost,
-  listGooglePosts,
-  groupBlocked,
-  publishReadiness,
-} from "@/lib/services/marketing/google-posts";
+import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostQueue, isStoppedGooglePost, listGooglePosts } from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -54,7 +48,7 @@ function PostCard({
           {inDay ? p.time : `${frLongDay(p.day, today)} · ${p.time}`}
           {showEst ? ` · ${p.establishmentName}` : ""}
         </span>
-        <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
+        <span className="mt-0.5 line-clamp-3 text-sm leading-snug">{p.summary}</span>
         <span className="block text-xs text-muted">
           {TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}
         </span>

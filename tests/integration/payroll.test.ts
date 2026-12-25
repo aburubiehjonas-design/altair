@@ -5,7 +5,7 @@ import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";

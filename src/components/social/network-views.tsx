@@ -34,18 +34,16 @@ import {
   type SocialStatus,
 } from "@/lib/social/rules";
 import { PAGE_DAYS, inlineMetaPicture } from "@/lib/social/meta";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
-  SocialError,
   getFacebookPage,
   getFacebookRecommendations,
   getInstagramProfile,
   getMetaStatus,
-  getSocialSettings,
-  listPosts,
-  postsNeedingImage,
-  socialPhotoLibrary,
-  socialStats,
-} from "@/lib/services/marketing/social";
+} from "@/lib/services/marketing/social-connexion";
+import { getSocialSettings } from "@/lib/services/marketing/social-reglages";
+import { listPosts, socialStats } from "@/lib/services/marketing/social";
+import { postsNeedingImage, socialPhotoLibrary } from "@/lib/services/marketing/social-images";
 import { getSocialAuto } from "@/lib/services/marketing/social-auto";
 import { todayParis } from "@/lib/web/scope";
 import { ScopeFilter } from "@/components/shell/period-filter";

@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -86,14 +87,16 @@ export default async function ChargesPage({
           {!scope.establishments.length ? (
             <EmptyState title="Aucun établissement accessible" />
           ) : canCreate ? (
-            <ExpenseForm
-              establishments={scope.establishments}
-              defaults={{
-                establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
-                periodStart: scope.period.from,
-                periodEnd: scope.period.to,
-              }}
-            />
+            <PhoneFold label="Saisir une charge">
+              <ExpenseForm
+                establishments={scope.establishments}
+                defaults={{
+                  establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
+                  periodStart: scope.period.from,
+                  periodEnd: scope.period.to,
+                }}
+              />
+            </PhoneFold>
           ) : (
             <Alert tone="info" title="Votre rôle ne permet pas de saisir des charges." />
           )}
@@ -119,8 +122,8 @@ export default async function ChargesPage({
               <PhoneTable className={tableClass} roomy>
                 <thead>
                   <tr>
-                    <th>Période</th>
                     <th>Catégorie / libellé</th>
+                    <th>Période</th>
                     <th className="text-right">HT</th>
                     <th className="text-right">TTC</th>
                     <th>Statut</th>
@@ -134,23 +137,6 @@ export default async function ChargesPage({
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id}>
-                      <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>
-                        {r.recurrence === "none" ? (
-                          <>
-                            {day(r.periodStart)}
-                            <br />
-                            {day(r.periodEnd)}
-                          </>
-                        ) : (
-                          <>
-                            {recurrenceLabel(r.recurrence)}
-                            <br />
-                            dès le {day(r.periodStart)}
-                            <br />
-                            {r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}
-                          </>
-                        )}
-                      </td>
                       <td className="w-full min-w-56 [grid-column:1/-1]">
                         <p className="font-medium">{r.label}</p>
                         {(() => {
@@ -232,6 +218,23 @@ export default async function ChargesPage({
                           {r.supplier ? ` · ${r.supplier}` : ""}
                           {scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}
                         </p>
+                      </td>
+                      <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>
+                        {r.recurrence === "none" ? (
+                          <>
+                            {day(r.periodStart)}
+                            <br />
+                            {day(r.periodEnd)}
+                          </>
+                        ) : (
+                          <>
+                            {recurrenceLabel(r.recurrence)}
+                            <br />
+                            dès le {day(r.periodStart)}
+                            <br />
+                            {r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}
+                          </>
+                        )}
                       </td>
                       <td className="num text-right">{formatEUR(Money.of(r.amountHt))}</td>
                       <td className="num text-right text-muted">{formatEUR(Money.of(r.amountTtc))}</td>

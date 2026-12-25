@@ -141,24 +141,24 @@ export default async function MarketingPage({
                 >
                   <Megaphone className="h-5 w-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block font-medium">{c.title}</span>
+                    <span className="line-clamp-2 font-medium">{c.title}</span>
                     <span className="block text-xs text-muted">
                       {segmentLabel(c.segment)}
                       {scope.selection === "all" ? ` · ${c.establishment}` : ""}
                       {c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}
                     </span>
-                    {c.results && (
-                      <span className="block text-xs" data-campaign-stats>
-                        {c.results.measured > 0 &&
-                          `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
-                        {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
-                        {pluriel(c.results.unsubscribed, "désabonnement")}
-                      </span>
-                    )}
                   </span>
                   <Badge tone={c.status === "envoyee" ? "success" : "neutral"}>
                     {c.status === "envoyee" ? "Envoyée" : "Brouillon"}
                   </Badge>
+                  {c.results && (
+                    <span className="w-full pl-8 text-xs" data-campaign-stats>
+                      {c.results.measured > 0 &&
+                        `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
+                      {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
+                      {pluriel(c.results.unsubscribed, "désabonnement")}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}

@@ -21,8 +21,10 @@ import {
   type CampaignSiteState,
 } from "@/lib/marketing/campaign";
 import { establishmentConnections, locationOf } from "@/lib/services/marketing/google-connection";
-import { GooglePostError, draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
-import { META_PROVIDER, SocialError, draftCampaignSocialPost } from "@/lib/services/marketing/social";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
+import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
+import { draftCampaignSocialPost } from "@/lib/services/marketing/social";
 
 export { CampaignError };
 const GC = schema.groupCampaigns,

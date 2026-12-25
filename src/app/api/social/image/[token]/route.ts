@@ -1,4 +1,4 @@
-import { readPublicPostImage } from "@/lib/services/marketing/social";
+import { readPublicPostImage } from "@/lib/services/marketing/social-images";
 
 export const dynamic = "force-dynamic";
 

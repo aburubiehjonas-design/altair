@@ -10,7 +10,7 @@ import { addQuote } from "@/lib/services/compliance/maintenance-repairs";
 import { disconnectPennylane, savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
 import { adjustLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
 import { connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/group-bookings";
-import { saveMetaConnection } from "@/lib/services/marketing/social";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { addHourBankCorrection } from "@/lib/services/team/hour-bank";
 import { addLeaveAdjustment } from "@/lib/services/team/leave";
 import { createEmployee } from "@/lib/services/team/team";

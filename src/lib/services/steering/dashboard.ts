@@ -10,7 +10,7 @@ import { Money } from "@/lib/finance";
 import { treasury } from "@/lib/services/finance/bank-tresorerie";
 import { dayAgenda } from "@/lib/services/reservations/reservations-agenda";
 import { listReviews } from "@/lib/services/marketing/reputation";
-import { dayBoard } from "@/lib/services/team/clock";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import { dayTasks } from "@/lib/services/steering/tasks";
 
 export interface BankTile {

@@ -21,16 +21,13 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { estInfo, gatherCommonFacts } from "@/lib/services/marketing/post-facts";
+import { closedDays, estInfo, gatherCommonFacts } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
-import {
-  DEFAULT_SOCIAL_SETTINGS,
-  SocialError,
-  activeConnection,
-  marketingManagers,
-  socialPhotoQueue,
-  toJpeg,
-} from "@/lib/services/marketing/social";
+import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { marketingManagers } from "@/lib/services/marketing/social-envoi";
+import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
 import { automationState } from "@/lib/services/steering/automations";
 import {
   addDaysIso,
@@ -360,7 +357,8 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     );
     // Une photo n'est le sujet que si elle n'est pas parue depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
     const rested = !photo.lastUse || addDaysIso(parisDay(new Date(photo.lastUse)), st.repeatDays) <= day;
-    if (st.srcPhotos && rested)
+    const closed = await closedDays(st.organizationId, st.establishmentId, day, day, dbx);
+    if (st.srcPhotos && rested && !closed.length)
       facts.push({ source: "photo", key: `${photo.id}:${day}`, title: photoSubject(photo.title), mediaId: photo.id });
     const recent = await dbx
       .select({ source: P.source })

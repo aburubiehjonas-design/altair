@@ -4,25 +4,26 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
-  SocialError,
   approvePost,
-  attachPostImage,
   cancelPost,
-  chooseMetaPage,
-  disconnectMeta,
-  getMetaStatus,
   getPost,
-  metaBack,
-  pageHoursFrom,
-  rememberSocialChoices,
   retryPost,
-  saveFacebookPage,
-  saveMetaConnection,
   schedulePhotoPost,
   scheduleVideoPost,
   updatePost,
 } from "@/lib/services/marketing/social";
+import { attachPostImage } from "@/lib/services/marketing/social-images";
+import {
+  chooseMetaPage,
+  disconnectMeta,
+  getMetaStatus,
+  metaBack,
+  saveMetaConnection,
+} from "@/lib/services/marketing/social-connexion";
+import { pageHoursFrom, saveFacebookPage } from "@/lib/services/marketing/social-page";
+import { rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
 import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";

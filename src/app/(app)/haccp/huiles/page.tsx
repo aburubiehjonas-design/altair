@@ -92,7 +92,6 @@ export default async function OilsPage({
                         <th className="text-right">T°</th>
                         <th className="text-right">Polaires</th>
                         <th>Conformité</th>
-                        <th>Fait par</th>
                         <th>
                           <span className="sr-only">Actions</span>
                         </th>
@@ -101,15 +100,26 @@ export default async function OilsPage({
                     <tbody>
                       {rows.map(({ check: c, fryer, by }) => (
                         <tr key={c.id} className={c.cancelledAt ? "ligne-annulee" : undefined}>
-                          <td className="num whitespace-nowrap">{fmtDateTime(c.checkedAt)}</td>
+                          <td className="num whitespace-nowrap">
+                            {fmtDateTime(c.checkedAt)}
+                            <p className="text-xs font-normal text-muted">par {by}</p>
+                          </td>
                           <td data-label="Bac">{fryer}</td>
                           <td data-label="Type" className="text-xs">
                             {oilCheckKindLabel(c.kind).split(" (")[0]}
                           </td>
-                          <td data-label="T°" className="num whitespace-nowrap text-right">
+                          <td
+                            data-label="T°"
+                            data-vide={c.temperature ? undefined : ""}
+                            className="num whitespace-nowrap text-right"
+                          >
                             {c.temperature ? formatTemperature(c.temperature) : "—"}
                           </td>
-                          <td data-label="Polaires" className="num whitespace-nowrap text-right">
+                          <td
+                            data-label="Polaires"
+                            data-vide={c.polarPct ? undefined : ""}
+                            className="num whitespace-nowrap text-right"
+                          >
                             {c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}
                           </td>
                           <td data-label="Conformité">
@@ -127,9 +137,6 @@ export default async function OilsPage({
                                 <Badge>Annulé</Badge> {c.cancelReason}
                               </p>
                             )}
-                          </td>
-                          <td data-label="Fait par" className="text-xs">
-                            {by}
                           </td>
                           <td data-coin className="text-right">
                             {canManage && !c.cancelledAt && (

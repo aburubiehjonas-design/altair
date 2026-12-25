@@ -29,7 +29,7 @@ import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction, setPublicPageAction } from "./actions";
 import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/marketing/visibility";
 import { GoogleSections } from "./google-sections";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";

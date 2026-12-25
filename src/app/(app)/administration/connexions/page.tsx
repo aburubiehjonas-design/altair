@@ -18,7 +18,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { cashpadOffered, moduleVisible, viewOf } from "@/lib/modules/packs";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getMailSettings } from "@/lib/services/core/mail";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";

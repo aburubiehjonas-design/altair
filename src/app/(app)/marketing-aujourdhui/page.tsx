@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FreshMarketing } from "@/components/social/fresh-marketing";
@@ -128,11 +129,12 @@ export default async function MarketingTodayPage({
             {t.groups.next.map((g) => (
               <li key={g.id}>
                 <Link href={`/groupes/${g.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                  <span className="num w-20 shrink-0 font-semibold">
+                  <span className="num w-24 shrink-0 whitespace-nowrap font-semibold">
                     {frDay(g.day)} {g.time.slice(0, 5)}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {g.name} · {g.pax} couverts
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2">{g.name}</span>
+                    <span className="block text-xs text-muted">{pluriel(g.pax, "couvert")}</span>
                   </span>
                   {g.toValidate && <Badge tone="warning">À valider</Badge>}
                 </Link>
@@ -160,15 +162,14 @@ export default async function MarketingTodayPage({
               {t.posts.map((p) => (
                 <li key={p.id}>
                   <Link href={`/reseaux-sociaux/${p.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                    <span className="num w-20 shrink-0 font-semibold">
+                    <span className="num w-24 shrink-0 whitespace-nowrap font-semibold">
                       {frDay(p.day)} {p.time}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{p.caption}</span>
-                    {p.status === "a_valider" ? (
-                      <Badge tone="warning">À valider</Badge>
-                    ) : (
-                      <span className="text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
-                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2">{p.caption}</span>
+                      <span className="block text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
+                    </span>
+                    {p.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                   </Link>
                 </li>
               ))}

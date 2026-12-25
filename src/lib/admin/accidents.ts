@@ -38,3 +38,41 @@ export function declareBy(known: Date, department: string | null): ParisMoment {
   const { date, time } = parisMoment(known);
   return { date: next(next(date)), time: off(date) ? "23:59" : time };
 }
+
+export type AccidentKind = "accident_travail" | "accident_trajet";
+
+/** Un arrêt pour accident, réuni à partir des jours posés au planning. */
+export interface AccidentStop {
+  employeeId: string;
+  kind: AccidentKind;
+  /** Premier et dernier jour posés. */
+  from: string;
+  to: string;
+  /** Premier moment où un de ces jours a été noté. */
+  notedAt: Date;
+}
+
+/** Deux périodes forment un seul arrêt quand trois jours au plus les séparent (repos de la semaine, prolongation). */
+export const sameStop = (a: { from: string; to: string }, b: { from: string; to: string }) =>
+  a.from <= addDays(b.to, 4) && b.from <= addDays(a.to, 4);
+
+/** Le planning garde une ligne par jour : les jours qui se suivent, repos compris, forment un seul arrêt. */
+export function accidentStopsOf(
+  days: readonly { employeeId: string; kind: AccidentKind; date: string; notedAt: Date }[],
+): AccidentStop[] {
+  const last = new Map<string, AccidentStop>();
+  const out: AccidentStop[] = [];
+  for (const d of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+    const key = `${d.employeeId}|${d.kind}`;
+    const s = last.get(key);
+    if (s && sameStop(s, { from: d.date, to: d.date })) {
+      s.to = d.date;
+      if (d.notedAt < s.notedAt) s.notedAt = d.notedAt;
+      continue;
+    }
+    const stop = { employeeId: d.employeeId, kind: d.kind, from: d.date, to: d.date, notedAt: d.notedAt };
+    last.set(key, stop);
+    out.push(stop);
+  }
+  return out;
+}

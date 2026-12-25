@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
@@ -11,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   try {
     const f = await hygieneProofFile(s.ctx, (await params).id);
     if (!f) return new Response("Attestation introuvable", { status: 404 });
-    const name = f.fileName.replace(/[^\w.-]/g, "_");
+    const name = nomSur(f.fileName, f.mime).replace(/[^\w.-]/g, "_");
     return new Response(new Uint8Array(f.data), {
       headers: {
         "Content-Type": f.mime,

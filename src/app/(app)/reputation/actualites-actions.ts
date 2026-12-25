@@ -4,20 +4,19 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import {
-  GooglePostError,
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
   publishGooglePostNow,
-  regenerateSuggestion,
   removeFromGoogle,
   retryGooglePost,
-  saveGooglePostSettings,
-  setGooglePostAutopublish,
   updateGooglePost,
   type GooglePostContent,
 } from "@/lib/services/marketing/google-posts";
+import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
+import { saveGooglePostSettings, setGooglePostAutopublish } from "@/lib/services/marketing/google-posts-reglages";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";

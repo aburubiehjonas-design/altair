@@ -20,11 +20,12 @@ import {
   locationOf,
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
-import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
-import { getMetaStatus, listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
 import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlert } from "@/lib/services/marketing/social-suivi";
 
 const V = schema.reviews;
