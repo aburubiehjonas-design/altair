@@ -689,11 +689,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Restaurants comparés",
-<<<<<<< HEAD
         text: "Hygiène du jour, coût matière, bénéfice : trois tableaux où vos restaurants sont côte à côte. Et IA.LTAIR répond à « Quel restaurant gagne le plus ? ».",
-=======
-        text: "Demandez à IA.LTAIR quel restaurant gagne le plus : il les classe, et dit quand il manque des données pour trancher.",
->>>>>>> origin/main
       },
     ],
     useCases: [

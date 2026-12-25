@@ -260,13 +260,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         a: "Non. Toute l'équipe pointe sur la même tablette, sans badge ni code à retenir.",
       },
       {
-<<<<<<< HEAD
         q: "Un salarié peut-il pointer avec son téléphone ?",
         a: "Oui, si vous l'activez. Vous pouvez aussi régler une zone autour du restaurant : en dehors, le pointage est refusé. ALTAIR garde la distance, jamais sa position.",
       },
       {
-=======
->>>>>>> origin/main
         q: "Et si Internet coupe à l'heure du service ?",
         a: "La borne continue. Les pointages restent sur la tablette et partent au retour du réseau. Le responsable les accepte avant qu'ils comptent dans les heures.",
       },
