@@ -16,6 +16,7 @@ import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import {
+  MAX_NOTE_PAGES,
   SupplierControlError,
   acknowledgeSupplierGaps,
   deliveryNoteControl,
@@ -275,6 +276,37 @@ describe("Bon de livraison photographié", () => {
     expect(by("Tomates grappe").gaps).toEqual(["prix"]);
     // Page retirée : retour au bon d'une page.
     await removeDeliveryNoteScan(A.ctx, po, r.scanId);
+    expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
+  });
+
+  it("deux pages envoyées ensemble : une seule passe, l'autre est redemandée ; 15 pages au plus (C13-129)", async () => {
+    const page = (nom: string) =>
+      scanDeliveryNote(
+        A.ctx,
+        po,
+        note({
+          ...BL,
+          lignes: [{ libelle: nom, quantite: "2", unite: "kg", prix_unitaire_ht: "3,00", montant_ht: "6,00" }],
+        }),
+        undefined,
+        undefined,
+        false,
+        true,
+      );
+    const first = (await deliveryNoteControl(A.ctx, po)).scan!;
+    const r = await Promise.allSettled([page("Poireaux"), page("Navets")]);
+    const refus = r.filter((x): x is PromiseRejectedResult => x.status === "rejected");
+    expect(refus.map((x) => (x.reason as Error).message)).toEqual([
+      "Une autre page vient d'être ajoutée à ce bon : renvoyez celle-ci.",
+    ]);
+    const S = schema.deliveryNoteScans;
+    const deux = (await deliveryNoteControl(A.ctx, po)).scan!;
+    await db
+      .update(S)
+      .set({ extracted: { ...deux.extracted!, pages: Array.from({ length: MAX_NOTE_PAGES - 1 }, () => first.id) } })
+      .where(eq(S.id, deux.id));
+    await expect(page("Radis")).rejects.toThrow("15 pages au plus");
+    await removeDeliveryNoteScan(A.ctx, po, deux.id);
     expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
   });
 

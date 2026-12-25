@@ -35,6 +35,7 @@ import { resolveItemContent } from "@/lib/finance/stock";
 import { parseDeliveryNoteText, readQuality } from "@/lib/ocr/delivery-note-text";
 import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -57,6 +58,8 @@ export class PhotoTurnedError extends SupplierControlError {
 }
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
 export const MAX_NOTE_BYTES = 4_500_000;
+/** Pages d'un même bon : au-delà, la liste des lignes et la pièce jointe à la réclamation grossiraient sans fin (C13-129). */
+export const MAX_NOTE_PAGES = 15;
 /** Fenêtre des alertes « écart fournisseur » (jours). */
 export const SUPPLIER_ALERT_DAYS = 30;
 /** Une facture Pennylane est cherchée de 7 jours avant à 45 jours après la livraison. */
@@ -268,6 +271,10 @@ export async function scanDeliveryNote(
   const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
   if (nextPage && (previous?.status !== "lu" || !previous.extracted))
     throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+  if ((previous?.extracted?.pages?.length ?? 0) + 1 >= MAX_NOTE_PAGES)
+    throw new SupplierControlError(
+      `Un bon de livraison se lit en ${MAX_NOTE_PAGES} pages au plus. Les pages déjà lues sont gardées.`,
+    );
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -350,6 +357,10 @@ export async function scanDeliveryNote(
     };
   }
   const scan = await dbx.transaction(async (tx) => {
+    // Deux pages envoyées au même instant partaient de la même lecture : l'une effaçait les lignes de l'autre (C13-129).
+    await unSeulGeste(tx, `bon-livraison:${o.id}`);
+    if (previous && (await latestScan(ctx, o.id, tx))?.id !== previous.id)
+      throw new SupplierControlError("Une autre page vient d'être ajoutée à ce bon : renvoyez celle-ci.");
     const [row] = await tx
       .insert(schema.deliveryNoteScans)
       .values({

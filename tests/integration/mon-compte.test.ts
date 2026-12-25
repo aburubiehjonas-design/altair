@@ -41,7 +41,7 @@ const openLinks = (id: string) =>
     .select()
     .from(schema.accountInvites)
     .where(and(eq(schema.accountInvites.userId, id), isNull(schema.accountInvites.usedAt)));
-const resetLink = (t: Tenant) => createResetToken(db, t.org.id, t.userId, t.userId, 60_000);
+const resetLink = (t: Tenant) => db.transaction((tx) => createResetToken(tx, t.org.id, t.userId, t.userId, 60_000));
 const sessionOf = async (t: Tenant, ua: string) => {
   const { token } = await createSession(t.userId, { ip: "203.0.113.9", userAgent: ua });
   expect(token).toBeTruthy();

@@ -433,7 +433,7 @@ describe("navigateur abonné", () => {
     await removePushSubscription(staff, revenu!);
     expect(await keepPushDevice(staff, web("perdu"), false)).toBeNull();
     // Mot de passe oublié, demandé depuis un appareil inconnu : tout s'éteint.
-    const lien = await createResetToken(db, A.org.id, staff.userId, A.ctx.userId, 3_600_000);
+    const lien = await db.transaction((tx) => createResetToken(tx, A.org.id, staff.userId, A.ctx.userId, 3_600_000));
     await completePasswordReset(lien.token, "EncoreUnBonMotDePasse-44", meta);
     expect(await actifs(staff.userId)).toEqual([]);
   });
