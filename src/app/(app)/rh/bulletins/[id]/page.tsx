@@ -72,10 +72,12 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
         ></Alert>
       )}
       {editable && already.length > 0 && (
-        <Alert
-          tone="info"
-          title={`Déjà un bulletin ${deMois(monthLabel(b.period))} pour : ${already.map((e) => e.name).join(", ")}.`}
-        />
+        <div className="mt-3">
+          <Alert
+            tone="info"
+            title={`Déjà un bulletin ${deMois(monthLabel(b.period))} pour : ${already.map((e) => e.name).join(", ")}.`}
+          />
+        </div>
       )}
       <Card className="mt-4">
         <CardTitle>Pages</CardTitle>
@@ -108,8 +110,9 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                 ? null
                 : (() => {
                     const table = (
-                      <div className="overflow-x-auto">
-                        <table className={tableClass} data-batch-pages={grp.key}>
+                      <div className="@container overflow-x-auto">
+                        {/* Au téléphone, le choix du salarié était hors de l'écran, à droite (C02-167). */}
+                        <table className={cn(tableClass, "@max-lg:table-cartes")} data-batch-pages={grp.key}>
                           <thead>
                             <tr>
                               <th>Page</th>
@@ -126,7 +129,10 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                                 className={cn(!p.employeeId && p.reason !== "recap" && "[&_td]:bg-ko-mist")}
                               >
                                 <td className="whitespace-nowrap">
-                                  <b>{p.page}</b>{" "}
+                                  <b>
+                                    <span className="sm:hidden">Page </span>
+                                    {p.page}
+                                  </b>{" "}
                                   <a
                                     href={`/rh/bulletins/${b.id}/page/${p.page}`}
                                     target="_blank"
@@ -136,11 +142,13 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                                     Voir
                                   </a>
                                 </td>
-                                <td className="max-w-88 text-xs text-muted">{p.excerpt || "(aucun texte)"}</td>
+                                <td className="col-span-full max-w-88 text-xs text-muted">
+                                  {p.excerpt || "(aucun texte)"}
+                                </td>
                                 <td className={cn("text-xs font-semibold", TONE[p.reason as PageMatchReason])}>
                                   {MATCH_REASON_LABEL[p.reason as PageMatchReason] ?? p.reason}
                                 </td>
-                                <td>
+                                <td className="col-span-full">
                                   <Select
                                     name={`page-${p.page}`}
                                     defaultValue={p.employeeId ?? ""}
