@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3400.0)** : audit 360°, chantier 21 (Google), tour 41 : réponse propre aux notes sans texte, compliments justes, actualités sans fait inventé (C21-145 à C21-147).
+**25/12/2026 (v0.2268.0)** : audit 360°, chantier 21 (Google), tour 41 : réponse propre aux notes sans texte, compliments justes, actualités sans fait inventé (C21-145 à C21-147).
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
