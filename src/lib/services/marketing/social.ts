@@ -98,6 +98,7 @@ import { DomainError, raisonLisible } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { logged } from "@/lib/fallback";
 import { readyVideo } from "@/lib/services/marketing/social-video";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class SocialError extends DomainError {}
 export const META_PROVIDER = "meta";
@@ -1839,7 +1840,7 @@ export async function loadBrand(organizationId: string, establishmentId: string,
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)),
     );
   const [b] = await dbx
-    .select()
+    .select(sansFichiers(B))
     .from(B)
     .where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, organizationId)));
   return {

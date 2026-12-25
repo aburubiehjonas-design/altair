@@ -63,6 +63,7 @@ import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { garder } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class ReviewError extends DomainError {}
 const V = schema.reviews;
@@ -829,7 +830,7 @@ export async function getSettings(ctx: AccessContext, establishmentId: string, d
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [s] = await dbx
-    .select()
+    .select(sansFichiers(schema.reputationSettings))
     .from(schema.reputationSettings)
     .where(eq(schema.reputationSettings.establishmentId, establishmentId));
   // Fiche Google reliée : son lien « laisser un avis » est repris tel quel (v0.303) ; le lien collé à la main sert sinon.
