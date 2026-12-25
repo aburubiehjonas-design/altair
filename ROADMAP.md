@@ -16,6 +16,8 @@
 **25/12/2026 (v0.2163.0)** : audit 360°, chantier 13 (cybersécurité), tour 56 : recherche automatique des lectures de texte trop lentes dans tout le code.
 
 **25/12/2026 (v0.2164)** : Google (audit 360°, chantier 21, tour 38) : pages Mots-clés, compte Google et rythme des actualités plus claires, faits graves courts en langue étrangère retenus.
+**25/12/2026 (v0.2167.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
+
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
 **25/12/2026 (v0.2113)** : Google (audit 360°, chantier 21, tour 37) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture, sauf fait grave.
