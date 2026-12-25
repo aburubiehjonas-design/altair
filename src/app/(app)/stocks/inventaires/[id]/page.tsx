@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { AskForm } from "@/components/ui/ask-form";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -252,28 +253,33 @@ export default async function InventoryPage({
                               <th colSpan={3} className="max-md:hidden" aria-hidden />
                               <th className="num text-right text-sm">{formatEUR(g.value)}</th>
                             </tr>
-                            {lines
-                              .filter((l) => inventoryGroupOf(l.category) === g.code)
-                              .map((l) => (
-                                <tr key={l.line.id}>
-                                  <td>
-                                    {l.name}
-                                    <span className="num block text-xs text-muted md:hidden">
+                            <StagedRows
+                              first={40}
+                              rows={lines
+                                .filter((l) => inventoryGroupOf(l.category) === g.code)
+                                .map((l) => (
+                                  <tr key={l.line.id}>
+                                    <td>
+                                      {l.name}
+                                      <span className="num block text-xs text-muted md:hidden">
+                                        {unitCount(l.line.quantity, l.unit)}
+                                        {l.line.unitCost ? ` × ${formatUnitPrice(l.line.unitCost)}` : ""} ·{" "}
+                                        {catLabel(l.category)}
+                                      </span>
+                                    </td>
+                                    <td className="text-xs text-muted max-md:hidden">{catLabel(l.category)}</td>
+                                    <td className="num text-right max-md:hidden">
                                       {unitCount(l.line.quantity, l.unit)}
-                                      {l.line.unitCost ? ` × ${formatUnitPrice(l.line.unitCost)}` : ""} ·{" "}
-                                      {catLabel(l.category)}
-                                    </span>
-                                  </td>
-                                  <td className="text-xs text-muted max-md:hidden">{catLabel(l.category)}</td>
-                                  <td className="num text-right max-md:hidden">{unitCount(l.line.quantity, l.unit)}</td>
-                                  <td className="num text-right max-md:hidden">
-                                    {l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}
-                                  </td>
-                                  <td className="num text-right">
-                                    {l.line.value ? formatEUR(Money.of(l.line.value)) : "—"}
-                                  </td>
-                                </tr>
-                              ))}
+                                    </td>
+                                    <td className="num text-right max-md:hidden">
+                                      {l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}
+                                    </td>
+                                    <td className="num text-right">
+                                      {l.line.value ? formatEUR(Money.of(l.line.value)) : "—"}
+                                    </td>
+                                  </tr>
+                                ))}
+                            />
                           </tbody>
                         ))}
                     </table>
