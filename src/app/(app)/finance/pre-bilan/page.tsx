@@ -1,10 +1,11 @@
+import { FirstFigures } from "@/components/finance/first-figures";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, explainProfit, formatEUR } from "@/lib/finance";
+import { Money, explainProfit, formatEUR, allMissing } from "@/lib/finance";
 import {
   PreBilanError,
   currentFiscalYear,
@@ -78,6 +79,10 @@ export default async function PreBilanPage({
       else throw e;
     }
   }
+  const empty =
+    !!data &&
+    data.lines.every((l) => [l, ...(l.detail ?? [])].every((x) => x.current === null && x.previous === null)) &&
+    allMissing(data.months.rows.flatMap((r) => [r.line, r.compare?.line].flatMap((l) => (l ? Object.values(l) : []))));
   const explained = data
     ? explainProfit({
         total: data.months.total.line,
@@ -146,115 +151,123 @@ export default async function PreBilanPage({
 
       {data && (
         <>
-          {explained.length > 0 && (
-            <Card data-section="prebilan-explained">
-              <CardTitle hint="Phrases calculées par ALTAIR à partir des chiffres ci-dessous, sans intelligence artificielle payante.">
-                En clair
-              </CardTitle>
-              <ul className="space-y-1.5 text-sm">
-                {explained.map((x) => (
-                  <li key={x.text} className="flex gap-2">
-                    <span
-                      aria-hidden
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${x.tone === "good" ? "bg-success" : x.tone === "bad" ? "bg-danger" : x.tone === "warning" ? "bg-warning" : "bg-muted"}`}
-                    />
-                    <span>{x.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+          {empty ? (
+            <FirstFigures>
+              Aucune vente, aucun achat et aucune charge connus, ni cette année ni la précédente.
+            </FirstFigures>
+          ) : (
+            <>
+              {explained.length > 0 && (
+                <Card data-section="prebilan-explained">
+                  <CardTitle hint="Phrases calculées par ALTAIR à partir des chiffres ci-dessous, sans intelligence artificielle payante.">
+                    En clair
+                  </CardTitle>
+                  <ul className="space-y-1.5 text-sm">
+                    {explained.map((x) => (
+                      <li key={x.text} className="flex gap-2">
+                        <span
+                          aria-hidden
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${x.tone === "good" ? "bg-success" : x.tone === "bad" ? "bg-danger" : x.tone === "warning" ? "bg-warning" : "bg-muted"}`}
+                        />
+                        <span>{x.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
 
-          <Card className="mt-6" data-section="prebilan-result">
-            <CardTitle
-              hint={`${
-                data.fiscalEnd.mixed
-                  ? "Vos sociétés n'ont pas le même mois de clôture : année civile affichée, choisissez un établissement pour voir son exercice."
-                  : data.fiscalEnd.known
-                    ? `Exercice clos fin ${CLOSING[data.fiscalEnd.month - 1]} ${year}.`
-                    : "Exercice supposé civil (1er janvier – 31 décembre) : réglez le mois de clôture dans Réglages › Mes restaurants."
-              } ${data.finished ? "Année complète." : `À date : du ${frDate(data.period.from)} au ${frDate(data.period.to)}, comparé à la même période de ${year - 1}.`}`}
-            >
-              Compte de résultat estimé {year}
-            </CardTitle>
-            <div className="overflow-x-auto">
-              <PhoneTable className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Rubrique</th>
-                    <th>Comptes</th>
-                    <th className="text-right">{year}</th>
-                    <th className="text-right">{year - 1}</th>
-                    <th className="text-right">Variation</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.lines.map((l) => (
-                    <Fragment key={l.key}>
-                      <tr data-line={l.key} className={TOTAL_KEYS.has(l.key) ? "font-semibold" : ""}>
-                        <td>{l.label}</td>
-                        <td className="text-xs text-muted">{l.accounts}</td>
-                        <td className="num text-right">{amount(l.current, { minus: CHARGE_KEYS.has(l.key) })}</td>
-                        <td className="num text-right text-muted">
-                          {amount(l.previous, { minus: CHARGE_KEYS.has(l.key) })}
-                        </td>
-                        <td className="num text-right text-muted">{variation(l.current, l.previous)}</td>
+              <Card className="mt-6" data-section="prebilan-result">
+                <CardTitle
+                  hint={`${
+                    data.fiscalEnd.mixed
+                      ? "Vos sociétés n'ont pas le même mois de clôture : année civile affichée, choisissez un établissement pour voir son exercice."
+                      : data.fiscalEnd.known
+                        ? `Exercice clos fin ${CLOSING[data.fiscalEnd.month - 1]} ${year}.`
+                        : "Exercice supposé civil (1er janvier – 31 décembre) : réglez le mois de clôture dans Réglages › Mes restaurants."
+                  } ${data.finished ? "Année complète." : `À date : du ${frDate(data.period.from)} au ${frDate(data.period.to)}, comparé à la même période de ${year - 1}.`}`}
+                >
+                  Compte de résultat estimé {year}
+                </CardTitle>
+                <div className="overflow-x-auto">
+                  <PhoneTable className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Rubrique</th>
+                        <th>Comptes</th>
+                        <th className="text-right">{year}</th>
+                        <th className="text-right">{year - 1}</th>
+                        <th className="text-right">Variation</th>
                       </tr>
-                      {l.detail?.map((d) => (
-                        <tr key={`${l.key}-${d.label}`} className="text-xs text-muted">
-                          <td className="pl-6">{d.label}</td>
-                          <td />
-                          <td className="num text-right">{amount(d.current, { minus: true })}</td>
-                          <td className="num text-right">{amount(d.previous, { minus: true })}</td>
-                          <td className="num text-right">{variation(d.current, d.previous)}</td>
+                    </thead>
+                    <tbody>
+                      {data.lines.map((l) => (
+                        <Fragment key={l.key}>
+                          <tr data-line={l.key} className={TOTAL_KEYS.has(l.key) ? "font-semibold" : ""}>
+                            <td>{l.label}</td>
+                            <td className="text-xs text-muted">{l.accounts}</td>
+                            <td className="num text-right">{amount(l.current, { minus: CHARGE_KEYS.has(l.key) })}</td>
+                            <td className="num text-right text-muted">
+                              {amount(l.previous, { minus: CHARGE_KEYS.has(l.key) })}
+                            </td>
+                            <td className="num text-right text-muted">{variation(l.current, l.previous)}</td>
+                          </tr>
+                          {l.detail?.map((d) => (
+                            <tr key={`${l.key}-${d.label}`} className="text-xs text-muted">
+                              <td className="pl-6">{d.label}</td>
+                              <td />
+                              <td className="num text-right">{amount(d.current, { minus: true })}</td>
+                              <td className="num text-right">{amount(d.previous, { minus: true })}</td>
+                              <td className="num text-right">{variation(d.current, d.previous)}</td>
+                            </tr>
+                          ))}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </PhoneTable>
+                </div>
+              </Card>
+
+              <Card className="mt-6" data-section="prebilan-months">
+                <CardTitle>Mois par mois</CardTitle>
+                <div className="overflow-x-auto">
+                  <PhoneTable className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Mois</th>
+                        <th className="text-right">CA HT</th>
+                        <th className="text-right">Résultat avant impôt</th>
+                        <th className="text-right">Impôt estimé</th>
+                        <th className="text-right">Résultat après impôt</th>
+                        <th className="text-right">Après impôt {year - 1}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.months.rows.map((r) => (
+                        <tr key={r.key}>
+                          <td>{r.label}</td>
+                          <td className="num text-right">{amount(r.line.revenueHt.value)}</td>
+                          <td className="num text-right">{amount(r.line.profitBeforeTax.value)}</td>
+                          <td className="num text-right text-muted">{amount(r.line.tax.value, { minus: true })}</td>
+                          <td className="num text-right font-medium">{amount(r.line.profitAfterTax.value)}</td>
+                          <td className="num text-right text-muted">
+                            {amount(r.compare?.line.profitAfterTax.value ?? null)}
+                          </td>
                         </tr>
                       ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </PhoneTable>
-            </div>
-          </Card>
-
-          <Card className="mt-6" data-section="prebilan-months">
-            <CardTitle>Mois par mois</CardTitle>
-            <div className="overflow-x-auto">
-              <PhoneTable className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Mois</th>
-                    <th className="text-right">CA HT</th>
-                    <th className="text-right">Résultat avant impôt</th>
-                    <th className="text-right">Impôt estimé</th>
-                    <th className="text-right">Résultat après impôt</th>
-                    <th className="text-right">Après impôt {year - 1}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.months.rows.map((r) => (
-                    <tr key={r.key}>
-                      <td>{r.label}</td>
-                      <td className="num text-right">{amount(r.line.revenueHt.value)}</td>
-                      <td className="num text-right">{amount(r.line.profitBeforeTax.value)}</td>
-                      <td className="num text-right text-muted">{amount(r.line.tax.value, { minus: true })}</td>
-                      <td className="num text-right font-medium">{amount(r.line.profitAfterTax.value)}</td>
-                      <td className="num text-right text-muted">
-                        {amount(r.compare?.line.profitAfterTax.value ?? null)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </PhoneTable>
-            </div>
-            <p className="mt-2 text-xs">
-              <Link
-                className="text-accent hover:underline"
-                href={`/finance/benefice?${new URLSearchParams({ e: scope.selection, from: data.period.from, to: data.period.to, maille: "month", cmp: "same_date" })}`}
-              >
-                Détail par jour, semaine et plat dans Bénéfice
-              </Link>
-            </p>
-          </Card>
+                    </tbody>
+                  </PhoneTable>
+                </div>
+                <p className="mt-2 text-xs">
+                  <Link
+                    className="text-accent hover:underline"
+                    href={`/finance/benefice?${new URLSearchParams({ e: scope.selection, from: data.period.from, to: data.period.to, maille: "month", cmp: "same_date" })}`}
+                  >
+                    Détail par jour, semaine et plat dans Bénéfice
+                  </Link>
+                </p>
+              </Card>
+            </>
+          )}
 
           <Card className="mt-6" data-section="prebilan-checks">
             <CardTitle hint="Contrôles automatiques pour arriver chez l'expert-comptable avec des chiffres complets.">

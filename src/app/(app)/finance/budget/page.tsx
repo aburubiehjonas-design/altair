@@ -15,7 +15,15 @@ import {
   type BudgetLine,
   type HistoryPreview,
 } from "@/lib/services/finance/budget";
-import { BUDGET_BASES, BUDGET_BASIS_LABEL, Money, formatEUR, isBudgetBasis, type BudgetBasis } from "@/lib/finance";
+import {
+  BUDGET_BASES,
+  BUDGET_BASIS_LABEL,
+  Money,
+  formatEUR,
+  isBudgetBasis,
+  type BudgetBasis,
+  allMissing,
+} from "@/lib/finance";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusBadge, formatFigure } from "@/components/finance/figure";
@@ -224,62 +232,66 @@ export default async function BudgetPage({
             </Alert>
           </div>
         )}
-        <div className="overflow-x-auto">
-          <PhoneTable className={tableClass}>
-            <thead>
-              <tr>
-                <th>Indicateur</th>
-                <th className="text-right">Objectif du mois</th>
-                {b.current && <th className="text-right">Objectif à date</th>}
-                <th className="text-right">Réalisé</th>
-                <th className="text-right">Écart</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {b.lines.map((l) => (
-                <tr key={l.key} data-budget-line={l.key}>
-                  <td>{l.label}</td>
-                  <td className="num text-right">{fmtTarget(l, l.target)}</td>
-                  {b.current && (
-                    <td className="num text-right text-muted">
-                      {l.unit === "percent" ? "—" : fmtTarget(l, l.targetToDate)}
-                    </td>
-                  )}
-                  <td className="num text-right">
-                    {l.actual.value === null ? (
-                      <span data-manque={pourquoiManque(l.actual)} className="text-muted">
-                        Donnée manquante
-                      </span>
-                    ) : (
-                      formatFigure(l.actual)
-                    )}
-                  </td>
-                  <td
-                    className={`num text-right font-medium ${l.favourable === true ? "text-success" : l.favourable === false ? "text-danger" : "text-muted"}`}
-                    data-gap
-                  >
-                    {l.unit === "percent"
-                      ? l.gapPts === null
-                        ? "—"
-                        : `${l.gapPts.startsWith("-") ? "" : "+"}${l.gapPts.replace(".", ",")} pt`
-                      : l.attainment === null
-                        ? "—"
-                        : `${l.attainment.replace(".", ",")} % de l'objectif`}
-                  </td>
-                  <td>
-                    <StatusBadge status={l.actual.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </PhoneTable>
-        </div>
-        <p className="mt-2 text-xs text-muted">
-          Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
-          nourriture en % du CA nourriture et boissons en % du CA boissons (comme Mon argent) quand la caisse les
-          distingue, sinon du CA HT ; personnel en % du CA HT ; écart en points.
-        </p>
+        {(b.budgeted > 0 || !allMissing(b.lines.map((l) => l.actual))) && (
+          <>
+            <div className="overflow-x-auto">
+              <PhoneTable className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Indicateur</th>
+                    <th className="text-right">Objectif du mois</th>
+                    {b.current && <th className="text-right">Objectif à date</th>}
+                    <th className="text-right">Réalisé</th>
+                    <th className="text-right">Écart</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.lines.map((l) => (
+                    <tr key={l.key} data-budget-line={l.key}>
+                      <td>{l.label}</td>
+                      <td className="num text-right">{fmtTarget(l, l.target)}</td>
+                      {b.current && (
+                        <td className="num text-right text-muted">
+                          {l.unit === "percent" ? "—" : fmtTarget(l, l.targetToDate)}
+                        </td>
+                      )}
+                      <td className="num text-right">
+                        {l.actual.value === null ? (
+                          <span data-manque={pourquoiManque(l.actual)} className="text-muted">
+                            Donnée manquante
+                          </span>
+                        ) : (
+                          formatFigure(l.actual)
+                        )}
+                      </td>
+                      <td
+                        className={`num text-right font-medium ${l.favourable === true ? "text-success" : l.favourable === false ? "text-danger" : "text-muted"}`}
+                        data-gap
+                      >
+                        {l.unit === "percent"
+                          ? l.gapPts === null
+                            ? "—"
+                            : `${l.gapPts.startsWith("-") ? "" : "+"}${l.gapPts.replace(".", ",")} pt`
+                          : l.attainment === null
+                            ? "—"
+                            : `${l.attainment.replace(".", ",")} % de l'objectif`}
+                      </td>
+                      <td>
+                        <StatusBadge status={l.actual.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </PhoneTable>
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
+              nourriture en % du CA nourriture et boissons en % du CA boissons (comme Mon argent) quand la caisse les
+              distingue, sinon du CA HT ; personnel en % du CA HT ; écart en points.
+            </p>
+          </>
+        )}
       </Card>
 
       {single && (

@@ -13,6 +13,7 @@ import {
   parseMonth,
   recurrenceLabel,
   shiftMonth,
+  allMissing,
 } from "@/lib/finance";
 import { LateSalesAlert } from "@/components/finance/late-sales";
 import { salesArrivals } from "@/lib/services/finance/forecast";
@@ -137,11 +138,13 @@ export default async function FixedChargesPage({
           new Map(scope.establishments.filter((x) => scope.establishmentIds.includes(x.id)).map((x) => [x.id, x.name]))
         }
       />
-      <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
-        <FigureCard figure={r.revenueHt} compact />
-        <FigureCard figure={r.chargesHt} compact lowerIsBetter />
-        <FigureCard figure={r.operatingResult} emphasis compact />
-      </section>
+      {!allMissing([r.revenueHt, r.chargesHt, r.operatingResult]) && (
+        <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
+          <FigureCard figure={r.revenueHt} compact />
+          <FigureCard figure={r.chargesHt} compact lowerIsBetter />
+          <FigureCard figure={r.operatingResult} emphasis compact />
+        </section>
+      )}
       <p className="mt-2 text-xs text-muted">
         {inProgress && (
           <span className="block font-medium" data-month-to-date>
