@@ -44,4 +44,7 @@ describe("Base de données lisible", () => {
     const pages = adminSections(true).flatMap((x) => x.groups.flatMap((g) => g.pages.map((p) => p.href)));
     expect(pages.filter((href) => !screenName(href))).toEqual([]);
   });
+  it("aperçu des mesures : le code d'une carte de fidélité n'est jamais montré (C14-137)", () => {
+    expect(previewCell("client_measures", "route", "/carte/AB12CD34EF", "text")).toBe("[texte]");
+  });
 });
