@@ -31,6 +31,7 @@ import { logged } from "@/lib/fallback";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
 import { KeepInput } from "@/components/shell/keep-input";
 import { CompanySwitch } from "@/components/team/my-space/company-switch";
+import { KeptPunches } from "@/components/team/my-space/kept-punches";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -166,6 +167,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
           <OfflinePlanning savedAt={savedAt} />
           {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
+          {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
