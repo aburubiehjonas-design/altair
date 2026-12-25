@@ -274,6 +274,13 @@ describe("masse salariale estimée dans le résultat (FIN-PAYROLL-001, 002)", ()
     await expect(getOperatingResult(as("chef"), [estA], nov)).rejects.toThrow(PermissionDeniedError);
   });
 
+  it("contrôleur de gestion : voit l'équipe et les totaux, jamais le salaire d'une personne (C02-131)", async () => {
+    const v = await getOperatingResult(as("controller"), [estA], nov);
+    expect(v.payrollLoaded.value).toBe("401.59");
+    expect(v.payrollDetail).toBeUndefined();
+    expect((await getOperatingResult(as("accountant"), [estA], nov)).payrollDetail?.length).toBeGreaterThan(0);
+  });
+
   it("gérant restreint à un établissement : rien de l'autre", async () => {
     await expect(getOperatingResult(as("manager", [estB]), [estA], nov)).rejects.toThrow(PermissionDeniedError);
     const r = await getOperatingResult(as("manager", [estB]), [estB], nov);
