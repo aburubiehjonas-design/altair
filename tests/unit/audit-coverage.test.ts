@@ -16,6 +16,8 @@ const EXEMPT: Record<string, string> = {
     "repère technique « panne signalée » posé avec la notification, aucune donnée du restaurant modifiée",
   "ialtair-oubli.ts":
     "effacement d'une personne inscrit au journal par l'appelant (fiche client, durées de conservation)",
+  "tablet-people.ts":
+    "nom effacé dans la transaction d\'un appelant qui a vérifié le droit et écrit le journal (client supprimé, fin de conservation)",
   "account-erasure.ts":
     "appelé par retention.ts et platform-admin.ts, qui inscrivent eux-mêmes l'effacement au journal",
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",

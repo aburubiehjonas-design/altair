@@ -18,6 +18,7 @@ import { accountLocks, clearAccountFailures } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
+import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { listRequests } from "@/lib/services/platform/platform-feedback";
 import { loadOrg } from "@/lib/services/platform/platform-admin";
@@ -313,9 +314,11 @@ export async function clientUsage(
         .where(and(real, sql`${l.createdAt} > ${since}`))
         .groupBy(l.action),
       dbx
-        .select({ n: sql<number>`count(DISTINCT ${l.userId})::int` })
-        .from(l)
-        .where(and(real, sql`${l.createdAt} > ${since}`)),
+        .execute(
+          sql`SELECT count(DISTINCT ${personOf("audit_log")})::int AS n FROM audit_log ${tabletPeopleJoin("audit_log")}
+            WHERE ${real} AND ${l.createdAt} > ${since}`,
+        )
+        .then((r) => r.rows as { n: number }[]),
       listRequests(adminUserId, { filter: "toutes", organizationId: org.id }, dbx),
     ]);
     const by = new Map<DataRoomModule, number>();
