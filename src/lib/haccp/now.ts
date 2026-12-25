@@ -72,6 +72,21 @@ function spread(t: string[], n: number): string[] {
   return Array.from({ length: n }, (_, i) => t[Math.round((i * (t.length - 1)) / (n - 1))]!);
 }
 
+/**
+ * Tournées du jour encore à faire (C01-212). Un relevé couvre la dernière tournée commencée (une heure avant son heure
+ * limite) ; s'il n'y en a pas, la première à venir. Avant, le premier relevé couvrait toujours la première tournée : celle
+ * de 11 h oubliée, le relevé de 19 h laissait « 19 h 00 en retard », avec un rappel aux responsables pour un relevé fait.
+ */
+export function openSlots(slots: readonly string[], count: number, readTimes?: readonly string[]): string[] {
+  if (!readTimes) return slots.slice(count);
+  const left = [...slots];
+  for (const at of [...readTimes].sort((a, b) => toMinutes(a) - toMinutes(b))) {
+    const started = left.filter((t) => toMinutes(t) - SOON_MINUTES <= toMinutes(at)).length;
+    left.splice(Math.max(started - 1, 0), 1);
+  }
+  return left;
+}
+
 export function taskState(dueBy: string | null, nowHHMM: string, soon = SOON_MINUTES): NowState {
   if (!dueBy) return "maintenant";
   const d = toMinutes(dueBy),
@@ -91,6 +106,8 @@ export type NowEquipment = {
   kind: string;
   perDay: number;
   todayCount: number;
+  /** Heures de service (HH:MM) des relevés du jour. Absentes : les premières tournées sont couvertes d'abord. */
+  readTimes?: readonly string[];
   since?: string | null;
 };
 export type NowCleaning = {
@@ -160,18 +177,14 @@ export const cleaningDueBy = (c: Pick<NowCleaning, "dueBy" | "name" | "evening">
 /**
  * Tâches du jour restant à faire, dans l'ordre : en retard d'abord (la plus ancienne en premier), puis maintenant,
  * puis plus tard, chacune par heure limite. Une tournée de relevés regroupe tous les équipements de la même heure :
- * le k-ième relevé du jour d'un équipement couvre sa k-ième heure.
+ * chaque relevé du jour couvre une tournée (`openSlots`).
  */
 export function buildNowList(i: NowInput): NowTask[] {
   const out: NowTask[] = [];
   const slots = new Map<string, NowEquipment[]>();
   for (const e of i.equipment) {
-    readingSlots(i.readingTimes, e.perDay)
-      .filter((t) => !dueBeforeCreation(t, e.since))
-      .forEach((t, k) => {
-        if (e.todayCount > k) return;
-        slots.set(t, [...(slots.get(t) ?? []), e]);
-      });
+    const due = readingSlots(i.readingTimes, e.perDay).filter((t) => !dueBeforeCreation(t, e.since));
+    for (const t of openSlots(due, e.todayCount, e.readTimes)) slots.set(t, [...(slots.get(t) ?? []), e]);
   }
   for (const [t, list] of slots) {
     out.push({

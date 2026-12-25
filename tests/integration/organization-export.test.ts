@@ -4,6 +4,8 @@ import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addAccident } from "@/lib/services/administratif/administratif-registre";
+import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { extractText, getDocumentProxy } from "unpdf";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createEmployee } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
@@ -141,6 +143,27 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     const all = Object.keys(files).filter((n) => n.endsWith(".csv"));
     expect(all.some((n) => strFromU8(files[n]!).includes("Arachide (fictif)"))).toBe(true);
     for (const n of all) expect(strFromU8(files[n]!)).not.toMatch(/(^|[;"\n])v[12]\.[\w-]+\.[\w-]+\.[\w-]+/);
+  });
+
+  it("document unique, registre de sécurité et accidents sortent en PDF lisibles, toutes versions (C06-138)", async () => {
+    const unit = await saveDuerpUnit(A.ctx, { establishmentId: estA, name: "Cuisine fictive" });
+    const risk = await saveDuerpRisk(A.ctx, { unitId: unit.id, hazard: "coupure", situation: "Découpe fictive une" });
+    await publishDuerp(A.ctx, estA, { note: "Création", authorName: "Direction Fictive" });
+    await saveDuerpRisk(A.ctx, { id: risk.id, unitId: unit.id, hazard: "coupure", situation: "Découpe fictive deux" });
+    await publishDuerp(A.ctx, estA, { note: "Mise à jour", authorName: "Direction Fictive" });
+    const { files } = await unzip(A);
+    const names = Object.keys(files).filter((n) => n.startsWith("Registres de"));
+    // L'établissement de Lyon n'a rien : aucun fichier vide.
+    expect(names.every((n) => n.includes("/Exportee Paris/"))).toBe(true);
+    const text = async (end: string) => {
+      const pdf = await getDocumentProxy(files[names.find((n) => n.endsWith(end))!]!.slice());
+      return (await extractText(pdf, { mergePages: true })).text;
+    };
+    expect(await text("document-unique-version-1.pdf")).toContain("Découpe fictive une");
+    expect(await text("document-unique-version-2.pdf")).toContain("Découpe fictive deux");
+    expect(names.some((n) => n.endsWith("registre-des-accidents-benins.pdf"))).toBe(true);
+    expect(strFromU8(files["LISEZ-MOI.txt"]!)).toContain("Registres de sécurité");
+    expect(files["FICHIERS-ILLISIBLES.txt"]).toBeUndefined();
   });
 
   it("est tracé (audit + téléchargements) et réservé au propriétaire", async () => {

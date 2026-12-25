@@ -186,22 +186,31 @@ export function PayrollTrackingView({
             </Card>
             {/* Côte à côte dès 1 280 px : sur iPad en paysage, « Heures réelles », « Part » et « CA HT » sortaient des cartes (audit 23/12). */}
             <div className="grid gap-6 xl:grid-cols-2">
-              <Card className="overflow-x-auto" data-section="payroll-positions">
-                <CardTitle hint="Poste du contrat en vigueur le jour travaillé. Part : réel du poste ÷ réel total.">
-                  Par poste
-                </CardTitle>
-                <GroupTable
-                  rows={t.positions.map((g) => ({ label: g.key, ...g }))}
-                  head="Poste"
-                  share={t.actualLoaded.value ?? t.actualGross.value}
-                />
-              </Card>
-              <Card className="overflow-x-auto" data-section="payroll-teams">
-                <CardTitle hint="Équipe du shift ; un pointage sans shift prend l'équipe de la fiche salarié.">
-                  Par équipe
-                </CardTitle>
-                <GroupTable rows={t.teams.map((g) => ({ label: g.key, ...g }))} head="Équipe" />
-              </Card>
+              {t.withGroups ? (
+                <>
+                  <Card className="overflow-x-auto" data-section="payroll-positions">
+                    <CardTitle hint="Poste du contrat en vigueur le jour travaillé. Part : réel du poste ÷ réel total.">
+                      Par poste
+                    </CardTitle>
+                    <GroupTable
+                      rows={t.positions.map((g) => ({ label: g.key, ...g }))}
+                      head="Poste"
+                      share={t.actualLoaded.value ?? t.actualGross.value}
+                    />
+                  </Card>
+                  <Card className="overflow-x-auto" data-section="payroll-teams">
+                    <CardTitle hint="Équipe du shift ; un pointage sans shift prend l'équipe de la fiche salarié.">
+                      Par équipe
+                    </CardTitle>
+                    <GroupTable rows={t.teams.map((g) => ({ label: g.key, ...g }))} head="Équipe" />
+                  </Card>
+                </>
+              ) : (
+                <p className="text-xs text-muted" data-section="payroll-groups-reserved">
+                  Détail par poste et par équipe : réservé aux rôles qui lisent la paie (un poste tenu par une seule
+                  personne révélerait son salaire).
+                </p>
+              )}
               <Card className="overflow-x-auto" data-section="payroll-weeks">
                 <CardTitle hint="« Prévu à date » : prévu limité aux jours où le réel est connu.">
                   Par semaine

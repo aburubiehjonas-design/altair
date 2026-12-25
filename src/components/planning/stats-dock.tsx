@@ -131,7 +131,8 @@ const SOURCE: Record<string, string> = {
   jour: "saisi",
   semaine: "CA prévu de la semaine réparti",
   prevision: "prévision ALTAIR",
-  mois: "budget du mois ÷ jours",
+  mois: "budget du mois ÷ jours d'ouverture",
+  ferme: "jour de fermeture",
   "n-1": "ventes N-1 (même jour de semaine)",
   reel: "ventes de la caisse",
 };
@@ -597,7 +598,7 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
       }
     });
   };
-  const auto = !saved && cell.budget ? num(cell.budget.value) : "";
+  const auto = saved || !cell.budget ? "" : cell.budget.source === "ferme" ? "Fermé" : num(cell.budget.value);
   return (
     <label
       className="relative mx-auto block max-w-[140px]"

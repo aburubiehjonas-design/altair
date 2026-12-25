@@ -3,6 +3,7 @@
  * partout, balisage schema.org pour les moteurs et les assistants IA, contrôle de complétude.
  * Aucune promesse de position : ALTAIR ne lit aucun classement (Search Console et Google Business Profile non reliés).
  */
+import { slotLabel, slotLd, specialDaysLd, type ClosedStatus, type PublicSpecialDay } from "./opening-ld";
 import { createHash } from "node:crypto";
 import { DIRECTORY_CATALOG } from "./directories";
 import { textCovers } from "./words";
@@ -74,7 +75,7 @@ export function openingHours(services: readonly ServiceHours[]) {
 export const hoursText = (h: ReturnType<typeof openingHours>) =>
   DAYS_FR.map((label, i) => {
     const d = h.filter((x) => x.day === i + 1);
-    return `${label} : ${d.length ? d.map((x) => `${x.opens.replace(":", " h ")} – ${x.closes.replace(":", " h ")}`).join(", ") : "fermé"}`;
+    return `${label} : ${d.length ? d.map((x) => slotLabel({ open: x.opens, close: x.closes })).join(", ") : "fermé"}`;
   });
 
 export interface SeoInput extends Nap {
@@ -87,6 +88,9 @@ export interface SeoInput extends Nap {
   keywords: readonly string[];
   hours: ReturnType<typeof openingHours>;
   bookingUrl: string | null;
+  /** Jours particuliers et fermeture de la fiche Google reliée (tour 30). */
+  specialDays?: readonly PublicSpecialDay[];
+  closed?: ClosedStatus;
 }
 
 /** Balisage schema.org « Restaurant » (JSON-LD) à placer sur le site ; aucune note d'avis (interdit de s'auto-attribuer des avis). */
@@ -112,13 +116,13 @@ export function restaurantJsonLd(i: SeoInput): Record<string, unknown> {
     ld.acceptsReservations = true;
     ld.potentialAction = { "@type": "ReserveAction", target: i.bookingUrl };
   }
-  if (i.hours.length)
+  if (i.hours.length && !i.closed)
     ld.openingHoursSpecification = i.hours.map((h) => ({
-      "@type": "OpeningHoursSpecification",
+      ...slotLd({ open: h.opens, close: h.closes }),
       dayOfWeek: `https://schema.org/${DAYS[h.day - 1]}`,
-      opens: h.opens,
-      closes: h.closes,
     }));
+  if (i.hours.length && !i.closed && i.specialDays?.length)
+    ld.specialOpeningHoursSpecification = specialDaysLd(i.specialDays);
   if (sameAs.length) ld.sameAs = sameAs;
   return ld;
 }

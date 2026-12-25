@@ -10,7 +10,7 @@ import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   DEFAULT_CORPORATE_TAX,
@@ -351,7 +351,7 @@ export async function getProfitBreakdown(
   const compWindow = comparePeriod ? envelope([comparePeriod, ...bucketComps.filter((p): p is Period => !!p)]) : null;
 
   const groups = await companyGroups(ctx, establishmentIds, dbx);
-  const withDetail = hasPermission(ctx, "team.view");
+  const withDetail = canSeePayByPerson(ctx);
 
   // Taux effectif par société sur l'exercice en cours jusqu'à la fin de la période affichée (FIN-010) : le même jour
   // donne le même taux qu'on regarde le jour, la semaine ou le mois. Les entrées de l'exercice sont lues une fois.

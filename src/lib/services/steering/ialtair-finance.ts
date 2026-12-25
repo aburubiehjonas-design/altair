@@ -603,6 +603,54 @@ async function record(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Quel est le meilleur créneau du samedi ? » : les 8 derniers samedis, et non le dernier seul. */
+async function servicesDuJour(d: Demande, { dit, rang }: { dit: string; rang: number }): Promise<Bloc> {
+  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const nom = /heure|pointe/.test(d.texte) ? "heure" : "service";
+  const v = await ventes(d, p.period);
+  const dates = [...v.parJour.keys()].filter((j) => rangJour(j) === rang);
+  const lus = await Promise.all(dates.map((j) => metriques(d, { from: j, to: j })));
+  const par = new Map<string, Money>();
+  for (const m of lus)
+    for (const r of (nom === "heure" ? m.byHour : m.byService).rows)
+      if (r.ht.value !== null) par.set(r.label, (par.get(r.label) ?? Money.zero()).add(Money.of(r.ht.value)));
+  const total = Money.sum([...par.values()]);
+  const connus = [...par].filter(([l]) => l !== NOT_PROVIDED && l !== UNCLASSIFIED);
+  const creux = /(?<= |^)(?:creu(?:x|se)s?|calmes?|faibles?|pires?|moins)(?= |$)/.test(d.texte);
+  const rangees = connus
+    .filter(([, m]) => m.amount.gt(0))
+    .sort((a, b) => (creux ? a[1].compare(b[1]) : b[1].compare(a[1])));
+  const tete = rangees[0];
+  const complet =
+    !total.isZero() &&
+    Money.sum(connus.map(([, m]) => m))
+      .amount.div(total.amount)
+      .gte("0.9");
+  const moyenne = (m: Money) => formatEUR(m.div(dates.length).round());
+  return blocChiffres("ventes_detail", d, p, {
+    titre: `Ventes par ${nom} ${dit}`,
+    texte: tete
+      ? `${complet ? "Le" : "Parmi les ventes dont ce détail est connu, le"} plus ${creux ? "faible" : "fort"} ${dit} est « ${tete[0]} » : ${moyenne(tete[1])} HT en moyenne, sur ${pluriel(dates.length, "jour")}.`
+      : `Vos ventes importées ne donnent pas le détail par ${nom} ${dit}.`,
+    chiffres: [],
+    certitude: tete ? (complet ? "sure" : "partielle") : "absente",
+    sources: v.ca.sources,
+    ...(rangees.length
+      ? {
+          tableau: {
+            colonnes: [nom === "heure" ? "Heure" : "Service", "CA HT moyen", "Part"],
+            nombres: [1, 2],
+            lignes: [...par]
+              .sort((a, b) => b[1].compare(a[1]))
+              .slice(0, 12)
+              .map(([l, m]) => [l, moyenne(m), pct1(m.amount.div(total.amount).times(100))]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 export const ventesDetail: Reponseur = async (d) => {
   if (demandeRecord(d.texte)) return record(d);
   if (demandeParDate(d.texte)) return ventesParDate(d);
@@ -691,6 +739,11 @@ export const ventesDetail: Reponseur = async (d) => {
     )
   )
     return ventesParMois(d);
+  // « On a le plus de monde » est un présent : « a » n'y dit pas le passé.
+  const habituels = /heure|pointe|service|midi .*soir|soir .*midi/.test(d.texte)
+    ? joursPresents(d.texte.replace(/(?<= |^)(?:on a|y a|j ai|a quelles?)(?= |$)/g, ""))
+    : null;
+  if (habituels?.rangs.length === 1) return servicesDuJour(d, { dit: habituels.dit, rang: habituels.rangs[0]! });
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
@@ -1015,7 +1068,32 @@ const pasPrevu = (d: Demande, p: PeriodeLue) =>
     : "";
 const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
 
+/** « Combien coûte un dimanche en personnel ? » : la moyenne de ces jours, et non le dernier dimanche seul. */
+async function personnelHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }) {
+  const p =
+    d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : lirePeriode("8 dernieres semaines", d.today)!;
+  const lus = await joursTypes(d, p);
+  const jours = (lus?.jours ?? []).filter((x) => rangs.includes(x.rang));
+  const n = jours.reduce((s, x) => s + x.n, 0);
+  if (!lus || !n) return null;
+  const total = (cle: "ca" | "equipe") => Money.sum(jours.map((x) => x[cle].mul(x.n)));
+  const [ventes, equipe] = [total("ca"), total("equipe")];
+  if (equipe.isZero()) return null;
+  return blocChiffres("personnel", d, p, {
+    titre: `Coût moyen du personnel ${dit}`,
+    texte: `Environ ${formatEUR(equipe.div(n).round())} en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(n, "jour")}${ventes.isZero() ? "" : `, soit ${pct1(equipe.amount.div(ventes.amount).times(100))} du CA HT de ces jours`}.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: lus.sources,
+    aSavoir: ["Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois."],
+    liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
+  });
+}
+
 export const personnel: Reponseur = async (d) => {
+  const habituels = joursPresents(d.texte);
+  const moyen = habituels && (await personnelHabituel(d, habituels));
+  if (moyen) return moyen;
   const p = moisEntierDe(d, "personnel");
   const [{ r, avant, c, k }, seuils] = await Promise.all([
     resultats(d, p),
