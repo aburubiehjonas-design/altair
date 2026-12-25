@@ -552,18 +552,16 @@ describe("aide : questions tapées en plein service", () => {
       expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug);
     },
   );
-  it("une lettre oubliée, inversée ou doublée dans le titre : le guide reste dans les trois premiers", () => {
-    const wrong = (w: string, i: number) => [
-      w.slice(0, i) + w.slice(i + 1),
-      w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2),
-      w.slice(0, i) + w[i] + w.slice(i),
-    ];
+  // Un essai par sorte de faute : ensemble, ils dépassaient le temps accordé sur une machine lente.
+  it.each<[string, (w: string, i: number) => string]>([
+    ["oubliée", (w, i) => w.slice(0, i) + w.slice(i + 1)],
+    ["inversée", (w, i) => w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)],
+    ["doublée", (w, i) => w.slice(0, i) + w[i] + w.slice(i)],
+  ])("une lettre %s dans le titre : le guide reste dans les trois premiers", (_, wrong) => {
     const lost = manager.flatMap((g) => {
-      const words = g.title.split(" ");
-      const long = words.reduce((a, b) => (b.length > a.length ? b : a));
-      return wrong(long, Math.floor(long.length / 2))
-        .map((w) => g.title.replace(long, w))
-        .filter((q) => !searchHelp(q, manager, 3).guides.includes(g));
+      const long = g.title.split(" ").reduce((a, b) => (b.length > a.length ? b : a));
+      const q = g.title.replace(long, wrong(long, Math.floor(long.length / 2)));
+      return searchHelp(q, manager, 3).guides.includes(g) ? [] : [q];
     });
     expect(lost).toEqual([]);
   });

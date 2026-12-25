@@ -169,6 +169,8 @@ type Indexed = {
   phrases: string[];
   groups: string[][];
   /** Chaque façon de le dire, en familles de mots. */ ways: string[][];
+  /** Les mots de `ways` et les familles des mots longs, pour écarter d'un coup un guide sans rapport. */ wayWords: Set<string>;
+  stems: Set<string>;
   /** Mots des phrases de tous les jours : ils comptent moins que les mots choisis pour le guide. */
   said: string[];
 };
@@ -239,15 +241,22 @@ const explained = (text: string) => {
   return more.length ? `${text} ${[...new Set(more)].join(" ")}` : text;
 };
 const guideIndex = (g: HelpGuide) => indexed(g.title, g.words, g.steps.join(" "), phrasesOf(g.slug));
-const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => ({
-  ways: [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length),
-  title: searchKey(title).split(" "),
-  said: said.map(searchKey).join(" ").split(" "),
-  words: words.map(searchKey).join(" ").split(" "),
-  body: searchKey(body).split(" "),
-  phrases: [...words, ...said].map(searchKey).filter((x) => x.includes(" ")),
-  groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
-});
+const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => {
+  const ways = [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length);
+  const titleWords = searchKey(title).split(" ");
+  const ownWords = words.map(searchKey).join(" ").split(" ");
+  return {
+    ways,
+    wayWords: new Set(ways.flat()),
+    title: titleWords,
+    said: said.map(searchKey).join(" ").split(" "),
+    words: ownWords,
+    stems: new Set([...titleWords, ...ownWords].filter((w) => w.length >= 5).map(cut)),
+    body: searchKey(body).split(" "),
+    phrases: [...words, ...said].map(searchKey).filter((x) => x.includes(" ")),
+    groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
+  };
+};
 
 /** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
 const INDEX = new WeakMap<object, Indexed>();
@@ -276,8 +285,7 @@ function wordScore(x: string, d: Indexed, typing = true, known = false): number 
   if (start(d.words)) return 7;
   if (near(d.title)) return 6;
   if (near(d.words)) return 5;
-  if (!whole && x.length >= 5 && [d.title, d.words].some((l) => l.some((y) => y.length >= 5 && stem(y) === stem(x))))
-    return 5;
+  if (!whole && x.length >= 5 && d.stems.has(stem(x))) return 5;
   if (d.said.includes(x)) return 6;
   return d.body.includes(x) ? 2 : 0;
 }
@@ -432,9 +440,16 @@ export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; 
       };
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
 export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR);
+/** Clé d'un mot des réponses, calculée une fois : elle était refaite pour toutes les réponses à chaque question. */
+const ANSWER_KEYS = new Map<string, string>();
+const answerKey = (w: string) => {
+  const k = ANSWER_KEYS.get(w) ?? searchKey(w);
+  ANSWER_KEYS.set(w, k);
+  return k;
+};
 const missingFor = (asked: string, answers: readonly Answer[]) =>
   answers.find((m) => {
-    const said = (w: string) => asked.includes(` ${searchKey(w)} `);
+    const said = (w: string) => asked.includes(` ${answerKey(w)} `);
     return m.words.some(said) && !m.unless?.some(said);
   })?.text ?? null;
 
@@ -479,9 +494,7 @@ export function searchHelp(
     });
     // La question ressemble-t-elle à une phrase connue d'un guide ? Un mot présent partout compte peu.
     const heard = family(useful);
-    const rare = new Map(
-      heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.ways.some((p) => p.includes(w))).length)]),
-    );
+    const rare = new Map(heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.wayWords.has(w)).length)]));
     const near = (way: readonly string[]) => {
       const both = way.filter((w) => rare.has(w));
       if (!both.length) return 0;
@@ -497,7 +510,7 @@ export function searchHelp(
           points += s[i]! * weight;
           if (s[i]! >= 5) found += weight;
         }
-        const like = Math.max(0, ...docs[i]!.ways.map(near));
+        const like = heard.some((w) => docs[i]!.wayWords.has(w)) ? Math.max(0, ...docs[i]!.ways.map(near)) : 0;
         points += like * 4;
         const share = like >= 0.5 ? 1 : found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
