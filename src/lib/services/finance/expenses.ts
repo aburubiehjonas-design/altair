@@ -1,6 +1,6 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -34,6 +34,7 @@ import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
+import { deliveredOrderOf, stockEntryDate } from "@/lib/services/purchasing/stock-entry-date";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -337,6 +338,7 @@ export async function expenseInputsForDedup(
 /**
  * Achats nets par pièce et par catégorie (HT signé : avoir négatif), pièces annulées exclues, datés du jour de la facture,
  * filtrés sur l'organisation. Base du coût des marchandises (FIN-RESULT-001) et du double comptage (FIN-RESULT-002).
+ * `withDeliveries` : ajoute les pièces datées hors de la période mais livrées dedans (coût des marchandises, C19-216).
  * Interne aux services : l'appelant vérifie la permission et le périmètre d'établissements.
  */
 export async function queryPurchaseLines(
@@ -344,24 +346,27 @@ export async function queryPurchaseLines(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
+  opts: { withDeliveries?: boolean } = {},
 ): Promise<readonly CogsPurchaseInput[]> {
   if (!establishmentIds.length) return [];
   // Une longue période (exercice, pré-bilan) n'est relue que si une facture, une ligne ou un fournisseur a changé.
   if (dbx !== defaultDb || addDays(period.from, KEPT_FROM_DAYS) > period.to)
-    return purchaseLinesUncached(ctx, establishmentIds, period, dbx);
+    return purchaseLinesUncached(ctx, establishmentIds, period, dbx, opts);
   const org = ctx.organizationId,
     ids = [...establishmentIds].sort();
   return KEPT_LINES.lire(
-    `${org}|${ids.join(",")}|${period.from}|${period.to}`,
+    `${org}|${ids.join(",")}|${period.from}|${period.to}|${opts.withDeliveries ? 1 : 0}`,
     () =>
       empreinteDe(
         dbx,
-        [schema.purchaseInvoices, schema.purchaseInvoiceLines, schema.suppliers].map((table) => ({
-          table,
-          where: eq(table.organizationId, org),
-        })),
+        [
+          schema.purchaseInvoices,
+          schema.purchaseInvoiceLines,
+          schema.suppliers,
+          ...(opts.withDeliveries ? [schema.purchaseOrders] : []),
+        ].map((table) => ({ table, where: eq(table.organizationId, org) })),
       ),
-    () => purchaseLinesUncached(ctx, ids, period, dbx),
+    () => purchaseLinesUncached(ctx, ids, period, dbx, opts),
   );
 }
 
@@ -373,6 +378,7 @@ async function purchaseLinesUncached(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
+  opts: { withDeliveries?: boolean } = {},
 ): Promise<CogsPurchaseInput[]> {
   const i = schema.purchaseInvoices,
     l = schema.purchaseInvoiceLines;
@@ -382,6 +388,7 @@ async function purchaseLinesUncached(
       establishmentId: i.establishmentId,
       kind: i.kind,
       date: i.invoiceDate,
+      stockDate: sql<string>`(${stockEntryDate()})::text`,
       status: i.dataStatus,
       category: l.category,
       lineHt: l.lineHt,
@@ -392,20 +399,28 @@ async function purchaseLinesUncached(
     .from(l)
     .innerJoin(i, eq(i.id, l.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, i.supplierId))
+    .leftJoin(schema.purchaseOrders, deliveredOrderOf())
     .where(
       and(
         eq(i.organizationId, ctx.organizationId),
         eq(l.organizationId, ctx.organizationId),
         inArray(i.establishmentId, establishmentIds),
-        gte(i.invoiceDate, period.from),
-        lte(i.invoiceDate, period.to),
+        or(
+          and(gte(i.invoiceDate, period.from), lte(i.invoiceDate, period.to)),
+          opts.withDeliveries
+            ? and(
+                gte(schema.purchaseOrders.receivedDate, period.from),
+                lte(schema.purchaseOrders.receivedDate, period.to),
+              )
+            : undefined,
+        ),
         isNull(i.cancelledAt),
       ),
     );
   const grouped = new Map<string, CogsPurchaseInput & { total: Money }>();
   for (const r of rows) {
     const amount = r.kind === "credit_note" ? Money.of(r.lineHt).negate() : Money.of(r.lineHt);
-    const key = `${r.invoiceId}:${r.category}`;
+    const key = `${r.invoiceId}:${r.category}:${r.stockDate}`;
     const cur = grouped.get(key);
     if (cur) {
       cur.total = cur.total.add(amount);
@@ -416,6 +431,7 @@ async function purchaseLinesUncached(
       establishmentId: r.establishmentId,
       category: r.category as ExpenseCategory,
       date: r.date,
+      ...(r.stockDate !== r.date && { stockDate: r.stockDate }),
       amountHt: "0",
       supplier: r.supplier,
       status: r.status as DataStatus,
