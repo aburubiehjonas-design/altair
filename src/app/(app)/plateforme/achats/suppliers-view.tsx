@@ -1,7 +1,7 @@
 import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { D } from "@/lib/finance";
-import type { PSupplier } from "@/lib/services/platform/platform-catalog-suppliers";
+import type { PSupplier } from "@/lib/services/platform/catalogue-commun";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import {

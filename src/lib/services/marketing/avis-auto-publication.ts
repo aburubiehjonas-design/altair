@@ -1,0 +1,643 @@
+import { eq, and, lt, gte, inArray, lte, isNotNull, sql, isNull } from "drizzle-orm";
+import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
+import { type AccessContext, hasPermission, canAccessEstablishment } from "@/lib/auth/permissions";
+import {
+  type GoogleFetcher,
+  REPLY_MAX_BYTES,
+  getReview as googleGetReview,
+  GoogleError,
+  starRating,
+  updateReply,
+} from "@/lib/google/business";
+import { levelOf, findForbiddenWords } from "@/lib/reputation/rules";
+import { type AutopublishLevels } from "@/lib/db/schema";
+import { hasLeftoverMarker, leftoverMarkers } from "@/lib/reputation/reply-safety";
+import { PUBLISH_HOURS, MAX_ATTEMPTS, RETRY_DELAYS_MIN } from "@/lib/google/publishing";
+import { isReviewDeleted, REVIEW_GONE, isRejected, replyStateOf } from "@/lib/google/moderation";
+import { writeAudit } from "@/lib/services/core/audit";
+import { notify } from "@/lib/services/core/feedback";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { automationState } from "@/lib/services/steering/automations";
+import { reviewRecipients, reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
+import {
+  type Tx,
+  isConnected,
+  orgConnection,
+  locationOf,
+  establishmentConnection,
+  accessToken,
+  safeError,
+} from "@/lib/services/marketing/google-connection";
+import {
+  ALERT_ROLES,
+  A,
+  orgIsDemo,
+  parisHour,
+  P,
+  settingsRow,
+  levelsOf,
+  type Pub,
+  V,
+  heldNegative,
+  NEVER_AUTO_REASON,
+  bytes,
+  sameReply,
+} from "@/lib/services/marketing/avis-auto-commun";
+
+export async function alertBlocked(
+  tx: Tx | DB,
+  organizationId: string,
+  establishmentId: string,
+  estName: string,
+  reviewId: string,
+  rating: number,
+  words: string[],
+  hold: string[] = [],
+) {
+  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+  await notify(
+    tx,
+    organizationId,
+    people.map((p) => p.id),
+    {
+      kind: "avis_alerte",
+      title: words.length ? `Réponse automatique bloquée : ${estName}` : `Avis à relire : ${estName}`,
+      body: words.length
+        ? `Avis ${rating} ★ : mot interdit (« ${words.join(" », « ")} »). Rien n'a été publié ; brouillon à corriger.`
+        : hold.length
+          ? `Avis ${rating} ★ : ${hold.join(" ; ")}. Rien n'a été publié ; relisez la réponse puis publiez-la.`
+          : `Avis ${rating} ★ : réponse trop longue. Rien n'a été publié.`,
+      href: `/reputation/${reviewId}`,
+    },
+  );
+}
+/** Réponses au plus par organisation et par passe d'une minute (2 appels Google chacune, quota de 300 par minute). */
+const PASS_MAX = 100;
+/** Accès refusé par Google sur la fiche : les réponses attendent, nouvel essai dans une heure. */
+const NO_ACCESS_RETRY_MINUTES = 60;
+export interface PublishResult {
+  published: number;
+  failed: number;
+  skipped: number;
+  blocked: number;
+  paused: boolean;
+  outsideHours: boolean;
+  demo: boolean;
+}
+
+/** Contexte de la personne qui a activé la publication, si elle peut encore gérer les avis de cet établissement. */
+async function enablerContext(row: typeof A.$inferSelect, dbx: DB): Promise<AccessContext | null> {
+  if (!row.enabledBy) return null;
+  const [u] = await dbx
+    .select({ disabledAt: schema.users.disabledAt })
+    .from(schema.users)
+    .where(eq(schema.users.id, row.enabledBy));
+  if (!u || u.disabledAt) return null;
+  const ctx = await loadAccessContext(row.enabledBy, row.organizationId, dbx);
+  if (!ctx || !hasPermission(ctx, "reviews.manage") || !canAccessEstablishment(ctx, row.establishmentId)) return null;
+  return ctx;
+}
+
+/** Droits de la personne qui a demandé « Répondre à tous les anciens avis » (compte actif, gère toujours les avis). */
+async function requesterContext(userId: string, organizationId: string, dbx: DB): Promise<AccessContext | null> {
+  const [u] = await dbx
+    .select({ disabledAt: schema.users.disabledAt })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  if (!u || u.disabledAt) return null;
+  const ctx = await loadAccessContext(userId, organizationId, dbx);
+  return ctx && hasPermission(ctx, "reviews.manage") ? ctx : null;
+}
+
+/**
+ * Publie les réponses dues d'une organisation (8 h – 22 h, heure de Paris). Rien en démonstration ni pendant l'arrêt d'urgence.
+ * Réservation atomique de chaque publication (jamais deux PUT pour un même avis, même avec deux passes en parallèle).
+ */
+export async function publishDueReplies(
+  organizationId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  f?: GoogleFetcher,
+): Promise<PublishResult> {
+  const res: PublishResult = {
+    published: 0,
+    failed: 0,
+    skipped: 0,
+    blocked: 0,
+    paused: false,
+    outsideHours: false,
+    demo: false,
+  };
+  if (await orgIsDemo(organizationId, dbx)) {
+    res.demo = true;
+    return res;
+  }
+  if ((await automationState(organizationId, dbx)).paused) {
+    res.paused = true;
+    return res;
+  }
+  const h = parisHour(now);
+  if (h < PUBLISH_HOURS.from || h >= PUBLISH_HOURS.to) {
+    res.outsideHours = true;
+    return res;
+  }
+  // Publication interrompue (processus arrêté pendant l'appel) : nouvel essai, la relecture chez Google évite le doublon (K-225).
+  await dbx
+    .update(P)
+    .set({
+      status: "failed",
+      lastError: "Publication interrompue : vérification chez Google au prochain essai.",
+      nextAttemptAt: now,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        eq(P.status, "publishing"),
+        lt(P.updatedAt, new Date(now.getTime() - 30 * 60_000)),
+        lt(P.attempts, MAX_ATTEMPTS),
+      ),
+    );
+  // Interrompue au dernier essai : elle restait « en cours » pour toujours, sans possibilité de la reprendre.
+  await dbx
+    .update(P)
+    .set({
+      status: "failed",
+      lastError:
+        "Publication interrompue au dernier essai : vérifiez l'avis sur Google, puis publiez de nouveau si besoin.",
+      nextAttemptAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        eq(P.status, "publishing"),
+        lt(P.updatedAt, new Date(now.getTime() - 30 * 60_000)),
+        gte(P.attempts, MAX_ATTEMPTS),
+      ),
+    );
+  const isDue = and(
+    eq(P.organizationId, organizationId),
+    inArray(P.status, ["scheduled", "failed"]),
+    lte(P.nextAttemptAt, now),
+    lt(P.attempts, MAX_ATTEMPTS),
+  );
+  const waiting = await dbx.selectDistinct({ id: P.establishmentId }).from(P).where(isDue);
+  if (!waiting.length || !isConnected(await orgConnection(organizationId, dbx))) return res;
+  /**
+   * Seulement les établissements qui peuvent publier, chacun avec sa part de la passe : des réponses en attente d'une fiche
+   * déliée ou d'une publication automatique en pause prenaient toutes les places, et celles des autres ne partaient jamais.
+   */
+  const open: { id: string; row: typeof A.$inferSelect | null }[] = [];
+  for (const { id } of waiting) {
+    if (!locationOf(await establishmentConnection(organizationId, id, dbx))) continue;
+    const row = await settingsRow(organizationId, id, dbx);
+    open.push({ id, row: row && !row.pausedReason ? row : null });
+  }
+  const share = Math.max(10, Math.floor(PASS_MAX / Math.max(1, open.length)));
+  let token: string | null = null;
+  const requesters = new Map<string, AccessContext | null>();
+  for (const { id: establishmentId, row } of open) {
+    const pubs = await dbx
+      .select()
+      .from(P)
+      .where(and(isDue, eq(P.establishmentId, establishmentId), row ? undefined : isNotNull(P.requestedBy)))
+      .orderBy(P.nextAttemptAt)
+      .limit(share);
+    // Publication automatique des nouveaux avis : réglage de l'établissement et droits de la personne qui l'a activée.
+    const auto = pubs.filter((p) => !p.requestedBy);
+    const bulk = pubs.filter((p) => p.requestedBy);
+    let autoCtx: AccessContext | null = null,
+      levels: AutopublishLevels | null = null;
+    if (auto.length && row) {
+      autoCtx = await enablerContext(row, dbx);
+      if (!autoCtx)
+        await pauseFor(
+          dbx,
+          row,
+          "La personne qui a activé la publication automatique n'a plus les droits sur les avis de cet établissement : réactivez-la.",
+        );
+      else levels = levelsOf(row);
+    }
+    const work: { p: Pub; ctx: AccessContext; levels: AutopublishLevels | null }[] = [];
+    if (autoCtx && levels) for (const p of auto) work.push({ p, ctx: autoCtx, levels });
+    // « Répondre à tous les anciens avis » (v0.329) : publié avec les droits de la personne qui a appuyé, relus à chaque passe.
+    for (const p of bulk) {
+      const uid = p.requestedBy!;
+      if (!requesters.has(uid)) requesters.set(uid, await requesterContext(uid, organizationId, dbx));
+      const ctx = requesters.get(uid);
+      if (ctx && canAccessEstablishment(ctx, establishmentId)) work.push({ p, ctx, levels: null });
+      else
+        await dbx
+          .update(P)
+          .set({
+            status: "cancelled",
+            lastError: "La personne qui a demandé ces réponses n'a plus les droits sur les avis : rien n'a été publié.",
+            nextAttemptAt: null,
+            updatedAt: now,
+          })
+          .where(and(eq(P.id, p.id), inArray(P.status, ["scheduled", "failed"])));
+    }
+    if (!work.length) continue;
+    if (!token) {
+      try {
+        token = await accessToken(organizationId, dbx, f, now);
+      } catch (e) {
+        console.error("[google] jeton", safeError(e));
+        return res;
+      }
+    }
+    for (const w of work) {
+      const r = await publishOne(w.p, w.ctx, w.levels, token, now, dbx, f);
+      if (r === "stop") {
+        res.paused = true;
+        return res;
+      }
+      // Google limite le débit, refuse l'accès ou ne répond plus : insister ferait échouer toutes les réponses suivantes.
+      if (r === "google_down") {
+        res.failed++;
+        return res;
+      }
+      if (r === "no_access") {
+        res.failed++;
+        break;
+      }
+      if (r) res[r]++;
+    }
+  }
+  return res;
+}
+
+async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(A)
+      .set({ pausedReason: reason, updatedAt: new Date() })
+      .where(eq(A.establishmentId, row.establishmentId));
+    const people = await reviewRecipients(tx, row.organizationId, row.establishmentId, ["owner", "admin"]);
+    await notify(
+      tx,
+      row.organizationId,
+      people.map((p) => p.id),
+      {
+        kind: "avis_alerte",
+        title: "Publication automatique des avis en pause",
+        body: reason,
+        href: "/reputation/reponses",
+        establishmentId: row.establishmentId,
+      },
+    );
+    await writeAudit(tx, {
+      organizationId: row.organizationId,
+      userId: null,
+      action: "review.autopublish_paused",
+      entityType: "establishment",
+      entityId: row.establishmentId,
+      after: { reason },
+    });
+  });
+}
+
+/** Modification non envoyée : la réponse en ligne n'est plus celle que la personne avait relue. */
+export const REPLY_CHANGED =
+  "La réponse a changé sur Google entre-temps : votre modification n'a pas été envoyée. Relisez la version en ligne.";
+
+/**
+ * Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait), "stop" (arrêt d'urgence), "google_down"
+ * (panne commune à tout le compte : la passe s'arrête) ou "no_access" (accès refusé : cet établissement attend).
+ */
+async function publishOne(
+  p: Pub,
+  ctx: AccessContext,
+  levels: AutopublishLevels | null,
+  token: string,
+  now: Date,
+  dbx: DB,
+  f?: GoogleFetcher,
+): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | "google_down" | "no_access" | null> {
+  // Réservation atomique, arrêt d'urgence relu dans la même transaction.
+  const claimed = await dbx.transaction(async (tx) => {
+    const [st] = await tx
+      .select({ paused: schema.automationSettings.paused })
+      .from(schema.automationSettings)
+      .where(eq(schema.automationSettings.organizationId, p.organizationId));
+    if (st?.paused) return "stop" as const;
+    const [c] = await tx
+      .update(P)
+      .set({ status: "publishing", attempts: sql`${P.attempts} + 1`, updatedAt: now })
+      .where(
+        and(
+          eq(P.id, p.id),
+          inArray(P.status, ["scheduled", "failed"]),
+          lte(P.nextAttemptAt, now),
+          lt(P.attempts, MAX_ATTEMPTS),
+          // Corrigée depuis la lecture du début de passe (C12-055) : l'ancien texte ne part pas, la nouvelle version attend
+          // la passe suivante (une minute), avec les droits de la personne qui l'a corrigée.
+          sql`date_trunc('milliseconds', ${P.updatedAt}) = ${p.updatedAt}`,
+        ),
+      )
+      .returning();
+    return c ?? null;
+  });
+  if (claimed === "stop") return "stop";
+  if (!claimed) return null;
+  const attempts = claimed.attempts;
+  const finish = async (
+    status: "published" | "failed" | "skipped" | "blocked" | "cancelled" | "scheduled",
+    extra: Partial<Pub> = {},
+    review: Partial<typeof V.$inferSelect> | null = null,
+    replacing: string | null = null,
+  ) =>
+    dbx.transaction(async (tx) => {
+      const [done] = await tx
+        .update(P)
+        .set({
+          status,
+          updatedAt: new Date(),
+          ...(["published", "skipped", "cancelled"].includes(status) ? { replaces: null } : {}),
+          ...extra,
+        })
+        // Annulée pendant l'appel (fiche Google changée, C12-055) : elle le reste, sauf si elle est vraiment en ligne.
+        .where(and(eq(P.id, p.id), status === "published" ? undefined : eq(P.status, "publishing")))
+        .returning({ id: P.id });
+      if (!done) return false;
+      // Jamais d'écrasement d'une réponse déjà enregistrée dans ALTAIR (saisie à la main pendant la publication, par exemple).
+      if (review)
+        await tx
+          .update(V)
+          .set(review)
+          .where(
+            and(
+              eq(V.id, p.reviewId),
+              eq(V.organizationId, p.organizationId),
+              replacing === null ? isNull(V.replyText) : eq(V.replyText, replacing),
+            ),
+          );
+      await writeAudit(tx, {
+        organizationId: p.organizationId,
+        userId: ctx.userId,
+        action: "review.autopublish",
+        entityType: "review",
+        entityId: p.reviewId,
+        after: { status, attempts, error: extra.lastError ?? null, blockedWords: extra.blockedWords ?? null },
+      });
+      return true;
+    });
+  const [review] = await dbx
+    .select()
+    .from(V)
+    .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
+  if (!review) return null;
+  // Avis 1-2 ★ dont la note n'a pas « Publier toute seule » (ou prévu avant la v0.611.4) : retenu, à relire.
+  if (levels && heldNegative(review.rating, levels)) {
+    await finish("blocked", { lastError: `À relire : ${NEVER_AUTO_REASON}.`, nextAttemptAt: null });
+    return "blocked";
+  }
+  // Réponse demandée à la main (anciens avis) : publiée quel que soit le réglage de la publication automatique.
+  if (levels && !levels[levelOf(review.rating)].enabled) {
+    await finish("cancelled", {
+      lastError: "Publication automatique désactivée pour cette note.",
+      nextAttemptAt: null,
+    });
+    return "skipped";
+  }
+  // Correction d'une réponse publiée avec un marqueur (« @[Prénom] ») : demandée par une personne, elle remplace l'ancienne.
+  const marked = !!p.requestedBy && hasLeftoverMarker(review.replyText);
+  // Réponse en ligne modifiée par une personne : elle remplace celle qu'elle avait sous les yeux, jamais une autre.
+  const editing = !!p.requestedBy && !!p.replaces;
+  const correcting = marked || (editing && review.replyText === p.replaces);
+  if (review.replyText && !correcting) {
+    await finish("skipped", {
+      lastError: editing ? REPLY_CHANGED : "Réponse déjà enregistrée dans ALTAIR.",
+      nextAttemptAt: null,
+    });
+    return "skipped";
+  }
+  // Réponse rédigée pour une autre note (avis modifié) : jamais publiée telle quelle (la synchronisation la refait pour la nouvelle note).
+  if (review.rating !== p.rating) {
+    await finish("cancelled", {
+      lastError: `Note de l'avis modifiée (${p.rating} ★ → ${review.rating} ★) : réponse non publiée.`,
+      nextAttemptAt: null,
+    });
+    return "skipped";
+  }
+  // Mots interdits revérifiés avec les réglages du moment.
+  const words = (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords;
+  const bad = findForbiddenWords(p.text, words);
+  // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
+  const markers = leftoverMarkers(p.text);
+  if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
+    const bloquee = await finish("blocked", {
+      blockedWords: bad.length ? bad : null,
+      lastError: bad.length
+        ? "Mot interdit dans la réponse."
+        : markers.length
+          ? `À relire : marqueur non remplacé (${markers.slice(0, 2).join(", ")}).`
+          : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
+      nextAttemptAt: null,
+    });
+    // Annulée entre-temps par quelqu'un : plus rien à relire, donc pas de sonnerie.
+    if (!bloquee) return "skipped";
+    const [est] = await dbx
+      .select({ name: schema.establishments.name })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, p.establishmentId));
+    await alertBlocked(
+      dbx,
+      p.organizationId,
+      p.establishmentId,
+      est?.name ?? "établissement",
+      p.reviewId,
+      review.rating,
+      bad,
+      markers.length ? [`marqueur non remplacé (${markers[0]})`] : [],
+    );
+    return "blocked";
+  }
+  if (!review.externalName) {
+    await finish("failed", {
+      lastError: "Avis sans identifiant Google : publication impossible.",
+      nextAttemptAt: null,
+    });
+    return "failed";
+  }
+  try {
+    // Jamais d'écrasement : updateReply remplace une réponse existante, on relit donc l'avis chez Google.
+    let g: Record<string, unknown>;
+    try {
+      g = await googleGetReview(token, review.externalName, f);
+    } catch (e) {
+      if (!(e instanceof GoogleError) || e.status !== 404) throw e;
+      // 404 sur l'avis : la fiche répond-elle ? Oui → l'avis a été supprimé chez Google, rien à publier ni à corriger.
+      if (!(await isReviewDeleted(token, review.externalName, now, f))) {
+        throw new GoogleError(
+          "Fiche Google introuvable ou non vérifiée : vérifiez la connexion dans Réglages › Connexions.",
+          404,
+        );
+      }
+      await finish("skipped", { lastError: REVIEW_GONE, nextAttemptAt: null });
+      return "skipped";
+    }
+    const existing = (g.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
+    if (
+      existing &&
+      typeof existing.comment === "string" &&
+      existing.comment.trim() &&
+      // Réponse refusée par Google (invisible) : la nouvelle la remplace.
+      !isRejected(replyStateOf(g)) &&
+      !(marked && hasLeftoverMarker(existing.comment)) &&
+      !(editing && sameReply(existing.comment, p.replaces!))
+    ) {
+      // Notre réponse est déjà arrivée chez Google (essai interrompu juste après l'envoi) : c'est une réussite, pas un conflit.
+      if (sameReply(existing.comment, p.text)) {
+        await finish(
+          "published",
+          { publishedAt: now, googleReplyState: replyStateOf(g)?.state ?? null, lastError: null, nextAttemptAt: null },
+          { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
+          correcting ? review.replyText : null,
+        );
+        return "published";
+      }
+      const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
+      await finish(
+        "skipped",
+        {
+          lastError: editing ? REPLY_CHANGED : "Réponse déjà présente sur Google.",
+          nextAttemptAt: null,
+        },
+        {
+          replyText: existing.comment.trim().slice(0, 5000),
+          repliedAt: Number.isNaN(at.getTime()) ? now : at,
+          repliedBy: null,
+          replyOrigin: "google",
+        },
+        correcting ? review.replyText : null,
+      );
+      return "skipped";
+    }
+    // Note changée chez Google depuis la dernière synchronisation (ou illisible) : rien n'est publié ; nouvel essai plus tard,
+    // la synchronisation aura entre-temps refait la réponse pour la nouvelle note.
+    const googleStars = starRating(g.starRating);
+    if (googleStars !== p.rating) {
+      const final = attempts >= MAX_ATTEMPTS;
+      await finish("failed", {
+        lastError: googleStars
+          ? `Note modifiée sur Google (${p.rating} ★ → ${googleStars} ★) : réponse non publiée.`
+          : "Note de l'avis illisible chez Google : réponse non publiée.",
+        nextAttemptAt: final ? null : new Date(now.getTime() + 30 * 60_000),
+      });
+      return "skipped";
+    }
+    // Arrêt d'urgence déclenché pendant la passe : on remet la publication en attente, sans compter l'essai.
+    if ((await automationState(p.organizationId, dbx)).paused) {
+      await finish("scheduled", { attempts: attempts - 1 });
+      return "stop";
+    }
+    // Réponse enregistrée dans ALTAIR pendant la relecture chez Google : la publication automatique s'efface devant elle.
+    const [now2] = await dbx
+      .select({ replyText: V.replyText })
+      .from(V)
+      .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
+    if (!now2 || (now2.replyText && !(correcting && now2.replyText === review.replyText))) {
+      await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null });
+      return "skipped";
+    }
+    const r = await updateReply(token, review.externalName, p.text, f);
+    await finish(
+      "published",
+      { publishedAt: now, googleReplyState: r.state, lastError: null, nextAttemptAt: null },
+      { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
+      correcting ? review.replyText : null,
+    );
+    return "published";
+  } catch (e) {
+    if (e instanceof GoogleError && e.code === "no_access") {
+      await deferAll(p, attempts, safeError(e), now, dbx);
+      return "no_access";
+    }
+    const retry = e instanceof GoogleError ? e.retryable : true;
+    const final = !retry || attempts >= MAX_ATTEMPTS;
+    const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
+    const kept = await finish("failed", { lastError: safeError(e), nextAttemptAt: next });
+    if (final && kept) {
+      const people = await reviewRecipients(dbx, p.organizationId, p.establishmentId, ALERT_ROLES);
+      await notify(
+        dbx,
+        p.organizationId,
+        people.map((x) => x.id),
+        {
+          kind: "avis_alerte",
+          title: "Échec de publication d'une réponse sur Google",
+          establishmentId: p.establishmentId,
+          body: safeError(e),
+          href: `/reputation/${p.reviewId}`,
+        },
+      );
+    }
+    const down = e instanceof GoogleError && e.retryable && (e.status === null || e.status < 500);
+    return down ? "google_down" : "failed";
+  }
+}
+
+/**
+ * Accès refusé par Google (droits de la fiche ou API fermée) : ce n'est la faute d'aucune réponse. Aucune n'est abandonnée ;
+ * toutes celles de l'établissement attendent une heure, et une seule alerte part (avant : un échec définitif et une alerte par
+ * réponse, soit des centaines pour « Répondre à tous les anciens avis »).
+ */
+async function deferAll(p: Pub, attempts: number, message: string, now: Date, dbx: DB) {
+  const next = new Date(now.getTime() + NO_ACCESS_RETRY_MINUTES * 60_000);
+  await dbx.transaction(async (tx) => {
+    // Déjà en attente pour la même raison : l'alerte est partie, une réponse ajoutée entre-temps n'en envoie pas une autre.
+    const [told] = await tx
+      .select({ id: P.id })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, p.organizationId),
+          eq(P.establishmentId, p.establishmentId),
+          inArray(P.status, ["scheduled", "failed", "publishing"]),
+          isNotNull(P.nextAttemptAt),
+          eq(P.lastError, message),
+        ),
+      )
+      .limit(1);
+    await tx
+      .update(P)
+      .set({ status: "failed", attempts: attempts - 1, lastError: message, nextAttemptAt: next, updatedAt: now })
+      .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
+    const others = await tx
+      .update(P)
+      .set({ lastError: message, nextAttemptAt: next, updatedAt: now })
+      .where(
+        and(
+          eq(P.organizationId, p.organizationId),
+          eq(P.establishmentId, p.establishmentId),
+          inArray(P.status, ["scheduled", "failed"]),
+          lte(P.nextAttemptAt, now),
+        ),
+      )
+      .returning({ id: P.id });
+    if (told) return;
+    const people = await reviewRecipients(tx, p.organizationId, p.establishmentId, ALERT_ROLES);
+    await notify(
+      tx,
+      p.organizationId,
+      people.map((x) => x.id),
+      {
+        kind: "avis_alerte",
+        title: "Réponses aux avis en attente : accès refusé par Google",
+        establishmentId: p.establishmentId,
+        body: `${message} Rien n'est perdu : ALTAIR réessaie toutes les heures.`,
+        href: "/reputation",
+      },
+    );
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: null,
+      action: "review.autopublish_waiting",
+      entityType: "establishment",
+      entityId: p.establishmentId,
+      after: { waiting: others.length + 1, error: message },
+    });
+  });
+}

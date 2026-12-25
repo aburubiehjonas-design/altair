@@ -18,7 +18,8 @@ import {
   sendPhotoToListing,
 } from "@/lib/services/marketing/google-listing-photos";
 import { removedPhotos, setMediaArchived, uploadMedia } from "@/lib/services/marketing/media";
-import { REPLY_CHANGED, cancelScheduledReply, publishReply } from "@/lib/services/marketing/review-autopublish";
+import { REPLY_CHANGED } from "@/lib/services/marketing/avis-auto-publication";
+import { cancelScheduledReply, publishReply } from "@/lib/services/marketing/avis-auto-actions";
 import { readReviewPhoto } from "@/lib/services/marketing/review-photos";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

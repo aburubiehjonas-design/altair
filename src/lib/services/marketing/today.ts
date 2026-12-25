@@ -20,7 +20,7 @@ import {
   locationOf,
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
-import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";

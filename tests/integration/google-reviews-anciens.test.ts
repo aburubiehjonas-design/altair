@@ -19,22 +19,20 @@ import {
 import { setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { REVIEW_GONE } from "@/lib/google/moderation";
+import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import {
-  AUTOPUBLISH_CONFIRMATION,
   BULK_PER_MINUTE,
   brokenPublishedReplies,
   correctionProgress,
   correctPublishedReplies,
-  cancelScheduledReply,
-  editScheduledReply,
-  getAutopublish,
   oldReviewsPreview,
   oldReviewsState,
-  publishDueReplies,
   replyToOldReviews,
-  REVIEW_GONE,
-  saveAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+} from "@/lib/services/marketing/avis-auto-anciens";
+import { cancelScheduledReply, editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
