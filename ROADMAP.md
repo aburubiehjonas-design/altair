@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1545)** : HACCP, audit 360°, tours 23 et 24 : changer un réglage ne rejuge plus les jours passés, archives complètes, repas du personnel à la bonne date.
+**25/12/2026 (v0.1459)** : HACCP, audit 360°, tours 23 et 24 : changer un réglage ne rejuge plus les jours passés, archives complètes, repas du personnel à la bonne date.
 
 **24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
 **25/12/2026 (v0.1414)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
