@@ -283,6 +283,16 @@ export async function deleteMyAccount(
           ip: meta.ip,
         });
       }
+      // Plus aucun restaurant : la suppression garde quand même sa trace (C18-047).
+      if (!mine.length)
+        await writeAudit(tx, {
+          organizationId: null,
+          userId,
+          action: "account.deleted",
+          entityType: "user",
+          entityId: userId,
+          ip: meta.ip,
+        });
       await tx.delete(M).where(eq(M.userId, userId));
       await tx.delete(schema.establishmentGroupManagers).where(eq(schema.establishmentGroupManagers.userId, userId));
       await tx.delete(schema.notificationPreferences).where(eq(schema.notificationPreferences.userId, userId));
