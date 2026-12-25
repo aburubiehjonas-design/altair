@@ -327,6 +327,41 @@ export function fromHaccpNow(
   return out;
 }
 
+/**
+ * Papiers attendus jamais déposés (tour 31) : la page Administratif les comptait et l'accueil n'en disait rien. Une seule
+ * ligne, sans urgence ; un papier expiré ou à renouveler garde sa propre ligne.
+ */
+export function fromMissingPapers(
+  rows: readonly { id: string; name: string; missing: number }[],
+  multi: boolean,
+): TodoTask[] {
+  return rows
+    .filter((r) => r.missing > 0)
+    .map((r) => {
+      const tally = {
+        key: "papiers",
+        n: r.missing,
+        one: "Papier à déposer",
+        many: "Papiers à déposer",
+        end: "",
+      };
+      return {
+        key: `papiers-${r.id}`,
+        module: "administratif",
+        level: "temps",
+        title: tallyTitle(tally),
+        tally,
+        detail: ["demandés lors des contrôles", multi ? r.name : null].filter(Boolean).join(" · "),
+        date: null,
+        amount: null,
+        minutes: Math.min(2 * r.missing, 30),
+        href: `/administratif/documents?e=${r.id}&voir=traiter`,
+        action: "Déposer",
+        ...(multi ? { place: r.name } : {}),
+      };
+    });
+}
+
 /* ── HACCP : rappels de produits et écarts ouverts ─────────────────────────── */
 
 export interface GapRow {
