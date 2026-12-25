@@ -1591,6 +1591,7 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     seul: true,
     motifs: [
+      [15, "^(?:bon courage|bonne continuation)$"],
       [
         15,
         "^(?:(?:bonjour|bonsoir|salut|coucou|hello) )?(?:comment )?(?:ca va|tu vas|vas tu)(?: bien)?(?: et toi| toi)?$",

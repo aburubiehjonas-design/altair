@@ -160,3 +160,30 @@ describe("tour 36 : tournures des prix, des heures et du crédit (CA15-52)", () 
     expect(dire("4 € fois 3,5")).toBe("4,00 € × 3,5 = 14,00 €.");
   });
 });
+
+describe("tour 37 : verres, salaires du mois et ventes répétées", () => {
+  it("bouteille au verre et quantité à prévoir", () => {
+    // 8 ÷ 6 = 1,33 ; ÷ 30 % = 4,44 HT ; × 1,2 = 5,33 TTC.
+    expect(dire("Une bouteille à 8 € vendue au verre, quel prix ?")).toMatch(/1,33 €.*4,44 € HT, soit 5,33 € TTC/);
+    expect(dire("Combien de litres pour 80 verres de 12 cl ?")).toBe("9,6 litres, soit 13 bouteilles de 75 cl.");
+  });
+  it("un salaire du mois : 35 × 52 ÷ 12 × 13,50", () => {
+    expect(dire("35 heures à 13,50 € ça fait combien par mois ?")).toContain("2 047,50 € par mois");
+    expect(dire("39 heures à 13,50 € ça fait combien par mois ?")).toContain("plus les heures au-delà de 35");
+    expect(dire("Je paie 3 extras 6 heures à 14 €")).toContain("252,00 € pour 18 h");
+  });
+  it("des ventes par jour, ramenées au mois ou à la semaine", () => {
+    expect(dire("Je vends 40 burgers par jour à 15 €, ça fait combien par mois ?")).toMatch(
+      /^600,00 € par jour, soit 15 600,00 € par mois avec 26 jours ouverts, ou 18 000,00 €/,
+    );
+    expect(dire("Si je fais 60 couverts à 35 € par jour, combien par mois ?")).toContain("54 600,00 €");
+    // Sans « par jour », le rythme n'est pas connu.
+    expect(calculette(normaliser("40 burgers à 15 € ça fait combien par mois"))).toBeNull();
+  });
+  it("rembourser une dépense, ticket d'un service, menu rentable, tartare", () => {
+    expect(dire("Combien de pizzas à 13 € pour rembourser un four de 8000 € ?")).toMatch(/^616 pizzas.*davantage/);
+    expect(dire("J'ai fait 4500 € avec 120 couverts, ça fait quel ticket ?")).toContain("37,50 €");
+    expect(prix("Mon menu à 22 € est-il rentable s'il coûte 7 € ?")).toContain("13,00 € HT par portion, soit 65 %");
+    expect(prix("Un tartare à 6,50 € de matière, je le vends combien ?")).toContain("21,67 € HT, soit 23,84 € TTC");
+  });
+});

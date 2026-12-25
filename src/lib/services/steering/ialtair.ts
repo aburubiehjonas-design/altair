@@ -145,6 +145,7 @@ import {
 import { relireSuite, type Avant } from "@/lib/ialtair/suites";
 import { classerSites } from "@/lib/ialtair/classement-sites";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
+import { addMonths } from "@/lib/ops/rules";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
@@ -537,7 +538,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/stocks/ecarts", label: "Voir les écarts" },
   },
   {
-    mots: /^(?:mais )?(?:non )?(?:c est|ton chiffre est|ta reponse est|le chiffre est|tu dis) (?:faux|pas (?:ca|juste|vrai|bon)|n importe quoi|errone)(?: (?:ton|ta|ce|le|ces) \w+)?$|^(?:tu te trompes?|j ai (?:rien|pas) compris|je (?:n ai |ne )?comprends? (?:rien|pas))$/,
+    mots: /^(?:mais )?(?:non )?(?:c est|ton chiffre est|ta reponse est|le chiffre est|tu dis) (?:faux|pas (?:ca|juste|vrai|bon)|n importe quoi|errone)(?: (?:ton|ta|ce|le|ces) \w+)?$|^(?:t es|tu es|c est) (?:trop |vraiment )?(?:nul(?:le)?|bete|mauvaise?)$|^(?:tu te trompes?|j ai (?:rien|pas) compris|je (?:n ai |ne )?comprends? (?:rien|pas))$/,
     titre: "Vérifier une réponse",
     texte:
       "Chaque réponse dit d'où vient le chiffre, la période lue et ce qui manque : lisez « À savoir » sous la réponse. Reposez la question avec d'autres mots, par exemple « CA de novembre ». Si le chiffre reste faux, écrivez-le à l'équipe ALTAIR.",
@@ -648,7 +649,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne classe pas les personnes par salaire : c'est une donnée personnelle. Demandez « Quel est mon plus gros fournisseur ? » ou « Quelle est ma plus grosse charge ? ».",
   },
   {
-    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|se garde|se conserve)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature)(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature)(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:
       "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
@@ -944,6 +945,54 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/haccp/historique", label: "Ouvrir l'historique HACCP" },
   },
   {
+    mots: /^(?:est ce que )?(?:mes|nos) (?:fournisseurs|achats) (?:sont|est) trop chere?s?$/,
+    titre: "Prix du marché",
+    texte:
+      "Je ne connais pas les prix du marché, je ne peux donc pas dire si vous payez trop cher. Je sais dire si vos prix ont monté : demandez « Quels prix fournisseurs ont augmenté ? » ou le prix d'un produit.",
+    lien: { href: "/achats", label: "Voir les achats" },
+  },
+  {
+    mots: /^combien (?:j ai|on a|nous avons) (?:depose|remis|verse|mis) (?:\w+ ){0,2}(?:a |en )(?:la )?banque(?= |$)|(?<= |^)(?:remises?|depots?) (?:d especes|en banque|a la banque)(?= |$)/,
+    titre: "Dépôts d'espèces",
+    texte:
+      "Je ne compte pas les dépôts d'espèces à la banque. Vos relevés les montrent, dans Trésorerie. Je peux donner les ventes payées en espèces : demandez « Combien en espèces ce mois-ci ? ».",
+    lien: { href: "/banque", label: "Ouvrir la trésorerie" },
+  },
+  {
+    mots: /(?<= |^)(?:numeros?|tel|telephone|contacts?|coordonnees|appeler|joindre) (?:\w+ ){0,3}(?:plombier|electricien|frigoriste|serrurier|depanneur|technicien|proprietaire|comptable|assureur|assurance|banque|medecine du travail)(?= |$)/,
+    titre: "Coordonnées utiles",
+    texte:
+      "Je ne lis pas les numéros de téléphone. Ils sont dans l'annuaire du module Administratif, si vous les y avez notés.",
+    lien: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+  },
+  {
+    mots: /^(?:et )?si (?:je |on |nous )(?:perds?|perd|perdons) (?:un |une |mon |ma )[a-z]+$/,
+    titre: "Simuler un départ",
+    texte:
+      "Je ne calcule pas l'effet d'un départ. Demandez « Combien a coûté le personnel le mois dernier ? », « Combien d'heures a fait Alex ce mois-ci ? » ou une proposition de planning. La page Simulations permet de changer les heures.",
+    lien: { href: "/finance/simulations", label: "Ouvrir Simulations" },
+  },
+  {
+    mots: /(?<= |^)rtt(?= |$)/,
+    titre: "RTT",
+    texte:
+      "ALTAIR suit les congés, pas les RTT. S'il y en a dans vos contrats, votre cabinet de paie en tient le compte.",
+    lien: { href: "/equipe/conges", label: "Voir les congés" },
+  },
+  {
+    mots: /^(?:est ce que |est ce qu )?(?:une |la |ma )?(?:tables?|places?) (?:pour|de) \d{1,2}(?: personnes?| couverts?)? (?:est |c est |serait )?(?:(?:elle |encore )?(?:possible|disponible|libre))(?= |$)/,
+    titre: "Table disponible",
+    texte:
+      "Je ne sais pas s'il reste une table : cela dépend de votre plan de salle. L'agenda des réservations montre les tables prises. Je peux compter les couverts réservés : demandez « Combien de réservations samedi soir ? ».",
+    lien: { href: "/reservations-google", label: "Ouvrir les réservations" },
+  },
+  {
+    mots: /(?<= |^)(?:coute|prix|tarif|abonnement|paye|paie) (?:\w+ ){0,3}altair(?= |$)|(?<= |^)altair (?:\w+ ){0,2}(?:coute|est payant|gratuit)(?= |$)/,
+    titre: "Votre abonnement ALTAIR",
+    texte: "Je ne connais pas les conditions de votre abonnement ALTAIR. Posez la question à l'équipe ALTAIR.",
+    lien: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
+  },
+  {
     mots: /(?<= |^)concurren(?:ts?|ce|tes?)(?= |$)/,
     titre: "Concurrents",
     texte: "Je ne connais pas les chiffres ni les prix de vos concurrents : je lis seulement vos données.",
@@ -956,7 +1005,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|(?<= |^)coute(?:rait|ra)? (?:un |une )\w+(?: \w+)? au smic(?= |$)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:apprenti\w*|alternante?|stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
+    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)(?!.* \d{3,5} ?(?:€|euros?))|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|(?<= |^)coute(?:rait|ra)? (?:un |une )\w+(?: \w+)? au smic(?= |$)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:apprenti\w*|alternante?|stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
     titre: "Simuler une embauche",
     texte:
       "Il me faut le salaire. Demandez par exemple « Combien de ventes pour payer un salarié à 2 000 € ? ». La page Simulations fait le calcul complet, avec les heures.",
@@ -1048,10 +1097,10 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/banque/operations", label: "Voir les opérations" },
   },
   {
-    mots: /(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
+    mots: /^(?:combien (?:me )?coute|combien je (?:paie|paye|rembourse)|quel est|c est quoi) (?:mon |mes |le |pour mon )(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:mensualites?|echeances?) (?:de |du |d )(?:mon |mes )?(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
     titre: "Emprunts",
     texte:
-      "Je ne lis pas vos emprunts ici. Quand Pennylane est relié, ce qu'il reste à rembourser est dans Chiffres du comptable. L'échéancier exact se demande à votre banque.",
+      "Je ne lis pas vos emprunts ici. Quand Pennylane est relié, ce qu'il reste à rembourser est dans Chiffres du comptable. L'échéancier exact se demande à votre banque. Je peux calculer une mensualité : demandez « Crédit de 30 000 € sur 5 ans à 4 % ».",
     lien: { href: "/finance/comptable", label: "Ouvrir Chiffres du comptable" },
   },
   {
@@ -1081,7 +1130,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
@@ -1800,6 +1849,14 @@ function avecEt(t: string, avant: Contexte, sites: readonly { name: string }[]):
 }
 
 /** La question d'avant, avec la période de sa réponse, telle que `relireSuite` la reprend. */
+/** « Depuis le 1er janvier » : « du 01/01/2025 au 23/12/2025 », les mêmes jours un an plus tôt. */
+function memesJoursAvant(quand: string, today: string): string | null {
+  const p = quand ? lirePeriode(quand, today) : null;
+  if (!p) return null;
+  const jour = (iso: string) => addMonths(iso, -12).split("-").reverse().join("/");
+  return `du ${jour(p.period.from)} au ${jour(p.period.to)}`;
+}
+
 function avantLu(avant: Contexte, today: string): Avant {
   const dit = avant.precision ?? avant.question ?? "";
   const date = /^\d{2}\/\d{2}\/\d{4}$/.test(avant.periode ?? "");
@@ -1808,6 +1865,8 @@ function avantLu(avant: Contexte, today: string): Avant {
   return {
     sujets: avant.sujets,
     quand,
+    unAnAvant: memesJoursAvant(quand, today),
+    contre: avant.contre ? motsDePeriode(avant.contre, today) || null : null,
     question: !quand || sien === quand ? dit : sien ? dit.replace(sien, quand) : `${dit} ${quand}`.trim(),
     produit: avant.sujets[0] === "stock" ? stockDemande(dit) : produitVendu(dit),
     // « Hier » n'est pas un jeudi que l'on compare au jeudi d'avant ; « samedi dernier » l'est.
@@ -2613,7 +2672,9 @@ export async function repondre(
           titre: "IA.LTAIR",
           texte: /merci|super|parfait/.test(l.texte)
             ? "Avec plaisir. Une autre question ?"
-            : /^(?:au revoir|a (?:bientot|demain|plus)|bonne (?:journee|soiree|nuit)|bon service)/.test(l.texte)
+            : /^(?:au revoir|a (?:bientot|demain|plus)|bonne (?:journee|soiree|nuit)|bon service|bon courage|bonne continuation)/.test(
+                  l.texte,
+                )
               ? "Bon service, à bientôt."
               : "Bonjour. Que voulez-vous savoir sur votre restaurant ?",
           certitude: "sure",
@@ -2822,6 +2883,7 @@ export async function repondre(
           avant.sujets.some((x) => gardes.includes(x))
         ? avant.periode
         : null,
+    contre: contre ?? null,
   });
 }
 

@@ -143,7 +143,7 @@ const DEFINITIONS: readonly Entree[] = [
 const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: string }[] = [
   {
     mots: mots(
-      "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?|par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
+      "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?)(?! (?:\\w+ )?(?:par|dans (?:une|la)) jour\\w*)(?= |$)|(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
     ),
     code: "semaine_max",
     titre: "Durée maximale par semaine",
@@ -334,8 +334,8 @@ export function regleDuTravail(texte: string, sujets = 0): Definition | null {
       texte: `Un apprenti majeur suit les mêmes règles que les autres salariés. S'il est mineur : ${MINEURS.texte.charAt(0).toLowerCase()}${MINEURS.texte.slice(1)}`,
     };
   if (
-    /(?<= |^)mineure?s?(?= |$)/.test(texte) &&
-    /(?<= |^)(?:soirs?|nuits?|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)
+    /(?<= |^)(?:mineure?s?|1[4-7] ans)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:soirs?|nuits?|minuit|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)
   )
     return MINEURS;
   if (sujets && !DROIT.test(texte)) return null;
@@ -410,6 +410,15 @@ export function calculer(texte: string): Calcul | null {
     .replace(/ ?%/g, " %")
     .replace(/\s+/g, " ")
     // « Me revient à 4,20 € », « coût de 4 € multiplié par 3,5 », « gagner 70 % » (CA15-52) : les mots du calcul.
+    .replace(
+      /(?<= )(?:a |avec |pour )?(\d+(?:,\d+)?) € de (?:matieres?(?: premieres?)?|marchandises?|ingredients?|produits)(?= |$)/,
+      "cout $1 €",
+    )
+    // « Mon menu à 22 € est-il rentable s'il coûte 7 € ? »
+    .replace(
+      /^(?:est ce que |est ce qu )?((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?) €(?: (ht|ttc))? (?:est(?: il| elle)? |c est )?(?:assez )?(?:rentable|interessant|bien) (?:si |s )(?:il |elle |ca )?(?:me |nous )?(?:coute|revient a) /,
+      (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
+    )
     .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
     .replace(/(?<= )(?:(?:a )?multipli\w* par) (?=\d+(?:,\d+)?(?: |$)(?!%|€))/, "coefficient ")
     .replace(/(?<=(?: |^)(?:gagner|gagne|marger|garder) \d{1,2}(?:,\d+)? %)(?! de)/, " de marge")
@@ -579,7 +588,12 @@ const VACANCES_DITES: Record<string, RegExp> = {
 };
 /** « Quand sont les vacances scolaires ? » : les deux prochaines, zone par zone, et non les congés de l'équipe. */
 export function vacancesScolaires(texte: string, today: string): Definition | null {
-  const lu = VACANCES_SCOLAIRES.exec(texte);
+  const lu = VACANCES_SCOLAIRES.exec(
+    texte.replace(
+      /^((?:les |des )?vacances scolaires) (?:commencent|debutent|sont|tombent|c est) quand$/,
+      "quand sont $1",
+    ),
+  );
   // « Et les vacances de Noël ? » après le CA demande les ventes de ces jours : il faut « quand » ou « scolaires ».
   if (!lu || !/(?<= |^)(?:quand|quel(?:le)?s?|dates?|scolaires)(?= |$)/.test(texte)) return null;
   const dites = lu[1] ? VACANCES_DITES[lu[1]] : null;
