@@ -225,7 +225,7 @@ export const ROLES: SiteRole[] = frDeep<SiteRole[]>([
     id: "groupe",
     label: "Responsable de groupe",
     group: "Groupe",
-    headline: "Les mêmes procédures sur tous vos sites.",
+    headline: "Tous vos sites, dans un seul compte.",
     shot: {
       src: "/site/administration-d.webp",
       alt: "Mes restaurants dans ALTAIR : établissements, sociétés et participations",
@@ -235,8 +235,8 @@ export const ROLES: SiteRole[] = frDeep<SiteRole[]>([
         module: "multi-etablissements",
         text: "Vous créez un établissement et invitez son équipe en quelques minutes.",
       },
-      { module: "haccp", text: "Le même plan d'hygiène, suivi site par site." },
-      { module: "achats", text: "Des fournisseurs et un catalogue réglés par établissement." },
+      { module: "haccp", text: "Un même modèle de plan d'hygiène au départ, puis l'HACCP du jour site par site." },
+      { module: "achats", text: "Une commande groupée pour plusieurs restaurants, avec un bon pour chacun." },
     ],
   },
   {
