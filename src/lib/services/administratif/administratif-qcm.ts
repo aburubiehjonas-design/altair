@@ -180,6 +180,8 @@ export async function myQuiz(ctx: AccessContext, now: Date = new Date(), dbx: DB
       }),
     };
   }
+  // Note jamais envoyée, ou expirée : « Ouvrir mes documents » menait à une page sans rien à signer (C05-098).
+  if (m.note === "a_envoyer") return { ...base, state: "sans_note" as const };
   if (m.note !== "signee") return { ...base, state: "note" as const };
   if (!m.duty) return { ...base, state: "attente" as const };
   if (!m.quiz) return null;

@@ -168,6 +168,8 @@ describe("QCM", () => {
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
     await saveQuizSettings(A.ctx, est, settings, true, db, "2026-12-21");
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
+    // C05-098 : aucune note envoyée, la page ne renvoie pas vers des documents vides.
+    expect((await myQuiz(A.ctx, NOON))?.state).toBe("sans_note");
     expect((await quizNotePdf(A.ctx, est)).length).toBeGreaterThan(1000);
     await saveMailSettings(
       A.ctx,
@@ -177,6 +179,7 @@ describe("QCM", () => {
     expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 2, left: [], noMail: [] });
     expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 0, left: [], noMail: [] });
     expect((await myQuizStatus(A.ctx, NOON))?.state).toBe("note");
+    expect((await myQuiz(A.ctx, NOON))?.state).toBe("note");
     await db
       .update(schema.signatureRequests)
       .set({ status: "signe", signedAt: NOON })

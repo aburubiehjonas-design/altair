@@ -168,6 +168,7 @@ describe("autres écritures dans les PDF, avec les polices du serveur (C06-156)"
           {
             establishment: "Démo",
             address: null,
+            missing: ["Rue"],
             contacts: [{ name: n, trade: "gaz", phone: "01 99 00 45 10", note: null }],
           },
           "2026-12-01",
