@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import { dayBoard, weekBoard } from "@/lib/services/team/clock";
+import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { serviceDay } from "@/lib/team/clock";
 import { db, pool, schema } from "@/lib/db/pool";

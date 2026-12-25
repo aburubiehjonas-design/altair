@@ -22,7 +22,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { orderPack } from "@/lib/purchasing/pack-count";
-import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
+import { stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesForSuppliers, type OfferPrice } from "@/lib/services/purchasing/supplier-offers";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 

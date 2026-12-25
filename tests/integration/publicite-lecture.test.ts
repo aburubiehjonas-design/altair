@@ -9,7 +9,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import type { MetaFetcher } from "@/lib/social/meta";
-import { finishMetaConnect } from "@/lib/services/marketing/social";
+import { finishMetaConnect } from "@/lib/services/marketing/social-connexion";
 import {
   adsOverview,
   adsReadRange,

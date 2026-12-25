@@ -822,7 +822,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Tenir le registre de sécurité",
     steps: [
-      "Touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
+      "Un contrôle est à refaire ? Touchez « Noter » sur sa ligne.",
+      "Pour un autre, touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
       "Remplissez la date et l'organisme, puis touchez « Ajouter au registre ».",
       "Inscrivez vos extincteurs, alarmes, trousse de secours et défibrillateur avec « Ajouter un moyen de secours ».",
       "Une petite blessure sans arrêt de travail se note dans « Noter un accident bénin ».",
@@ -1157,7 +1158,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Prévoir la TVA à payer",
     steps: [
-      "Dans les réglages en bas de la page, choisissez votre régime de TVA.",
+      "Dans « Réglages », choisissez « Déclaration de TVA » : votre comptable vous dit si c'est chaque mois ou chaque trimestre.",
+      "Écrivez le « Jour de paiement de la TVA », puis touchez « Enregistrer ».",
       "Lisez la prochaine échéance et son montant estimé.",
     ],
     tip: "C'est une estimation : le montant officiel vient de Pennylane ou de votre comptable.",

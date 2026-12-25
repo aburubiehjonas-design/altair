@@ -1,6 +1,7 @@
 /**
  * Méthode de valorisation du stock de l'organisation et entrées datées servant au CUMP / FIFO (FINANCIAL_RULES §15).
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -13,10 +14,12 @@ import { DomainError } from "@/lib/errors";
 export class ValuationError extends DomainError {}
 
 export async function getValuationMethod(ctx: AccessContext, dbx: DB = defaultDb): Promise<ValuationMethod> {
-  const [o] = await dbx
-    .select({ m: schema.organizations.stockValuation })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, ctx.organizationId));
+  const [o] = await parAffichage(dbx, ["valorisation", ctx.organizationId], async () =>
+    dbx
+      .select({ m: schema.organizations.stockValuation })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.organizationId)),
+  );
   return o && isValuationMethod(o.m) ? o.m : DEFAULT_VALUATION_METHOD;
 }
 

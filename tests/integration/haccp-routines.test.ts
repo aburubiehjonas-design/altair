@@ -9,25 +9,26 @@ import {
   archiveCleaning,
   deleteCleaning,
   moveCleaning,
-  cancelChecklistRun,
-  cancelCleaningRecord,
-  cancelOilCheck,
   cleaningPlan,
   createCleaningPreset,
-  listChecklistRuns,
-  listChecklistTemplates,
-  listCleaningRecords,
-  listFryers,
-  listOilChecks,
-  recordCleaning,
-  recordOilCheck,
-  routineStats,
-  saveChecklistTemplate,
   saveCleaningTask,
   saveZone,
+} from "@/lib/services/haccp/haccp-nettoyage-plan";
+import {
+  cancelChecklistRun,
+  listChecklistRuns,
+  listChecklistTemplates,
+  saveChecklistTemplate,
   archiveChecklistTemplate,
   submitChecklist,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-listes-controle";
+import {
+  cancelCleaningRecord,
+  listCleaningRecords,
+  recordCleaning,
+} from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { cancelOilCheck, listFryers, listOilChecks, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
+import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

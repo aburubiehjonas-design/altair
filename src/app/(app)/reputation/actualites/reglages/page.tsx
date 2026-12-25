@@ -4,7 +4,9 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CTA_LABELS, CTA_TYPES, spreadWeekdays } from "@/lib/google-posts/rules";
-import { AUTOPUBLISH_CONFIRMATION, getGooglePostSettings, PREPARER_GONE } from "@/lib/services/marketing/google-posts";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { getGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
+import { PREPARER_GONE } from "@/lib/services/marketing/google-posts-commun";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { ActionForm } from "@/components/ui/action-form";
 import {

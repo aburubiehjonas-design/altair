@@ -5,7 +5,11 @@ import QRCode from "qrcode";
 import { ZodError } from "zod";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/team/planning-commun";
-import { ClockError, kioskPhotoNeeded, kioskQrToken, punch, punchOffline } from "@/lib/services/team/clock";
+import { ClockError } from "@/lib/services/team/clock-commun";
+import { kioskPhotoNeeded } from "@/lib/services/team/clock-preuves";
+import { kioskQrToken } from "@/lib/services/team/clock-qr";
+import { punch } from "@/lib/services/team/clock";
+import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { ClockKind } from "@/lib/team/clock";
 

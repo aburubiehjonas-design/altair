@@ -18,6 +18,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
 import { HaccpError } from "@/lib/haccp/errors";
+import { parEtapes } from "@/lib/imports/par-etapes";
+import { souffleur } from "@/lib/web/souffleur";
 import {
   datesInText,
   dedupText,
@@ -27,10 +29,11 @@ import {
   sansJumeaux,
   kindFromTitle,
   MIXED,
-  parseHaccpHistory,
+  etapesHaccpHistory,
   periodOf,
   type ImportedRow,
   type ImportKind,
+  type ParsedHistory,
   type UnreadableRow,
 } from "@/lib/imports/haccp-history";
 import { parisInstant } from "@/lib/reservations/rules";
@@ -133,9 +136,9 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
 
   const opened = await openHistoryFile(fileName, input.bytes);
   const today = parisNow(now);
-  let parsed: ReturnType<typeof parseHaccpHistory>;
+  let parsed: ParsedHistory;
   try {
-    parsed = parseHaccpHistory(fileName, opened.tables, forced, today);
+    parsed = await parEtapes(etapesHaccpHistory(fileName, opened.tables, forced, today));
   } catch (e) {
     // Un PDF sans tableau lisible est gardé tel quel ; un tableur sans tableau est un refus.
     if (opened.pdfText === null || !(e instanceof HaccpImportError)) throw e;
@@ -158,7 +161,9 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
 
   const unique = new Map<string, ImportedRow>();
   const seen = new Map<string, number>();
+  const souffle = souffleur();
   for (const row of parsed.rows) {
+    await souffle();
     // Deux lignes identiques dans un même fichier sont deux enregistrements : la 2e garde son rang dans sa clé.
     const text = dedupText(row);
     const rank = (seen.get(text) ?? 0) + 1;

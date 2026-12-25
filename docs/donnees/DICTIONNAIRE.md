@@ -310,7 +310,7 @@ Registre des demandes RGPD (accès, rectification, effacement, opposition).
 | `subject_kind` | text | non |  |  |
 | `employee_id` | uuid | oui |  |  |
 | `customer_id` | uuid | oui |  |  |
-| `subject_label` | text | non |  |  |
+| `subject_label` | text | non |  | personnel |
 | `request_type` | text | non |  |  |
 | `channel` | text | non |  |  |
 | `received_on` | date | non |  |  |
@@ -536,7 +536,7 @@ Rôle non décrit dans le schéma.
 | `platform_admin` | boolean | non | `false` |  |
 | `notification_phone` | text | oui |  | personnel |
 | `platform_purchasing` | boolean | non | `false` |  |
-| `username` | text | oui |  |  |
+| `username` | text | oui |  | personnel |
 | `password_must_change` | boolean | non | `false` | secret |
 | `photo_at` | timestamptz | oui |  |  |
 
@@ -1376,7 +1376,7 @@ Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée 
 | `hourly_rate_gross` | numeric(12,4) | oui |  | personnel |
 | `monthly_gross` | numeric(19,4) | oui |  | personnel |
 | `cdd_reason` | text | oui |  | personnel |
-| `replaced_person` | text | oui |  |  |
+| `replaced_person` | text | oui |  | personnel |
 | `meal_benefit` | text | oui |  |  |
 | `end_reason` | text | oui |  | personnel |
 | `created_by` | uuid | non |  |  |
@@ -1683,7 +1683,7 @@ Salarié (ou dirigeant) d'un établissement.
 | `social_security_enc` | text | oui |  | secret |
 | `iban_enc` | text | oui |  | secret |
 | `bic` | text | oui |  | personnel |
-| `account_holder` | text | oui |  |  |
+| `account_holder` | text | oui |  | personnel |
 | `email` | text | oui |  | personnel |
 | `phone` | text | oui |  | personnel |
 | `address_line` | text | oui |  | personnel |
@@ -1726,7 +1726,7 @@ Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), app
 | `organization_id` | uuid | non |  |  |
 | `company_id` | uuid | non |  |  |
 | `png` | bytea | oui |  |  |
-| `signer_name` | text | non |  |  |
+| `signer_name` | text | non |  | personnel |
 | `updated_by` | uuid | non |  |  |
 | `updated_at` | timestamptz | non | `now()` |  |
 | `initials` | text | oui |  |  |
@@ -2454,7 +2454,7 @@ Signature électronique simple d'un document RH par le salarié : lien personnel
 | `codes_sent` | integer | non | `0` |  |
 | `code_attempts` | integer | non | `0` |  |
 | `signed_at` | timestamptz | oui |  |  |
-| `signed_name` | text | oui |  |  |
+| `signed_name` | text | oui |  | personnel |
 | `signed_pdf` | bytea | oui |  |  |
 | `signed_sha256` | text | oui |  |  |
 | `refusal_note` | text | oui |  | personnel |
@@ -2508,7 +2508,7 @@ Repas du personnel saisi depuis la fiche technique du plat : offert, au coût de
 | `meal_date` | date | non |  |  |
 | `service` | text | oui |  |  |
 | `employee_id` | uuid | oui |  |  |
-| `beneficiary_name` | text | oui |  |  |
+| `beneficiary_name` | text | oui |  | personnel |
 | `recipe_id` | uuid | oui |  |  |
 | `dish_label` | text | non |  |  |
 | `portions` | numeric(10,2) | non | `'1'::numeric` |  |
@@ -2614,7 +2614,7 @@ Registre des accidents du travail bénins : une ligne par accident, numérotée 
 | `establishment_id` | uuid | non |  |  |
 | `record_no` | integer | non |  |  |
 | `employee_id` | uuid | oui |  |  |
-| `person_name` | text | non |  |  |
+| `person_name` | text | non |  | personnel |
 | `occurred_on` | date | non |  |  |
 | `occurred_time` | text | non |  |  |
 | `place` | text | non |  |  |
@@ -2622,7 +2622,7 @@ Registre des accidents du travail bénins : une ligne par accident, numérotée 
 | `injury` | text | non |  |  |
 | `care` | text | oui |  |  |
 | `caregiver` | text | oui |  |  |
-| `witness` | text | oui |  |  |
+| `witness` | text | oui |  | personnel |
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 | `cancelled_at` | timestamptz | oui |  |  |
@@ -3018,7 +3018,7 @@ Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid
 | `note` | text | non |  | personnel |
 | `snapshot` | jsonb | non |  |  |
 | `published_by` | uuid | oui |  |  |
-| `published_by_name` | text | non |  |  |
+| `published_by_name` | text | non |  | personnel |
 | `published_at` | timestamptz | non | `now()` |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
@@ -3241,7 +3241,7 @@ Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit p
 | `conform` | boolean | oui |  |  |
 | `corrective_action` | text | oui |  |  |
 | `comment` | text | oui |  | personnel |
-| `done_by` | text | oui |  |  |
+| `done_by` | text | oui |  | personnel |
 | `dedup_key` | text | non |  |  |
 | `cancelled_at` | timestamptz | oui |  |  |
 | `cancelled_by` | uuid | oui |  |  |
@@ -3286,7 +3286,7 @@ Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des ré
 |---|---|---|---|---|
 | `establishment_id` | uuid | non |  |  |
 | `organization_id` | uuid | non |  |  |
-| `responsible_name` | text | oui |  |  |
+| `responsible_name` | text | oui |  | personnel |
 | `on_site` | boolean | oui |  |  |
 | `takeaway` | boolean | oui |  |  |
 | `delivery` | boolean | oui |  |  |
@@ -3295,7 +3295,7 @@ Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des ré
 | `waste_note` | text | oui |  | personnel |
 | `validated_at` | timestamptz | oui |  |  |
 | `validated_by` | uuid | oui |  |  |
-| `validated_by_name` | text | oui |  |  |
+| `validated_by_name` | text | oui |  | personnel |
 | `validated_fingerprint` | text | oui |  |  |
 | `updated_by` | uuid | oui |  |  |
 | `updated_at` | timestamptz | non | `now()` |  |
@@ -3323,7 +3323,7 @@ HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa versi
 | `fingerprint` | text | non |  |  |
 | `content` | jsonb | non |  |  |
 | `validated_by` | uuid | non |  |  |
-| `validated_by_name` | text | non |  |  |
+| `validated_by_name` | text | non |  | personnel |
 | `validated_at` | timestamptz | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
@@ -3460,7 +3460,7 @@ Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-10
 | `token_hash` | text | non |  | secret |
 | `label` | text | oui |  |  |
 | `created_by` | uuid | oui |  |  |
-| `created_by_name` | text | non |  |  |
+| `created_by_name` | text | non |  | personnel |
 | `expires_at` | timestamptz | non |  |  |
 | `revoked_at` | timestamptz | oui |  |  |
 | `access_count` | integer | non | `0` |  |
@@ -3512,7 +3512,7 @@ Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformi
 | `cancelled_by` | uuid | oui |  |  |
 | `cancel_reason` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
-| `prepared_by` | text | oui |  |  |
+| `prepared_by` | text | oui |  | personnel |
 | `original_date_kind` | text | oui |  |  |
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression mise à vide ; `organization_id, recipe_id` → recipes(organization_id, id), suppression mise à vide ; `organization_id, trace_label_id` → trace_labels(organization_id, id), suppression mise à vide ; `printed_by` → users(id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide ; `trace_label_id` → trace_labels(id), suppression mise à vide.
@@ -3598,7 +3598,7 @@ Rôle non décrit dans le schéma.
 | `establishment_id` | uuid | non |  |  |
 | `contract_id` | uuid | oui |  |  |
 | `visit_on` | date | non |  |  |
-| `technician_name` | text | oui |  |  |
+| `technician_name` | text | oui |  | personnel |
 | `samples` | text | oui |  |  |
 | `result` | text | non | `'en_attente'::text` |  |
 | `result_note` | text | oui |  | personnel |
@@ -3877,7 +3877,7 @@ Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, sig
 | `contract_id` | uuid | oui |  |  |
 | `visit_on` | date | non |  |  |
 | `kind` | text | non | `'contrat'::text` |  |
-| `technician_name` | text | oui |  |  |
+| `technician_name` | text | oui |  | personnel |
 | `activity` | text | oui |  |  |
 | `pests` | text[] | non | `'{}'::text[]` |  |
 | `findings` | text | oui |  |  |
@@ -3887,7 +3887,7 @@ Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, sig
 | `sign_token_hash` | text | oui |  | secret |
 | `sign_token_expires_at` | timestamptz | oui |  |  |
 | `signed_at` | timestamptz | oui |  |  |
-| `signer_name` | text | oui |  |  |
+| `signer_name` | text | oui |  | personnel |
 | `signature` | bytea | oui |  | personnel |
 | `corrective_action_id` | uuid | oui |  |  |
 | `recorded_by` | uuid | non |  |  |
@@ -3923,7 +3923,7 @@ Affichages (v0.94, ADR-104) : une ligne par affiche préparée pour un établiss
 | `photo_size` | integer | oui |  |  |
 | `photo` | bytea | oui |  | personnel |
 | `validated_by` | uuid | oui |  |  |
-| `validated_by_name` | text | oui |  |  |
+| `validated_by_name` | text | oui |  | personnel |
 | `validated_at` | timestamptz | oui |  |  |
 | `updated_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
@@ -4197,7 +4197,7 @@ Référentiel des obligations réglementaires (ADR-092) : donnée de référence
 | `catalogued_on` | date | non |  |  |
 | `verified_at` | date | oui |  |  |
 | `validation_status` | text | non | `'non_validee'::text` |  |
-| `validator_name` | text | oui |  |  |
+| `validator_name` | text | oui |  | personnel |
 | `validator_quality` | text | oui |  |  |
 | `validated_on` | date | oui |  |  |
 | `legal_delay_text` | text | oui |  |  |
@@ -4377,7 +4377,7 @@ Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart
 | `conform` | boolean | non |  |  |
 | `action` | text | oui |  |  |
 | `comment` | text | oui |  | personnel |
-| `performed_by` | text | oui |  |  |
+| `performed_by` | text | oui |  | personnel |
 | `recorded_by` | uuid | non |  |  |
 | `cancelled_at` | timestamptz | oui |  |  |
 | `cancelled_by` | uuid | oui |  |  |
@@ -5245,7 +5245,7 @@ Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (e
 | `emailed` | boolean | non | `false` |  |
 | `answered_at` | timestamptz | oui |  |  |
 | `answered_via` | text | oui |  |  |
-| `answered_name` | text | oui |  |  |
+| `answered_name` | text | oui |  | personnel |
 | `answer_note` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 
@@ -6563,7 +6563,7 @@ Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi
 | `week_on` | boolean | non | `false` |  |
 | `review_on` | boolean | non | `false` |  |
 | `plan_on` | boolean | non | `false` |  |
-| `recipients` | uuid[] | non | `'{}'::uuid[]` |  |
+| `recipients` | uuid[] | non | `'{}'::uuid[]` | personnel |
 | `last_week` | date | oui |  |  |
 | `last_month` | date | oui |  |  |
 | `updated_by` | uuid | oui |  |  |
@@ -6745,7 +6745,7 @@ Rapports envoyés automatiquement par e-mail (lot 8, étape 3) : chaque lundi (s
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | oui |  |  |
 | `frequency` | text | non |  |  |
-| `recipients` | jsonb | non | `'[]'::jsonb` |  |
+| `recipients` | jsonb | non | `'[]'::jsonb` | personnel |
 | `last_period_from` | date | oui |  |  |
 | `last_sent_at` | timestamptz | oui |  |  |
 | `active` | boolean | non | `true` |  |
@@ -6797,7 +6797,7 @@ Rôle non décrit dans le schéma.
 | `service` | text | oui |  |  |
 | `product` | text | oui |  |  |
 | `quantity` | numeric(12,3) | oui |  |  |
-| `server_name` | text | oui |  |  |
+| `server_name` | text | oui |  | personnel |
 | `table_label` | text | oui |  |  |
 | `channel` | text | oui |  |  |
 | `discount_ttc` | numeric(19,4) | oui |  |  |
@@ -7029,7 +7029,7 @@ Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie p
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `server_key` | text | non |  |  |
-| `server_label` | text | non |  |  |
+| `server_label` | text | non |  | personnel |
 | `employee_id` | uuid | oui |  |  |
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
@@ -8015,7 +8015,7 @@ Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur.
 | `sent_at` | timestamptz | oui |  |  |
 | `viewed_at` | timestamptz | oui |  |  |
 | `accepted_at` | timestamptz | oui |  |  |
-| `accepted_name` | text | oui |  |  |
+| `accepted_name` | text | oui |  | personnel |
 | `accepted_via` | text | oui |  |  |
 | `accepted_meta` | jsonb | oui |  |  |
 | `refused_reason` | text | oui |  | personnel |
@@ -8414,7 +8414,7 @@ Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur G
 | `source` | text | non |  |  |
 | `reviewed_on` | date | non |  |  |
 | `rating` | integer | non |  |  |
-| `author` | text | oui |  |  |
+| `author` | text | oui |  | personnel |
 | `text` | text | oui |  |  |
 | `url` | text | oui |  |  |
 | `fingerprint` | text | non |  |  |
@@ -8648,7 +8648,7 @@ Charte graphique d'un établissement pour le Studio : couleurs, police, nom affi
 | `organization_id` | uuid | non |  |  |
 | `display_name` | text | oui |  | personnel |
 | `handle` | text | oui |  |  |
-| `contact` | text | oui |  |  |
+| `contact` | text | oui |  | personnel |
 | `background` | text | non | `'#1f2a24'::text` |  |
 | `primary` | text | non | `'#d9a441'::text` |  |
 | `text` | text | non | `'#fbf7ee'::text` |  |
@@ -9498,7 +9498,7 @@ E-mail reçu dans une boîte reliée (copie en lecture : rien n'est modifié ni 
 | `account_id` | uuid | non |  |  |
 | `external_id` | text | non |  |  |
 | `thread_id` | text | oui |  |  |
-| `from_name` | text | oui |  |  |
+| `from_name` | text | oui |  | personnel |
 | `from_email` | text | oui |  | personnel |
 | `to_text` | text | oui |  |  |
 | `subject` | text | oui |  |  |

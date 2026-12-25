@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { clockEventSignature } from "@/lib/services/team/clock";
+import { clockEventSignature } from "@/lib/services/team/clock-preuves";
 import { personalPhotoHeaders } from "@/lib/services/haccp/photo-proof";
 import { fileFailure } from "@/lib/http/file-failure";
 

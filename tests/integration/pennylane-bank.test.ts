@@ -7,7 +7,7 @@ import {
   categorizeTransactionInPennylane,
   matchInvoiceToTransaction,
   unmatchInvoiceFromTransaction,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-banque";
 import { listOperations, operationDetail } from "@/lib/services/finance/bank-operations";
 import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
 import { clearPennylaneLists, pennylaneAllCategories } from "@/lib/services/finance/pennylane-lists";

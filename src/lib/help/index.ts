@@ -332,6 +332,7 @@ export type HelpHits = {
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
   /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
+  /** Combien de guides, en tête, répondent vraiment : les suivants sont proposés à part (« Peut-être aussi »). */ sure?: number;
   /** Question dont on doute : guides à proposer à part, jamais comme une réponse. */ maybe?: HelpGuide[];
 };
 
@@ -523,19 +524,22 @@ const missingFor = (asked: string, answers: readonly Answer[]) =>
   });
 
 /**
- * Tour 51 : ordre imposé par une règle, ou `null`. Une blessure donne la déclaration (48 heures) et le registre ; un geste
+ * Tour 51 : guides mis en tête par une règle, ou `null`. Une blessure donne la déclaration (48 heures) et le registre ; un geste
  * sans retour passe derrière les autres quand la question ne nomme pas ce qu'il efface.
  */
-function byRules(asked: string, found: readonly HelpGuide[], guides: readonly HelpGuide[]): HelpGuide[] | null {
+function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | null {
   const first = (slugs: readonly string[]) => {
     const top = slugs.map((x) => guides.find((g) => g.slug === x)).filter((g) => g !== undefined);
-    return top.length ? [...top, ...found.filter((g) => !top.includes(g))] : null;
+    return top.length ? top : null;
   };
   const hurt = someoneHurt(asked);
   if (hurt) return first(hurt === "petit" ? [...HURT_GUIDES].reverse() : HURT_GUIDES);
   if (erasesAccount(asked)) return first(["fermer-son-compte"]);
   return null;
 }
+
+/** Part des points du premier guide sous laquelle un autre n'est plus une réponse, seulement un voisin. */
+const SURE = 0.5;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(
@@ -643,7 +647,7 @@ export function searchHelp(
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
   const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
   if (!exact && (!heard || off < OFF_MAYBE)) return { ...NOTHING, offTopic: true };
-  const found = guides
+  const ranked = guides
     .map((g, i) => ({
       g,
       points: (sense?.[i] ?? 0) + (place.get(g) ?? 0) + 0.1 * (voices[i]! - loudest),
@@ -652,10 +656,20 @@ export function searchHelp(
     .filter((r) => r.keep)
     .sort((p, q) => q.points - p.points)
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
-    .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55)
-    .map((r) => r.g);
-  const ruled = byRules(asked, found, guides);
-  if (ruled) return { guides: ruled.slice(0, limit), terms, missing: null, unknown: [] };
+    .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55);
+  // Deux voisins restent proposés, mais à part : « souris en réserve » ne doit pas dire « Faire l'inventaire » sur le même ton.
+  const far = new Set(ranked.filter((r) => r.points < ranked[0]!.points * SURE).map((r) => r.g));
+  const found = ranked.map((r) => r.g);
+  const sure = (list: readonly HelpGuide[]) => {
+    const n = list.findIndex((g) => far.has(g));
+    return n < 1 ? list.length : n;
+  };
+  const ruled = byRules(asked, guides);
+  if (ruled) {
+    for (const g of ruled) far.delete(g);
+    const list = [...ruled, ...found.filter((g) => !ruled.includes(g))].slice(0, limit);
+    return { guides: list, sure: sure(list), terms, missing: null, unknown: [] };
+  }
   // « réserver un hôtel » : les guides trouvés répondent à « réserver » seulement. La page le dit, au lieu de faire croire.
   const covers = (d: Indexed) =>
     d.phrases.some((p) => asked.includes(` ${p} `)) || d.groups.some((g) => g.every((w) => useful.includes(w)));
@@ -680,8 +694,10 @@ export function searchHelp(
     return off < (lost.length ? OFF_MAYBE_UNKNOWN : OFF_MAYBE)
       ? { ...NOTHING, offTopic: true }
       : { ...NOTHING, offTopic: true, maybe: found.slice(0, 3) };
+  const list = saferFirst(asked, found).slice(0, limit);
   return {
-    guides: saferFirst(asked, found).slice(0, limit),
+    guides: list,
+    sure: sure(list),
     terms,
     missing: null,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
@@ -724,11 +740,17 @@ function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGu
 }
 
 /** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
+const guidesFound = (all: number, sure: number): string => {
+  const first = sure > 1 ? `${sure} guides trouvés, le plus proche en premier.` : "1 guide trouvé.";
+  const rest = all - sure;
+  return rest ? `${first} ${rest > 1 ? `${rest} autres sont proposés` : "1 autre est proposé"} plus bas.` : first;
+};
+
 export const foundText = (hits: HelpHits): string =>
   hits.missing
     ? "Une réponse trouvée."
     : hits.guides.length
-      ? `${hits.guides.length} guide${hits.guides.length > 1 ? "s trouvés, le plus proche en premier." : " trouvé."}`
+      ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)
       : hits.terms.length
         ? "Aucun guide, mais ce mot est expliqué."
         : hits.maybe?.length
@@ -737,7 +759,8 @@ export const foundText = (hits: HelpHits): string =>
 
 /** Groupe « Aide » de la recherche générale (Ctrl K et /recherche) : quelques guides, après les pages et les fiches. */
 export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): SearchGroup | null {
-  const items = searchHelp(q, guides, limit).guides.map((g) => ({
+  const hits = searchHelp(q, guides, limit);
+  const items = hits.guides.slice(0, hits.sure).map((g) => ({
     id: `aide:${g.slug}`,
     title: g.title,
     detail: "Étape par étape",

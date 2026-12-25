@@ -23,16 +23,10 @@ import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
 import { haccpNow, saveClosedWeekdays } from "@/lib/services/haccp/haccp-now";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import {
-  cancelOilCheck,
-  cleaningPlan,
-  listChecklistTemplates,
-  recordCleaning,
-  recordOilCheck,
-  saveChecklistTemplate,
-  saveCleaningTask,
-  saveZone,
-} from "@/lib/services/haccp/haccp-routines";
+import { cancelOilCheck, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
+import { cleaningPlan, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listChecklistTemplates, saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import {
   cancelProductTemperature,
   finishProductTemperature,

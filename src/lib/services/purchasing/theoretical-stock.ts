@@ -29,12 +29,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { garder } from "@/lib/web/saisie-fusion";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  COMP_LOSS_REASONS,
-  stockLevels,
-  stockMovementsUnchecked,
-  type StockRow,
-} from "@/lib/services/purchasing/products";
+import { COMP_LOSS_REASONS, stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
+import { stockMovementsUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import {
   computeTheoreticalUnchecked,
   coverageFigure,

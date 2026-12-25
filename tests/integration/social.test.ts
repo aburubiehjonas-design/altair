@@ -3,43 +3,46 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveVisual } from "@/lib/services/marketing/studio";
 import { addReview } from "@/lib/services/marketing/reputation";
+import { AWAITING_ACCESS, refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
-  AWAITING_ACCESS,
-  SocialError,
   approvePost,
-  attachPostImage,
   cancelPost,
-  disconnectMeta,
-  getMetaStatus,
   getPost,
-  getSocialSettings,
   listPosts,
   pendingApprovalCount,
-  postsNeedingImage,
-  readPostImage,
-  readPublicPostImage,
-  refreshSocialStats,
   retryPost,
-  runSocialPublisher,
-  saveMetaConnection,
-  saveSocialSettings,
   schedulePost,
   socialStats,
   updatePost,
+  schedulePhotoPost,
+  scheduleVideoPost,
+} from "@/lib/services/marketing/social";
+import {
+  attachPostImage,
+  postsNeedingImage,
+  readPostImage,
+  readPublicPostImage,
+  socialPhotoLibrary,
+} from "@/lib/services/marketing/social-images";
+import {
+  disconnectMeta,
+  getMetaStatus,
+  saveMetaConnection,
   beginMetaConnect,
   chooseMetaPage,
   finishMetaConnect,
   getFacebookPage,
   getInstagramProfile,
   metaBack,
-  saveFacebookPage,
-  schedulePhotoPost,
-  socialPhotoLibrary,
-  syncFacebookHours,
-  scheduleVideoPost,
+} from "@/lib/services/marketing/social-connexion";
+import {
+  getSocialSettings,
+  saveSocialSettings,
   changeSocialSettings,
   rememberSocialChoices,
-} from "@/lib/services/marketing/social";
+} from "@/lib/services/marketing/social-reglages";
+import { saveFacebookPage, syncFacebookHours } from "@/lib/services/marketing/social-page";
 import { generateAutoPosts, saveSocialAuto, type SocialAutoInput } from "@/lib/services/marketing/social-auto";
 import {
   VIDEO_PART_BYTES,

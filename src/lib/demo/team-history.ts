@@ -9,7 +9,7 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
 
 export interface DemoScheduled {
   id: string;

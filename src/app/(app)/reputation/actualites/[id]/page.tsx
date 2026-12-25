@@ -17,7 +17,9 @@ import {
   type GooglePostStatus,
   type PostFacts,
 } from "@/lib/google-posts/rules";
-import { GooglePostError, accessState, getGooglePost, publishReadiness } from "@/lib/services/marketing/google-posts";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { getGooglePost } from "@/lib/services/marketing/google-posts";
 import { postStateLabel } from "@/lib/google/moderation";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";

@@ -11,7 +11,10 @@ import { pool, db, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import * as bank from "@/lib/services/finance/bank";
+import * as banqueComptes from "@/lib/services/finance/bank";
+import * as banqueMouvements from "@/lib/services/finance/bank-mouvements";
+import * as banqueReleves from "@/lib/services/finance/bank-releves";
+import * as banqueTresorerie from "@/lib/services/finance/bank-tresorerie";
 import { operationDetail } from "@/lib/services/finance/bank-operations";
 import { applyBudgetFromHistory, saveBudget } from "@/lib/services/finance/budget";
 import { saveCashSettings } from "@/lib/services/finance/cash-position";
@@ -23,7 +26,11 @@ import { setPayDecision } from "@/lib/services/finance/payables";
 import { disconnectPennylane, savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
 import { setPennylaneCategoryTarget } from "@/lib/services/finance/pennylane-categories";
 import { decidePennylaneMatch, undoPennylaneMatch } from "@/lib/services/finance/pennylane-matches";
-import * as write from "@/lib/services/finance/pennylane-write";
+import * as ecrituresFactures from "@/lib/services/finance/pennylane-write";
+import * as ecrituresBanque from "@/lib/services/finance/pennylane-write-banque";
+import * as ecrituresCommandes from "@/lib/services/finance/pennylane-write-commandes";
+import * as ecrituresCreation from "@/lib/services/finance/pennylane-write-creation";
+import * as ecrituresVentes from "@/lib/services/finance/pennylane-write-ventes";
 import { closePeriod, reopenPeriod } from "@/lib/services/finance/period-close";
 import { resetCorporateTaxSettings } from "@/lib/services/finance/profit";
 import { importSalesFile, revertImport } from "@/lib/services/finance/sales";
@@ -38,6 +45,16 @@ import { deletePayrollParameterVersion, savePayrollParameters } from "@/lib/serv
 import { setServerLink } from "@/lib/services/team/server-productivity";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Banque et écritures Pennylane sont rangées en plusieurs fichiers : on les relit ici d'un bloc. */
+const bank = { ...banqueComptes, ...banqueMouvements, ...banqueReleves, ...banqueTresorerie };
+const write = {
+  ...ecrituresFactures,
+  ...ecrituresBanque,
+  ...ecrituresCommandes,
+  ...ecrituresCreation,
+  ...ecrituresVentes,
+};
 
 let V: Awaited<ReturnType<typeof makeTenant>>;
 let attackers: { nom: string; ctx: AccessContext }[];

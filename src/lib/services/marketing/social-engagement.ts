@@ -15,7 +15,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { logged } from "@/lib/fallback";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
-import { SocialError, engagementConnection } from "@/lib/services/marketing/social";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { engagementConnection } from "@/lib/services/marketing/social-connexion";
 import {
   COMMENT_MAX_CHARS,
   MetaError,
