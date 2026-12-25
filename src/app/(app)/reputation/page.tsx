@@ -247,7 +247,7 @@ export default async function ReputationPage({
                         </span>
                       </span>
                       {r.text && (
-                        <span dir="auto" className="mt-1 line-clamp-2 block text-sm text-fg">
+                        <span dir="auto" className="mt-1 line-clamp-2 text-sm text-fg">
                           {splitTranslation(r.text).original}
                         </span>
                       )}

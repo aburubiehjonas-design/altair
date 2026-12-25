@@ -141,7 +141,7 @@ export default async function MarketingPage({
                 >
                   <Megaphone className="h-5 w-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block font-medium">{c.title}</span>
+                    <span className="line-clamp-2 font-medium">{c.title}</span>
                     <span className="block text-xs text-muted">
                       {segmentLabel(c.segment)}
                       {scope.selection === "all" ? ` · ${c.establishment}` : ""}
