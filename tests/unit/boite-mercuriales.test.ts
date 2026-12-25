@@ -48,4 +48,11 @@ describe("Boîte des mercuriales (chantier 13, tour 18)", () => {
     await lire((l) => l.map(() => true));
     expect(box.read).toEqual([1]);
   });
+
+  it("e-mail trop lourd : pas téléchargé, mais signalé au lieu d'être ignoré (C03-199)", async () => {
+    box.mails = [{ uid: 7, size: 14 * MO, to: ALIAS }];
+    const out = await lire((l) => l.map(() => true));
+    expect(box.read).toEqual([]);
+    expect(out).toMatchObject([{ messageId: "<7>", attachments: [], tooHeavy: { fileName: null } }]);
+  });
 });

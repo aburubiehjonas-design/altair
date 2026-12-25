@@ -9,7 +9,10 @@ describe("Achats au téléphone : pages plus courtes", () => {
     const s = read("src/app/(app)/achats/controle/order-cards.tsx");
     expect(s).toContain("data-both-missing");
     expect(s).toContain("`${DOC} max-md:hidden`");
-    expect(s).toContain("`${DOC} md:hidden`");
+    // Un seul cadre pour la commande et ses deux documents absents (C03-202), qui dit toujours ce qui manque.
+    expect(s).toContain('md:hidden" data-both-missing');
+    expect(s.match(/<div className=\{doc\}>/g)).toHaveLength(3);
+    expect(s).toMatch(/Donnée manquante :/);
   });
   it("seuils : unité dite une fois à côté du nom, et dans chaque case sur grand écran (C03-175)", () => {
     const s = read("src/app/(app)/stocks/product-forms.tsx");
