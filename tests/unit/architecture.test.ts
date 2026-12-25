@@ -68,8 +68,6 @@ const NO_PERMISSION: Record<string, string> = {
 };
 
 const NO_ORGANIZATION: Record<string, string> = {
-  "account-erasure.ts":
-    "compte de personne, sans organisation : l'appelant vérifie avant qu'il n'appartient plus à aucune société",
   "file-encryption.ts":
     "planificateur : rechiffre les pièces de toutes les organisations, sans en lire ni changer le sens",
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",

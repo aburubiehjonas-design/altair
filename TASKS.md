@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 14, tour 37 (v0.1570) : inscription jamais confirmée effacée en entier, prénoms des tablettes effacés avec le restaurant ou la société (C14-130 et C14-131).
 - [x] Audit 360°, chantier 14, tours 35 et 36 (v0.1550) : fermeture de compte refusée tant qu'un administrateur ALTAIR en est membre, tablettes hors du nombre de personnes actives, prénoms des tablettes effacés avec le client (C14-127 à 129).
 - [x] Audit 360°, chantier 14, tour 34 (v0.1486) : surveillance de nuit étendue à 18 tables protégées, sources publiques jugées sur toutes leurs lectures (C14-125 et C14-126).
 - [x] Audit 360°, chantier 14, tour 33 (v0.1468) : noms accentués des ZIP de photos, catégories en double, photos d'iPhone citées, noms longs gardés, recherche avec apostrophe (C14-120 à C14-124).
