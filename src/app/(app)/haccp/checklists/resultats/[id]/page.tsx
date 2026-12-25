@@ -92,7 +92,7 @@ export default async function ChecklistResultPage({
                 {photos.includes(i) && (
                   <a href={`/haccp/checklists/resultats/${r.id}/photo/${i}`} target="_blank" rel="noreferrer">
                     <Img
-                      src={`/haccp/checklists/resultats/${r.id}/photo/${i}`}
+                      src={`/haccp/checklists/resultats/${r.id}/photo/${i}?taille=miniature`}
                       alt={`Photo de preuve : ${a.label}`}
                       className="mt-2 h-24 w-32 rounded-xl border border-border object-cover"
                     />

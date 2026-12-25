@@ -297,7 +297,7 @@ export default async function QualitePage({
                             {c.hasPhoto && (
                               <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
                                 <Img
-                                  src={`/haccp/qualite/photo?id=${c.id}`}
+                                  src={`/haccp/qualite/photo?id=${c.id}&taille=miniature`}
                                   alt={`Assiette ${c.recipeName}`}
                                   className="h-14 w-20 rounded-xl border border-border object-cover"
                                 />
