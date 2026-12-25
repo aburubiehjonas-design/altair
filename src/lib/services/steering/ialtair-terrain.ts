@@ -437,12 +437,13 @@ export const livraisons: Reponseur = async (d) => {
     .filter((o) => o.state !== "recue" && (!chez.length || chez.includes(o.supplierName)))
     // Une commande en retard reste à recevoir : elle est montrée quelle que soit la période demandée.
     .filter((o) => !p || o.state === "en_retard" || (o.jour >= p.entiere.from && o.jour <= p.entiere.to));
+  const enRetardDit = /(?<= |^)(?:en retard|retards?)(?= |$)/.test(d.texte);
   const retard = attendues.filter((o) => o.state === "en_retard").length,
     jour = attendues.filter((o) => o.state === "aujourdhui").length;
   return blocChiffres("livraisons", d, null, {
     ...(chez.length ? { titre: `Livraisons : ${chez.join(" et ")}` } : {}),
     texte: attendues.length
-      ? `${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
+      ? `${enRetardDit ? (retard ? `${pluriel(retard, "livraison en retard", "livraisons en retard")} : ${[...new Set(attendues.filter((o) => o.state === "en_retard").map((o) => o.supplierName))].join(", ")}. En tout : ` : "Aucune livraison en retard. ") : ""}${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
       : `Aucune livraison attendue${chez.length ? ` de ${chez.join(" et ")}` : ""}.`,
     chiffres: [],
     certitude: "sure",
@@ -964,15 +965,33 @@ export const planningPropose: Reponseur = async (d) => {
   const visees = props.flatMap(({ r }) => r.days.filter((x) => (!un || x.date === un) && !x.closed));
   const utiles = visees.reduce((n, x) => n + (x.neededMinutes ?? 0), 0),
     prevues = visees.reduce((n, x) => n + x.existingMinutes, 0);
+  // « Il manque quelqu'un ce soir ? », « on est trop ? » : « oui » n'y veut pas dire « assez ». Lu tel qu'il est écrit.
+  const dit = `${d.texte} ${d.ecrit}`;
+  const sens = /(?<= |^)(?:manqu\w*|sous effectif)(?= |$)/.test(dit)
+    ? "manque"
+    : /(?<= |^)trop(?= |$)(?! peu)/.test(dit)
+      ? "trop"
+      : /(?<= |^)(?:assez|suffi\w*)(?= |$)/.test(dit)
+        ? "assez"
+        : null;
+  const large = prevues > utiles * 1.15;
+  const compte = `${heures(prevues)} prévues pour ${heures(utiles)} utiles. `;
   const verdict =
-    /(?<= |^)(?:assez|trop|suffi\w*|manqu\w*)(?= |$)/.test(d.texte) &&
-    utiles &&
-    visees.every((x) => x.neededMinutes !== null)
-      ? `${prevues >= utiles ? (prevues > utiles * 1.15 ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${heures(prevues)} prévues pour ${heures(utiles)} utiles. `
-      : "";
-  return blocChiffres("planning_propose", d, lue, {
+    !utiles || visees.some((x) => x.neededMinutes === null)
+      ? ""
+      : sens === "manque"
+        ? `${prevues >= utiles ? "Non, il ne manque personne" : "Oui"} : ${compte}`
+        : sens === "trop"
+          ? `${large ? "Oui" : "Non"} : ${compte}`
+          : sens === "assez"
+            ? `${prevues >= utiles ? (large ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${compte}`
+            : // « Combien de monde il me faut samedi ? » : les heures utiles de ce jour.
+              un
+              ? `Il faut environ ${heures(utiles)} de travail ce jour-là, et ${heures(prevues)} sont déjà prévues. `
+              : "";
+  return blocChiffres("planning_propose", d, un ? p : lue, {
     texte: `${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
-    ...(verdict ? { titre: "Assez de monde ?" } : {}),
+    ...(verdict && sens ? { titre: "Assez de monde ?" } : {}),
     chiffres: [],
     certitude: proposes || verdict ? "partielle" : "absente",
     sources: [
@@ -1255,6 +1274,7 @@ export const avis: Reponseur = async (d) => {
     ? await db
         .select({
           n: sql<number>`count(*)::int`,
+          moyenne: sql<string | null>`round(avg(${V.rating}), 1)::text`,
           mauvais: sql<number>`count(*) filter (where ${V.rating} <= 2)::int`,
           bons: sql<number>`count(*) filter (where ${V.rating} >= 4)::int`,
           note: sql<number>`count(*) filter (where ${V.rating} = ${Number(etoiles ?? 0)})::int`,
@@ -1269,7 +1289,7 @@ export const avis: Reponseur = async (d) => {
         )
     : [];
   const surPeriode = recus
-    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}. Depuis le début : `
+    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `
     : "";
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =

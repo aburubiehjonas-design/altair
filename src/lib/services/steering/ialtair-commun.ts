@@ -164,6 +164,9 @@ export function blocChiffres(
   b: { texte: string; chiffres: Chiffre[] } & Partial<Bloc>,
 ): Bloc {
   const figures = b.chiffres.map((c) => c.figure);
+  const certitude = b.certitude ?? certitudeDe(figures);
+  // « Les congés de Karim » sans Karim dans l'équipe : dit d'abord, et la réponse de toute l'équipe n'est plus « sûre ».
+  const introuvables = (d.absents ?? []).filter(() => !b.texte.startsWith("Je ne trouve personne"));
   return {
     sujet,
     titre: INTENTION[sujet].label,
@@ -171,9 +174,14 @@ export function blocChiffres(
     sources: sourcesDe(figures),
     certitude: certitudeDe(figures),
     ...b,
+    ...(introuvables.length
+      ? {
+          texte: `${introuvables.map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`).join(" ")} ${b.texte}`,
+          certitude: certitude === "sure" ? ("partielle" as const) : certitude,
+        }
+      : {}),
     aSavoir: [
       ...(d.lus ?? []).map(phraseLue),
-      ...(d.absents ?? []).map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`),
       ...(p?.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
       ...(p && (p.enCours || p.arret) && nbJours(p.entiere) > 1 && p.period.to < d.today
         ? [

@@ -988,7 +988,7 @@ export const tva: Reponseur = async (d) => {
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
       ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${aPayerTva}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+      : `${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
     chiffres: [
       ...(due?.total
         ? [
@@ -1011,7 +1011,9 @@ export const tva: Reponseur = async (d) => {
         : []),
       ...(absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }]),
     ],
-    certitude: due?.connus.length ? "partielle" : absent(m.vatCollected) ? "absente" : "sure",
+    // La TVA à payer demandée, mais seule celle des ventes connue : la réponse n'est pas celle attendue.
+    certitude:
+      absent(m.vatCollected) && !due?.connus.length ? "absente" : due || demandeTvaDue(d.texte) ? "partielle" : "sure",
     ...(m.vatByRate.length
       ? {
           tableau: {

@@ -10,6 +10,7 @@ import { correspond, motsPropres } from "@/lib/ialtair/precision";
 import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { listReadings, todayRound } from "@/lib/services/haccp/haccp";
+import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { cleaningPlan, listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
 import {
@@ -50,6 +51,41 @@ const objet = (phrase: string) => {
     )
     .join(" ");
 };
+
+/** « Quand passe le dératiseur ? » : dernier et prochain passage du contrat, lus dans le registre des nuisibles. */
+export async function nuisibles(d: Demande): Promise<Bloc> {
+  const vus = await Promise.all(lus(d).map(async (s) => ({ s, r: await pestOverview(d.ctx, s.id, d.now) })));
+  const jour = (iso: string) => iso.split("-").reverse().join("/");
+  const connus = vus.filter((x) => x.r.contract || x.r.visits.length);
+  return blocChiffres("haccp", d, null, {
+    titre: "Nuisibles",
+    texte: connus.length
+      ? connus
+          .map(({ s, r }) => {
+            const dernier = r.visits.find((v) => !v.cancelledAt);
+            const suite = !r.contract
+              ? "aucun contrat enregistré"
+              : r.nextDue
+                ? `prochain passage ${r.late ? "en retard, il était attendu le" : "attendu vers le"} ${jour(r.nextDue)}`
+                : "prochain passage inconnu";
+            return `${avecSite(d, s.name, suite)}${dernier ? `, dernier passage le ${jour(dernier.visitOn)}` : ", aucun passage noté"}.`;
+          })
+          .join(" ")
+      : "Aucun contrat ni passage contre les nuisibles n'est enregistré dans ALTAIR.",
+    chiffres: [],
+    certitude: connus.length ? "sure" : "absente",
+    sources: ["HACCP › nuisibles"],
+    aSavoir: [
+      ...(connus.some((x) => x.r.nextDue)
+        ? [
+            "La date attendue est calculée avec le nombre de passages par an du contrat : votre prestataire fixe le jour exact.",
+          ]
+        : []),
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/nuisibles", "Voir le registre")],
+  });
+}
 
 /** « Quand a été nettoyée la hotte ? » : le dernier passage noté, sans le nom de la personne dans la conversation gardée. */
 export async function dernierNettoyage(d: Demande): Promise<Bloc> {

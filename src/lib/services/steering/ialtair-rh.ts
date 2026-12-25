@@ -369,6 +369,55 @@ export const departs: Reponseur = async (d) => {
   });
 };
 
+/** « Quels papiers manquent pour Yanis ? » : ils se lisent dans sa fiche. `null` si personne n'est nommé. */
+export async function papiersDe(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const xs = nommees(
+    (await fiches(d)).map((x) => x.employee),
+    d.ecrit,
+  );
+  if (!xs.length) return null;
+  return blocChiffres("documents", d, null, {
+    titre: `Papiers : ${xs.map(nomDe).join(", ")}`,
+    texte: `Je ne vérifie pas ici les papiers d'une seule personne : ${xs.length > 1 ? "leurs fiches montrent" : "sa fiche montre"} ceux qui sont déposés et ceux qui manquent.`,
+    chiffres: [],
+    certitude: "absente",
+    liens: xs.slice(0, 3).map((e) => ({ href: `/equipe/${e.id}`, label: `Ouvrir la fiche de ${nomDe(e)}` })),
+  });
+}
+
+/** « Quand finit l'essai de Lina ? » : la date écrite dans son contrat. `null` si personne n'est nommé. */
+export async function essaiDe(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const xs = tous.filter((x) => cites.includes(x.employee)).slice(0, LIGNES);
+  if (!xs.length) return null;
+  const dire = ({ employee: e, contract: c }: (typeof xs)[number]) =>
+    !c
+      ? `Aucun contrat n'est enregistré pour ${nomDe(e)}.`
+      : !c.trialEndDate
+        ? `Aucune période d'essai n'est notée dans le contrat de ${nomDe(e)}.`
+        : c.trialEndDate < d.today
+          ? `La période d'essai de ${nomDe(e)} s'est terminée le ${frDate(c.trialEndDate)}.`
+          : `La période d'essai de ${nomDe(e)} se termine le ${frDate(c.trialEndDate)}.`;
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Période d'essai",
+    texte: xs.map(dire).join(" "),
+    chiffres: [],
+    certitude: xs.every((x) => x.contract?.trialEndDate) ? "sure" : "absente",
+    sources: ["Équipe › contrats"],
+    liens: [
+      xs.length === 1
+        ? { href: `/equipe/${xs[0]!.employee.id}`, label: "Ouvrir sa fiche" }
+        : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
+  });
+}
+
 /** Fins de contrat, périodes d'essai et titres de séjour : les mêmes alertes que la page RH. `null` sans le droit. */
 export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   if (!hasPermission(d.ctx, "team.view")) return null;
