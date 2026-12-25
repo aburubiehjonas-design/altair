@@ -1,9 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { putChunk, startUpload } from "@/lib/fichiers/upload-staging";
+import { TOOL_RUNNERS } from "@/lib/pdf-engine/tools";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { takeOverDevices } from "@/lib/services/account/tablets";
 import { archivePlanItem, listPlanItems, savePlanItem } from "@/lib/services/finance/bank";
@@ -133,7 +134,11 @@ describe("services d'écriture jamais joués", () => {
     const chef: AccessContext = { ...A.ctx, role: "staff" };
     await expect(runStudioTool(chef, "analyser", [{ name: "a.pdf", bytes: pdf }], {})).rejects.toThrow();
     await expect(eraseStudioFiles(chef)).rejects.toThrow();
+    // Les outils PDF ne sont pas installés sur cette base d'essai (ils ont leur propre contrôle) : ici, l'accès et le journal.
+    const outil = vi.spyOn(TOOL_RUNNERS, "analyser").mockResolvedValue({ outputs: [], notes: [], engines: [] });
     await runStudioTool(A.ctx, "analyser", [{ name: "nom-prive.pdf", bytes: pdf }], {});
+    expect(outil).toHaveBeenCalledOnce();
+    outil.mockRestore();
     const traces = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pdf_studio.run"));
     expect(traces).toHaveLength(1);
     expect(JSON.stringify(traces)).not.toContain("nom-prive");
