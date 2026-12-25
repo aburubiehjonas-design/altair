@@ -1,11 +1,22 @@
 import { shownContact } from "@/lib/team/contact-shown";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { Bell, BellRing, CalendarCheck, CircleHelp, KeyRound, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
+import {
+  Bell,
+  BellRing,
+  CalendarCheck,
+  CircleHelp,
+  KeyRound,
+  LayoutGrid,
+  Lightbulb,
+  PenLine,
+  UserCog,
+} from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { initials } from "@/lib/team/emargement";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -126,7 +137,7 @@ export default async function MyProfilePage() {
     <>
       <header className={`${card} mb-6 flex items-center gap-4`} data-identity>
         <Avatar
-          initials={initials(`${e.firstName} ${e.lastName}`)}
+          initials={initials(e.firstName, e.lastName)}
           photo={photoUrl(s.user.id, s.user.photoAt)}
           className="h-14 w-14 text-lg"
         />
@@ -170,177 +181,191 @@ export default async function MyProfilePage() {
           {accountGroup}
           {helpGroup}
         </div>
-        <section className="space-y-4" aria-labelledby="ma-fiche">
-          <h2 id="ma-fiche" className="-mb-2 px-1 text-lead font-semibold text-fg">
+        <section aria-labelledby="ma-fiche">
+          <h2 id="ma-fiche" className="mb-2 px-1 text-lead font-semibold text-fg">
             Ma fiche
           </h2>
-        <section className={card}>
-          <h3 className="mb-1 text-body font-bold text-fg">Contrat en cours</h3>
-          {c ? (
-            <dl className="divide-y divide-border">
-              <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
-              <Row label="Poste">{c.position}</Row>
-              <Row label="Classification">
-                {c.level
-                  ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""} · ${categoryLabel(c.category)}`
-                  : categoryLabel(c.category)}
-              </Row>
-              <Row label="Depuis le">{day(c.startDate)}</Row>
-              {c.endDate && <Row label="Jusqu'au">{day(c.endDate)}</Row>}
-              {c.trialEndDate && <Row label="Fin d'essai">{day(c.trialEndDate)}</Row>}
-              <Row label="Durée">
-                {c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}
-              </Row>
-            </dl>
-          ) : (
-            <p className="text-sm text-muted">Aucun contrat en cours.</p>
-          )}
-        </section>
+          <div className="space-y-4">
+            <section className={card}>
+              <h3 className="mb-1 text-body font-bold text-fg">Contrat en cours</h3>
+              {c ? (
+                <dl className="divide-y divide-border">
+                  <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
+                  <Row label="Poste">{c.position}</Row>
+                  <Row label="Classification">
+                    {c.level
+                      ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""} · ${categoryLabel(c.category)}`
+                      : categoryLabel(c.category)}
+                  </Row>
+                  <Row label="Depuis le">{day(c.startDate)}</Row>
+                  {c.endDate && <Row label="Jusqu'au">{day(c.endDate)}</Row>}
+                  {c.trialEndDate && <Row label="Fin d'essai">{day(c.trialEndDate)}</Row>}
+                  <Row label="Durée">
+                    {c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}
+                  </Row>
+                </dl>
+              ) : (
+                <p className="text-sm text-muted">Aucun contrat en cours.</p>
+              )}
+            </section>
 
-        <section className={card}>
-          <h3 className="mb-1 text-body font-bold text-fg">Identité</h3>
-          <dl className="divide-y divide-border">
-            <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
-            <Row label="Né(e) le">
-              {[day(e.birthDate), e.birthPlace && `à ${e.birthPlace}`].filter(Boolean).join(" ")}
-            </Row>
-            <Row label="Nationalité">{e.nationality}</Row>
-            <Row label="Sécurité sociale">{p.socialSecurity}</Row>
-            <Row label="IBAN">{p.iban}</Row>
-            <Row label="Matricule">{String(e.registryNumber)}</Row>
-          </dl>
-          <details className="mt-3" data-correction>
-            <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
-              Demander une correction
-            </summary>
-            <ActionForm
-              action={requestCorrectionAction}
-              submit="Envoyer à mon responsable"
-              uneFois
-              reset
-              className="mt-3 space-y-3"
-            >
-              <div>
-                <Label htmlFor="cor-field" required>
-                  Information à corriger
-                </Label>
-                <Select id="cor-field" name="field" required defaultValue="">
-                  <option value="" disabled>
-                    Choisir…
-                  </option>
-                  {CORRECTION_FIELDS.map((x) => (
-                    <option key={x.code} value={x.code}>
-                      {x.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="cor-msg">Précision (facultatif)</Label>
-                <Input id="cor-msg" name="message" maxLength={300} placeholder="Ex. mon nom de naissance s'écrit…" />
-                <p className="mt-1 text-xs text-muted">
-                  N&apos;écrivez ni IBAN ni numéro complet ici : votre responsable vous recontacte et corrige la fiche.
-                </p>
-              </div>
-            </ActionForm>
-          </details>
-        </section>
+            <section className={card}>
+              <h3 className="mb-1 text-body font-bold text-fg">Identité</h3>
+              <dl className="divide-y divide-border">
+                <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
+                <Row label="Né(e) le">
+                  {[day(e.birthDate), e.birthPlace && `à ${e.birthPlace}`].filter(Boolean).join(" ")}
+                </Row>
+                <Row label="Nationalité">{e.nationality}</Row>
+                <Row label="Sécurité sociale">{p.socialSecurity}</Row>
+                <Row label="IBAN">{p.iban}</Row>
+                <Row label="Matricule">{String(e.registryNumber)}</Row>
+              </dl>
+              <details className="mt-3" data-correction>
+                <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
+                  Demander une correction
+                </summary>
+                <ActionForm
+                  action={requestCorrectionAction}
+                  submit="Envoyer à mon responsable"
+                  uneFois
+                  reset
+                  className="mt-3 space-y-3"
+                >
+                  <div>
+                    <Label htmlFor="cor-field" required>
+                      Information à corriger
+                    </Label>
+                    <Select id="cor-field" name="field" required defaultValue="">
+                      <option value="" disabled>
+                        Choisir…
+                      </option>
+                      {CORRECTION_FIELDS.map((x) => (
+                        <option key={x.code} value={x.code}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="cor-msg">Précision (facultatif)</Label>
+                    <Input
+                      id="cor-msg"
+                      name="message"
+                      maxLength={300}
+                      placeholder="Ex. mon nom de naissance s'écrit…"
+                    />
+                    <p className="mt-1 text-xs text-muted">
+                      N&apos;écrivez ni IBAN ni numéro complet ici : votre responsable vous recontacte et corrige la
+                      fiche.
+                    </p>
+                  </div>
+                </ActionForm>
+              </details>
+            </section>
 
-        <section className={card}>
-          <h3 className="mb-1 text-body font-bold text-fg">Coordonnées</h3>
-          {/* v0.679 : les coordonnées se lisent d'abord ; le formulaire s'ouvre avec « Modifier ». */}
-          <dl className="divide-y divide-border">
-            <Row label="E-mail">{e.email}</Row>
-            <Row label="Téléphone">{e.phone ? formatPhone(e.phone) : null}</Row>
-            <Row label="Adresse">
-              {e.addressLine || e.postalCode || e.city
-                ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")
-                : null}
-            </Row>
-            <Row label="Contact d'urgence">
-              {e.emergencyContact || e.emergencyPhone
-                ? [e.emergencyContact, e.emergencyPhone ? formatPhone(e.emergencyPhone) : null]
-                    .filter(Boolean)
-                    .join(" · ")
-                : null}
-            </Row>
-          </dl>
-          <details className="mt-3" data-contact-edit>
-            <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
-              Modifier mes coordonnées
-            </summary>
-            <ActionForm
-              action={updateMyContactAction}
-              hidden={{
-                avant: shownContact({
-                  ...e,
-                  phone: formatPhone(e.phone),
-                  emergencyPhone: formatPhone(e.emergencyPhone),
-                }),
-              }}
-              submit="Enregistrer"
-              className="mt-3 space-y-3"
-            >
-              <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <Label htmlFor="me-phone">Téléphone</Label>
-                  <Input id="me-phone" name="phone" type="tel" defaultValue={formatPhone(e.phone)} autoComplete="tel" />
-                </div>
-                <div className="col-span-2">
-                  <Label htmlFor="me-address">Adresse</Label>
-                  <Input
-                    id="me-address"
-                    name="addressLine"
-                    defaultValue={e.addressLine ?? ""}
-                    autoComplete="street-address"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="me-pc">Code postal</Label>
-                  <Input
-                    id="me-pc"
-                    name="postalCode"
-                    defaultValue={e.postalCode ?? ""}
-                    autoComplete="postal-code"
-                    inputMode="numeric"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="me-city">Ville</Label>
-                  <Input id="me-city" name="city" defaultValue={e.city ?? ""} autoComplete="address-level2" />
-                </div>
-                <div>
-                  <Label htmlFor="me-ec">Contact d&apos;urgence</Label>
-                  {/* Sans remplissage automatique : le téléphone proposait le nom et le numéro du salarié lui-même. */}
-                  <Input
-                    id="me-ec"
-                    name="emergencyContact"
-                    autoComplete="off"
-                    defaultValue={e.emergencyContact ?? ""}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="me-ep">Son téléphone</Label>
-                  <Input
-                    id="me-ep"
-                    name="emergencyPhone"
-                    type="tel"
-                    autoComplete="off"
-                    defaultValue={formatPhone(e.emergencyPhone)}
-                  />
-                </div>
-              </div>
-            </ActionForm>
-          </details>
-        </section>
+            <section className={card}>
+              <h3 className="mb-1 text-body font-bold text-fg">Coordonnées</h3>
+              {/* v0.679 : les coordonnées se lisent d'abord ; le formulaire s'ouvre avec « Modifier ». */}
+              <dl className="divide-y divide-border">
+                <Row label="E-mail">{e.email}</Row>
+                <Row label="Téléphone">{e.phone ? formatPhone(e.phone) : null}</Row>
+                <Row label="Adresse">
+                  {e.addressLine || e.postalCode || e.city
+                    ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")
+                    : null}
+                </Row>
+                <Row label="Contact d'urgence">
+                  {e.emergencyContact || e.emergencyPhone
+                    ? [e.emergencyContact, e.emergencyPhone ? formatPhone(e.emergencyPhone) : null]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : null}
+                </Row>
+              </dl>
+              <details className="mt-3" data-contact-edit>
+                <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
+                  Modifier mes coordonnées
+                </summary>
+                <ActionForm
+                  action={updateMyContactAction}
+                  hidden={{
+                    avant: shownContact({
+                      ...e,
+                      phone: formatPhone(e.phone),
+                      emergencyPhone: formatPhone(e.emergencyPhone),
+                    }),
+                  }}
+                  submit="Enregistrer"
+                  className="mt-3 space-y-3"
+                >
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="col-span-2">
+                      <Label htmlFor="me-phone">Téléphone</Label>
+                      <Input
+                        id="me-phone"
+                        name="phone"
+                        type="tel"
+                        defaultValue={formatPhone(e.phone)}
+                        autoComplete="tel"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <Label htmlFor="me-address">Adresse</Label>
+                      <Input
+                        id="me-address"
+                        name="addressLine"
+                        defaultValue={e.addressLine ?? ""}
+                        autoComplete="street-address"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="me-pc">Code postal</Label>
+                      <Input
+                        id="me-pc"
+                        name="postalCode"
+                        defaultValue={e.postalCode ?? ""}
+                        autoComplete="postal-code"
+                        inputMode="numeric"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="me-city">Ville</Label>
+                      <Input id="me-city" name="city" defaultValue={e.city ?? ""} autoComplete="address-level2" />
+                    </div>
+                    <div>
+                      <Label htmlFor="me-ec">Contact d&apos;urgence</Label>
+                      {/* Sans remplissage automatique : le téléphone proposait le nom et le numéro du salarié lui-même. */}
+                      <Input
+                        id="me-ec"
+                        name="emergencyContact"
+                        autoComplete="off"
+                        defaultValue={e.emergencyContact ?? ""}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="me-ep">Son téléphone</Label>
+                      <Input
+                        id="me-ep"
+                        name="emergencyPhone"
+                        type="tel"
+                        autoComplete="off"
+                        defaultValue={formatPhone(e.emergencyPhone)}
+                      />
+                    </div>
+                  </div>
+                </ActionForm>
+              </details>
+            </section>
 
-        <section className={card}>
-          <h3 className="mb-1 text-body font-bold text-fg">Santé au travail</h3>
-          <dl className="divide-y divide-border">
-            <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
-            <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
-          </dl>
-        </section>
+            <section className={card}>
+              <h3 className="mb-1 text-body font-bold text-fg">Santé au travail</h3>
+              <dl className="divide-y divide-border">
+                <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
+                <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
+              </dl>
+            </section>
+          </div>
         </section>
       </div>
     </>
