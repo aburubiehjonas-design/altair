@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2720)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
+**25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
 
 **25/12/2026 (v0.2520)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 18, tour 7 (v0.2720) : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
+- [x] Audit 360°, chantier 18, tour 7 (v0.2184) : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
 - [x] Audit 360°, chantier 18, tour 5 (v0.2520) : assistance, copie des données, applications des stores, plusieurs restaurants (C18-039 à C18-044).
 - [x] v0.2129.0 Administration ALTAIR, suppression définitive immédiate d'un client (demande de Jonas) et tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
