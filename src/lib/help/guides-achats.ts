@@ -200,6 +200,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Touchez un produit pour voir l'historique de son prix.",
       "Trop d'alertes ? Changez le « Seuil de hausse (%) » dans les réglages des achats.",
     ],
+    tip: "Une notification vous donne la liste des hausses, une fois par semaine au plus.",
     href: "/achats/prix/hausses",
     open: "Hausses de prix",
     needs: ["purchases.view"],

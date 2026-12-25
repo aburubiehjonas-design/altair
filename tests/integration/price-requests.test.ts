@@ -14,7 +14,7 @@ import {
   listOrderGroups,
   sendOrderGroup,
 } from "@/lib/services/purchasing/order-groups";
-import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
 import { saveStockSettings } from "@/lib/services/purchasing/products";
 import { D } from "@/lib/finance";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
@@ -82,6 +82,28 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
   it("catalogue : fournisseurs qui vendent chaque produit, proposés seuls", async () => {
     const c = await priceRequestCatalog(A.ctx, est);
     expect(c.items.find((i) => i.itemId === boeuf)).toMatchObject({ packSize: "5.0000", supplierIds: [s1] });
+    // C19-213 : une facture annulée (saisie chez le mauvais fournisseur) ne fait pas de lui un vendeur du produit.
+    const f = await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: s3,
+      invoiceNumber: "ERR-1",
+      invoiceDate: "2026-11-20",
+      lines: [
+        {
+          label: "Bœuf",
+          category: "food",
+          quantity: "5",
+          unit: "kg",
+          unitPriceHt: "9",
+          vatRate: "5.5",
+        },
+      ],
+    });
+    const vendeurs = async () =>
+      (await priceRequestCatalog(A.ctx, est))!.items.find((i) => i.itemId === boeuf)!.supplierIds;
+    expect(await vendeurs()).toContain(s3);
+    await cancelInvoice(A.ctx, { id: f.id, reason: "essai" });
+    expect(await vendeurs()).toEqual([s1]);
     expect(c.suppliers.find((s) => s.id === s2)).toMatchObject({ items: 1 });
     await expect(priceRequestCatalog({ ...A.ctx, role: "viewer" }, est)).rejects.toBeInstanceOf(PermissionDeniedError);
   });

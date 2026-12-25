@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { Suspense } from "react";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { versionPublication } from "@/lib/marketing/version-vue";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -179,6 +180,35 @@ function Thumb({ p }: { p: Post }) {
 
 /* ──────────────── Publications ──────────────── */
 
+/** Nombre d'abonnés, lu en direct. */
+async function Followers({
+  s,
+  network,
+  establishmentId,
+  linked,
+}: {
+  s: Session;
+  network: SocialNetwork;
+  establishmentId: string;
+  linked: boolean;
+}) {
+  let followers: number | null = null;
+  if (linked) {
+    try {
+      const read = network === "instagram" ? getInstagramProfile : getFacebookPage;
+      followers = (await read(s.ctx, establishmentId))?.followers ?? null;
+    } catch (e) {
+      if (!(e instanceof SocialError)) throw e;
+    }
+  }
+  if (followers !== null) return nombre(followers);
+  return (
+    <span data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR." className="text-sm font-normal text-muted">
+      Donnée manquante
+    </span>
+  );
+}
+
 export async function NetworkHome({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { scope, est, filter } = await oneEstablishment(s, sp, base(network));
   const manage = hasPermission(s.ctx, "marketing.manage");
@@ -206,17 +236,6 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const toApprove = open.filter((p) => p.status === "a_valider");
   const failed = failedAll.filter((p) => p.networks.includes(network));
   const next = upcoming.find((p) => p.status === "planifie");
-  let followers: number | null = null;
-  if (meta.state === "connected") {
-    try {
-      followers =
-        network === "instagram"
-          ? ((await getInstagramProfile(s.ctx, est.id))?.followers ?? null)
-          : ((await getFacebookPage(s.ctx, est.id))?.followers ?? null);
-    } catch (e) {
-      if (!(e instanceof SocialError)) throw e;
-    }
-  }
   const views = stats.figures.find((f) => f.key === (network === "instagram" ? "social.views" : "social.reach"));
   const handle = network === "instagram" ? (meta.igUsername ? `@${meta.igUsername}` : null) : meta.pageName;
   const q = scope.establishments.length > 1 ? `&e=${est.id}` : "";
@@ -275,16 +294,10 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         <div className={kpi}>
           <p className="text-xs text-muted">Abonnés</p>
           <p className="mt-1 text-2xl font-bold">
-            {followers !== null ? (
-              nombre(followers)
-            ) : (
-              <span
-                data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
-                className="text-sm font-normal text-muted"
-              >
-                Donnée manquante
-              </span>
-            )}
+            {/* Lu en direct chez Meta : l'écran s'affiche sans l'attendre, un Meta lent le bloquait 20 secondes (tour 39). */}
+            <Suspense fallback={<span className="text-sm font-normal text-muted">Lecture…</span>}>
+              <Followers s={s} network={network} establishmentId={est.id} linked={meta.state === "connected"} />
+            </Suspense>
           </p>
         </div>
         <div className={kpi}>
@@ -1221,11 +1234,6 @@ export async function NetworkConnection({
 export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, "/facebook/avis");
   const meta = await getMetaStatus(s.ctx, est.id);
-  const r = await getFacebookRecommendations(s.ctx, est.id);
-  const items = r?.items ?? [];
-  const pos = items.filter((x) => x.type === "positive").length,
-    neg = items.filter((x) => x.type === "negative").length;
-  const day = (iso: string) => parisDay(new Date(iso)).split("-").reverse().join("/");
   return (
     <>
       <PageHeader
@@ -1235,6 +1243,28 @@ export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
         actions={filter}
       />
       <NotLinked network="facebook" state={meta.state} manque="aucun avis à lire" />
+      <Suspense
+        key={est.id}
+        fallback={
+          <p role="status" className="text-sm text-muted">
+            Lecture des avis sur Facebook…
+          </p>
+        }
+      >
+        <FacebookReviewList s={s} establishmentId={est.id} />
+      </Suspense>
+    </>
+  );
+}
+
+async function FacebookReviewList({ s, establishmentId }: { s: Session; establishmentId: string }) {
+  const r = await getFacebookRecommendations(s.ctx, establishmentId);
+  const items = r?.items ?? [];
+  const pos = items.filter((x) => x.type === "positive").length,
+    neg = items.filter((x) => x.type === "negative").length;
+  const day = (iso: string) => parisDay(new Date(iso)).split("-").reverse().join("/");
+  return (
+    <>
       {r?.error && (
         <div className="mb-4">
           <Alert tone="warning" title={r.error} />

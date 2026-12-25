@@ -9,9 +9,10 @@
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import { contient } from "@/lib/db/contient";
+import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -73,15 +74,8 @@ export async function searchLot(
     if (rows.length > max) incomplete = true;
     return rows.slice(0, max);
   };
-  // « L-4512 », « Lot 4512 » et « L 4512 » sont le même lot : une ponctuation de trop le rendait introuvable (C01-218).
-  const pattern = lotPattern(q);
-  type LotColumn =
-    typeof RL.lotNumber | typeof TL.lotNumber | typeof L.lotNumber | typeof K.lotNumber | typeof K.supplierLot;
-  const lotIs = (col: LotColumn): SQL =>
-    pattern
-      ? sql`(${contient(col, like(q))} OR regexp_replace(upper(${col}), '[^0-9A-Z]', '', 'g') ~ ${pattern})`
-      : contient(col, like(q));
-  const byLot = (col: LotColumn) => sql`CASE WHEN ${lotIs(col)} THEN 0 ELSE 1 END`;
+  const lotIs = (col: SQLWrapper): SQL => lotContient(col, q);
+  const byLot = (col: SQLWrapper) => sql`CASE WHEN ${lotIs(col)} THEN 0 ELSE 1 END`;
   const [receptions, labels, lots, direct] = await Promise.all([
     dbx
       .select({
@@ -174,6 +168,7 @@ export async function searchLot(
   ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
 
   // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
+  const pattern = lotPattern(q);
   const lotRe = pattern ? new RegExp(pattern) : null;
   const hit = (v: string | null) => !!v && (trouve(v, q) || !!lotRe?.test(normalizeLot(v) ?? ""));
   type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };

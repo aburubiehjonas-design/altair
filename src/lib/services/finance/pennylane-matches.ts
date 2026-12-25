@@ -3,7 +3,7 @@
  * pièce (« même pièce » : non comptée, la facture d'achat ALTAIR fait foi ; « pièce distincte » : comptée). Rien n'est écrit
  * dans Pennylane. Lecture : « finance.view » ; décision : « budget.manage » (comme les catégories), journalisée.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays } from "@/lib/finance";
@@ -221,7 +221,7 @@ export async function decidePennylaneMatch(
   const [inv] = await dbx
     .select({ id: P.id, establishmentId: P.establishmentId, number: P.invoiceNumber })
     .from(P)
-    .where(and(eq(P.id, input.purchaseInvoiceId), eq(P.organizationId, ctx.organizationId)));
+    .where(and(eq(P.id, input.purchaseInvoiceId), eq(P.organizationId, ctx.organizationId), isNull(P.cancelledAt)));
   if (!inv || inv.establishmentId !== rec.establishmentId)
     throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable dans le même établissement.", {
       code: "introuvable",
@@ -235,6 +235,7 @@ export async function decidePennylaneMatch(
           eq(P.organizationId, ctx.organizationId),
           eq(P.establishmentId, rec.establishmentId),
           inArray(P.id, covered),
+          isNull(P.cancelledAt),
         ),
       );
     if (found.length !== covered.length)

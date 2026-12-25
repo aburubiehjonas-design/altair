@@ -10,10 +10,10 @@ import { GESTION_GUIDES } from "./guides-gestion";
 import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
-import { chosenFor } from "./page-guides";
+import { chosenFor, pageMatches } from "./page-guides";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
-export { GLOSSARY, SALARIE_GUIDES };
+export { GLOSSARY, SALARIE_GUIDES, pageMatches };
 export * from "./types";
 
 export const HELP_GUIDES: readonly HelpGuide[] = [
@@ -41,11 +41,6 @@ export const guidesFor = (a: HelpAccess, guides: readonly HelpGuide[] = HELP_GUI
       a.open(g.href) &&
       (g.area !== "salarie" || guides === SALARIE_GUIDES || !a.can("team.view")),
   );
-
-/** « /menus/* » : les pages en dessous de /menus, mais pas /menus. */
-export function pageMatches(pattern: string, path: string): boolean {
-  return pattern.endsWith("/*") ? path.startsWith(pattern.slice(0, -1)) : pattern === path;
-}
 
 /** Chemin seul : sans paramètres, sans ancre, sans barre finale. */
 export const cleanPath = (path: string) => path.split(/[?#]/)[0]!.replace(/(.)\/+$/, "$1");

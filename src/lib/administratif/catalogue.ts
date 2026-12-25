@@ -493,8 +493,9 @@ export const CONTROLS: readonly ControlDef[] = [
     short: "Inspection du travail",
     sub: "Contrats, horaires, sécurité",
     icon: "Landmark",
-    pieces: ["rup", "dpae", "contrats", "heures", "titres", "duerp", "med", "affs", "elec", "ext"],
-    excluded: "Bilans, factures et chiffres de vente : ce contrôle n'en a pas besoin.",
+    pieces: ["rup", "dpae", "contrats", "heures", "titres", "duerp", "med", "affs", "secu", "elec", "ext"],
+    excluded:
+      "Bilans, factures et chiffres de vente : ce contrôle n'en a pas besoin. Le registre des accidents bénins et la fiche des équipements remis aux salariés se donnent à part, s'ils sont demandés : Administratif, Registre de sécurité.",
   },
   {
     code: "hygiene",

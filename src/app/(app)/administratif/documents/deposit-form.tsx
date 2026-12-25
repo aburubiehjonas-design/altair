@@ -34,6 +34,8 @@ export function DepositForm({
   const wanted = pieces.some((p) => p.code === initial) ? initial : "";
   // Venue par « Ajouter » ou « Renouveler » d'une pièce : son choix tient jusqu'au premier dépôt, la lecture ne le change pas.
   const fixed = useRef(!!wanted);
+  // La pièce affichée vient de la lecture du fichier : elle ne vaut plus rien pour le fichier suivant.
+  const guessed = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<string | null>(null);
   const [piece, setPiece] = useState(wanted);
@@ -56,7 +58,9 @@ export function DepositForm({
   const turn = useRef(0);
   const reading = lit && !skipped;
   const chosen = pieces.find((p) => p.code === piece);
-  const pick = () =>
+  const pick = () => {
+    if (guessed.current) setPiece("");
+    guessed.current = false;
     startReading(async () => {
       const el = input.current;
       const mine = ++turn.current;
@@ -83,10 +87,14 @@ export function DepositForm({
                 : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
       );
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
-      if (known && !fixed.current) setPiece(known);
+      if (known && !fixed.current) {
+        setPiece(known);
+        guessed.current = true;
+      }
       setDates({ issuedOn: g?.issuedOn ?? "", expiresOn: g?.expiresOn ?? "" });
       setFound(!!((known && !fixed.current) || g?.issuedOn || g?.expiresOn));
     });
+  };
   /** Met un seul fichier dans le champ (l'envoi en porte un à la fois) puis le lit. */
   function put(f: File, from: File[] = isPhoto(f) ? [f] : []) {
     if (!input.current) return;
@@ -148,6 +156,7 @@ export function DepositForm({
       setPages([]);
       setPiece("");
       fixed.current = false;
+      guessed.current = false;
       setDates(EMPTY);
       setWarn(null);
     }
@@ -296,7 +305,16 @@ export function DepositForm({
               <Label htmlFor="d-piece" required>
                 Document
               </Label>
-              <Select id="d-piece" name="piece" required value={piece} onChange={(e) => setPiece(e.target.value)}>
+              <Select
+                id="d-piece"
+                name="piece"
+                required
+                value={piece}
+                onChange={(e) => {
+                  guessed.current = false;
+                  setPiece(e.target.value);
+                }}
+              >
                 <option value="">Choisir…</option>
                 {families.map((f) => (
                   <optgroup key={f.label} label={f.label}>

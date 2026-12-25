@@ -30,9 +30,9 @@ function missingOnPage(): string[] | null {
 /**
  * Volet d'aide de la page ouverte (audit 360° du 23/12/2026) : les gestes de cette page, étape par étape, et ses mots
  * expliqués. À l'ordinateur il reste ouvert à droite pendant qu'on suit les étapes, même en changeant de page ; au
- * téléphone il monte du bas. Chargé par `PageHelp` à la première ouverture seulement : il s'ouvre donc dès son arrivée.
+ * téléphone il monte du bas. `all` : adresse de « Toute l'aide » si ce n'est pas la page Aide, null si elle ne s'ouvre pas. Chargé par `PageHelp` à la première ouverture seulement : il s'ouvre donc dès son arrivée.
  */
-export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
+export function PageHelpPanel({ tablet = false, all }: { tablet?: boolean; all?: string | null }) {
   const path = usePathname() ?? "/";
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -75,7 +75,8 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
   };
   const guide = state?.content?.guides.find((g) => g.slug === slug) ?? null;
   const moved = !!state && state.path !== path;
-  const empty = !!state?.content && !state.content.guides.length && !state.content.terms.length;
+  const locked = state?.content?.locked ?? null;
+  const empty = !!state?.content && !state.content.guides.length && !state.content.terms.length && !locked;
   const show = (next: string | null) => {
     setSlug(next);
     heading.current?.focus();
@@ -193,6 +194,21 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
                   ))}
                 </ul>
               )}
+              {locked && (
+                <div className="text-sm leading-relaxed" data-page-locked>
+                  <p>
+                    {tablet
+                      ? "Ces gestes existent, mais pas depuis cette tablette :"
+                      : "Vous pouvez lire cette page. Ces gestes existent, mais votre accès ne les permet pas :"}
+                  </p>
+                  <ul className="my-2 list-disc pl-5 font-medium">
+                    {locked.titles.map((title) => (
+                      <li key={title}>{title}</li>
+                    ))}
+                  </ul>
+                  {!tablet && <p className="text-muted">Pour obtenir ce droit, demandez à {locked.who}.</p>}
+                </div>
+              )}
               {state.content.terms.length > 0 && (
                 <section className="mt-4" data-page-terms>
                   <h3 className="mb-1 text-meta font-semibold text-muted">Les mots de cette page</h3>
@@ -227,15 +243,17 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
       {/* Texte très agrandi : les deux boutons passent l'un sous l'autre, leurs mots ne sont plus coupés lettre par lettre. */}
       {!tablet && (
         <div className="flex flex-wrap gap-2 border-t border-border px-5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
-          <Link
-            prefetch={false}
-            href={helpHref(path)}
-            onClick={close}
-            className={`${buttonClass("secondary")} grow basis-16 px-1! text-center`}
-          >
-            Toute l&apos;aide
-            <ArrowRight className="h-4 w-4 max-sm:hidden" aria-hidden />
-          </Link>
+          {all !== null && (
+            <Link
+              prefetch={false}
+              href={all ?? helpHref(path)}
+              onClick={close}
+              className={`${buttonClass("secondary")} grow basis-16 px-1! text-center`}
+            >
+              Toute l&apos;aide
+              <ArrowRight className="h-4 w-4 max-sm:hidden" aria-hidden />
+            </Link>
+          )}
           <Link
             prefetch={false}
             href={`/idees?${new URLSearchParams({ depuis: path, type: "question" })}`}
