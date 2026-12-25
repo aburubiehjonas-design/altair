@@ -4,6 +4,8 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { createHash } from "node:crypto";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -43,31 +45,52 @@ export const qtyStr = z
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
 export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
-/**
- * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
- * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
- * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
- * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
- * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
- * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
- * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
- * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
- * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
- */
-export async function lastPricesUnchecked(
+type DerniersAchats = Awaited<ReturnType<typeof derniersAchatsUncached>>;
+/** Derniers prix facturés et reçus, relus seulement quand un achat a changé (vitesse, tour 29). */
+const KEPT_LAST = new LectureGardee<DerniersAchats>((v) => v.rows.length + v.rec.length, 120_000);
+
+async function derniersAchats(
   ctx: AccessContext,
   establishmentIds: string[],
-  asOf: string | null,
-  itemIds?: string[],
-  dbx: DB = defaultDb,
-  opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {},
+  jour: string,
+  borne: boolean,
+  itemIds: string[] | undefined,
+  dbx: DB,
+): Promise<DerniersAchats> {
+  const org = ctx.organizationId,
+    read = () => derniersAchatsUncached(ctx, establishmentIds, jour, borne, itemIds, dbx);
+  if (dbx !== defaultDb) return read();
+  const items = itemIds
+    ? createHash("sha1")
+        .update([...itemIds].sort().join())
+        .digest("hex")
+    : "tous";
+  return KEPT_LAST.lire(
+    `${org}|${[...establishmentIds].sort().join()}|${jour}|${borne}|${items}`,
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "purchase_invoices", org },
+        { suivie: "purchase_invoice_lines", org },
+        // Commandes reçues seulement ; leurs lignes ne peuvent plus changer (altair_order_lines_frozen).
+        { suivie: "purchase_orders", org, scopes: establishmentIds, recues: true },
+        { suivie: "suppliers", org },
+        // Sans liste, tous les articles de l'organisation sont cherchés : un article ajouté compte.
+        ...(itemIds ? [] : [{ table: schema.purchaseItems, where: eq(schema.purchaseItems.organizationId, org) }]),
+      ]),
+    read,
+  );
+}
+
+async function derniersAchatsUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  jour: string,
+  /** Vrai : rien après `jour`. Faux : sans limite, `jour` ne sert qu'à la fenêtre des réceptions récentes. */
+  borne: boolean,
+  itemIds: string[] | undefined,
+  dbx: DB,
 ) {
-  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
-  const out = new Map<
-    string,
-    { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }
-  >();
-  if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
+  const asOf = borne ? jour : null;
   // Test de charge 20 restaurants (vitesse lot 2) : une seule ligne par produit lue en base (DISTINCT ON), plus tout l'historique.
   const rows = await dbx
     .selectDistinctOn([schema.purchaseInvoiceLines.itemId], {
@@ -97,15 +120,6 @@ export async function lastPricesUnchecked(
       desc(schema.purchaseInvoices.invoiceDate),
       desc(schema.purchaseInvoiceLines.createdAt),
     );
-  for (const r of rows)
-    if (r.itemId && !out.has(r.itemId))
-      out.set(r.itemId, {
-        price: r.price,
-        date: r.date,
-        supplier: r.supplier,
-        source: "facture",
-        supplierId: r.supplierId,
-      });
   // Réceptions de commandes : prix réellement livré, retenu s'il est plus récent que la dernière facture.
   // PERF-01 (audit performance 19/12/2026) : on lit d'abord les réceptions des RECENT_PRICE_DAYS derniers jours ; seuls les
   // articles sans réception récente vont chercher plus loin. Résultat identique (la dernière réception d'un article trouvée
@@ -141,7 +155,7 @@ export async function lastPricesUnchecked(
         desc(schema.purchaseOrders.receivedDate),
         desc(schema.purchaseOrders.updatedAt),
       );
-  const since = addDays(asOf ?? parisToday(), -RECENT_PRICE_DAYS);
+  const since = addDays(jour, -RECENT_PRICE_DAYS);
   const recent = await receptions([
     sql`${schema.purchaseOrders.receivedDate} >= ${since}::date`,
     itemIds ? anyUuid(schema.purchaseOrderLines.itemId, itemIds) : undefined,
@@ -167,6 +181,45 @@ export async function lastPricesUnchecked(
         ])),
       ]
     : recent;
+  return { rows, rec };
+}
+
+/**
+ * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
+ * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
+ * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
+ * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
+ * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
+ * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
+ * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
+ * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
+ * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
+ */
+export async function lastPricesUnchecked(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  asOf: string | null,
+  itemIds?: string[],
+  dbx: DB = defaultDb,
+  opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {},
+) {
+  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
+  const out = new Map<
+    string,
+    { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }
+  >();
+  if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
+  const { rows, rec } = await derniersAchats(ctx, establishmentIds, asOf ?? parisToday(), asOf !== null, itemIds, dbx);
+  for (const r of rows)
+    if (r.itemId && !out.has(r.itemId))
+      out.set(r.itemId, {
+        price: r.price,
+        date: r.date,
+        supplier: r.supplier,
+        source: "facture",
+        supplierId: r.supplierId,
+      });
+  // Réception : prix réellement livré, retenu s'il est plus récent que la dernière facture.
   const seen = new Set<string>();
   for (const r of rec) {
     if (seen.has(r.itemId) || !r.price || !r.date) continue;

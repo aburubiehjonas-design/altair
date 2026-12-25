@@ -1,3 +1,4 @@
+import { LectureParPortee } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
 import { sql, and, eq, inArray, gte, lte, type SQL } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -16,77 +17,12 @@ type YearDone = { byWeek: Map<string, number>; first: string | null };
 /**
  * PERF (audit vitesse 23/12/2026, chantier 10) : additionner un an de shifts et de pointages était plus de la moitié du
  * travail de la base sous la charge, refait à chaque ouverture du planning. Le résultat d'un salarié est gardé en mémoire
- * avec l'empreinte de ses lignes (nombre et somme des `xmin`, le numéro de transaction que PostgreSQL change à chaque
- * ajout ou modification) : une ligne ajoutée, modifiée ou supprimée change l'empreinte, et ce salarié est recalculé. Aucune
- * durée de validité, aucun chiffre ancien affiché.
+ * avec ses témoins de modification (`change_marks`, posés par la base) : une ligne ajoutée, modifiée ou supprimée en pose
+ * un, et ce salarié est recalculé. Aucune durée de validité, aucun chiffre ancien affiché.
  */
-const YEAR_DONE = new Map<string, { print: string; done: YearDone }>();
-const YEAR_DONE_MAX = 3000;
-
-async function yearDone(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
-  // Dans une transaction, deux modifications portent le même numéro : calcul direct, sans mémoire.
-  if (dbx !== defaultDb) return yearDoneUncached(ctx, ids, from, to, dbx);
-  const S = schema.shifts,
-    C = schema.clockEvents,
-    A = schema.planningAbsences;
-  // L'empreinte est lue AVANT les données : un changement entre les deux sera vu à la lecture suivante.
-  const print = sql<string>`count(*) || ':' || coalesce(sum(xmin::text::bigint), 0)`;
-  const [shiftPrints, clockPrints, absencePrints] = await allFor(dbx, [
-    () =>
-      dbx
-        .select({ id: S.employeeId, print })
-        .from(S)
-        .where(
-          and(
-            eq(S.organizationId, ctx.organizationId),
-            inArray(S.employeeId, ids),
-            gte(S.date, from),
-            lte(S.date, to),
-            // Tous les shifts, même ceux d'un absent : `expectedShift` les écarte d'après les absences et les pointages du
-            // même jour, déjà dans l'empreinte, et cette règle coûtait plus que toute la lecture (lot 10).
-          ),
-        )
-        .groupBy(S.employeeId),
-    () =>
-      dbx
-        .select({ id: C.employeeId, print })
-        .from(C)
-        .where(
-          and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, ids), gte(C.day, from), lte(C.day, to)),
-        )
-        .groupBy(C.employeeId),
-    // Une absence posée ou retirée change les services comptés (C02-045).
-    () =>
-      dbx
-        .select({ id: A.employeeId, print })
-        .from(A)
-        .where(
-          and(eq(A.organizationId, ctx.organizationId), inArray(A.employeeId, ids), gte(A.date, from), lte(A.date, to)),
-        )
-        .groupBy(A.employeeId),
-  ]);
-  const shiftBy = new Map(shiftPrints.map((r) => [r.id, r.print])),
-    clockBy = new Map(clockPrints.map((r) => [r.id, r.print])),
-    absenceBy = new Map(absencePrints.map((r) => [r.id, r.print]));
-  const out = new Map<string, YearDone>(),
-    stale: string[] = [];
-  const key = (id: string) => `${ctx.organizationId}|${from}|${id}`;
-  const printOf = (id: string) => `${shiftBy.get(id) ?? "-"}|${clockBy.get(id) ?? "-"}|${absenceBy.get(id) ?? "-"}`;
-  for (const id of ids) {
-    const hit = YEAR_DONE.get(key(id));
-    if (hit?.print === printOf(id)) out.set(id, hit.done);
-    else stale.push(id);
-  }
-  if (!stale.length) return out;
-  const fresh = await yearDoneUncached(ctx, stale, from, to, dbx);
-  if (YEAR_DONE.size + stale.length > YEAR_DONE_MAX) YEAR_DONE.clear();
-  for (const id of stale) {
-    const done = fresh.get(id) ?? { byWeek: new Map<string, number>(), first: null };
-    YEAR_DONE.set(key(id), { print: printOf(id), done });
-    out.set(id, done);
-  }
-  return out;
-}
+const YEAR_DONE = new LectureParPortee<YearDone>(["shifts", "clock_events", "planning_absences"], 3000);
+const yearDone = (ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) =>
+  YEAR_DONE.lire(dbx, ctx.organizationId, `${from}|${to}`, ids, (stale) => yearDoneUncached(ctx, stale, from, to, dbx));
 
 /** Minutes faites par salarié et par lundi du `from` au `to`, et premier jour planifié ou pointé de chacun. */
 async function yearDoneUncached(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {

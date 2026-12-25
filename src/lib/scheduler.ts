@@ -1,3 +1,4 @@
+import { purgeOldMarks } from "@/lib/cache/empreinte";
 import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
@@ -792,6 +793,11 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const cm = await purgeOldClientMeasures(now);
         if (cm) info(`mesures de vitesse de plus de 30 jours effacées : ${cm}`);
       },
+    },
+    // Témoins de modification (vitesse, tour 29) : deux jours, plus le dernier de chacun.
+    {
+      name: "témoins de modification",
+      run: async () => void (await purgeOldMarks(now)),
     },
     {
       name: "historique des notifications",

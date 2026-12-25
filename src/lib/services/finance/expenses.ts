@@ -351,9 +351,8 @@ export async function queryPurchaseLines(
   opts: { withDeliveries?: boolean } = {},
 ): Promise<readonly CogsPurchaseInput[]> {
   if (!establishmentIds.length) return [];
-  // Une longue période (exercice, pré-bilan) n'est relue que si une facture, une ligne ou un fournisseur a changé.
-  if (dbx !== defaultDb || addDays(period.from, KEPT_FROM_DAYS) > period.to)
-    return purchaseLinesUncached(ctx, establishmentIds, period, dbx, opts);
+  // Une période n'est relue que si une facture, une ligne ou un fournisseur a changé.
+  if (dbx !== defaultDb) return purchaseLinesUncached(ctx, establishmentIds, period, dbx, opts);
   const org = ctx.organizationId,
     ids = [...establishmentIds].sort();
   return KEPT_LINES.lire(
@@ -363,19 +362,17 @@ export async function queryPurchaseLines(
   );
 }
 
-/** Empreinte des achats de l'organisation, relue à chaque page, une seule fois par page (plusieurs périodes la demandent). */
+/** Empreinte des achats de l'organisation (commandes : seules les reçues comptent), relue à chaque page, une seule fois par page (plusieurs périodes la demandent). */
 const linesPrint = cache((org: string, withDeliveries: boolean) =>
-  empreinteDe(
-    defaultDb,
-    [
-      schema.purchaseInvoices,
-      schema.purchaseInvoiceLines,
-      schema.suppliers,
-      ...(withDeliveries ? [schema.purchaseOrders] : []),
-    ].map((table) => ({ table, where: eq(table.organizationId, org) })),
-  ),
+  empreinteDe(defaultDb, [
+    { suivie: "purchase_invoices", org },
+    { suivie: "purchase_invoice_lines", org },
+    { suivie: "suppliers", org },
+    // Le motif d'un avoir décide de son jour d'entrée en stock (neverDelivered).
+    { table: schema.creditRequestLines, where: eq(schema.creditRequestLines.organizationId, org) },
+    ...(withDeliveries ? [{ suivie: "purchase_orders" as const, org, recues: true }] : []),
+  ]),
 );
-const KEPT_FROM_DAYS = 60;
 const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length, 60_000);
 
 async function purchaseLinesUncached(

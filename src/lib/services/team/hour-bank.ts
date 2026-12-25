@@ -195,27 +195,15 @@ const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length, 60_00
 async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
   const load = () => workedDaysUncached(ctx, employeeIds, from, to, dbx);
   if (dbx !== defaultDb || employeeIds.length < 2) return load();
-  const s = schema.shifts,
-    c = schema.clockEvents,
-    a = schema.planningAbsences,
-    org = ctx.organizationId;
+  const org = ctx.organizationId;
   return KEPT_DAYS.lire(
     `${org}|${[...employeeIds].sort().join(",")}|${from}|${to}`,
     () =>
       empreinteDe(dbx, [
-        {
-          table: s,
-          where: and(eq(s.organizationId, org), inArray(s.employeeId, employeeIds), gte(s.date, from), lte(s.date, to)),
-        },
-        {
-          table: c,
-          where: and(eq(c.organizationId, org), inArray(c.employeeId, employeeIds), gte(c.day, from), lte(c.day, to)),
-        },
+        { suivie: "shifts", org, scopes: employeeIds },
+        { suivie: "clock_events", org, scopes: employeeIds },
         // Une absence écarte le service du jour (`expectedShift`).
-        {
-          table: a,
-          where: and(eq(a.organizationId, org), inArray(a.employeeId, employeeIds), gte(a.date, from), lte(a.date, to)),
-        },
+        { suivie: "planning_absences", org, scopes: employeeIds },
       ]),
     load,
   );
