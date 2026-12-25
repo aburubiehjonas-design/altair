@@ -147,18 +147,18 @@ export default async function MarketingPage({
                       {scope.selection === "all" ? ` · ${c.establishment}` : ""}
                       {c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}
                     </span>
-                    {c.results && (
-                      <span className="block text-xs" data-campaign-stats>
-                        {c.results.measured > 0 &&
-                          `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
-                        {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
-                        {pluriel(c.results.unsubscribed, "désabonnement")}
-                      </span>
-                    )}
                   </span>
                   <Badge tone={c.status === "envoyee" ? "success" : "neutral"}>
                     {c.status === "envoyee" ? "Envoyée" : "Brouillon"}
                   </Badge>
+                  {c.results && (
+                    <span className="w-full pl-8 text-xs" data-campaign-stats>
+                      {c.results.measured > 0 &&
+                        `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
+                      {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
+                      {pluriel(c.results.unsubscribed, "désabonnement")}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
