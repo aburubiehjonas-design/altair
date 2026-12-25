@@ -1300,7 +1300,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    mots: /(?<= |^)clients? (?:qui sont |sont )?(?:etrangere?s?|francais|francaises?|touristes?|jeunes|femmes|hommes|enfants|seniors?|locaux|du quartier)(?= |$)|(?<= |^)(?:touristes?|nationalites?) (?:dans (?:mes|les) clients|de mes clients|par (?:jour|mois))(?= |$)/,
+    titre: "Qui sont vos clients",
+    texte:
+      "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
+  },
+  {
+    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",

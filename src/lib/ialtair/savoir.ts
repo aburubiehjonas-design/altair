@@ -409,6 +409,16 @@ export function memeCalcul(avant: string, suite: string): string | null {
     );
     return cout ? `prix de vente pour un cout de ${cout[1] ?? cout[2]} € avec ${taux[2]} % de ${nature}` : null;
   }
+  // « Je vends mon burger 14 €, il me coûte 4 », puis « et si je le mets à 15 ? » : le même plat, avec cet autre prix.
+  const prix = new RegExp(
+    `^(?:et |mais )*(?:si )?(?:je |on )(?:le |la |les )?(?:vends?|vend|vendais|mets?|passe|affiche)(?: a)? ${NOMBRE}(?: ?(?:€|euros?))?$`,
+  ).exec(suite);
+  if (prix) {
+    const vente = new RegExp(
+      `((?:vendu\\w*|prix de vente|vends?|vend)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? )${NOMBRE}`,
+    );
+    return vente.test(avant) ? avant.replace(vente, `$1${prix[1]}`) : null;
+  }
   const cout = new RegExp(
     `^(?:et |mais )*(?:si |s )?(?:il |elle |ca )?(?:me )?(?:coute |a |pour |avec )${NOMBRE} ?(?:€|euros?)$`,
   ).exec(suite);

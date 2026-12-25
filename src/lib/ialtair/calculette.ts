@@ -302,7 +302,7 @@ const REGLES: readonly Regle[] = [
   // « Combien de burgers à 16 € pour faire 2 000 € »
   [
     new RegExp(
-      `^(?:il faut (?:vendre )?|je dois vendre )?combien (?:de |d )((?!(?:couverts?|clients?|personnes?|heures?|jours?)(?= ))[a-z]{3,}(?: [a-z]{3,})?) a ${N}${E}(?: (ht|ttc))? (?:pour|il faut vendre pour) (faire|atteindre|encaisser|avoir|vendre|rembourser|payer|amortir|financer) (?:(?:un|une|mon|ma|le|la|les|mes) (?:[a-z]+ ){1,3}(?:de|a|d) )?${N}${E}(?: (ht|ttc))?$`,
+      `^(?:il (?:me )?faut (?:vendre )?|je dois vendre )?combien (?:(?:il (?:me )?faut|faut il|je dois|dois je|on doit) (?:vendre )?)?(?:de |d )((?!(?:couverts?|clients?|personnes?|heures?|jours?)(?= ))[a-z]{3,}(?: [a-z]{3,})?) a ${N}${E}(?: (ht|ttc))? (?:pour|il faut vendre pour) (faire|atteindre|encaisser|avoir|vendre|rembourser|payer|amortir|financer) (?:(?:un|une|mon|ma|le|la|les|mes) (?:[a-z]+ ){1,3}(?:de|a|d) )?${N}${E}(?: (ht|ttc))?$`,
     ),
     (m) => {
       const prix = lire(m[2]!);

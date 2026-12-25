@@ -703,6 +703,37 @@ function relireQuotidien(texte: string): string | null {
     );
   if (coute) return `plus grosses charges${coute[1]}`;
 
+  // « Je veux fermer une semaine en août, ça me coûte combien ? » : la fermeture chiffrée, et non les salaires d'août.
+  const fermeture =
+    /^(?:je veux |on veut |je voudrais |je pense |je vais |on va )?(?:fermer|si (?:je|on) ferme) (.+?) (?:ca |cela )?(?:me |nous )?(?:coute|couterait|ferait perdre|fait perdre|coutera) combien$/.exec(
+      texte,
+    )?.[1];
+  if (fermeture) return `si je ferme ${fermeture} je perds combien`;
+  // « Combien on a gagné hier après les salaires ? » : ce qu'il reste, et non ce que l'équipe a coûté.
+  const apresSalaires =
+    /^combien (?:(?:on|j|nous) (?:a |ai |avons )?|il (?:nous |me )?)(?:gagne\w*|reste\w*|fait)(?: (.+?))? apres (?:avoir paye )?(?:les |mes |nos )?(?:salaires|paies|charges|frais)$/.exec(
+      texte,
+    );
+  if (apresSalaires && !/(?<= )(?:banque|compte|tresorerie)(?= |$)/.test(texte))
+    return `resultat ${apresSalaires[1] ?? ""}`.trim();
+  // « Il faut commander quoi pour demain ? », « mon équipe fait trop d'heures ? », « je perds de l'argent sur Deliveroo ? ».
+  if (
+    /^(?:il faut |je dois |on doit |faut il )?(?:commander |racheter )(?:quoi|quels? produits?)(?: (?:pour )?(?:demain|cette semaine|la semaine prochaine|aujourd hui|ce week end|le week end))?$|^(?:qu est ce que |que |quoi )(?:je dois|on doit|il faut|dois je|faut il) (?:commander|racheter)(?: (?:pour )?(?:demain|cette semaine|la semaine prochaine|aujourd hui|ce week end|le week end))?$/.test(
+      texte,
+    )
+  )
+    return "quels produits je dois commander";
+  if (
+    /^(?:est ce que )?(?:mon |l |toute l )equipe (?:fait|travaille|a fait) (?:trop(?: d heures)?|beaucoup d heures(?: sup\w*)?)$/.test(
+      texte,
+    )
+  )
+    return "heures supplementaires de l equipe ce mois ci";
+  const surPlateforme =
+    /^(?:est ce que )?(?:je |on |nous )(?:perds?|perdons|gagne|gagnons) (?:de l argent|trop|quelque chose) (?:sur|avec|chez) (deliveroo|uber(?: eats)?|just eat|les plateformes)$/.exec(
+      texte,
+    )?.[1];
+  if (surPlateforme) return `combien me coute ${surPlateforme}`;
   // « Quels sont mes points faibles ? », « les mois les plus calmes », « combien de personnes pour le réveillon ? ».
   if (
     /^(?:quels? (?:est|sont) )?(?:mes|nos|les|mon|le) (?:points? (?:faibles?|negatifs?|noirs?)|faiblesses?|defauts?)(?: du restaurant| du resto)?$/.test(

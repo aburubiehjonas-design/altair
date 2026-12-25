@@ -723,6 +723,48 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)/,
+    ],
+    dit: {
+      titre: "La caisse ne tombe pas juste",
+      texte:
+        "Recomptez à deux, puis cherchez dans l'ordre : un retrait non noté, un paiement carte tapé en espèces, un ticket annulé, un rendu de monnaie. Notez l'écart et son explication le jour même. Je ne lis pas l'argent du tiroir : la clôture reçue de votre caisse est dans la page Caisse. Ne retirez jamais cette somme de la paie d'un salarié.",
+    },
+  },
+  {
+    si: [
+      mots("augmenter|monter|ameliorer|faire monter|booster|gonfler"),
+      mots("(?:ticket|panier)(?: moyen)?"),
+      mots("comment|que faire|idees?|conseils?|je veux|il faut"),
+    ],
+    sauf: mots("combien|\\d+.*"),
+    dit: {
+      titre: "Faire monter le ticket moyen",
+      texte:
+        "Quatre gestes simples : proposer une boisson et un apéritif dès l'arrivée, montrer les desserts au lieu de demander « un dessert ? », mettre en haut de la carte deux plats à bonne marge, et offrir une formule un peu au-dessus de votre ticket actuel. Essayez un geste à la fois pendant deux semaines, puis demandez-moi « Quel est mon ticket moyen ? » pour comparer. Ce sont des usages du métier, pas une règle.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("musique|playlist|spotify|deezer|sacem|radio|concert|dj"),
+      mots(
+        "droit|peux|peut|mettre|passer|diffuser|obliges?|obligatoire|payer|declarer|autorisation|faut|dois|doit|sacem",
+      ),
+    ],
+    sauf: mots("combien|bruit|plaint\\w*|voisins?|salariee?s?"),
+    dit: {
+      titre: "Musique dans la salle",
+      texte:
+        "Oui, avec une autorisation de la Sacem, à demander avant. Vous payez la Sacem, selon le nombre de places et la taille de la ville, et la Spré. En déclarant avant d'installer le matériel, le tarif Sacem baisse de 20 %. Cela vaut aussi pour la radio et une plateforme de streaming. Source : Service-Public.",
+      source: {
+        label: "Service-Public, diffuser de la musique",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F3094?lang=fr",
+      },
+    },
+  },
+  {
+    si: [
       mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|carte bancaire|cb"),
       mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
     ],

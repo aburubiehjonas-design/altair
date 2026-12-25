@@ -66,6 +66,7 @@ const CA_COUTE = seule(
 const HEURES_DE =
   /(?<= |^)(?:heures? (?:de |d )|(?:a|aura) (?:travaille|bosse) |horaires? (?:de |d ))(?!travail|service|cuisine|salle|l |la |le |les |mes |mon |ouverture|combien|hier|cette|ce |en |plus|moins|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)([a-z]{3,})|^([a-z]{3,}) (?<!(?:qui|equipe|personne|salarie|serveur) )a (?:travaille|bosse) combien/;
 
+const MOIS_ECRIT = "janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre";
 const VENTES: readonly IntentionId[] = ["ca", "meilleures_ventes", "ventes_detail"];
 const JOUR_CLASSE = /(?<= |^)(meilleure?|pire|plus (?:grosse?|forte?|faible|calme)) (jour|journee|semaine|mois)(?= |$)/;
 const ENVERS = seule(
@@ -218,6 +219,20 @@ const SUITES: readonly Suite[] = [
     apres: ["ca", "couverts", "personnel", "achats", "charges"],
     dite: /^(?:et )?si \D*\d+(?:,\d+)?\D*$/,
     question: (a, m) => a.question.replace(/\d+(?:,\d+)?/, m[1]!),
+  },
+  // « Le ticket moyen du soir ? », puis « et celui du midi ? ».
+  {
+    mots: seule("(?:celui |celle |ceux )?(?:du |le |au |pour le )?(midi|soir)"),
+    apres: ["couverts"],
+    dite: /(?<= |^)(?:ticket|panier)(?: moyen)?(?= |$).*(?<= )(?:midi|soir)(?= |$)/,
+    question: (a, m) => `ticket moyen le ${m[1]} ${a.quand}`.trim(),
+  },
+  // « Des contrats se terminent bientôt ? », puis « lesquels en janvier ? » : les contrats de l'équipe, et non les documents.
+  {
+    mots: seule(`(?:lesquels |quels contrats |ceux )?(?:en |de |d )(${MOIS_ECRIT})`),
+    apres: ["equipe_jour", "documents"],
+    dite: /(?<= |^)contrats?(?= |$).*(?<= )(?:termin\w*|fini\w*|fin|expir\w*)(?= |$)/,
+    question: (_, m) => `quels contrats se terminent en ${m[1]}`,
   },
   // « Qui était en salle samedi soir ? », puis « et en cuisine ? ».
   {
@@ -434,7 +449,9 @@ const SUITES: readonly Suite[] = [
   },
   // « Combien j'ai vendu de formules midi en octobre ? », puis « ça fait combien d'euros ? », « et par jour ? ».
   {
-    mots: seule("(?:(?:ca|cela) (?:fait|represente) )?combien d (?:euros|argent)(?: (?:ca|cela) (?:fait|represente))?"),
+    mots: seule(
+      "(?:(?:ca|cela) (?:fait|represente) |c est )?combien d (?:euros|argent)(?: (?:ca|cela) (?:fait|represente))?",
+    ),
     apres: VENTES,
     question: pareil,
   },
