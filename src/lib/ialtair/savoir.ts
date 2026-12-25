@@ -2,6 +2,7 @@
  * Ce que IA.LTAIR explique et calcule sans lire aucune donnée (v0.907) : définitions de la restauration, règles HCR déjà
  * sourcées dans l'aide (`RULE_HELP`), conversions HT/TTC, pourcentages et prix de vente. Aucun flottant : `Money`/`D`.
  */
+import { normaliser } from "./texte";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { SCHOOL_CALENDAR_CHECKED_ON, SCHOOL_HOLIDAYS } from "@/lib/forecast/calendar";
@@ -426,13 +427,28 @@ export function calculer(texte: string): Calcul | null {
 }
 
 const VACANCES_SCOLAIRES =
-  /^(?:(?:c est |a )?(?:quand|quelles?|quel(?:le)?s? (?:sont|est)|dates?)(?: \w+){0,4} )?(?:(?:les |des |mes )?(?:prochaines? )?)?vacances scolaires(?: \d{4}| prochaines?)?$/;
+  /^(?:(?:c est |a )?(?:quand|quelles?|quel(?:le)?s? (?:sont|est)|dates?)(?: \w+){0,4} )?(?:(?:les |des |mes )?(?:prochaines? )?)?vacances (?:scolaires(?: \d{4}| prochaines?)?|(?:scolaires )?(?:(?:de |d |du |des |de la |de l )?(noel|toussaint|fevrier|hiver|paques|printemps|avril|ete))(?: \d{4}| prochaines?)?)$/;
+const VACANCES_DITES: Record<string, RegExp> = {
+  noel: /noel/,
+  toussaint: /toussaint/,
+  fevrier: /hiver/,
+  hiver: /hiver/,
+  paques: /printemps/,
+  printemps: /printemps/,
+  avril: /printemps/,
+  ete: /ete/,
+};
 /** « Quand sont les vacances scolaires ? » : les deux prochaines, zone par zone, et non les congés de l'équipe. */
 export function vacancesScolaires(texte: string, today: string): Definition | null {
-  if (!VACANCES_SCOLAIRES.test(texte)) return null;
+  const lu = VACANCES_SCOLAIRES.exec(texte);
+  // « Et les vacances de Noël ? » après le CA demande les ventes de ces jours : il faut « quand » ou « scolaires ».
+  if (!lu || !/(?<= |^)(?:quand|quel(?:le)?s?|dates?|scolaires)(?= |$)/.test(texte)) return null;
+  const dites = lu[1] ? VACANCES_DITES[lu[1]] : null;
   const jour = (d: string) => d.split("-").reverse().join("/");
   const venir = SCHOOL_HOLIDAYS.filter((v) => v.to >= today).sort((a, b) => a.from.localeCompare(b.from));
-  const noms = [...new Set(venir.map((v) => v.label))].slice(0, 2);
+  const noms = [...new Set(venir.map((v) => v.label))]
+    .filter((nom) => !dites || dites.test(normaliser(nom)))
+    .slice(0, 2);
   if (!noms.length) return null;
   // Un même nom revient chaque année : seules les dates les plus proches comptent.
   const lignes = noms.map((nom) => {

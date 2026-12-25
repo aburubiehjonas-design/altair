@@ -854,3 +854,21 @@ export function produitsQuiBougentDans(texte: string): ProduitsQuiBougent | null
     return "baisse";
   return null;
 }
+
+const PRISE =
+  "(desserts?|entrees?|boissons?|vins?|cafes?|plats?|aperitifs?|cocktails?|bieres?|fromages?|formules?|menus?|digestifs?|softs?)";
+const PRISES = [
+  ici(`combien (?:de |d )${PRISE} (?:vendus? )?(?:pour|par|sur|tous les) (?:\\d+ )?(?:clients?|couverts?|personnes?)`),
+  ici(
+    `(?:part|proportion|pourcentage|combien) (?:des|de|de mes) (?:mes )?clients? (?:qui )?(?:prend|prennent|prenne|commandent?|achetent?|mangent?|boivent?) (?:un |une |des |du |de la |le |la )?${PRISE}`,
+  ),
+  ici(`taux de prise (?:des |du |de la |de l |de |en )?${PRISE}`),
+];
+/** « Quelle part des clients prend un dessert ? » : la famille à rapporter aux couverts. */
+export const priseDemandee = (texte: string): string | null => {
+  for (const re of PRISES) {
+    const f = re.exec(texte)?.[1];
+    if (f) return f;
+  }
+  return null;
+};
