@@ -23,6 +23,7 @@ import { imageLooksWhole, addDaysIso, isHHMM, parisDay, parisInstant } from "@/l
 import { isoWeekday, photoSubject } from "@/lib/google-posts/rules";
 import { openingHours } from "@/lib/seo/rules";
 import { loadImageSafe } from "@/lib/images/safe-image";
+import { asText, asTexts, withoutInvisible } from "@/lib/web/action-args";
 import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
 import { dishInChinese, dishKey } from "@/lib/xiaohongshu/dishes";
@@ -438,9 +439,32 @@ export interface XhsPostInput {
   vue?: string | null;
 }
 
+/**
+ * Saisie reçue en objet et non en formulaire : `asForm` ne passe pas dessus (tour 57). Mêmes gardes ici : un champ absent
+ * devient vide, et les caractères invisibles d'un copier-coller partent (le caractère nul faisait échouer l'enregistrement).
+ */
+function cleanInput(input: XhsPostInput): XhsPostInput {
+  const t = (v: unknown) => withoutInvisible(asText(v));
+  const dish = input?.dish;
+  return {
+    ...input,
+    id: input?.id ? asText(input.id) : null,
+    establishmentId: asText(input?.establishmentId),
+    label: t(input?.label),
+    title: t(input?.title),
+    body: t(input?.body),
+    french: t(input?.french),
+    hashtags: asTexts(input?.hashtags).map(withoutInvisible),
+    mediaIds: asTexts(input?.mediaIds),
+    day: asText(input?.day),
+    time: asText(input?.time),
+    dish: dish ? { ...dish, name: t(dish.name), zh: t(dish.zh) } : dish,
+  };
+}
 /** Programme une publication (ou modifie une publication pas encore publiée) : prête, avec sa sonnerie. */
-export async function saveXhsPost(ctx: AccessContext, input: XhsPostInput, now = new Date(), dbx: DB = defaultDb) {
+export async function saveXhsPost(ctx: AccessContext, raw: XhsPostInput, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
+  const input = cleanInput(raw);
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
   if (!isKind(input.kind)) throw new XiaohongshuError("Choisissez le sujet de la publication.");
   const ids = [...new Set(input.mediaIds)];
