@@ -65,8 +65,10 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                     ? "Compte partagé avec une autre organisation : la personne utilise son mot de passe habituel (« mot de passe oublié » sinon)."
                     : access.lastLoginAt
                       ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
-                      : access.pendingInviteUntil
-                        ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.`
+                      : access.inviteUntil
+                        ? access.inviteUntil > new Date()
+                          ? `Lien d'invitation valable jusqu'au ${access.inviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.`
+                          : `Invitation expirée le ${access.inviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${canManage ? " : touchez « Enregistrer » pour en envoyer une nouvelle" : ""}.`
                         : "Pas encore connecté."}
                 </p>
               ) : (

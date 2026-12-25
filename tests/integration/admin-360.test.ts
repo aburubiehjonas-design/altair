@@ -102,6 +102,9 @@ describe("comptes de tous les restaurants", () => {
     for (let i = 0; i < ACCOUNT_GLOBAL_MAX_FAILURES; i++)
       await login(email, "mauvais", { ip: `198.51.100.${100 + i}`, userAgent: null });
     expect((await searchAccounts(A.userId, { q: email })).items[0]!.lock).toBe("protection");
+    // Connexion réussie sur un appareil connu : compteur du compte à zéro, autres appareils toujours bloqués (C14-104).
+    await db.update(schema.users).set({ failedLoginCount: 0 }).where(eq(schema.users.id, C.userId));
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).items.map((x) => x.id)).toEqual([C.userId]);
     await unlockAccount(A.userId, C.userId, META);
     expect((await searchAccounts(A.userId, { q: email })).items[0]!.lock).toBeNull();
   });

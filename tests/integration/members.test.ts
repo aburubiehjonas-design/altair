@@ -189,6 +189,21 @@ describe("membres de l'organisation", () => {
     await expect(acceptInvite(r.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
     await expect(acceptInvite(r2.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
     expect(await loadAccessContext(compta.userId, A.org.id)).toBeNull();
+    // C07-066 : réinviter la même personne ne rouvre pas les liens annulés par le retrait.
+    const r3 = await inviteMember(A.ctx, {
+      name: "Compta",
+      email: "compta@test.local",
+      role: "accountant",
+      allEstablishments: true,
+    });
+    for (const old of [r, r2]) {
+      expect(await inviteInfo(old.token!)).toBeNull();
+      await expect(acceptInvite(old.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
+    }
+    expect(await inviteInfo(r3.token!)).toMatchObject({ email: "compta@test.local" });
+    const again = (await listMembers(A.ctx)).find((m) => m.email === "compta@test.local")!;
+    expect(again.inviteUntil!.getTime()).toBeGreaterThan(Date.now());
+    await removeMember(A.ctx, again.id);
     const audit = await db
       .select({ action: schema.auditLog.action })
       .from(schema.auditLog)

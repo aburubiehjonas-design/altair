@@ -80,6 +80,8 @@ export async function sendPush(
       {
         vapidDetails: { subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
         TTL: 24 * 3600,
+        // Sans ce mot, un Android en veille garde l'alerte jusqu'à son réveil : même règle que l'application des stores.
+        urgency: payload.level === "discret" ? "normal" : "high",
         timeout: 15_000,
       },
     );

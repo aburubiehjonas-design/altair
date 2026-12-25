@@ -12,7 +12,7 @@
  * Ces alertes ne bloquent jamais la réponse de la page de connexion : une erreur est seulement journalisée. Aucun mot de passe
  * ni identifiant tapé n'apparaît dans les messages.
  */
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -178,62 +178,69 @@ export async function noticeIbanChange(
 
 /** E-mail aux administrateurs de la plateforme lors d'une rafale d'échecs de connexion (au plus un par heure). */
 async function alertPlatformBurstUnscoped(dbx: DB = defaultDb, now = new Date()): Promise<string | null> {
-  const [recent] = await dbx
-    .select({ id: schema.auditLog.id })
-    .from(schema.auditLog)
-    .where(
-      and(
-        eq(schema.auditLog.action, "auth.login_burst"),
-        gt(schema.auditLog.createdAt, new Date(now.getTime() - 3_600_000)),
-      ),
-    )
-    .limit(1);
-  if (recent) return null;
-  const admins = await dbx
-    .select({ email: schema.users.email })
-    .from(schema.users)
-    .where(and(eq(schema.users.platformAdmin, true), isNull(schema.users.disabledAt)));
-  await writeAudit(dbx, {
-    organizationId: null,
-    userId: null,
-    action: "auth.login_burst",
-    entityType: "platform",
-    entityId: null,
-    after: { failures: PLATFORM_BURST_FAILURES, minutes: PLATFORM_BURST_MINUTES },
-  });
-  const box = await platformMail(dbx);
-  if (!box || !admins.length) return null;
-  const when = new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    dateStyle: "full",
-    timeStyle: "short",
-  }).format(now);
-  let n = 0;
-  for (const a of admins)
-    if (
-      await enqueueMail(
-        dbx,
-        box.organizationId,
-        {
-          kind: "alerte_securite",
-          to: a.email,
-          subject: "Alerte ALTAIR : rafale d'échecs de connexion",
-          text: [
-            "Bonjour,",
-            "",
-            `Plus de ${PLATFORM_BURST_FAILURES} connexions refusées en ${PLATFORM_BURST_MINUTES} minutes sur ALTAIR (${when}).`,
-            "Les blocages automatiques sont actifs (par adresse IP et par compte). Détail : Admin ALTAIR › Journal, actions « auth.failed » et « auth.protected ».",
-            "",
-            "Si cela continue, prévenez l'hébergeur ou demandez un filtrage au niveau du serveur.",
-            "",
-            "ALTAIR",
-          ].join("\n"),
-        },
-        box.cfg,
+  return dbx.transaction(async (tx) => {
+    // Une rafale, ce sont des dizaines de refus à la même seconde : un seul prévient (C12-068), les autres repartent tout de suite.
+    const lock = await tx.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext('altair:auth.login_burst')) as ok`,
+    );
+    if (!lock.rows[0]?.ok) return null;
+    const [recent] = await tx
+      .select({ id: schema.auditLog.id })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.action, "auth.login_burst"),
+          gt(schema.auditLog.createdAt, new Date(now.getTime() - 3_600_000)),
+        ),
       )
-    )
-      n++;
-  return n ? box.organizationId : null;
+      .limit(1);
+    if (recent) return null;
+    const admins = await tx
+      .select({ email: schema.users.email })
+      .from(schema.users)
+      .where(and(eq(schema.users.platformAdmin, true), isNull(schema.users.disabledAt)));
+    await writeAudit(tx, {
+      organizationId: null,
+      userId: null,
+      action: "auth.login_burst",
+      entityType: "platform",
+      entityId: null,
+      after: { failures: PLATFORM_BURST_FAILURES, minutes: PLATFORM_BURST_MINUTES },
+    });
+    const box = await platformMail(tx as unknown as DB);
+    if (!box || !admins.length) return null;
+    const when = new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris",
+      dateStyle: "full",
+      timeStyle: "short",
+    }).format(now);
+    let n = 0;
+    for (const a of admins)
+      if (
+        await enqueueMail(
+          tx,
+          box.organizationId,
+          {
+            kind: "alerte_securite",
+            to: a.email,
+            subject: "Alerte ALTAIR : rafale d'échecs de connexion",
+            text: [
+              "Bonjour,",
+              "",
+              `Plus de ${PLATFORM_BURST_FAILURES} connexions refusées en ${PLATFORM_BURST_MINUTES} minutes sur ALTAIR (${when}).`,
+              "Les blocages automatiques sont actifs (par adresse IP et par compte). Détail : Admin ALTAIR › Journal, actions « auth.failed » et « auth.protected ».",
+              "",
+              "Si cela continue, prévenez l'hébergeur ou demandez un filtrage au niveau du serveur.",
+              "",
+              "ALTAIR",
+            ].join("\n"),
+          },
+          box.cfg,
+        )
+      )
+        n++;
+    return n ? box.organizationId : null;
+  });
 }
 
 /** Sans isolation (ADR-180) : le compte visé et la boîte de la plateforme ne sont liés à aucune organisation de la requête. */

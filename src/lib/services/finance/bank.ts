@@ -394,7 +394,6 @@ export async function importStatement(
   if (parsed.errors.length > Math.max(5, parsed.rows.length * 0.2))
     return { ok: false as const, errors: parsed.errors.slice(0, 50) };
   const rules = await listRules(ctx, dbx);
-  const invoices = await openInvoices(dbx, ctx, account.establishmentId);
   return dbx.transaction(async (tx) => {
     const [imp] = await tx
       .insert(schema.bankImports)
@@ -432,6 +431,13 @@ export async function importStatement(
         return [{ ...r, rowHash: r.altHash }];
       return [];
     });
+    // Factures lues puis tenues ici : payée, rapprochée ou annulée pendant l'import, elle n'est plus proposée (C12-072).
+    const open = await openInvoices(tx as unknown as DB, ctx, account.establishmentId);
+    const likely = open.filter((inv) => fresh.some((r) => matchScore(r, inv) >= 80)).map((inv) => inv.id);
+    const I = schema.purchaseInvoices;
+    if (likely.length)
+      await tx.select({ id: I.id }).from(I).where(inArray(I.id, likely)).orderBy(I.id).for("no key update");
+    const invoices = likely.length ? await openInvoices(tx as unknown as DB, ctx, account.establishmentId) : [];
     const values = fresh.map((r) => {
       let category = categorize(r.label, r.amount, rules);
       let source: string | null = category ? "rule" : null;
@@ -530,7 +536,23 @@ export async function importStatement(
  * à payer ; une facture marquée payée à la main n'est pas touchée. Le fichier peut être réimporté ensuite. Tout est tracé à l'audit.
  */
 async function dropTransactions(tx: DB, ctx: AccessContext, where: SQL) {
-  const t = schema.bankTransactions;
+  const t = schema.bankTransactions,
+    I = schema.purchaseInvoices;
+  // Les factures d'abord, puis les opérations : même ordre qu'un rapprochement, sinon les deux gestes se bloquent (C12-070).
+  await tx
+    .select({ id: I.id })
+    .from(I)
+    .where(
+      inArray(
+        I.id,
+        tx
+          .select({ id: t.purchaseInvoiceId })
+          .from(t)
+          .where(and(eq(t.organizationId, ctx.organizationId), where)),
+      ),
+    )
+    .orderBy(I.id)
+    .for("no key update");
   const rows = await tx
     .delete(t)
     .where(and(eq(t.organizationId, ctx.organizationId), where))
@@ -878,11 +900,12 @@ export async function setInvoicePaid(
   await requireEstablishment(ctx, inv.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     // Facture tenue avant de chercher un rapprochement : il ne peut pas arriver entre le contrôle et l'écriture (C12-063).
-    await tx
-      .select({ id: schema.purchaseInvoices.id })
+    const [held] = await tx
+      .select({ cancelledAt: schema.purchaseInvoices.cancelledAt })
       .from(schema.purchaseInvoices)
       .where(eq(schema.purchaseInvoices.id, invoiceId))
       .for("no key update");
+    if (!held || held.cancelledAt) throw new BankError("Facture introuvable.", { code: "introuvable" });
     const [linked] = await tx
       .select({ id: schema.bankTransactions.id })
       .from(schema.bankTransactions)

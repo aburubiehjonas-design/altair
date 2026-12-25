@@ -24,6 +24,9 @@ describe("périodes des rapports", () => {
   });
   it("période précédente : mois précédent entier, sinon même durée juste avant", () => {
     expect(previousPeriod({ from: "2026-03-01", to: "2026-03-31" })).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    // Un week-end face au week-end d'avant (C19-175) ; un jour seul, face à la veille.
+    expect(previousPeriod({ from: "2026-12-19", to: "2026-12-20" })).toEqual({ from: "2026-12-12", to: "2026-12-13" });
+    expect(previousPeriod({ from: "2026-12-19", to: "2026-12-19" })).toEqual({ from: "2026-12-18", to: "2026-12-18" });
     expect(previousPeriod({ from: "2026-11-23", to: "2026-11-29" })).toEqual({ from: "2026-11-16", to: "2026-11-22" });
     expect(previousPeriod({ from: "2026-11-01", to: "2026-11-28" })).toEqual({ from: "2026-10-04", to: "2026-10-31" });
   });

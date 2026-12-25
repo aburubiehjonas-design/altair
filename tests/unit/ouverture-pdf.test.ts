@@ -82,7 +82,8 @@ describe("ouverture d'un PDF", () => {
       const bytes = make();
       const t = performance.now();
       await expect(openPdf(bytes)).rejects.toBeInstanceOf(PdfEngineError);
-      expect(performance.now() - t).toBeLessThan(5_000);
+      // Moins d'une seconde sur un poste, 7 s vues sur une machine GitHub chargée : la limite vise les minutes de calcul.
+      expect(performance.now() - t).toBeLessThan(15_000);
     },
     30_000,
   );

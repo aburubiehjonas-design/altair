@@ -420,6 +420,7 @@ export async function deleteLibraryFolder(adminUserId: string, folder: string, m
   if (moveTo === folder) throw new LibraryError("Choisissez une autre catégorie pour ses photos.");
   return dbx.transaction(async (tx) => {
     await requireFolder(tx, moveTo);
+    const [old] = await tx.select({ label: F.label }).from(F).where(eq(F.folder, folder));
     const moved = await tx.update(L).set({ folder: moveTo }).where(eq(L.folder, folder)).returning({ id: L.id });
     await tx.delete(F).where(eq(F.folder, folder));
     await writeAudit(tx, {
@@ -428,7 +429,7 @@ export async function deleteLibraryFolder(adminUserId: string, folder: string, m
       action: "platform.product_photo_folder_delete",
       entityType: "product_photo_folders",
       entityId: null,
-      before: { folder },
+      before: { folder, label: old?.label ?? defaultFolderLabel(folder) },
       after: { moveTo, moved: moved.length },
     });
     return moved.length;

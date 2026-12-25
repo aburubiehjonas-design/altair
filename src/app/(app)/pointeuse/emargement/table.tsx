@@ -13,12 +13,21 @@ import {
   realDuration,
   type EmargementStatus,
 } from "@/lib/team/emargement";
+import { plannedVu } from "@/lib/team/planning";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
 import { approveEventAction, reopenEmargementAction, validateEmargementAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { GESTE_COUPURE, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
-type Draft = { mode: "hours" | "noshow" | "empty"; start: string; end: string; pause: string; meal: boolean };
+/** `vu` : les horaires prévus affichés quand la ligne a été touchée. */
+type Draft = {
+  mode: "hours" | "noshow" | "empty";
+  start: string;
+  end: string;
+  pause: string;
+  meal: boolean;
+  vu?: string;
+};
 const STATUS_CLASS: Record<EmargementStatus, string> = {
   valide: "bg-success/12 text-success",
   absent_valide: "bg-surface-3 text-muted",
@@ -35,8 +44,10 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const field = "h-9 rounded-lg border border-border bg-field px-2 text-sm text-fg shadow-xs";
 
 function initialDraft(r: EmargementRow): Draft {
+  const vu = r.planned ? plannedVu(r.planned) : undefined;
   if (r.real)
     return {
+      vu,
       mode: "hours",
       start: r.real.start,
       end: r.real.end,
@@ -44,6 +55,7 @@ function initialDraft(r: EmargementRow): Draft {
       meal: r.meals > 0 || r.mealTaken,
     };
   return {
+    vu,
     mode: "empty",
     // Départ oublié : l'arrivée pointée est gardée, il ne reste que la fin à saisir.
     start: r.clocked.in?.time ?? r.planned?.start ?? "",
@@ -114,6 +126,7 @@ export function EmargementTable({
         actualBreakMinutes: d.mode === "hours" ? Number(d.pause) || 0 : null,
         // Deux repas prévus restent deux : la case dit seulement s'il y en a (AP-105).
         meals: d.mode === "hours" && d.meal ? Math.max(1, r.meals) : 0,
+        ...(d.vu && { vu: d.vu }),
       };
     });
     if (!items.length) return;
@@ -125,7 +138,14 @@ export function EmargementTable({
       // Les lignes refusées restent cochées avec leurs heures : il n'y a plus qu'à corriger et valider.
       const failed = new Set(("failed" in r && r.failed) || (r.ok ? [] : items.map((i) => i.shiftId)));
       setChecked(failed);
-      setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => failed.has(k) || !checked.has(k))));
+      // Le refus a donné les nouveaux horaires : la validation suivante passe en connaissance de cause.
+      setDrafts((all) =>
+        Object.fromEntries(
+          Object.entries(all)
+            .filter(([k]) => failed.has(k) || !checked.has(k))
+            .map(([k, d]) => [k, failed.has(k) ? { ...d, vu: undefined } : d]),
+        ),
+      );
       router.refresh();
     });
   };

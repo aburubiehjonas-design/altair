@@ -556,17 +556,32 @@ export async function ticketDuService(d: Demande, c: De<"ticket_service">): Prom
     const n = xs.reduce((s, x) => s + x.couverts, 0);
     const complets = xs.every((x) => !x.sansCouverts);
     const ttc = Money.sum(xs.map((x) => x.ttc));
-    return { service, n, flou: xs.some((x) => !x.flou.isZero()), ticket: n && complets ? ttc.div(n).round() : null };
+    // Couverts sans service ni heure : `null` si la caisse n'en donne pas le nombre.
+    const sansHeure = xs.reduce<number | null>(
+      (s, x) => (s === null || x.couvertsFlous === null ? null : s + x.couvertsFlous),
+      0,
+    );
+    return {
+      service,
+      n,
+      sansHeure,
+      flou: xs.some((x) => !x.flou.isZero()),
+      ticket: n && complets ? ttc.div(n).round() : null,
+    };
   };
   const deux = await Promise.all([lire("midi"), lire("soir")]);
   const voulu = deux.find((x) => x.service === c.service)!,
     autre = deux.find((x) => x.service !== c.service)!;
   const de = (s: "midi" | "soir") => `le ${s}`;
   return blocChiffres("couverts", d, p, {
-    titre: `Ticket moyen ${de(c.service)}`,
+    titre: `${c.couverts ? "Couverts" : "Ticket moyen"} ${de(c.service)}`,
     texte: voulu.ticket
-      ? `${formatEUR(voulu.ticket)} TTC par couvert ${de(c.service)}${autre.ticket ? `, contre ${formatEUR(autre.ticket)} ${de(autre.service)}` : ""}.`
-      : `Je ne peux pas le calculer : les ventes ou les couverts du ${c.service} ne sont pas connus sur cette période.`,
+      ? c.couverts
+        ? `${voulu.flou ? "Au moins " : ""}${pluriel(voulu.n, "couvert")} ${de(c.service)}, ${formatEUR(voulu.ticket)} TTC par couvert. ${majuscule(de(autre.service))} : ${pluriel(autre.n, "couvert")}.${voulu.sansHeure ? ` ${pluriel(voulu.sansHeure, "autre couvert", "autres couverts")} de la caisse ${voulu.sansHeure > 1 ? "n'ont" : "n'a"} ni service ni heure : je ne sais pas où les ranger.` : ""}`
+        : `${formatEUR(voulu.ticket)} TTC par couvert ${de(c.service)}${autre.ticket ? `, contre ${formatEUR(autre.ticket)} ${de(autre.service)}` : ""}.`
+      : voulu.flou
+        ? `Je ne peux pas le calculer : des ventes ne sont rangées ni le midi ni le soir. Vérifiez que l'heure est dans l'import de la caisse et que vos services ont leurs horaires.`
+        : `Je ne peux pas le calculer : les ventes ou les couverts du ${c.service} ne sont pas connus sur cette période.`,
     chiffres: [],
     certitude: voulu.ticket ? (voulu.flou ? "partielle" : "sure") : "absente",
     sources: SOURCE_VENTES,
@@ -583,7 +598,14 @@ export async function ticketDuService(d: Demande, c: De<"ticket_service">): Prom
           },
         }
       : {}),
-    aSavoir: voulu.flou ? ["Des ventes n'ont ni service ni heure : elles ne sont dans aucun des deux tickets."] : [],
+    aSavoir:
+      voulu.ticket && voulu.flou
+        ? [
+            c.couverts
+              ? "Des ventes n'ont ni service ni heure : leurs couverts ne sont pas comptés ici."
+              : "Des ventes n'ont ni service ni heure : elles ne sont dans aucun des deux tickets.",
+          ]
+        : [],
     liens: lienVentes(d, p),
   });
 }

@@ -45,6 +45,36 @@ describe("journal de l'administration", () => {
     expect(j(null, null)).toBeNull();
     expect(parseAdminJournalKind("xx")).toBe("actions");
   });
+  it("dit sur quoi porte le geste : table, catégorie, étape, type, établissements (C14-101)", () => {
+    const j = (action: string, before: unknown, after: unknown, entityId: string | null = null) =>
+      adminJournalDetail({ action, before, after, entityId, reason: null });
+    expect(j("platform.db_view", null, null, "suppliers")).toBe("Table suppliers");
+    expect(j("platform.db_cube_export", null, { lignesExportees: 5 }, "activite")).toBe("Sujet : activite, 5 lignes");
+    expect(j("platform.data_room_export", null, { fileName: "chiffres.csv" })).toBe("chiffres.csv");
+    expect(j("platform.establishment_style", { style: null }, { style: "bistrot" })).toBe("Non précisé → Bistrot");
+    expect(j("platform.product_photo_folder_create", null, { label: "Fruits fictifs", folder: "f" })).toBe(
+      "Fruits fictifs",
+    );
+    expect(j("platform.product_photo_folder_rename", { label: "A" }, { label: "B" })).toBe("A → B");
+    // Ligne écrite avant que le nom soit gardé : le code de la catégorie, rendu lisible.
+    expect(j("platform.product_photo_folder_delete", { folder: "rayon-fictif" }, { moved: 2, moveTo: "" })).toBe(
+      "Rayon fictif, 2 photos vers Sans catégorie",
+    );
+    expect(j("platform.product_photo_move", null, { ids: ["x"], folder: "epicerie" })).toBe("1 photo → Epicerie");
+    expect(j("platform.group_establishments", { establishments: ["a"] }, { establishments: ["a", "b"] })).toBe(
+      "1 → 2 établissements",
+    );
+    expect(
+      j(
+        "platform.promotion_done",
+        { done: { stores: "2026-12-01" } },
+        { done: { stores: "2026-12-01", inspection: "2026-12-24" } },
+      ),
+    ).toBe("Demander l'indexation des nouvelles pages");
+    expect(j("platform.promotion_undone", { done: { inspection: "x" } }, { done: {} })).toBe(
+      "Demander l'indexation des nouvelles pages",
+    );
+  });
   it("chaque action de l'administration a un libellé français", () => {
     const out = execFileSync("grep", ["-rhoE", 'action: [^,]*"platform\\.[a-z_]+"', "src/lib", "src/app"], {
       encoding: "utf8",
@@ -94,10 +124,10 @@ describe("départs", () => {
       ["2026-01", "2026-02", "2026-03", "2026-04"],
     );
     expect(r).toEqual([
-      { month: "2026-01", openAtStart: 0, left: 0, rate: null },
-      { month: "2026-02", openAtStart: 2, left: 0, rate: 0 },
-      { month: "2026-03", openAtStart: 4, left: 2, rate: 50 },
-      { month: "2026-04", openAtStart: 2, left: 0, rate: 0 },
+      { month: "2026-01", openAtStart: 0, left: 0, sameMonth: 0, rate: null },
+      { month: "2026-02", openAtStart: 2, left: 0, sameMonth: 0, rate: 0 },
+      { month: "2026-03", openAtStart: 4, left: 2, sameMonth: 1, rate: 50 },
+      { month: "2026-04", openAtStart: 2, left: 0, sameMonth: 0, rate: 0 },
     ]);
   });
 });

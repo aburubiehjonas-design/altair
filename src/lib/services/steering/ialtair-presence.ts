@@ -931,10 +931,20 @@ export const reservations: Reponseur = async (d) => {
   await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
   // « La réservation de Dupont » : son nom est cherché, sur les 90 jours à venir si aucun jour n'est dit.
   const cherche = nomReserve(d.texte);
-  const lue = cherche && !d.periode ? lirePeriode("90 prochains jours", d.today, true)! : periodeDe(d, "reservations");
+  // « Combien de personnes ont annulé ? » : les réservations annulées, que le compte habituel laisse de côté.
+  const annulees = /(?<= |^)annul\w*(?= |$)/.test(d.texte);
+  const lue = d.periode
+    ? d.periode
+    : cherche
+      ? lirePeriode("90 prochains jours", d.today, true)!
+      : annulees
+        ? { ...lirePeriode("ce mois ci", d.today)!, parDefaut: true }
+        : periodeDe(d, "reservations");
   const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
   // « Combien de no-shows » : les tables réservées qui ne sont pas venues.
   const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
+  // « La plus grosse réservation » : les plus grandes tables d'abord.
+  const grosse = /(?<= |^)(?:plus (?:gros(?:se)?s?|grande?s?)|combien .* au plus)(?= |$)/.test(d.texte);
   const R = schema.reservations;
   const lues = await db
     .select({ est: R.establishmentId, day: R.day, time: R.time, covers: R.covers, name: R.name, status: R.status })
@@ -947,26 +957,31 @@ export const reservations: Reponseur = async (d) => {
           lus(d).map((s) => s.id),
         ),
         between(R.day, p.entiere.from, p.entiere.to),
-        inArray(R.status, absents ? ["no_show"] : [...COUNTED_STATUSES]),
+        inArray(R.status, absents ? ["no_show"] : annulees ? ["annulee"] : [...COUNTED_STATUSES]),
       ),
     )
     .orderBy(R.day, R.time);
   const duNom = (r: { name: string }) => cherche!.split(" ").every((w) => normaliser(r.name).includes(w));
   const toutes = cherche ? lues.filter(duNom) : lues;
   const service = serviceDemande(d.texte) ?? (momentDemande(d.texte) === "soir" ? "soir" : null);
-  const xs = service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : toutes;
+  const xs = (service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : [...toutes]).sort(
+    (a, b) => (grosse ? b.covers - a.covers : 0),
+  );
   const couverts = xs.reduce((n, r) => n + r.covers, 0),
     attente = xs.filter((r) => r.status === "en_attente").length;
   const nom = new Map(d.sites.map((s) => [s.id, s.name]));
   return blocChiffres("reservations", d, p, {
+    ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${pluriel(xs.length, absents ? "table réservée non venue" : "réservation", absents ? "tables réservées non venues" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
+      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
       : cherche
         ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
         : absents
           ? "Aucune table notée « non venue » sur cette période."
-          : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
+          : annulees
+            ? "Aucune réservation notée annulée sur cette période."
+            : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
     chiffres: [],
     certitude: xs.length ? "sure" : "partielle",
     sources: ["Réservations enregistrées dans ALTAIR"],
