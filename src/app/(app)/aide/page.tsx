@@ -183,7 +183,7 @@ export default async function AidePage({
             },
           ]
         : []),
-      { href: "/modules", icon: LayoutGrid, label: "Mes modules", text: "Tous les modules de votre abonnement." },
+      { href: "/modules", icon: LayoutGrid, label: "Mes modules", text: "Tous les modules affichés pour vous." },
       {
         href: "/aide/applications",
         icon: Smartphone,

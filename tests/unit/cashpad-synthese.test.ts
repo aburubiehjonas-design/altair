@@ -163,4 +163,28 @@ describe("exports « Synthèse » Cashpad (v0.657.0)", () => {
     expect(now!.growth.warnings.join(" ")).toContain("importé en TTC");
     expect(now!.revenuePrev.sources).toEqual(["Export Cashpad importé : ttc.xlsx"]);
   });
+
+  it("C19-206 : un mois importé avant sa fin ne se compare pas à un mois entier", () => {
+    const total = (month: string, amountHt: string, importedAt: string) => ({
+      month,
+      kind: "total" as const,
+      category: "",
+      label: "",
+      quantity: null,
+      amountHt,
+      vat: null,
+      amountTtc: null,
+      tickets: null,
+      covers: null,
+      fileName: "x.xlsx",
+      importedAt: new Date(importedAt),
+    });
+    const lastYear = total("2025-12-01", "30000", "2026-01-02T09:00:00Z");
+    const [half] = monthSummaries([total("2026-12-01", "15000", "2026-12-15T09:00:00Z"), lastYear]);
+    expect(half).toMatchObject({ inProgress: true, revenue: { value: "15000.00" }, growth: { value: null } });
+    expect(half!.growth.warnings.join(" ")).toContain("avant sa fin");
+    // Déposé le 1er du mois suivant, à 0 h 30 à Paris : le mois est entier.
+    const [whole] = monthSummaries([total("2026-12-01", "33000", "2026-12-31T23:30:00Z"), lastYear]);
+    expect(whole).toMatchObject({ inProgress: false, growth: { value: "10.0", warnings: [] } });
+  });
 });

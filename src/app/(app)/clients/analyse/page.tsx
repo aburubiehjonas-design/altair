@@ -7,6 +7,7 @@ import { customerAnalysis } from "@/lib/services/reservations/customer-analytics
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard, FigureInline } from "@/components/finance/figure";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
@@ -109,32 +110,35 @@ export default async function CustomerAnalysisPage({
               Tous les clients venus 3 fois ou plus sont revenus ces 90 derniers jours.
             </EmptyState>
           ) : (
-            <ul className="divide-y divide-border">
-              {a.atRisk.map((c) => (
-                <li key={c.customerId}>
-                  <Link
-                    href={`/clients/${c.customerId}`}
-                    className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent"
-                  >
-                    <span className="min-w-0 flex-1 font-medium">
-                      {c.name}
-                      {c.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}
-                    </span>
-                    <span className="text-xs text-muted">
-                      {c.visits} visites · dernière le {fmt(c.lastVisit)}
-                    </span>
-                    {c.reachable ? (
-                      <Badge tone="success">
-                        <Mail className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
-                        joignable
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral">sans accord e-mail</Badge>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <PhoneMore count={a.atRisk.length} step={10} partout>
+              <ul className="divide-y divide-border">
+                {a.atRisk.map((c) => (
+                  <li key={c.customerId}>
+                    <Link
+                      href={`/clients/${c.customerId}`}
+                      className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent"
+                    >
+                      {/* Largeur minimale : sans elle, le nom s'écrivait une lettre par ligne au téléphone (C04-199). */}
+                      <span className="min-w-0 flex-1 basis-40 font-medium wrap-break-word">
+                        {c.name}
+                        {c.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}
+                      </span>
+                      <span className="text-xs text-muted">
+                        {c.visits} visites · dernière le {fmt(c.lastVisit)}
+                      </span>
+                      {c.reachable ? (
+                        <Badge tone="success">
+                          <Mail className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
+                          joignable
+                        </Badge>
+                      ) : (
+                        <Badge tone="neutral">sans accord e-mail</Badge>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </PhoneMore>
           )}
         </Card>
 

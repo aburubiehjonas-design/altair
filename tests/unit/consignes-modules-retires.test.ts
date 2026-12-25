@@ -32,6 +32,17 @@ describe("consignes vers des modules retirés", () => {
     expect(trouves).toEqual([]);
   });
 
+  it("C07-077 : aucun texte affiché n'envoie vers « Comptes à relier », page masquée", () => {
+    const trouves = files("src")
+      .filter((f) => !f.includes("connect/comptes"))
+      .flatMap((f) =>
+        readFileSync(f, "utf8")
+          .split("\n")
+          .flatMap((l, i) => (!commentaire(l) && l.includes("Comptes à relier") ? [`${f}:${i + 1}`] : [])),
+      );
+    expect(trouves).toEqual([]);
+  });
+
   it("chaque réglage manquant du calendrier mène à une page ouverte", () => {
     const { missing } = buildDeadlines(
       [

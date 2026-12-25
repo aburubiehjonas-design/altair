@@ -28,6 +28,7 @@ import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
+import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
@@ -654,6 +655,8 @@ export async function eraseOrganization(
   ).map((u) => u.id);
   orphans.push(...former.filter((id) => !orphans.includes(id)));
   await anonymizeAccounts(tx, orphans, now);
+  // Prénoms des salariés sur les comptes de tablette : sans rattachement, ils restaient pour toujours (C14-129).
+  await forgetTabletPeople(tx, org.id);
   await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
   await tx
     .update(schema.organizations)

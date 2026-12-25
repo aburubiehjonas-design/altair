@@ -812,3 +812,11 @@ it("démonstration : la semaine tient au téléphone, et le focus suit le geste 
   expect(demo.match(/id=\{`demo-releve-\$\{e\.id\}`\}/g)).toHaveLength(2);
   expect(demo).toContain("Suivant : {suivant.label}");
 });
+
+it("accueil : une capture n'est demandée qu'au premier regard sur son onglet, et le métier choisi est annoncé (tour 26)", () => {
+  const ex = readFileSync("src/components/site/explorers.tsx", "utf8");
+  expect(ex.match(/vus\.includes\(k\)/g)).toHaveLength(2);
+  expect(ex).toContain("onPointerDown={() => voir(k)}");
+  expect(ex).toMatch(/role="status">\s*\{choisi && `\$\{role\.label\}/);
+  expect(ex).toContain("prefers-reduced-motion: reduce");
+});

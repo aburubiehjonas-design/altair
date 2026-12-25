@@ -2,6 +2,7 @@
  * Réponses d'IA.LTAIR à une question de ventes qui précise un produit, un endroit ou un service (« combien de vin vendu
  * hier », « le CA de la terrasse », « hier soir »). Ce qui ne se retrouve pas dans les ventes est dit, avec le total à côté.
  */
+import { NOT_PROVIDED, UNCLASSIFIED } from "@/lib/finance/sales-metrics";
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import {
   LIGNES_MAX,
@@ -13,6 +14,7 @@ import {
   periodeDe,
   references,
   type Demande,
+  pct1,
 } from "@/lib/services/steering/ialtair-commun";
 import { CHANNEL_LABELS } from "@/lib/finance/sales-detail";
 import { salesSide } from "@/lib/finance/my-money";
@@ -435,9 +437,20 @@ export async function ventesDuService(d: Demande, service: keyof typeof SERVICES
     reliability: rows[0]!.ht.reliability,
   });
   const couvre = m.byService.coverage.value;
+  const tout = Money.sum(connues);
+  // La part se lit sur les ventes dont le service est connu : le reste ferait croire à un midi plus faible.
+  const su = Money.sum(
+    m.byService.rows.flatMap((r) =>
+      r.ht.value === null || r.label === NOT_PROVIDED || r.label === UNCLASSIFIED ? [] : [Money.of(r.ht.value)],
+    ),
+  );
+  const complet = su.compare(tout) === 0;
+  const part = su.isZero()
+    ? ""
+    : ` (${pct1(Money.of(ca.value!).amount.div(su.amount).times(100))}${complet ? "" : " des ventes dont le service est connu"})`;
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${dit}`,
-    texte: `${valeur(ca)} HT ${dit}, sur ${formatEUR(Money.sum(connues))} HT pour tous les services.`,
+    texte: `${valeur(ca)} HT ${dit}${part}, sur ${formatEUR(tout)} HT pour tous les services.`,
     chiffres: [{ figure: ca }],
     certitude: couvre !== null && toDecimal(couvre).gte(90) ? "sure" : "partielle",
     aSavoir: m.byService.coverage.warnings.slice(0, 2),

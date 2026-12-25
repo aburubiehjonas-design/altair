@@ -180,11 +180,7 @@ export default async function GooglePostsPage({
             >
               {x.r.href && (
                 <Link href={x.r.href} className="underline">
-                  {x.r.code === "account"
-                    ? "Comptes à relier"
-                    : x.r.code === "stop"
-                      ? "Automatisations"
-                      : "Réglages › Connexions"}
+                  {x.r.code === "stop" ? "Automatisations" : "Réglages › Connexions"}
                 </Link>
               )}
             </Alert>

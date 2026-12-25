@@ -8,9 +8,10 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
-import { PennylaneError, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
+import { PennylaneError, cancelledInPennylane, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
+import { isCreditNote } from "@/lib/pennylane/categories";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
 import { getOrder, orderPdf } from "@/lib/services/purchasing/orders";
 import { parisDate } from "@/lib/team/clock";
@@ -62,9 +63,10 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     Array.isArray(raw.altair_matched_transactions) ? (raw.altair_matched_transactions as unknown[]).map(String) : [],
   );
   let candidates: MatchCandidate[] = [];
-  if (r.amount && r.date) {
+  if (r.amount && r.date && !cancelledInPennylane(raw)) {
     const abs = (m: Money) => (m.isNegative() ? m.negate() : m);
     const due = abs(Money.of(r.amount));
+    const credit = isCreditNote(raw, r.amount);
     const from = addDays(r.date, -MATCH_WINDOW.before),
       to = addDays(r.date, MATCH_WINDOW.after);
     const txs = await dbx
@@ -82,7 +84,8 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
         ),
       );
     candidates = txs
-      .filter((t) => t.amount && Money.of(t.amount).isNegative())
+      // Une facture se paie par une sortie, un avoir par une entrée : l'achat du même montant était proposé (C19-204).
+      .filter((t) => t.amount && Money.of(t.amount).isNegative() !== credit)
       .filter((t) => !matched.has(t.externalId))
       .map((t) => {
         const a = abs(Money.of(t.amount!));
@@ -109,6 +112,8 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     : [];
   return {
     record: r,
+    /** Annulée ou retirée dans Pennylane : plus aucun geste, sauf défaire un ancien rapprochement (C19-202). */
+    cancelled: cancelledInPennylane(raw),
     row,
     deadline: r.dueDate,
     rawPaymentStatus: typeof raw.payment_status === "string" ? raw.payment_status : null,

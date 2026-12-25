@@ -57,6 +57,7 @@ import { listTransactions } from "@/lib/services/finance/bank";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";
+import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
   avecNomsProches,
@@ -76,10 +77,10 @@ import {
   references,
   type Demande,
   type Reponseur,
+  pct1,
 } from "@/lib/services/steering/ialtair-commun";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
-const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;
 
 /** CA HT, TTC et couverts d'une période depuis les ventes : le seul droit nécessaire est « Voir les ventes ». */
 export async function ventes(d: Demande, period: Period, rangs: readonly number[] | null = null) {
@@ -810,32 +811,24 @@ export const meilleuresVentes: Reponseur = async (d) => {
     /le moins|moins vendu|(?:vend|march|part|sort|plai|plais)(?:e|t|ent)? (?:pas|plus(?= |$)(?! vendu)|mal|peu)|flop|pires?/.test(
       d.texte,
     );
-  const n = Math.min(20, Math.max(3, Number(/top (\d+)/.exec(d.texte)?.[1] ?? 5)));
-  const rows = m.topProducts.rows.filter((r) => r.ht.value !== null);
-  // Un café offert vend zéro euro par nature : il n'est pas un produit qui se vend mal.
-  const payes = rows.filter((r) => !Money.of(r.ht.value!).isZero());
-  const liste = (moins ? (payes.length ? payes : rows).toReversed() : rows).slice(0, n);
+  const n = Math.min(20, Math.max(3, Number(/(?:top|flop) (\d+)/.exec(d.texte)?.[1] ?? 5)));
+  // La fin de la liste se lit sur tous les produits : la page Ventes n'en garde que les vingt premiers.
+  const liste = moins
+    ? (await moinsVendus(d, p.period, n)).map((x) => [x.nom, x.quantite, x.ht, x.part])
+    : m.topProducts.rows
+        .filter((r) => r.ht.value !== null)
+        .slice(0, n)
+        .map((r) => [r.label, r.quantity ? valeur(r.quantity) : "—", valeur(r.ht), valeur(r.sharePct)]);
   return blocChiffres("meilleures_ventes", d, p, {
     titre: moins ? "Produits les moins vendus" : "Produits les plus vendus",
     texte: liste.length
-      ? `${moins ? "En bas de la liste" : "En tête"} : ${liste[0]!.label}, ${valeur(liste[0]!.ht)} HT.`
+      ? `${moins ? "En bas de la liste" : "En tête"} : ${liste[0]![0]}, ${liste[0]![2]} HT.`
       : "Aucun produit vendu n'est connu sur cette période.",
     chiffres: [],
     certitude: liste.length ? "sure" : "absente",
-    sources: liste[0]?.ht.sources ?? [],
+    sources: m.topProducts.rows[0]?.ht.sources ?? [],
     ...(liste.length
-      ? {
-          tableau: {
-            colonnes: ["Produit", "Quantité", "CA HT", "Part"],
-            nombres: [1, 2, 3],
-            lignes: liste.map((r) => [
-              r.label,
-              r.quantity ? valeur(r.quantity) : "—",
-              valeur(r.ht),
-              valeur(r.sharePct),
-            ]),
-          },
-        }
+      ? { tableau: { colonnes: ["Produit", "Quantité", "CA HT", "Part"], nombres: [1, 2, 3], lignes: liste } }
       : {}),
     aSavoir: ["Classement par chiffre d'affaires HT."],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
@@ -1523,14 +1516,20 @@ export const charges: Reponseur = async (d) => {
         : Money.of(r.chargesHt.value);
   // « Mes charges fixes par jour » : réparties sur les jours du calendrier.
   const fixesPar =
-    fixes && total && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
+    total && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
       ? `Environ ${formatEUR(total.div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
       : "";
-  // « Combien me coûte un couvert ? » : toutes les charges, réparties sur les couverts servis.
+  // « Combien me coûte un couvert ? » : toutes les charges, ou le seul poste nommé, réparties sur les couverts servis.
   const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
+  const poste = /(?<= |^)(?:personnel|equipe|salaires?|masse salariale)(?= |$)/.test(d.texte)
+    ? { f: r.payrollChargesHt, dit: "de personnel" }
+    : /(?<= |^)(?:nourriture|marchandises?|matieres?|achats?|food cost)(?= |$)/.test(d.texte)
+      ? { f: r.costOfGoods, dit: "de marchandises, boissons comprises" }
+      : null;
+  const reparti = poste && !horsSalaires ? (absent(poste.f) ? null : Money.of(poste.f.value!)) : total;
   const parCouvert =
-    total && servis?.gt(0) && /couverts?/.test(d.texte)
-      ? `Un couvert vous coûte environ ${formatEUR(total.div(servis).round())} HT, toutes charges comprises, pour ${valeur(r.covers)} couverts. `
+    reparti && servis?.gt(0) && /couverts?/.test(d.texte)
+      ? `${poste && poste.f === r.costOfGoods && achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !horsSalaires ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : horsSalaires ? ", hors salaires" : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
   const anDernier = !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte);
@@ -1637,8 +1636,8 @@ export const charges: Reponseur = async (d) => {
           : {}),
     texte: rows.length
       ? fixes || variables || horsSalaires
-        ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : "hors salaires"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-        : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : "hors salaires"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes && !variables && !horsSalaires ? [k("chargesHt", true)] : [],
     ...(fixes || variables || horsSalaires ? { sources: r.chargesHt.sources } : {}),

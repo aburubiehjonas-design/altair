@@ -55,6 +55,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
         date: R.date,
         amount: R.amount,
         paid: R.paymentStatus,
+        gone: sql<boolean>`${R.raw}->>'archived_at' is not null`,
       })
       .from(R)
       .where(
@@ -68,7 +69,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           ),
         ),
       )
-      .orderBy(sql`${R.date} desc nulls last`, asc(R.id))
+      .orderBy(sql`${R.raw}->>'archived_at' is not null`, sql`${R.date} desc nulls last`, asc(R.id))
       .limit(max);
   const T = schema.bankTransactions;
   /** Lignes des relevés de banque importés à la main (tour 27) : un restaurant sans Pennylane ne trouvait aucun paiement. */
@@ -100,7 +101,14 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           detail: parts(
             x.date && frDate(x.date),
             x.amount && `${money(x.amount)} TTC`,
-            x.paid === "paid" ? "payée" : x.paid === "unpaid" ? "à payer" : x.paid === "partial" && "payée en partie",
+            // Retirée de Pennylane : trouvable, mais jamais annoncée « à payer » (C19-201).
+            x.gone
+              ? "retirée de Pennylane"
+              : x.paid === "paid"
+                ? "payée"
+                : x.paid === "unpaid"
+                  ? "à payer"
+                  : x.paid === "partial" && "payée en partie",
           ),
           href: `/finance/factures/${x.id}`,
         })),

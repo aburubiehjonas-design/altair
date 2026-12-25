@@ -82,6 +82,7 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
       "(app)/profil",
       "(app)/notifications",
       "(app)/plateforme",
+      "(app)/tablettes",
       "login",
       "inscription",
       "mot-de-passe-oublie",

@@ -18,6 +18,7 @@ import { domainLabel, domainOf } from "@/lib/platform/db-catalog";
 import { Money, formatEUR, formatQuantity } from "@/lib/finance";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { writeAudit } from "@/lib/services/core/audit";
+import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { assertDbAdmin, readOnly } from "@/lib/services/platform/db-explorer";
 
 type Dim = { key: string; label: string; expr: SQL; display?: (v: string) => string };
@@ -111,7 +112,7 @@ function subjects(entityDomain: SQL): Subject[] {
       label: "Activité (journal)",
       hint: "Chaque écriture inscrite au journal « qui a fait quoi ».",
       from: sql`audit_log l LEFT JOIN organizations o ON o.id = l.organization_id LEFT JOIN establishments e ON e.id = l.establishment_id
-        LEFT JOIN memberships m ON m.user_id = l.user_id AND m.organization_id = l.organization_id`,
+        LEFT JOIN memberships m ON m.user_id = l.user_id AND m.organization_id = l.organization_id ${tabletPeopleJoin("l")}`,
       date: auditDate,
       org: sql`l.organization_id`,
       dims: [
@@ -133,13 +134,15 @@ function subjects(entityDomain: SQL): Subject[] {
         {
           key: "role",
           label: "Rôle",
-          expr: sql`coalesce(m.role::text, 'aucun')`,
-          display: (v) => ROLE_LABEL[v as Role] ?? (v === "aucun" ? "Système ou plateforme" : v),
+          expr: sql`coalesce(m.role::text, CASE WHEN tp.id IS NULL THEN 'aucun' ELSE 'tablette' END)`,
+          display: (v) =>
+            ROLE_LABEL[v as Role] ??
+            (v === "aucun" ? "Système ou plateforme" : v === "tablette" ? "Tablette partagée" : v),
         },
       ],
       measures: [
         { key: "evenements", label: "Écritures", input: sql`1`, agg: sql`coalesce(sum(x.n), 0)`, kind: "nombre" },
-        { key: "personnes", label: "Personnes", input: sql`l.user_id`, agg: sql`count(DISTINCT x.mi)`, kind: "nombre" },
+        { key: "personnes", label: "Personnes", input: personOf("l"), agg: sql`count(DISTINCT x.mi)`, kind: "nombre" },
       ],
     },
   ];

@@ -6,6 +6,7 @@ import { PennylaneError } from "@/lib/pennylane/client";
 import {
   categorizeInPennylane,
   linkOrderInPennylane,
+  PennylaneAlreadySentError,
   markPaidInPennylane,
   markToBePaidInPennylane,
   matchTransactionInPennylane,
@@ -39,21 +40,25 @@ async function run(
   } catch (e) {
     if (!(e instanceof PennylaneError)) throw e;
     msg =
-      e.status === 428
-        ? "non_confirme"
-        : e.status === 403
-          ? "droit"
-          : /TVA manquante/.test(e.message)
-            ? "tva"
-            : /Adresse/.test(e.message)
-              ? "adresse"
-              : /déjà reliée/.test(e.message)
-                ? "deja_reliee"
-                : /ventilée/.test(e.message)
-                  ? "ventilee"
-                  : e.status === 422
-                    ? "refusee"
-                    : "erreur";
+      e instanceof PennylaneAlreadySentError
+        ? e.state === "fait"
+          ? "deja_envoyee"
+          : "interrompu"
+        : e.status === 428
+          ? "non_confirme"
+          : e.status === 403
+            ? "droit"
+            : /TVA manquante/.test(e.message)
+              ? "tva"
+              : /Adresse/.test(e.message)
+                ? "adresse"
+                : /déjà reliée/.test(e.message)
+                  ? "deja_reliee"
+                  : /ventilée/.test(e.message)
+                    ? "ventilee"
+                    : e.status === 422
+                      ? "refusee"
+                      : "erreur";
   }
   revalidatePath(`/finance/factures/${id}`);
   revalidatePath("/finance/factures");

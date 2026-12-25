@@ -41,6 +41,7 @@ import {
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { guessCourseOf } from "@/lib/recipes/course";
 import { DomainError, raisonLisible } from "@/lib/errors";
 
@@ -256,15 +257,17 @@ export async function importEmployeesFile(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const parsed = parseSetupFile(input.fileName, input.bytes, EMPLOYEE_FIELDS);
-  const existing = await dbx
-    .select({
-      f: schema.employees.firstName,
-      l: schema.employees.birthName,
-      u: schema.employees.lastName,
-      b: schema.employees.birthDate,
-    })
-    .from(schema.employees)
-    .where(eq(schema.employees.organizationId, ctx.organizationId));
+  const people = (q: Pick<DB, "select">) =>
+    q
+      .select({
+        f: schema.employees.firstName,
+        l: schema.employees.birthName,
+        u: schema.employees.lastName,
+        b: schema.employees.birthDate,
+      })
+      .from(schema.employees)
+      .where(eq(schema.employees.organizationId, ctx.organizationId));
+  const existing = await people(dbx);
   // Deux homonymes nés à des dates différentes sont deux personnes (C02-031) ; sans date d'un côté, on garde l'avertissement.
   const seen = new Map<string, (string | null)[]>();
   const remember = (key: string, birth: string | null) => seen.set(key, [...(seen.get(key) ?? []), birth]);
@@ -339,6 +342,13 @@ export async function importEmployeesFile(
   const todo = plan.filter((p) => p.input);
   if (!todo.length) throw new AutofillError("Aucun nouveau salarié dans ce fichier.");
   await dbx.transaction(async (tx) => {
+    // C07-079 : le même fichier importé deux fois au même instant annonçait deux créations, et créait des doublons si le
+    // premier import durait plus d'une minute (délai de `dejaSaisi`).
+    await unSeulGeste(tx, `employees:${ctx.organizationId}`);
+    if ((await people(tx)).length !== existing.length)
+      throw new AutofillError(
+        "La liste des salariés vient de changer. Relancez l'aperçu avant d'importer. Rien n'a été créé.",
+      );
     for (const p of todo) {
       try {
         await createEmployee(ctx, p.input!, tx);

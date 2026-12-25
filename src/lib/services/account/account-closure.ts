@@ -63,6 +63,18 @@ export async function requestAccountClosure(
     );
   if (!memeNom(input.confirmName, org.name))
     throw new AccountClosureError(`Pour confirmer, retapez exactement le nom du compte : « ${org.name} ».`);
+  // L'effacement refuse un compte dont un administrateur ALTAIR est membre : acceptée ici, la fermeture était annoncée au
+  // propriétaire puis échouait chaque jour après le délai (C14-127).
+  const [altair] = await dbx
+    .select({ id: schema.users.id })
+    .from(schema.memberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(and(eq(schema.memberships.organizationId, org.id), eq(schema.users.platformAdmin, true)))
+    .limit(1);
+  if (altair)
+    throw new AccountClosureError(
+      "Un administrateur ALTAIR est membre de ce compte : retirez-le des accès (Réglages › Accès), puis demandez la fermeture.",
+    );
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {
     const [done] = await tx

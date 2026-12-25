@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { describeModuleRoles } from "@/lib/auth/module-roles";
-import { visiblePermissionGroups } from "@/lib/auth/permission-catalog";
+import { viewNeededBy, visiblePermissionGroups } from "@/lib/auth/permission-catalog";
 import { moduleVisible, normalizePacks, viewOf } from "@/lib/modules/packs";
 import {
   accessFingerprint,
@@ -26,6 +26,7 @@ import {
   updateMemberAction,
 } from "../../member-actions";
 import { devicesAddedBy } from "@/lib/services/account/tablets";
+import { LinkedRights } from "./linked-rights";
 import { InviteBadge, RoleScope } from "../../members";
 import { profilesForRole } from "@/lib/auth/job-profiles";
 
@@ -57,6 +58,12 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
   const has = (p: string) => (base.has(p) && !removed.has(p)) || added.has(p);
   const view = viewOf(s.org);
   const { groups, hidden } = visiblePermissionGroups((slug) => moduleVisible(slug, view));
+  // Geste → « Voir » dont il a besoin, quand les deux cases sont à l'écran.
+  const items = groups.flatMap((g) => g.items);
+  const links = items.flatMap((i) => {
+    const view = items.find((x) => x.code === viewNeededBy(i.code));
+    return view ? [{ code: i.code, label: i.label, view: view.code, viewLabel: view.label }] : [];
+  });
   const diff = added.size + removed.size;
   const shown = accessFingerprint({
     role: m.role,
@@ -183,7 +190,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
               {hidden.filter(has).map((p) => (
                 <input key={p} type="hidden" name="permissions" value={p} />
               ))}
-              <div className="grid gap-4 lg:grid-cols-2">
+              <LinkedRights links={links}>
                 {groups.map((g) => (
                   <div key={g.module} className="rounded-xl border border-border bg-surface-2/60 p-4">
                     <p className="mb-2 text-body font-semibold text-fg">{g.module}</p>
@@ -215,7 +222,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                     </ul>
                   </div>
                 ))}
-              </div>
+              </LinkedRights>
             </ActionForm>
             {diff > 0 && (
               <ActionForm

@@ -49,7 +49,10 @@ export default async function SearchPage({
   const groups = openSearchGroups(
     family
       ? found.groups
-      : [...withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups), ...(help ? [help] : [])],
+      : [
+          ...withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups, found.q),
+          ...(help ? [help] : []),
+        ],
     viewOf(s.org),
     central,
   );

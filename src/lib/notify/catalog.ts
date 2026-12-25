@@ -219,6 +219,16 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["marketing.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
+  // C16-116 : la page Publicité promettait de prévenir à 80 % et 100 % du budget, rien ne partait.
+  {
+    code: "publicite",
+    label: "Budget de publicité",
+    description: "Publicité Meta : 80 % du budget du mois dépensés, puis budget dépassé. Une fois chacun par mois.",
+    kinds: ["publicite_budget"],
+    modules: ["marketing-aujourdhui"],
+    needs: ["marketing.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   {
     code: "presence",
     label: "Infos à corriger en ligne",
@@ -308,6 +318,17 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["team.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
+  // C16-114 : le seuil d'alerte de la Trésorerie n'alertait plus personne depuis le retrait des règles automatiques.
+  {
+    code: "tresorerie",
+    label: "Trésorerie et factures en retard",
+    description:
+      "Solde prévu sous votre seuil dans les deux semaines, TVA à payer cette semaine, facture fournisseur ou client en retard. Sans aucun montant dans la notification, seulement quand c'est nouveau.",
+    kinds: ["tresorerie_alerte"],
+    modules: ["banque"],
+    needs: ["bank.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   {
     code: "courrier",
     label: "Boîte mail (factures reçues)",
@@ -320,7 +341,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "connexions",
     label: "Comptes reliés",
-    description: "Boîte d'envoi Gmail, caisse ou Pennylane qui ne répond plus : une fois par panne.",
+    description:
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne.",
     kinds: ["connexion_coupee"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
