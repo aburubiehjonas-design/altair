@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label } from "@/components/ui/primitives";
@@ -24,6 +24,13 @@ export function EditDocument({ d, est, start = false }: { d: EditableDocument; e
   const [opened, setOpened] = useState(start);
   const loadedAt = useLoadedAt(d);
   const field = (name: string) => `${name}-${d.id}`;
+  // « Dater » : au téléphone, la date à remplir restait sous l'écran (CA05-07).
+  useEffect(() => {
+    if (!start) return;
+    const date = document.getElementById(`i-${d.id}`);
+    date?.scrollIntoView({ block: "center" });
+    date?.focus({ preventScroll: true });
+  }, [start, d.id]);
   return (
     <details
       className="open:basis-full"
