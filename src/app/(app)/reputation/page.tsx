@@ -13,7 +13,8 @@ import {
   reputationComparison,
   reputationMonthly,
 } from "@/lib/services/marketing/reputation";
-import { oldReviewsState, publicationsFor } from "@/lib/services/marketing/review-autopublish";
+import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
+import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";

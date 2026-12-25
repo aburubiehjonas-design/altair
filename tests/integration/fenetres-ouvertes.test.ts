@@ -10,7 +10,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift, moveShift, updateShift, validateShift, type ShiftInput } from "@/lib/services/team/planning";
 import { shiftEncoreVu, shiftVu } from "@/lib/team/planning";
 import { approveXhsPost, getXhsPost, saveXhsPost, type XhsPostInput } from "@/lib/services/marketing/xiaohongshu";
-import { editScheduledReply } from "@/lib/services/marketing/review-autopublish";
+import { editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
 import { versionTexte, versionXhs } from "@/lib/marketing/version-vue";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
