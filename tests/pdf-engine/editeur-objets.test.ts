@@ -402,10 +402,10 @@ describe("ligne réécrite", () => {
 });
 
 describe("l'ancienne ligne quitte le fichier", () => {
-  const read = (pdf: Uint8Array) =>
+  const read = (pdf: Uint8Array, order = "-layout") =>
     inDir((d) => {
       writeFileSync(join(d, "a.pdf"), pdf);
-      return execFileSync("pdftotext", ["-layout", join(d, "a.pdf"), "-"]).toString();
+      return execFileSync("pdftotext", [order, join(d, "a.pdf"), "-"]).toString();
     });
   const strings = (pdf: Uint8Array) =>
     inDir((d) => {
@@ -469,7 +469,8 @@ describe("l'ancienne ligne quitte le fichier", () => {
     const r = await runPdfTool(owner, "modifier", [f("a.pdf", pdf)], {
       modifs: JSON.stringify([await change(pdf, "Gauche", "Milieu 1")]),
     });
-    const text = read((await readResult(owner, r.token!, 0))!.data);
+    // Les deux lignes sont au même endroit : lues dans l'ordre d'écriture, pas mêlées par leur position.
+    const text = read((await readResult(owner, r.token!, 0))!.data, "-raw");
     expect(text).toContain("Droite 2");
     expect(text).toContain("Milieu 1");
     expect(r.notes.join(" ")).toContain("reste dessous");

@@ -5,6 +5,7 @@
  * et l'illustration livrée avec ALTAIR (`public/produits/*.svg`, Microsoft Fluent Emoji, licence MIT) sert de secours.
  * Seuls les logos des fournisseurs restent déposés par l'établissement.
  */
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 /** Mots-clés (sans accents, minuscules ; `|` = ou ; mot entier, pluriel accepté) → illustration. Du plus précis au plus général. */
 const RULES: ReadonlyArray<readonly [string, string]> = [
@@ -231,7 +232,7 @@ export function productPhotoWord(name: string, family?: string | null): string |
 
 /** Nom de l'illustration du produit (sans chemin). */
 export function productIcon(name: string, family?: string | null, category?: string | null): string {
-  return match(name) ?? match(family) ?? (category ? BY_CATEGORY[category] : undefined) ?? DEFAULT_ICON;
+  return match(name) ?? match(family) ?? (category ? valeurDe(BY_CATEGORY, category) : undefined) ?? DEFAULT_ICON;
 }
 
 /** Illustration de secours (fichier livré avec ALTAIR). */
@@ -402,7 +403,7 @@ export function unitFromText(raw: string | null | undefined): string | null {
     futs: "fût",
     lot: "lot",
   };
-  return map[u] ?? null;
+  return valeurDe(map, u) ?? null;
 }
 
 /**

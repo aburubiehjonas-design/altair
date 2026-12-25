@@ -1841,9 +1841,11 @@ export async function socialStats(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "marketing.view");
-  const rows = (await listPosts(ctx, establishmentIds, from, to, dbx)).filter(
-    (r) => r.publishedAt && (network === "all" || r.networks.includes(network)),
-  );
+  // Parue sur un seul des deux réseaux : l'autre n'a aucun chiffre à donner, rien ne « manque » de son côté (C04-195).
+  const rows = (await listPosts(ctx, establishmentIds, from, to, dbx))
+    .filter((r) => r.publishedAt)
+    .map((r) => (r.status === "publie" ? r : { ...r, networks: r.networks.filter((n) => r.external[n]) }))
+    .filter((r) => (network === "all" ? r.networks.length > 0 : r.networks.includes(network)));
   return { figures: statFigures(rows, { from, to }, network, now), posts: rows };
 }
 
@@ -2452,6 +2454,7 @@ export async function refreshSocialStats(
       id: P.id,
       organizationId: P.organizationId,
       establishmentId: P.establishmentId,
+      kind: P.kind,
       external: P.external,
       stats: P.stats,
     })
@@ -2491,7 +2494,7 @@ export async function refreshSocialStats(
       try {
         stats[net] =
           net === "instagram"
-            ? await instagramStats(conn, ext.id, fetcher)
+            ? await instagramStats(conn, ext.id, fetcher, r.kind)
             : await facebookStats(conn, ext.id, fetcher);
       } catch (e) {
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] statistiques", r.id, e);

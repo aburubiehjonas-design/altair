@@ -1239,7 +1239,8 @@ const settleAbsence = (
     title: absenceTitle(e),
     body: describeRequest(r),
   });
-const absenceTitle = (e: { firstName: string; lastName: string }) => `Demande d'absence : ${e.firstName} ${e.lastName}`;
+export const absenceTitle = (e: { firstName: string; lastName: string }) =>
+  `Demande d'absence : ${e.firstName} ${e.lastName}`;
 
 /**
  * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
