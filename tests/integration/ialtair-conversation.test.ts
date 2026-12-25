@@ -141,7 +141,9 @@ describe("même jour, même produit, autre restaurant", () => {
   });
   it("« quel restaurant marche le mieux ? » nomme le premier et l'écart", async () => {
     const b = await suite(["combien on a fait hier", "dans quel restaurant ?"]);
-    expect(b.texte).toMatch(/^Table Sud vend le plus : 1 500,00 € HT, contre 1 000,00 € HT pour Table Nord/);
+    expect(b.texte).toMatch(
+      /^Table Sud vend le plus : 1 500,00 € HT, soit 60 % du total, contre 1 000,00 € HT pour Table Nord/,
+    );
     const c = await suite(["combien de couverts hier", "dans quel restaurant ?"]);
     expect(c.texte).toMatch(/^Table Nord reçoit le plus de monde : 50 couverts/);
     expect(c.tableau!.lignes.map((x) => x.slice(0, 2))).toEqual([

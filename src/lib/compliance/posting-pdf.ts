@@ -35,10 +35,18 @@ export function wrap(text: string, font: PDFFont, size: number, width: number) {
     let line = "";
     for (const word of raw.split(/ +/)) {
       const t = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(t, size) <= width || !line) line = t;
-      else {
-        out.push(line);
-        line = word;
+      if (font.widthOfTextAtSize(t, size) <= width) {
+        line = t;
+        continue;
+      }
+      if (line) out.push(line);
+      line = word;
+      // Mot plus large que la ligne (adresse de site) : coupé, sinon il sortait de la feuille (C05-070).
+      while (font.widthOfTextAtSize(line, size) > width && line.length > 1) {
+        let n = line.length - 1;
+        while (n > 1 && font.widthOfTextAtSize(line.slice(0, n), size) > width) n -= 1;
+        out.push(line.slice(0, n));
+        line = line.slice(n);
       }
     }
     out.push(line);

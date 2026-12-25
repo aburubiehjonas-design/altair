@@ -170,7 +170,13 @@ const DEMANDE =
 
 /** « C'est quoi le prime cost ? » ; `null` si la question demande un chiffre et non une explication. */
 export function definir(texte: string): Definition | null {
-  if (!DEMANDE.test(texte) && !/^(?:le |mon )?coefficients? multiplicateurs?$/.test(texte)) return null;
+  if (
+    !DEMANDE.test(texte) &&
+    !/^(?:quels? (?:est|sont) )?(?:le |mon |mes |les )?coefficients?(?: multiplicateurs?| moyens?)?(?: (?:du|de|des|sur) .+)?$/.test(
+      texte,
+    )
+  )
+    return null;
   // « C'est quoi mon ticket moyen ? » demande le chiffre, « c'est quoi le ticket moyen ? » l'explication.
   if (/(?<= |^)c est quoi (?:mon|ma|mes|notre|nos)(?= )/.test(texte)) return null;
   // « C'est quoi le ticket moyen le soir ? » : un moment précis demande le chiffre.

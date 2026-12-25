@@ -81,7 +81,10 @@ describe("mes notes partout", () => {
     const b = await platformBoard(A.ctx, est, "2026-12-13", O);
     expect(b.target?.code).toBe("tripadvisor");
     expect(b.scans30).toEqual([{ platform: "tripadvisor", scans: 1 }]);
-    expect(await reviewQrChoice(A.ctx, est)).toEqual({ mode: "equilibre", platforms: ["Google", "Tripadvisor"] });
+    expect(await reviewQrChoice(A.ctx, est)).toEqual({
+      mode: "equilibre",
+      platforms: [expect.objectContaining({ label: "Google" }), expect.objectContaining({ label: "Tripadvisor" })],
+    });
     await expect(reviewQrChoice(B.ctx, est)).rejects.toThrow();
     await setQrMode(A.ctx, est, "google");
     expect((await reviewQrChoice(A.ctx, est))!.mode).toBe("google");

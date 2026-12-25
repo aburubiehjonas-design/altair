@@ -26,8 +26,8 @@ export default async function MyTransport() {
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Mon transport" />;
   const today = todayParis();
-  const month = today.slice(0, 7);
   const t = await myTransport(s.ctx, today);
+  const month = t.askedMonth;
   const ask = t.state.needsUpload || t.openRequest;
   const card = "mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs";
   return (
@@ -42,7 +42,7 @@ export default async function MyTransport() {
           <h2 className="text-body font-bold text-fg">
             {t.state.status === "expire_bientot"
               ? `Votre abonnement finit le ${t.state.coveredUntil ? fr(t.state.coveredUntil) : "bientôt"}`
-              : `Justificatif à déposer pour ${monthName(t.openRequest?.month ?? month)}`}
+              : `Justificatif à déposer pour ${monthName(month)}`}
           </h2>
           <p className="text-xs text-muted">Déposez-le pour garder le remboursement de 50 % sur votre paie.</p>
         </section>

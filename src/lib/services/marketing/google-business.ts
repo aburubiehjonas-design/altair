@@ -9,6 +9,8 @@
  */
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, max, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
+import { ALERT_ROLES } from "@/lib/services/marketing/review-autopublish";
 import {
   PermissionDeniedError,
   assertPermission,
@@ -27,7 +29,7 @@ import {
   type GoogleLocation,
 } from "@/lib/google/business";
 import { RECHECK_DAYS, REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
-import { reviewFingerprint } from "@/lib/reputation/rules";
+import { levelOf, reviewFingerprint, type Level } from "@/lib/reputation/rules";
 import { fetchInsights, locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -499,6 +501,13 @@ export async function syncGoogleReviews(
               ...(copyReply || newerReply ? reply : {}),
             })
             .where(eq(V.id, same.id));
+          if (same.rating !== g.rating)
+            await ratingChanged(tx, ctx.organizationId, establishmentId, same.id, {
+              from: same.rating,
+              to: g.rating,
+              answered: !!(same.replyText || g.reply),
+              settled: !!g.reply && g.reply.at > g.externalUpdatedAt,
+            });
           if (copyReply) await cancelPending(tx, same.id, now);
           else if ((same.rating !== g.rating || same.text !== g.text) && !same.replyText) {
             // Avis réécrit, même note : seule la réponse prévue par ALTAIR est refaite (un avis devenu sensible est retenu) ;
@@ -700,6 +709,45 @@ export async function syncGoogleReviews(
     });
     return { ...result, error };
   }
+}
+
+/**
+ * Note changée par le client. La règle de l'avis suit la nouvelle note. Tombée à 3 étoiles ou moins : les responsables sont
+ * prévenus, car rien ne le montrait, surtout quand la réponse déjà en ligne remercie encore pour l'ancienne note.
+ */
+async function ratingChanged(
+  tx: Tx,
+  organizationId: string,
+  establishmentId: string,
+  reviewId: string,
+  /** `settled` : réponse écrite sur Google depuis le changement, il n'y a plus rien à revoir. */
+  r: { from: number; to: number; answered: boolean; settled: boolean },
+) {
+  const policy = (await reputationPolicyFor({ organizationId }, [establishmentId], tx)).get(establishmentId)!;
+  await tx
+    .update(V)
+    .set({ ruleAction: policy.levels[Number(levelOf(r.to)) as Level].action })
+    .where(and(eq(V.id, reviewId), eq(V.organizationId, organizationId)));
+  if (r.to >= r.from || r.to > 3 || r.settled) return;
+  const [est] = await tx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, establishmentId));
+  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+  await notify(
+    tx,
+    organizationId,
+    people.map((p) => p.id),
+    {
+      kind: "avis_alerte",
+      title: `Avis passé de ${r.from} à ${r.to} ★ : ${est?.name ?? "établissement"}`,
+      body: r.answered
+        ? "Le client a changé sa note après votre réponse : relisez-la, elle peut encore parler de l'ancien avis."
+        : "Le client a changé sa note. À lire et à traiter.",
+      href: `/reputation/${reviewId}`,
+      establishmentId,
+    },
+  );
 }
 
 /** Google peut mettre un moment à montrer une réponse : rien n'est conclu pendant la première heure. */

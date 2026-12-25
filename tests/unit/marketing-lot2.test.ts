@@ -68,6 +68,11 @@ describe("rapport du mois (MKX-14)", () => {
     expect(lines("2026-11-28").join(" ")).toContain("jusqu'au 28/11");
     expect(lines(null).join(" ")).not.toContain("jusqu'au");
   });
+  it("mois en cours : jamais comparé en pourcentage à un mois entier", () => {
+    const line = (over: Partial<MonthlyReport>) => reportLines({ ...base, ...over })[0]!.lines[0];
+    expect(line({ ongoing: true })).toBe("62 avis reçus (mois d'avant, en entier : 295)");
+    expect(line({ ongoing: false })).toContain("-79 %");
+  });
   it("donnée manquante écrite, jamais 0 inventé ; parties sans droit absentes", () => {
     const sec = reportLines(base);
     expect(sec.map((s) => s.title)).toEqual(["Avis", "Fiche Google", "Instagram et Facebook"]);
@@ -136,5 +141,10 @@ describe("score de référencement nourri par la fiche Google (MKX-10)", () => {
       google: { phone: "01 23 45 67 89", website: "https://exemple.fr", description: null, hasHours: true },
     });
     expect([ok(after, "phone"), ok(after, "website"), ok(after, "hours")]).toEqual([true, true, true]);
+  });
+  it("ne dit pas qu'une information a changé quand aucun annuaire n'a jamais été vérifié (audit 360°, lot 25)", () => {
+    const c = auditChecks(ctx).find((x) => x.code === "consistent")!;
+    expect(c.ok).toBe(false);
+    expect(c.advice).toContain("Aucun annuaire vérifié");
   });
 });

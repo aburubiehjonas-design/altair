@@ -7,7 +7,7 @@
  * Aucun flottant : chaînes décimales et `D`.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { D, labelSimilarity, normalizeLabel, toStock } from "@/lib/finance";
+import { D, labelIndex, normalizeLabel, toStock } from "@/lib/finance";
 
 /** Ressemblance minimale pour relier sans confirmation, et avance minimale sur le deuxième article le plus proche. */
 export const AUTO_LINK_SCORE = 0.85;
@@ -62,40 +62,67 @@ export function looksLikeProduct(label: string): boolean {
   return /[a-z]{3}/.test(n) && !NOT_PRODUCT.test(n);
 }
 
-/** Article d'une ligne de facture. `links` : correspondances confirmées (clé → article, ou null = « pas un produit stocké »). */
-export function matchInvoiceLine(
+/**
+ * Rapproche des lignes de factures et des articles. Noms, libellés déjà vus et références sont rangés une seule fois : les
+ * relire à chaque ligne arrêtait le serveur dès quelques milliers de lignes (C13-098). `links` : correspondances confirmées
+ * (clé → article, ou null = « pas un produit stocké »).
+ */
+export function invoiceLineMatcher(items: readonly ItemForMatch[], links: ReadonlyMap<string, string | null>) {
+  const known = new Set(items.map((i) => i.id));
+  const byRef = new Map<string, Set<number>>(),
+    labels: string[] = [],
+    owner: number[] = [];
+  const refKey = (r: string) => normalizeLabel(r).replace(/ /g, "");
+  items.forEach((it, i) => {
+    for (const label of new Set([it.name, ...it.aliases])) {
+      labels.push(label);
+      owner.push(i);
+    }
+    for (const r of it.references) {
+      const key = refKey(r);
+      byRef.set(key, (byRef.get(key) ?? new Set()).add(i));
+    }
+  });
+  const near = labelIndex(labels);
+  const byLabel = (label: string): LineMatch => {
+    const best = new Map<number, number>();
+    for (const { i, score } of near(label, SUGGEST_SCORE))
+      best.set(owner[i]!, Math.max(score, best.get(owner[i]!) ?? 0));
+    // À note égale, l'ordre des articles.
+    const [first, second, third] = [...best].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    if (first && first[1] >= AUTO_LINK_SCORE && (!second || first[1] - second[1] >= AUTO_LINK_MARGIN))
+      return { kind: "lie", itemId: items[first[0]]!.id, method: "libelle", score: first[1] };
+    return {
+      kind: "a_confirmer",
+      suggestions: [first, second, third].flatMap((x) => (x ? [{ itemId: items[x[0]]!.id, score: x[1] }] : [])),
+    };
+  };
+  // Un même libellé revient à chaque livraison.
+  const seen = new Map<string, LineMatch>();
+  return (line: InvoiceLineIn, supplier: string | null): LineMatch => {
+    const id = links.get(linkKey(supplier, line.label));
+    if (id === null) return { kind: "ignore" };
+    if (id !== undefined)
+      return known.has(id)
+        ? { kind: "lie", itemId: id, method: "confirme", score: 1 }
+        : { kind: "a_confirmer", suggestions: [] };
+    if (!looksLikeProduct(line.label)) return { kind: "ignore" };
+    const ref = line.reference ? refKey(line.reference) : "";
+    const hits = ref.length >= 3 ? byRef.get(ref) : undefined;
+    if (hits?.size === 1) return { kind: "lie", itemId: items[[...hits][0]!]!.id, method: "reference", score: 1 };
+    const found = seen.get(line.label) ?? byLabel(line.label);
+    seen.set(line.label, found);
+    return found;
+  };
+}
+
+/** Article d'une seule ligne de facture. */
+export const matchInvoiceLine = (
   line: InvoiceLineIn,
   supplier: string | null,
   items: readonly ItemForMatch[],
   links: ReadonlyMap<string, string | null>,
-): LineMatch {
-  const key = linkKey(supplier, line.label);
-  if (links.has(key)) {
-    const id = links.get(key)!;
-    return id === null
-      ? { kind: "ignore" }
-      : items.some((i) => i.id === id)
-        ? { kind: "lie", itemId: id, method: "confirme", score: 1 }
-        : { kind: "a_confirmer", suggestions: [] };
-  }
-  if (!looksLikeProduct(line.label)) return { kind: "ignore" };
-  const ref = line.reference ? normalizeLabel(line.reference).replace(/ /g, "") : "";
-  if (ref.length >= 3) {
-    const hits = items.filter((i) => i.references.some((r) => normalizeLabel(r).replace(/ /g, "") === ref));
-    if (hits.length === 1) return { kind: "lie", itemId: hits[0]!.id, method: "reference", score: 1 };
-  }
-  const scored = items
-    .map((i) => ({
-      itemId: i.id,
-      score: Math.max(labelSimilarity(i.name, line.label), ...i.aliases.map((a) => labelSimilarity(a, line.label))),
-    }))
-    .filter((s) => s.score >= SUGGEST_SCORE)
-    .sort((a, b) => b.score - a.score);
-  const [best, second] = scored;
-  if (best && best.score >= AUTO_LINK_SCORE && (!second || best.score - second.score >= AUTO_LINK_MARGIN))
-    return { kind: "lie", itemId: best.itemId, method: "libelle", score: best.score };
-  return { kind: "a_confirmer", suggestions: scored.slice(0, 3) };
-}
+): LineMatch => invoiceLineMatcher(items, links)(line, supplier);
 
 export type LinePrice = { quantity: string; unitPriceHt: string } | { quantity: null; unitPriceHt: null; why: string };
 
