@@ -13,3 +13,15 @@ export function lotContient(colonne: SQLWrapper, tape: string): SQL {
   const texte = contient(colonne, motif(tape));
   return pattern ? sql`(${texte} OR regexp_replace(upper(${colonne}), '[^0-9A-Z]', '', 'g') ~ ${pattern})` : texte;
 }
+
+/**
+ * Même recherche dans un texte libre qui cite ses lots « lot L-4512 » (historique repris d'un autre logiciel, C01-227) : chaque
+ * lot cité est comparé, jusqu'à la parenthèse ou au point médian qui le suit.
+ */
+export function lotCite(texte: SQLWrapper, tape: string): SQL | undefined {
+  const pattern = lotPattern(tape);
+  return pattern
+    ? sql`EXISTS (SELECT 1 FROM regexp_matches(${texte}, '\\mlot ([^()·]+)', 'gi') AS m(g)
+        WHERE regexp_replace(upper(m.g[1]), '[^0-9A-Z]', '', 'g') ~ ${pattern})`
+    : undefined;
+}

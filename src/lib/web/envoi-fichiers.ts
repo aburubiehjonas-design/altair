@@ -1,7 +1,7 @@
 /**
- * Envoi de Mes fichiers gardé hors de l'écran (appli MARKETING, tour 43) : toucher un autre onglet pendant l'envoi faisait
+ * Envoi de Mes fichiers et de Mes photos gardé hors de l'écran (appli MARKETING, tours 43 et 46) : toucher un autre onglet pendant l'envoi faisait
  * perdre le résultat, et une coupure passait inaperçue. L'écran retrouve l'avancement, le résultat et les fichiers qui
- * restent à envoyer, par établissement, tant que l'appli reste ouverte.
+ * restent à envoyer, par établissement (clé « photos:… » pour les photos), tant que l'appli reste ouverte.
  */
 export type EtatFichiers = {
   /** Avancement affiché ; null : aucun envoi en cours. */

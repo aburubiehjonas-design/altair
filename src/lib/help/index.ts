@@ -2,6 +2,8 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { phrasesOf } from "./guide-phrases";
+import { senseOf } from "./sense";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
@@ -108,7 +110,7 @@ const ALIASES = keyed({
   marchandise:
     "tomate salade fromage beurre lait œuf farine huître soda bouteille cagette poisson viande légume fruit boisson vin bière pain café épicerie",
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
-  absence: "malade absent absente",
+  absence: "malade absent absente grippe grippé rhume gastro fièvre covid angine",
   loyer: "crédit leasing",
   restaurant: "resto",
   fournisseur: "grossiste",
@@ -119,11 +121,14 @@ const ALIASES = keyed({
 });
 
 /** Même famille de mot : « livré », « livreur » et « livraison » donnent « livr » ; il doit rester quatre lettres. */
-const stem = (w: string) =>
+const cut = (w: string) =>
   w.replace(
     /^(.{4,}?)(?:issement|ation|ement|ment|aison|euse|eur|erai|era|ion|iez|ons|ait|ent|ant|er|ir|ee|ez|e|i|u)$/,
     "$1",
   );
+/** Gardé pour les mots des guides : le calcul revenait des milliers de fois par question. */
+const STEMS = new Map<string, string>();
+const stem = (w: string) => STEMS.get(w) ?? cut(w);
 
 /** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
 const VERBS = new Set(
@@ -141,14 +146,48 @@ const isWeak = (x: string) => VERBS.has(x) || (!NOUNS.has(x) && VERB_STEMS.has(s
 /** Mots pris en entier : début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
 const WHOLE = new Set(["prime", "meteo", "retard", "pause", "repas"]);
 
+/** Pour comparer le sens, on garde plus de mots : « trop », « jamais » ou « mettre » disent quelque chose. */
+const LINKS = new Set(
+  searchKey(
+    "je tu il elle on nous vous ils elles me te se le la les l un une des du de d a au aux et ou en y ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs que qui quoi qu j m t s n c ne pas plus est sont suis ai as avez ont avons etre avoir fait faire dans sur par pour avec sans si comment quand combien veut veux faut peut peux tout tous toute toutes quel quelle quels quelles c'est ca tres bien donc car mais altair",
+  ).split(" "),
+);
+const sayingWords = (key: string) => key.split(" ").filter((x) => x && !LINKS.has(x));
+
 const usefulWords = (key: string) => key.split(" ").filter((x) => x && !EMPTY.has(x));
 
-type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[]; groups: string[][] };
-const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
+type Indexed = {
+  title: string[];
+  words: string[];
+  body: string[];
+  phrases: string[];
+  groups: string[][];
+  /** Chaque façon de le dire, en familles de mots. */ ways: string[][];
+  /** Mots des phrases de tous les jours : ils comptent moins que les mots choisis pour le guide. */
+  said: string[];
+};
+const family = (words: readonly string[]) => [...new Set(words.map((w) => stem(ALIASES.get(w) ?? w)))];
+/** Titre, mots et phrases d'un guide, sans les petits mots : de quoi comparer le sens. */
+const SENSES = new WeakMap<HelpGuide, string[][]>();
+const senses = (g: HelpGuide) => {
+  let l = SENSES.get(g);
+  if (!l)
+    SENSES.set(
+      g,
+      (l = [g.title, ...g.words, ...phrasesOf(g.slug)]
+        .map((x) => [...new Set(sayingWords(searchKey(x)))])
+        .filter((x) => x.length)),
+    );
+  return l;
+};
+const guideIndex = (g: HelpGuide) => indexed(g.title, g.words, g.steps.join(" "), phrasesOf(g.slug));
+const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => ({
+  ways: [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length),
   title: searchKey(title).split(" "),
+  said: said.map(searchKey).join(" ").split(" "),
   words: words.map(searchKey).join(" ").split(" "),
   body: searchKey(body).split(" "),
-  phrases: words.map(searchKey).filter((x) => x.includes(" ")),
+  phrases: [...words, ...said].map(searchKey).filter((x) => x.includes(" ")),
   groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
 });
 
@@ -156,7 +195,10 @@ const indexed = (title: string, words: readonly string[], body = ""): Indexed =>
 const INDEX = new WeakMap<object, Indexed>();
 const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
   let d = INDEX.get(x);
-  if (!d) INDEX.set(x, (d = make(x)));
+  if (!d) {
+    INDEX.set(x, (d = make(x)));
+    for (const w of [...d.title, ...d.words]) STEMS.set(w, cut(w));
+  }
   return d;
 };
 
@@ -178,6 +220,7 @@ function wordScore(x: string, d: Indexed, typing = true, known = false): number 
   if (near(d.words)) return 5;
   if (!whole && x.length >= 5 && [d.title, d.words].some((l) => l.some((y) => y.length >= 5 && stem(y) === stem(x))))
     return 5;
+  if (d.said.includes(x)) return 6;
   return d.body.includes(x) ? 2 : 0;
 }
 
@@ -350,7 +393,9 @@ export function searchHelp(
   if (useful.join("").length < 2) {
     // « je dois combien ? » : que des petits mots, mais une expression connue d'un guide.
     const said = ` ${all.join(" ")} `;
-    const known = guides.filter((g) => g.words.map(searchKey).some((p) => p.includes(" ") && said.includes(` ${p} `)));
+    const known = guides.filter((g) =>
+      [...g.words, ...phrasesOf(g.slug)].map(searchKey).some((p) => p.includes(" ") && said.includes(` ${p} `)),
+    );
     return { guides: known.slice(0, limit), terms: [], missing: null, unknown: [] };
   }
   const solid = useful.filter((x) => !isWeak(x));
@@ -360,7 +405,10 @@ export function searchHelp(
   const missing = missingFor(asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing) return { guides: [], terms: [], missing, unknown: [] };
-  const rank = <T extends object>(items: readonly T[], of: (x: T) => Indexed): T[] => {
+  const rank = <T extends object>(
+    items: readonly T[],
+    of: (x: T) => Indexed,
+  ): { x: T; points: number; share: number }[] => {
     const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
@@ -373,6 +421,17 @@ export function searchHelp(
       const hit = s.filter((v) => v >= 5).length;
       return { s, weight: hit ? 1 / Math.sqrt(Math.max(hit, 2)) : 0.25 };
     });
+    // La question ressemble-t-elle à une phrase connue d'un guide ? Un mot présent partout compte peu.
+    const heard = family(useful);
+    const rare = new Map(
+      heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.ways.some((p) => p.includes(w))).length)]),
+    );
+    const near = (way: readonly string[]) => {
+      const both = way.filter((w) => rare.has(w));
+      if (!both.length) return 0;
+      const sum = (l: readonly string[]) => l.reduce((n, w) => n + (rare.get(w) ?? 0.2), 0);
+      return (2 * sum(both)) / (sum(heard) + sum(way));
+    };
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items
       .map((x, i) => {
@@ -382,7 +441,9 @@ export function searchHelp(
           points += s[i]! * weight;
           if (s[i]! >= 5) found += weight;
         }
-        const share = found / total;
+        const like = Math.max(0, ...docs[i]!.ways.map(near));
+        points += like * 4;
+        const share = like >= 0.5 ? 1 : found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
         // Expression entière (« fin de CDD », « prix de revient ») : c'est ce guide.
         const said = docs[i]!.phrases.some((p) => asked.includes(` ${p} `));
@@ -395,29 +456,40 @@ export function searchHelp(
       .filter((r) => r.share >= 0.35)
       .sort((p, q) => q.points - p.points || p.i - q.i);
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
-    return hits
-      .filter((r) => r.points >= hits[0]!.points * 0.5)
-      .slice(0, limit)
-      .map((r) => r.x);
+    return hits.filter((r) => r.points >= hits[0]!.points * 0.5);
   };
-  const found = rank(guides, (g) => indexed(g.title, g.words, g.steps.join(" ")));
+  // Les mots donnent un premier classement, le sens l'affine et rattrape les guides qui le disent autrement.
+  const byWords = rank(guides, guideIndex);
+  const sense = senseOf(sayingWords(all.join(" ")), guides.map(senses));
+  // Un guide nettement devant par ses mots, ou qui contient toute la question, garde l'avantage.
+  const lead = byWords[0] ? 1 - (byWords[1]?.points ?? 0) / byWords[0].points : 0;
+  const place = new Map(
+    byWords.map((r, i) => [r.x, 0.5 * Math.max(0, 1 - 0.12 * i) + (i ? 0 : lead) + (r.share >= 0.99 ? 0.15 : 0)]),
+  );
+  const found = sense
+    ? guides
+        .map((g, i) => ({
+          g,
+          points: sense[i]! + (place.get(g) ?? 0),
+          keep: place.has(g) || sense[i]! >= (byWords.length ? 0.45 : 0.85),
+        }))
+        .filter((r) => r.keep)
+        .sort((p, q) => q.points - p.points)
+        // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
+        .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55)
+        .map((r) => r.g)
+    : byWords.map((r) => r.x);
   // « réserver un hôtel » : les guides trouvés répondent à « réserver » seulement. La page le dit, au lieu de faire croire.
   const covers = (d: Indexed) =>
     d.phrases.some((p) => asked.includes(` ${p} `)) || d.groups.some((g) => g.every((w) => useful.includes(w)));
   const typed = raw.split(/[^\p{L}\p{N}]+/u);
   const lost =
-    found[0] && !covers(once(found[0], (g) => indexed(g.title, g.words, g.steps.join(" "))))
+    found[0] && !covers(once(found[0], guideIndex))
       ? solid.filter(
           (x) =>
             x.length > 3 &&
             !ALIASES.has(x) &&
-            !guides.some(
-              (g) =>
-                wordScore(
-                  x,
-                  once(g, () => indexed(g.title, g.words, g.steps.join(" "))),
-                ) > 0,
-            ) &&
+            !guides.some((g) => wordScore(x, once(g, guideIndex)) > 0) &&
             !GLOSSARY.some(
               (t) =>
                 wordScore(
@@ -429,7 +501,9 @@ export function searchHelp(
       : [];
   return {
     guides: found.slice(0, limit),
-    terms: rank(GLOSSARY, (t) => indexed(t.term, t.words)).slice(0, 4),
+    terms: rank(GLOSSARY, (t) => indexed(t.term, t.words))
+      .slice(0, 4)
+      .map((r) => r.x),
     missing,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
   };

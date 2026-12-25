@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { uninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
+import { computeOperatingResult } from "@/lib/finance/operating-result";
+import { findUninvoicedWarning, uninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 
 const d = (supplier: string, date: string, amountHt = "10.00", establishmentId = "e1") => ({
   orderId: `${supplier}-${date}`,
@@ -33,5 +38,35 @@ describe("Avertissement des livraisons sans facture (C19-217)", () => {
     );
     expect(w).toContain("4 livraisons reçues sans facture (0,40 € HT : Alpha, Bravo, Charlie et 1 autre)");
     expect(w).toContain("elles ne sont pas comptées");
+  });
+});
+
+describe("Avertissement montré en clair (C19-218)", () => {
+  const one = uninvoicedWarning([d("Metro", "2026-11-10")], [], [])!;
+  const many = uninvoicedWarning([d("Metro", "2026-11-10"), d("Pomona", "2026-11-11")], [], [])!;
+  it("retrouvé parmi les autres avertissements du chiffre, au singulier comme au pluriel", () => {
+    expect(findUninvoicedWarning(["Estimation de gestion.", one])).toBe(one);
+    expect(findUninvoicedWarning([many])).toBe(many);
+    expect(findUninvoicedWarning(["Estimation de gestion.", "2 factures sans fournisseur"])).toBeNull();
+  });
+  it("encadré avec le montant et le lien des factures, rien sans livraison à signaler", () => {
+    const html = renderToStaticMarkup(createElement(UninvoicedAlert, { warnings: ["Autre.", one] }));
+    expect(html).toContain("10,00 € HT : Metro");
+    expect(html).toContain('href="/achats/factures"');
+    expect(renderToStaticMarkup(createElement(UninvoicedAlert, { warnings: ["Autre."] }))).toBe("");
+  });
+  it.each(["resultat", "mon-argent", "benefice"])("la page %s l'affiche hors du détail replié", (page) => {
+    expect(readFileSync(`src/app/(app)/finance/${page}/page.tsx`, "utf8")).toContain("<UninvoicedAlert warnings=");
+  });
+  it("les postes sans charge sont nommés en français, jamais par leur code", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      establishmentIds: ["e1"],
+      sales: [],
+      expenses: [],
+    } as unknown as Parameters<typeof computeOperatingResult>[0]);
+    const text = JSON.stringify(r);
+    expect(text).toContain("achats boissons, salaires et cotisations, loyer et charges locatives");
+    expect(text).not.toMatch(/(sans charge saisie|manquantes) : [^"]*(beverage|payroll|energy)/);
   });
 });
