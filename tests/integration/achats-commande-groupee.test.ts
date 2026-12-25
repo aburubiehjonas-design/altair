@@ -335,3 +335,59 @@ describe("Commande récurrente", () => {
     expect(n!.title).toMatch(/prête à relire/);
   });
 });
+
+describe("Arrêt au milieu (tour 23)", () => {
+  const piege = async (table: string, quand: string, corps: string, geste: () => Promise<void>) => {
+    await pool.query(
+      `CREATE FUNCTION essai_arret() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${corps} RETURN NEW; END $$`,
+    );
+    await pool.query(
+      `CREATE TRIGGER essai_arret BEFORE ${quand} ON ${table} FOR EACH ROW EXECUTE FUNCTION essai_arret()`,
+    );
+    try {
+      await geste();
+    } finally {
+      await pool.query(`DROP TRIGGER essai_arret ON ${table}; DROP FUNCTION essai_arret()`);
+    }
+  };
+
+  it("commande groupée interrompue : aucun bon orphelin, aucun groupe incomplet (C12-085)", async () => {
+    const compte = async () => [
+      await db.$count(schema.purchaseOrders, eq(schema.purchaseOrders.supplierId, second)),
+      await db.$count(schema.purchaseOrderGroups),
+    ];
+    const avant = await compte();
+    await piege(
+      "purchase_orders",
+      "UPDATE",
+      `IF NEW.establishment_id = '${e2}' THEN RAISE EXCEPTION 'arrêt simulé'; END IF;`,
+      async () => {
+        await expect(
+          createOrderGroup(A.ctx, {
+            supplierId: second,
+            expectedDate: DAY,
+            establishmentIds: [e1, e2],
+            prefill: false,
+          }),
+        ).rejects.toThrow();
+      },
+    );
+    expect(await compte()).toEqual(avant);
+  });
+
+  it("commande récurrente préparée mais alerte impossible : pas de « non préparée » (C12-087)", async () => {
+    await setSupplierArchived(A.ctx, habituel, false);
+    await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.supplierId, habituel));
+    await db.update(schema.orderTemplates).set({ lastPreparedOn: null });
+    await db.delete(schema.notifications);
+    await piege(
+      "notifications",
+      "INSERT",
+      "IF NEW.title LIKE 'Commande récurrente prête%' THEN RAISE EXCEPTION 'arrêt simulé'; END IF;",
+      async () => {
+        expect((await runOrderTemplates()).prepared).toBe(1);
+      },
+    );
+    expect(await db.select().from(schema.notifications)).toEqual([]);
+  });
+});

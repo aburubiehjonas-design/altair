@@ -136,8 +136,10 @@ export async function createOrderGroup(
   assertPermission(ctx, "purchases.manage");
   const v = orderGroupSchema.parse(input);
   for (const e of v.establishmentIds) await requireEstablishment(ctx, e, dbx);
-  const [g] = await dbx.transaction(async (tx) => {
-    const row = await tx
+  // Tout ou rien (C12-085) : serveur redémarré ou refus au milieu, il restait un groupe sans tous ses restaurants, ou un bon
+  // hors du groupe.
+  return dbx.transaction(async (tx) => {
+    const [g] = await tx
       .insert(G)
       .values({
         organizationId: ctx.organizationId,
@@ -152,32 +154,27 @@ export async function createOrderGroup(
       userId: ctx.userId,
       action: "purchase_order_group.create",
       entityType: "purchase_order_group",
-      entityId: row[0]!.id,
+      entityId: g!.id,
       after: { supplierId: v.supplierId, establishments: v.establishmentIds.length },
     });
-    return row;
-  });
-  let prefilled = 0;
-  try {
+    let prefilled = 0;
     for (const establishmentId of v.establishmentIds) {
       const o = await createOrder(
         ctx,
         { establishmentId, supplierId: v.supplierId, expectedDate: v.expectedDate, comment: v.comment ?? undefined },
-        dbx,
+        tx,
       );
-      await dbx.update(O).set({ groupId: g!.id }).where(eq(O.id, o.id));
+      // Dans une transaction, l'heure par défaut est la même pour tous : l'ordre choisi des restaurants se perdrait.
+      await tx
+        .update(O)
+        .set({ groupId: g!.id, createdAt: sql`clock_timestamp()` })
+        .where(eq(O.id, o.id));
       if (!v.prefill) continue;
-      prefilled += await prefillOrder(ctx, { id: o.id, expectedDate: v.expectedDate, comment: v.comment }, dbx);
+      prefilled += await prefillOrder(ctx, { id: o.id, expectedDate: v.expectedDate, comment: v.comment }, tx);
     }
-  } catch (e) {
-    // Fournisseur introuvable ou autre refus : le groupe vide est retiré, rien ne reste à moitié créé.
-    const left = await dbx.select({ id: O.id }).from(O).where(eq(O.groupId, g!.id));
-    for (const o of left) await deleteDraftOrder(ctx, o.id, dbx);
-    await dbx.delete(G).where(eq(G.id, g!.id));
-    throw e;
-  }
-  await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id));
-  return { id: g!.id, prefilled };
+    await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id);
+    return { id: g!.id, prefilled };
+  });
 }
 
 /** Ajoute un établissement à une commande groupée en brouillon, prérempli comme ceux de la création. */
