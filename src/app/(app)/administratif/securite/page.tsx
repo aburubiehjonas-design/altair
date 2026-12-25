@@ -578,9 +578,12 @@ export default async function SafetyPage({
         </a>
       }
     >
-      {r.toDeclare.map((stop) => (
-        <DeclareAlert key={stop.id} stop={stop} establishmentId={est.id} />
-      ))}
+      {/* L'accueil et la cloche mènent ici, pas aux accidents bénins, qui sont le mauvais geste (C06-169). */}
+      <div id="a-declarer" className="scroll-mt-20">
+        {r.toDeclare.map((stop) => (
+          <DeclareAlert key={stop.id} stop={stop} establishmentId={est.id} />
+        ))}
+      </div>
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
           <DueCard due={r.due}>

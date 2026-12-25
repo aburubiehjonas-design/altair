@@ -360,8 +360,8 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       href: "#a-faire",
       text:
         i.urgent.count > 1
-          ? `${i.urgent.count} tâches urgentes, d'abord : ${i.urgent.first}.`
-          : `Une tâche urgente : ${i.urgent.first}.`,
+          ? `${i.urgent.count} tâches urgentes, d'abord « ${i.urgent.first} ».`
+          : `Une tâche urgente : « ${i.urgent.first} ».`,
     });
   const month = tile("ca-mois");
   if (i.lastSale)

@@ -493,7 +493,7 @@ function blocDefinition(def: Definition, view: ModuleView): Bloc {
     sujet: "definition",
     titre: def.titre,
     texte: def.texte,
-    certitude: "sure",
+    certitude: def.certitude ?? "sure",
     ...(def.formule ? { points: [`Calcul : ${def.formule}.`] } : {}),
     ...(def.source ? { sources: [def.source.label] } : {}),
     liens: [
@@ -537,6 +537,10 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
     aSavoir: ["Je ne modifie rien et je n'envoie rien : vous confirmez toujours vous-même, dans la page concernée."],
   });
 };
+
+/** Un appareil de cuisine n'est pas un prénom : « nettoyer la hotte ». */
+const MATERIEL =
+  /^(?:hottes?|fours?|friteuses?|planchas?|filtres?|conduits?|plonge|trancheuses?|cafetieres?|percolateurs?|vitrines?|congelateurs?)$/;
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
@@ -698,7 +702,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
-    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature)(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:
       "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
@@ -1128,7 +1132,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe/nouveau", label: "Ajouter un salarié" },
   },
   {
-    mots: /(?<= |^)repas (?:du |des |de l )?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
+    mots: /(?<= |^)repas (?:du |des |de l |(?:\w+ ){0,3}(?:a l |au |aux ))?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
     titre: "Repas du personnel",
     texte: "Je ne compte pas les repas du personnel ici. Ils sont dans leur page, avec leur coût.",
     lien: { href: "/menus/repas-personnel", label: "Repas du personnel" },
@@ -1159,6 +1163,79 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },
   {
+    mots: /(?<= |^)(?:combien de|nombre de|faut il des|obligatoire\w* (?:\w+ ){0,2}) ?(?:toilettes?|wc|sanitaires)(?= |$)|(?<= |^)(?:toilettes?|wc) (?:\w+ ){0,3}(?:obligatoires?|clients?|handicapes?|pmr)(?= |$)/,
+    titre: "Toilettes du restaurant",
+    texte:
+      "Je n'ai pas cette règle : elle dépend de votre commune, de votre capacité et de votre bâtiment. Votre mairie, service hygiène ou urbanisme, vous la donne.",
+  },
+  {
+    mots: /(?<= |^)(?:ouvr\w*|lance\w*|cree\w*|achet\w*|repren\w*) (?:un |mon |le )(?:deuxieme|second|2e|2eme|nouveau|autre|troisieme) (?:restaurants?|restos?|etablissements?|local|bar|cafe)(?= |$)/,
+    titre: "Ouvrir un autre restaurant",
+    texte:
+      "Je ne peux pas dire si c'est le bon moment. Regardez d'abord si le premier tient sans vous : demandez « Combien j'ai gagné ce trimestre ? » et « Combien de mois je tiens avec ma trésorerie ? ». Puis chiffrez le projet avec votre comptable. Dans ALTAIR, un nouvel établissement s'ajoute dans Établissements.",
+    lien: { href: "/administration", label: "Ouvrir Établissements" },
+  },
+  {
+    mots: /(?<= |^)(?:fermer|ouvrir|commencer|finir|arreter)(?: le service| le restaurant)? (?:a |des )?\d{1,2} ?h(?:eures?)?(?: ?\d{2})? (?:au lieu|plutot|et non)(?= |$)|(?<= |^)(?:fermer|ouvrir) (?:une heure |une demi heure |\d+ (?:h|heures?|minutes?) )?plus (?:tot|tard)(?= |$)/,
+    titre: "Changer d'horaires",
+    texte:
+      "Je ne décide pas de vos horaires. Regardez ce que rapporte l'heure en question : demandez « Mes ventes par heure ce mois-ci ? », puis « Combien coûte une heure de travail ? » pour savoir si elle paie l'équipe présente.",
+  },
+  {
+    mots: /(?<= |^)(?:quelle quantite|combien) (?:de |d )(?:viande|poisson|poulet|legumes?|riz|pates|frites|pain|fromage|vin)s? (?:\w+ ){0,3}par (?:personne|client|couvert|assiette|portion)(?= |$)/,
+    titre: "Quantité par portion",
+    texte:
+      "Je n'ai pas de grammage type. Pesez la portion que vous servez et écrivez-la dans la fiche technique du plat : ALTAIR calcule alors son coût et sa marge.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:quels? fournisseurs?|qui) (?:\w+ ){0,2}livre\w* (?:le plus souvent|le plus|le moins|souvent|toujours en retard)(?= |$)/,
+    titre: "Livraisons par fournisseur",
+    texte:
+      "Je ne compte pas les livraisons de chaque fournisseur. Je sais dire chez qui vous achetez le plus : demandez « Quel est mon plus gros fournisseur ? ».",
+    lien: { href: "/achats/receptions", label: "Voir les réceptions" },
+  },
+  {
+    mots: /(?<= |^)(?:quand|combien de (?:temps|jours)) .*(?:argent|paiements?|encaissements?|virements?) (?:\w+ ){0,3}(?:cb|cartes?|tpe|uber|deliveroo)(?= |$)|(?<= |^)(?:cb|cartes? bancaires?|tpe) (?:\w+ ){0,4}(?:sur mon compte|en banque|verse\w*)(?= |$)/,
+    titre: "Arrivée des paiements par carte",
+    texte:
+      "La date exacte dépend de votre contrat avec la banque : souvent le lendemain ouvré, plus tard après un week-end. Pour la prévision, je compte les cartes encaissées le lendemain. La page Banque montre les versements déjà reçus.",
+    lien: { href: "/banque/operations", label: "Voir les opérations" },
+  },
+  {
+    mots: /^(?:combien (?:coute|vaut)|(?:quel est )?(?:le )?prix) (?:d )?(?:un|une) (?:nouve\w+ )?(?:chambre froide|frigos?|refrigerateur|congelateur|four|friteuse|lave vaisselle|hotte|plancha|machine a cafe|trancheuse|caisse enregistreuse)(?: neu\w+)?(?= |$)/,
+    titre: "Prix d'un appareil",
+    texte:
+      "Je n'ai pas les prix du matériel. Demandez deux ou trois devis, puis demandez-moi « Combien de ventes pour payer 3 000 € ? » avec le montant pour savoir s'il se rembourse vite.",
+  },
+  {
+    mots: /(?<= |^)(?:contester|litige|reclamer sur|refuser de payer) (?:\w+ ){0,3}(?:factures?|livraisons?)(?= |$)/,
+    titre: "Contester une facture",
+    texte:
+      "Je ne donne pas de délai légal : il est dans les conditions de vente du fournisseur. Écrivez-lui le plus tôt possible, avec la photo du bon de livraison et la ligne en cause, et demandez un avoir.",
+    lien: { href: "/achats/factures", label: "Voir les factures reçues" },
+  },
+  {
+    mots: /(?<= |^)combien d especes (?:\w+ ){0,4}(?:en|dans la|dans ma) caisse(?= |$)|(?<= |^)combien (?:\w+ ){0,4}(?:avoir|rester|y a) (?:\w+ ){0,3}(?:dans (?:la|ma) caisse|dans le tiroir)(?= |$)/,
+    titre: "Compte de la caisse",
+    texte:
+      "Je ne connais pas le contenu du tiroir. La clôture de votre caisse donne les espèces attendues : la page Caisse montre celles reçues de Cashpad. Demandez « Combien d'espèces hier ? » pour ce qui a été encaissé.",
+    lien: { href: "/ventes/caisse", label: "Voir les clôtures" },
+  },
+  {
+    mots: /(?<= |^)combien de (?:temps|jours|semaines) (?:pour (?:le |la |les )?|faut il pour )?(?:remplacer|recruter|embaucher|trouver un remplacant)(?= |$)|(?<= |^)combien de (?:temps|jours|semaines) (?:pour|avant de) (?:\w+ ){0,2}(?:remplacer|recruter)(?= |$)/,
+    titre: "Remplacer quelqu'un",
+    texte:
+      "Je ne peux pas estimer ce délai : il dépend du poste et des candidats. Publiez l'offre dès que la date de départ est sûre, et demandez « Est-ce que j'ai assez de monde en février ? » avec votre mois pour voir les jours à couvrir.",
+    lien: { href: "/planning", label: "Ouvrir le planning" },
+  },
+  {
+    mots: /(?<= |^)(?:combien de temps|temps|duree) (?:\w+ ){0,5}(?:encaiss\w*|addition|servir|service d une table|attente (?:des clients|en salle|a table)|reste\w* a table)(?= |$)/,
+    titre: "Temps passé à table",
+    texte:
+      "Je ne mesure pas le temps de service, d'attente ou d'encaissement : votre caisse ne me le donne pas. Demandez « Quelle heure est la plus chargée ? » pour voir où il faut du monde.",
+  },
+  {
     mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:manqu\w*|oubliee?s?)(?= |$)|(?<= |^)manqu\w* (?:\w+ ){0,3}factures?(?= |$)/,
     titre: "Factures manquantes",
     texte:
@@ -1166,7 +1243,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/achats/factures", label: "Voir les factures reçues" },
   },
   {
-    mots: /(?<= |^)(?:factures?|paiements?|mouvements?|operations?) (?:\w+ ){0,3}(?:rapproch\w*|justifi\w*|lettre\w*)(?= |$)/,
+    mots: /(?<= |^)(?:factures?|paiements?|mouvements?|operations?) (?:\w+ ){0,3}(?:rapproch\w*|justifi\w*|lettre\w*)(?= |$)|^(?:est ce qu |est ce que )?(?:il (?:me |nous )?manque(?: t il)?|manque t il|quels?|j ai|combien de|combien il manque de) (?:\w+ ){0,2}justificatifs?(?: manqu\w*| bancaires?| de banque| de paiement| a fournir)*$/,
     titre: "Rapprochement bancaire",
     texte:
       "Je ne lis pas ici quelles factures sont reliées à un paiement. La page Opérations montre celles qui attendent un justificatif, lues dans Pennylane.",
@@ -2369,7 +2446,7 @@ export async function repondre(
           usageDemande(l.texte) ??
           definir(l.texte));
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
-  if (def && !personnes?.inconnu) return fin([blocDefinition(def, vue.view)], []);
+  if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [

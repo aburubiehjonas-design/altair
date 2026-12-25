@@ -18,6 +18,7 @@
  * ci-dessus sont appelées (liste fermée, testée) ; jamais « /confirm » (bouton OK), « /pointage », « /upload » ni règlement.
  * Rythme : toutes les 15 minutes au plus. Transport fictif : ALTAIR_CLUB_TRANSPORT=mock (tests et CI seulement).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import type { ClubGroupInput } from "@/lib/groups/club";
 import { parseClubAmount, parseClubDate, parseClubService, parseClubTime } from "@/lib/groups/club";
 
@@ -186,7 +187,7 @@ async function readJson(res: ClubResponse, what: string): Promise<unknown> {
 const defaultFetch: ClubFetch = async (url, init) => {
   try {
     // Le délai couvre aussi la lecture de la réponse (C12-109).
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+    return await appelExterne(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
   } catch {
     throw new ClubReadError(MUET);
   }

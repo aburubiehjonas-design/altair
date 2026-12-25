@@ -24,6 +24,10 @@ const heures = (d: D) => {
 };
 const eur = (d: D) => formatEUR(Money.of(d.toFixed(4)).round());
 /** Chaque suite de mots ne se lit que d'une façon : deux lectures possibles, répétées, bloquaient le calcul sans fin. */
+const POSTE =
+  "(matieres?(?: premieres?)?|marchandises?|food cost|cout matiere|nourriture|personnel|salaires?|masse salariale|equipe|loyer|charges?|frais)";
+const NOM_POSTE = (n: string) =>
+  /matiere|marchandise|food/.test(n) ? "marchandises" : /salaire|salariale|equipe/.test(n) ? "personnel" : n;
 const FIN = "(?: (?:(?:ca |cela )?(?:fait|donne|represente|coute|font)|combien|quoi|en tout|au total))*$";
 const DEBUT =
   "^(?:et |si |combien (?:font |fait |coutent |coute )?|j ai vendu |je vends |on vend |on a vendu |calcule )*";
@@ -84,6 +88,64 @@ function jugerTaux(quoi: string | undefined, pct: string): Calcul | null {
 }
 
 const REGLES: readonly Regle[] = [
+  // « Une bouteille achetée 8 €, je la vends combien ? » : la boisson suit la TVA de l'alcool.
+  [
+    new RegExp(
+      `^(?:j ai )?(?:un |une |mon |ma |la |le )?(vin|bouteille|biere|champagne|plat|dessert|produit)(?: de (vin|biere|champagne|rouge|blanc|rose))? (?:achetee?|payee?) ${N} ?(?:€|euros?)(?: ht)? (?:(?:je |on )(?:le |la |l )?(?:vends?|vend|dois (?:le |la )?vendre|facture)(?: a)? combien|(?:a )?combien (?:je |on )?(?:le |la )?(?:vends?|vend|vendre)|quel prix(?: de vente)?)$`,
+    ),
+    (m) => {
+      const cout = lire(m[3]!);
+      if (cout.isZero()) return null;
+      const alcool = /vin|bouteille|biere|champagne/.test(m[1]!);
+      const ht = cout.times(100).div(BENCHMARKS.materialPct);
+      const taux = alcool ? 20 : 10;
+      return {
+        titre: "Prix de vente au repère",
+        texte: `Avec le repère courant de ${dit(BENCHMARKS.materialPct)} % de coût : ${eur(ht)} HT, soit ${eur(ht.times(100 + taux).div(100))} TTC avec une TVA de ${taux} %.`,
+        detail: [
+          `${eur(cout)} ÷ ${dit(BENCHMARKS.materialPct)} %. C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous.`,
+          ...(alcool ? ["Pour une bouteille chère, beaucoup prennent une marge plus basse en pourcentage."] : []),
+        ],
+      };
+    },
+  ],
+  // « Combien de pizzas pour faire 1 000 € si je les vends 12 € ? »
+  [
+    new RegExp(
+      `^(?:il (?:me )?faut (?:vendre )?|je dois vendre )?combien (?:de |d )([a-z]{3,}(?: [a-z]{3,})?) (?:(?:je dois|dois je|faut il|il faut) )?(?:vendre )?(?:pour (?:faire|avoir|atteindre|gagner|encaisser)) ${N} ?(?:€|euros?)(?: de (?:ca|chiffre|ventes))? (?:si (?:je |on )(?:les |la |le )?(?:vends?|vend) |a |vendue?s? |au prix de )(?:a )?${N} ?(?:€|euros?)(?: (?:piece|l unite|chacune?))?$`,
+    ),
+    (m) => {
+      const prix = lire(m[3]!);
+      if (prix.isZero()) return null;
+      const n = lire(m[2]!).div(prix).toDecimalPlaces(0, D.ROUND_UP);
+      return {
+        titre: `Pour vendre ${eur(lire(m[2]!))}`,
+        texte: `${dit(n)} ${m[1]} à ${eur(prix)} pièce.`,
+        detail: [
+          `${eur(lire(m[2]!))} ÷ ${eur(prix)}, arrondi au-dessus.`,
+          "C'est le chiffre des ventes, pas ce qu'il vous reste.",
+        ],
+      };
+    },
+  ],
+  // « Mon loyer est de 4 500 €, c'est trop ? » : les ventes qu'il faut pour que ce loyer reste au repère.
+  [
+    new RegExp(
+      `^(?=.*(?<= |^)(?:trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup)(?= |$))(?:je (?:paie|paye) |j ai )?(?:un |mon |le )?(?:loyer (?:est |a )?(?:de |a )?${N} ?(?:€|euros?)|${N} ?(?:€|euros?) (?:de |d )loyer)(?: par mois| mensuel| ht)*(?: (?:c est|est ce que c est|est ce|trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|un peu))*$`,
+    ),
+    (m) => {
+      const loyer = lire((m[1] ?? m[2])!);
+      if (loyer.isZero()) return null;
+      return {
+        titre: `Un loyer de ${eur(loyer)} par mois`,
+        texte: `Tout dépend de vos ventes : il reste au repère courant de 10 % si vous faites au moins ${eur(loyer.times(10))} HT de ventes par mois.`,
+        detail: [
+          "Un repère de la profession, pas une norme : un quartier cher le fait monter.",
+          "Pour votre part réelle, demandez « Mon loyer représente combien du CA ? ».",
+        ],
+      };
+    },
+  ],
   // « Mon coût matière est à 41 %, je fais quoi ? » : ce taux face au repère, puis par où commencer.
   [
     new RegExp(
@@ -726,6 +788,42 @@ const REGLES: readonly Regle[] = [
       texte: `${eur(lire(m[1]!).div("1.1"))} HT avec une TVA de 10 %, ou ${eur(lire(m[1]!).div("1.2"))} HT pour de l'alcool (20 %).`,
       detail: ["Un prix de carte est lu TTC."],
     }),
+  ],
+  // « J'ai 3 poulets à 12 €, ça fait combien ? » : une quantité et un prix, rien d'autre.
+  [
+    new RegExp(
+      `^(?:j ai |pour |si j achete |j achete |on prend )?(\\d{1,5}) (?:[a-z]+ ){1,3}(?:a|de) ${N}${E}(?: (?:piece|chacune?|l unite|l un|l une|ht|ttc))?(?: (?:ca|cela|fait|coute|donne|combien|en tout|au total))+$`,
+    ),
+    (m) => ({
+      titre: "Total",
+      texte: `${eur(lire(m[1]!).times(lire(m[2]!)))} en tout.`,
+      detail: [`${m[1]} × ${eur(lire(m[2]!))}`],
+    }),
+  ],
+  // « 12 000 € par semaine avec 30 % de matière, il me reste combien ? » : tout est dans la question.
+  [
+    new RegExp(
+      `^(?:avec |sur |j ai |je fais |on fait |si je fais |pour )?${N}${E}(?: (?:de |d |en )?(?:ca|chiffre(?: d affaires?)?|ventes?|recettes?))?(?: (ht|ttc))?(?: par (?:jour|semaine|mois|an))?(?: (?:avec|et|dont|a|moins))? ${N} ?% (?:de |en )?${POSTE}(?:(?: et| plus| avec)? ${N} ?% (?:de |en )?${POSTE})?(?: (?:ca|cela|il|me|m|nous|je|on|reste\\w*|garde\\w*|fait|font|donne|represente|combien|quoi|en))*$`,
+    ),
+    (m) => {
+      const ca = lire(m[1]!);
+      const postes = [[m[3]!, m[4]!], ...(m[5] ? [[m[5], m[6]!]] : [])].map(([taux, nom]) => ({
+        nom: NOM_POSTE(nom!),
+        taux: lire(taux!),
+        montant: ca.times(lire(taux!)).div(100),
+      }));
+      const reste = postes.reduce((r, p) => r.minus(p.montant), ca);
+      if (reste.isNegative()) return null;
+      return {
+        titre: "Ce qu'il reste",
+        texte: `${postes.map((p) => `${eur(p.montant)} de ${p.nom}`).join(" et ")} : il reste ${eur(reste)} sur ${eur(ca)}.`,
+        detail: [
+          ...postes.map((p) => `${eur(ca)} × ${dit(p.taux)} % = ${eur(p.montant)}`),
+          ...(m[2] === "ttc" ? ["Ces taux se comparent au CA HT : retirez d'abord la TVA."] : []),
+          "Les autres charges (loyer, énergie, impôts) restent à payer.",
+        ],
+      };
+    },
   ],
   // « J'ai 15 % de réduction sur 480 €, ça fait combien ? »
   [

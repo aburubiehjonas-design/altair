@@ -10,10 +10,12 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
 import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { restRules } from "@/lib/services/team/rest-settings";
-import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { payrollSpan } from "@/lib/team/payroll-span";
-import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import { isActiveOn } from "@/lib/team/hr";
+import { ABSENCE_KINDS, addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
   chooseDayMinutes,
@@ -28,6 +30,7 @@ import {
   addSplits,
   mondaysOfMonth,
   paidLeaveThresholdMinutes,
+  contractualWeekSplit,
   splitWeek,
   splitBeyondContract,
   splitWeekAcross,
@@ -100,6 +103,8 @@ export type PayrollRow = {
   absentClocked: string[];
   /** Jours comptés d'après le planning alors que le salarié est absent une partie du service : heures à vérifier (CA02-10). */
   halfAbsentDays: string[];
+  /** Lundis des semaines à deux durées de contrat (avenant en milieu de semaine) avec des heures complémentaires (C02-182). */
+  mixedWeeks: string[];
 };
 
 type ToConfirm = {
@@ -282,6 +287,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
               // RH-04 (v0.542) : absences au mois civil (le cabinet fait les bulletins au mois civil), pas aux semaines.
               gte(schema.planningAbsences.date, `${month}-01`),
               lte(schema.planningAbsences.date, monthLast),
+              absenceWhileEmployed(),
             ),
           )
       ).filter((a) => {
@@ -403,6 +409,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             eq(schema.planningAbsences.kind, "conge_paye"),
             gte(schema.planningAbsences.date, from),
             lte(schema.planningAbsences.date, to),
+            absenceWhileEmployed(),
           ),
         )
     : [];
@@ -437,11 +444,19 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         incompleteDays: [],
         absentClocked: [],
         halfAbsentDays: [],
+        mixedWeeks: [],
       };
       for (const monday of mondays) {
         const sunday = addDays(monday, 6);
         const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
-        const contractMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
+        const lastMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
+        const daily = weekDates(monday).map((d) => {
+          const k = own.filter((x) => isActiveOn(x, d)).at(-1);
+          return k && k.kind !== "extra" && k.weeklyHours ? Math.round(Number(k.weeklyHours) * 60) : null;
+        });
+        const mixed = mixedWeekMinutes(daily);
+        const contractMin = mixed ?? lastMin;
+        const comp = row.split.complementary;
         let week = 0;
         const parts: { date: string; establishmentId: string; minutes: number }[] = [];
         for (let i = 0; i < 7; i++) {
@@ -521,7 +536,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             .reduce((t, x) => t + x.minutes, 0);
           const here = week > elsewhere || (week === elsewhere && staff.homeAt(p, monthLast) === establishmentId);
           if (here) {
-            const s = splitWeek(contractMin, contractMin);
+            const s = contractualWeekSplit(daily);
             row.split = addSplits(row.split, s);
             row.contractOt = addSplits(row.contractOt, { ...s, complementary: 0, comp10: 0, comp25: 0 });
           }
@@ -547,6 +562,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             row.restCreditMin += r.restCreditMin;
           } else row.split = addSplits(row.split, ws);
         }
+        if (mixed !== null && row.split.complementary > comp) row.mixedWeeks.push(monday);
       }
       if (
         siblings.some((x) => !canAccessEstablishment(ctx, x)) &&
