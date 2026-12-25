@@ -15,7 +15,12 @@ import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
 import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
 import { handoversDue } from "./administratif-remises";
@@ -281,10 +286,21 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
       ),
     );
   const suite = chacun("rappels de sécurité");
+  const waiting = await unreadReminders(dbx, "securite_a_jour", now);
   let sent = 0;
   for (const e of ests) {
     await suite.essayer(`établissement ${e.id}`, async () => {
       const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
+      const rh = viewOf(e).packs.includes("rh");
+      // Tout est à jour depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
+      if (waiting.some((w) => w.org === e.org && w.title === title)) {
+        const every = { planDays: PLAN_DAYS_BELL, rh, register: true };
+        const readable = (d: AdminDoc) => d.sensitivity !== "restreint";
+        if (!(await remindersOf(e.org, e.id, today, { ...every, readable }, dbx)).length) {
+          await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
+          return;
+        }
+      }
       const [recent] = await dbx
         .select({ id: D.id })
         .from(D)
@@ -305,7 +321,6 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         membersWith(dbx, e.org, "compliance.manage", e.id),
       ]);
       const both = papers.filter((u) => safety.includes(u));
-      const rh = viewOf(e).packs.includes("rh");
       let any = false;
       for (const [who, documents, compliance] of [
         [both, true, true],

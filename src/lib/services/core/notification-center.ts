@@ -726,6 +726,18 @@ export async function settleNotifications(
   return done.length;
 }
 
+/**
+ * Rappels encore non lus de ce genre, toutes sociétés, pour que leur module dise s'ils valent toujours (C16-129, C16-130) : sa
+ * règle est la seule juste, une copie en SQL finirait par en différer.
+ */
+export async function unreadReminders(dbx: DB | Tx, kind: string, now = new Date()) {
+  const rows = await dbx
+    .selectDistinct({ org: N.organizationId, title: N.title, href: N.href })
+    .from(N)
+    .where(and(eq(N.kind, kind), isNull(N.readAt), gte(N.createdAt, new Date(now.getTime() - 60 * 86_400_000))));
+  return rows.map((r) => ({ ...r, est: new URLSearchParams(r.href?.split(/[?#]/)[1] ?? "").get("e") }));
+}
+
 /** Membres actifs ayant un droit (et l'accès à l'établissement, s'il est donné) : destinataires d'une notification d'équipe. */
 export async function membersWith(
   dbx: DB | Tx,
