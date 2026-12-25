@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readCreditPhoto } from "@/lib/services/finance/credit-requests";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Photo d'une demande d'avoir : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Photo introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "achats/avoirs/photo", "Photo introuvable");
   }
 }

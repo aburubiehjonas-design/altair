@@ -230,3 +230,12 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Formulaire ouvert par un bouton : `<OpenedSince loadedAt={useLoadedAt(donnees)} />`, car la fiche affichée date de l'arrivée de la page.
 - Ce qu'un service extérieur garde préparé (vidéo Instagram) porte l'empreinte du texte et le compte : corrigé, on le refait ;
   refusé ou expiré, on l'oublie (C12-059).
+
+## 22. Une panne n'est pas un refus (C12-089, C12-090)
+
+- Un `catch` qui répond « introuvable », « lien périmé », « hors périmètre » ou une liste vide ne le fait que pour un refus :
+  `estRefus(e)` (`src/lib/errors.ts`). Une panne repart (`seulementRefus(e)`) : la personne doit savoir qu'elle peut réessayer.
+- Une route de fichier répond par `fileFailure` (`src/lib/http/file-failure.ts`) : 404 pour un refus, 503 noté au journal sinon. Le
+  test `fichiers-panne` appelle chaque route base coupée.
+- Une erreur technique remplacée à l'écran par une phrase simple est notée au journal : `raisonLisible(e, "…")` le fait.
+- Un `catch` qui attend un doublon (« déjà pris ») vérifie que c'en est un (`uniqueViolation`).

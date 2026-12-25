@@ -44,7 +44,7 @@ import {
 } from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
-import { DomainError } from "@/lib/errors";
+import { DomainError, estRefus } from "@/lib/errors";
 
 export class SignatureError extends DomainError {}
 
@@ -715,7 +715,8 @@ export async function signatureView(loc: Locator, meta: Meta, dbx: DB = defaultD
   let r: Row;
   try {
     r = await resolve(loc, dbx);
-  } catch {
+  } catch (e) {
+    if (!estRefus(e)) throw e;
     return null;
   }
   if (r.status === "en_attente" && r.expiresAt > new Date()) await addEvent(r, "ouverture", meta, dbx, true);

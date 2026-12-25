@@ -149,7 +149,8 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
           label: l ? `${l.thirdParty ?? "Facture"}${l.number ? ` · ${l.number}` : ""}` : `Facture n° ${x.id}`,
         };
       });
-    } catch {
+    } catch (e) {
+      console.error("[banque] factures rapprochées non lues", e);
       matched = null;
     }
   }
