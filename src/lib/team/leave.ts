@@ -201,6 +201,60 @@ export interface CpCounters {
 
 const fix = (d: D) => d.toDecimalPlaces(2).toFixed(2);
 
+const absencesByDay = (absences: readonly LeaveAbsence[]) => {
+  const byDay = new Map<string, LeaveAbsence[]>();
+  for (const a of absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), a]);
+  return byDay;
+};
+
+/** Jours du mois qui ouvrent droit aux congés payés : sous contrat, moins la part perdue pour les absences qui en retirent. */
+function accruingDays(
+  contracts: readonly LeaveContract[],
+  byDay: ReadonlyMap<string, readonly LeaveAbsence[]>,
+  month: string,
+): { days: number; weight: D; reduced: D } {
+  const days = Number(monthEnd(month).slice(8, 10));
+  let weight = ZERO,
+    reduced = ZERO,
+    full = 0;
+  for (let k = 1; k <= days; k++) {
+    const day = `${month}-${String(k).padStart(2, "0")}`;
+    if (!contracts.some((c) => covers(c, day))) continue;
+    // Jour sans absence : 1 entier, compté à part (audit vitesse du 23/12/2026, mêmes totaux).
+    const off = byDay.get(day);
+    if (!off) {
+      full++;
+      continue;
+    }
+    let w = new D(1);
+    for (const a of off) {
+      const part = partValue(a.part);
+      if (CP_NOT_ACCRUING.has(a.kind)) w = w.minus(part);
+      else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
+    }
+    if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
+    weight = weight.plus(D.max(w, ZERO));
+  }
+  return { days, weight: weight.plus(full), reduced };
+}
+
+/**
+ * Congés qui seront acquis sur ces mois, avec la même règle que les mois finis (C02-148) : un mois commencé ou quitté en
+ * cours de route compte pour ses jours sous contrat, une absence déjà posée qui n'ouvre pas de droits est retirée.
+ */
+export function cpAccrual(
+  input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; unit: LeaveUnit },
+  months: readonly string[],
+): D {
+  const contracts = input.contracts.filter(cpEligible);
+  const byDay = absencesByDay(input.absences);
+  const rate = monthlyRate(input.unit);
+  return months.reduce((t, m) => {
+    const { days, weight } = accruingDays(contracts, byDay, m);
+    return t.plus(rate.times(weight).div(days));
+  }, ZERO);
+}
+
 /**
  * Compteurs CP d'un salarié à la date `today` (jour J, exclu des mois crédités : un mois l'est quand il est fini).
  * Les CP posés après `today` sont « à venir » : le solde prévisionnel les retire.
@@ -243,8 +297,7 @@ export function computeCp(input: {
   };
   if (!firstDates.length) return empty;
 
-  const byDay = new Map<string, LeaveAbsence[]>();
-  for (const a of absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), a]);
+  const byDay = absencesByDay(absences);
   const rate = monthlyRate(unit),
     max = maxPerPeriod(unit);
 
@@ -265,29 +318,7 @@ export function computeCp(input: {
       const month = `${y}-${String(m).padStart(2, "0")}`,
         last = monthEnd(month);
       if (last >= today) break;
-      const days = Number(last.slice(8, 10));
-      let weight = ZERO,
-        reduced = ZERO,
-        full = 0;
-      for (let k = 1; k <= days; k++) {
-        const day = `${month}-${String(k).padStart(2, "0")}`;
-        if (!eligibleContracts.some((c) => covers(c, day))) continue;
-        // Jour sans absence : 1 entier, compté à part (audit vitesse du 23/12/2026, mêmes totaux).
-        const off = byDay.get(day);
-        if (!off) {
-          full++;
-          continue;
-        }
-        let w = new D(1);
-        for (const a of off) {
-          const part = partValue(a.part);
-          if (CP_NOT_ACCRUING.has(a.kind)) w = w.minus(part);
-          else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
-        }
-        if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
-        weight = weight.plus(D.max(w, ZERO));
-      }
-      weight = weight.plus(full);
+      const { days, weight, reduced } = accruingDays(eligibleContracts, byDay, month);
       const acquired = rate.times(weight).div(days);
       raw = raw.plus(acquired);
       countedThrough = last;
