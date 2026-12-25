@@ -204,11 +204,14 @@ export default async function RhTransportsPage({
                       </td>
                       <td>
                         <Badge tone={TONE[st.tone] ?? "neutral"}>{st.label}</Badge>
-                        {r.issues.map((i) => (
-                          <span key={i} className="block text-xs text-muted">
-                            {i}
-                          </span>
-                        ))}
+                        {/* « Justificatif à vérifier » répéterait l'étiquette « À vérifier » juste au-dessus. */}
+                        {r.issues
+                          .filter((i) => i !== `Justificatif ${st.label.toLowerCase()}`)
+                          .map((i) => (
+                            <span key={i} className="block text-xs text-muted">
+                              {i}
+                            </span>
+                          ))}
                         {r.lastRequest && r.lastRequest.month === month && (
                           <span className="block text-xs text-muted">
                             {r.lastRequest.answer === "sans_abonnement"

@@ -9,7 +9,14 @@ import { END_REASONS } from "@/lib/services/team/team-contrats";
 import { shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { RectifyPositionFields } from "../contract-fields";
 import { dpaeVue } from "@/lib/team/dpae";
-import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
+import {
+  CDD_REASONS,
+  MEAL_BENEFITS,
+  categoryLabel,
+  contractKindLabel,
+  endAfterAmendments,
+  type contractChains,
+} from "@/lib/team/hr";
 import {
   DISPENSE_REASONS,
   TRANSPORT_KINDS,
@@ -102,7 +109,7 @@ function contractRows(c: Contract, rootStart: string, canSeePay: boolean): [stri
       ? [
           [
             "Fin",
-            `${shortDay(c.endDate)}${c.endReason && c.endReason !== "avenant" ? ` · ${END_REASONS.find((r) => r.code === c.endReason)?.label ?? ""}` : ""}`,
+            `${shortDay(c.endDate)}${c.endReason === "avenant" ? " · remplacé par l'avenant suivant" : c.endReason ? ` · ${END_REASONS.find((r) => r.code === c.endReason)?.label ?? ""}` : ""}`,
           ] as [string, React.ReactNode],
         ]
       : []),
@@ -201,6 +208,8 @@ export async function ContratsTab({
         .filter((c) => c.startDate > today && !contracts.some((x) => x.amendsId === c.id))
         .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null);
   const shown = current ?? upcoming;
+  // Fin réelle : un avenant à venir clôt la version en cours sans terminer le contrat (C02-189).
+  const real = shown ? endAfterAmendments(contracts, shown) : null;
   const shiftsLeft = canManage && !shown && e.archivedAt ? await shiftsLeftAfterExit(ctx, e.id) : null;
   const isLast = (c: Contract) => !contracts.some((x) => x.amendsId === c.id);
   const target =
@@ -278,7 +287,7 @@ export async function ContratsTab({
                     ]
                   : []),
                 // v0.283 : contrat déjà terminé à une date à venir → le suivant se saisit dès maintenant.
-                ...(canManage && current?.endDate
+                ...(canManage && current && real?.endDate
                   ? [{ href: `${base}&fenetre=nouveau`, label: "Nouveau contrat après celui-ci", icon: <Pencil /> }]
                   : []),
               ]}
@@ -287,7 +296,18 @@ export async function ContratsTab({
         }
       >
         {shown ? (
-          <KeyValues rows={contractRows(shown, rootOf(shown).startDate, canSeePay)} />
+          <KeyValues
+            rows={[
+              ...contractRows(
+                { ...shown, endDate: real!.endDate, endReason: real!.endReason },
+                rootOf(shown).startDate,
+                canSeePay,
+              ),
+              ...(real!.next
+                ? [["Avenant à venir", `À partir du ${shortDay(real!.next.startDate)}`] as [string, React.ReactNode]]
+                : []),
+            ]}
+          />
         ) : canManage && contracts.length > 0 && e.archivedAt ? (
           <div className="max-w-3xl space-y-4" data-after-exit>
             <p className="text-sm text-muted">
@@ -824,10 +844,10 @@ export async function ContratsTab({
           </Modal>
         ))}
 
-      {win === "nouveau" && current?.endDate && canManage && (
+      {win === "nouveau" && current && real?.endDate && canManage && (
         <Modal title="Nouveau contrat" closeHref={base}>
           <p className="mb-4 text-sm text-muted">
-            Le contrat en cours se termine le {day(current.endDate)}. Le nouveau contrat commence après cette date.
+            Le contrat en cours se termine le {day(real.endDate)}. Le nouveau contrat commence après cette date.
           </p>
           <AddContractForm employeeId={e.id} />
         </Modal>
