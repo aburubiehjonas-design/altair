@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3340.0)** : Aide, audit 360°, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
+**25/12/2026 (v0.2255.0)** : Aide, audit 360°, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
 **25/12/2026 (v0.3260.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
 **25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
 **25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
