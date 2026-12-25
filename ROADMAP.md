@@ -2,6 +2,9 @@
 
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 **25/12/2026 (v0.1556)** : Achats (audit 360°, tour 30) : mercuriales reçues par e-mail toutes lues, échecs signalés, fournisseur à choisir sur place.
+**25/12/2026 (v0.1564)** : Aide, audit 360°, tours 36 et 37 : aide relue pour 12 métiers, gestes sans le droit expliqués, mots de chaque page revus ; aide des tablettes et des cinq applications, six guides (277).
+
+**25/12/2026 (v0.1860)** : Aide, audit 360°, tour 35 : « Aide sur cette page » revue page par page, six guides (271), nouveautés 0.1458 à 0.1497 comparées aux guides.
 
 **25/12/2026 (v0.1557.0)** : cybersécurité, tour 43 : ALTAIR PDF borne la taille des pages rendues et les notes répétées (C13-118, C13-119).
 **25/12/2026 (v0.1562, numéro provisoire)** : audit 360°, chantier 06, tour 40 : registre de sécurité dans le dossier de l'inspection du travail, équipements remis dans l'archive du compte (C06-145, C06-146).
