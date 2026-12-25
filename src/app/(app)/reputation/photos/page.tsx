@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { Fragment } from "react";
@@ -26,6 +27,7 @@ import {
   sendToListingAction,
 } from "./actions";
 import { GooglePhotoUpload } from "./upload";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
@@ -96,7 +98,11 @@ export default async function GooglePhotosPage({
         </div>
       )}
       <Card>
-        <CardTitle hint="Un vrai titre (« Burger maison », « Terrasse au soleil ») permet aussi à ALTAIR d'en faire le sujet d'une actualité. Un nom de fichier (« IMG_1234 ») sert seulement d'image.">
+        <CardTitle
+          hint={fr(
+            "Un vrai titre (« Burger maison », « Terrasse au soleil ») permet aussi à ALTAIR d'en faire le sujet d'une actualité. Un nom de fichier (« IMG_1234 ») sert seulement d'image.",
+          )}
+        >
           {nombre(lib.photos.length)} photo{lib.photos.length > 1 ? "s" : ""} · {nombre(lib.unused)} jamais publiée
           {lib.unused > 1 ? "s" : ""}
         </CardTitle>
@@ -165,8 +171,9 @@ export default async function GooglePhotosPage({
                       submit="Renommer"
                       buttonClass={small}
                       className="flex items-end gap-2 space-y-0"
-                      hidden={{ id: p.id, tags: p.tags.join(", ") }}
+                      hidden={{ id: p.id }}
                     >
+                      <OpenedSince />
                       <Input
                         name="title"
                         defaultValue={p.title}

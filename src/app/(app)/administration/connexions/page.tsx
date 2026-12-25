@@ -13,6 +13,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { SETTINGS_TONE, type SettingsTone } from "@/components/ui/settings-list";
+import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { viewOf } from "@/lib/modules/packs";
 import { comptesARelier } from "@/lib/modules/comptes-a-relier";
@@ -55,6 +57,7 @@ function tokenState(list: readonly { status: string; hasToken: boolean }[]): Sta
 function Row({
   id,
   icon: Icon,
+  tone,
   title,
   hint,
   state,
@@ -63,6 +66,7 @@ function Row({
 }: {
   id: string;
   icon: LucideIcon;
+  tone: SettingsTone;
   title: string;
   hint: string;
   state: State | null;
@@ -73,7 +77,7 @@ function Row({
     <details id={`cx-${id}`} data-connection={id} open={open} className="group scroll-mt-24">
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-fg"
+          className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", SETTINGS_TONE[tone])}
           aria-hidden
         >
           <Icon className="h-5 w-5" />
@@ -101,6 +105,7 @@ function Row({
 function LinkRow({
   id,
   icon: Icon,
+  tone,
   title,
   hint,
   state,
@@ -108,6 +113,7 @@ function LinkRow({
 }: {
   id: string;
   icon: LucideIcon;
+  tone: SettingsTone;
   title: string;
   hint: string;
   state: State | null;
@@ -120,7 +126,10 @@ function LinkRow({
       href={href}
       className="flex min-h-16 scroll-mt-24 items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2" aria-hidden>
+      <span
+        className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", SETTINGS_TONE[tone])}
+        aria-hidden
+      >
         <Icon className="h-5 w-5" />
       </span>
       {/* Au téléphone, l'état passe sous l'explication : le nom garde toute la largeur. */}
@@ -230,11 +239,12 @@ export default async function ConnectionsPage({
           Demandez à la direction de relier les comptes du restaurant.
         </EmptyState>
       ) : (
-        <div className="max-w-3xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
+        <div className="max-w-2xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
           {google && (
             <Row
               id="google"
               icon={MapPin}
+              tone="marketing"
               title="Google"
               hint="Fiche, avis, réponses et actualités"
               state={googleState}
@@ -247,6 +257,7 @@ export default async function ConnectionsPage({
             <Row
               id="meta"
               icon={Share2}
+              tone="marketing"
               title="Facebook et Instagram"
               hint="Publications et statistiques, une connexion pour les deux"
               state={metaState}
@@ -259,6 +270,7 @@ export default async function ConnectionsPage({
             <Row
               id="xiaohongshu"
               icon={BookHeart}
+              tone="marketing"
               title="Xiaohongshu"
               hint="Le réseau des voyageurs chinois, un compte par établissement"
               state={countState(xhsAll.filter((x) => x.profile.linked).length, xhsAll.length)}
@@ -270,6 +282,7 @@ export default async function ConnectionsPage({
             <Row
               id="club"
               icon={Users}
+              tone="clients"
               title="Club des groupes"
               hint="Les groupes arrivent tout seuls, un compte par établissement"
               state={clubState}
@@ -281,8 +294,9 @@ export default async function ConnectionsPage({
             <LinkRow
               id="gmail"
               icon={Mail}
+              tone="reglages"
               title="Boîte Gmail d'envoi"
-              hint="Plannings, invitations et bons de commande envoyés depuis votre adresse"
+              hint="Plannings, invitations et commandes, depuis votre adresse"
               state={mailState}
               href="/equipe/emails"
             />
@@ -291,6 +305,7 @@ export default async function ConnectionsPage({
             <LinkRow
               id="cashpad"
               icon={Receipt}
+              tone="finance"
               title="Caisse Cashpad"
               hint="Ventes de chaque service, un accès par établissement"
               state={cashpadState}
@@ -301,6 +316,7 @@ export default async function ConnectionsPage({
             <LinkRow
               id="pennylane"
               icon={Landmark}
+              tone="finance"
               title="Pennylane"
               hint="Comptabilité et banque"
               state={pennylaneState}

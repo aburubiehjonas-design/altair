@@ -54,17 +54,31 @@ export const NATIONAL_EMERGENCY = [
   { label: "Police secours", phone: "17" },
 ] as const;
 
-/** « 0199004510 » et « +33 1 99 00 45 10 » s'écrivent « 01 99 00 45 10 » ; un numéro étranger ou court reste tel que saisi. Null si illisible. */
+/** « 0199004510 » et « +33 1 99 00 45 10 » s'écrivent « 01 99 00 45 10 » ; un numéro étranger ou court reste tel que saisi. Null si illisible ou incomplet. */
 export function formatPhone(raw: string | null | undefined): string | null {
   const text = (raw ?? "").trim();
   if (!text) return null;
   if (/[^\d+().\s/-]/.test(text)) return null;
   const digits = text.replace(/\(0\)/, "").replace(/[^\d+]/g, "");
-  const national = digits.replace(/^(?:\+33|0033)/, "0");
+  const national = digits.replace(/^(?:\+33|0033)0?/, "0");
   if (/^0[1-9]\d{8}$/.test(national)) return national.replace(/(\d{2})(?=\d)/g, "$1 ");
-  // Numéros courts (3 à 6 chiffres) et numéros étrangers (indicatif obligatoire).
-  if (/^\d{2,6}$/.test(digits)) return digits;
-  return /^(?:\+|00)\d{7,15}$/.test(digits) ? text.replace(/\s+/g, " ") : null;
+  // Un « +33 » incomplet n'est pas un numéro étranger : il ne répondrait pas le jour de la panne (C05-096).
+  if (/^(?:\+33|0033)/.test(digits)) return null;
+  // Numéros courts (2 à 6 chiffres, jamais en 0) et numéros étrangers (indicatif obligatoire, jamais en 0).
+  if (/^[1-9]\d{1,5}$/.test(digits)) return digits;
+  return /^(?:\+|00)[1-9]\d{6,14}$/.test(digits) ? text.replace(/\s+/g, " ") : null;
+}
+/** Ce qui manque à l'adresse donnée aux secours : elle s'imprimait sans la rue, sans le dire (C05-097). */
+export function addressGaps(a: { addressLine: string | null; postalCode: string | null; city: string | null }) {
+  return (
+    [
+      ["Rue", a.addressLine],
+      ["Code postal", a.postalCode],
+      ["Ville", a.city],
+    ] as const
+  )
+    .filter(([, value]) => !value?.trim())
+    .map(([label]) => label);
 }
 export const telHref = (phone: string) => `tel:${phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`;
 

@@ -198,7 +198,8 @@ export default async function ProductPage({
             canManage={canManage || hasPermission(s.ctx, "purchases.manage")}
           />
           {canManage && (
-            <div className="mt-4 max-w-xs">
+            <div className="mt-4 max-w-xs sm:hidden">
+              {/* Au téléphone la fiche est repliée : la famille se change ici. À l'ordinateur, elle est déjà dans la fiche. */}
               <FamilyPicker itemId={id} family={item.family} families={vocab.families} />
             </div>
           )}

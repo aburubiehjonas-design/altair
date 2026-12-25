@@ -72,7 +72,11 @@ export function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: A
 }
 
 /** Minutes planifiées des 11 semaines avant `monday`, gardées par salarié tant que rien n'y a changé (vitesse, tour 29). */
-const WEEKS_BEFORE = new LectureParPortee<readonly number[]>(["shifts", "clock_events", "planning_absences"], 6000);
+const WEEKS_BEFORE = new LectureParPortee<readonly number[]>(
+  ["shifts", "clock_events", "planning_absences"],
+  6000,
+  true,
+);
 
 async function weeksBefore(ctx: AccessContext, ids: string[], monday: string, dbx: DB) {
   // Minutes par salarié et par semaine, calculées en un seul passage (et non 11 parcours de l'historique par salarié).

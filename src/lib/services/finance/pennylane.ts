@@ -5,6 +5,7 @@
  * en garde une copie, et les compare à ses propres factures d'achat. Rien n'est jamais écrit dans Pennylane :
  * Pennylane reste la comptabilité officielle.
  */
+import { isPublicHost } from "@/lib/purchasing/supplier-logo-fetch";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
@@ -43,6 +44,7 @@ import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-jou
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { BOOKS_RECENT_MONTHS, booksMonthsToRead, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
 import { raisonLisible } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { PennylaneError };
 export const PENNYLANE_PROVIDER = "pennylane";
@@ -171,7 +173,7 @@ export function defaultFileFetcher(): FileFetcher {
     let next: string | null = url;
     let r: Response | null = null;
     for (let hop = 0; hop < 4 && next; hop++) {
-      if (!safeFileUrl(next)) return null;
+      if (!safeFileUrl(next) || !(await isPublicHost(new URL(next).hostname))) return null;
       r = await fetch(next, { signal: AbortSignal.timeout(20_000), cache: "no-store", redirect: "manual" });
       const loc: string | null = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
       next = loc ? new URL(loc, next).toString() : null;
@@ -635,7 +637,8 @@ export async function getPennylaneSettings(ctx: AccessContext, establishmentId: 
  * Remplacement d'un jeton (C19-051) : le nouveau est essayé d'abord. Refusé, l'ancien reste en place ; d'une autre société
  * Pennylane, il est refusé, sinon les factures des deux sociétés se mélangeraient.
  */
-export async function savePennylaneToken(
+export const savePennylaneToken = recommenceSiDoublon(savePennylaneTokenUneFois);
+async function savePennylaneTokenUneFois(
   ctx: AccessContext,
   establishmentId: string,
   rawToken: string,

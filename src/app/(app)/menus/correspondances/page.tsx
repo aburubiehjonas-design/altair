@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { addDays, formatEUR, formatQuantity, type Period } from "@/lib/finance";
+import { addDays, formatEUR, formatQuantity, readableQuantity, type Period } from "@/lib/finance";
 import { listProductMappings, listSoldProducts, type SoldProductRow } from "@/lib/services/purchasing/sales-recipes";
 import { COURSES, listRecipes } from "@/lib/services/purchasing/recipes";
 import { todayParis } from "@/lib/web/scope";
@@ -232,9 +232,11 @@ export default async function MappingsPage({
         <FigureCard figure={sold.coverage} />
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {sold.hasV2 ? unmapped.length : "Donnée manquante"}
-          </p>
+          {sold.hasV2 ? (
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{unmapped.length}</p>
+          ) : (
+            <p className="mt-2 text-sm font-semibold text-muted">Donnée manquante</p>
+          )}
           <p className="mt-2 text-xs text-muted">Sur la période, ventes détaillées par produit</p>
         </article>
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
@@ -317,7 +319,7 @@ export default async function MappingsPage({
                       <tr key={r.key} data-unmapped={r.label}>
                         <td className="min-w-40 font-medium">{r.label}</td>
                         <td className="text-muted">{r.code ?? "—"}</td>
-                        <td className="num text-right">{formatQuantity(r.quantity)}</td>
+                        <td className="num text-right">{readableQuantity(r.quantity)}</td>
                         <td className="num text-right text-muted">{r.lines}</td>
                         <td className="text-muted">{day(r.lastSale)}</td>
                         {sold.showAmounts && (

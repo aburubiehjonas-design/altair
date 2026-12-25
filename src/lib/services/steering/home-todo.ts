@@ -18,6 +18,7 @@ import {
   fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
+  fromHygieneTraining,
   fromMissingPapers,
   fromOpenGaps,
   fromWatchItem,
@@ -42,6 +43,7 @@ import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
 import { controlsIn } from "@/lib/haccp/now";
 import { serviceDay } from "@/lib/haccp/service-time";
+import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
 import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
@@ -51,13 +53,13 @@ import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
-import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { alertingPriceRises } from "@/lib/services/purchasing/price-rise-alerts";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
-import { listReviews } from "@/lib/services/marketing/reputation";
+import { unansweredReviews } from "@/lib/services/marketing/reputation";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -249,6 +251,17 @@ export async function homeTodo(
         ),
       );
 
+  if (packs.includes("haccp") && can("haccp.manage"))
+    for (const e of ests)
+      jobs.push(
+        safe("haccp", "formation-hygiene", async () =>
+          fromHygieneTraining((await personnelBoard(ctx, e.id, today)).status, {
+            establishmentId: e.id,
+            place: where(e.name),
+          }),
+        ),
+      );
+
   if (packs.includes("haccp") && can("haccp.view")) {
     const act = can("haccp.record");
     for (const e of ests)
@@ -326,12 +339,12 @@ export async function homeTodo(
     );
     jobs.push(
       safe("achats", "hausses", async () => {
-        const { alerts } = await priceRiseAlerts(ctx, today);
+        const { rising: alerts } = await alertingPriceRises(ctx, today);
         if (!alerts.length) return [];
         const names =
           alerts
             .slice(0, 2)
-            .map((a) => a.row.item.name)
+            .map((a) => a.item.name)
             .join(", ") + (alerts.length > 2 ? "…" : "");
         return [
           {
@@ -409,21 +422,20 @@ export async function homeTodo(
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(
       safe("marketing", "avis", async () => {
-        const { rows } = await listReviews(ctx, { selection: "all", filter: "a_repondre" }, today);
-        if (!rows.length) return [];
-        const low = rows.filter((r) => r.rating <= 2).length;
+        const { count, low } = await unansweredReviews(ctx, "all");
+        if (!count) return [];
         return [
           {
             key: "marketing-avis",
             module: "marketing" as const,
             level: "temps" as const,
-            title: rows.length > 1 ? `${rows.length} avis sans réponse` : "Avis sans réponse",
+            title: count > 1 ? `${count} avis sans réponse` : "Avis sans réponse",
             detail: low
               ? `dont ${plural(low, "avis à 1 ou 2 étoiles", "avis à 1 ou 2 étoiles")}`
               : "réponses prêtes à relire",
             date: null,
             amount: null,
-            minutes: Math.min(2 * rows.length, 30),
+            minutes: Math.min(2 * count, 30),
             href: "/reputation?f=a_repondre#avis",
             action: "Répondre",
           },

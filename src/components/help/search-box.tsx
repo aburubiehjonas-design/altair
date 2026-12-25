@@ -14,6 +14,8 @@ export function HelpSearch({
   action = "/aide",
   placeholder = "Ex. ajouter un frigo",
   found = null,
+  label = "Que voulez-vous faire ?",
+  hint = "Écrivez comme vous parlez, même avec des fautes.",
 }: {
   q: string;
   from?: string | null;
@@ -21,6 +23,9 @@ export function HelpSearch({
   placeholder?: string;
   /** Ce que la recherche a donné, en une phrase : un lecteur d'écran l'annonce dès que les réponses arrivent. */
   found?: string | null;
+  label?: string;
+  /** Ligne sous la case tant que rien n'est cherché. */
+  hint?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -38,7 +43,7 @@ export function HelpSearch({
   return (
     <form method="get" action={action} role="search" className="mb-6 max-w-3xl" data-help-search>
       <label htmlFor="aide-q" className="mb-2 block text-lead font-semibold text-fg">
-        Que voulez-vous faire ?
+        {label}
       </label>
       {from && <input type="hidden" name="depuis" value={from} />}
       <div className="flex gap-2">
@@ -65,7 +70,7 @@ export function HelpSearch({
         </button>
       </div>
       <p className="mt-2 min-h-5 text-meta text-muted" role="status">
-        {pending ? "Recherche…" : (found ?? "Écrivez comme vous parlez, même avec des fautes.")}
+        {pending ? "Recherche…" : (found ?? hint)}
       </p>
     </form>
   );

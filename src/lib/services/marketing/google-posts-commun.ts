@@ -3,7 +3,6 @@ import { eq, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
-
 import { PUBLISH_HOURS } from "@/lib/google/publishing";
 import { isHHMM } from "@/lib/social/rules";
 import { openBookingToken } from "@/lib/services/reservations/online-booking";

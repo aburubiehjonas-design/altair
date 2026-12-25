@@ -79,8 +79,10 @@ type PushState = "checking" | "unsupported" | "denied" | "ready" | "on" | "nativ
 /** Activer les notifications push sur ce navigateur (service worker + abonnement Web Push). */
 export function PushActivate({
   lost = [],
+  registered = true,
 }: {
   /** Noms des appareils retirés parce qu'ils ne répondaient plus. */ lost?: readonly string[];
+  /** La personne a au moins un appareil enregistré ici. */ registered?: boolean;
 }) {
   // Ce que le navigateur dit tout de suite ; l'abonnement existant se vérifie ensuite (asynchrone).
   const known = useClientValue<PushState | null>(() => {
@@ -133,7 +135,7 @@ export function PushActivate({
       }
     });
   // Place du bouton gardée pendant la vérification : le reste de la page ne descend pas quand il arrive.
-  if (state === "checking") return <div aria-hidden className="h-10" data-push-checking />;
+  if (state === "checking") return <div aria-hidden className="h-10 pointer-coarse:h-11" data-push-checking />;
   return (
     <div className="space-y-2 text-sm">
       {state === "app-old" && (
@@ -156,7 +158,7 @@ export function PushActivate({
               }
             })
           }
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {pending ? "Activation…" : "Activer sur ce téléphone"}
         </button>
@@ -178,9 +180,13 @@ export function PushActivate({
           type="button"
           onClick={activate}
           disabled={pending}
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
-          {pending ? "Activation…" : state === "on" ? "Réenregistrer cet appareil" : "Activer sur cet appareil"}
+          {pending
+            ? "Activation…"
+            : state === "on" && registered
+              ? "Réenregistrer cet appareil"
+              : "Activer sur cet appareil"}
         </button>
       )}
       {msg && (

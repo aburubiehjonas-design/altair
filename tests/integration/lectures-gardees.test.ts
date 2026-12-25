@@ -7,11 +7,12 @@ import { sql, type SQL } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
+import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
+import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { yearCounters } from "@/lib/services/finance/month-close";
@@ -286,6 +287,30 @@ describe("compteurs d'une année (Fin de mois)", () => {
   });
 });
 
+describe("heures gardées par salarié", () => {
+  it("un départ fait relire ses services : fiche archivée, contrat terminé (C02-179)", async () => {
+    const memoire = new LectureParPortee<number>(["shifts"], 10, true);
+    let relus: string[] = [];
+    const lire = async () => {
+      relus = [];
+      await memoire.lire(db, A.ctx.organizationId, "essai", [lea, max], async (ids) => {
+        relus = ids;
+        return new Map(ids.map((id) => [id, 1]));
+      });
+      return relus;
+    };
+    expect(await lire()).toHaveLength(2);
+    expect(await lire()).toEqual([]);
+    await run(sql`UPDATE employee_contracts SET end_date = '2026-06-30' WHERE employee_id = ${max}`);
+    expect(await lire()).toEqual([max]);
+    await run(sql`UPDATE employees SET archived_at = now() WHERE id = ${max}`);
+    expect(await lire()).toEqual([max]);
+    expect(await lire()).toEqual([]);
+    await run(sql`UPDATE employees SET archived_at = NULL WHERE id = ${max}`);
+    await run(sql`UPDATE employee_contracts SET end_date = NULL WHERE employee_id = ${max}`);
+  });
+});
+
 describe("achats d'une année", () => {
   const lire = (dbx: DB = db) => queryPurchaseLines(A.ctx, [est], YEAR, dbx);
   const org = () => A.ctx.organizationId,
@@ -393,6 +418,34 @@ describe("ventes et derniers prix", () => {
           VALUES (${org()}, ${est}, ${sup}, ${cmd}, 'F-3', '2026-06-03', 16, 0.88, 16.88, ${user()})`,
       ],
     ]);
+    expect(await lecturesDe("purchase_order_lines", lire)).toBe(0);
+  });
+
+  it("quantités achetées et premier achat : suivent factures et réceptions", async () => {
+    const item = sql`(SELECT id FROM purchase_items WHERE organization_id = ${org()} LIMIT 1)`,
+      sup = sql`(SELECT id FROM suppliers WHERE organization_id = ${org()} LIMIT 1)`,
+      cmd = sql`(SELECT id FROM purchase_orders WHERE organization_id = ${org()} AND number = 'BC-T32')`;
+    await run(sql`WITH o AS (INSERT INTO purchase_orders (organization_id, establishment_id, supplier_id, number, expected_date, created_by)
+          VALUES (${org()}, ${est}, ${sup}, 'BC-T32', '2026-02-01', ${user()}) RETURNING id)
+          INSERT INTO purchase_order_lines (organization_id, order_id, item_id, position, quantity, unit_price_ht, line_ht)
+          SELECT ${org()}, id, ${item}, 1, 4, 2, 8 FROM o`);
+    await run(sql`UPDATE purchase_order_lines SET received_quantity = 4 WHERE order_id = ${cmd}`);
+    const lire = async (dbx?: DB) => {
+      const q = await purchasedQuantitiesUnchecked(A.ctx, [est], "2026-01-01", "2026-12-31", dbx);
+      return [[...q.quantity].map(([id, v]) => [id, v.toString()]), [...q.first]];
+    };
+    await suivre(lire, [
+      [
+        "commande reçue, premier achat avancé",
+        () => sql`UPDATE purchase_orders SET status = 'received', received_date = '2026-02-01' WHERE id = ${cmd}`,
+      ],
+      [
+        "ligne de facture ajoutée",
+        () => sql`INSERT INTO purchase_invoice_lines (organization_id, invoice_id, position, label, category, quantity, unit, unit_price_ht, vat_rate, line_ht, item_id)
+          SELECT ${org()}, id, 9, 'Tomates', 'food', 5, 'kg', 10, 5.5, 50, ${item} FROM purchase_invoices WHERE organization_id = ${org()} AND invoice_number = 'F-2'`,
+      ],
+    ]);
+    expect(await lecturesDe("purchase_invoice_lines", lire)).toBe(0);
     expect(await lecturesDe("purchase_order_lines", lire)).toBe(0);
   });
 });

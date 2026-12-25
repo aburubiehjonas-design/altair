@@ -39,6 +39,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { importParsedSales } from "@/lib/services/finance/sales";
 import { Money, type Figure } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { CASHPAD_PROVIDER, CashpadError };
 
@@ -175,7 +176,8 @@ export async function getCashpadSettings(ctx: AccessContext, establishmentId: st
  * Enregistre les accès Cashpad d'un établissement (clé chiffrée), puis les essaie aussitôt par un vrai appel.
  * Dès que Cashpad répond, les ventes arrivent (montants lus × 1 000, selon la documentation officielle de Cashpad).
  */
-export async function saveCashpadAccess(
+export const saveCashpadAccess = recommenceSiDoublon(saveCashpadAccessUneFois);
+async function saveCashpadAccessUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { baseUrl: string; installationId: string; email: string; token: string },

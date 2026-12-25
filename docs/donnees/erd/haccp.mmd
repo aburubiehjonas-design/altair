@@ -389,6 +389,20 @@ erDiagram
     timestamptz validated_at
     timestamptz created_at
   }
+  haccp_sealed_archives {
+    uuid id PK
+    uuid organization_id FK
+    uuid source_establishment_id
+    text establishment_name
+    text kind
+    date period_from
+    date period_to
+    text verify_token
+    text sha256
+    integer bytes
+    timestamptz sealed_at
+    timestamptz created_at
+  }
   haccp_sealed_exports {
     uuid id PK
     uuid organization_id FK
@@ -1213,6 +1227,7 @@ erDiagram
   organizations ||--o{ haccp_late_alerts : "organization_id"
   organizations ||--o{ haccp_pms_profiles : "organization_id"
   organizations ||--o{ haccp_pms_versions : "organization_id"
+  organizations ||--o{ haccp_sealed_archives : "organization_id"
   organizations ||--o{ haccp_sealed_exports : "organization_id"
   organizations ||--o{ haccp_thermometers : "organization_id"
   organizations ||--o{ incidents : "organization_id"

@@ -516,7 +516,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Relier une sonde de température",
     steps: [
-      "Descendez à « Ajouter une sonde ». Sur un téléphone, ouvrez « Brancher une nouvelle sonde ».",
+      "Sur un téléphone, ouvrez « Brancher une nouvelle sonde ». Allez à « Ajouter une sonde ».",
       "Choisissez le frigo surveillé et donnez un nom à la sonde.",
       "Touchez « Créer la sonde et sa clé ».",
       "Recopiez la clé dans le réglage de votre sonde : les mesures arrivent ensuite toutes seules.",

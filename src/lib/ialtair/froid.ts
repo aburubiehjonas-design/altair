@@ -6,6 +6,7 @@ import {
   formatRange,
   formatTemperature,
   isConform,
+  productTempCheck,
 } from "@/lib/haccp/rules";
 import { toDecimal } from "@/lib/finance";
 import type { Definition } from "./savoir";
@@ -15,7 +16,7 @@ import type { Definition } from "./savoir";
  * conservation, elle, dépend de la recette et de l'étiquette : IA.LTAIR n'en donne aucune.
  */
 const DEMANDE_REPERE =
-  /(?<= |^)(?:quelle (?:est la )?temperature (?:\w+ ){0,3}?(?:pour|faut|doit|dois|garder|conserver|stocker|mettre|regler|servir|tenir|je sers|on sert|servir)|temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire|conseillee)|(?:doit|doivent) (?:etre|rester) a (?:combien|quelle temperature))(?= |$)/;
+  /(?<= |^)(?:quelle (?:est la )?temperature (?:\w+ ){0,3}?(?:pour|faut|doit|dois|garder|conserver|stocker|mettre|regler|servir|tenir|je sers|on sert|servir)|temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire|conseillee)|(?:doit|doivent) (?:etre|rester) a (?:combien|quelle temperature)|(?:quelle temperature|combien) (?:est ce que )?(?:je |on |faut il |dois je |doit on |il faut )?(?:dois |doit |faut )?(?:gard\w*|conserv\w*|stock(?:e|er|es|ent)|rang\w*))(?= |$)/;
 /** Un relevé, un jour ou une adresse : la mesure réelle ou la météo, et non le repère. */
 const MESURE =
   /(?<= |^)(?:hier|aujourd|ce matin|ce midi|ce soir|demain|semaine|releve\w*|mesure\w*|dehors|meteo|il fait|fait il|fera|actuel\w*|maintenant|en ce moment)(?= |$)/;
@@ -46,6 +47,10 @@ const PRODUITS: readonly [RegExp, string][] = [
   ],
   [/(?<= |^)(?:plats? (?:cuisines?|prepares?)|preparations?)(?= |$)/, "plat_prepare"],
   [/(?<= |^)surgeles?(?= |$)/, "surgele"],
+  [
+    /(?<= |^)(?:laits?|beurres?|yaourts?|fromages?|cremes? fraiches?|mozzarellas?|produits? laitiers?)(?= |$)/,
+    "laitier",
+  ],
   [/(?<= |^)glaces?(?= |$)/, "glace"],
 ];
 
@@ -94,7 +99,7 @@ function horsLimite(ecrit: string): Definition | null {
           : recu
             ? "Refusez le produit ou faites noter une réserve sur le bon de livraison, puis enregistrez la réception avec sa température."
             : "Ne le servez pas si vous ne savez pas depuis combien de temps. Notez le relevé et ce que vous avez fait."
-      }`,
+      }${p.basis === "etiquette" ? " La température écrite sur l'étiquette passe avant." : ""}`,
       page: {
         href: recu ? "/haccp/receptions" : "/haccp/temperatures",
         label: recu ? "Noter une réception" : "Noter un relevé",
@@ -173,11 +178,177 @@ function huileMesuree(texte: string): Definition | null {
 
 /** « Quelle température à cœur pour le poulet ? » : la cuisson, et non la température où il se garde. */
 const CUISSON = /(?<= |^)(?:a coeur|cui(?:t|re|s|sent|sson)|cuite?s?)(?= |$)/;
+const HACHE = /(?<= |^)(?:hachee?s?|burgers?|boulettes?|tartares?)(?= |$)/;
+const ENTIERE =
+  /(?<= |^)(?:steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|lieu|bar|dorades?|daurades?)(?= |$)/;
+/** Une viande ou un poisson nommé : un degré annoncé à son sujet parle de cuisson, jamais du seul service. */
+const PROTEINE =
+  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|nuggets?|tenders?|brochettes?|escalopes?|cotelettes?|jambons?|andouillettes?|boudins?|kebabs?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?)(?= |$)/;
+const BLANCHE =
+  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|lapins?|porcs?|cochons?|echine|travers|saucisses?|merguez|poissons?|saumons?|cabillauds?|thons?)(?= |$)/;
+/** Le froid ou l'arrivée : le degré annoncé n'est pas une cuisson. */
+const AU_FROID =
+  /(?<= |^)(?:livr\w*|arriv\w*|recue?s?|reception|frigos?|refrigerateurs?|chambres?|vitrines?|camion|transport|fournisseur|congel\w*|surgel\w*)(?= |$)/;
+const SOURCE_HACHE = {
+  label: "Santé.fr, les réflexes en cuisine",
+  url: "https://www.sante.fr/eviter-intoxications-alimentaires-gestes-simples/les-reflexes-en-cuisine",
+};
+const PAGE_PRODUIT = { href: "/haccp/temperatures-produit", label: "Contrôler un plat" };
+const HACHE_CUIT: Definition = {
+  titre: "Cuire la viande hachée",
+  texte:
+    "70 °C à cœur est conseillé pour les enfants, les femmes enceintes et les personnes fragiles. Pour les autres clients, suivez votre plan de maîtrise sanitaire. Mesurez au milieu du steak. Source : Santé.fr.",
+  page: PAGE_PRODUIT,
+  source: SOURCE_HACHE,
+};
+const PLAT_CHAUD =
+  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie)(?= |$)/;
+const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
+const HAUT = 63;
+
+/** « 60 degrés », « 60 à cœur », « 58 au centre » : la mesure annoncée, ou null. */
+const mesureDite = (texte: string) =>
+  /(?<= )(\d{1,3}(?:,\d)?) ?(?:°c?|degres?|c|(?:a|au) coeur|au (?:centre|milieu))(?= |$)/.exec(texte)?.[1] ??
+  // « Mon gratin sort du bain-marie à 65, je sers ? » : le mot « degrés » est sous-entendu entre 40 et 99.
+  /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$))/.exec(
+    texte,
+  )?.[1] ??
+  null;
+
+const SAIGNANT = /(?<= |^)(?:saignante?s?|bleue?s?|rosee?s?)(?= |$)/;
+const MONTER =
+  /(?<= |^)(?:mont\w*|atteindre|atteint|arriver|sortir|sors|sert|servir|sers|servie?s?|envoyer)(?= ).*(?<= )(?:combien|temperatures?|degres?)(?= |$)|(?<= |^)(?:temperatures?|degres?)(?= ).*(?<= )(?:mont\w*|atteindre|sortir|sert|servir|sers|servie?s?)(?= |$)/;
+
+/** « Le client veut son steak bleu », « le rôti de porc doit monter à combien ? » : la cuisson, sans degré annoncé. */
+function cuissonDemandee(texte: string, viande: boolean): Definition | null {
+  const hache = HACHE.test(texte) && !BLANCHE.test(texte);
+  if (MESURE.test(texte) || !(viande || hache) || AU_FROID.test(texte)) return null;
+  const saignant =
+    SAIGNANT.test(texte) &&
+    !/(?<= |^)(?:cordons?|sauces?|fromages?|vins?|bouteilles?|au bleu|du bleu|vend\w*|ventes?|combien|recettes?|fiches?|stocks?)(?= |$)/.test(
+      texte,
+    );
+  if (!saignant && !MONTER.test(texte)) return null;
+  if (hache) return HACHE_CUIT;
+  if (saignant && ENTIERE.test(texte) && !BLANCHE.test(texte))
+    return {
+      titre: "Servir une viande bleue ou saignante",
+      texte:
+        "C'est le choix du client pour une pièce entière (steak, entrecôte, magret), si votre plan de maîtrise sanitaire le prévoit. Saisissez bien toutes les faces. La viande hachée, c'est différent : 70 °C à cœur est conseillé pour les enfants, les femmes enceintes et les personnes fragiles.",
+      page: PAGE_PRODUIT,
+      source: SOURCE_HACHE,
+    };
+  return {
+    titre: "Température de cuisson",
+    texte: `Je ne donne pas de température de cuisson pour ce produit : suivez votre plan de maîtrise sanitaire et le guide de bonnes pratiques du restaurateur. Deux repères : une fois cuit, le plat se garde à ${HAUT} °C au moins jusqu'au service, et 70 °C à cœur est conseillé pour la viande hachée des personnes fragiles.`,
+    page: PAGE_PRODUIT,
+    certitude: "partielle",
+  };
+}
+
+/** Cuisson, réchauffage et service : une température haute. `undefined` : la question parle d'autre chose. */
+function plutotChaud(texte: string): Definition | null | undefined {
+  const rechauffer = RECHAUFFER.test(texte);
+  const viande = PROTEINE.test(texte);
+  const cuisson =
+    CUISSON.test(texte) || /(?<= )\d+(?: ?(?:°c?|degres?|c))? au (?:coeur|centre|milieu)(?= |$)/.test(texte);
+  if (/(?<= |^)(?:prix|coute\w*|vendu\w*|four|panne|marge|commande\w*)(?= |$)/.test(texte)) return undefined;
+  const lu = mesureDite(texte);
+  const t = lu ? toDecimal(lu.replace(",", ".")) : null;
+  // « Mon poulet rôti est à 68 degrés, je sers ? » : à plus de 40 °C, ce n'est plus un produit gardé au froid.
+  const cuire = !rechauffer && (cuisson || (viande && !!t?.gte(40) && !AU_FROID.test(texte)));
+  if (lu && t && (cuire || rechauffer || PLAT_CHAUD.test(texte)) && !MESURE.test(texte)) {
+    // À moins de 20 °C, on parle d'un plat froid : les autres règles répondent.
+    if (t.lt(20)) return undefined;
+    const vu = formatTemperature(lu.replace(",", "."));
+    const hache = HACHE.test(texte) && !BLANCHE.test(texte);
+    // Une viande entière se sert bleue ou saignante sur demande : 63 °C n'y est pas un minimum de cuisson.
+    if (cuire && !hache && t.lt(HAUT) && ENTIERE.test(texte))
+      return {
+        titre: "Température de cuisson",
+        texte: `${vu} : je ne peux pas dire si c'est assez. Une pièce entière se sert parfois rosée ou saignante, à la demande du client : votre plan de maîtrise sanitaire dit laquelle et comment. Pour la tenir au chaud, il faut ${HAUT} °C au moins.`,
+        page: PAGE_PRODUIT,
+        certitude: "partielle",
+      };
+    // Les 63 °C valent pour servir chaud un plat déjà cuit : ils ne disent jamais qu'une viande est assez cuite (CA15-63).
+    if (cuire && !hache && t.gte(HAUT))
+      return {
+        titre: "Température de cuisson",
+        texte: `${vu} : je ne peux pas dire si c'est assez cuit. ${HAUT} °C est le minimum pour servir chaud un plat déjà cuit, pas une température de cuisson. Pour la cuisson, suivez votre plan de maîtrise sanitaire ; en cas de doute, continuez à cuire, puis mesurez de nouveau au milieu du produit.`,
+        page: PAGE_PRODUIT,
+        certitude: "partielle",
+      };
+    const mini = hache ? 70 : HAUT;
+    const suite = hache
+      ? "Ce repère vaut surtout pour les enfants, les femmes enceintes et les personnes fragiles. Pour les autres clients, suivez votre plan de maîtrise sanitaire. Source : Santé.fr."
+      : cuire
+        ? "Ce minimum vaut pour servir chaud : pour cuire une volaille ou une viande, votre plan de maîtrise sanitaire peut demander plus."
+        : "Votre plan de maîtrise sanitaire passe avant.";
+    return {
+      titre: "Température d'un plat chaud",
+      texte: t.gte(mini)
+        ? `${vu} : c'est ${t.eq(mini) ? "juste" : "au-dessus"} ${hache ? `${t.eq(mini) ? "les" : "des"} 70 °C conseillés` : `${t.eq(mini) ? "le" : "du"} minimum de ${mini} °C`}. ${suite}`
+        : `${vu} : ce n'est pas assez, ${hache ? "il est conseillé d'atteindre 70 °C à cœur" : `il faut ${mini} °C au moins`}. ${cuire || hache ? "Continuez la cuisson, puis mesurez de nouveau au milieu du produit." : "Remontez-le vite en température, et jetez-le si vous ne savez pas depuis combien de temps il a refroidi."} ${suite}`,
+      page: PAGE_PRODUIT,
+      ...(hache ? { source: SOURCE_HACHE } : {}),
+    };
+  }
+  if (rechauffer && !MESURE.test(texte))
+    return {
+      titre: "Réchauffer un plat",
+      texte: `Jusqu'à ${HAUT} °C au moins, en moins d'une heure, puis servez-le le jour même. Un plat réchauffé ne se garde pas. C'est la règle de la restauration collective, et un bon repère pour tous. Source : arrêté du 21 décembre 2009, annexe IV.`,
+      page: PAGE_PRODUIT,
+    };
+  const sansChiffre = cuissonDemandee(texte, viande);
+  if (sansChiffre) return sansChiffre;
+  if (!cuisson) return undefined;
+  if (HACHE.test(texte) && /(?<= |^)(?:temperatures?|degres?|combien)(?= |$)/.test(texte)) return HACHE_CUIT;
+  return null;
+}
+
+/** « Mon plat est descendu à 10 °C en 3 heures, c'est bon ? » : comparé à la règle du refroidissement. */
+function refroidiEn(texte: string): Definition | null {
+  if (!/(?<= |^)(?:refroidi\w*|descend\w*|baisse|passe\w*)(?= |$)/.test(texte)) return null;
+  const m =
+    /(?<= )(?:a )?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c) (?:en|apres|au bout de) (\d{1,3}(?:,\d)?) ?(h(?:eures?)?|min(?:utes?)?)(?= |$)/.exec(
+      texte,
+    );
+  if (!m) return null;
+  const fin = m[1]!.replace(",", ".");
+  const minutes = toDecimal(m[2]!.replace(",", "."))
+    .times(m[3]!.startsWith("h") ? 60 : 1)
+    .toNumber();
+  const { conform, problems } = productTempCheck("refroidissement", String(HAUT), fin, minutes);
+  return {
+    titre: "Refroidir un plat",
+    texte: conform
+      ? "Oui, c'est dans la règle : moins de 10 °C en moins de deux heures. Gardez-le ensuite entre 0 et 3 °C. Source : arrêté du 21 décembre 2009."
+      : `Non : ${problems.join(" et ")}. Un plat cuit doit passer de ${HAUT} °C à moins de 10 °C en moins de deux heures. Jetez-le, sauf si votre plan de maîtrise sanitaire prévoit ce cas, et notez ce que vous avez fait. Source : arrêté du 21 décembre 2009.`,
+    page: { href: "/haccp/refroidissement", label: "Noter un refroidissement" },
+  };
+}
+
+const DECONGELER: Definition = {
+  titre: "Décongeler un produit",
+  texte:
+    "Au froid, entre 0 et 4 °C, jamais sur le plan de travail. Posez-le dans un bac qui recueille le jus, couvert, avec une étiquette et la date. Vous pouvez aussi le cuire encore congelé. Un produit décongelé ne se recongèle pas. Source : arrêté du 21 décembre 2009, annexe VI.",
+  page: { href: "/haccp/decongelation", label: "Noter une décongélation" },
+};
 
 export function temperatureConseillee(texte: string): Definition | null {
   const huile = huileMesuree(texte);
   if (huile) return huile;
-  if (CUISSON.test(texte)) return null;
+  const refroidi = refroidiEn(texte);
+  if (refroidi) return refroidi;
+  if (
+    /(?<= |^)decongel(?:e|er|ation|ent|ons)(?= |$)/.test(texte) &&
+    !/(?<= |^)(?:combien de (?:produits?|kilos?)|quels?|liste|registre|imprim\w*|etiquettes?|note\w*|hier|aujourd)(?= |$)/.test(
+      texte,
+    )
+  )
+    return DECONGELER;
+  const chaud = plutotChaud(texte);
+  if (chaud !== undefined) return chaud;
   if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
     return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);

@@ -17,7 +17,8 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { ProductPicker } from "@/components/purchasing/product-picker";
 import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
-import { useKeptSubmit, useShownMessage } from "@/components/ui/kept-submit";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useShownMessage } from "@/components/ui/shown-message";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
@@ -181,7 +182,7 @@ export function ProductForm({
             htmlFor="p-pack"
             aide="La façon dont le fournisseur vous le livre : carton de 6, sac de 25 kg, bidon de 5 L."
           >
-            Conditionnement d&apos;achat
+            Conditionnement
           </Label>
           <Input id="p-pack" name="packLabel" defaultValue={initial.packLabel} placeholder="Ex. Colis, Carton" />
         </div>

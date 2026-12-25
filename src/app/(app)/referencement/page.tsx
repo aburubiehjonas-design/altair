@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { Fragment } from "react";
@@ -185,7 +186,7 @@ export default async function SeoPage({
                 <li key={c.code} className="flex items-start gap-2 text-sm" data-check={c.code}>
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <b>{c.label}</b> · {c.advice}
+                    <b>{c.label}</b> · {fr(c.advice)}
                     {c.href &&
                       lienOuvrable(s.ctx, c.href) &&
                       (canStructure || !c.href.startsWith("/administration")) && (

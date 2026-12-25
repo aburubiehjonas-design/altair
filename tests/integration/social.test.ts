@@ -822,6 +822,46 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(audit).toHaveLength(1);
   });
 
+  it("page Facebook : seuls les champs touchés partent, les autres jours restent ceux en ligne (tour 55)", async () => {
+    const envois: Record<string, string>[] = [];
+    const meta: MetaFetcher = async (url, init) => {
+      if ((init?.method ?? "GET") === "POST") {
+        envois.push(Object.fromEntries(new URLSearchParams(String(init!.body))));
+        return Response.json({ success: true });
+      }
+      return Response.json({
+        id: "1",
+        name: "Page de test",
+        phone: "voir le site",
+        hours: { mon_1_open: "18:00", mon_1_close: "23:00", tue_1_open: "12:00", tue_1_close: "14:00" },
+      });
+    };
+    const jours = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => `h_${d}`);
+    const lu = { about: "Neuve", phone: "voir le site", website: "", email: "" };
+    const sauf = (...k: string[]) =>
+      new Set(["about", "phone", "website", "email", ...jours].filter((x) => !k.includes(x)));
+    const envoie = (hours: Record<string, string>, same: ReadonlySet<string>) =>
+      saveFacebookPage(A.ctx, est, { ...lu, hours }, db, meta, same);
+    // Présentation seule : ni le numéro mal écrit chez Facebook, ni les horaires ne partent.
+    expect(await envoie({}, sauf("about"))).toBe(true);
+    expect(envois.map(({ access_token: _, ...x }) => x)).toMatchObject([{ about: "Neuve" }]);
+    expect(envois[0]).not.toHaveProperty("phone");
+    expect(envois[0]).not.toHaveProperty("hours");
+    // Mardi touché : le lundi, changé par un collègue depuis, est repris tel qu'il est en ligne.
+    await envoie({ tue_1_open: "12:00", tue_1_close: "15:00" }, sauf("h_tue"));
+    expect(JSON.parse(envois[1]!.hours!)).toEqual({
+      mon_1_open: "18:00",
+      mon_1_close: "23:00",
+      tue_1_open: "12:00",
+      tue_1_close: "15:00",
+    });
+    // Mardi vidé : fermé.
+    await envoie({}, sauf("h_tue"));
+    expect(JSON.parse(envois[2]!.hours!)).toEqual({ mon_1_open: "18:00", mon_1_close: "23:00" });
+    expect(await envoie({}, sauf())).toBe(false);
+    expect(envois).toHaveLength(3);
+  });
+
   it("horaires saisis une fois (v0.635, MKX-12) : les horaires Google partent sur la page Facebook, audités", async () => {
     const week = {
       MONDAY: [],

@@ -1,6 +1,7 @@
 import { cn } from "@/components/ui/cn";
 import { EcranAJour } from "@/components/haccp/ecran-a-jour";
 import Link from "next/link";
+import { homeModules } from "@/lib/home/modules";
 import {
   Boxes,
   CalendarRange,
@@ -15,10 +16,8 @@ import {
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
-import { isCentralPurchasingPath } from "@/lib/purchasing/central";
-import { RecentPagesStrip } from "@/components/shell/recent-pages";
+import { RecentPagesStrip } from "@/components/shell/recent-pages-strip";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import {
   LEVELS,
@@ -28,6 +27,7 @@ import {
   emptyTodoMessage,
   fitInTime,
   laterText,
+  sortedByMoment,
   offersTimeChoice,
   formatMinutes,
   plural,
@@ -114,7 +114,6 @@ function TaskRow({ t }: { t: TodoTask }) {
  * tuiles en bas (nombre de tâches par module) ; la direction coche ses modules dans « Gérer mes modules ».
  */
 export function PacksHome({
-  ctx,
   firstName,
   packs,
   hiddenNotice,
@@ -123,7 +122,6 @@ export function PacksHome({
   longDay,
   canManage = false,
   manageOpen = false,
-  central = true,
   briefing = null,
   figures = null,
   setup = null,
@@ -133,8 +131,8 @@ export function PacksHome({
   displayOpen = false,
   placeName = null,
   administratifHref = null,
+  menuHref = {},
 }: {
-  ctx: AccessContext;
   firstName: string;
   packs: readonly PackCode[];
   hiddenNotice: boolean;
@@ -144,7 +142,6 @@ export function PacksHome({
   /** Peut changer les modules du compte (droit et tous les établissements). */
   canManage?: boolean;
   manageOpen?: boolean;
-  central?: boolean;
   /** « Aujourd'hui » : équipe, HACCP, livraisons et réservations du jour. */
   briefing?: React.ReactNode;
   /** « En bref » et « Chiffres clés » (pack Finance et droits ventes et finance). */
@@ -162,11 +159,12 @@ export function PacksHome({
   placeName?: string | null;
   /** Page d'ouverture d'Administratif, commun à tous les comptes ; null si la personne n'y a pas accès. */
   administratifHref?: string | null;
+  /** Page ouverte par le menu pour chaque module, la même que dans l'accueil. */
+  menuHref?: Partial<Record<string, string>>;
 }) {
   // Audit design D-01 (v0.751) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
-  const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
-    (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
-  );
+  // Un module fermé à cette personne se dit en une ligne : ses tuiles grises sans effet prenaient la place (C08-158).
+  const { open, closed } = homeModules(packs, NAV_ORDER, menuHref);
   const { shown, hidden: later, hiddenUrgent } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);
   const urgent = todo.tasks.some((t) => t.level === "urgent");
@@ -287,7 +285,8 @@ export function PacksHome({
                   {time === null
                     ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}`
                     : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
-                  {todo.tasks.length > 1 && (
+                  {/* « équipe et finance d'abord » n'a de sens que si l'ordre départage plusieurs modules (C08-160). */}
+                  {sortedByMoment(todo.tasks) && (
                     <span className="max-sm:hidden" data-home-moment={todo.moment.code}>
                       {" "}
                       · {todo.moment.label}
@@ -421,18 +420,13 @@ export function PacksHome({
                 className={cn(
                   "mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,30%),1fr))] xl:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))]",
                   // Six tuiles sur une ligne coupaient « Administratif » en deux : deux lignes de trois.
-                  mine.length + (administratifHref ? 1 : 0) < 6 &&
+                  open.length + (administratifHref ? 1 : 0) < 6 &&
                     "md:max-xl:grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))]",
                 )}
                 data-packs-home
               >
-                {mine.map((p) => {
+                {open.map(({ p, href }) => {
                   const I = PACK_ICON[p.code];
-                  // Restaurants (v0.235) : sans les écrans réservés à l'administration ALTAIR (tableau de bord Achats, stock, factures).
-                  const links = p.shortcuts.filter(
-                    (x) => hasPermission(ctx, x.permission) && (central || !isCentralPurchasingPath(x.href)),
-                  );
-                  const main = links.find((x) => x.href === p.dashboard) ?? links[0];
                   const n = todo.byModule[p.code] ?? 0;
                   const body = (
                     <>
@@ -450,26 +444,10 @@ export function PacksHome({
                       )}
                     </>
                   );
-                  return main ? (
-                    <Link
-                      key={p.code}
-                      href={main.href}
-                      data-pack={p.code}
-                      style={toneStyle(p.code)}
-                      className={MODULE_TILE}
-                    >
+                  return (
+                    <Link key={p.code} href={href} data-pack={p.code} style={toneStyle(p.code)} className={MODULE_TILE}>
                       {body}
                     </Link>
-                  ) : (
-                    <span
-                      key={p.code}
-                      data-pack={p.code}
-                      style={toneStyle(p.code)}
-                      className="flex min-h-14 flex-wrap items-center gap-x-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-meta font-semibold text-muted"
-                    >
-                      {body}
-                      <span className="basis-full text-xs font-normal">Pas inclus dans votre accès</span>
-                    </span>
                   );
                 })}
                 {administratifHref && (
@@ -497,6 +475,11 @@ export function PacksHome({
                   </Link>
                 )}
               </div>
+              {closed.length > 0 && (
+                <p className="mt-2 text-meta text-muted" data-packs-closed>
+                  Pas dans votre accès : {closed.join(", ")}.
+                </p>
+              )}
             </>
           )}
         </div>

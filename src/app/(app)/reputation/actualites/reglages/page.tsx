@@ -306,8 +306,8 @@ export default async function GooglePostSettingsPage({
               buttonClass={primary}
             >
               <p className="text-sm">
-                Les actualités préparées par ALTAIR partent à leur heure sans validation. Désactiver : celles déjà
-                planifiées sans validation repassent « à valider ».
+                Les actualités préparées par ALTAIR partent à leur heure sans validation, sauf si elles parlent
+                d&apos;alcool. Désactiver : celles déjà planifiées sans validation repassent « à valider ».
               </p>
             </ActionForm>
           ) : !canAuto ? (

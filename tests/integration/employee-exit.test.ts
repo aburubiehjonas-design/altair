@@ -1,12 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract, endContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
-import { setEmployeeArchived } from "@/lib/services/team/team-depart";
+import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { punch } from "@/lib/services/team/clock";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { monthCloseView } from "@/lib/services/finance/month-close";
+import { workedDays } from "@/lib/services/team/hour-bank";
+import { leaveDetail } from "@/lib/services/team/leave";
+import { payrollMonth } from "@/lib/services/team/payroll";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
@@ -158,6 +163,147 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2099-07-01" });
     const again = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
     expect(again.shiftsLeft).toBeNull();
+  });
+
+  it("heures prévues après le départ : hors de la préparation de la paie, sauf service pointé ou validé (C02-179)", async () => {
+    const e = await employee();
+    const shift = (date: string, validatedAt: Date | null = null) =>
+      db.insert(schema.shifts).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: e.id,
+        team: "Cuisine",
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        breakMinutes: 0,
+        createdBy: A.ctx.userId,
+        validatedAt,
+      });
+    const counted = async () =>
+      (
+        await db
+          .select({ date: schema.shifts.date })
+          .from(schema.shifts)
+          .where(and(eq(schema.shifts.employeeId, e.id), expectedShift()))
+          .orderBy(schema.shifts.date)
+      ).map((x) => x.date);
+    await shift("2026-10-09");
+    await shift("2026-10-12");
+    await shift("2026-10-13");
+    await shift("2026-10-14", new Date());
+    await db.insert(schema.clockEvents).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: e.id,
+      kind: "in",
+      at: new Date("2026-10-13T08:00:00Z"),
+      day: "2026-10-13",
+      source: "borne",
+      createdBy: A.ctx.userId,
+    });
+    expect(await counted()).toHaveLength(4);
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-10", endReason: "demission" });
+    expect(await counted()).toEqual(["2026-10-09", "2026-10-13", "2026-10-14"]);
+    // Réembauché ce jour-là : le service est de nouveau attendu.
+    await addContract(A.ctx, e.id, { ...cdi, startDate: "2026-10-12" });
+    expect(await counted()).toHaveLength(4);
+  });
+
+  it("CDD fini, sorti des effectifs, la personne continue : ses shifts passés sont signalés en fin de mois (C02-181)", async () => {
+    const e = await employee();
+    const rouge = async () =>
+      (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "apres-contrat")?.detail ?? null;
+    await db.insert(schema.shifts).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: e.id,
+      team: "Cuisine",
+      date: "2026-10-22",
+      startTime: "10:00",
+      endTime: "15:00",
+      breakMinutes: 0,
+      createdBy: A.ctx.userId,
+    });
+    expect(await rouge()).toBeNull();
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-20", endReason: "fin_cdd" });
+    expect(await rouge()).toContain("(22/10) : heures non comptées");
+    await addContract(A.ctx, e.id, { ...cdi, startDate: "2026-10-21" });
+    expect(await rouge()).toBeNull();
+  });
+
+  it("bande d'heures : l'année gardée en mémoire est refaite après une sortie, sans autre changement (C02-179)", async () => {
+    const [a, b] = [await employee(), await employee()];
+    await db.insert(schema.shifts).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: a.id,
+      team: "Cuisine",
+      date: "2026-10-27",
+      startTime: "10:00",
+      endTime: "15:00",
+      breakMinutes: 0,
+      createdBy: A.ctx.userId,
+    });
+    const minutes = async () =>
+      (await workedDays(A.ctx, [a.id, b.id], "2026-01-01", "2026-12-31", db)).reduce((t, d) => t + d.minutes, 0);
+    expect(await minutes()).toBe(300);
+    await endContract(A.ctx, a.contractId, { endDate: "2026-10-25", endReason: "demission" });
+    expect(await minutes()).toBe(0);
+  });
+
+  it("congé resté au planning après le départ : hors de l'export de paie et du solde de congés (C02-180)", async () => {
+    const e = await employee();
+    for (const date of ["2026-10-08", "2026-10-20", "2026-10-21"])
+      await db.insert(schema.planningAbsences).values({
+        organizationId: A.org.id,
+        employeeId: e.id,
+        date,
+        kind: "conge_paye",
+        createdBy: A.ctx.userId,
+      });
+    const read = async () => {
+      const { rows } = await payrollMonth(A.ctx, est, "2026-10");
+      const { row } = (await leaveDetail(A.ctx, e.id, { today: "2026-11-02" }))!;
+      return { paie: rows.find((r) => r.employee.id === e.id)?.absences.conge_paye, solde: Number(row.cp!.total) };
+    };
+    const before = await read();
+    expect(before.paie).toBe(3);
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-10", endReason: "demission" });
+    const after = await read();
+    expect(after.paie).toBe(1);
+    await db
+      .delete(schema.planningAbsences)
+      .where(and(eq(schema.planningAbsences.employeeId, e.id), gt(schema.planningAbsences.date, "2026-10-10")));
+    expect(await read()).toEqual(after); // le même solde qu'en retirant ces congés à la main
+  });
+
+  it("fiche d'un salarié sorti : les shifts posés après son départ restent signalés (C02-175)", async () => {
+    const e = await employee();
+    const shift = (date: string) =>
+      db
+        .insert(schema.shifts)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          employeeId: e.id,
+          team: "Cuisine",
+          date,
+          startTime: "10:00",
+          endTime: "15:00",
+          breakMinutes: 0,
+          createdBy: A.ctx.userId,
+        })
+        .returning({ id: schema.shifts.id });
+    await shift("2026-10-30");
+    const [late] = await shift("2099-07-02");
+    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toBeNull(); // encore dans l'équipe
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-31", endReason: "demission" });
+    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toEqual({ count: 1, first: "2099-07-02" });
+    expect(await shiftsLeftAfterExit(B.ctx, e.id)).toBeNull();
+    await expect(shiftsLeftAfterExit(as("accountant"), e.id)).rejects.toThrow();
+    await db.delete(schema.shifts).where(eq(schema.shifts.id, late!.id));
+    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toBeNull();
   });
 
   it("planificateur : le lendemain de la fin, la fiche sort et l'accès et le PIN sont retirés (audit sans auteur), une seule fois", async () => {

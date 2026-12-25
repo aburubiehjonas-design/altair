@@ -456,6 +456,10 @@ const qi = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 async function purgeOrganizationData(tx: Tx, orgId: string) {
   if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   await tx.execute(sql`SELECT set_config('altair.purge_organization', ${orgId}, true)`);
+  // Attend les écritures en cours, puis retient les suivantes : sans ces verrous, un restaurant qui enregistre sans arrêt
+  // annulait l'effacement à chaque essai (CA14-03). Jamais sur `organizations`, lue par le journal d'audit (K-806).
+  await tx.execute(sql`SELECT id FROM companies WHERE organization_id = ${orgId} ORDER BY id FOR UPDATE`);
+  await tx.execute(sql`SELECT id FROM establishments WHERE organization_id = ${orgId} ORDER BY id FOR UPDATE`);
   const fks = (
     await tx.execute(sql`
     SELECT cc.relname AS child, a.attname AS col, pc.relname AS parent, pa.attname AS pcol, c.confdeltype::text AS action

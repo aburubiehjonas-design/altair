@@ -223,6 +223,12 @@ describe("trésorerie automatique depuis Pennylane", () => {
       saveCashSettings({ ...A.ctx, role: "staff" }, est, { vatRegime: "monthly", vatDueDay: "19" }),
     ).rejects.toThrow(PermissionDeniedError);
     await expect(saveCashSettings(A.ctx, est, { vatRegime: "monthly" })).rejects.toThrow(/jour d'échéance/);
+    // Un jour sans régime disparaissait sans un mot (C19-235) ; retirer le régime sans toucher au jour reste permis.
+    await expect(saveCashSettings(A.ctx, est, { vatRegime: "", vatDueDay: "19" })).rejects.toThrow(
+      /Choisissez aussi la déclaration de TVA/,
+    );
+    await saveCashSettings(A.ctx, est, { vatRegime: "", vatDueDay: "19" }, undefined, new Set(["vatDueDay"]));
+    expect(await getCashSettings(A.ctx, est)).toMatchObject({ vatRegime: null, vatDueDay: null });
   });
 
   it("solde, classement, rapprochements, échéancier, TVA et prévision calculés seuls après la synchronisation", async () => {

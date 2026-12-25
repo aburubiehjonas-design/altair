@@ -14,6 +14,7 @@ import { Money } from "@/lib/finance";
 import { isBankCategory, categorize, DEFAULT_RULES } from "@/lib/bank/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, requireAllEstablishments } from "@/lib/services/core/scope";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { amountStr, isoDate, loadAccount, BankError, isUuid } from "@/lib/services/finance/bank-commun";
 
 export const accountSchema = z.object({
@@ -188,7 +189,8 @@ export async function listRules(ctx: AccessContext, dbx: DB = defaultDb) {
     .orderBy(asc(schema.bankRules.keyword));
 }
 
-export async function addRule(
+export const addRule = recommenceSiDoublon(addRuleUneFois);
+async function addRuleUneFois(
   ctx: AccessContext,
   input: z.input<typeof ruleSchema>,
   opts: { applyToExisting?: boolean } = {},

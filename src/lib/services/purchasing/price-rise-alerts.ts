@@ -72,10 +72,28 @@ const price = (v: D | string) => {
   return (d.decimalPlaces() < 2 ? d.toFixed(2) : d.toString()).replace(".", ",");
 };
 
-export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+/** Plus gros surcoût annuel d'abord ; sans impact chiffrable, par hausse décroissante. */
+const byYearlyCost = (a: PriceRiseRow, b: PriceRiseRow) => {
+  const val = (f: Figure) => (f.value === null ? null : new D(f.value));
+  const x = val(a.impact),
+    y = val(b.impact);
+  if (x && y) return y.comparedTo(x);
+  if (x || y) return x ? -1 : 1;
+  return (b.measure.pct ?? new D(0)).comparedTo(a.measure.pct ?? new D(0));
+};
+
+/** Produits en hausse au-delà du seuil, dans l'ordre des alertes, sans fiches ni offres : assez pour l'accueil (C10-056). */
+export async function alertingPriceRises(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const { rows, control } = await organizationPriceRises(ctx, today, {}, dbx);
-  const rising = rows.filter((r) => r.alert && r.measure.reference && r.measure.current);
+  return {
+    rising: rows.filter((r) => r.alert && r.measure.reference && r.measure.current).sort(byYearlyCost),
+    control,
+  };
+}
+
+export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+  const { rising, control } = await alertingPriceRises(ctx, today, dbx);
   const [org] = await dbx
     .select({ name: schema.organizations.name, isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -209,15 +227,6 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
     };
   });
 
-  // Plus gros surcoût annuel d'abord ; sans impact chiffrable, par hausse décroissante.
-  const val = (f: Figure) => (f.value === null ? null : new D(f.value));
-  alerts.sort((a, b) => {
-    const x = val(a.row.impact),
-      y = val(b.row.impact);
-    if (x && y) return y.comparedTo(x);
-    if (x || y) return x ? -1 : 1;
-    return (b.row.measure.pct ?? new D(0)).comparedTo(a.row.measure.pct ?? new D(0));
-  });
   return {
     alerts,
     control,

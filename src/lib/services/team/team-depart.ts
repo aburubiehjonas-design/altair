@@ -1,13 +1,45 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { type PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { mapLimit } from "@/lib/db/concurrency";
-import { and, eq, sql, type SQL, isNotNull } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, min, sql, type SQL } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { type ExitOutcome, offboardEmployee } from "@/lib/services/team/employee-exit";
 import { loadEmployee, TeamError, today, isUuid } from "@/lib/services/team/team-commun";
+
+/** Shifts encore posés après le dernier jour d'un salarié parti : le planning ne les retire pas tout seul. */
+export async function shiftsAfter(tx: Pick<DB, "select">, organizationId: string, employeeId: string, endDate: string) {
+  const [left] = await tx
+    .select({ count: count(), first: min(schema.shifts.date) })
+    .from(schema.shifts)
+    .where(
+      and(
+        eq(schema.shifts.organizationId, organizationId),
+        eq(schema.shifts.employeeId, employeeId),
+        gt(schema.shifts.date, endDate),
+      ),
+    );
+  return left?.count && left.first ? { count: left.count, first: left.first } : null;
+}
+
+/** Même rappel sur la fiche d'un salarié sorti : le message de fin de contrat, lui, disparaît avec la fenêtre (C02-175). */
+export async function shiftsLeftAfterExit(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const E = schema.employees,
+    C = schema.employeeContracts;
+  const [e] = await dbx
+    .select({ establishmentId: E.establishmentId, archivedAt: E.archivedAt })
+    .from(E)
+    .where(and(eq(E.id, employeeId), eq(E.organizationId, ctx.organizationId)));
+  if (!e?.archivedAt) return null;
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  const ends = await dbx.select({ end: C.endDate }).from(C).where(eq(C.employeeId, employeeId));
+  const last = ends.map((x) => x.end).sort((a, b) => (b ?? "9999").localeCompare(a ?? "9999"))[0];
+  return last ? shiftsAfter(dbx, ctx.organizationId, employeeId, last) : null;
+}
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */
 export async function setEmployeeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {

@@ -43,7 +43,7 @@ export async function createFixedChargeAction(_prev: FormState, form: FormData):
     };
   }
   revalidatePath("/", "layout");
-  return { status: "success", message: `${kind.label} ajouté(e) aux charges fixes.` };
+  return { status: "success", message: `Charge fixe ajoutée : ${kind.label}.` };
 }
 
 /** Retrait d'une charge fixe saisie : suppression logique tracée (motif conservé dans l'audit). */

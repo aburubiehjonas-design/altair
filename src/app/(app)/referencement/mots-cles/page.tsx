@@ -211,7 +211,7 @@ export default async function MotsClesPage({
 
       <Card className="mb-6" data-keyword-plan>
         <CardTitle
-          hint={`${pluriel(k.chosen.length, "mot-clé choisi")} sur ${k.chosenMax} · ${pluriel(k.plan.keywords.length, "proposition")}`}
+          hint={`${pluriel(k.chosen.length, "mot-clé choisi", "mots-clés choisis")} sur ${k.chosenMax} · ${pluriel(ideas.length, "autre proposition", "autres propositions")}`}
         >
           Votre plan de mots-clés
         </CardTitle>

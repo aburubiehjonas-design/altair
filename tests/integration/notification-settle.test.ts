@@ -293,6 +293,16 @@ describe("alertes réglées", () => {
     expect(await unread()).toEqual(["équipe"]);
   });
 
+  it("« Pensez à pointer » d'un service passé ne compte plus, celui du responsable reste", async () => {
+    const N = schema.notifications;
+    await put("oubli_pointage", "/mon-planning/pointer", "hier");
+    await put("oubli_pointage", `/pointeuse/emargement?e=${est}`, "équipe");
+    await db.update(N).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    await put("oubli_pointage", "/mon-planning/pointer", "aujourd'hui");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["aujourd'hui", "équipe"]);
+  });
+
   it.each([
     ["temperature_hors_plage", "releve_hors_plage", "huile"],
     ["temperature_hors_plage", "sonde_hors_plage", "sonde_muette"],

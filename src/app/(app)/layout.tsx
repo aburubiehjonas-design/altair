@@ -40,6 +40,7 @@ import {
   BackCloses,
   FocusOnScreen,
   FloatingDetails,
+  KeepAwake,
   KeepFolds,
   RestaurantWatch,
   SearchOnTop,
@@ -68,12 +69,11 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
-  KeepAwake,
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
-  StoreAppLinkGuard,
   TabletTabs,
+  StoreAppLinkGuard,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
@@ -88,17 +88,8 @@ import { IdeaLink } from "@/components/shell/idea-link";
 import { MY_HELP } from "@/components/help/open";
 import { HelpTrigger, PageHelp } from "@/components/help/page-help";
 import { QuickSearch } from "@/components/shell/quick-search";
+import { initiales } from "@/lib/format/initiales";
 import { switchRestaurantAction } from "./restaurant-actions";
-
-/** Initiales de la pastille de profil (deux lettres au plus). */
-const initials = (name: string) =>
-  name
-    .replace(/[^\p{L}\s-]/gu, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("") || "?";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
@@ -320,7 +311,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
       {storeApp?.code !== "commande" && !planningOnly && <NotificationBell initial={notes} />}
       <AccountMenu
-        initials={initials(s.user.displayName)}
+        initials={initiales(s.user.displayName)}
         photo={photoUrl(s.user.id, s.user.photoAt)}
         name={s.user.displayName}
         role={ROLE_LABEL[s.ctx.role]}
@@ -353,7 +344,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         title="Mon compte"
       >
         <Avatar
-          initials={initials(s.user.displayName)}
+          initials={initiales(s.user.displayName)}
           photo={photoUrl(s.user.id, s.user.photoAt)}
           className="h-8 w-8 font-display text-xs"
         />

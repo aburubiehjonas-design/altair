@@ -9,7 +9,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { treasury } from "@/lib/services/finance/bank-tresorerie";
 import { dayAgenda } from "@/lib/services/reservations/reservations-agenda";
-import { listReviews } from "@/lib/services/marketing/reputation";
+import { reviewFigures } from "@/lib/services/marketing/reputation";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import { dayTasks } from "@/lib/services/steering/tasks";
 
@@ -91,7 +91,7 @@ export async function dashboardTiles(
 
   let reviews: ReviewTile | null = null;
   if (can("reviews.view") && establishmentIds.length) {
-    const { stats } = await listReviews(ctx, { selection }, today, dbx);
+    const stats = await reviewFigures(ctx, selection, today, dbx);
     reviews = {
       average: stats.average,
       count: stats.count,

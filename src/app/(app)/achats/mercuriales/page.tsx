@@ -191,6 +191,7 @@ export default async function MercurialesPage({
               {/* v0.351 : un seul bouton « Exporter » (fournisseur, catégorie ou tout ; Excel, CSV ou PDF). */}
               {offers.length > 0 && (
                 <MercurialeExport
+                  key={`${chosen?.id}|${famille}|${view}`}
                   view={view}
                   q={sp.q?.trim() || null}
                   supplierId={chosen?.id ?? null}

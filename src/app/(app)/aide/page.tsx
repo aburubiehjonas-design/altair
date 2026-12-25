@@ -70,7 +70,7 @@ export default async function AidePage({
   const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
   const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
   const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
-  const locked = !hits || own || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+  const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
   const found =
     other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
   const categories = menuCategories(s);
@@ -163,7 +163,7 @@ export default async function AidePage({
         {!away && hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>
-            {!other && <UnknownWords words={hits.unknown} />}
+            {!other && !locked && <UnknownWords words={hits.unknown} />}
             <GuideList guides={hits.guides} />
           </Card>
         )}
@@ -236,7 +236,10 @@ export default async function AidePage({
   function home() {
     const here = from ? guidesForPage(from, guides) : [];
     const words = from ? termsForPage(from) : [];
-    const start = guides.filter((g) => g.area === "depart");
+    const first = guides.filter((g) => g.area === "depart");
+    // Tour 49 : au téléphone, sept lignes repoussaient les modules. Les gestes sur les accès se rangent ensemble.
+    const access = first.filter((g) => g.needs.includes("members.manage") && g.slug !== "inviter-un-collegue");
+    const start = access.length > 1 ? first.filter((g) => !access.includes(g)) : first;
     const mail = EDITOR.email;
     const links = [
       ...(search
@@ -291,6 +294,13 @@ export default async function AidePage({
             <Card data-aide-depart>
               <CardTitle>Premiers pas</CardTitle>
               <GuideList guides={start} columns />
+              {access.length > 1 && (
+                <div className="border-t border-border">
+                  <Fold title="Gérer les accès de l'équipe" hint={`${access.length} guides`}>
+                    <GuideList guides={access} columns />
+                  </Fold>
+                </div>
+              )}
             </Card>
           )}
           {areas.length > 0 && (
@@ -363,7 +373,10 @@ export default async function AidePage({
               </Link>
             </div>
           </Card>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1" data-aide-links>
+          <ul
+            className="grid max-sm:divide-y max-sm:divide-border max-sm:overflow-hidden max-sm:rounded-[var(--radius-card)] max-sm:border max-sm:border-border max-sm:bg-surface sm:grid-cols-2 sm:gap-3 lg:grid-cols-1"
+            data-aide-links
+          >
             {[
               {
                 href: "/aide/lexique",
@@ -376,7 +389,7 @@ export default async function AidePage({
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  className="flex h-full items-start gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 hover:border-accent"
+                  className="flex h-full items-start gap-3 bg-surface px-4 py-3 hover:border-accent sm:rounded-[var(--radius-card)] sm:border sm:border-border sm:p-4"
                 >
                   <l.icon className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
                   <span className="min-w-0">
