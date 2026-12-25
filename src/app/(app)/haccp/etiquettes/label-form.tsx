@@ -385,7 +385,9 @@ export function LabelForm({
                 data-label-choice={c.name}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-between gap-2 rounded-2xl border border-border bg-surface p-3 text-left shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 active:bg-accent-soft"
               >
-                <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{c.name}</span>
+                <span className="line-clamp-2 min-w-0 max-w-full wrap-anywhere text-body font-semibold leading-snug text-fg">
+                  {c.name}
+                </span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">
                   {c.days !== null ? (
                     <span className="rounded-full bg-success/15 px-2 py-0.5 font-semibold text-success">

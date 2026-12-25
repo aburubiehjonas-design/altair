@@ -726,3 +726,9 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     color: var(--text-muted);
   }
 }
+
+/* Annulation ouverte en bas d'un tableau : le tableau défile en largeur, il coupait le formulaire et
+   « Confirmer » restait caché dessous (appli HACCP, tour 46). La place est réservée tant que le volet est ouvert. */
+.overflow-x-auto:has(details[data-annuler][open]) {
+  padding-bottom: 12rem;
+}
