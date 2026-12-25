@@ -11,8 +11,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { dossierPartage } from "@/lib/files/dossier-partage";
 import { withJobContext } from "./exec";
 import { RESULT_TTL_MS } from "./limits";
 
@@ -31,7 +31,7 @@ const ID_RE = /^[A-Za-z0-9_-]{32}$/;
 const BEAT_MS = 1000;
 /** Sans battement depuis ce délai, le travail est perdu (copie du serveur arrêtée). */
 export const LOST_AFTER_MS = 30_000;
-const root = () => join(process.env.ALTAIR_PDF_RESULTS_DIR || tmpdir(), "altair-pdf-travaux");
+const root = () => join(dossierPartage(process.env.ALTAIR_PDF_RESULTS_DIR), "altair-pdf-travaux");
 const file = (id: string) => join(root(), `${id}.json`);
 const stopFile = (id: string) => join(root(), `${id}.stop`);
 

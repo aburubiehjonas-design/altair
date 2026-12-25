@@ -16,7 +16,12 @@ import {
   setPreference,
   pushKeys,
 } from "@/lib/services/core/notification-center";
-import { clearNotifications, deleteNotifications, markNotificationsRead } from "@/lib/services/core/feedback";
+import {
+  FeedbackError,
+  clearNotifications,
+  deleteNotifications,
+  markNotificationsRead,
+} from "@/lib/services/core/feedback";
 import type { FormState } from "@/components/ui/action-form";
 import { asBoolean, asForm, asText, asTexts } from "@/lib/web/action-args";
 
@@ -26,7 +31,7 @@ async function guard(fn: () => Promise<string>, path: string): Promise<FormState
     revalidatePath(path);
     return { status: "success", message };
   } catch (e) {
-    if (e instanceof NotificationError || e instanceof PermissionDeniedError)
+    if (e instanceof NotificationError || e instanceof FeedbackError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     if ((e as { name?: string }).name === "ZodError")
       return { status: "error", message: "Un champ n'a pas pu être lu : rechargez la page, puis recommencez." };
@@ -178,6 +183,7 @@ export async function deleteNotificationAction(ids: string[]): Promise<FormState
     const n = await deleteNotifications(s.ctx, ids);
     return { status: "success", message: n ? "Notification supprimée." : "Déjà supprimée." };
   } catch (e) {
+    if (e instanceof FeedbackError) return { status: "error", message: e.message };
     console.error("[notifications]", e);
     return { status: "error", message: "Erreur technique : rien n'a été supprimé. Réessayez dans un instant." };
   }

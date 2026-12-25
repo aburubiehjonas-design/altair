@@ -11,6 +11,7 @@ import {
   previewHaccpImport,
   searchImportedLot,
 } from "@/lib/services/haccp/haccp-import";
+import { recalledLots, startSupplierRecall } from "@/lib/services/haccp/haccp-alerts";
 import { haccpHistory, haccpHistoryPage } from "@/lib/services/haccp/haccp-history";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
@@ -192,6 +193,22 @@ describe("import de l'historique HACCP", () => {
     expect(await found("Lot B7788")).toHaveLength(1);
     expect(await found("Terrine")).toEqual(["Terrine"]);
     expect(await haccpHistory(A.ctx, [e], "tracabilite", NOV, "Lot B7788")).toHaveLength(1);
+
+    // C01-230 et C01-231 : rappel de plusieurs lots d'un coup, connus du seul historique importé.
+    const r = await startSupplierRecall(A.ctx, {
+      establishmentIds: [est, e],
+      fallbackEstablishmentId: est,
+      product: "Terrine",
+      lot: "Z99991, A4512 et B7788",
+    });
+    expect(r.opened.map((o) => o.establishmentId)).toEqual([e]);
+    const [gap] = await db
+      .select({ detail: schema.haccpCorrectiveActions.detail })
+      .from(schema.haccpCorrectiveActions)
+      .where(eq(schema.haccpCorrectiveActions.id, r.opened[0]!.actionId));
+    // Terrine, B 7788, et « XA4512 » : un numéro tapé tel quel se cherche n'importe où (C01-218), à vérifier par l'équipe.
+    expect(gap!.detail).toContain("Dans l'historique importé : 3 lignes");
+    expect(await recalledLots(A.ctx, ["B-7788", "Lot A 4512", "C11112"])).toEqual(["B-7788", "Lot A 4512"]);
   });
 
   it("C01-123 : deux fichiers différents qui se recouvrent, envoyés en même temps : aucun refus, aucun doublon", async () => {

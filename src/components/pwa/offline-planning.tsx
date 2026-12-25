@@ -1,6 +1,6 @@
 "use client";
 import { effacerCopies } from "@/lib/pwa/effacer-copies";
-import { oublierSaisie } from "@/lib/web/cle-saisie";
+import { oublierOnglet } from "@/lib/web/cle-saisie";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 import { signalApres } from "@/lib/web/demande-json";
@@ -121,7 +121,7 @@ export function ClearOfflineCopy({
 }) {
   useEffect(() => {
     effacerCopies();
-    if (!retour) oublierSaisie();
+    if (!retour) oublierOnglet();
   }, [retour]);
   return null;
 }

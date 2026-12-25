@@ -14,9 +14,10 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { alertDetail, listeCourte, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
-import { normalizeLot, sameLotKey } from "@/lib/haccp/lot-number";
+import { lotsSaisis, sameLotKey } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -98,25 +99,25 @@ export async function startSupplierRecall(
   const data = recallSchema.parse(raw);
   const ests = [];
   for (const id of [...new Set(data.establishmentIds)]) ests.push(await requireEstablishment(ctx, id, dbx));
-  const found = await searchLot(
-    ctx,
-    ests.map((e) => e.id),
-    data.lot,
-    dbx,
-  );
+  const ids = ests.map((e) => e.id);
+  const found = await searchLot(ctx, ids, data.lot, dbx);
+  // C01-231 : l'historique repris d'un autre logiciel compte aussi, comme sur la page « Retrouver un lot ».
+  const old = await searchImportedLot(ctx, ids, data.lot, dbx);
+  const incomplete = found.incomplete || old.incomplete;
   const perSite = (id: string) => ({
     receptions: found.receptions.filter((x) => x.establishmentId === id).length,
     labels: found.labels.filter((x) => x.establishmentId === id).length,
     lots: found.lots.filter((x) => x.establishmentId === id).length,
     preparations: found.preparations.filter((x) => x.establishmentId === id),
+    imported: old.rows.filter((x) => x.establishmentId === id).length,
   });
   const touched = ests.filter((e) => {
     const s = perSite(e.id);
-    return s.receptions + s.labels + s.lots + s.preparations.length > 0;
+    return s.receptions + s.labels + s.lots + s.preparations.length + s.imported > 0;
   });
   const fallback = ests.filter((e) => e.id === data.fallbackEstablishmentId);
   // Recherche coupée (trop de résultats) : un site peut manquer, tous les sites choisis sont donc prévenus.
-  const targets = found.incomplete ? ests : touched.length ? touched : fallback.length ? fallback : ests;
+  const targets = incomplete ? ests : touched.length ? touched : fallback.length ? fallback : ests;
   const opened = await dbx.transaction(async (tx) => {
     const out: { establishmentId: string; establishmentName: string; actionId: string }[] = [];
     for (const e of targets) {
@@ -125,7 +126,10 @@ export async function startSupplierRecall(
       const lines = [
         `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
         `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${pluriel(s.lots, "lot")} en stock, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}` : ""}.`,
-        ...(found.incomplete
+        ...(s.imported
+          ? [`Dans l'historique importé : ${pluriel(s.imported, "ligne")}, à relire dans « Retrouver un lot ».`]
+          : []),
+        ...(incomplete
           ? ["Recherche incomplète : trop de résultats pour ce n° de lot. Vérifiez aussi les registres à la main."]
           : []),
       ];
@@ -298,11 +302,11 @@ export async function openSanitaryAlerts(
   return [...parSujet.values()];
 }
 
-/** Même lot écrit avec ou sans tiret, « L » ou « Lot » (C01-218) ; précédé de « = », donc sans confusion avec `lotKey`. */
-const sameLot = (v: string) => {
-  const l = normalizeLot(v);
-  return l ? [`=${sameLotKey(l)}`] : [];
-};
+/**
+ * Même lot écrit avec ou sans tiret, « L » ou « Lot » (C01-218), et chacun des lots d'une saisie qui en porte plusieurs
+ * (C01-230) ; précédé de « = », donc sans confusion avec `lotKey`.
+ */
+const sameLot = (v: string) => lotsSaisis(v).map((l) => `=${sameLotKey(l)}`);
 
 /**
  * Parmi ces n° de lot, ceux qu'un rappel fournisseur encore ouvert concerne (appli HACCP, tour 34). Tous les sites de
@@ -318,7 +322,7 @@ export async function recalledLots(
   if (!demandes.length) return [];
   const CA = schema.haccpCorrectiveActions;
   const rows = await dbx
-    .select({ key: CA.dedupKey, establishmentId: CA.establishmentId })
+    .select({ key: CA.dedupKey, title: CA.title, establishmentId: CA.establishmentId })
     .from(CA)
     .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "rappel_fournisseur"), isNull(CA.closedAt)));
   // Clé écrite par alertKeyTx : « rappel_fournisseur:<site>:<lot> », suivie de « #2 » pour un complément.
@@ -326,7 +330,8 @@ export async function recalledLots(
     rows.flatMap((r) => {
       const k = (r.key ?? "").slice(`rappel_fournisseur:${r.establishmentId}:`.length);
       const lot = k.replace(/#\d+$/, "");
-      return [k, lot, ...sameLot(lot)];
+      // La clé a perdu les espaces entre plusieurs lots ; le titre les garde.
+      return [k, lot, ...sameLot(lot), ...sameLot(/\(lot (.+)\)$/.exec(r.title)?.[1] ?? "")];
     }),
   );
   return demandes.filter((l) => [lotKey(l), ...sameLot(l)].some((k) => rappeles.has(k)));

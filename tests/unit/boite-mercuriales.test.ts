@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Boîte simulée : aucun réseau. `size` est annoncé par le serveur de messagerie, la source reste courte. */
-const box = vi.hoisted(() => ({ mails: [] as { uid: number; size: number; to: string }[], read: [] as number[] }));
+const box = vi.hoisted(() => ({
+  mails: [] as { uid: number; size: number; to: string }[],
+  read: [] as number[],
+  de: "",
+}));
 vi.mock("imapflow", () => ({
   ImapFlow: class {
     connect = async () => undefined;
@@ -15,7 +19,9 @@ vi.mock("imapflow", () => ({
     fetchOne = async (uid: string) => {
       box.read.push(Number(uid));
       // Identifiant du corps différent de celui des en-têtes : e-mail fabriqué.
-      return { source: Buffer.from("Message-ID: <autre>\r\nTo: x@test.local\r\nSubject: tarifs\r\n\r\nBonjour") };
+      return {
+        source: Buffer.from(`${box.de}Message-ID: <autre>\r\nTo: x@test.local\r\nSubject: tarifs\r\n\r\nBonjour`),
+      };
     };
   },
 }));
@@ -29,6 +35,7 @@ const lire = (aLire: (l: { messageId: string }[]) => boolean[]) =>
 describe("Boîte des mercuriales (chantier 13, tour 18)", () => {
   beforeEach(() => {
     box.read = [];
+    box.de = "";
   });
 
   it("ne télécharge ni un e-mail déjà traité, ni plus de 40 Mo par passage, les plus anciens d'abord", async () => {
@@ -54,5 +61,16 @@ describe("Boîte des mercuriales (chantier 13, tour 18)", () => {
     const out = await lire((l) => l.map(() => true));
     expect(box.read).toEqual([]);
     expect(out).toMatchObject([{ messageId: "<7>", attachments: [], tooHeavy: { fileName: null } }]);
+  });
+
+  it("« De » sans adresse, ou à plusieurs : personne n'est désigné (C13-146)", async () => {
+    box.mails = [{ uid: 1, size: 1000, to: ALIAS }];
+    const de = async (v: string) => {
+      box.de = `From: ${v}\r\n`;
+      return (await lire((l) => l.map(() => true)))[0]!.from;
+    };
+    expect(await de("Marée <a@maree.fr>")).toBe('"Marée" <a@maree.fr>');
+    expect(await de('"a@maree.fr"')).toBeNull();
+    expect(await de("a@maree.fr, x@pirate.io")).toBeNull();
   });
 });
