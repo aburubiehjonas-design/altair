@@ -69,6 +69,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { useChanged } from "@/lib/react/use-changed";
 import { GESTE_COUPURE, envoiSansCoupure } from "@/lib/web/coupure-reseau";
 import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
@@ -1570,7 +1571,10 @@ function SaveToFiles({
   kinds: { code: string; label: string }[];
 }) {
   const [openForm, setOpenForm] = useState(false);
-  const [est, setEst] = useState(defaultEstablishment ?? establishments[0]?.id ?? "");
+  const page = defaultEstablishment ?? establishments[0]?.id ?? "";
+  const [est, setEst] = useState(page);
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(page)) setEst(page);
   const [kind, setKind] = useState(kinds[0]?.code ?? "autre");
   const [state, setState] = useState<string | null>(null);
   if (!establishments.length) return null;

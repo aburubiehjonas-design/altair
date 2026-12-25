@@ -1,0 +1,26 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Changer de restaurant dans l'en-tête ne recharge pas la page : un formulaire qui range le restaurant dans un `useState`
+ * gardait l'ancien et s'enregistrait pour lui (demande d'avoir, audit 360°, C11-087).
+ */
+const RANGE =
+  /useState(?:<[^>]*>)?\((?:[^()]|\([^()]*\))*?(?:default|defaults\.|initial|current|selected)\w*stablishment(?:Id)?\b/i;
+const SUIT = /useChanged\([^)]*(?:stablishment\w*|page)\)/;
+
+describe("Un formulaire suit le restaurant de l'en-tête", () => {
+  const fichiers = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".tsx"))
+    .map((f) => join("src", f));
+  const ranges = fichiers.filter((f) => RANGE.test(readFileSync(f, "utf8")));
+
+  it("le contrôle voit les formulaires concernés", () => {
+    expect(ranges.some((f) => f.endsWith("credit-forms.tsx"))).toBe(true);
+    expect(ranges.some((f) => f.endsWith("import-form.tsx"))).toBe(true);
+  });
+  it("chacun reprend le restaurant de la page quand il change", () => {
+    expect(ranges.filter((f) => !SUIT.test(readFileSync(f, "utf8")))).toEqual([]);
+  });
+});
