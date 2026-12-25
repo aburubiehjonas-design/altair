@@ -47,6 +47,11 @@ import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
+import {
+  deliveriesWithoutInvoiceUnchecked,
+  uninvoicedWarning,
+  type UninvoicedDelivery,
+} from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { estimateFees, type FeeRule, type RealCharge } from "@/lib/finance/fee-estimates";
 import { feeRulesUnchecked } from "@/lib/services/purchasing/fee-rules";
@@ -239,7 +244,7 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
   };
   const A = schema.fixedAssets;
   const { revenue: books, payroll: booksPayroll, payrollShared } = await booksRevenueInputs(ctx, establishmentIds, dbx);
-  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, assets] =
+  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, deliveries, assets] =
     await allFor(dbx, [
       () => getOrganization(ctx, dbx),
       () => listSalesTotals(ctx, establishmentIds, period, dbx),
@@ -251,6 +256,7 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
       () => payrollCostInputs(ctx, establishmentIds, period, dbx),
       () => pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
       () => feeRulesUnchecked(ctx, establishmentIds, dbx),
+      () => deliveriesWithoutInvoiceUnchecked(ctx, establishmentIds, period, dbx),
       // Immobilisations achetées (FIN-008) : leur facture sort des charges du jour, leur coût est réparti sur leur durée d'usage.
       () =>
         establishmentIds.length
@@ -288,6 +294,8 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
     payrollInputs,
     pennylane,
     feeRules: feeRules as FeeRule[],
+    /** Livraisons reçues sans facture ALTAIR liée (C19-217) : signalées, jamais comptées. */
+    deliveries: deliveries as UninvoicedDelivery[] | undefined,
     assets,
     books,
     /** Salaires et charges du comptable par mois (comptes 64), 20/12/2026. */
@@ -727,6 +735,16 @@ export function operatingResultFromInputs(
           ",",
         )} € HT d'achats de marchandises lus dans Pennylane (${pluriel(new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size, "facture absente")} des achats ALTAIR) inclus dans le coût des marchandises.`,
     );
+  const uninvoiced = uninvoicedWarning(
+    (inp.deliveries ?? []).filter((d) => ests.has(d.establishmentId) && d.date >= period.from && d.date <= period.to),
+    [
+      // Un avoir n'est pas la facture d'une livraison.
+      ...docs.filter((d) => !d.totalHt || !Money.of(d.totalHt).isNegative()),
+      ...inp.pennylane.invoices.map((x) => ({ ...x, supplier: x.thirdParty })),
+    ],
+    expenses,
+  );
+  if (uninvoiced) extraWarnings.push(uninvoiced);
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...allPurchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
   const dedup = detectDoubleCounting(

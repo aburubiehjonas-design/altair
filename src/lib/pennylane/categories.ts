@@ -298,7 +298,7 @@ const normName = (v: string | null | undefined) =>
     .replace(LEGAL, " ")
     .replace(/\s+/g, " ")
     .trim();
-const sameSupplier = (a: string | null, b: string | null) => {
+export const sameSupplier = (a: string | null, b: string | null) => {
   const x = normName(a),
     y = normName(b);
   return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))));
