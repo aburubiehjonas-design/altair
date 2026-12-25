@@ -13,6 +13,7 @@ import {
   D,
   cheaperSupplier,
   costRecipeGraph,
+  recipesAround,
   MATCH_THRESHOLD,
   labelSimilarity,
   normalizeStockPrice,
@@ -106,7 +107,7 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
   // Fiches techniques : coût calculé deux fois, au prix actuel puis avec le seul produit en hausse remis à son prix de référence.
   const canRecipes = hasPermission(ctx, "recipes.view");
   const graph = canRecipes ? await loadRecipeGraphUnchecked(ctx, dbx) : [];
-  const graphRecipes = graph.map((g) => ({ ...g.recipe, lines: g.lines }));
+  const around = recipesAround(graph.map((g) => ({ ...g.recipe, lines: g.lines })));
   const items: Map<string, GraphItem> =
     canRecipes && graph.length ? await recipeCostItemsUnchecked(ctx, dbx) : new Map();
   const active = graph.filter((g) => !g.recipe.archivedAt);
@@ -116,17 +117,11 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
     let recipes: RiseRecipe[] | null = null;
     if (canRecipes) {
       recipes = [];
-      const uses = active.length && graph.some((g) => g.lines.some((l) => l.itemId === row.item.id));
+      const near = active.length ? around(row.item.id) : [];
       const it = items.get(row.item.id);
-      if (uses && it) {
-        const after = costRecipeGraph(
-          graphRecipes,
-          new Map(items).set(row.item.id, { ...it, price: m.current!.price }),
-        );
-        const before = costRecipeGraph(
-          graphRecipes,
-          new Map(items).set(row.item.id, { ...it, price: m.reference!.price }),
-        );
+      if (near.length && it) {
+        const after = costRecipeGraph(near, new Map(items).set(row.item.id, { ...it, price: m.current!.price }));
+        const before = costRecipeGraph(near, new Map(items).set(row.item.id, { ...it, price: m.reference!.price }));
         for (const g of active) {
           const a = after.get(g.recipe.id),
             b = before.get(g.recipe.id);

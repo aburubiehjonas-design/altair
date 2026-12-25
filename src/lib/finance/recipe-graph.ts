@@ -166,6 +166,33 @@ export function costRecipeGraph(
   return done;
 }
 
+/**
+ * Pour un produit : les fiches dont il change le coût (directement ou par une préparation) et celles qu'il faut pour les
+ * calculer. Comparer deux prix d'un produit recalculait toute la carte : 80 produits en hausse × 250 fiches, 1,4 seconde.
+ */
+export function recipesAround(recipes: readonly GraphRecipe[]): (itemId: string) => GraphRecipe[] {
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const users = new Map<string, Set<string>>();
+  for (const r of recipes)
+    for (const l of r.lines) {
+      const used = l.itemId ?? l.subRecipeId;
+      if (!used) continue;
+      const of = users.get(used);
+      if (of) of.add(r.id);
+      else users.set(used, new Set([r.id]));
+    }
+  const reach = (from: Iterable<string>, next: (id: string) => Iterable<string | null>) => {
+    const seen = new Set(from);
+    for (const id of seen) for (const n of next(id)) if (n && byId.has(n)) seen.add(n);
+    return seen;
+  };
+  return (itemId) => {
+    const touched = reach(users.get(itemId) ?? [], (id) => users.get(id) ?? []);
+    const needed = reach(touched, (id) => byId.get(id)!.lines.map((l) => (l.itemId ? null : l.subRecipeId)));
+    return recipes.filter((r) => needed.has(r.id));
+  };
+}
+
 /** Vrai si faire utiliser `candidateId` par `recipeId` créerait une boucle. */
 export function createsCycle(
   recipes: readonly Pick<GraphRecipe, "id" | "lines">[],
