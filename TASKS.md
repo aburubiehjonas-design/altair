@@ -135,6 +135,7 @@
 - [x] Audit 360°, chantier 13, tour 47 (v0.2075) : temps de lecture des tarifs reçus par e-mail borné, lecture des documents à tour de rôle (C13-125, C13-126).
 - [x] Audit 360°, chantier 13, tour 48 (v0.2100) : créations en double, limites d'e-mails et pages d'un bon de livraison quand deux demandes arrivent ensemble (C13-127 à C13-129).
 - [x] Audit 360°, chantier 13, tour 49 (v0.2108) : accès, client effacé, contrat signé pendant un autre geste ; envois rangés par compte (C13-130 à C13-133).
+- [x] Audit 360°, chantier 13, tour 50 (v0.2116.0) : antivirus des fichiers reçus prêt à activer (K-703)
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).

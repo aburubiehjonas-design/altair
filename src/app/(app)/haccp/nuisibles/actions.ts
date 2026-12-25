@@ -16,6 +16,7 @@ import {
   setTrapPlan,
   type PestDocKind,
 } from "@/lib/services/haccp/pest-control";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -57,9 +58,7 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
     const file = f.get("trapPlan");
     // Type lu dans le fichier : un téléphone peut l'envoyer sans type, et le refus arrivait après l'enregistrement du contrat.
     const plan =
-      file instanceof File && file.size > 0
-        ? checkPestFiles([{ bytes: new Uint8Array(await file.arrayBuffer()) }])[0]!
-        : null;
+      file instanceof File && file.size > 0 ? checkPestFiles([{ bytes: await octetsRecus(file) }])[0]! : null;
     const c = await saveContract(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
       providerName: str(f, "providerName"),
@@ -157,7 +156,7 @@ export async function cancelVisitAction(_p: FormState, f: FormData): Promise<For
 /** Fichiers envoyés sous le nom « doc » (photo ou PDF). */
 async function docsOf(f: FormData) {
   const files = f.getAll("doc").filter((x): x is File => x instanceof File && x.size > 0);
-  return Promise.all(files.map(async (x) => ({ bytes: new Uint8Array(await x.arrayBuffer()), name: x.name })));
+  return Promise.all(files.map(async (x) => ({ bytes: await octetsRecus(x), name: x.name })));
 }
 
 /** Joindre le bon de passage ou le contrat (v0.249). Le client envoie un fichier par requête (limite d'envoi 5 Mo). */

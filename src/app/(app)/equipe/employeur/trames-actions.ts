@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { deleteTrame, uploadTrames } from "@/lib/services/team/contract-trames";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { TrameError } from "@/lib/team/contract-trames";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -23,7 +24,7 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
     f
       .getAll("files")
       .filter((x): x is File => x instanceof File && x.size > 0)
-      .map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })),
+      .map(async (x) => ({ name: x.name, bytes: await octetsRecus(x) })),
   );
   if (!files.length) return { status: "error", message: "Choisissez le zip des trames ou des fichiers Word (.docx)." };
   try {
