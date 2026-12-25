@@ -16,7 +16,11 @@ export async function saveExpressCountAction(_p: ExpressState, f: FormData): Pro
     const est = String(f.get("establishmentId") ?? "");
     const counts = [...f.entries()]
       .filter(([k]) => k.startsWith("q:"))
-      .map(([k, v]) => ({ itemId: k.slice(2), quantity: String(v) }));
+      .map(([k, v]) => ({
+        itemId: k.slice(2),
+        quantity: String(v),
+        unit: String(f.get(`u:${k.slice(2)}`) ?? "") || undefined,
+      }));
     try {
       await saveExpressCount(s.ctx, est, counts);
     } catch (e) {

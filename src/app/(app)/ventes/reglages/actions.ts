@@ -43,12 +43,10 @@ export async function saveFamilyAction(_p: FormState, f: FormData): Promise<Form
   const s = await requirePage("sales.import");
   const id = String(f.get("id") ?? "") || undefined;
   return run("famille", async () => {
-    await saveFamily(s.ctx, {
-      id,
-      name: String(f.get("name") ?? ""),
-      sortOrder: Number.parseInt(String(f.get("sortOrder") ?? "0"), 10) || 0,
-    });
-    return id ? "Famille renommée." : "Famille créée.";
+    await saveFamily(s.ctx, { id, name: String(f.get("name") ?? "") });
+    return id
+      ? "Famille renommée."
+      : "Famille ajoutée. Si vous l'aviez archivée, ses correspondances s'appliquent de nouveau.";
   });
 }
 

@@ -79,6 +79,7 @@ export async function saveFamily(
   assertOrgWide(ctx);
   const name = cleanName(input.name, 60, "de la famille");
   const F = schema.salesFamilies;
+  const renaming = !!input.id;
   const [clash] = await dbx
     .select({ id: F.id, archivedAt: F.archivedAt })
     .from(F)
@@ -88,14 +89,21 @@ export async function saveFamily(
   if (clash && clash.archivedAt && !input.id) input = { ...input, id: clash.id };
   else if (clash && clash.id !== input.id)
     throw new SalesSettingsError(`La famille « ${name} » existe déjà${clash.archivedAt ? " (archivée)" : ""}.`);
-  const sortOrder = Number.isInteger(input.sortOrder) ? input.sortOrder! : 0;
+  const asked = Number.isInteger(input.sortOrder) ? input.sortOrder! : null;
   return dbx.transaction(async (tx) => {
     if (input.id) {
       const [before] = await tx
         .select()
         .from(F)
-        .where(and(eq(F.id, input.id), eq(F.organizationId, ctx.organizationId)));
+        .where(and(eq(F.id, input.id), eq(F.organizationId, ctx.organizationId)))
+        .for("update");
       if (!before) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
+      // C07-074 : renommer depuis une page restée ouverte remettait la famille en service et reclassait les ventes passées.
+      if (renaming && before.archivedAt)
+        throw new SalesSettingsError(
+          `La famille « ${before.name} » vient d'être archivée. Pour la remettre en service, ajoutez-la de nouveau.`,
+        );
+      const sortOrder = asked ?? before.sortOrder;
       await tx
         .update(F)
         .set({ name, sortOrder, archivedAt: null })
@@ -111,10 +119,18 @@ export async function saveFamily(
       });
       return before.id;
     }
+    // Une nouvelle famille se range après les autres, pas en tête (C07-075).
+    const [last] = await tx
+      .select({ n: sql<number>`coalesce(max(${F.sortOrder}), 0)::int` })
+      .from(F)
+      .where(and(eq(F.organizationId, ctx.organizationId), isNull(F.archivedAt)));
+    const sortOrder = asked ?? (last?.n ?? 0) + 10;
     const [row] = await tx
       .insert(F)
       .values({ organizationId: ctx.organizationId, name, sortOrder, createdBy: ctx.userId })
+      .onConflictDoNothing()
       .returning({ id: F.id });
+    if (!row) throw new SalesSettingsError(`La famille « ${name} » existe déjà.`);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

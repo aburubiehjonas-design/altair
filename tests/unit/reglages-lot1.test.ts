@@ -69,7 +69,8 @@ describe("RG-06 : droits et sujets des seuls modules ouverts", () => {
       ).map((t) => t.code);
     const staff = of("staff");
     expect(staff).toEqual(expect.arrayContaining(["planning", "absences", "hygiene", "maintenance", "securite"]));
-    for (const c of ["achats", "commandes", "avis", "papiers", "publications"]) expect(staff).not.toContain(c);
+    for (const c of ["achats", "commandes", "avis", "papiers", "publications", "echeances_rh"])
+      expect(staff).not.toContain(c);
     expect(of("owner")).toEqual(expect.arrayContaining(["achats", "avis", "papiers", "publications", "reservations"]));
   });
 });

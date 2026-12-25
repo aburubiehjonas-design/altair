@@ -68,7 +68,11 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
   const id = String(f.get("id") ?? "");
   const counts = [...f.entries()]
     .filter(([k]) => k.startsWith("q:"))
-    .map(([k, v]) => ({ itemId: k.slice(2), quantity: String(v) }));
+    .map(([k, v]) => ({
+      itemId: k.slice(2),
+      quantity: String(v),
+      unit: String(f.get(`u:${k.slice(2)}`) ?? "") || undefined,
+    }));
   try {
     const n = await saveInventoryCounts(s.ctx, id, counts, undefined, { merge: true });
     // Zone choisie en haut du comptage : confort, une erreur ne bloque pas l'inventaire.
