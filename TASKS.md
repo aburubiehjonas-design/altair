@@ -100,6 +100,7 @@
 - [x] Audit 360°, chantier 13, tour 38 (v0.1471) : charges très longues bornées, dates et nombres démesurés dans les adresses essayés.
 - [x] Audit 360°, chantier 13, tour 39 (v0.1492) : mots réservés dans les textes reçus, données envoyées aux pages relues
 - [x] Audit 360°, chantier 13, tour 40 (v0.1526) : coût du planning et aides d'un collègue masqués sans droit de paie (C13-112, C13-113).
+- [x] Audit 360°, chantier 13, tour 45 : gestes et lectures rejoués par un collègue, informations de l'équipe selon les droits (v0.1570.0)
 - [x] Audit 360°, chantier 13, tour 41 (v0.1544) : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 - [x] Audit 360°, chantier 13, tour 42 (v0.1551) : adresses e-mail réservées aux comptes techniques (C13-117).
 - [x] Audit 360°, chantier 13, tour 43 : pages géantes et notes répétées dans ALTAIR PDF (v0.1557.0)

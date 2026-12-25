@@ -44,6 +44,7 @@ import {
 } from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
+import { seesCivilStatus } from "@/lib/services/team/team";
 import { DomainError, estRefus } from "@/lib/errors";
 
 export class SignatureError extends DomainError {}
@@ -319,7 +320,15 @@ export async function listSignatures(ctx: AccessContext, employeeId: string, dbx
     .orderBy(desc(schema.signatureRequests.createdAt))
     .limit(30);
   // Un avertissement ou une fin de période d'essai ne s'annonce pas à un compte qui n'a pas le droit de l'ouvrir (C02-125).
-  return rows.filter((r) => signatureFileCategory(r.kind) !== "autre" || managerCanReadFile(ctx, "autre"));
+  const shown = rows.filter((r) => signatureFileCategory(r.kind) !== "autre" || managerCanReadFile(ctx, "autre"));
+  // Adresse du signataire, connexion, appareil et motif de refus : à qui tient les dossiers, comme le registre des plannings (C13-122).
+  const proof = seesCivilStatus(ctx);
+  return shown.map((r) => ({
+    ...r,
+    signerEmail: proof ? r.signerEmail : null,
+    refusalNote: proof ? r.refusalNote : null,
+    events: r.events.map(({ at, event }) => ({ at, event })),
+  }));
 }
 
 export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
