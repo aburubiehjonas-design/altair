@@ -25,6 +25,7 @@ import {
   sendToListingAction,
 } from "./actions";
 import { GooglePhotoUpload } from "./upload";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
@@ -164,8 +165,9 @@ export default async function GooglePhotosPage({
                       submit="Renommer"
                       buttonClass={small}
                       className="flex items-end gap-2 space-y-0"
-                      hidden={{ id: p.id, tags: p.tags.join(", ") }}
+                      hidden={{ id: p.id }}
                     >
+                      <OpenedSince />
                       <Input
                         name="title"
                         defaultValue={p.title}
