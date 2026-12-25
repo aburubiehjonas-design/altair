@@ -12,7 +12,7 @@ import {
   runOrderTemplates,
   saveOrderTemplate,
 } from "@/lib/services/purchasing/order-templates";
-import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
+import { createProduct, setProductArchived, updateProduct } from "@/lib/services/purchasing/products";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -170,5 +170,32 @@ describe("Produit ou fournisseur archivé depuis (appli Commande, tour 49)", () 
     await setSupplierArchived(A.ctx, four, true);
     expect(await row()).toMatchObject({ supplierArchived: true });
     await expect(saveOrderTemplate(A.ctx, id, input)).rejects.toThrow(/Primeur est archivé/);
+  });
+});
+
+describe("Colis changé sur la fiche (appli Commande, tour 58)", () => {
+  it("3 bouteilles restent 3 bouteilles : un carton de 6, jamais 3 cartons", async () => {
+    const fiche = {
+      name: "Sirop de menthe",
+      unit: "bouteille" as const,
+      category: "beverage" as const,
+      catalogPriceHt: "3",
+    };
+    const sirop = (await createProduct(A.ctx, fiche)).id;
+    const line = { itemId: sirop, amount: "3", pack: "bouteille|1" };
+    const input = { establishmentId: est, supplierId: sup, name: "Bar", weekdays: [], lines: [line] };
+    const { id } = await saveOrderTemplate(A.ctx, null, input);
+    const amount = async () => (await getOrderTemplate(A.ctx, id))!.lines[0]!.amount;
+    await updateProduct(A.ctx, sirop, { ...fiche, packSize: "6", packLabel: "Carton" });
+    expect(await amount()).toBe("1.0000");
+    // Page du modèle restée ouverte : elle montrait encore des bouteilles.
+    await expect(saveOrderTemplate(A.ctx, id, input)).rejects.toThrow(/Le colis de « Sirop de menthe » a changé/);
+    await updateProduct(A.ctx, sirop, { ...fiche, packSize: "12", packLabel: "Carton" });
+    expect(await amount()).toBe("1.0000");
+    await updateProduct(A.ctx, sirop, { ...fiche, name: "Sirop de menthe", packSize: "", packLabel: "" });
+    expect(await amount()).toBe("12.0000");
+    // Colis lu dans le nouveau nom : même règle.
+    await updateProduct(A.ctx, sirop, { ...fiche, name: "Sirop de menthe 6x70cl", packSize: "", packLabel: "" });
+    expect(await amount()).toBe("2.0000");
   });
 });
