@@ -3,11 +3,13 @@ import { drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
-import { NATIONAL_EMERGENCY, tradeOf } from "./directory";
+import { NATIONAL_EMERGENCY, formatPhone, tradeOf } from "./directory";
 
 export interface EmergencySheet {
   establishment: string;
   address: string | null;
+  /** Parties absentes de l'adresse, laissées à remplir à la main. */
+  missing: readonly string[];
   contacts: { name: string; trade: string; phone: string | null; note: string | null }[];
 }
 
@@ -55,9 +57,12 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     text(l, M, y, 15, bold);
     y -= 20;
   }
-  if (!s.address) {
-    text("Adresse : donnée manquante (fiche de l'établissement).", M, y, 11, reg, RED);
-    y -= 18;
+  for (const part of s.missing) {
+    const label = `${part} : à compléter à la main`;
+    text(label, M, y - 4, 11, reg, RED);
+    const x = M + textWidth(reg, clean(label), 11) + 10;
+    page.drawLine({ start: { x, y: y - 6 }, end: { x: W - M, y: y - 6 }, thickness: 0.8, color: INK });
+    y -= 26;
   }
   y -= 14;
   text("Nos dépanneurs", M, y, 17, bold);
@@ -70,7 +75,14 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     const pw = textWidth(bold, clean(phone).replaceAll("\n", " "), 21);
     const left = w - pw - 16;
     // Note entière : elle porte souvent le numéro de contrat ou le code de la porte.
-    const lines = wrap(clean([c.name, c.note].filter(Boolean).join(" · ")), reg, 11, left);
+    const lines = wrap(
+      clean(
+        [c.phone && !formatPhone(c.phone) ? "Numéro à vérifier" : null, c.name, c.note].filter(Boolean).join(" · "),
+      ),
+      reg,
+      11,
+      left,
+    );
     const h = 54 + (lines.length - 1) * 14;
     if (y - h < 50) {
       foot();

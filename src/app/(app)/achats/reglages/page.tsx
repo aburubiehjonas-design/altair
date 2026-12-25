@@ -147,6 +147,21 @@ function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow
   );
 }
 
+const hasOwn = (own: PurchaseControlRow | null) => !!own && Object.values(own).some((v) => v !== null);
+
+/** Plusieurs restaurants sans réglage propre : le même formulaire vide se répétait pour chacun. Il s'ouvre à la demande. */
+function Pli({ toujours, children }: { toujours: boolean; children: React.ReactNode }) {
+  if (!toujours) return <PhoneFold label="Modifier ces réglages">{children}</PhoneFold>;
+  return (
+    <details>
+      <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-accent">
+        Modifier ces réglages
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
+}
+
 /**
  * Chaque établissement a ses propres réglages (Jonas, 19/12) : la page montre l'établissement choisi (bouton
  * « Restaurant » ou « ?e= »). Le bloc « Tous les établissements » (niveau organisation, hérité par chacun) n'apparaît
@@ -198,7 +213,7 @@ export default async function PurchaseSettingsPage({
             <CardTitle hint="Réglages propres à cet établissement">{e.name}</CardTitle>
             <Effective c={c.effective} testId={e.id} />
             {canManage && (
-              <PhoneFold label="Modifier ces réglages">
+              <Pli toujours={perEst.length > 1 && !hasOwn(c.own)}>
                 <ActionForm
                   action={savePurchaseControlAction}
                   submit="Enregistrer pour cet établissement"
@@ -206,7 +221,7 @@ export default async function PurchaseSettingsPage({
                 >
                   <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
                 </ActionForm>
-              </PhoneFold>
+              </Pli>
             )}
           </Card>
         ))}

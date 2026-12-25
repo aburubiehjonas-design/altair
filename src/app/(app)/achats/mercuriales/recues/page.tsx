@@ -1,7 +1,6 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -70,7 +69,7 @@ function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck
             <th className="py-1">Produit</th>
             <th className="py-1 text-right">Ancien prix</th>
             <th className="py-1 text-right">Prix lu</th>
-            <th className="py-1">Pourquoi</th>
+            <th className="py-1 @lg:pl-6">Pourquoi</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -99,7 +98,7 @@ function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck
               <td className="num py-1.5 text-right">
                 {p.newPrice ? formatUnitPrice(p.newPrice) : p.rawPrice || "illisible"}
               </td>
-              <td className="py-1.5 text-xs text-muted">
+              <td className="py-1.5 text-xs text-muted @lg:pl-6">
                 {PENDING_REASON_LABEL[p.reason as keyof typeof PENDING_REASON_LABEL] ?? p.reason}
                 {p.variation ? ` (${signedPct(p.variation)})` : ""}
               </td>
@@ -126,13 +125,6 @@ export default async function ReceivedPriceListsPage() {
   ]);
   return (
     <>
-      <Link
-        href="/achats/mercuriales"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg max-sm:hidden"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        Mercuriales
-      </Link>
       <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales reçues par e-mail" />
       <div className="space-y-6">
         <Card>

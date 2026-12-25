@@ -1,7 +1,15 @@
 /** v0.801 : annuaire et fiches de poste, règles pures (téléphones, rapprochements, modèles). */
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { CONTACT_TRADES, companyKey, formatPhone, telHref, tradeFromApe, tradeOf } from "@/lib/administratif/directory";
+import {
+  CONTACT_TRADES,
+  addressGaps,
+  companyKey,
+  formatPhone,
+  telHref,
+  tradeFromApe,
+  tradeOf,
+} from "@/lib/administratif/directory";
 import { emergencyPdf } from "@/lib/administratif/emergency-pdf";
 import {
   SHEET_SECTIONS,
@@ -23,6 +31,12 @@ describe("annuaire", () => {
     expect(formatPhone("01 99 00 45")).toBeNull();
     expect(formatPhone("appeler Paul")).toBeNull();
     expect(formatPhone("  ")).toBeNull();
+    // CA05-05 : deux chiffres en moins, zéro en trop, zéros seuls.
+    for (const bad of ["+33 1 42 68 00", "0033 1 42 68 00", "00 00 00 00 00", "01 42 68", "+33 1 42 68 00 00 0"])
+      expect(formatPhone(bad), bad).toBeNull();
+    expect(formatPhone("+33 0142680000")).toBe("01 42 68 00 00");
+    expect(formatPhone("0032 2 555 12 12")).toBe("0032 2 555 12 12");
+    expect(formatPhone("112")).toBe("112");
     expect(telHref("01 99 00 45 10")).toBe("tel:0199004510");
   });
   it("rapproche deux écritures d'une même société et devine le métier depuis le code APE", () => {
@@ -39,6 +53,11 @@ describe("annuaire", () => {
     expect(tradeOf("inconnu").code).toBe("autre");
     expect(new Set(CONTACT_TRADES.map((t) => t.code)).size).toBe(CONTACT_TRADES.length);
   });
+  it("dit ce qui manque à l'adresse donnée aux secours", () => {
+    expect(addressGaps({ addressLine: " ", postalCode: "75000", city: "Paris" })).toEqual(["Rue"]);
+    expect(addressGaps({ addressLine: "12 rue de l'Exemple", postalCode: "75000", city: "Paris" })).toEqual([]);
+    expect(addressGaps({ addressLine: null, postalCode: null, city: null })).toHaveLength(3);
+  });
   it("fiche urgences : une page, plusieurs si la liste est longue, lisible sans contact ni adresse", async () => {
     const pages = async (n: number) =>
       (
@@ -47,6 +66,7 @@ describe("annuaire", () => {
             {
               establishment: "Bistrot Fictif",
               address: n ? "12 rue de l'Exemple, 75000 Paris" : null,
+              missing: n ? [] : ["Rue", "Code postal", "Ville"],
               contacts: Array.from({ length: n }, (_, i) => ({
                 name: `Société Exemple ${i}`,
                 trade: "froid",

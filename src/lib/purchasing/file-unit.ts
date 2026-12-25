@@ -155,7 +155,11 @@ function plain(raw: string): string {
     .replace(/(?<!\d)\.|\.(?!\d)|[^a-z0-9.€' ]/g, " ");
   // Mots de liaison retirés deux fois : ils se suivent (« prix au kg »).
   for (let i = 0; i < 2; i++) s = s.replace(/ +/g, " ").trim().replace(NOISE, "$1");
-  return s.replace(/ +/g, " ").trim();
+  // « Carton 2,5kg x 4 » se lit « Carton 4 x 2,5 kg » (C19-234).
+  return s
+    .replace(/ +/g, " ")
+    .trim()
+    .replace(/(^| )(\d{1,6}(?:\.\d{1,4})?) (kg|kgs|g|gr|l|cl|ml) x (\d{1,4})$/, "$1$4 x $2 $3");
 }
 
 /** Deux nombres qui bornent une mesure. */
