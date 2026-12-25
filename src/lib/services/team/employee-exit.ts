@@ -12,6 +12,7 @@
  * conservé, les responsables des membres sont prévenus pour le retirer eux-mêmes.
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/auth/permissions";
@@ -123,16 +124,7 @@ export async function offboardEmployee(
     }
     if (membership === "revoked" || membership === "none") {
       // Plus aucun lien d'invitation ni session ouverte pour cette organisation.
-      await tx
-        .update(schema.accountInvites)
-        .set({ usedAt: new Date() })
-        .where(
-          and(
-            eq(schema.accountInvites.userId, userId),
-            eq(schema.accountInvites.organizationId, org),
-            isNull(schema.accountInvites.usedAt),
-          ),
-        );
+      await closeInvites(tx, userId, org);
       await tx
         .delete(schema.sessions)
         .where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, org)));

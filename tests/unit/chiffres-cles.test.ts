@@ -13,6 +13,10 @@ describe("chiffres clés", () => {
     expect(moduleOfAction("review.reply")).toBe("Marketing");
     expect(moduleOfAction("maintenance_issue.open")).toBe("Maintenance");
     expect(moduleOfAction("inconnu.truc")).toBe("Autre");
+    // Gestes d'une famille générale, comptés dans leur module (C14-102).
+    expect(moduleOfAction("purchase_credit_note.create")).toBe("Achats");
+    expect(moduleOfAction("onboarding.employees_import")).toBe("RH & Planning");
+    expect(moduleOfAction("onboarding.step_done")).toBe("Autre");
     expect(moduleOfAction("safety_device.check")).toBe("Administratif");
     expect(moduleOfAction("job_sheet.publish")).toBe("Administratif");
   });

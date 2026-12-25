@@ -116,7 +116,7 @@ export async function getKeywordPlan(
     description: ins?.info?.description ?? seo.input.description,
     recentPosts: posts.map((p) => p.summary),
   });
-  const top = plan.keywords.slice(0, 10);
+  const top = plan.main;
   const covered = top.filter((k) => k.status === "trouve" || k.inDescription || k.inPosts).length;
   const fiche = auditScore(seo.checks);
   const score = localScore({
@@ -131,7 +131,7 @@ export async function getKeywordPlan(
   const scoreFigure = percentFigure("seo.local_score", "Score SEO local", score.earned, score.total, {
     period,
     formula:
-      "fiche complète (40) + mots-clés utilisés parmi les 10 premiers du plan (20) + actualités Google sur 28 jours, objectif 4 (20) + avis des 30 derniers jours avec réponse (20) ; une partie sans donnée n'est pas comptée",
+      "fiche complète (40) + mots-clés utilisés parmi les 10 principaux, ceux que vous avez choisis d'abord (20) + actualités Google sur 28 jours, objectif 4 (20) + avis des 30 derniers jours avec réponse (20) ; une partie sans donnée n'est pas comptée",
     status: "estimated",
     reliability: "medium",
     sources: [

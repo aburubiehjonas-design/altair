@@ -149,6 +149,13 @@ export function matchPhotoLot(
   cands.sort((a, b) => a.extra - b.extra || b.size - a.size);
   const out = new Map<number, LotMatch>();
   const takenItem = new Set<number>();
+  // Rangés par image : relire tous les rapprochements à chaque image arrêtait le serveur sur un gros lot (C13-096).
+  const byFile = new Map<number, Cand[]>();
+  for (const c of cands) {
+    const own = byFile.get(c.fi);
+    if (own) own.push(c);
+    else byFile.set(c.fi, [c]);
+  }
   const seenName = new Map<string, string>();
   const seenHash = new Map<string, string>();
   files.forEach((f, fi) => {
@@ -164,7 +171,7 @@ export function matchPhotoLot(
   });
   for (const c of cands) {
     if (out.has(c.fi) || takenItem.has(c.pi)) continue;
-    const peers = cands.filter((o) => o.fi === c.fi && o.extra === c.extra && !takenItem.has(o.pi));
+    const peers = byFile.get(c.fi)!.filter((o) => o.extra === c.extra && !takenItem.has(o.pi));
     if (peers.length > 1) {
       out.set(c.fi, {
         file: files[c.fi]!,

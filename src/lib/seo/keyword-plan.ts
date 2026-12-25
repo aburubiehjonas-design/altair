@@ -72,8 +72,14 @@ export interface KeywordPlan {
   /** Recherches sur le nom du restaurant (déjà gagnées), dernier mois relevé. */
   branded: { keyword: string; count: number | null; below: number | null }[];
   place: string | null;
+  /**
+   * Mots-clés comptés dans le score : les 10 premiers dans l'ordre du plan (choisis, ville, cuisine, catégorie, avis), quel que
+   * soit leur statut. Triés par statut, un mot-clé que Google se mettait à montrer sortait du compte et le score baissait.
+   */
+  main: PlannedKeyword[];
 }
 
+export const MAIN_MAX = 10;
 export const PLAN_MAX = 40;
 export const CHOSEN_MAX = 15;
 
@@ -258,6 +264,7 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
       matchedSearch: [...months].reverse().find((m) => m.search)?.search ?? null,
     };
   });
+  const main = keywords.slice(0, MAIN_MAX);
   const rank: Record<KeywordStatus, number> = { a_travailler: 1, travaille: 0, trouve: 2 };
   const lastVal = (k: PlannedKeyword) => {
     const m = k.months[k.months.length - 1];
@@ -271,7 +278,7 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
       b.sources.length - a.sources.length ||
       a.keyword.localeCompare(b.keyword, "fr"),
   );
-  return { keywords: keywords.slice(0, PLAN_MAX), months: history.map((m) => m.month), branded, place };
+  return { keywords: keywords.slice(0, PLAN_MAX), months: history.map((m) => m.month), branded, place, main };
 }
 
 /** Affichage d'une valeur Google : « 120 », « moins de 15 », ou null (absent ce mois-là). */
@@ -293,7 +300,7 @@ export function focusKeyword(chosen: readonly string[], found: readonly string[]
 export interface LocalScoreInput {
   /** Points du contrôle de la fiche (auditScore). */
   fiche: { earned: number; total: number };
-  /** 10 premiers mots-clés du plan : combien sont utilisés (description ou actualités) ou déjà trouvés par Google. */
+  /** 10 mots-clés principaux du plan : combien sont utilisés (description ou actualités) ou déjà trouvés par Google. */
   keywords: { covered: number; total: number };
   /** Actualités Google publiées ou planifiées sur 28 jours (objectif : 4, une par semaine). */
   posts28: number;

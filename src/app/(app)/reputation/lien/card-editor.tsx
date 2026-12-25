@@ -16,6 +16,7 @@ import {
   cardSize,
   hasVerso,
   layoutCard,
+  reporterChangements,
   type CardDefaults,
   type CardFormat,
   type CardSide,
@@ -24,7 +25,7 @@ import {
 import { saveReviewCardAction } from "./actions";
 import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 
-type Msg = { from: "moi" | "altair"; text: string; undo?: ReviewCard };
+type Msg = { from: "moi" | "altair"; text: string; undo?: { avant: ReviewCard; apres: ReviewCard } };
 
 export function CardFace({
   card,
@@ -124,20 +125,37 @@ export function CardEditor({
   const [sheet, setSheet] = useState(true);
   const list = useRef<HTMLDivElement>(null);
 
+  /** Carte à l'écran, dernière carte enregistrée, et enregistrements l'un après l'autre. */
+  const shown = useRef(initial);
+  const saved = useRef(initial);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
   const save = (next: ReviewCard) => {
     setCard(next);
+    shown.current = next;
     if (!canManage) return;
     start(async () => {
+      const previous = queue.current;
+      let done = () => {};
+      queue.current = new Promise<void>((r) => (done = r));
+      await previous;
       try {
-        const r = await saveReviewCardAction(establishmentId, next);
-        setError(r.ok ? null : r.message);
+        const r = await saveReviewCardAction(establishmentId, next, saved.current);
+        if (!r.ok) return setError(r.message);
+        setError(null);
+        saved.current = next;
+        // Aucun changement depuis l'envoi : la carte affichée reprend aussi ceux qu'un collègue a faits.
+        if (shown.current === next) {
+          saved.current = shown.current = r.card;
+          setCard(r.card);
+        }
       } catch (e) {
         // Coupure de réseau : la carte modifiée reste à l'écran, à renvoyer une fois le réseau revenu.
         if (estCoupureReseau(e))
-          return setError(
-            "Pas de connexion : ce changement n'est pas enregistré. Vérifiez le réseau, puis refaites-le.",
-          );
+          return setError("Pas de connexion : ce changement n'est pas enregistré. Vérifiez le réseau, puis réessayez.");
         throw e;
+      } finally {
+        done();
       }
     });
   };
@@ -149,15 +167,20 @@ export function CardEditor({
     setMsgs((x) => [
       ...x,
       { from: "moi", text: m },
-      { from: "altair", text: r.replies.join(" ") || "C'est déjà le cas.", ...(changed ? { undo: card } : {}) },
+      {
+        from: "altair",
+        text: r.replies.join(" ") || "C'est déjà le cas.",
+        ...(changed ? { undo: { avant: card, apres: r.card } } : {}),
+      },
     ]);
     setText("");
     if (changed) save(r.card);
     setTimeout(() => list.current?.scrollTo({ top: list.current.scrollHeight }), 0);
   };
-  const undo = (i: number, prev: ReviewCard) => {
+  /** Annule ce message seulement : les changements faits ensuite restent. */
+  const undo = (i: number, u: { avant: ReviewCard; apres: ReviewCard }) => {
     setMsgs((x) => x.map((m, j) => (j === i ? { ...m, undo: undefined, text: `${m.text} (annulé)` } : m)));
-    save(prev);
+    save(reporterChangements(card, u.apres, u.avant));
   };
   const setFormat = (f: CardFormat) =>
     save({ ...card, format: f, custom: f === "libre" ? (card.custom ?? { w: 90, h: 60 }) : card.custom });
@@ -264,15 +287,24 @@ export function CardEditor({
           </p>
           <a
             href={pdfHref}
-            aria-disabled={saving}
+            aria-disabled={saving || !!error}
             onClick={(e) => {
-              if (saving) e.preventDefault();
+              // Le PDF se fait avec la carte enregistrée : jamais une ancienne version imprimée sans le savoir.
+              if (saving || error) e.preventDefault();
             }}
             className="inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
             data-card-pdf
           >
             <Download size={16} aria-hidden /> Télécharger pour imprimer (PDF)
           </a>
+          {error && (
+            <div className="flex flex-wrap items-center gap-3 text-sm" role="alert" data-card-unsaved>
+              <p className="text-danger">{error} Le PDF attend que la carte affichée soit enregistrée.</p>
+              <button type="button" onClick={() => save(card)} className={`${btn} border-border bg-surface text-fg`}>
+                Réessayer
+              </button>
+            </div>
+          )}
         </section>
       </div>
 

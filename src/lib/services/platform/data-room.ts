@@ -112,6 +112,7 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "purchase_cart",
     "purchase_family",
     "purchase_invoice",
+    "purchase_credit_note",
     "purchase_item",
     "purchase_order",
     "purchase_order_group",
@@ -201,9 +202,18 @@ const BY_FAMILY = new Map<string, DataRoomModule>(
   Object.entries(FAMILIES).flatMap(([m, fams]) => fams.map((f) => [f, m as DataRoomModule] as const)),
 );
 
+/** Gestes d'une famille générale qui appartiennent pourtant à un module (C14-102). */
+const BY_ACTION: Record<string, DataRoomModule> = {
+  "onboarding.employees_import": "RH & Planning",
+  "onboarding.suppliers_import": "Achats",
+  "onboarding.menu_from_sales": "Achats",
+  "integration.partner_bookings": "Marketing",
+  "integration.club_groupes": "Marketing",
+};
+
 /** Module d'une action du journal d'audit (`purchase_order.send` → Achats). */
 export function moduleOfAction(action: string): DataRoomModule {
-  return BY_FAMILY.get(action.split(".")[0] ?? "") ?? "Autre";
+  return BY_ACTION[action] ?? BY_FAMILY.get(action.split(".")[0] ?? "") ?? "Autre";
 }
 
 /** Familles qui ne disent rien de l'usage réel (connexions, plateforme, notifications) : hors activité. */
@@ -255,15 +265,19 @@ export function addMonths(month: string, n: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Départs par mois : part des comptes ouverts au 1er du mois ; null quand aucun compte n'était ouvert. */
+/**
+ * Départs par mois : part des comptes ouverts au 1er du mois ; null quand aucun compte n'était ouvert. `sameMonth` : comptes
+ * inscrits et partis le même mois, hors du taux mais jamais passés sous silence (C14-103).
+ */
 export function churnByMonth(
   accounts: { joined: string; left: string | null }[],
   months: readonly string[],
-): { month: string; openAtStart: number; left: number; rate: number | null }[] {
+): { month: string; openAtStart: number; left: number; sameMonth: number; rate: number | null }[] {
   return months.map((month) => {
     const open = accounts.filter((a) => a.joined < month && (a.left === null || a.left >= month)).length;
     const left = accounts.filter((a) => a.joined < month && a.left === month).length;
-    return { month, openAtStart: open, left, rate: open ? Math.round((left / open) * 1000) / 10 : null };
+    const sameMonth = accounts.filter((a) => a.joined === month && a.left === month).length;
+    return { month, openAtStart: open, left, sameMonth, rate: open ? Math.round((left / open) * 1000) / 10 : null };
   });
 }
 
@@ -287,7 +301,7 @@ export type DataRoom = {
   /** Parcours des inscriptions en ligne des 90 derniers jours : du formulaire à l'usage régulier. */
   funnel: { key: string; label: string; n: number }[];
   /** Départs par mois (12 derniers mois) : fermetures demandées ou comptes supprimés, part des comptes ouverts au 1er. */
-  churn: { month: string; openAtStart: number; left: number; rate: number | null }[];
+  churn: { month: string; openAtStart: number; left: number; sameMonth: number; rate: number | null }[];
   /** Usage par module sur 30 jours : comptes distincts et nombre d'actions. */
   modules: { module: DataRoomModule; orgs: number; actions: number }[];
 };
@@ -350,11 +364,11 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
     const monthlyActive = await rows(
       dbx,
       sql`SELECT DISTINCT to_char(date_trunc('month', at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM') AS month, org::text AS org
-      FROM (${activity}) a`,
+      FROM (${activity} AND l.created_at >= date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris' - interval '12 months') a`,
     );
     const moduleRows = await rows(
       dbx,
-      sql`SELECT split_part(action, '.', 1) AS family, org::text AS org, count(*)::int AS actions
+      sql`SELECT action, org::text AS org, count(*)::int AS actions
       FROM (${activity} AND l.created_at > ${t(30)}) a GROUP BY 1, 2`,
     );
 
@@ -420,7 +434,7 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
 
     const modAgg = new Map<DataRoomModule, { orgs: Set<string>; actions: number }>();
     for (const r of moduleRows) {
-      const m = moduleOfAction(String(r.family));
+      const m = moduleOfAction(String(r.action));
       const cur = modAgg.get(m) ?? { orgs: new Set<string>(), actions: 0 };
       cur.orgs.add(String(r.org));
       cur.actions += n(r.actions);
@@ -489,8 +503,9 @@ export function dataRoomCsv(d: DataRoom): string {
   L.push("Parcours des inscriptions en ligne (90 jours);Comptes");
   for (const f of d.funnel) L.push(`${f.label};${f.n}`);
   L.push("");
-  L.push("Mois;Comptes ouverts au 1er;Départs;Taux de départ (%)");
-  for (const c of d.churn) L.push(`${c.month}${last(d.churn, c)};${c.openAtStart};${c.left};${pct(c.rate)}`);
+  L.push("Mois;Comptes ouverts au 1er;Départs;Taux de départ (%);Inscrits et partis le même mois");
+  for (const c of d.churn)
+    L.push(`${c.month}${last(d.churn, c)};${c.openAtStart};${c.left};${pct(c.rate)};${c.sameMonth}`);
   L.push("");
   L.push("Module (30 jours);Comptes;Actions");
   for (const m of d.modules) L.push(`${m.module};${m.orgs};${m.actions}`);

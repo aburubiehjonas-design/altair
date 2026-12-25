@@ -120,7 +120,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ### FIN-SALES-007 — indicateurs détaillés et comparaison
 - Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
-- Comparaison : période précédente de même durée ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
 - Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
 
 ### FIN-SALES-008 — produits
@@ -528,7 +528,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Deux règles de même nom, mêmes ventes et mêmes dates sont refusées (C19-141). Créer, modifier, archiver ou rétablir une règle est refusé si un jour dont le montant change est dans un mois clôturé (FIN-004, C19-140).
 
 ### FIN-PROFIT-004 — comparaisons
-- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
+- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175), ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
 
 ### FIN-PROFIT-005 — bénéfice par plat vendu (v0.141)
 - Coût matière = coût d'une portion de la fiche (version en vigueur à la date de vente, derniers prix d'achat) × portions vendues ; « Donnée manquante » si un ingrédient n'a pas de prix.

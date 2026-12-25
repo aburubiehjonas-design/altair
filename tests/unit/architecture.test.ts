@@ -56,6 +56,8 @@ const NO_PERMISSION: Record<string, string> = {
   "edit-conflict.ts":
     "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
+  "close-invites.ts":
+    "annule les liens d'invitation d'un compte, appelé dans la transaction d'un retrait d'accès ou d'un mot de passe fixé (services gardés), ou du départ d'un salarié",
   "client-measures.ts":
     "mesures de vitesse anonymes envoyées par les navigateurs (/api/mesures, limitées par IP) et purge planifiée ; le rapport est lu par une page réservée à l'administrateur de la plateforme",
 };
