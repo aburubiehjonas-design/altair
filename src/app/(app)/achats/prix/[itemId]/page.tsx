@@ -1,5 +1,5 @@
 import { unitCount } from "@/lib/format/quantite";
-import { PHONE_CARDS, PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS, PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -163,22 +163,25 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
         </Card>
         {rise && <FigureCard figure={rise.impact} />}
       </div>
-      <Card className="mb-6">
-        <CardTitle
-          hint={
-            pts.length
-              ? `${pluriel(pts.length, "achat")} du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}`
-              : undefined
-          }
-        >
-          Évolution du prix unitaire HT
-        </CardTitle>
-        {pts.length < 2 ? (
-          <p className="text-sm text-muted">Au moins deux achats sont nécessaires pour tracer une évolution.</p>
-        ) : (
-          <PriceCurve points={pts} unit={h.item.unit} />
-        )}
-      </Card>
+      {/* Sans aucun achat, « Relevés » le dit déjà en bas de page. */}
+      {pts.length > 0 && (
+        <Card className="mb-6">
+          <CardTitle
+            hint={
+              pts.length
+                ? `${pluriel(pts.length, "achat")} du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}`
+                : undefined
+            }
+          >
+            Évolution du prix unitaire HT
+          </CardTitle>
+          {pts.length < 2 ? (
+            <p className="text-sm text-muted">Au moins deux achats sont nécessaires pour tracer une évolution.</p>
+          ) : (
+            <PriceCurve points={pts} unit={h.item.unit} />
+          )}
+        </Card>
+      )}
       <Card className="mb-6">
         <CardTitle hint={cmp ? `Comparaison ${cmp.base.label} · estimation de gestion` : undefined}>
           Offres fournisseurs
@@ -200,7 +203,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   <th className="text-right">Prix {cmp.base.label}</th>
                   <th className="text-right">Écart</th>
                   <th>Date</th>
-                  {canManage && (
+                  {canDelete && (
                     <th>
                       <span className="sr-only">Actions</span>
                     </th>
@@ -223,7 +226,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                       )}
                       {r.offer.offer.label && <p className="text-xs text-muted">{r.offer.offer.label}</p>}
                     </td>
-                    <td className="text-xs" data-label="Référence">
+                    <td className={`text-xs ${vide(!r.offer.offer.supplierRef)}`} data-label="Référence">
                       {r.offer.offer.supplierRef ?? "—"}
                     </td>
                     <td className="num text-right whitespace-nowrap" data-label="Prix HT">
@@ -336,7 +339,12 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
         )}
         {canManage && (
           <details className="rounded-xl border border-border bg-surface-2/60 p-4">
-            <summary className="cursor-pointer text-sm font-medium">Ajouter une offre</summary>
+            <summary className="cursor-pointer text-sm font-medium text-accent">
+              <span aria-hidden className="mr-1.5">
+                +
+              </span>
+              Ajouter une offre
+            </summary>
             <ActionForm
               action={saveOfferAction}
               submit="Enregistrer l'offre"
