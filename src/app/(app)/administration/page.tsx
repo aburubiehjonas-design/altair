@@ -8,6 +8,7 @@ import { listCompanies, listEstablishments } from "@/lib/services/account/struct
 import { coversCompany } from "@/lib/services/core/scope";
 import { employerOf } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
+import { mentionsHref } from "@/lib/team/contract-mentions";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
 import { SettingsDisclosure, SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
@@ -124,7 +125,7 @@ export default async function AdminPage({
             const node = canManage ? (
               <div>
                 <SettingsLink
-                  href={`/administration/etablissements/${e.id}${needs.length ? "?onglet=employeur" : ""}`}
+                  href={needs.length ? mentionsHref(e.id, needs) : `/administration/etablissements/${e.id}`}
                   label={e.name}
                   hint={where}
                   value={value}
