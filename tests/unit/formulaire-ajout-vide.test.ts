@@ -39,7 +39,7 @@ describe("formulaire d'ajout vidé après l'enregistrement", () => {
         const tete = bloc.split(/(?<!=)>/)[0] ?? "";
         if (bloc.lastIndexOf("<ActionForm") > 0 || !/\sreset(?=\s|$)/.test(tete)) continue;
         vus++;
-        for (const [, c] of bloc.matchAll(/<([A-Z]\w+)/g)) if (noms.has(c)) oublis.push(`${f} : ${c}`);
+        for (const x of bloc.matchAll(/<([A-Z]\w+)/g)) if (noms.has(x[1] ?? "")) oublis.push(`${f} : ${x[1]}`);
       }
     expect(vus).toBeGreaterThan(40);
     expect(oublis).toEqual([]);
