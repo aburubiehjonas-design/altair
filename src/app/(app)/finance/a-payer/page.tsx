@@ -183,14 +183,16 @@ export default async function PayablesPage({
   const s = await requirePage("finance.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const list = scope.error ? [] : await payables(s.ctx, scope.establishmentIds, todayParis());
+  const [list, credits, unprocessed, neverRead] = await Promise.all([
+    scope.error ? [] : payables(s.ctx, scope.establishmentIds, todayParis()),
+    // Audit FI-13 : les avoirs fournisseurs pas encore utilisés se déduisent de ce qui reste à payer.
+    scope.error ? [] : supplierCredits(s.ctx, scope.establishmentIds),
+    // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.634.10).
+    scope.error ? null : unprocessedPayables(s.ctx, scope.establishmentIds),
+    neverReadInPennylane(s.ctx, scope.establishmentIds),
+  ]);
   const t = payableTotals(list);
-  // Audit FI-13 : les avoirs fournisseurs pas encore utilisés se déduisent de ce qui reste à payer.
-  const credits = scope.error ? [] : await supplierCredits(s.ctx, scope.establishmentIds);
   const creditTotal = Money.sum(credits.map((c) => c.amountTtc));
-  // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.634.10).
-  const unprocessed = scope.error ? null : await unprocessedPayables(s.ctx, scope.establishmentIds);
-  const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
   const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
   const canManage = hasPermission(s.ctx, "bank.manage");
   const canWrite = hasPermission(s.ctx, "pennylane.write");

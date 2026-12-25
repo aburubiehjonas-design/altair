@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AddressDirectoryError,
   departmentFromInsee,
+  geocodeAddress,
   oneLineAddress,
   parseAddressResponse,
   searchAddresses,
@@ -157,5 +158,15 @@ describe("oneLineAddress (siège social d'une société, v0.424)", () => {
       "20000 Ajaccio",
     );
     expect(oneLineAddress({ label: "sans ville", street: null, postalCode: null, city: null })).toBe("sans ville");
+  });
+});
+
+describe("position d'une adresse", () => {
+  it("adresse refusée par le service : introuvable ; service en panne : erreur (C12-081)", async () => {
+    const reponse =
+      (status: number): AddressFetcher =>
+      async () => ({ ok: false, status, json: async () => ({}) });
+    expect(await geocodeAddress("8 boulevard du Port", reponse(400))).toBeNull();
+    await expect(geocodeAddress("8 boulevard du Port", reponse(503))).rejects.toThrow(AddressDirectoryError);
   });
 });

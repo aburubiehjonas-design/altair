@@ -118,6 +118,18 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
   },
   {
+    // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
+    kinds: ["social_echec"],
+    open: sql`select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
+      and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')`,
+  },
+  {
+    // « C'est l'heure de publier » : fait, ou publication annulée.
+    kinds: ["xiaohongshu_publier"],
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.organization_id = ${N}.organization_id
+      and x.status = 'prete' and ${HREF} like '/xiaohongshu/publier/' || x.id::text || '%'`,
+  },
+  {
     kinds: ["transport_depose"],
     open: sql`select 1 from ${schema.employeeTransportPasses} p join ${schema.employees} x on x.id = p.employee_id
       where p.review = 'a_verifier' and ${sameScope(sql`x`)}`,
@@ -134,11 +146,17 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       where x.status = 'pending' and x.organization_id = ${N}.organization_id and x.approver_id = ${N}.user_id`,
   },
   {
-    // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur. Les avis eux-mêmes restent.
-    kinds: ["avis_alerte"],
-    open: sql`select 1 where ${HREF} not like '/administration/connexions%' or exists (
-      select 1 from ${schema.integrationConnections} x where x.organization_id = ${N}.organization_id
-        and x.provider in (${GOOGLE_LISTING_PROVIDER}, ${GOOGLE_ACCOUNT_PROVIDER}) and x.last_error is not null)`,
+    // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur.
+    // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
+    kinds: ["avis_alerte", "avis_transmis"],
+    open: sql`select 1 where case
+      when ${HREF} like '/administration/connexions%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.organization_id = ${N}.organization_id
+          and x.provider in (${GOOGLE_LISTING_PROVIDER}, ${GOOGLE_ACCOUNT_PROVIDER}) and x.last_error is not null)
+      when ${HREF} ~ '^/reputation/[0-9a-f-]{36}' then exists (
+        select 1 from ${schema.reviews} x where x.organization_id = ${N}.organization_id
+          and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
+      else true end`,
   },
   {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).

@@ -7,6 +7,7 @@ import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
+import { groupBy } from "@/lib/cache/memo";
 import { scoreSupplier, type SupplierScore } from "@/lib/finance/supplier-score";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -128,10 +129,19 @@ export async function supplierRatings(
       ),
     purchaseControlForUnchecked(ctx, establishmentIds, dbx),
   ]);
+  // Rangées par fournisseur en un passage : avec cinquante fournisseurs, toutes les lignes étaient relues cinquante fois.
+  const bySupplier = <T extends { supplierId: string }>(rows: readonly T[]) => {
+    const m = groupBy(rows, (r) => r.supplierId);
+    return (id: string) => m.get(id) ?? [];
+  };
+  const ordersOf = bySupplier(orders),
+    linesOf = bySupplier(lines),
+    invoiceLinesOf = bySupplier(invoiceLines),
+    creditsOf = bySupplier(credits);
   for (const s of suppliers) {
     const series = new Map<string, { first: string; last: string; n: number }>();
-    for (const l of invoiceLines) {
-      if (l.supplierId !== s.id || !l.itemId) continue;
+    for (const l of invoiceLinesOf(s.id)) {
+      if (!l.itemId) continue;
       const cur = series.get(l.itemId);
       if (cur) {
         cur.last = l.price;
@@ -139,10 +149,10 @@ export async function supplierRatings(
       } else series.set(l.itemId, { first: l.price, last: l.price, n: 1 });
     }
     const sc = scoreSupplier({
-      orders: orders.filter((o) => o.supplierId === s.id),
-      lines: lines.filter((l) => l.supplierId === s.id),
+      orders: ordersOf(s.id),
+      lines: linesOf(s.id),
       prices: [...series.values()].filter((x) => x.n >= 2),
-      disputes: credits.filter((c) => c.supplierId === s.id).length,
+      disputes: creditsOf(s.id).length,
       today,
       tolerancePct: control.org.receptionTolerancePct ?? "0",
       riseThresholdPct: control.org.riseThresholdPct,

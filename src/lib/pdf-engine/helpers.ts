@@ -322,14 +322,18 @@ async function sureWords(dir: string, path: string): Promise<number> {
  */
 export async function uprightForOcr(dir: string, path: string): Promise<{ path: string; turn: 0 | 90 | 180 | 270 }> {
   const even = await evenLight(path);
-  const osd = [even ?? path, "stdout", "--psm", "0", "-l", "osd"];
+  const osd = [even[0] ?? path, "stdout", "--psm", "0", "-l", "osd"];
   const r = await runEngine("tesseract", osd, { cwd: dir }).catch(() => null);
   const turn = r ? parseOsd(r.stdout.toString("utf8") + r.stderr) : 0;
   const plain = await turned(path, turn);
-  if (!even) return plain;
-  const clear = await turned(even, turn);
-  if (clear.turn !== plain.turn) return plain;
-  return (await sureWords(dir, clear.path)) > (await sureWords(dir, plain.path)) ? clear : plain;
+  if (!even.length) return plain;
+  let best = { ...plain, sure: await sureWords(dir, plain.path) };
+  for (const e of even) {
+    const clear = await turned(e, turn);
+    const sure = clear.turn === plain.turn ? await sureWords(dir, clear.path) : 0;
+    if (sure > best.sure) best = { ...clear, sure };
+  }
+  return { path: best.path, turn: best.turn };
 }
 
 async function turned(path: string, turn: 0 | 90 | 180 | 270): Promise<{ path: string; turn: 0 | 90 | 180 | 270 }> {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimalHours, mondaysOfMonth, splitBeyondContract, splitWeek, splitWeekAcross } from "@/lib/team/payroll";
+import { payrollSpan } from "@/lib/team/payroll-span";
 
 const h = (n: number) => n * 60;
 
@@ -77,6 +78,9 @@ describe("paie : tranches HCR", () => {
   it("semaines du mois et heures décimales", () => {
     expect(mondaysOfMonth("2026-11")).toEqual(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]);
     expect(mondaysOfMonth("2026-02")).toEqual(["2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23"]);
+    // Du premier lundi au dimanche qui suit le dernier, même au-delà du mois.
+    expect(payrollSpan("2026-11")).toEqual({ from: "2026-11-02", to: "2026-12-06" });
+    expect(payrollSpan("2026-02")).toEqual({ from: "2026-02-02", to: "2026-03-01" });
     expect(decimalHours(450)).toBe("7,50");
     expect(decimalHours(20)).toBe("0,33");
   });
