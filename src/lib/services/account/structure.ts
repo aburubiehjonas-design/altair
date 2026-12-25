@@ -105,8 +105,7 @@ export const companySchema = z.object({
     .string()
     .optional()
     .transform((v) => (v ?? "").replace(/\s/g, "") || null)
-    .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres")
-    .refine((v) => v === null || isValidSiren(v), "SIREN invalide : vérifiez une faute de frappe"),
+    .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres"),
   /** TVA intracommunautaire (v0.282, remplie depuis le SIRET). */
   vatNumber: z
     .string()
