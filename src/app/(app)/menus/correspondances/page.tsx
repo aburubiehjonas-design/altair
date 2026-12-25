@@ -232,9 +232,11 @@ export default async function MappingsPage({
         <FigureCard figure={sold.coverage} />
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {sold.hasV2 ? unmapped.length : "Donnée manquante"}
-          </p>
+          {sold.hasV2 ? (
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{unmapped.length}</p>
+          ) : (
+            <p className="mt-2 text-sm font-semibold text-muted">Donnée manquante</p>
+          )}
           <p className="mt-2 text-xs text-muted">Sur la période, ventes détaillées par produit</p>
         </article>
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
