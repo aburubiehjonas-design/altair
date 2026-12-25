@@ -2,6 +2,7 @@
  * Schéma de la base, socle : Comptes et sécurité, structure (organisations, sociétés, établissements, membres, réglages), file d'e-mails et documents partagés.
  * Montants : NUMERIC(19,4), jamais de flottants. Toute table métier porte `organization_id` (isolation RLS).
  */
+import type { MentionsRestaurant } from "@/lib/team/mentions-restaurant";
 import { sql } from "drizzle-orm";
 import {
   pgTable,
@@ -326,6 +327,8 @@ export const companies = pgTable(
       urssafCode?: string;
       occupationalHealthCode?: string;
       videoSurveillance?: string;
+      /** Mentions propres à un restaurant, par identifiant (src/lib/team/mentions-restaurant.ts) : elles passent avant celles ci-dessus. */
+      restaurants?: Record<string, MentionsRestaurant>;
     }>(),
     /**
      * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
