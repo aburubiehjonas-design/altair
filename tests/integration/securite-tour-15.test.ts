@@ -35,9 +35,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** Contenu sans les identifiants tirés au hasard : l'un d'eux pouvait contenir par chance les chiffres cherchés. */
-const sansIdentifiants = (ligne: unknown) =>
-  JSON.stringify(ligne).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+/** Tout l'enregistrement, sans ses identifiants tirés au hasard : l'un d'eux contenait « 2606 », la fin de l'IBAN. */
+const sansIdentifiants = (x: unknown) =>
+  JSON.stringify(x).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "");
 
 describe("IBAN d'un salarié changé (C13-059)", () => {
   const base = () => ({ establishmentId: est, team: "Cuisine", firstName: "Lucie", birthName: "Martin" });
