@@ -510,7 +510,13 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
   const [sup] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, data.supplierId),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!sup) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   const content = offerContent(data, item.unit);
   const values = {

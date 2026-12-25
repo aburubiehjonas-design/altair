@@ -7,14 +7,18 @@
 import { D } from "./decimal";
 import type { Figure } from "./data-status";
 import type { HistoryRow } from "@/lib/imports/cashpad-synthese";
+import { parisDate } from "@/lib/team/clock";
 
-type Row = HistoryRow & { fileName: string };
+type Row = HistoryRow & { fileName: string; importedAt?: Date };
 
 const monthEnd = (m: string) => {
   const d = new Date(`${m}T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() + 1, 0);
   return d.toISOString().slice(0, 10);
 };
+/** Export déposé avant la fin du mois qu'il décrit : ses totaux sont ceux d'un mois en cours (C19-206). */
+export const importedBeforeEnd = (r: { month: string; importedAt?: Date }) =>
+  !!r.importedAt && parisDate(r.importedAt) <= monthEnd(r.month);
 export const previousYear = (m: string) => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`;
 
 function fig(
@@ -54,6 +58,8 @@ const div = (a: D | null, b: D | number | null) => (a === null || b === null || 
 export interface MonthSummary {
   month: string;
   basis: "HT" | "TTC";
+  /** Export déposé avant la fin du mois. */
+  inProgress: boolean;
   revenue: Figure;
   revenuePrev: Figure;
   growth: Figure;
@@ -100,15 +106,42 @@ export function monthSummaries(rows: Row[]): MonthSummary[] {
       prev === null && revenueIn(prevRows, other) !== null
         ? [`Le même mois de l'année précédente a été importé en ${other} : importez-le en ${basis} pour comparer.`]
         : [];
+    // Mois incomplet, d'un côté ou de l'autre : la moitié d'un mois contre un mois entier passait pour une chute des ventes.
+    const inProgress = revenueRows(rs).some(importedBeforeEnd);
+    const own = inProgress
+      ? ["Mois importé avant sa fin : déposez de nouveau l'export une fois le mois terminé pour comparer."]
+      : [];
+    const partial = [
+      ...own,
+      ...(revenueRows(prevRows).some(importedBeforeEnd)
+        ? [
+            "Le même mois de l'année précédente a été importé avant sa fin : déposez de nouveau son export pour comparer.",
+          ]
+        : []),
+    ];
     const tickets = t?.tickets ?? null,
       covers = t?.covers ?? null;
     const vat = sum(rs.filter((r) => r.kind === "vat").map((r) => r.vat));
     const collected = sum(rs.filter((r) => r.kind === "payment").map((r) => r.amountTtc));
-    const growth = prev === null || revenue === null || prev.isZero() ? null : revenue.minus(prev).div(prev).times(100);
+    const growth =
+      partial.length || prev === null || revenue === null || prev.isZero()
+        ? null
+        : revenue.minus(prev).div(prev).times(100);
     return {
       month: m,
       basis,
-      revenue: fig("hist_revenue", `CA ${basis}`, revenue, "EUR", m, `CA ${basis} du mois (export Cashpad)`, files),
+      inProgress,
+      revenue: fig(
+        "hist_revenue",
+        `CA ${basis}`,
+        revenue,
+        "EUR",
+        m,
+        `CA ${basis} du mois (export Cashpad)`,
+        files,
+        2,
+        own,
+      ),
       revenuePrev: fig(
         "hist_revenue_prev",
         `CA ${basis} N−1`,
@@ -120,7 +153,10 @@ export function monthSummaries(rows: Row[]): MonthSummary[] {
         2,
         mixed,
       ),
-      growth: fig("hist_growth", "Évolution", growth, "percent", m, "(CA − CA N−1) ÷ CA N−1 × 100", files, 1, mixed),
+      growth: fig("hist_growth", "Évolution", growth, "percent", m, "(CA − CA N−1) ÷ CA N−1 × 100", files, 1, [
+        ...mixed,
+        ...partial,
+      ]),
       tickets: fig(
         "hist_tickets",
         "Tickets",

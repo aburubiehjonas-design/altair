@@ -698,6 +698,23 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/administratif"],
   },
   {
+    slug: "noter-equipements-et-attestations",
+    area: "administratif",
+    title: "Noter un équipement remis à un salarié ou l'attestation URSSAF d'un prestataire",
+    steps: [
+      "Dans « Équipements remis aux salariés », touchez « Noter un équipement remis », choisissez le salarié et l'équipement.",
+      "Touchez « Fiches de remise à signer » pour imprimer une fiche par salarié.",
+      "Dans « Attestations de vigilance URSSAF », touchez « Noter l'attestation reçue » sous le prestataire.",
+      "Écrivez la date de l'attestation : ALTAIR vous prévient quand il faut la redemander.",
+    ],
+    tip: "Les prestataires qui dépassent 5 000 € HT d'achats sur 12 mois apparaissent tout seuls.",
+    href: "/administratif/securite",
+    open: "Registre de sécurité",
+    needs: ["compliance.view", "compliance.manage"],
+    words: ["epi", "chaussures de sécurité", "gants anti-coupure", "attestation de vigilance", "sous-traitant"],
+    pages: ["/administratif"],
+  },
+  {
     slug: "suivre-une-panne",
     area: "administratif",
     title: "Suivre une panne jusqu'à la facture",

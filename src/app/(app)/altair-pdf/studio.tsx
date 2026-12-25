@@ -75,7 +75,7 @@ import { optionShown, searchTools, type OptionSpec, type ToolCategory, type Tool
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
 import type { RecentResult } from "@/lib/pdf-engine/results";
 import type { CheckStatus, QcCheck } from "@/lib/pdf-engine/qc";
-import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
+import { outOfDate, signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import type { FinanceReport } from "@/lib/pdf-engine/finance-check";
 import type { PdfInspection } from "@/lib/pdf-engine/inspect";
 import { frBytes } from "@/lib/pdf-engine/limits";
@@ -1724,6 +1724,12 @@ function AnalyseView({ data }: { data: { info: PdfInspection; signatures: { sign
   );
 }
 
+/** « 2026-12-25T10:30 » → « 25/12/2026 à 10:30 ». */
+const signedOn = (at: string) => {
+  const [day, time] = at.split("T") as [string, string?];
+  return `${day.split("-").reverse().join("/")}${time ? ` à ${time}` : ""}`;
+};
+
 function SignaturesView({ sigs }: { sigs: SignatureCheck[] }) {
   if (!sigs.length) return null;
   return (
@@ -1732,19 +1738,37 @@ function SignaturesView({ sigs }: { sigs: SignatureCheck[] }) {
         const v = signatureVerdict(s);
         return (
           <Card key={s.index} className="p-3">
-            <Badge tone={v.status === "valide" ? "success" : v.status === "inconnu" ? "neutral" : "danger"}>
+            <Badge
+              className="whitespace-normal! rounded-lg"
+              tone={
+                v.status === "valide"
+                  ? "success"
+                  : v.status === "complete"
+                    ? "warning"
+                    : v.status === "inconnu"
+                      ? "neutral"
+                      : "danger"
+              }
+            >
               {v.label}
             </Badge>
-            <Row k="Signataire" v={s.signer ?? "Donnée manquante"} />
+            <Row k={s.kind === "horodatage" ? "Horodaté par" : "Signataire"} v={s.signer ?? "Donnée manquante"} />
             <Row
               k="Émetteur du certificat"
               v={`${s.issuer ?? "Donnée manquante"}${s.certificate?.selfSigned ? " (auto-signé)" : ""}`}
             />
-            <Row k="Signé le" v={s.signedAt?.replace("T", " à ") ?? "Donnée manquante"} />
+            <Row
+              k={s.kind === "horodatage" ? "Horodaté le" : "Signé le"}
+              v={
+                s.signedAt
+                  ? `${signedOn(s.signedAt)}${s.timestamped ? "" : " (heure du signataire)"}`
+                  : "Donnée manquante"
+              }
+            />
             {s.certificate && (
               <Row
                 k="Certificat valable"
-                v={`du ${s.certificate.validFrom.split("-").reverse().join("/")} au ${s.certificate.validTo.split("-").reverse().join("/")}`}
+                v={`du ${s.certificate.validFrom.split("-").reverse().join("/")} au ${s.certificate.validTo.split("-").reverse().join("/")}${outOfDate(s) ? " : pas valable le jour de la signature" : ""}`}
               />
             )}
             <Row k="Confiance (liste européenne)" v="Non vérifiée" />

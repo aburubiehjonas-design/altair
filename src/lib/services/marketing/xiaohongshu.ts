@@ -3,6 +3,7 @@
  * recopiés. AUCUN appel à Xiaohongshu : publier et commenter depuis un logiciel n'est pas ouvert (vérifié le 22/12/2026) et
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */
+import { PHOTO_LIBRARY_MAX, newestUnusedFirst } from "@/lib/social/photo-order";
 import { CHANGE_AVANT_SAISIE, CHANGE_AVANT_VALIDATION, versionXhs } from "@/lib/marketing/version-vue";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -322,19 +323,30 @@ export async function xhsComposer(ctx: AccessContext, establishmentId: string, n
       .orderBy(asc(R.name))
       .limit(500),
     activeMenus(ctx.organizationId, e.id, today, dbx),
-    photoQueue(ctx.organizationId, e.id, 200, dbx),
+    photoQueue(ctx.organizationId, e.id, PHOTO_LIBRARY_MAX, dbx),
   ]);
+  // Les 200 du choix, plus la photo de chaque plat vendu même ancienne : elle se choisit seule avec son plat (tour 36).
+  const shown = new Set(newestUnusedFirst(photos).map((p) => p.id));
+  const ids = new Set(dishes.map((d) => d.id)),
+    names = new Set(dishes.map((d) => dishKey(d.name)));
+  for (const p of photos) {
+    const title = photoSubject(p.title);
+    if ((p.recipeId && ids.has(p.recipeId)) || (title && names.has(dishKey(title)))) shown.add(p.id);
+  }
   return {
     profile,
     facts,
+    photosTotal: photos.length,
     dishes: dishes.map((d) => ({ ...d, zh: dishInChinese(d.name, profile.dishNames) })),
     menus: menus.map((m) => ({ id: m.id, subject: menuSubject(m) })),
-    photos: photos.map((p) => ({
-      id: p.id,
-      title: photoSubject(p.title),
-      recipeId: p.recipeId,
-      used: !!p.lastUse,
-    })),
+    photos: photos
+      .filter((p) => shown.has(p.id))
+      .map((p) => ({
+        id: p.id,
+        title: photoSubject(p.title),
+        recipeId: p.recipeId,
+        used: !!p.lastUse,
+      })),
   };
 }
 
@@ -356,11 +368,14 @@ function activeMenus(organizationId: string, establishmentId: string, today: str
 }
 
 /** Photos de l'établissement (sans les produits d'achat) : jamais montrées sur Xiaohongshu d'abord. */
-function photoQueue(organizationId: string, establishmentId: string, limit: number, dbx: DB) {
-  const lastUse = sql<Date | null>`(SELECT max(xp.scheduled_at) FROM xiaohongshu_posts xp WHERE "media_assets"."id" = ANY(xp.media_ids) AND xp.establishment_id = ${establishmentId} AND xp.status <> 'annulee')`;
-  return dbx
-    .select({ id: M.id, title: M.title, recipeId: M.recipeId, lastUse })
+async function photoQueue(organizationId: string, establishmentId: string, limit: number, dbx: DB) {
+  // Dernière publication de chaque photo, calculée une fois pour toutes (et non photo par photo), comme pour Instagram.
+  const uses = sql`(SELECT u.media_id, max(xp.scheduled_at) AS last_use FROM xiaohongshu_posts xp CROSS JOIN LATERAL unnest(xp.media_ids) AS u(media_id) WHERE xp.organization_id = ${organizationId} AND xp.establishment_id = ${establishmentId} AND xp.status <> 'annulee' GROUP BY u.media_id) AS uses`;
+  const lastUse = sql<Date | null>`uses.last_use`;
+  const rows = await dbx
+    .select({ id: M.id, title: M.title, recipeId: M.recipeId, createdAt: M.createdAt, lastUse })
     .from(M)
+    .leftJoin(uses, sql`uses.media_id = ${M.id}`)
     .where(
       and(
         eq(M.organizationId, organizationId),
@@ -372,6 +387,7 @@ function photoQueue(organizationId: string, establishmentId: string, limit: numb
     )
     .orderBy(sql`${lastUse} ASC NULLS FIRST`, desc(M.createdAt), asc(M.id))
     .limit(limit);
+  return rows.map((r) => ({ ...r, lastUse: r.lastUse ? new Date(r.lastUse) : null }));
 }
 
 /* ──────────────── Publications ──────────────── */
@@ -935,7 +951,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     }
     return null;
   };
-  const queue = await photoQueue(org, est, 200, dbx);
+  const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
   const fallback = queue[0]?.id ?? null;
   let n = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {

@@ -1,3 +1,4 @@
+import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D } from "./decimal";
 import { Money } from "./money";
 import { contentFromName, convertQuantity, convertToItemUnit, isMeasureUnit, type ItemContent } from "./stock";
@@ -128,20 +129,24 @@ const STOP = new Set([
 ]);
 
 export function normalizeLabel(s: string): string {
-  return s
-    .replace(/œ/gi, "oe")
-    .replace(/æ/gi, "ae")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return (
+    s
+      .replace(/œ/gi, "oe")
+      .replace(/æ/gi, "ae")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      // Toutes les lettres comptent : « 豆腐 » et « 面条 » ne sont pas le même libellé vide (C03-197).
+      .replace(/[^\p{L}\p{M}\p{Nd}]+|[ªº]/gu, " ")
+      .replace(/ {2,}/g, " ")
+      .trim()
+  );
 }
 function tokens(s: string): Set<string> {
   return new Set(
     normalizeLabel(s)
       .split(" ")
-      .filter((t) => t.length > 1 && !STOP.has(t) && !/^x?\d+$/.test(t))
+      .filter((t) => (t.length > 1 || horsAlphabetLatin(t)) && !STOP.has(t) && !/^x?\d+$/.test(t))
       .map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)),
   );
 }

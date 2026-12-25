@@ -147,7 +147,11 @@ describe("carte d'avis", () => {
   it("logo : PNG accepté, autre fichier refusé, retrait", async () => {
     await expect(saveCardLogo(A.ctx, est, new Uint8Array([1, 2, 3]))).rejects.toThrow(/PNG, JPEG ou WebP/);
     await saveCardLogo(A.ctx, est, PNG);
-    expect((await getReviewCard(A.ctx, est)).logo).toBe("carte");
+    const posee = await getReviewCard(A.ctx, est);
+    expect(posee.logo).toBe("carte");
+    // Logo remplacé (tour 37) : son adresse change, l'ancien n'est plus montré depuis la mémoire du navigateur.
+    await saveCardLogo(A.ctx, est, new Uint8Array([...PNG, 0]));
+    expect((await getReviewCard(A.ctx, est)).logoVersion).not.toBe(posee.logoVersion);
     expect((await readCardLogo(A.ctx, est))?.mime).toBe("image/png");
     await saveCardLogo(A.ctx, est, "remove");
     expect(await readCardLogo(A.ctx, est)).toBeNull();
