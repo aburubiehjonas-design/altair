@@ -178,7 +178,7 @@ export default async function RhAffichagesPage({
         {onWall < due.length && (
           <p className={`mt-3 text-xs ${outdated ? "text-warning" : "text-muted"}`} data-affichages-reminder>
             {outdated > 0 &&
-              `${outdated} affiche${outdated > 1 ? "s ont" : " a"} changé depuis la pose (prix, adresse, horaires) : à réimprimer. `}
+              `${outdated} affiche${outdated > 1 ? "s ont" : " a"} changé depuis la pose (texte, prix, adresse, horaires) : à réimprimer. `}
             À imprimer et afficher au mur : l&apos;application ne remplace pas l&apos;affichage papier.
           </p>
         )}

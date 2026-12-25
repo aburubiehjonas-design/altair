@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
-import { pennylaneOverview, type Comparison } from "@/lib/services/finance/pennylane";
+import { pennylaneOverview, type Comparison } from "@/lib/services/finance/pennylane-apercu";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -14,7 +14,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } f
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { paidAction } from "../actions";
-import { TOKEN_WARN_DAYS } from "@/lib/services/finance/pennylane";
+import { TOKEN_WARN_DAYS } from "@/lib/services/finance/pennylane-synchro";
 import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";
 import { DiagnosticCard } from "./diagnostic-card";
 import { TOKEN_GUIDE_FR } from "@/lib/pennylane/diagnostic";

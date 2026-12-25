@@ -223,6 +223,30 @@ describe("toutes les pages se trouvent par la recherche", () => {
     expect(groups[0]?.items[0]?.href).toBe(href);
   });
 
+  it.each([
+    ["passer une commande", "/achats/catalogue"],
+    ["échéancier", "/banque"],
+    ["payer la tva", "/banque"],
+    ["relevé de compte", "/banque"],
+    ["rapprochement bancaire", "/banque/mouvements"],
+    ["point mort", "/finance/previsions"],
+    ["compte de résultat", "/finance/mon-argent"],
+    ["ca du jour", "/ventes"],
+    ["emprunt", "/finance/comptable"],
+    ["envoyer à mon comptable", "/rh/fin-de-mois"],
+    ["avance sur salaire", "/rh/acomptes"],
+    ["période d'essai", "/equipe"],
+    ["prix qui augmentent", "/achats/prix/hausses"],
+    ["photo du restaurant", "/reputation/photos"],
+    ["carte des vins", "/menus"],
+    ["sans gluten", "/menus/allergenes"],
+    ["origine de la viande", "/haccp/tracabilite/lot"],
+    ["bio-déchets", "/administratif/documents"],
+    ["site internet", "/referencement/presence"],
+  ])("tour 50 : « %s » ouvre %s en premier (C08-175)", (q, href) => {
+    expect(searchPages(fullMenu, q, () => true)?.items[0]?.href).toBe(href);
+  });
+
   it("un pluriel tapé est un mot fini : « congés » n'ouvre plus les congélateurs (tour 41)", () => {
     const hrefs = (q: string) => searchPages(fullMenu, q, () => true, 30)?.items.map((i) => i.href) ?? [];
     expect(hrefs("congés")).toContain("/rh/conges");

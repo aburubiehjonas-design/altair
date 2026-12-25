@@ -12,7 +12,8 @@ import {
   reportIssue,
   saveEquipmentDetails,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote, pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote } from "@/lib/services/compliance/maintenance-devis";
+import { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";

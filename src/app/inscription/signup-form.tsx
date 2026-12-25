@@ -247,8 +247,8 @@ export function SignupForm({ stamp }: { stamp: string }) {
               "L'annuaire public ne donne pas le téléphone.",
             )}
           </div>
+          <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
         </details>
-        <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
       </fieldset>
 
       <fieldset className="space-y-3" data-signup-restaurant>

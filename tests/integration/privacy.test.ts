@@ -10,17 +10,16 @@ import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { anonymizeCustomer, createCustomer } from "@/lib/services/reservations/customers";
+import { CUSTOMER_EXPORT_TABLES, EMPLOYEE_EXPORT_TABLES } from "@/lib/services/compliance/privacy-export-commun";
+import { PrivacyError } from "@/lib/services/compliance/privacy-commun";
 import {
-  CUSTOMER_EXPORT_TABLES,
-  EMPLOYEE_EXPORT_TABLES,
-  PrivacyError,
   createPrivacyRequest,
-  exportCustomerData,
-  exportEmployeeData,
   listPrivacyRequests,
   privacyTemplate,
   updatePrivacyRequest,
 } from "@/lib/services/compliance/privacy";
+import { exportCustomerData } from "@/lib/services/compliance/privacy-export-client";
+import { exportEmployeeData } from "@/lib/services/compliance/privacy-export-salarie";
 import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { abimer, makeTenant, resetTestDatabase } from "./helpers";

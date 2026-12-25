@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { ROLES, type RoleGroup } from "@/lib/site/roles";
 import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
-import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
+import { phoneVariant, shotSizes, shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
 import { frShown } from "@/lib/site/typo";
 
@@ -137,7 +137,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
                       key={mod.slug}
                       src={src}
                       srcSet={shotSrcSet(src)}
-                      sizes="280px"
+                      sizes={shotSizes("280px")}
                       alt={k === i ? mod.shots.desktop.alt : ""}
                       aria-hidden={k !== i}
                       width={560}
@@ -167,7 +167,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
                       key={mod.slug}
                       src={mod.shots.desktop.src}
                       srcSet={shotSrcSet(mod.shots.desktop.src)}
-                      sizes="(max-width: 1024px) 94vw, 55vw"
+                      sizes={shotSizes("(max-width: 1024px) 94vw, 55vw")}
                       alt={k === i ? mod.shots.desktop.alt : ""}
                       aria-hidden={k !== i}
                       width={1600}

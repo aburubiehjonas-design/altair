@@ -160,7 +160,7 @@ describe("À surveiller", () => {
         emp({ id: "e4", name: "Inès R.", hiredOn: "2025-01-03" }),
       ],
       "2026-12-08",
-      { sensitive: true, yearEndBank: true },
+      { sensitive: true, yearEndBank: true, establishmentId: "r2" },
     );
     const keys = items.map((i) => i.key);
     expect(keys.slice(0, 2)).toEqual(["essai-e1", "sejour-e2"]);
@@ -170,6 +170,9 @@ describe("À surveiller", () => {
     expect(items.find((i) => i.key === "essai-e1")!.detail).toContain("dans 4 j");
     expect(items.find((i) => i.key === "cp-n1")!.detail).toBe("2 salariés · 21 j au total");
     expect(items.find((i) => i.key === "bande")!.detail).toContain("2 salariés");
+    // Congés et bande d'heures s'ouvrent sur le restaurant de l'alerte, pas sur le premier du compte (C08-176).
+    const at = (key: string) => items.find((i) => i.key === key)!.href;
+    expect([at("cp-n1"), at("bande")]).toEqual(["/rh/conges?e=r2", "/rh/bande-heures?e=r2"]);
   });
 
   it("sans accès sensible : ni titre de séjour ni visite médicale ; bande seulement en fin d'année", () => {

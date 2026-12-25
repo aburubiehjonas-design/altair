@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ConnectError, disconnectConnector, setAutoSync, syncNow } from "@/lib/services/account/connect";
-import { PennylaneError } from "@/lib/services/finance/pennylane";
+import { PennylaneError } from "@/lib/pennylane/client";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import type { FormState } from "@/components/ui/action-form";
 import { CASHPAD_PROVIDER, CashpadError, syncCashpad } from "@/lib/services/finance/cashpad";

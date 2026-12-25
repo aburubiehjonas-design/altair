@@ -9,7 +9,7 @@ import {
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
 import { recordIntervention, reportIssue } from "@/lib/services/compliance/maintenance";
-import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
 import { createExpense, deleteExpense } from "@/lib/services/finance/expenses";
 import { createForecastEvent } from "@/lib/services/finance/forecast-calendar";
 import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";

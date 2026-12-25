@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import { cn } from "@/components/ui/cn";
 
 export interface FilterChip {
@@ -34,6 +35,7 @@ export function FilterChips({
       )}
       data-filter-chips
     >
+      <ActiveTabInView active={active} />
       {items.map((t) => {
         const on = active === t.key;
         return (

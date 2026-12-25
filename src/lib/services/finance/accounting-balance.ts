@@ -23,7 +23,7 @@ import {
   type Sig,
   type TrialBalanceLine,
 } from "@/lib/finance";
-import { PENNYLANE_PROVIDER, connection, type PennylaneConfig } from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER, connection, type PennylaneConfig } from "@/lib/services/finance/pennylane-commun";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import type { LateSales, SalesHole } from "@/lib/home/late-sales";
 import { todayParis } from "@/lib/web/scope";

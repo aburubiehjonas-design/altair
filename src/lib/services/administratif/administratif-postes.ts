@@ -608,9 +608,22 @@ export async function sendJobSheetToAll(ctx: AccessContext, id: string, dbx: DB 
   return { ...r, noMail };
 }
 
+/** Contrat initial, ou avenant dont le poste n'est pas celui du contrat qu'il modifie. */
+async function positionIsNew(ctx: AccessContext, employeeId: string, contractId: string, dbx: DB) {
+  const K = schema.employeeContracts;
+  const list = await dbx
+    .select({ id: K.id, amendsId: K.amendsId, position: K.position })
+    .from(K)
+    .where(and(eq(K.organizationId, ctx.organizationId), eq(K.employeeId, employeeId)));
+  const contract = list.find((k) => k.id === contractId);
+  const amended = contract?.amendsId ? list.find((k) => k.id === contract.amendsId) : null;
+  return !amended || positionKey(amended.position) !== positionKey(contract!.position);
+}
+
 /**
  * À l'embauche (contrat envoyé à signer) : la fiche du poste part avec, si elle existe et n'est pas déjà signée ou en attente.
  * Nouveau poste à venir : c'est la fiche du contrat envoyé, pas celle du poste d'aujourd'hui.
+ * Avenant : la fiche ne part que si le poste change (C05-103), pas pour un changement d'heures ou de salaire.
  * Renvoie le titre de la fiche envoyée, sinon null.
  */
 export async function sendSheetWithContract(
@@ -626,6 +639,7 @@ export async function sendSheetWithContract(
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) return null;
   await requireEstablishment(ctx, e.est, dbx);
+  if (contractId && !(await positionIsNew(ctx, employeeId, contractId, dbx))) return null;
   const sheets = await loadSheets(ctx, e.est, dbx);
   if (!sheets.length) return null;
   const { by } = await holders(ctx, sheets, e.est, todayParis(), dbx, contractId);
