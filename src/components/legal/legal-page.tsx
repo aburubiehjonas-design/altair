@@ -44,7 +44,16 @@ const FOOT_LINK = "inline-flex min-h-6 items-center hover:text-fg pointer-coarse
 const SUMMARY_FROM = 5;
 
 /** Mise en page des textes juridiques publics (mentions légales, CGU, confidentialité, sous-traitance), avec leur date de version. */
-export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+export async function LegalPage({
+  title,
+  dated = true,
+  children,
+}: {
+  title: string;
+  /** Faux pour une page d'aide : la date de version des textes juridiques n'y dit rien d'utile. */
+  dated?: boolean;
+  children: ReactNode;
+}) {
   // Dans une application des stores, aucun lien de création de compte (règle Apple 3.1.1, refus du 16/12/2026).
   const inStoreApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const home = inStoreApp ? "/login" : "/decouvrir";
@@ -59,10 +68,12 @@ export async function LegalPage({ title, children }: { title: string; children: 
           {inStoreApp ? "Retour à la connexion" : "Retour au site"}
         </Link>
       </div>
-      <h1 className="mb-1 text-2xl font-semibold text-fg">{title}</h1>
-      <p className="mb-6 text-xs text-muted" data-legal-version>
-        Version du {LEGAL_VERSION_LABEL}
-      </p>
+      <h1 className={`text-2xl font-semibold text-fg ${dated ? "mb-1" : "mb-6"}`}>{title}</h1>
+      {dated && (
+        <p className="mb-6 text-xs text-muted" data-legal-version>
+          Version du {LEGAL_VERSION_LABEL}
+        </p>
+      )}
       {outline.length >= SUMMARY_FROM && (
         <details className="group mb-8 rounded-lg border border-border px-4 py-2" data-legal-summary>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-fg">

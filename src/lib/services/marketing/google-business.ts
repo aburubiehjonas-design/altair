@@ -135,7 +135,7 @@ export async function getGoogleStatus(ctx: AccessContext, dbx: DB = defaultDb) {
 async function requireConnected(ctx: AccessContext, dbx: DB) {
   const org = await orgConnection(ctx.organizationId, dbx);
   if (!org?.secretEnc || org.status === "disabled")
-    throw new GoogleError("Compte Google non relié : utilisez « Se connecter avec Google » dans Comptes à relier.");
+    throw new GoogleError("Compte Google non relié : reliez-le dans Réglages › Connexions.");
   return org;
 }
 

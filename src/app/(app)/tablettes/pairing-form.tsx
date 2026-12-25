@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/primitives";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import type { PairingState } from "./pairing";
 
 const IDLE: PairingState = { status: "idle", message: null };
@@ -26,7 +27,7 @@ export function PairingForm({
   buttonClass?: string;
   className?: string;
 }) {
-  const [s, a, pending] = useActionState(action, IDLE);
+  const [s, a, pending] = useActionState(sansCoupure(action), IDLE);
   // Application des stores du module (v0.343), où l'appareil se lie avec ce code.
   const app = hidden?.mode ? STORE_APP_OF_MODE[hidden.mode] : undefined;
   return (

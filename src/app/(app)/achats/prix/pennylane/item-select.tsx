@@ -28,7 +28,7 @@ export function ItemSelect({
       name="itemId"
       defaultValue={suggestions[0]?.itemId ?? ""}
       aria-label={`Article pour ${label}`}
-      className="h-9 max-w-[16rem] text-meta"
+      className="h-9 max-w-64 text-meta"
       required
       onFocus={show}
       onPointerDown={show}

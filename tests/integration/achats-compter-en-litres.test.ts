@@ -236,6 +236,9 @@ describe("Conversion pendant un comptage (appli Commande, tour 53)", () => {
 
 describe("Conversion pendant une commande ou une réception ouverte (appli Commande, tour 55)", () => {
   it("la page dépassée est refusée, la page rechargée enregistre la bonne quantité", async () => {
+    // Seuils : « 2 fûts » enregistrés depuis une page d'avant la conversion.
+    const seuil = async (itemId: string, unit: string) =>
+      saveStockSettings(A.ctx, est, [{ itemId, minStock: "2", targetStock: "", unit }]);
     const id = (
       await createProduct(A.ctx, { name: "Fût stout 30L", unit: "fût", category: "beverage", catalogPriceHt: "90" })
     ).id;
@@ -254,6 +257,8 @@ describe("Conversion pendant une commande ou une réception ouverte (appli Comma
     await expect(saveOrderDraft(A.ctx, brouillon, draft({ unit: "fût", packSize: null }, "90"))).rejects.toThrow(
       /« Fût stout 30L » a changé d'unité/,
     );
+    await expect(seuil(id, "fût")).rejects.toThrow(/se compte maintenant en L/);
+    expect(await seuil(id, "L")).toBe(1);
     await saveOrderDraft(A.ctx, brouillon, draft({ unit: "L", packSize: "30" }, "3"));
     expect(await line(brouillon)).toMatchObject({ quantity: "90.0000", unitPriceHt: "3.000000" });
     const receive = (orderedQuantity: string, receivedQuantity: string, receivedUnitPriceHt: string) =>

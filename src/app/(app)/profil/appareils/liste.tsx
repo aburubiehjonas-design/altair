@@ -11,7 +11,7 @@ const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o }).format(d);
 const dateTime = (d: Date) => fmt(d, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const box = "divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface";
-const row = "flex min-h-[64px] flex-wrap items-center gap-3 px-4 py-3";
+const row = "flex min-h-16 flex-wrap items-center gap-3 px-4 py-3";
 
 function DeviceName({ label, line, muted }: { label: string; line: string; muted?: boolean }) {
   const Icon = /iPad/.test(label) ? Tablet : /iPhone|Android/.test(label) ? Smartphone : Laptop;
@@ -23,7 +23,7 @@ function DeviceName({ label, line, muted }: { label: string; line: string; muted
       >
         <Icon className="h-5 w-5" />
       </span>
-      <span className="min-w-[8rem] flex-1">
+      <span className="min-w-32 flex-1">
         <span className="block text-body font-medium text-fg">{label}</span>
         <span className="block text-meta text-muted">{line}</span>
       </span>

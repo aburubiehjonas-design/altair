@@ -203,6 +203,8 @@ export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }):
 export const achatsIncomplets = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
   partMarchandises(r)?.lt(MARCHANDISES_PLANCHER) ?? false;
 
+/** « 14,7 % », une décimale. */
+export const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;
 /** « 12,5 » : deux décimales au plus, sans zéro inutile. */
 export const nombreFr = (d: D | string) =>
   toDecimal(d).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",");

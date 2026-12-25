@@ -11,7 +11,7 @@ describe("Mon espace sur tablette et téléphone", () => {
 
   it("Mes documents : le titre garde une largeur minimale à côté de « Retirer ce document »", () => {
     const src = readFileSync("src/app/mon-planning/documents/page.tsx", "utf8");
-    expect(src).toMatch(/href=\{`\/fichiers\/\$\{f\.id\}`\}[^>]*min-w-\[8rem\] flex-1/);
+    expect(src).toMatch(/href=\{`\/fichiers\/\$\{f\.id\}`\}[^>]*min-w-32 flex-1/);
   });
 
   it("retour : un seul composant pour toutes les pages, sans flèche tapée à la main", () => {

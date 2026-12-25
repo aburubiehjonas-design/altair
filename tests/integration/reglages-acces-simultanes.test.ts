@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import { viewNeededBy } from "@/lib/auth/permission-catalog";
 import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import {
   MemberError,
@@ -152,11 +153,17 @@ describe("C07-070 : le réglage fin d'une page restée ouverte ne rend pas un dr
     const role0 = (await listMembers(A.ctx)).find((x) => x.id === m.id)!.role;
     const vue = await empreinte(m.id);
     const tout = ROLE_PERMISSIONS[role0];
-    await setMemberPermissions(A.ctx, m.id, tout.slice(1));
+    // Un droit dont aucun autre ne dépend : retirer un « Voir » retire aussi ses gestes (C11-075).
+    const retire = tout.find((p) => !tout.some((q) => viewNeededBy(q) === p))!;
+    await setMemberPermissions(
+      A.ctx,
+      m.id,
+      tout.filter((p) => p !== retire),
+    );
     const save = (shown: string) => setMemberPermissions(A.ctx, m.id, tout, undefined, undefined, role0, shown);
     await expect(save(vue)).rejects.toThrow(/rechargez/);
     const [apres] = await db.select().from(schema.memberships).where(eq(schema.memberships.id, m.id));
-    expect(apres!.permissionsRemoved).toEqual([tout[0]]);
+    expect(apres!.permissionsRemoved).toEqual([retire]);
     expect(await save(await empreinte(m.id))).toEqual({ added: [], removed: [] });
   });
 });

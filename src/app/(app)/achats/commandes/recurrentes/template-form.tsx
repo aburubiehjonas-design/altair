@@ -10,6 +10,7 @@ import { OpenedSince } from "@/components/ui/opened-since";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
+import { packKey } from "@/lib/purchasing/cart-packs";
 import { SearchHits } from "@/components/purchasing/search-hits";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -68,7 +69,12 @@ export function TemplateForm({
   const payload = JSON.stringify({
     ...head,
     weekdays: days,
-    lines: lines.filter((l) => isNum(l.amount)).map((l) => ({ itemId: l.itemId, amount: normNum(l.amount) })),
+    lines: lines
+      .filter((l) => isNum(l.amount))
+      .map((l) => {
+        const it = byId.get(l.itemId);
+        return { itemId: l.itemId, amount: normNum(l.amount), pack: it && packKey(it.unit, it.packSize) };
+      }),
   });
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-5">
