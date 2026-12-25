@@ -1273,7 +1273,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Choisir les recherches où apparaître",
     steps: [
       "Regardez les recherches proposées : quartier, cuisine, plats.",
-      "Touchez « Ajouter à mes mots-clés » sur celles qui vous ressemblent.",
+      "Touchez « Ajouter » sur celles qui vous ressemblent.",
       "ALTAIR les reprend à tour de rôle dans vos actualités Google.",
       "Revenez le mois suivant voir si Google montre votre fiche.",
     ],
