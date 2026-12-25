@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.3700.0)** : AltairPDF, audit 360°, chantier 13, tour 65 : arrêt immédiat des traitements annulés ou trop longs, espace disque plafonné, extraction d'images plus rapide (C13-161, C13-162).
+
 **25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
 **25/12/2026 (v0.2278)** : AltairPDF, audit 360°, tour 37 : page photographiée de côté ou gondolée remise à plat avant lecture, passages non lus annoncés.
 
