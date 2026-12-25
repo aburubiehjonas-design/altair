@@ -336,7 +336,7 @@ export const normalizeLabel = (s: string) =>
     .replace(/[^a-z0-9%]+/g, " ")
     .trim();
 
-type Col = "ref" | "name" | "price" | "unit" | "vat";
+type Col = "ref" | "name" | "price" | "unit" | "pack" | "vat";
 function classify(header: string): { col: Col; score: number } | null {
   const h = normalizeLabel(header),
     w = h.split(" ");
@@ -369,6 +369,7 @@ function classify(header: string): { col: Col; score: number } | null {
   )
     return { col: "name", score: aside };
   if (w.some((x) => ["unite", "unites", "uv", "uc"].includes(x))) return { col: "unit", score: 1 };
+  if (/^(conditionnement|cond|contenance|poids net|format)\b/.test(h)) return { col: "pack", score: 1 };
   return null;
 }
 
@@ -407,6 +408,20 @@ function priceWithUnit(raw: string, column: string | null): { price: string | nu
   return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]! };
 }
 
+/** « Prix HT au kg », « Tarif €/L » : l'en-tête dit de quoi sont tous les prix de la colonne (C19-240). */
+const headerUnit = (header: string): string | null => {
+  const h = normalizeLabel(header);
+  // « Prix (kg ou pièce) » : la colonne « Unité » garde la main.
+  if (/\b(ou|piece|pieces|unite|colis|carton)\b/.test(h)) return null;
+  if (/\b(kg|kilo)\b/.test(h)) return "kg";
+  return /\b(litre|l)( ht| net)?$/.test(h) ? "L" : null;
+};
+/** « Sac 25 kg » d'une colonne « Conditionnement » : seulement un poids ou un volume, jamais un nombre seul (« 6 »). */
+const packContent = (cell: string | null): string | null => {
+  const file = cell ? readFileUnit(cell) : null;
+  return file && (file.each || isMeasureUnit(file.unit)) ? cell : null;
+};
+
 /** Repère l'en-tête et extrait les lignes de prix. */
 export function extractPriceRows(table: string[][]): PriceList {
   for (let i = 0; i < Math.min(table.length, 15); i++) {
@@ -418,6 +433,7 @@ export function extractPriceRows(table: string[][]): PriceList {
     });
     if (!found.price || (!found.name && !found.ref)) continue;
     const at = (row: string[], k: Col) => (found[k] ? (row[found[k]!.idx] ?? "").trim() || null : null);
+    const perUnit = headerUnit(cells[found.price.idx] ?? "");
     const rows: PriceListRow[] = [];
     for (let j = i + 1; j < table.length; j++) {
       const row = table[j] ?? [];
@@ -425,7 +441,7 @@ export function extractPriceRows(table: string[][]): PriceList {
         name = at(row, "name"),
         rawPrice = at(row, "price") ?? "";
       if (!ref && !name) continue;
-      const read = priceWithUnit(rawPrice, at(row, "unit"));
+      const read = priceWithUnit(rawPrice, perUnit ?? at(row, "unit") ?? packContent(at(row, "pack")));
       rows.push({ line: j + 1, ref, name, unit: read.unit, price: read.price, rawPrice });
       if (rows.length > MAX_PRICE_LIST_ROWS)
         throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
