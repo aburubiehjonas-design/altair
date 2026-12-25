@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 13, tour 57 (v0.2710) : exports complets refusés depuis un autre site (C13-152), archives remises malgré un fichier illisible (C13-153).
+- [x] Audit 360°, chantier 13, tour 57 (v0.2171) : exports complets refusés depuis un autre site (C13-152), archives remises malgré un fichier illisible (C13-153).
 - [x] v0.2129.0 Administration ALTAIR, suppression définitive immédiate d'un client (demande de Jonas) et tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
 - [x] Audit 360°, chantier 14, tour 40 (v0.2097) : code des cartes de fidélité retiré des mesures de vitesse, une ligne par type de page publique (C14-137) ; tour 41 : une source publique en panne ne cache plus la suivante (C14-138), erreurs de tâches masquées dans Santé du site (C14-139).
 - [x] Audit 360°, chantier 08, tour 39 (v0.2105) : numéros, montants et dates retrouvés quelle que soit leur écriture, accueil personnalisé sur deux écrans (C08-130 à C08-133).
