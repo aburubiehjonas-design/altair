@@ -356,6 +356,8 @@ export default async function ProfitPage({
                 className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
                 data-section="profit-cards"
               >
+                <h2 className="sr-only">Chiffres clés</h2>
+
                 <FigureCard
                   compact
                   figure={t.line.revenueHt}

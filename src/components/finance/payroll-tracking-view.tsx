@@ -84,6 +84,7 @@ export function PayrollTrackingView({
             </Alert>
           </div>
           <section aria-label="Repères" className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4">
+            <h2 className="sr-only">Chiffres clés</h2>
             <FigureCard compact figure={t.salesHt} />
             <FigureCard compact figure={t.threshold} />
           </section>
@@ -94,6 +95,7 @@ export function PayrollTrackingView({
             aria-label="Prévu et réel"
             className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
           >
+            <h2 className="sr-only">Chiffres clés</h2>
             <FigureCard compact figure={t.plannedLoaded} />
             <FigureCard compact figure={t.actualLoaded} emphasis />
             <FigureCard compact figure={t.variance} />

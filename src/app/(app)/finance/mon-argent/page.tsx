@@ -402,6 +402,8 @@ export default async function MyMoneyPage({
                   }
                   data-money-part={part}
                 >
+                  {part === "main" && <h2 className="sr-only">Chiffres clés</h2>}
+
                   {cards.map((c) => {
                     const p1 = y1?.cards.find((x) => x.key === c.key),
                       p2 = y2?.cards.find((x) => x.key === c.key);
@@ -764,7 +766,9 @@ export default async function MyMoneyPage({
             <PhoneTable className={tableClass}>
               <thead>
                 <tr>
-                  <th />
+                  <th>
+                    <span className="sr-only">Poste</span>
+                  </th>
                   <th className="text-right">Dépensé</th>
                   <th className="text-right">CA HT</th>
                   <th className="text-right">Tickets</th>

@@ -140,6 +140,8 @@ export default async function FixedChargesPage({
       />
       {!allMissing([r.revenueHt, r.chargesHt, r.operatingResult]) && (
         <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
+          <h2 className="sr-only">Chiffres clés</h2>
+
           <FigureCard figure={r.revenueHt} compact />
           <FigureCard figure={r.chargesHt} compact lowerIsBetter />
           <FigureCard figure={r.operatingResult} emphasis compact />

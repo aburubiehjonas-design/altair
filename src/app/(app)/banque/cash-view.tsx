@@ -117,6 +117,8 @@ export async function CashView({
           </div>
 
           <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+            <h2 className="sr-only">Chiffres clés</h2>
+
             <FigureCard compact figure={p.figures.balance} emphasis />
             <FigureCard compact figure={p.figures.end} />
             <FigureCard compact figure={p.figures.low} />

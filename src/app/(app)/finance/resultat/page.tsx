@@ -176,6 +176,8 @@ export default async function ResultPage({
       ) : (
         <>
           <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
+            <h2 className="sr-only">Chiffres clés</h2>
+
             <FigureCard compact figure={r.revenueHt} />
             <FigureCard compact figure={r.chargesHt} />
             <FigureCard compact figure={r.operatingResult} emphasis />
@@ -401,7 +403,7 @@ export default async function ResultPage({
               <CardTitle hint="Ces jours-là, vous avez saisi des salaires et ALTAIR les estime aussi. Par défaut, votre saisie remplace l'estimation. Une charge prévisionnelle ne compte que pour les semaines sans heures estimées ajoutées. Rien n'est supprimé et chaque choix est gardé.">
                 Charges de personnel remplacées ou exclues
               </CardTitle>
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
+              <div className="overflow-x-auto">
                 <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
@@ -492,7 +494,7 @@ export default async function ResultPage({
               Détail par catégorie
             </CardTitle>
             <PhoneFold label="Voir le tableau des catégories">
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
+              <div className="overflow-x-auto">
                 {/* Tour 17 (v0.881) : au téléphone, une carte par poste (la colonne Statut était hors de l'écran). */}
                 <table
                   className={`${tableClass} ${PHONE_ROWS} max-md:[&_td:first-child]:block max-md:[&_td:first-child]:pl-0`}
@@ -560,7 +562,7 @@ export default async function ResultPage({
               <CardTitle hint="Ces charges ressemblent à des factures d'achat déjà comptées. Pour ne pas compter deux fois, ALTAIR les laisse de côté tant que vous ne les avez pas gardées. Rien n'est supprimé : celles que vous gardez portent le badge « Conservée ».">
                 Charges suspectes de double comptage
               </CardTitle>
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
+              <div className="overflow-x-auto">
                 <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
@@ -669,12 +671,7 @@ export default async function ResultPage({
                     {sales.vatByRate.length === 0 ? (
                       <p className="text-sm text-muted">Donnée manquante : aucune vente importée sur la période.</p>
                     ) : (
-                      <div
-                        className="overflow-x-auto"
-                        tabIndex={0}
-                        role="region"
-                        aria-label="Tableau (défilement horizontal)"
-                      >
+                      <div className="overflow-x-auto">
                         <PhoneTable className={tableClass}>
                           <thead>
                             <tr>
@@ -714,12 +711,7 @@ export default async function ResultPage({
                         {sales.paymentCoverage.warnings[0] ?? "aucun mode de paiement dans les ventes importées."}
                       </p>
                     ) : (
-                      <div
-                        className="overflow-x-auto"
-                        tabIndex={0}
-                        role="region"
-                        aria-label="Tableau (défilement horizontal)"
-                      >
+                      <div className="overflow-x-auto">
                         <PhoneTable className={tableClass}>
                           <thead>
                             <tr>

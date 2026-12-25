@@ -272,7 +272,9 @@ export function Alert({
       <I aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", t)} />
       <div className="min-w-0">
         <p className={cn("font-semibold", t)}>{title}</p>
-        {children && <div className="mt-1 leading-relaxed text-muted">{children}</div>}
+        {children && (
+          <div className="mt-1 leading-relaxed text-muted [&_a:not(.inline-flex)]:underline">{children}</div>
+        )}
       </div>
     </div>
   );
