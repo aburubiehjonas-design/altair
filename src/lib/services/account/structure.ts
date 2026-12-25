@@ -378,6 +378,7 @@ export async function siretOtherCompany(
   e: { companyId: string; siret: string | null },
   dbx: DB = defaultDb,
 ): Promise<{ legalName: string; siren: string } | null> {
+  assertPermission(ctx, "structure.manage");
   if (!e.siret) return null;
   const C = schema.companies;
   const [c] = await dbx
