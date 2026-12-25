@@ -63,6 +63,7 @@
 - [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
 - [x] Audit 360°, chantier 17, Aide, lot 25 (v0.1312) : guides alignés sur les notes 0.1264 à 0.1289.
 - [x] Audit 360°, chantier 17, Aide, lot 24 (v0.1326) : raison précise des « Donnée manquante » des tableaux.
+- [x] Audit 360°, chantier 08, tour 36 (v0.1560) : pas de part des ventes quand les remboursements dépassent les ventes (C08-121, C08-122).
 - [x] Audit 360°, chantier 04 Marketing, tour 20 (v0.1313) : 10 défauts des réponses aux avis, de l'analyse des clients et des réseaux (C04-136 à C04-145, CA04-01).
 - [x] Audit 360°, chantier 08, tour 24 (v0.1329) : commandes récurrentes, prix reçus, Xiaohongshu et signatures dans « À faire » (C08-093 à C08-095).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
