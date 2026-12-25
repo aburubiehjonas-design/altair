@@ -1,5 +1,9 @@
 # Feuille de route
 
+**25/12/2026 (v0.1641)** : Marketing, tour 29 : statistiques des stories Instagram, totaux des réseaux et nombre de SMS justes.
+
+**25/12/2026 (v0.1640)** : Marketing, tour 28 : valider une publication en retard demande confirmation, le rapport du mois dit quand plus personne ne le reçoit.
+
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
