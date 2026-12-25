@@ -13,8 +13,12 @@ export type Mesure =
   | { genre: "par_couvert"; quoi: string }
   /** Le prix d'un produit acheté, d'une charge ou des salaires qui bouge. */
   | { genre: "prix_achat"; quoi: string; pct: string; sens: 1 | -1 }
+  /** « Quel produit me coûte le plus cher » : les produits achetés, classés par montant. */
+  | { genre: "produits_achetes" }
   /** « Je tiens combien de temps avec ma trésorerie ». */
   | { genre: "autonomie" }
+  /** « Si je perds 10 % de CA, je tiens combien de temps ». */
+  | { genre: "tenir_baisse"; pct: string }
   /** « Si je ferme une semaine en août, je perds combien ». `jours` : la durée écrite, quand ce n'est pas toute la période. */
   | { genre: "fermer"; jours?: number }
   /** « Quel jour férié marche le mieux ». */
@@ -122,7 +126,25 @@ const BATTRE = ici(
   "(?:battre|depasser|egaler|rattraper|faire (?:mieux|plus|autant) (?:que|qu)) ((?:(?:le|la|les|l|mon|ma|en|au|a|record|chiffre|ca|celui|celle|du|de|d) )*(?:(?:mois|semaine|annee|an) (?:derniere?|passee?|precedente?|d avant)|(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?|20\\d\\d))",
 );
 
+/** Des ventes en baisse, et la durée que couvre la banque. */
+const BAISSE = ici(
+  "(?:(?:perds?|perd|baisse\\w*|diminue\\w*|chute\\w*|recule\\w*|moins) (?:\\w+ ){0,3}(\\d{1,2}(?:,\\d+)?) ?(?:%|pour ?cents?)|(\\d{1,2}(?:,\\d+)?) ?(?:%|pour ?cents?) (?:\\w+ ){0,3}(?:en moins|de moins|de baisse))",
+);
+const TENIR = ici("(?:tiens|tient|tenir|tiendrai\\w*|tenons|survi\\w*)");
+function baisseDemandee(texte: string): Mesure | null {
+  const m = TENIR.test(texte) && ici("ca|chiffres?|ventes?|activite|clients?").test(texte) ? BAISSE.exec(texte) : null;
+  const pct = m?.[1] ?? m?.[2];
+  return pct && /[1-9]/.test(pct) ? { genre: "tenir_baisse", pct: pct.replace(",", ".") } : null;
+}
+
+const PRODUITS_ACHETES = ici(
+  "(?:quels?|quelles?|sur quels?|les|mes|top \\d+ des) (?:\\w+ )?(?:produits?|articles?|ingredients?|marchandises?|matieres? premieres?) (?:\\w+ ){0,3}(?:(?:me |nous )?coute(?:nt)? le plus|(?:achete|depense|commande)\\w* le plus|(?:les )?plus achetes?)",
+);
+
 export function mesureDemande(texte: string): Mesure | null {
+  if (PRODUITS_ACHETES.test(texte)) return { genre: "produits_achetes" };
+  const baisse = baisseDemandee(texte);
+  if (baisse) return baisse;
   const fermer = fermetureDemandee(texte);
   if (fermer) return fermer;
   if (feriesDemandes(texte)) return { genre: "feries" };
@@ -171,6 +193,10 @@ export function phraseDeLaMesure(c: Mesure): string {
       return `si ${c.quoi} ${c.sens > 0 ? "augmente" : "baisse"} de ${fr(c.pct)} %`;
     case "autonomie":
       return "combien de jours de tresorerie";
+    case "produits_achetes":
+      return "les produits que j achete le plus";
+    case "tenir_baisse":
+      return `si mes ventes baissent de ${fr(c.pct)} % je tiens combien de temps`;
     case "fermer":
       return `si je ferme${c.jours ? ` ${c.jours} jours` : ""}`;
     case "feries":
@@ -203,7 +229,10 @@ export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string 
       return reste(texte.replace(PAR_COUVERT, " "));
     case "prix_achat":
       return reste(texte.replace(SI_ACHAT, " "));
+    case "produits_achetes":
+      return reste(texte.replace(PRODUITS_ACHETES, " "));
     case "autonomie":
+    case "tenir_baisse":
       return "";
     case "fermer":
       return reste(texte.replace(FERMER, " ").replace(FERMER_DUREE, " "));
@@ -232,6 +261,10 @@ export function suiteDeLaMesure(texte: string, c: { genre: string }): Mesure | n
     return suivante && !/[a-z]{3,}/.test(mots.replace(suivante.dit, ""))
       ? serieDemandee(`jours de suite ${mots}`)
       : null;
+  }
+  if (m.genre === "tenir_baisse") {
+    const p = /^(?:de )?(\d{1,2}(?:,\d+)?) ?(?:%|pour ?cents?)$/.exec(mots)?.[1];
+    return p && /[1-9]/.test(p) ? { ...m, pct: p.replace(",", ".") } : null;
   }
   if (m.genre === "prix_achat") {
     const p = /^(?:de )?(\d{1,3}(?:,\d+)?) ?(?:%|pour ?cents?)$/.exec(mots)?.[1];
