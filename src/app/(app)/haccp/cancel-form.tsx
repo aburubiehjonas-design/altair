@@ -12,10 +12,13 @@ export function CancelForm({
   id,
   action,
   label = "Annuler",
+  quoi,
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
   label?: ReactNode;
+  /** Ce qui est annulé, lu par le lecteur d'écran : une liste contient autant de « Annuler » que de lignes. */
+  quoi?: string;
 }) {
   const [s, a, p] = useActionState(sansCoupure(action), idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -25,6 +28,7 @@ export function CancelForm({
       className="relative text-left"
       summaryClassName="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end text-xs text-muted hover:text-danger"
       summary={label}
+      summaryLabel={quoi && typeof label === "string" ? `${label} : ${quoi}` : undefined}
     >
       {() => (
         <form

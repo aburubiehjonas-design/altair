@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus, PlugZap } from "lucid
 import { DATA_STATUS_LABEL, type Reliability } from "@/lib/finance";
 import { formatFigure } from "@/components/finance/figure";
 import { cn } from "@/components/ui/cn";
-import { MISSING, tileValue, type BriefLine, type HomeTile } from "@/lib/home/figures";
+import { comparedDays, MISSING, tileValue, type BriefLine, type HomeTile } from "@/lib/home/figures";
 import { frDate } from "@/lib/home/dates";
 import type { HomeFigures } from "@/lib/services/steering/home-figures";
 
@@ -68,7 +68,11 @@ export function KeyFigures({
         <h2 id="accueil-chiffres" className="text-lead font-semibold text-fg">
           Chiffres clés
         </h2>
-        {!f.noSales && <p className="text-meta text-muted">Hors taxes, {until}, comparé à l&apos;an dernier</p>}
+        {!f.noSales && (
+          <p className="text-meta text-muted">
+            Hors taxes, {until}, {comparedDays(f)}
+          </p>
+        )}
       </div>
       {f.noSales ? (
         <div

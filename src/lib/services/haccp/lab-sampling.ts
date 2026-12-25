@@ -135,6 +135,8 @@ export async function saveLabContract(
       });
       return after!;
     }
+    // C01-200 : deux nouveaux contrats au même instant restaient tous les deux actifs, avec des rappels en double.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`lab_contract:${data.establishmentId}`}))`);
     await tx
       .update(C)
       .set({ archivedAt: new Date() })
@@ -293,6 +295,14 @@ export async function setLabResult(
       );
   }
   await dbx.transaction(async (tx) => {
+    // C01-198 : deux personnes rendent le résultat en même temps ; la seconde effaçait le premier sans motif.
+    const [cur] = await tx
+      .select({ result: V.result, resultNote: V.resultNote, cancelledAt: V.cancelledAt })
+      .from(V)
+      .where(eq(V.id, v.id))
+      .for("update");
+    if (!cur || cur.cancelledAt || cur.result !== v.result || cur.resultNote !== v.resultNote)
+      throw new HaccpError("Un collègue vient de modifier ce passage : rechargez la page pour voir son résultat.");
     await tx
       .update(V)
       .set({ result, resultNote, ...(changing ? { resultCorrectionReason: reason.slice(0, 500) } : {}) })

@@ -18,6 +18,13 @@ export function serviceHHMM(at: Date): string {
   return h < HACCP_DAY_CUTOFF_HOUR ? `${h + 24}${t.slice(2)}` : t;
 }
 
-/** Durée lisible : « 45 min », « 18 h 27 ». */
+/** Durée lisible : « 45 min », « 18 h 27 », « 38 jours » à partir de deux jours. */
 export const dureeMinutes = (m: number): string =>
-  m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`;
+  m >= 2 * 1440
+    ? `${Math.floor(m / 1440)} jours`
+    : m >= 60
+      ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`
+      : `${m} min`;
+
+/** « 45 min écoulées », « 38 jours écoulés ». */
+export const dureeEcoulee = (m: number): string => `${dureeMinutes(m)} ${m >= 2 * 1440 ? "écoulés" : "écoulées"}`;

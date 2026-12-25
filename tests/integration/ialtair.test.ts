@@ -213,7 +213,11 @@ describe("exactitude", () => {
     // Les ventes commencent le 15 septembre, avec un seul jour : ce mois n'est pas « le plus faible » (C19-107).
     expect(plat(mois.texte)).toBe("Il n'y a pas assez de mois terminés pour les comparer.");
     expect(mois.aSavoir!.join(" ")).toContain("Vos ventes commencent le 15/09/2026");
-    expect(mois.tableau!.lignes.map((l) => l[0])).toEqual(["09/2026", "11/2026", "12/2026 (en cours)"]);
+    expect(mois.tableau!.lignes.map((l) => l[0])).toEqual([
+      "septembre 2026",
+      "novembre 2026",
+      "décembre 2026 (en cours)",
+    ]);
   });
 
   it("ouvrir un jour : ce jour comparé aux autres, et non sa dernière vente", async () => {

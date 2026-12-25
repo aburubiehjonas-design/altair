@@ -180,16 +180,28 @@ export async function dbOverview(userId: string, dbx: DB = defaultDb) {
   });
 }
 
-/** Types d'entrées du journal pour une table (« employees » → « employee »). */
+/** Tables dont les fiches portent un autre nom au journal (un test vérifie qu'aucun type du journal n'est oublié). */
+const AUDIT_NAME: Record<string, string> = {
+  business_documents: "document",
+  establishment_contract_trames: "contract_trame",
+  establishment_fee_rules: "fee_rule",
+  expense_entries: "expense",
+  feedback_items: "feedback",
+  integration_connections: "integration",
+  marketing_campaigns: "campaign",
+  retention_states: "retention_rule",
+  sales_quizzes: "sales_quiz",
+};
+
+/**
+ * Types d'entrées du journal pour une table (« employees » → « employee »). « period_closes » et « payslip_batches » ont deux
+ * singuliers possibles (close, batch) : les deux sont cherchés, sinon la fiche affirmait « Aucun événement » (C14-106).
+ */
 export function auditTypesFor(table: string): string[] {
-  const one = table.endsWith("ies")
-    ? `${table.slice(0, -3)}y`
-    : table.endsWith("ses")
-      ? table.slice(0, -2)
-      : table.endsWith("s")
-        ? table.slice(0, -1)
-        : table;
-  return [...new Set([table, one])];
+  const types = [table, table.replace(/ies$/, "y").replace(/s$/, "")];
+  if (table.endsWith("es")) types.push(table.slice(0, -2));
+  if (AUDIT_NAME[table]) types.push(AUDIT_NAME[table]);
+  return [...new Set(types)];
 }
 
 /** Fiche d'une table : colonnes, liens, index, contrôles, aperçu masqué, derniers événements. Ouverture journalisée. */

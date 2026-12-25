@@ -11,6 +11,8 @@ export interface KeptLoss {
   /** « Beurre doux · 2 kg », montré tant qu'elle attend. */
   label: string;
   fields: [string, string][];
+  /** Compte qui l'a déclarée ; absent des pertes gardées avant le tour 35 du chantier 13. */
+  account?: string;
   /** Refus du serveur : la perte attend un choix de la personne. */
   refused?: string;
   /** Heure du premier envoi resté sans réponse : le serveur l'a peut-être enregistrée. */

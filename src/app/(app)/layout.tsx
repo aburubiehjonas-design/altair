@@ -37,6 +37,7 @@ import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { Suspense } from "react";
 import {
+  BackCloses,
   FocusOnScreen,
   FloatingDetails,
   KeepFolds,
@@ -45,7 +46,6 @@ import {
   SessionWatch,
   ShowReply,
 } from "@/components/shell/plus-tard";
-import { BackCloses } from "@/components/shell/back-closes";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";

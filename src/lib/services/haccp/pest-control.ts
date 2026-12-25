@@ -155,6 +155,8 @@ export async function saveContract(
       });
       return after!;
     }
+    // C01-200 : deux nouveaux contrats au même instant restaient tous les deux actifs, avec des rappels en double.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pest_contract:${data.establishmentId}`}))`);
     await tx
       .update(C)
       .set({ archivedAt: new Date() })

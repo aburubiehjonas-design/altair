@@ -32,6 +32,8 @@ const MAX_BYTES = 40 * 1024 * 1024;
 const MIN_FORECAST_MS = 30 * 60_000,
   MAX_FORECAST_MS = 6 * 3600_000;
 const RETRY_AFTER_ERROR_MS = 2 * 3600_000;
+/** Échecs avant de laisser la suite à la passe suivante : jusqu'à 20 s d'attente chacun. */
+const MAX_FAILURES_PER_PASS = 3;
 /** Jours passés gardés : assez pour revoir la météo d'une semaine ancienne au planning. */
 const KEEP_DAYS = 400;
 
@@ -261,13 +263,17 @@ export async function runWeatherSync(
   const places = await dbx.select().from(wp).where(inArray(wp.place, keys));
   const recentError = (p: (typeof places)[number]) =>
     !!p.lastError && !!p.lastAttemptAt && now.getTime() - p.lastAttemptAt.getTime() < RETRY_AFTER_ERROR_MS;
+  // Service en panne : inutile d'attendre sa réponse pour chaque lieu, la suite à la passe suivante (C12-081).
+  let ratees = 0;
   for (const p of places) {
+    if (ratees >= MAX_FAILURES_PER_PASS) break;
     if (recentError(p) || (p.forecastExpiresAt && p.forecastExpiresAt > now)) continue;
     try {
       out.forecasts += await syncForecast(fetchImpl, dbx, p, now);
     } catch (e) {
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
       out.errors.push(msg);
+      ratees++;
       await dbx.update(wp).set({ lastAttemptAt: now, lastError: msg }).where(eq(wp.place, p.place));
     }
   }

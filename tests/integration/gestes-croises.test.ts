@@ -18,7 +18,10 @@ import {
 } from "@/lib/services/team/planning";
 import { shiftVu } from "@/lib/team/planning";
 import { validateEmargement } from "@/lib/services/team/emargement";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice, createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
+import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
+import { CHAMPS_LUS, champsInchanges, champsLus } from "@/lib/web/saisie-fusion";
 import {
   deleteImport,
   importStatement,
@@ -127,6 +130,84 @@ describe("fiche salarié restée ouverte pendant un transfert (C12-069)", () => 
     );
     expect(r).toMatchObject({ status: "rejected", reason: { code: "conflit" } });
     expect((await fiche(id)).establishmentId).toBe(lyon);
+  });
+});
+
+describe("cases non touchées d'un formulaire resté ouvert", () => {
+  /** Formulaire envoyé tel qu'affiché, avec seulement `change` tapé par la personne. */
+  const envoi = <T extends Record<string, string>>(affiche: T, change: Partial<T>) => {
+    const f = new FormData();
+    f.set(CHAMPS_LUS, champsLus(affiche));
+    for (const [k, v] of Object.entries({ ...affiche, ...change })) f.set(k, String(v));
+    return { saisie: { ...affiche, ...change }, inchanges: champsInchanges(f) };
+  };
+
+  it("téléphone et adresse changés par le salarié entre-temps : gardés (C12-077)", async () => {
+    const id = await embauche("Yann");
+    const affiche = {
+      team: "Salle",
+      firstName: "Yann",
+      birthName: "Exemple",
+      phone: "",
+      city: "",
+      emergencyContact: "",
+    };
+    // Depuis « Mon espace », pendant que la fiche est ouverte chez la direction.
+    await db.update(schema.employees).set({ phone: "+33611223344", city: "Lyon" }).where(eq(schema.employees.id, id));
+    const { saisie, inchanges } = envoi(affiche, { emergencyContact: "Lou, sœur" });
+    await updateEmployee(A.ctx, id, { ...saisie, establishmentId: paris }, undefined, paris, inchanges);
+    expect(await fiche(id)).toMatchObject({ phone: "+33611223344", city: "Lyon", emergencyContact: "Lou, sœur" });
+    // Une case touchée l'emporte, même pour la vider.
+    const autre = envoi({ ...affiche, phone: "+33611223344", city: "Lyon" }, { city: "" });
+    await updateEmployee(A.ctx, id, { ...autre.saisie, establishmentId: paris }, undefined, paris, autre.inchanges);
+    expect(await fiche(id)).toMatchObject({ phone: "+33611223344", city: null });
+  });
+
+  it("franco et jours de livraison changés depuis le planning de commande : gardés (C12-078)", async () => {
+    const { id } = await createSupplier(A.ctx, { name: "Maraîcher fictif", deliveryDays: [1, 3] });
+    const affiche = { name: "Maraîcher fictif", minOrderHt: "", minOrderUnit: "eur", leadTimeDays: "", notes: "" };
+    const F = schema.suppliers;
+    await db
+      .update(F)
+      .set({ minOrderQuantity: "12", minOrderUnit: "bouteille", leadTimeDays: 2, deliveryDays: [2, 5] })
+      .where(eq(F.id, id));
+    const lire = async () => (await db.select().from(F).where(eq(F.id, id)))[0]!;
+    const { saisie, inchanges } = envoi(affiche, { notes: "Sonner fort" });
+    const jours = new Set([...inchanges, "deliveryDays"]);
+    await updateSupplier(A.ctx, id, { ...saisie, deliveryDays: [1, 3] } as never, undefined, jours);
+    expect(await lire()).toMatchObject({
+      notes: "Sonner fort",
+      minOrderHt: null,
+      minOrderUnit: "bouteille",
+      leadTimeDays: 2,
+      deliveryDays: [2, 5],
+    });
+    expect(Number((await lire()).minOrderQuantity)).toBe(12);
+    // Montant tapé : il va avec l'unité affichée, pas avec celle du collègue.
+    const autre = envoi(affiche, { minOrderHt: "200" });
+    await updateSupplier(A.ctx, id, autre.saisie as never, undefined, autre.inchanges);
+    expect(await lire()).toMatchObject({ minOrderHt: "200.0000", minOrderQuantity: null, minOrderUnit: null });
+    // Fiche rouverte, une autre case changée : le montant lu en base est accepté tel quel.
+    const rouverte = envoi({ ...affiche, minOrderHt: "200" }, { notes: "Quai arrière" });
+    await updateSupplier(A.ctx, id, rouverte.saisie as never, undefined, rouverte.inchanges);
+    expect(await lire()).toMatchObject({ minOrderHt: "200.0000", notes: "Quai arrière" });
+  });
+
+  it("produit converti en litres pendant que sa fiche est ouverte : refusé, l'unité reste (C12-079)", async () => {
+    const fut = { name: "Fût bière blonde 30L", unit: "fût" as const, category: "beverage" as const };
+    const { id } = await createProduct(A.ctx, fut);
+    const r = await croise(
+      (tx) => convertItemToContentUnit(A.ctx, id, tx),
+      () => updateProduct(A.ctx, id, { ...fut, storageZone: "Cave" }, undefined, "fût"),
+    );
+    expect(r).toMatchObject({ status: "rejected", reason: { code: "conflit" } });
+    await expect(updateProduct(A.ctx, id, { ...fut, storageZone: "Cave" }, undefined, "fût")).rejects.toThrow(
+      /maintenant en L/,
+    );
+    const [p] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, id));
+    expect(p).toMatchObject({ unit: "L", storageZone: null });
+    // Page rechargée : enregistré. Changer l'unité à la main reste possible.
+    await updateProduct(A.ctx, id, { ...fut, unit: "L", storageZone: "Cave" }, undefined, "L");
   });
 });
 

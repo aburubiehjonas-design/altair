@@ -23,6 +23,9 @@ import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableCl
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker, LossForm, ProductForm, SettingsForm } from "../../product-forms";
 import { archiveProductAction, convertContentUnitAction } from "../../product-actions";
+import { recipesUsingItem } from "@/lib/services/purchasing/recipes";
+import { archiveWarning } from "@/lib/recipes/archive-warning";
+import { AskForm } from "@/components/ui/ask-form";
 import { contentUnitPlan } from "@/lib/services/purchasing/product-content-unit";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
@@ -55,7 +58,7 @@ export default async function ProductPage({
   const canOffers = hasPermission(s.ctx, "purchases.manage");
   const canDelete = await coversAllEstablishments(s.ctx);
   const openOffer = typeof sp.offre === "string" ? sp.offre : null;
-  const [levels, moves, vocab, suppliers, own, cmp, logos] = await Promise.all([
+  const [levels, moves, vocab, suppliers, own, cmp, logos, usedIn] = await Promise.all([
     est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
     productMovements(
       s.ctx,
@@ -67,7 +70,14 @@ export default async function ProductPage({
     itemDisplayPhotos(s.ctx, [id]),
     canPurchases ? offerComparison(s.ctx, id) : null,
     canPurchases ? suppliersWithLogo(s.ctx) : new Map<string, number | null>(),
+    canManage && canDelete && !item.archivedAt && hasPermission(s.ctx, "recipes.view")
+      ? recipesUsingItem(s.ctx, id)
+      : [],
   ]);
+  const archiveQuestion = archiveWarning(
+    item.name,
+    usedIn.map((u) => u.name),
+  );
   // v0.366 : `lib:<id>` = photo de la photothèque ALTAIR (pas une photo du restaurant).
   const ownPhoto = own.get(id) ?? null;
   const restaurantPhoto = !!ownPhoto && !ownPhoto.startsWith("lib:");
@@ -194,7 +204,20 @@ export default async function ProductPage({
           <Card>
             <CardTitle
               action={
-                !canDelete && !item.archivedAt ? undefined : (
+                !canDelete && !item.archivedAt ? undefined : archiveQuestion ? (
+                  <AskForm
+                    action={archiveProductAction}
+                    message={archiveQuestion}
+                    confirmLabel="Oui, archiver"
+                    data-archive-used
+                  >
+                    <input type="hidden" name="id" value={id} />
+                    <input type="hidden" name="archived" value="1" />
+                    <Button type="submit" variant="secondary" size="sm">
+                      Archiver
+                    </Button>
+                  </AskForm>
+                ) : (
                   <form action={archiveProductAction}>
                     <FormPending />
                     <input type="hidden" name="id" value={id} />

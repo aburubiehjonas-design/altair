@@ -20,6 +20,7 @@ import { publicHolidays } from "@/lib/forecast/calendar";
 import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
+import { controlesDemandes } from "@/lib/ialtair/controles";
 import {
   lirePeriode,
   nomJour,
@@ -137,6 +138,7 @@ import {
   sansMotsDuCalcul,
   suiteDuCalcul,
 } from "@/lib/ialtair/calculs";
+import { lastSalesDays } from "@/lib/services/finance/sales";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
@@ -712,7 +714,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
   },
   {
-    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
+    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
     titre: "Mon planning",
     texte: "Vos propres horaires, vos heures et la réponse à vos demandes sont dans « Mon planning ».",
     lien: { href: "/mon-planning", label: "Ouvrir Mon planning" },
@@ -1536,6 +1538,8 @@ export async function repondre(
     lirePeriode(l.texte, today) ?? (rel && avant?.periode ? lirePeriode(avant.periode, today) : null);
   const compte = compteDe(l.texte, today, periodeDuCalcul);
   if (compte) l = { ...l, intentions: [calculs.sujetDuCalcul(compte)], devine: false };
+  // « Prochain contrôle du gaz ? » : le registre de sécurité, et non les charges de gaz (C06-127).
+  if (!compte && controlesDemandes(l.texte)) l = { ...l, intentions: ["documents"], devine: false };
   // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
   if (
     personnes?.cites.length &&
@@ -1932,7 +1936,11 @@ export async function repondre(
       }),
       sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
     );
-  if (ventesParServeur(l.texte))
+  if (
+    ventesParServeur(l.texte) ||
+    // « Combien Camille a vendu hier ? » : ses ventes, et non celles du restaurant.
+    (personnes?.cites.length && l.intentions[0] === "ca" && /(?<= |^)(?:vend\w*|encaisse\w*)(?= |$)/.test(l.texte))
+  )
     return refuser(
       bloc({
         sujet: "incompris",
@@ -2131,6 +2139,14 @@ export async function repondre(
         : null;
     return passee ?? (lue && deduite ? { ...lue, parDefaut: true } : lue);
   };
+  // Trois mois suffisent : au-delà, les ventes ne sont pas en retard, elles ne sont plus reçues.
+  const ventesAu = hasPermission(ctx, "sales.view")
+    ? await lastSalesDays(
+        ctx,
+        sites.map((s) => s.id),
+        { from: addDaysIso(today, -92), to: addDaysIso(today, -1) },
+      )
+    : new Map<string, string>();
   const blocs = await Promise.all(
     sujets
       .flatMap((id) => (seconde ? [textePeriode, seconde] : [textePeriode]).map((t) => [id, t] as const))
@@ -2183,6 +2199,7 @@ export async function repondre(
             ecrit: garde ? `${ecrit} ${garde}` : ecrit,
             periode,
             contre: periode ? reference(periode, contre, today) : null,
+            ventesAu,
             packs: vue.view.packs,
             view: vue.view,
             isDemo: vue.isDemo,

@@ -43,6 +43,8 @@ export interface Demande {
   contre: PeriodeLue | null;
   /** Deux périodes à départager : la plus haute ou la plus basse. */
   classer?: "haut" | "bas";
+  /** Dernier jour de ventes reçu, par établissement (jusqu'à hier). */
+  ventesAu?: ReadonlyMap<string, string>;
   packs: readonly PackCode[];
   isDemo: boolean;
   /** Noms mal écrits repris sur ceux de l'établissement : dits dans la réponse. */
@@ -59,17 +61,56 @@ export type Reponseur = (d: Demande) => Promise<Bloc>;
 
 /** « Le loyer par an », « mes ventes par an » : douze mois entiers, et non le début du mois en cours (C19-167). */
 const PAR_AN = /(?<= |^)(?:par an|par annee|chaque annee|a l annee)(?= |$)/;
-export const periodeDe = (d: Demande, sujet: IntentionId): PeriodeLue =>
-  d.periode ??
-  (PAR_AN.test(d.texte) ? lirePeriode("les 12 derniers mois", d.today) : null) ??
-  periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
+/** Sujets qui rapportent un montant aux ventes, ou qui comparent des ventes : ils s'arrêtent au dernier jour reçu. */
+const SUIVENT_LES_VENTES = new Set<IntentionId>([
+  "rentabilite",
+  "ca",
+  "couverts",
+  "compte_rendu",
+  "resultat",
+  "marge",
+  "matiere",
+  "prime_cost",
+  "personnel",
+  "paiements",
+  "meilleures_ventes",
+]);
 
+/** Dernier jour de ventes reçu parmi les établissements de la question ("" : aucun ces trois derniers mois). */
+const dernierRecu = (d: Demande) =>
+  d.ids.reduce((m, id) => ((d.ventesAu?.get(id) ?? "") > m ? d.ventesAu!.get(id)! : m), "");
+
+/** « Hier », sans vente reçue : le dernier jour connu est dit, plutôt qu'un simple « rien ». */
+export const dernieresVentes = (d: Demande, p: PeriodeLue): string | null => {
+  const au = dernierRecu(d);
+  return au && au < p.period.from && p.period.from <= d.today ? au : null;
+};
+
+/**
+ * La période du sujet. Quand elle va jusqu'à hier, elle s'arrête au dernier jour de ventes reçu : le matin, avant l'import de
+ * la veille, trois jours de ventes comparés à quatre annonçaient une baisse qui n'existait pas.
+ */
+export const periodeDe = (d: Demande, sujet: IntentionId): PeriodeLue => {
+  const p =
+    d.periode ??
+    (PAR_AN.test(d.texte) ? lirePeriode("les 12 derniers mois", d.today) : null) ??
+    periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
+  const au = dernierRecu(d);
+  const jusquaHier = p.enCours || p.period.to === addDaysIso(d.today, -1);
+  if (!jusquaHier || p.nature === "jour" || !SUIVENT_LES_VENTES.has(sujet) || au < p.period.from || au >= p.period.to)
+    return p;
+  return { ...p, period: { from: p.period.from, to: au }, arret: nbJours({ from: au, to: p.period.to }) - 1 };
+};
+
+const LOYER_SEUL =
+  /^(?:(?:c est )?(?:quel est |combien (?:est |coute |fait |vaut )?))?(?:le montant (?:du |de ))?(?:mon |le |notre )?loyer(?: (?:il |c )?(?:est|coute|fait) (?:de )?combien)?$/;
 /** « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159, C19-167). */
 export function moisEntierDe(d: Demande, sujet: IntentionId): PeriodeLue {
   const lue = periodeDe(d, sujet);
   return lue.enCours &&
     lue.nature === "mois" &&
-    /(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) &&
+    // « Quel est mon loyer ? » : celui d'un mois, et non sa part depuis le 1er.
+    (/(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) || (!d.periode && LOYER_SEUL.test(d.texte))) &&
     !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
     ? (lirePeriode("le mois dernier", d.today) ?? lue)
     : lue;
@@ -100,7 +141,11 @@ export const aVenir = (d: Demande, p: PeriodeLue) => p.period.from > d.today;
 export function references(d: Demande, p: PeriodeLue) {
   const c = comparaisons(p);
   if (!d.contre) return { ...c, avantDit: majuscule(c.avantDit) };
-  return { avant: d.contre.period, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
+  // « Par rapport à la semaine dernière » : les mêmes jours, quand ceux d'hier ne sont pas reçus.
+  const { period: q } = d.contre;
+  const avant =
+    p.arret && nbJours(q) === nbJours(p.period) + p.arret ? { from: q.from, to: addDaysIso(q.to, -p.arret) } : q;
+  return { avant, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
 }
 
 export function blocChiffres(
@@ -121,8 +166,20 @@ export function blocChiffres(
       ...(d.lus ?? []).map(phraseLue),
       ...(d.absents ?? []).map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`),
       ...(p?.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
-      ...(p?.enCours && nbJours(p.entiere) > 1 && p.period.to < d.today
-        ? ["Période en cours : calcul arrêté à hier soir, comparé à la même durée."]
+      ...(p && (p.enCours || p.arret) && nbJours(p.entiere) > 1 && p.period.to < d.today
+        ? [
+            p.arret
+              ? `Aucune vente reçue après le ${frDate(p.period.to)} (fermeture, ou caisse pas encore importée) : calcul arrêté à cette date, comparé à la même durée.`
+              : "Période en cours : calcul arrêté à hier soir, comparé à la même durée.",
+          ]
+        : []),
+      ...(p?.enCours && SUIVENT_LES_VENTES.has(sujet) && d.ids.length > 1
+        ? d.sites
+            .filter((s) => {
+              const au = d.ventesAu?.get(s.id);
+              return au && au < p.period.to && au >= addDaysIso(p.period.to, -30);
+            })
+            .map((s) => `${s.name} : ventes reçues jusqu'au ${frDate(d.ventesAu!.get(s.id)!)} seulement.`)
         : []),
       ...(b.aSavoir ?? avertissements(figures)),
     ],

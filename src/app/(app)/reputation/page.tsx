@@ -229,7 +229,9 @@ export default async function ReputationPage({
                     >
                       <span className="flex flex-wrap items-center gap-2">
                         <Stars n={r.rating} />
-                        <span className="text-sm font-medium">{r.author ?? "Anonyme"}</span>
+                        <span dir="auto" className="text-sm font-medium">
+                          {r.author ?? "Anonyme"}
+                        </span>
                         <span className="text-xs text-muted">
                           {sourceLabel(r.source)} · {frDay(r.reviewedOn)}
                           {scope.selection === "all" ? ` · ${r.establishmentName}` : ""}
@@ -245,7 +247,7 @@ export default async function ReputationPage({
                         </span>
                       </span>
                       {r.text && (
-                        <span className="mt-1 line-clamp-2 block text-sm text-fg">
+                        <span dir="auto" className="mt-1 line-clamp-2 block text-sm text-fg">
                           {splitTranslation(r.text).original}
                         </span>
                       )}

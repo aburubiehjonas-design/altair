@@ -336,3 +336,9 @@ describe("planning du jour dans une fenêtre étroite (iPad partagé en deux)", 
     }
   });
 });
+
+/** Safari : un choix de 150 lettres dans une liste déroulante faisait 1 193 px de large au téléphone (lot 30). */
+it("une liste déroulante au texte très long n'élargit pas la page dans Safari", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  expect(/^select:not\(\[multiple\], \[size\]\) \{[^}]*\}/m.exec(css)?.[0]).toContain("overflow: clip");
+});

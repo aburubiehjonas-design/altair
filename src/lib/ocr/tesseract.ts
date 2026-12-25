@@ -65,9 +65,25 @@ export function ocrChildEnv(env: Record<string, string | undefined> = process.en
   };
 }
 
-function run(cmd: string, args: string[], input?: Buffer): Promise<string> {
+/** Texte déjà présent dans un PDF de trois pages : lu en moins d'une seconde ; au-delà, la page est lue comme une image. */
+const PDF_TEXT_CPU_SECONDS = 15;
+/** Texte de trois pages au plus : un tarif très serré en compte quelques dizaines de milliers. */
+const PDF_TEXT_MAX = 1_000_000;
+
+/**
+ * Une ligne porte un mot puis un chiffre : le PDF contient son texte. Chaque ligne est lue une seule fois ; une seule expression
+ * la relisait depuis chaque lettre (C13-103).
+ */
+export function hasWordThenDigit(text: string): boolean {
+  return text.split("\n").some((line) => {
+    const word = line.search(/[a-z]{3}/i);
+    return word >= 0 && /\d/.test(line.slice(word + 3));
+  });
+}
+
+function run(cmd: string, args: string[], input?: Buffer, cpu = OCR_MAX_CPU_SECONDS): Promise<string> {
   const [bin, argv] = PRLIMIT
-    ? [PRLIMIT, [`--as=${OCR_MAX_MEMORY_BYTES}`, `--cpu=${OCR_MAX_CPU_SECONDS}`, "--", cmd, ...args]]
+    ? [PRLIMIT, [`--as=${OCR_MAX_MEMORY_BYTES}`, `--cpu=${cpu}`, "--", cmd, ...args]]
     : [cmd, args];
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -151,10 +167,13 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise
       return await tesseract(page);
     }
     // PDF produit par un logiciel : le texte est déjà dedans, mise en page conservée.
-    const text = await run("pdftotext", ["-layout", "-l", String(OCR_MAX_PAGES), src, "-"]).catch(
-      logged("tesseract", ""),
-    );
-    if (/[a-z]{3}.*\d/i.test(text)) return text;
+    const text = await run(
+      "pdftotext",
+      ["-layout", "-l", String(OCR_MAX_PAGES), src, "-"],
+      undefined,
+      PDF_TEXT_CPU_SECONDS,
+    ).catch(logged("tesseract", ""));
+    if (text.length <= PDF_TEXT_MAX && hasWordThenDigit(text)) return text;
     // PDF scanné : pages en images (2 400 pixels pour le grand côté, soit ~200 dpi pour un A4), puis OCR. Taille bornée
     // quelle que soit la page déclarée par le PDF (une page de 5 m de côté à 200 dpi = 40 000 × 40 000 pixels).
     // TIFF (PGM pour une page à remettre au propre) et non PNG : Poppler compresse le PNG au maximum, jusqu'à 16 s par page scannée.

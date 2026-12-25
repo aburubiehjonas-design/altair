@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { equipmentSheet } from "@/lib/services/compliance/maintenance";
+import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { globalSearch } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -99,6 +99,59 @@ describe("recherche : fiches ajoutées", () => {
     ]);
   });
 
+  it("ligne d'un relevé importé : par montant ou libellé, sans doublon, ni compte retiré, ni autre compte (tour 27)", async () => {
+    const add = async (
+      t: Tenant,
+      establishmentId: string,
+      name: string,
+      label: string,
+      amount: string,
+      off = false,
+    ) => {
+      const at = { organizationId: t.ctx.organizationId, establishmentId };
+      const [a] = await db
+        .insert(schema.bankAccounts)
+        .values({
+          ...at,
+          name,
+          openingBalance: "0",
+          openingDate: "2026-01-01",
+          createdBy: t.ctx.userId,
+          archivedAt: off ? new Date() : null,
+        })
+        .returning({ id: schema.bankAccounts.id });
+      const line = { ...at, accountId: a!.id, bookingDate: "2026-12-05", label, amount, rowHash: label };
+      await db.insert(schema.bankTransactions).values(line);
+    };
+    await add(A, est, "Courant", "REMISE CARTE FICTIVE", "4883.39");
+    await add(A, est, "Double", "PRLV RELEVE ZINNIA", "-185.26");
+    await add(A, est, "Retiré", "REMISE CARTE RETIREE", "4883.39", true);
+    const other = (await db.select().from(schema.establishments)).find((e) => e.name === "Ailleurs")!;
+    await add(B, other.id, "Voisin", "REMISE CARTE SECRET", "4883.39");
+
+    for (const q of ["4 883,39", "4883,39 €", "remise carte fictive", "virement de 4883,39"]) {
+      const list = await find(A.ctx, q, "operations");
+      expect(
+        list.map((x) => x.title),
+        q,
+      ).toEqual(["REMISE CARTE FICTIVE"]);
+      expect(list[0]!.href).toBe(`/banque/operations/${list[0]!.id}`);
+    }
+    const keys = (await globalSearch(A.ctx, "4883,39", TODAY)).groups.map((g) => g.key);
+    expect(keys.at(-1)).toBe("lots");
+    // Déjà lue dans Pennylane le même jour pour le même montant : une seule ligne.
+    expect((await find(A.ctx, "185,26", "operations")).map((x) => x.title).sort()).toEqual([
+      "PRLV Annexe",
+      "PRLV Zinnia",
+    ]);
+    const one: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [est2] };
+    expect(await find(one, "4883,39", "operations")).toEqual([]);
+  });
+
+  it("facture par son numéro écrit « n° » (tour 27)", async () => {
+    expect(await find(A.ctx, "facture n° FA-7781", "pennylane")).toHaveLength(2);
+  });
+
   it("prestataire par métier, nom ou téléphone, sans les contacts retirés", async () => {
     for (const q of ["plombier", "Plomberie", "dupont", "0123456789"]) {
       const list = await find(A.ctx, q, "annuaire");
@@ -111,9 +164,10 @@ describe("recherche : fiches ajoutées", () => {
 
   it("panne à réparer avant celle déjà réparée, fiche de poste, avis et groupe", async () => {
     const issues = await find(A.ctx, "four zinnia", "pannes");
-    // Le lien ouvre la fiche de l'équipement, pas un identifiant de panne (page introuvable).
-    const sheet = await equipmentSheet(A.ctx, issues[0]!.href.split("/").at(-1)!);
-    expect(sheet.equipment.name).toBe("Appareil fictif");
+    // Le lien ouvre la page de la panne : devis, réparation et facture y sont (C06-128).
+    expect(issues[0]!.href).toMatch(/^\/maintenance\/pannes\//);
+    const page = await issueRepairs(A.ctx, issues[0]!.href.split("/").at(-1)!);
+    expect(page.issue.title).toBe("Porte du four Zinnia");
     expect(issues.map((x) => x.title)).toEqual(["Porte du four Zinnia", "Four Zinnia"]);
     expect((await find(A.ctx, "plongeur", "postes")).map((x) => x.title)).toContain("Commis Zinnia");
     const [v] = await find(A.ctx, "tartare camille zinnia", "avis");

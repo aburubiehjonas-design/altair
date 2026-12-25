@@ -83,9 +83,8 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     features: [
       {
         title: "Relevés de température",
-        text: "Chaque équipement a sa plage. Vous saisissez la valeur, ALTAIR note l'heure et votre nom, et signale tout écart.",
+        text: "Chaque équipement a sa plage : ALTAIR note l'heure et votre nom, et signale tout écart. Refroidissement rapide et remise en température sont suivis pas à pas.",
       },
-      { title: "Températures produit", text: "Refroidissement rapide et remise en température suivis pas à pas." },
       {
         title: "Contrôle à réception",
         text: "La livraison attendue vient de votre bon de commande : vous contrôlez température, état et quantités.",
@@ -97,6 +96,10 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Traçabilité",
         text: "Vous photographiez l'étiquette : ALTAIR y lit le lot et la date limite quand ils sont lisibles, vous vérifiez. En cas d'alerte, le produit se retrouve en quelques secondes.",
+      },
+      {
+        title: "Rappels de produits",
+        text: "Chaque matin, les rappels officiels de RappelConso sont comparés à vos produits reçus, photographiés ou en stock. Si l'un d'eux est concerné, vos responsables sont prévenus.",
       },
       { title: "Étiquettes", text: "Dates limites après ouverture et étiquettes de préparation, prêtes à imprimer." },
       {
@@ -482,7 +485,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Prévisions",
-        text: "Le chiffre d'affaires attendu jour par jour, avec les jours fériés, les vacances et les couverts déjà réservés. C'est une prévision, jamais un résultat.",
+        text: "Le chiffre d'affaires attendu jour par jour, avec les jours fériés, les vacances et les couverts déjà réservés, et le seuil de rentabilité : combien vendre pour ne plus perdre d'argent. C'est une prévision, jamais un résultat.",
       },
       {
         title: "Simulations",

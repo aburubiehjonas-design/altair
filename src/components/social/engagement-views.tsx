@@ -114,11 +114,15 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
                   .map((c) => (
                     <li key={c.id} className="py-3 text-sm" data-comment={c.id}>
                       <p className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{c.author ?? "Client"}</span>
+                        <span dir="auto" className="font-semibold">
+                          {c.author ?? "Client"}
+                        </span>
                         <span className="text-xs text-muted">{when(c.createdAt)}</span>
                         {c.answered && <Badge tone="success">Répondu</Badge>}
                       </p>
-                      <p className="mt-1 whitespace-pre-line">{c.text}</p>
+                      <p dir="auto" className="mt-1 whitespace-pre-line">
+                        {c.text}
+                      </p>
                       {manage && !c.answered && (
                         <details className="group mt-1" data-reply>
                           <summary className="inline-flex w-fit min-h-11 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 font-semibold shadow-xs hover:bg-surface-2 lg:min-h-9 [&::-webkit-details-marker]:hidden">

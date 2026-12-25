@@ -1186,7 +1186,7 @@ Candidat : suivi par étape jusqu'à l'embauche (fiche salarié créée) ou au r
 | `stage` | text | non | `'nouveau'::text` |  |
 | `stage_changed_at` | timestamptz | non | `now()` |  |
 | `interview_at` | timestamptz | oui |  |  |
-| `rating` | smallint | oui |  |  |
+| `rating` | smallint | oui |  | personnel |
 | `notes` | text | oui |  | personnel |
 | `refusal_reason` | text | oui |  | personnel |
 | `employee_id` | uuid | oui |  |  |
@@ -1511,7 +1511,7 @@ Niveau d'un salarié sur une compétence : 0 non formé, 1 en formation, 2 auton
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
 | `skill_id` | uuid | non |  |  |
-| `level` | smallint | non |  |  |
+| `level` | smallint | non |  | personnel |
 | `assessed_on` | date | non |  |  |
 | `assessed_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | oui | `now()` |  |
@@ -1648,7 +1648,7 @@ Salarié (ou dirigeant) d'un établissement.
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `team` | text | non |  |  |
-| `registry_number` | integer | non |  |  |
+| `registry_number` | integer | non |  | personnel |
 | `gender` | text | oui |  | personnel |
 | `first_name` | text | non |  | personnel |
 | `birth_name` | text | non |  | personnel |
