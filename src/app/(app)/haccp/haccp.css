@@ -91,8 +91,9 @@
     display: none;
   }
 }
-/* Même présentation jusqu'à 1024 px pour un tableau trop large pour une tablette tenue debout. */
-@media (max-width: 1023.98px) {
+/* Même présentation jusqu'à 1120 px pour un tableau trop large pour une tablette : couchée (1024 px), le menu de gauche
+   prend 212 px et les deux dernières colonnes sortaient du cadre (tour 73). */
+@media (max-width: 1119.98px) {
   table[data-cartes="tablette"],
   table[data-cartes="tablette"] tbody {
     display: block;
@@ -204,6 +205,7 @@
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.text-right { white-space: nowrap; }
   /* Le nom du produit, avec son lot : un numéro sans espace se coupe pour laisser la place aux colonnes de droite. */
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td:nth-child(2) { overflow-wrap: anywhere; min-width: 8rem; }
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.wrap-anywhere { overflow-wrap: anywhere; }
 }
 /* Appli HACCP, tour 53 : registre imprimé depuis le navigateur. Le tableau débordait et la feuille perdait ses dernières
    colonnes (« Fait par », annulation) ; il tient maintenant dans la largeur, ses titres reviennent à chaque page. */
