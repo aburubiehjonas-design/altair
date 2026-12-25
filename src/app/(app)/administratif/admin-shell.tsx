@@ -150,11 +150,9 @@ export async function AdminShell({
         actions={
           <>
             <EstablishmentPicker action={path} establishments={ests} selected={est.id} />
-            {/* Au téléphone, deux ou trois actions se partagent la largeur au lieu de s'empiler une par ligne. */}
+            {/* Au téléphone, les actions se partagent la largeur au lieu de s'empiler une par ligne. */}
             {actions && (
-              <div className="contents max-sm:has-[>:nth-child(2)]:flex max-sm:has-[>:nth-child(2)]:w-full max-sm:flex-wrap max-sm:gap-2 max-sm:[&>*:not(:only-child)]:grow max-sm:[&>a]:px-3 max-sm:[&>button]:px-3 max-sm:[&>form>button]:w-full max-sm:[&>form>button]:px-3">
-                {actions}
-              </div>
+              <div className="contents max-sm:flex max-sm:w-full max-sm:flex-wrap gap-2 max-sm:*:grow">{actions}</div>
             )}
           </>
         }

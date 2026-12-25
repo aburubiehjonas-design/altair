@@ -141,7 +141,7 @@ export function DirectoryList({
             <li key={n.phone}>
               <a
                 href={telHref(n.phone)}
-                className="flex min-h-16 flex-col justify-center rounded-xl border border-danger/40 px-3 py-2 hover:bg-danger/5"
+                className="flex min-h-16 flex-col justify-center rounded-xl border border-danger/40 px-3 py-2 hover:bg-danger/8"
               >
                 <span className="text-xs text-muted">{n.label}</span>
                 <span className="num text-xl font-bold text-danger">{n.phone}</span>

@@ -11,7 +11,7 @@ import { saveSheetAction } from "./actions";
 
 /** La case suit le texte : vide, elle reste courte ; le navigateur qui ne sait pas l'agrandir garde le nombre de lignes. */
 const area =
-  "block w-full [field-sizing:content] min-h-20 rounded-btn border border-border bg-field px-3 py-2 text-sm leading-relaxed text-fg shadow-xs placeholder:text-muted";
+  "block w-full field-sizing-content min-h-20 rounded-btn border border-border bg-field px-3 py-2 text-sm leading-relaxed text-fg shadow-xs placeholder:text-muted";
 
 /** Un exemple tiré du modèle « Chef de rang » dans chaque case vide : on voit tout de suite quoi écrire. */
 const EXAMPLE = SHEET_TEMPLATES.find((t) => t.title === "Chef de rang")?.sections;

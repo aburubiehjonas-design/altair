@@ -8,6 +8,7 @@ import {
   LEGAL_LEVEL_LABEL,
   LEGAL_MEDIUM_LABEL,
   OFFICIAL_MODEL_NOTE,
+  POSTING_STATE_LABEL,
   renderPostingBody,
   type PostingField,
 } from "@/lib/compliance/postings";
@@ -246,6 +247,7 @@ export default async function RhAffichagesPage({
                           {!p.applies && `À partir de ${legal?.minHeadcount} salariés. `}
                           {legal && `${LEGAL_MEDIUM_LABEL[legal.medium]}. `}
                           {p.applies && p.missing.length > 0 && `Il manque : ${missingText(p)}.`}
+                          {(p.state === "installee" || p.state === "validee") && `${POSTING_STATE_LABEL[p.state]}.`}
                         </p>
                         {p.applies && !p.missing.length && (
                           <p className="mt-0.5 line-clamp-1 text-xs text-muted">
@@ -254,7 +256,7 @@ export default async function RhAffichagesPage({
                         )}
                         {p.applies && legal?.check && (
                           <p className="mt-1 flex items-start gap-1.5 text-xs text-muted">
-                            <Info className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                             {legal.check}
                           </p>
                         )}

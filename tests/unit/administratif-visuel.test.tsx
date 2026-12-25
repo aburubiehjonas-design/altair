@@ -55,7 +55,7 @@ describe("Administratif, tour 36", () => {
           ]}
         />,
       );
-    expect(chart("16 au 22").match(/max-sm:h-9/g)).toHaveLength(2);
-    expect(chart("Lun")).not.toContain("max-sm:h-9");
+    expect(chart("16 au 22").match(/h-9 sm:h-auto/g)).toHaveLength(2);
+    expect(chart("Lun")).not.toContain("h-9 sm:h-auto");
   });
 });

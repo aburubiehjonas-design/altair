@@ -187,7 +187,7 @@ export function GapChart({ rows, label }: { rows: { label: string; gap: string |
                 </div>
               </div>
               {/* Deux lignes réservées au téléphone : « 16 au 22 » passe à la ligne et remontait la ligne du zéro de sa barre. */}
-              <span className={cn("pt-1 text-center text-xs text-muted", twoLines && "max-sm:h-9")}>{r.label}</span>
+              <span className={cn("pt-1 text-center text-xs text-muted", twoLines && "h-9 sm:h-auto")}>{r.label}</span>
             </li>
           );
         })}
