@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
-import { sansTraits, versPgm } from "@/lib/ocr/sans-traits";
+import { auNet, sansTraits, versPgm } from "@/lib/ocr/sans-traits";
 import { readPnm } from "@/lib/pdf-engine/page-raster";
 import { imageLooksWhole } from "@/lib/social/rules";
 
@@ -138,7 +138,7 @@ const READ_SIDE = 3000;
  */
 export type Reading = "tel quel" | "agrandi" | "sans traits" | "colonnes";
 
-/** Photo décodée en gris, à la bonne taille (agrandie deux fois au plus), sans ses traits si demandé. */
+/** Photo décodée en gris, remise au net et à la bonne taille (agrandie deux fois au plus), sans ses traits si demandé. */
 async function preparePhoto(bytes: Uint8Array, noRules: boolean): Promise<Buffer> {
   // Une photo coupée ferait planter tout le serveur au décodage, sans erreur rattrapable.
   if (!imageLooksWhole(bytes)) throw new OcrError("Photo incomplète : reprenez la photo du document.");
@@ -156,7 +156,7 @@ async function preparePhoto(bytes: Uint8Array, noRules: boolean): Promise<Buffer
   const data = new Uint8Array(width * height);
   for (let i = 0; i < data.length; i++)
     data[i] = (rgba[4 * i]! * 77 + rgba[4 * i + 1]! * 150 + rgba[4 * i + 2]! * 29) >> 8;
-  const gray = { width, height, data };
+  const gray = auNet({ width, height, data }, Math.max(1, Math.round(1.5 * k)));
   return versPgm(noRules ? sansTraits(gray) : gray);
 }
 
