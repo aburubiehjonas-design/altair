@@ -27,14 +27,15 @@ export function tabletPeopleJoin(log: "l" | "audit_log"): SQL {
 export const personOf = (log: "l" | "audit_log"): SQL =>
   sql`CASE WHEN tp.id IS NULL THEN ${sql.raw(log)}.user_id ELSE tp.who END`;
 
-/** Efface le nom des salariés resté sur les comptes de tablette : tous ceux d'une société, ou de certaines fiches. */
+/** Efface le nom des salariés resté sur les comptes de tablette : tous ceux d'une société, de certaines fiches, ou de tablettes. */
 export async function forgetTabletPeople(
   tx: Pick<DB, "update">,
   organizationId: string,
-  employeeIds?: readonly string[],
+  only: { employeeIds?: readonly string[]; deviceIds?: readonly string[] } = {},
 ): Promise<void> {
   const U = schema.users;
-  if (employeeIds && !employeeIds.length) return;
+  const { employeeIds, deviceIds } = only;
+  if (employeeIds?.length === 0 || deviceIds?.length === 0) return;
   await tx
     .update(U)
     .set({ displayName: "Compte supprimé" })
@@ -42,6 +43,7 @@ export async function forgetTabletPeople(
       and(
         sql`${U.createdByOrganizationId} = ${organizationId}`,
         like(U.email, `personne-%${TABLET_DOMAIN}`),
+        deviceIds ? inArray(sql`substring(${U.email} from 10 for 36)`, [...deviceIds]) : undefined,
         employeeIds ? inArray(sql`substring(${U.email} from 47 for 36)`, [...employeeIds]) : undefined,
       ),
     );

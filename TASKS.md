@@ -2,8 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 14, tour 37 (v0.1537) : inscription jamais confirmée effacée en entier, prénoms des tablettes effacés avec le restaurant ou la société (C14-130 et C14-131).
 - [x] Audit 360°, chantier 14, tours 35 et 36 (v0.1516) : fermeture de compte refusée tant qu'un administrateur ALTAIR en est membre, tablettes hors du nombre de personnes actives, prénoms des tablettes effacés avec le client (C14-127 à 129).
 - [x] Audit 360°, chantier 06, tour 37 : équipements remis et attestations de vigilance, page, PDF et rappels (v0.1523)
+- [x] Audit 360°, chantier 06, tour 38 : panne des locaux sans équipement, dépanneurs du bâtiment proposés (v0.1535)
 - [x] Audit 360°, chantier 14, tour 34 (v0.1486) : surveillance de nuit étendue à 18 tables protégées, sources publiques jugées sur toutes leurs lectures (C14-125 et C14-126).
 - [x] Audit 360°, chantier 06 Sécurité, tour 35 (v0.1501) : registres de sécurité en PDF dans l'export du compte (C06-138).
 - [x] Audit 360°, chantier 06 Sécurité, tour 36 (v0.1512) : document unique à relire après tout accident du travail (C06-139).
@@ -286,6 +288,7 @@
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
 - [x] Audit 360°, chantier 16, notifications, tour 43 (v0.1522) : budget de publicité à 80 % et 100 %, Club des restaurants et publicité Meta coupés signalés.
+- [x] Audit 360°, chantier 16, notifications, tour 44 (v0.1534) : hausses de prix et recyclage de la formation hygiène annoncés ; textes sur le stock corrigés.
 - [x] Audit 360°, chantier 16, notifications, tour 40 (v0.1480) : échéances RH annoncées aux responsables (essai, contrat, DPAE, titre de séjour, visite médicale).
 - [x] Audit 360°, chantier 16, notifications, tour 41 (v0.1497) : un rappel quand une demande d'absence ou d'acompte reste sans réponse.
 - [x] Audit 360°, chantier 16, notifications, tour 42 (v0.1513) : seuil de trésorerie, TVA proche et factures en retard annoncés, sans montant.
@@ -353,6 +356,7 @@
 - [x] Chantier appli Planning, tours 23 et 24 (v0.1267) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 - [x] Chantier appli Planning, tours 23 et 24 (v0.1292) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 - [x] Chantier appli Planning, tours 25 et 26 (v0.1289) : titres lisibles dans Mes documents sur téléphone, bande d'heures et cadre de signature entiers sur tablette.
+- [x] Chantier appli Planning, tours 43 à 45 (v0.1531) : disponibilités et coordonnées modifiées à deux sans rien effacer, demande d'acompte relue après l'envoi.
 - [x] Chantier appli Planning, tours 41 et 42 (v0.1487) : QR code de la borne pour un salarié de deux sociétés, page demandée ouverte directement après la connexion, mois terminés bien dits.
 - [x] Chantier appli Planning, tours 37 à 40 (v0.1451) : accès retiré dit clairement et planning gardé effacé du téléphone, lien d'invitation qui survit à un rechargement, compteurs lisibles à 320 px.
 - [x] Chantier appli Planning, tours 34 à 36 (v0.1413) : anciennes demandes repliées, demandes en attente en tête, salarié de deux sociétés, barre du téléphone de la couleur de l'en-tête.
@@ -361,6 +365,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lot 31 (v0.1538) : page publique retirable, mots-clés accordés et noms d'autres restaurants signalés, connexion coupée dite, avis à 3 étoiles relus (C21-121 à C21-126, CA21-05).
 - [x] Audit 360°, chantier 21 Google, lot 30 (v0.1502) : jours particuliers et fermetures de la fiche Google sur la page publique, jour fermé encore réservable signalé.
 - [x] Audit 360°, chantier 21 Google, lot 29 (v0.1466) : avis graves toujours relus, anciens avis envoyés selon l'aperçu, récompense à jour dans Google Wallet.
 - [x] Audit 360°, chantier 21 Google, lots 27 et 28 (v0.1433) : compliments et reproches des avis, avis en anglais, sujets graves traduits, actualités Google.

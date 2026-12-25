@@ -10,7 +10,8 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { PrintButton } from "@/components/ui/print-button";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { setAllergenPageAction, setAllergenPageDishesAction } from "./actions";
+import { setAllergenPageAction } from "./actions";
+import { MatrixRows, ServedDishes, type DishAllergens } from "./matrix-rows";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -37,6 +38,14 @@ export default async function AllergenMatrixPage({
   const qr = url ? await QRCode.toString(url, { type: "svg", margin: 1 }) : null;
   const toCheck = dishes.filter((d) => d.undeclared.length);
   const hiddenOnPage = new Set(page?.hiddenRecipeIds ?? []);
+  const rows: DishAllergens[] = dishes.map((d) => ({
+    id: d.id,
+    name: d.name,
+    course: d.courseLabel,
+    cells: ALLERGENS.map((a) => (d.contains.includes(a.code) ? "c" : d.traces.includes(a.code) ? "t" : "-")).join(""),
+    undeclared: d.undeclared.join(", "),
+    hidden: hiddenOnPage.has(d.id),
+  }));
   const today = fmt(new Date());
   return (
     <>
@@ -104,47 +113,7 @@ export default async function AllergenMatrixPage({
                 </tr>
               </thead>
               <tbody>
-                {dishes.map((d, i) => (
-                  // K-580 : la matrice imprimée suit la carte de l'établissement (plats décochés plus bas = pas imprimés).
-                  <tr
-                    key={d.id}
-                    data-not-served={hiddenOnPage.has(d.id) || undefined}
-                    className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""} ${hiddenOnPage.has(d.id) ? "print:hidden" : ""}`}
-                  >
-                    <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal">
-                      <span className="font-medium text-fg">{d.name}</span>{" "}
-                      <span className="text-xs text-muted">{d.courseLabel}</span>
-                      {hiddenOnPage.has(d.id) && <span className="ml-1 text-xs text-muted">· pas servi ici</span>}
-                      {d.undeclared.length > 0 && (
-                        <span
-                          className="ml-1 text-xs text-warning"
-                          title={`Allergènes non vérifiés : ${d.undeclared.join(", ")}`}
-                        >
-                          à vérifier
-                        </span>
-                      )}
-                    </th>
-                    {ALLERGENS.map((a) => {
-                      const c = d.contains.includes(a.code),
-                        t = d.traces.includes(a.code);
-                      return (
-                        <td
-                          key={a.code}
-                          className="p-1 text-center"
-                          aria-label={`${a.label} : ${c ? "contient" : t ? "traces" : "non"}`}
-                        >
-                          {c ? (
-                            <span className="font-bold text-danger">●</span>
-                          ) : t ? (
-                            <span className="text-warning">○</span>
-                          ) : (
-                            <span className="text-border-strong">·</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                <MatrixRows dishes={rows} />
               </tbody>
             </table>
             <p className="px-3 py-2.5 text-xs text-muted">
@@ -217,43 +186,8 @@ export default async function AllergenMatrixPage({
               )}
             </div>
           )}
-          {/* A-20 (v0.561) : la carte est commune à la société ; chaque établissement montre seulement ses plats. */}
           {canManage && page?.enabled && dishes.length > 0 && (
-            <details className="mt-4 rounded-btn border border-border p-3" data-allergen-dishes>
-              <summary className="cursor-pointer text-sm font-semibold text-fg">
-                Plats servis à {est.name} ({dishes.length - hiddenOnPage.size} sur {dishes.length})
-              </summary>
-              <ActionForm
-                action={setAllergenPageDishesAction}
-                hidden={{ establishmentId: est.id }}
-                submit="Enregistrer les plats"
-                className="mt-3 space-y-3"
-              >
-                <p className="text-xs text-muted">
-                  Décochez les plats que ce restaurant ne sert pas : ils disparaissent de sa page publique. Un nouveau
-                  plat apparaît par défaut.
-                </p>
-                <ul className="grid gap-1 sm:grid-cols-2">
-                  {dishes.map((d) => (
-                    <li key={d.id}>
-                      <input type="hidden" name="liste" value={d.id} />
-                      <label className="flex min-h-11 items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          name="plat"
-                          value={d.id}
-                          defaultChecked={!hiddenOnPage.has(d.id)}
-                          className="h-5 w-5"
-                        />
-                        <span>
-                          {d.name} <span className="text-xs text-muted">{d.courseLabel}</span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </ActionForm>
-            </details>
+            <ServedDishes dishes={rows} establishmentId={est.id} establishmentName={est.name} />
           )}
         </Card>
       )}

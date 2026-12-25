@@ -2,6 +2,7 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { cache } from "react";
 import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
@@ -172,13 +173,19 @@ type RecipeLineData = z.output<typeof recipeSchema>["lines"][number];
  * Toutes les fiches de l'organisation avec leurs lignes (base du calcul des sous-recettes).
  * Ne vérifie aucun droit : l'appelant vérifie le droit (recipes.view ou stock.view). Filtre organization_id conservé.
  */
-export async function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
-  const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, ctx.organizationId));
+export function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
+  return dbx === defaultDb ? recipeGraphMemo(ctx.organizationId) : readRecipeGraph(ctx.organizationId, dbx);
+}
+/** Une page qui affiche les fiches et les ventes associées lisait toute la carte deux fois : une seule lecture par page. */
+const recipeGraphMemo = cache((organizationId: string) => readRecipeGraph(organizationId, defaultDb));
+
+async function readRecipeGraph(organizationId: string, dbx: DB) {
+  const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, organizationId));
   const lines = recipes.length
     ? await dbx
         .select()
         .from(schema.recipeLines)
-        .where(eq(schema.recipeLines.organizationId, ctx.organizationId))
+        .where(eq(schema.recipeLines.organizationId, organizationId))
         .orderBy(asc(schema.recipeLines.position))
     : [];
   // HACCP-10 : lignes regroupées en une passe (plus de filtre par fiche, coût linéaire).
@@ -707,7 +714,12 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
   const items = itemIds.length
     ? await dbx
-        .select()
+        .select({
+          ...ITEM_UNIT_COLS,
+          allergens: schema.purchaseItems.allergens,
+          allergenTraces: schema.purchaseItems.allergenTraces,
+          archivedAt: schema.purchaseItems.archivedAt,
+        })
         .from(schema.purchaseItems)
         .where(
           and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
@@ -752,6 +764,17 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
     return merged;
   };
 
+  // Fiches qui utilisent chaque préparation, en une passe (avant : toute la carte relue pour chaque fiche).
+  const usersOf = new Map<string, { id: string; name: string; archived: boolean }[]>();
+  for (const g of graph)
+    for (const sub of new Set(g.lines.map((l) => l.subRecipeId))) {
+      if (!sub) continue;
+      const user = { id: g.recipe.id, name: g.recipe.name, archived: !!g.recipe.archivedAt };
+      const of = usersOf.get(sub);
+      if (of) of.push(user);
+      else usersOf.set(sub, [user]);
+    }
+
   return wanted.map((r) => {
     const own = recipesById.get(r.id)?.lines ?? [];
     const lines: RecipeLineView[] = own.map((l) => {
@@ -779,10 +802,14 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
       };
     });
     const cost = costs.get(r.id)!;
-    const usedBy = graph
-      .filter((g) => g.lines.some((l) => l.subRecipeId === r.id))
-      .map((g) => ({ id: g.recipe.id, name: g.recipe.name, archived: !!g.recipe.archivedAt }));
-    return { recipe: r, lines, cost, shares: costShares(cost.lineCosts), allergens: allergensOf(r.id), usedBy };
+    return {
+      recipe: r,
+      lines,
+      cost,
+      shares: costShares(cost.lineCosts),
+      allergens: allergensOf(r.id),
+      usedBy: usersOf.get(r.id) ?? [],
+    };
   });
 }
 

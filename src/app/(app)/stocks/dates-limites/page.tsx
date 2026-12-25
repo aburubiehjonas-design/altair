@@ -1,9 +1,6 @@
-import { KeptSelect } from "@/components/ui/kept-select";
 import { ProductPicker } from "@/components/purchasing/product-picker";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -16,41 +13,53 @@ import {
 import { listItems } from "@/lib/services/purchasing/stock";
 import { D } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import {
-  Badge,
-  Card,
-  CardTitle,
-  EmptyState,
-  Input,
-  Label,
-  PageHeader,
-  Select,
-  buttonClass,
-  tableClass,
-} from "@/components/ui/primitives";
+import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { saveStockPreferencesAction } from "../preferences-actions";
-import { addExpiryLotAction, closeExpiryLotAction } from "./actions";
+import { addExpiryLotAction } from "./actions";
+import { LotTable, type LotView } from "./lot-table";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Dates limites" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const small = buttonClass("secondary", "sm") + " h-8 text-xs";
 
-function stateBadge(r: ExpiryRow) {
+function stateOf(r: ExpiryRow): Pick<LotView, "tone" | "state"> {
   if (r.state === "perime")
-    return (
-      <Badge tone={r.lot.kind === "dlc" ? "danger" : "warning"}>
-        {r.lot.kind === "dlc" ? "DLC dépassée" : "DDM dépassée"}
-      </Badge>
-    );
+    return r.lot.kind === "dlc"
+      ? { tone: "danger", state: "DLC dépassée" }
+      : { tone: "warning", state: "DDM dépassée" };
   if (r.state === "bientot")
-    return <Badge tone="warning">{r.daysLeft === 0 ? "Aujourd'hui" : `Dans ${r.daysLeft} j`}</Badge>;
-  if (r.state === "ecoule_probable") return <Badge>Probablement écoulé</Badge>;
-  return <Badge tone="success">Dans {r.daysLeft} j</Badge>;
+    return { tone: "warning", state: r.daysLeft === 0 ? "Aujourd'hui" : `Dans ${r.daysLeft} j` };
+  if (r.state === "ecoule_probable") return { state: "Probablement écoulé" };
+  return { tone: "success", state: `Dans ${r.daysLeft} j` };
 }
+
+const viewOf = (r: ExpiryRow, est: string): LotView => ({
+  id: r.lot.id,
+  itemId: r.item.id,
+  name: r.item.name,
+  kind: expiryKindLabel(r.lot.kind),
+  expires: day(r.lot.expiresOn),
+  ...stateOf(r),
+  received: unitCount(r.lot.quantity, r.item.unit),
+  remaining: r.remaining === null ? null : unitCount(r.remaining, r.item.unit),
+  receivedOn: day(r.lot.receivedOn),
+  fromOrder: !!r.lot.orderLineId,
+  lotNumber: r.lot.lotNumber,
+  reason: r.state === "perime" ? "perte" : "ecoule",
+  loss:
+    r.state === "perime" || r.state === "bientot"
+      ? `/stocks/pertes?${new URLSearchParams({
+          e: est,
+          produit: r.item.id,
+          // Motif « DLC dépassée » : la perte clôt aussi le lot.
+          ...(r.state === "perime" ? { motif: "peremption" } : {}),
+          quantite: new D(r.remaining ?? r.lot.quantity).toFixed(4),
+        })}`
+      : null,
+});
 
 export default async function ExpiryPage({
   searchParams,
@@ -139,108 +148,12 @@ export default async function ExpiryPage({
             ci-dessous.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS}`}>
-              <thead>
-                <tr>
-                  <th>Produit</th>
-                  <th>Date limite</th>
-                  <th>État</th>
-                  <th className="text-right">Reçu</th>
-                  <th className="text-right">Reste estimé</th>
-                  <th>Réception</th>
-                  <th>Lot</th>
-                  {canManage && <th>Clore</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <tr key={r.lot.id} id={`lot-${r.lot.id}`} data-expiry={r.item.name}>
-                    <td>
-                      <Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">
-                        {r.item.name}
-                      </Link>
-                    </td>
-                    <td data-label="Date limite" className="num">
-                      <div className="min-w-0 max-md:text-right">
-                        <span className="text-xs text-muted">{expiryKindLabel(r.lot.kind)}</span> {day(r.lot.expiresOn)}
-                      </div>
-                    </td>
-                    <td data-label="État">{stateBadge(r)}</td>
-                    <td data-label="Reçu" className="num text-right">
-                      {unitCount(r.lot.quantity, r.item.unit)}
-                    </td>
-                    <td data-label="Reste estimé" className="num text-right">
-                      <div className="min-w-0 max-md:text-right">
-                        {r.remaining === null ? (
-                          <span
-                            data-manque="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu."
-                            className="text-xs text-muted"
-                            title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
-                          >
-                            Donnée manquante
-                          </span>
-                        ) : (
-                          unitCount(r.remaining, r.item.unit)
-                        )}
-                      </div>
-                    </td>
-                    <td data-label="Réception" className="text-muted">
-                      <div className="min-w-0 max-md:text-right">
-                        {day(r.lot.receivedOn)}
-                        {r.lot.orderLineId && <span className="ml-1 text-xs">commande</span>}
-                      </div>
-                    </td>
-                    <td data-label="Lot" className="text-muted">
-                      {r.lot.lotNumber ?? "—"}
-                    </td>
-                    {canManage && (
-                      <td>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <ActionForm
-                            action={closeExpiryLotAction}
-                            hidden={{ id: r.lot.id }}
-                            submit="Clore"
-                            pending="…"
-                            confirm={`Clore ce lot de ${r.item.name} ? Il sort des dates limites et ne peut pas être rouvert.`}
-                            className="flex items-center gap-1 space-y-0"
-                            buttonClass={small}
-                          >
-                            <KeptSelect
-                              name="reason"
-                              aria-label={`Motif de clôture ${r.item.name}`}
-                              defaultValue={r.state === "perime" ? "perte" : "ecoule"}
-                              className="h-8 rounded-btn border border-border px-2 text-xs text-fg"
-                            >
-                              {CLOSE_REASONS.map((c) => (
-                                <option key={c.code} value={c.code}>
-                                  {c.label}
-                                </option>
-                              ))}
-                            </KeptSelect>
-                          </ActionForm>
-                          {(r.state === "perime" || r.state === "bientot") && (
-                            <Link
-                              href={`/stocks/pertes?${new URLSearchParams({
-                                e: est,
-                                produit: r.item.id,
-                                // Motif « DLC dépassée » : la perte clôt aussi le lot.
-                                ...(r.state === "perime" ? { motif: "peremption" } : {}),
-                                quantite: new D(r.remaining ?? r.lot.quantity).toFixed(4),
-                              })}`}
-                              className="text-xs text-accent hover:underline"
-                            >
-                              Déclarer une perte
-                            </Link>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <LotTable
+            rows={data.rows.map((r) => viewOf(r, est))}
+            establishmentId={est}
+            canManage={canManage}
+            reasons={CLOSE_REASONS}
+          />
         )}
         <p className="mt-3 text-xs text-muted">
           Clore un lot ne modifie pas le stock : un produit jeté se déclare en perte (motif « péremption ») pour sortir

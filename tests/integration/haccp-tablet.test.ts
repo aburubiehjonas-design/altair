@@ -3,7 +3,13 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import { recordCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import {
+  recordCleaning,
+  saveChecklistTemplate,
+  saveCleaningTask,
+  saveZone,
+  submitChecklist,
+} from "@/lib/services/haccp/haccp-routines";
 import { UNIDENTIFIED_TRACE_LABEL, completeTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { haccpHistory, matchesSearch } from "@/lib/services/haccp/haccp-history";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
@@ -133,5 +139,28 @@ describe("traçabilité en rafale", () => {
     ).rejects.toThrow(PermissionDeniedError);
     const history = await haccpHistory(cuisine, [est], "tracabilite", period(), "C123");
     expect(history).toHaveLength(1);
+  });
+});
+
+describe("historique des listes de contrôle (C01-213)", () => {
+  it("dit ce qui a été fait pour chaque « Non » et n'annonce « Tout Oui » que si c'est vrai", async () => {
+    const t = await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Contrôle du soir",
+      items: ["Sols propres", "Poubelles sorties"],
+    });
+    const send = (answers: { answer: "oui" | "non" | "na"; comment?: string }[]) =>
+      submitChecklist(cuisine, { templateId: t.id, answers });
+    await send([{ answer: "oui" }, { answer: "oui" }]);
+    await send([{ answer: "oui" }, { answer: "na" }]);
+    await send([{ answer: "na" }, { answer: "na" }]);
+    await send([{ answer: "non", comment: "Sol relavé et séché" }, { answer: "oui" }]);
+    const rows = await haccpHistory(cuisine, [est], "checklists", period(), "soir");
+    expect(rows.map((r) => [r.value, r.action]).reverse()).toEqual([
+      ["Tout « Oui »", null],
+      ["Aucun « Non »", null],
+      ["Sans objet", null],
+      ["1 « Non »", "Sols propres : Sol relavé et séché"],
+    ]);
   });
 });

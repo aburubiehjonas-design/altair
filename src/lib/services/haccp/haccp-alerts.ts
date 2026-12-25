@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { alertDetail, listeCourte, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
+import { normalizeLot, sameLotKey } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
@@ -297,6 +298,12 @@ export async function openSanitaryAlerts(
   return [...parSujet.values()];
 }
 
+/** Même lot écrit avec ou sans tiret, « L » ou « Lot » (C01-218) ; précédé de « = », donc sans confusion avec `lotKey`. */
+const sameLot = (v: string) => {
+  const l = normalizeLot(v);
+  return l ? [`=${sameLotKey(l)}`] : [];
+};
+
 /**
  * Parmi ces n° de lot, ceux qu'un rappel fournisseur encore ouvert concerne (appli HACCP, tour 34). Tous les sites de
  * l'organisation comptent : un lot rappelé dans un restaurant l'est aussi pour l'autre, même s'il n'y était pas encore livré.
@@ -318,10 +325,11 @@ export async function recalledLots(
   const rappeles = new Set(
     rows.flatMap((r) => {
       const k = (r.key ?? "").slice(`rappel_fournisseur:${r.establishmentId}:`.length);
-      return [k, k.replace(/#\d+$/, "")];
+      const lot = k.replace(/#\d+$/, "");
+      return [k, lot, ...sameLot(lot)];
     }),
   );
-  return demandes.filter((l) => rappeles.has(lotKey(l)));
+  return demandes.filter((l) => [lotKey(l), ...sameLot(l)].some((k) => rappeles.has(k)));
 }
 
 /** Avertissement après l'enregistrement d'un lot rappelé, ou null. Une lecture ratée ne fait pas échouer la saisie déjà faite. */

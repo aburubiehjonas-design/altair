@@ -62,6 +62,24 @@ describe("fiche modifiée par deux personnes en même temps", () => {
     expect(await changedByOther(A.ctx, what(), form(-5))).toBeNull();
   });
 
+  it("plusieurs gestes changent la même fiche : un contrat rectifié ou corrigé (C02-141)", async () => {
+    const contrat = crypto.randomUUID();
+    await db.transaction((tx) =>
+      writeAudit(tx, {
+        organizationId: A.ctx.organizationId,
+        userId: marie,
+        action: "contract.correct",
+        entityType: "employee_contract",
+        entityId: contrat,
+      }),
+    );
+    const quoi = { entityType: "employee_contract", entityId: contrat, label: "ce contrat" };
+    expect(await changedByOther(A.ctx, { ...quoi, action: "contract.rectify" }, form(60_000))).toBeNull();
+    expect(
+      await changedByOther(A.ctx, { ...quoi, action: ["contract.rectify", "contract.correct"] }, form(60_000)),
+    ).toMatch(/a modifié ce contrat à/);
+  });
+
   it("une autre société ne voit rien", async () => {
     expect(await changedByOther(B.ctx, what(), form(60_000))).toBeNull();
   });

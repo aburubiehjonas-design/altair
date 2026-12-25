@@ -159,6 +159,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       else true end`,
   },
   {
+    // Formation hygiène renouvelée, ou date de rappel repoussée ou retirée.
+    kinds: ["formation_hygiene"],
+    open: sql`select 1 from ${schema.employeeTrainings} t join ${schema.employees} x on x.id = t.employee_id
+      where t.category = 'hygiene' and t.status = 'realisee' and t.valid_until <= current_date and x.archived_at is null
+        and ${sameScope(sql`x`)} and not exists (select 1 from ${schema.employeeTrainings} r where r.employee_id = t.employee_id
+          and r.category = 'hygiene' and r.status = 'realisee' and r.id <> t.id and (r.done_on, r.created_at) > (t.done_on, t.created_at))`,
+  },
+  {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
     kinds: ["connexion_coupee"],
     open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}

@@ -55,6 +55,8 @@ export interface MonthlyReport {
     /** Dernier jour compté par Google (« AAAA-MM-JJ ») quand le mois n'est pas complet (2 à 3 jours de retard). */
     until?: string | null;
   } | null;
+  /** Accès Google coupé alors que la fiche était reliée : à relier de nouveau. */
+  googleLost?: boolean;
   /** Fiche Google reliée mais mois absent du relevé Google. */
   ficheMissing: boolean;
   /** Mois plus ancien que ce qu'ALTAIR garde du relevé Google (6 mois et le mois en cours) : il n'arrivera plus. */
@@ -118,7 +120,9 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
           ? [`${plural(v.sensitive, "avis sensible", "avis sensibles")} (hygiène, allergie, facturation…) à lire`]
           : []),
         v.complete === null
-          ? "Fiche Google non reliée : avis peut-être incomplets."
+          ? r.googleLost
+            ? "Connexion Google coupée : avis peut-être incomplets."
+            : "Fiche Google non reliée : avis peut-être incomplets."
           : v.complete
             ? "Tous les avis annoncés par Google sont lus."
             : "Lecture des avis Google pas encore complète : chiffres à confirmer.",
@@ -140,7 +144,9 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
       : [
           r.ficheMissing
             ? `Vues de la fiche : ${MISSING} (${r.ficheTooOld ? "ALTAIR garde les 6 derniers mois de Google" : "mois pas encore relevé par Google"})`
-            : "Fiche Google non reliée.",
+            : r.googleLost
+              ? `Vues de la fiche : ${MISSING} (connexion Google coupée : reliez à nouveau le compte)`
+              : "Fiche Google non reliée.",
         ],
   });
   if (r.social)

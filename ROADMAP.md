@@ -9,6 +9,10 @@
 **25/12/2026 (v0.1526)** : Cybersécurité (audit 360°, chantier 13, tour 40) : coût du planning et aides d'un collègue réservés à qui lit la paie (C13-112, C13-113).
 **25/12/2026 (v0.1528)** : Marketing, tour 31 : page Réservations légère quand elle est très remplie, noms lisibles dans l'Analyse des clients au téléphone.
 
+**25/12/2026 (v0.1533)** : HACCP, audit 360°, tour 26 : lots rappelés reconnus quelle que soit leur écriture, historique des listes de contrôle complet (C01-213 à C01-218).
+**25/12/2026 (v0.1535)** : audit 360°, chantier 06, tour 38 : une panne des locaux (porte, éclairage, eau) se signale sans équipement enregistré (C06-142).
+
+**25/12/2026 (v0.1538)** : Google (audit 360°, chantier 21, tour 31) : page publique retirable, noms d'autres restaurants signalés dans les mots-clés, connexion Google coupée dite clairement.
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 **25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).

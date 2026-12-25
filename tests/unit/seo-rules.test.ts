@@ -67,7 +67,7 @@ describe("référencement : règles", () => {
   });
   it("fiche texte, mots-clés et description proposés", () => {
     expect(plainProfile(base)).toContain("Adresse : 1 rue de la Paix, 75002 Paris");
-    expect(suggestKeywords("Paris", ["Française"])).toContain("restaurant française Paris");
+    expect(suggestKeywords("Paris", ["Française"])).toContain("restaurant français Paris");
     expect(suggestKeywords(null, [])).toEqual([]);
     // Tour 27 : pas de mot doublé, « au Havre », et « ouvert dimanche » seulement si le restaurant l'est.
     const k = suggestKeywords("Le Havre", ["Restaurant italien", "Restaurant"], true);

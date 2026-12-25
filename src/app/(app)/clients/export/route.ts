@@ -8,8 +8,9 @@ import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
-const stamp = (d: Date | null) =>
-  d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" }).format(d) : "";
+/** Un seul formateur pour tout le fichier : en créer un par date prenait les deux tiers de l'export (6 000 fiches). */
+const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" });
+const stamp = (d: Date | null) => (d ? SHORT.format(d) : "");
 
 /** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). Mêmes recherche et filtres que la liste. L'export est tracé dans le journal. */
 export async function GET(req: Request) {

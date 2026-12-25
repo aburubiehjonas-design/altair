@@ -7,8 +7,8 @@
  * `searchkeywords/impressions/monthly`). Rien n'est une position dans Google : le suivi montre seulement combien de fois la
  * fiche est apparue sur chaque recherche, mois par mois, tel que Google l'annonce (valeur exacte, ou « moins de N »).
  */
-import { placeName } from "@/lib/google-posts/rules";
-import { cuisineWord } from "./rules";
+import { isGenericSearch, placeName } from "@/lib/google-posts/rules";
+import { cuisineKeywords } from "./rules";
 import { THEMES, isBranded } from "./weekly";
 import { plainText, textCovers, tokens } from "./words";
 
@@ -65,6 +65,11 @@ export interface PlannedKeyword {
   inDescription: boolean;
   inPosts: boolean;
   status: KeywordStatus;
+  /**
+   * Recherche relevée par Google à ne pas reprendre sans réfléchir : « nom » = contient un mot qui n'est ni courant ni à
+   * vous (nom d'un autre restaurant, d'une rue…) ; « proche » = « près de moi », que Google comprend tout seul.
+   */
+  caution: "nom" | "proche" | null;
   /** Recherche Google exacte retenue pour le suivi (peut être plus longue que le mot-clé). */
   matchedSearch: string | null;
 }
@@ -91,6 +96,29 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr
 function categoryWord(c: string): string | null {
   const t = clean(c);
   return t.length >= 4 && t !== "restaurant" && t.length <= 40 ? t : null;
+}
+
+const NEARBY = /(^| )((pres|proche|autour) (de moi|d ici)|a proximite)( |$)/;
+/** Mots courants des recherches, en plus de ceux que les actualités Google savent déjà reconnaître. */
+const EVERYDAY = new Set(
+  tokens(
+    `${THEMES.join(" ")} menu carte formule buffet volonté plat jour nuit rapide ouvert ouverte aujourd'hui maintenant demain semaine prix
+     salle entreprise séminaire repas affaires noël réveillon nouvel an saint valentin terrasses calme moderne original avis adresse`,
+  ),
+);
+/** Une recherche faite de mots courants, de votre ville ou de vos propres mots (cuisine, plats, catégories) est sans risque. */
+function searchCaution(keyword: string, city: string | null, own: ReadonlySet<string>): PlannedKeyword["caution"] {
+  const text = plainText(keyword);
+  if (NEARBY.test(text)) return "proche";
+  const known = text.split(" ").every((w) => {
+    const t = tokens(w)[0];
+    return (
+      (t && (own.has(t) || EVERYDAY.has(t) || isGenericSearch(t, city))) ||
+      isGenericSearch(w, city) ||
+      /^\d{5}$/.test(w)
+    );
+  });
+  return known ? null : "nom";
 }
 
 /**
@@ -171,10 +199,10 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
     if (city && city !== at) add(`restaurant ${city}`, "quartier");
   }
   for (const c of i.cuisines.slice(0, 5)) {
-    const x = cuisineWord(c);
+    const x = cuisineKeywords(c);
     if (!x) continue;
-    add(at ? `restaurant ${x} ${at}` : `restaurant ${x}`, "cuisine");
-    if (city) add(`${x} ${city}`, "cuisine");
+    add(at ? `${x.restaurant} ${at}` : x.restaurant, "cuisine");
+    if (city) add(`${x.dish} ${city}`, "cuisine");
   }
   for (const c of i.googleCategories.slice(0, 4)) {
     const w = categoryWord(c);
@@ -196,6 +224,7 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   for (const m of history.slice(0, -1))
     for (const k of m.keywords) if (!isBranded(k.keyword, i.name, i.city)) add(k.keyword, "google");
 
+  const own = new Set([...i.cuisines, ...i.googleCategories, ...i.dishes, ...i.chosen, ...areas].flatMap(tokens));
   const posts = i.recentPosts.join("\n");
   const keywords: PlannedKeyword[] = [...out.entries()].map(([key, v]) => {
     const months = history.map((m) => {
@@ -215,10 +244,13 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
       inDescription,
       inPosts,
       status: found ? "trouve" : chosen || inDescription || inPosts ? "travaille" : "a_travailler",
+      caution:
+        !chosen && v.sources.size === 1 && v.sources.has("google") ? searchCaution(v.keyword, i.city, own) : null,
       matchedSearch: [...months].reverse().find((m) => m.search)?.search ?? null,
     };
   });
-  const main = keywords.slice(0, MAIN_MAX);
+  // Le nom d'un autre restaurant ne compte jamais dans le score : on ne demande pas de l'écrire.
+  const main = keywords.filter((k) => !k.caution).slice(0, MAIN_MAX);
   const rank: Record<KeywordStatus, number> = { a_travailler: 1, travaille: 0, trouve: 2 };
   const lastVal = (k: PlannedKeyword) => {
     const m = k.months[k.months.length - 1];

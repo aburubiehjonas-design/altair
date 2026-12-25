@@ -719,7 +719,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Suivre une panne jusqu'à la facture",
     steps: [
-      "Touchez « Signaler une panne », choisissez l'équipement et ajoutez une photo.",
+      "Touchez « Signaler une panne », choisissez l'équipement, ou « Locaux » pour une porte, une ampoule ou une fuite, et ajoutez une photo.",
       "Ouvrez la panne, puis touchez « Ajouter le devis du réparateur ».",
       "La direction valide ou refuse le devis. Si le réparateur renonce ensuite, elle touche « Ce devis ne tient plus ».",
       "Une fois l'appareil réparé, touchez « Marquer réparée ».",
