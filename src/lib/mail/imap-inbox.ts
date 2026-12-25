@@ -49,6 +49,9 @@ const BOUNCE_BYTES = 100_000;
 /** Avis déjà lus par ce serveur : la recherche porte sur trois jours, à chaque passe. */
 const readBounces = new Set<string>();
 
+/** Un avis n'a pas pu être traité : tous sont relus à la passe suivante, marquer deux fois ne change rien. */
+export const rereadBounces = () => readBounces.clear();
+
 /** Avis de non-remise reçus depuis `since`, chacun une fois. */
 export async function fetchBounceSources(box: { user: string; pass: string }, since: Date) {
   const client = gmail(box);

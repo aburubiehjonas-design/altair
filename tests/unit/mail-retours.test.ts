@@ -66,7 +66,7 @@ describe("avis de non-remise", () => {
   });
 
   it("seuls les avis de Gmail sont ouverts, chacun une fois", async () => {
-    const { fetchBounceSources } = await import("@/lib/mail/imap-inbox");
+    const { fetchBounceSources, rereadBounces } = await import("@/lib/mail/imap-inbox");
     box.source = bounce();
     const read = () => fetchBounceSources({ user: "u", pass: "p" }, new Date("2026-12-23T00:00:00Z"));
     const first = await read();
@@ -75,5 +75,8 @@ describe("avis de non-remise", () => {
     expect(box.search[0]).toMatchObject({ from: "mailer-daemon" });
     expect(await read()).toEqual([]);
     expect(box.read).toEqual(["4", "9"]);
+    // Base coupée pendant le traitement : relus à la passe suivante au lieu d'être perdus.
+    rereadBounces();
+    expect(await read()).toHaveLength(2);
   });
 });

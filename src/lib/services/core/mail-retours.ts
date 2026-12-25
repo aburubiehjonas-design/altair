@@ -9,9 +9,15 @@ import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export interface FailedMail {
+  org: string;
+  kind: string;
+  to: string;
+  request: string | null;
+}
 const LOOKBACK_MS = 3 * 86_400_000;
 
 /** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
@@ -31,21 +37,66 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
     for (const source of await fetch(box, since)) {
       const b = readBounce(source);
       if (!b) continue;
-      refused += await dbx.transaction(async (tx) => {
-        const [mail] = await tx
-          .update(O)
-          .set({ status: "echec", lastError: b.reason })
-          .where(and(eq(O.id, b.mailId), eq(O.status, "envoye")))
-          .returning({ org: O.organizationId, kind: O.kind, to: O.toEmail });
-        if (mail?.kind === "invitation") await tellInviter(tx, mail, b.reason);
-        return mail ? 1 : 0;
-      });
+      try {
+        refused += await dbx.transaction(async (tx) => {
+          const [mail] = await tx
+            .update(O)
+            .set({ status: "echec", lastError: b.reason })
+            .where(and(eq(O.id, b.mailId), eq(O.status, "envoye")))
+            .returning({ org: O.organizationId, kind: O.kind, to: O.toEmail, request: O.signatureRequestId });
+          if (mail) await tellUndelivered(tx, mail, b.reason);
+          return mail ? 1 : 0;
+        });
+      } catch (e) {
+        // Un avis en erreur n'empêche pas de traiter les autres ; il sera relu à la passe suivante.
+        console.error("[mail] avis de non-remise", e);
+        (await import("@/lib/mail/imap-inbox")).rereadBounces();
+      }
     }
     return refused;
   });
 
-/** Personne ne regarde la file d'envoi : celui qui a invité attendait une réponse qui ne viendrait jamais. Lui seul est prévenu. */
-async function tellInviter(tx: Tx, mail: { org: string; to: string }, reason: string) {
+/**
+ * Personne ne regarde la file d'envoi : celui qui a invité, ou envoyé un document à signer, attendait une réponse qui ne
+ * viendrait jamais. Appelé pour un refus immédiat (deliverOutbox) comme pour un avis reçu après coup.
+ */
+export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) {
+  if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
+  // Les relances repartent à la même adresse : une seule alerte par envoi du document.
+  if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
+}
+
+/** Celui qui a envoyé le document, sinon les responsables. Sans l'adresse ni le nom du document : certains droits ne les voient pas. */
+async function tellSender(tx: Tx, org: string, requestId: string, reason: string) {
+  const S = schema.signatureRequests,
+    E = schema.employees;
+  const [r] = await tx
+    .select({
+      by: S.createdBy,
+      est: S.establishmentId,
+      id: E.id,
+      first: E.firstName,
+      last: E.lastName,
+      userId: E.userId,
+    })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
+    .where(and(eq(S.id, requestId), eq(S.organizationId, org), eq(S.status, "en_attente")));
+  if (!r) return;
+  const managers = await membersWith(tx, org, "team.manage", r.est, r.userId);
+  const to = managers.includes(r.by) ? [r.by] : managers;
+  if (!to.length) return;
+  await dispatchNotification(tx, org, to, {
+    category: "documents_rh",
+    kind: "signature_non_remise",
+    title: `Document à signer non remis à ${`${r.first} ${r.last}`.trim()}`,
+    body: `${reason} Vérifiez l'e-mail sur sa fiche, puis renvoyez le document.`,
+    href: `/equipe/${r.id}?onglet=documents`,
+    email: false,
+  });
+}
+
+async function tellInviter(tx: Tx, mail: FailedMail, reason: string) {
   const I = schema.accountInvites,
     U = schema.users,
     E = schema.employees;

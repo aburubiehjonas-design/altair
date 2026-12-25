@@ -217,7 +217,19 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     kinds: ["invitation_non_remise"],
     open: sql`select 1 from ${schema.accountInvites} x join ${schema.users} u on u.id = x.user_id
       where x.organization_id = ${N}.organization_id and x.used_at is null and x.created_at <= ${N}.created_at
-        and starts_with(${N}.body, lower(u.email) || ' : ')`,
+        and starts_with(${N}.body, lower(u.email) || ' : ')
+        and exists (select 1 from ${schema.emailOutbox} o where o.organization_id = x.organization_id
+          and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
+  },
+  {
+    // C16-143 : document signé, annulé ou expiré, renvoyé, ou relancé à une autre adresse.
+    kinds: ["signature_non_remise"],
+    open: sql`select 1 from ${schema.signatureRequests} x join ${schema.emailOutbox} o on o.signature_request_id = x.id
+      where x.organization_id = ${N}.organization_id and x.status = 'en_attente' and x.expires_at > now()
+        and ${HREF} like '/equipe/' || x.employee_id::text || '?%' and o.kind = 'signature_demande' and o.status = 'echec'
+        and o.created_at <= ${N}.created_at and not exists (select 1 from ${schema.emailOutbox} o2
+          where o2.signature_request_id = x.id and o2.created_at > o.created_at
+            and (o2.kind = 'signature_demande' or (o2.kind = 'signature_relance' and o2.to_email <> o.to_email)))`,
   },
   {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».

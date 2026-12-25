@@ -920,6 +920,14 @@ export async function deliverOutbox(
           })
           .where(eq(schema.emailOutbox.id, m.id));
         failed++;
+        // Boîte refusée : une seule alerte la dit déjà (connexions-coupees.ts), pas une par e-mail.
+        if (final && (e as SmtpError).code !== "EAUTH") {
+          const { tellUndelivered } = await import("@/lib/services/core/mail-retours");
+          const mail = { org: organizationId, kind: m.kind, to: m.toEmail, request: m.signatureRequestId };
+          await dbx
+            .transaction((tx) => tellUndelivered(tx, mail, explain(e)))
+            .catch((err) => console.error("[mail] alerte", err));
+        }
         if ((e as { code?: string }).code === "EAUTH") {
           // Boîte de la plateforme refusée : on n'abîme pas l'état de la boîte du restaurant ; l'exploitant voit l'échec dans sa console.
           if (!viaPlat && own)
