@@ -17,7 +17,7 @@ export const searchKey = (v: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(" ")
-    .map((w) => (w.length > 3 ? w.replace(/(s|(?<=u)x)$/, "") : w))
+    .map((w) => (w.length > 3 ? w.replace(/s$|(u)x$/, "$1") : w))
     .join(" ");
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
@@ -115,6 +115,9 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
   "/administratif/securite": [
+    "epi",
+    "chaussures de securite",
+    "attestation de vigilance",
     "registre",
     "incendie",
     "extincteur",
@@ -306,14 +309,22 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
 const subRank = (rank: number) =>
   rank < 0 || rank >= WEAK ? rank : rank < 3 ? Math.min(rank + 1.5, 3.4) : rank + 0.05;
 
-/** Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. */
+/**
+ * Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. `loose` : la recherche ne fait
+ * que commencer un mot courant de la page (« Eva » et « évacuation »), ou en contient un.
+ */
 export function bestMatches<T>(
   list: readonly { item: T; rank: number }[],
   limit: number,
-): { items: T[]; weak: boolean; exact: boolean } {
+): { items: T[]; weak: boolean; loose: boolean; exact: boolean } {
   const best = Math.min(...list.map((x) => x.rank));
   const kept = list.filter((x) => (best < WEAK ? x.rank < WEAK : x.rank === best)).sort((a, b) => a.rank - b.rank);
-  return { items: kept.slice(0, limit).map((x) => x.item), weak: best >= WEAK, exact: best < 0 };
+  return {
+    items: kept.slice(0, limit).map((x) => x.item),
+    weak: best >= WEAK,
+    loose: best === 2 || best >= 3,
+    exact: best < 0,
+  };
 }
 
 /** Pages qui répondent à la recherche ; à défaut de vraie réponse, la même recherche sans sa période (« congés août »). */

@@ -17,7 +17,7 @@ import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
-import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
+import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
 import {
@@ -85,18 +85,17 @@ async function releasePendingSignup(
     return false;
   const now = new Date();
   for (const o of outside) {
-    await dbx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
-    await dbx
-      .update(schema.organizations)
-      .set({ name: PURGED_SIGNUP_NAME })
-      .where(eq(schema.organizations.id, o.orgId));
-    await writeAudit(dbx, {
-      organizationId: o.orgId,
-      userId: null,
-      action: "auth.signup_released",
-      entityType: "user",
-      entityId: user.id,
-      after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId },
+    await dbx.transaction(async (tx) => {
+      await tx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
+      await eraseSignupDetails(tx, o.orgId);
+      await writeAudit(tx, {
+        organizationId: o.orgId,
+        userId: null,
+        action: "auth.signup_released",
+        entityType: "user",
+        entityId: user.id,
+        after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId },
+      });
     });
   }
   await dbx

@@ -35,6 +35,7 @@ import {
   uploadEmployeeFileDetailed,
   listEmployeeFilesDetailed,
 } from "@/lib/services/team/employee-space";
+import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -47,6 +48,8 @@ const META = { ip: "203.0.113.9", userAgent: "vitest" };
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]);
 const future = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+const selfInput = (v: ContactValues) => Object.fromEntries(CONTACT_FIELDS.map((k) => [k, v[k] ?? ""]));
 
 async function activate(employeeId: string, password: string) {
   const r = await grantEmployeeAccess(A.ctx, employeeId);
@@ -317,6 +320,27 @@ describe("Profil, fichiers, attestation", () => {
     expect(JSON.stringify(cor[0]!.after)).not.toContain("apporte");
     await expect(requestProfileCorrection(cookCtx, { field: "salaire" })).rejects.toThrow();
     expect(await requestProfileCorrection(B.ctx, { field: "nom" }).catch((e) => e)).toBeInstanceOf(Error);
+  });
+
+  it("coordonnées ouvertes sur deux écrans : seuls les champs changés sont enregistrés (appli Planning, tour 44)", async () => {
+    const e = (await myProfile(cookCtx))!.employee;
+    const seen = { ...e, phone: "06 00 00 00 00" };
+    const shown = readShownContact(shownContact(seen));
+    // Le responsable change le téléphone et la rue pendant que le salarié a la page ouverte.
+    await db
+      .update(schema.employees)
+      .set({ phone: "0611111111", addressLine: "1 rue Neuve" })
+      .where(eq(schema.employees.id, cook));
+    await updateMyContact(cookCtx, { ...selfInput(seen), emergencyContact: "Autre contact" }, db, shown);
+    let now = (await myProfile(cookCtx))!.employee;
+    expect(now).toMatchObject({ phone: "+33611111111", addressLine: "1 rue Neuve", emergencyContact: "Autre contact" });
+    // L'adresse va d'un bloc.
+    await updateMyContact(cookCtx, { ...selfInput(seen), city: "Lyon", postalCode: "69001" }, db, shown);
+    now = (await myProfile(cookCtx))!.employee;
+    expect(now).toMatchObject({ city: "Lyon", postalCode: "69001", addressLine: seen.addressLine });
+    expect(now.phone).toBe("+33611111111");
+    expect(readShownContact("[1,2]")).toBeNull();
+    expect(readShownContact("abîmé")).toBeNull();
   });
 
   it("fichiers : format contrôlé, visibles par le salarié concerné uniquement", async () => {

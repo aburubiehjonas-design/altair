@@ -158,6 +158,16 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["purchases.manage", "purchases.approve"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
+  // C16-117 : le réglage du seuil promettait de prévenir. Une hausse n'est pas urgente, une fois par semaine suffit.
+  {
+    code: "hausses_prix",
+    label: "Hausses de prix",
+    description: "Produits dont le prix payé vient de dépasser votre seuil de hausse. Une fois par semaine au plus.",
+    kinds: ["hausse_prix"],
+    modules: ["achats"],
+    needs: ["purchases.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   {
     code: "resume_achats",
@@ -219,6 +229,16 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["marketing.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
+  // C16-116 : la page Publicité promettait de prévenir à 80 % et 100 % du budget, rien ne partait.
+  {
+    code: "publicite",
+    label: "Budget de publicité",
+    description: "Publicité Meta : 80 % du budget du mois dépensés, puis budget dépassé. Une fois chacun par mois.",
+    kinds: ["publicite_budget"],
+    modules: ["marketing-aujourdhui"],
+    needs: ["marketing.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   {
     code: "presence",
     label: "Infos à corriger en ligne",
@@ -252,7 +272,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider. Les rappels de retard : un e-mail par jour au plus.",
+      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider, formation hygiène à renouveler. Les rappels de retard : un e-mail par jour au plus.",
     kinds: [
       "temperature_hors_plage",
       "sonde_muette",
@@ -270,6 +290,7 @@ export const CATEGORIES: readonly Category[] = [
       "ecart_ouvert",
       "ecart_a_valider",
       "ecart_en_retard",
+      "formation_hygiene",
     ],
     modules: ["haccp"],
     needs: ["haccp.record", "haccp.manage", "members.manage"],
@@ -331,7 +352,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "connexions",
     label: "Comptes reliés",
-    description: "Boîte d'envoi Gmail, caisse ou Pennylane qui ne répond plus : une fois par panne.",
+    description:
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne.",
     kinds: ["connexion_coupee"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },

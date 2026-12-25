@@ -7,7 +7,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, isPriceRise, offerUnitPrice, priceRiseStatus } from "@/lib/finance";
-import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
+import { cleNom } from "@/lib/format/sans-accent";
+import { variationPct, type PriceListRow } from "@/lib/imports/price-list";
 import { writeAudit } from "@/lib/services/core/audit";
 import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -58,7 +59,13 @@ async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
   const [s] = await dbx
     .select()
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, id),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!s) throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
   return s;
 }
@@ -144,7 +151,7 @@ export async function previewPriceList(
       const k = it.supplierRef.trim().toLowerCase();
       byRef.set(k, [...(byRef.get(k) ?? []), it]);
     }
-    const n = normalizeLabel(it.name);
+    const n = cleNom(it.name);
     byName.set(n, [...(byName.get(n) ?? []), it]);
   }
   // Références de CE fournisseur sur ses offres (v0.238) : un produit acheté surtout ailleurs est reconnu par sa référence ici,
@@ -182,7 +189,7 @@ export async function previewPriceList(
   const seen = new Set<string>();
   const alreadyRead = (r: PriceListRow) => {
     if (!r.name || r.price === null) return false;
-    const key = `${normalizeLabel(r.name)}|${guessProductSheet(r.name, r.unit).unit}`;
+    const key = `${cleNom(r.name)}|${guessProductSheet(r.name, r.unit).unit}`;
     if (seen.has(key)) return true;
     seen.add(key);
     return false;
@@ -194,8 +201,7 @@ export async function previewPriceList(
       : undefined;
     // Produit créé avant que l'unité soit séparée du nom lu (« Bavette d'aloyau kg ») : retrouvé aussi, jamais créé deux fois.
     const nameHit = r.name
-      ? (byName.get(normalizeLabel(r.name)) ??
-        (r.scanned && r.unit ? byName.get(normalizeLabel(`${r.name} ${r.unit}`)) : undefined))
+      ? (byName.get(cleNom(r.name)) ?? (r.scanned && r.unit ? byName.get(cleNom(`${r.name} ${r.unit}`)) : undefined))
       : undefined;
     // Un rapprochement ambigu (plusieurs produits) ou déjà pris par une autre ligne n'est pas retenu.
     const pick = (l: typeof items | undefined) => (l && l.length === 1 && !used.has(l[0]!.id) ? l[0]! : null);
@@ -262,6 +268,9 @@ const applySchema = z.object({
       z.object({
         itemId: z.string().uuid(),
         priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50)."),
+        /** Unité et colis de la fiche quand ce prix a été lu : un prix au fût ne devient jamais un prix au litre (tour 68). */
+        unit: z.string().nullable().optional(),
+        packSize: z.string().nullable().optional(),
         ref: z.string().trim().max(80).nullable().optional(),
         /** Prix du colis lu dans le fichier (base colis). */
         offerPriceHt: z
@@ -283,6 +292,25 @@ const applySchema = z.object({
 });
 export type ApplyPriceListInput = z.input<typeof applySchema>;
 
+/** Fiche convertie (fût en litres, colis de 6 devenu 12) depuis la lecture du prix : refusé, ce prix ne dit plus la même chose. */
+function assertSameMeasure(
+  it: Item,
+  l: { unit?: string | null; packSize?: string | null; offerPackSize?: string | null },
+  basis: PriceBasis,
+) {
+  if (l.unit && l.unit !== it.unit)
+    throw new PriceImportError(
+      `« ${it.name} » se compte maintenant en ${it.unit}, plus en ${l.unit} : le prix lu n'est plus juste. Rien n'est enregistré. Décochez ce produit, puis mettez son prix à jour sur sa fiche.`,
+      { code: "conflit" },
+    );
+  const read = l.packSize ? new D(l.packSize) : null;
+  if (basis === "pack" && read && !l.offerPackSize && !(it.packSize && read.eq(it.packSize)))
+    throw new PriceImportError(
+      `Le colis de « ${it.name} » vient de changer : le prix lu n'est plus juste. Rien n'est enregistré. Relisez le fichier.`,
+      { code: "conflit" },
+    );
+}
+
 /**
  * Applique les prix cochés comme prix catalogue du produit si ce fournisseur est son fournisseur habituel (chez un autre
  * fournisseur, seule son offre change, comme à la saisie manuelle d'une offre ; C03-024), rattache le fournisseur et sa référence s'ils manquent, et crée ou
@@ -301,16 +329,6 @@ export async function applyPriceList(
   if (new Set(data.lines.map((l) => l.itemId)).size !== data.lines.length)
     throw new PriceImportError("Un produit apparaît deux fois.");
   const ids = data.lines.map((l) => l.itemId);
-  const items = new Map(
-    (
-      await dbx
-        .select()
-        .from(schema.purchaseItems)
-        .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))
-    ).map((i) => [i.id, i]),
-  );
-  if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.", { code: "introuvable" });
-  const prices = await comparisonPrices(ctx, supplier.id, [...items.values()], dbx);
   const now = parisToday();
   const threshold = await priceListThreshold(ctx, dbx);
   let up = 0,
@@ -319,6 +337,17 @@ export async function applyPriceList(
   const offers: { itemId: string; offerId: string; created: boolean }[] = [];
   const fileRefs = new Set(data.lines.map((l) => (l.ref ?? "").trim().toLowerCase()).filter(Boolean));
   await dbx.transaction(async (tx) => {
+    // Fiches tenues dans le même ordre pour tous : deux mercuriales appliquées en même temps ne se bloquent pas l'une l'autre.
+    const held = await tx
+      .select()
+      .from(schema.purchaseItems)
+      .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))
+      .orderBy(schema.purchaseItems.id)
+      .for("no key update");
+    const items = new Map(held.map((i) => [i.id, i]));
+    if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.", { code: "introuvable" });
+    for (const l of data.lines) assertSameMeasure(items.get(l.itemId)!, l, data.basis);
+    const prices = await comparisonPrices(ctx, supplier.id, held, tx as unknown as DB);
     for (const l of data.lines) {
       const it = items.get(l.itemId)!;
       const oldPrice = prices.get(it.id) ?? null;

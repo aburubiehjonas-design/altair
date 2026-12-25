@@ -10,6 +10,12 @@ import {
   safetyRegister,
   type SafetyRegister,
 } from "@/lib/services/administratif/administratif-registre";
+import {
+  supplierVigilance,
+  workGear,
+  type SupplierVigilance,
+  type WorkGear,
+} from "@/lib/services/administratif/administratif-remises";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -36,7 +42,9 @@ import {
   DeviceFields,
   EntryCorrect,
   EntryFields,
+  GearForm,
   PeopleProvider,
+  VigilanceForm,
 } from "./row-forms";
 import { small } from "./styles";
 
@@ -279,6 +287,100 @@ function AccidentsCard({
   );
 }
 
+function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: string }) {
+  const active = gear.filter((g) => !g.cancelledAt);
+  return (
+    <Card className="mb-5 scroll-mt-24" id="equipements" data-safety-gear>
+      <CardTitle hint="Chaussures, gants, tabliers : ce que chacun a reçu, à faire signer">
+        Équipements remis aux salariés ({active.length})
+      </CardTitle>
+      {gear.length ? (
+        <LongList
+          first={5}
+          rows={gear.map((g) => (
+            <li key={g.id} className={`py-2.5 text-sm ${g.cancelledAt ? "text-muted" : ""}`} data-gear={g.id}>
+              <p className="break-words font-medium">
+                {g.employeeName ?? "Donnée manquante"} <span className="font-normal text-muted">· {g.title}</span>
+              </p>
+              <p className="break-words text-xs text-muted">
+                {[
+                  `remis le ${fr(g.performedOn)}`,
+                  g.size && `taille ${g.size}`,
+                  g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
+                  g.nextDueOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {g.cancelledAt ? <Restore id={g.id} action={restoreEntryAction} /> : <CancelRow id={g.id} of="entry" />}
+            </li>
+          ))}
+        />
+      ) : (
+        <p className="text-sm text-muted">Aucun équipement noté.</p>
+      )}
+      {active.length > 0 && (
+        <a
+          href={`/administratif/securite/equipements?e=${est}`}
+          target="_blank"
+          rel="noopener"
+          className={linkButton("secondary", "mt-2")}
+        >
+          <Printer className="h-4 w-4" aria-hidden />
+          Fiches de remise à signer
+        </a>
+      )}
+      <GearForm est={est} today={today} />
+    </Card>
+  );
+}
+
+const VIGILANCE = {
+  manquante: { tone: "warning", label: "À demander" },
+  echue: { tone: "danger", label: "À redemander" },
+  bientot: { tone: "warning", label: "Bientôt" },
+  a_jour: { tone: "success", label: "À jour" },
+} as const;
+
+function VigilanceCard({ v, est, today }: { v: SupplierVigilance; est: string; today: string }) {
+  return (
+    <Card className="mb-5 scroll-mt-24" id="vigilance" data-safety-vigilance>
+      <CardTitle hint="À partir de 5 000 € HT, à la signature du contrat puis tous les 6 mois. À faire valider par un professionnel">
+        Attestations de vigilance URSSAF
+      </CardTitle>
+      {v.rows.length ? (
+        <LongList
+          first={5}
+          rows={v.rows.map((r) => (
+            <li key={r.supplierId} className="py-2.5 text-sm" data-vigilance={r.state}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words font-medium">{r.name}</p>
+                  <p className="text-xs text-muted">
+                    {r.performedOn
+                      ? `Attestation du ${fr(r.performedOn)}${r.dueOn ? `, à redemander le ${fr(r.dueOn)}` : ""}`
+                      : "Plus de 5 000 € HT d'achats sur 12 mois, aucune attestation notée"}
+                  </p>
+                </div>
+                <Badge tone={VIGILANCE[r.state].tone}>{VIGILANCE[r.state].label}</Badge>
+              </div>
+              <VigilanceForm est={est} today={today} supplierId={r.supplierId} />
+              {r.entryId && <CancelRow id={r.entryId} of="entry" />}
+            </li>
+          ))}
+        />
+      ) : (
+        <p className="text-sm text-muted">Aucun prestataire au-dessus de 5 000 € HT d&apos;achats sur 12 mois.</p>
+      )}
+      {v.suppliers.length > 0 && <VigilanceForm est={est} today={today} suppliers={v.suppliers} />}
+      <p className="mt-2 text-xs text-muted">
+        Le prestataire la télécharge sur le site de l&apos;URSSAF. Rangez le fichier reçu dans Documents.
+      </p>
+    </Card>
+  );
+}
+
 /** Administratif › Registre de sécurité (audit 360°, chantier 06). */
 export default async function SafetyPage({
   searchParams,
@@ -292,7 +394,7 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, people, retired] = await Promise.all([
+  const [r, people, retired, gear, vigilance] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
     manage
       ? db
@@ -302,7 +404,10 @@ export default async function SafetyPage({
           .orderBy(asc(E.lastName))
       : [],
     manage ? retiredSafetyDevices(s.ctx, est.id) : [],
+    manage ? workGear(s.ctx, est.id, today) : [],
+    manage ? supplierVigilance(s.ctx, est.id, today) : null,
   ]);
+  const names = people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }));
   return (
     <AdminShell
       path="/administratif/securite"
@@ -333,11 +438,17 @@ export default async function SafetyPage({
               </details>
             </Card>
           )}
+          {(names.length > 0 || gear.length > 0) && (
+            <PeopleProvider people={names}>
+              <GearCard gear={gear} est={est.id} today={today} />
+            </PeopleProvider>
+          )}
+          {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
         </div>
         <div className="min-w-0">
           <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
           {r.accidents && (
-            <PeopleProvider people={people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }))}>
+            <PeopleProvider people={names}>
               <AccidentsCard accidents={r.accidents} duerpBefore={r.duerpBefore} est={est.id} today={today} />
             </PeopleProvider>
           )}

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 
@@ -24,7 +24,8 @@ export async function changedByOther(
   what: {
     entityType: string;
     entityId: string;
-    action: string;
+    /** Un ou plusieurs gestes du journal qui changent la même fiche. */
+    action: string | readonly string[];
     part?: { key: "id" | "month" | "months"; value: string };
     label?: string;
     detail?: () => Promise<string>;
@@ -45,7 +46,7 @@ export async function changedByOther(
         eq(A.organizationId, ctx.organizationId),
         eq(A.entityType, what.entityType),
         eq(A.entityId, what.entityId),
-        eq(A.action, what.action),
+        inArray(A.action, [what.action].flat()),
         ne(A.userId, ctx.userId),
         ...(what.part
           ? [

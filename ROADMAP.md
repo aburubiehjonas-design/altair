@@ -1,8 +1,24 @@
 # Feuille de route
 
+**25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
+
 **25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
 
 **25/12/2026 (v0.1515)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
+**25/12/2026 (v0.1523)** : audit 360°, chantier 06, tour 37 : équipements de protection remis aux salariés et attestations de vigilance des prestataires de retour dans le registre de sécurité (C06-140, C06-141).
+**25/12/2026 (v0.1524)** : Achats (audit 360°, tour 29) : noms en chinois jamais confondus à l'import, fournisseur archivé réactivé, plus aucun prix chez un fournisseur supprimé.
+
+**25/12/2026 (v0.1526)** : Cybersécurité (audit 360°, chantier 13, tour 40) : coût du planning et aides d'un collègue réservés à qui lit la paie (C13-112, C13-113).
+**25/12/2026 (v0.1528)** : Marketing, tour 31 : page Réservations légère quand elle est très remplie, noms lisibles dans l'Analyse des clients au téléphone.
+
+**25/12/2026 (v0.1533)** : HACCP, audit 360°, tour 26 : lots rappelés reconnus quelle que soit leur écriture, historique des listes de contrôle complet (C01-213 à C01-218).
+**25/12/2026 (v0.1535)** : audit 360°, chantier 06, tour 38 : une panne des locaux (porte, éclairage, eau) se signale sans équipement enregistré (C06-142).
+
+**25/12/2026 (v0.1538)** : Google (audit 360°, chantier 21, tour 31) : page publique retirable, noms d'autres restaurants signalés dans les mots-clés, connexion Google coupée dite clairement.
+**25/12/2026 (v0.1543)** : Aide, audit 360°, tour 35 : « Aide sur cette page » revue page par page, six guides (271), nouveautés 0.1458 à 0.1497 comparées aux guides.
+**25/12/2026 (v0.1550)** : audit 360°, chantier 06, tour 39 : de l'écart de température à la panne, fin de garantie annoncée (C06-143, C06-144).
+**25/12/2026 (v0.1551)** : Cybersécurité, audit 360°, tour 42 : adresses e-mail réservées aux comptes techniques (C13-117).
+
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 **25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
@@ -187,6 +203,8 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1360)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+**25/12/2026 (v0.1520)** : AltairPDF, audit 360°, tours 30 et 31 : « Vérifier les signatures » juge juste les contrats horodatés et nomme les pages changées depuis.
+
 **25/12/2026 (v0.1481)** : AltairPDF, audit 360°, tour 29 : « Modifier » retire vraiment l'ancien texte, même dans un tableau, et écrit les noms étrangers.
 **25/12/2026 (v0.1429)** : AltairPDF, audit 360°, tour 27 : « Caviarder » désigne les lignes trop floues pour être lues et couvre les ombres presque noires.
 
@@ -352,6 +370,7 @@
 **25/12/2026 (v0.1440)** : site public (audit 360°, chantier 09, tours 22 et 23) : accueil et page Écosystème plus courts au téléphone, sans rien retirer ; démonstration refaite au téléphone.
 **25/12/2026 (v0.1473)** : site public (audit 360°, chantier 09, tours 24 et 25) : le site reste affiché quand la base ne répond pas, pages Groupes, Sécurité et Pourquoi ALTAIR revues ; conseils pratiques relus face aux textes en vigueur.
 **25/12/2026 (v0.1508)** : site public (audit 360°, chantier 09, tours 26 et 27) : accueil bien plus léger au téléphone, métier choisi annoncé aux lecteurs d'écran, page Assistance exacte et plus pratique.
+**25/12/2026 (v0.1539)** : site public (audit 360°, chantier 09, tours 28 et 29) : ce qui marche sans Internet, nouveautés récentes présentées.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

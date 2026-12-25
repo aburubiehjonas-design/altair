@@ -7,7 +7,14 @@ import { article, minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso } from "@/lib/reports/period";
 import { listSalesTotals, salesGrouped } from "@/lib/services/finance/sales";
-import { blocChiffres, lienPeriode, nombreFr, references, type Demande } from "@/lib/services/steering/ialtair-commun";
+import {
+  blocChiffres,
+  lienPeriode,
+  periodeDe,
+  nombreFr,
+  references,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
 
 const SOURCES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
 const LIGNES = 10;
@@ -149,4 +156,54 @@ export async function moinsVendus(d: Demande, period: Period, n: number) {
       ht: formatEUR(x.ht),
       part: `${toDecimal(x.ht.toFixed()).div(total.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} %`,
     }));
+}
+
+/** « Combien de desserts pour 100 clients ? » : les quantités vendues, rapportées aux couverts. */
+export async function tauxDePrise(d: Demande, famille: string): Promise<Bloc> {
+  const p = periodeDe(d, "meilleures_ventes");
+  const [vendus, jours] = await Promise.all([
+    parProduit(d, p.period, famille),
+    listSalesTotals(d.ctx, d.ids, p.period),
+  ]);
+  const lignes = [...vendus.values()];
+  const connues = lignes.length > 0 && lignes.every((x) => x.quantite !== null);
+  const quantite = lignes.reduce((t, x) => t.plus(x.quantite ?? 0), new D(0));
+  // Un jour sans couverts connus rendrait le rapport trop haut : pas de calcul.
+  const couverts =
+    jours.length && jours.every((x) => x.covers !== null)
+      ? jours.reduce((t, x) => t.plus(x.covers ?? 0), new D(0))
+      : null;
+  const pour100 = (q: D) => nombreFr(q.div(couverts!).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP));
+  const calcul = connues && couverts?.gt(0);
+  return blocChiffres("meilleures_ventes", d, p, {
+    titre: `Pour 100 clients : ${famille}`,
+    texte: calcul
+      ? `Environ ${pour100(quantite)} pour 100 couverts : ${quantite.toNumber().toLocaleString("fr-FR")} vendus pour ${couverts!.toNumber().toLocaleString("fr-FR")} couverts.`
+      : !lignes.length
+        ? `Aucune vente ne porte « ${famille} » dans son nom ou sa catégorie de caisse sur cette période.`
+        : !connues
+          ? "Votre caisse n'envoie pas toutes les quantités : je ne peux pas faire ce calcul."
+          : "Les couverts de certains jours ne sont pas connus : je ne peux pas faire ce calcul.",
+    chiffres: [],
+    certitude: calcul ? "sure" : "absente",
+    sources: SOURCES,
+    ...(calcul && lignes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Quantité", "Pour 100 couverts"],
+            nombres: [1, 2],
+            lignes: lignes
+              .sort((a, b) => b.quantite!.comparedTo(a.quantite!))
+              .slice(0, LIGNES)
+              .map((x) => [x.nom, nombreFr(x.quantite!), pour100(x.quantite!)]),
+          },
+        }
+      : {}),
+    aSavoir: calcul
+      ? [
+          "Je compte les produits vendus, pas les clients : une personne peut en prendre deux, et une formule compte pour un seul produit.",
+        ]
+      : [],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
 }

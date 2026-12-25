@@ -123,6 +123,16 @@ describe("rapport marketing du mois", () => {
     expect((await runMonthlyMarketingReports("2027-01-01", "09:00", null)).sent).toBe(0);
   });
 
+  it("la personne n'a plus ce restaurant : rien ne part, et ce n'est pas une panne à chaque passage (tour 31)", async () => {
+    await setMonthlyReport(A.ctx, est, true);
+    const M = schema.memberships;
+    const mine = and(eq(M.organizationId, A.ctx.organizationId), eq(M.userId, A.userId));
+    await db.update(M).set({ allEstablishments: false }).where(mine);
+    expect(await runMonthlyMarketingReports("2027-01-01", "09:00", null)).toEqual({ sent: 0, skipped: 1 });
+    await db.update(M).set({ allEstablishments: true }).where(mine);
+    await setMonthlyReport(A.ctx, est, false);
+  });
+
   it("organisation de démonstration : jamais d'envoi", async () => {
     await db
       .update(schema.organizations)

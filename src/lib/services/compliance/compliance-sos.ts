@@ -269,7 +269,7 @@ export async function sosDossier(
     }
   }
   if (f.register) {
-    const rows = await personnelRegister(ctx, [f.establishment.id], dbx);
+    const rows = (await personnelRegister(ctx, [f.establishment.id], dbx)).filter((r) => r.c.kind !== "dirigeant");
     const name = safeZipName(["Personnel", `registre-du-personnel-${opts.today}.csv`], used);
     generated.push({
       name,

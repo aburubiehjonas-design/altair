@@ -165,12 +165,8 @@ export function TimelineBar({
     }
     const ns = toHHMM(start + delta.s),
       ne = toHHMM(end + delta.e);
-    run(
-      moveShiftDnd({ id, startTime: ns, endTime: ne }).then((r) => {
-        setDelta(null);
-        return r;
-      }),
-    );
+    // Réseau coupé compris : la barre revient aux horaires enregistrés, elle restait à l'endroit du dépôt.
+    run(moveShiftDnd({ id, startTime: ns, endTime: ne }).finally(() => setDelta(null)));
   };
   return (
     <div

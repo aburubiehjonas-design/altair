@@ -18,6 +18,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
+import { handoversDue } from "./administratif-remises";
 import { todayParis } from "@/lib/web/scope";
 import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
 
@@ -71,11 +72,12 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked] = await Promise.all([
+  const [docs, register, duerp, unchecked, due] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
     o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
+    o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
@@ -102,6 +104,26 @@ async function remindersOf(
       href: `/administratif/securite?e=${establishmentId}`,
       action: "Noter",
     });
+  // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.
+  for (const [key, dates, one, many] of [
+    [
+      "vigilance",
+      due?.vigilance ?? [],
+      "attestation de vigilance à redemander",
+      "attestations de vigilance à redemander",
+    ],
+    ["equipements", due?.gear ?? [], "équipement de protection à remplacer", "équipements de protection à remplacer"],
+  ] as const)
+    if (dates.length)
+      out.push({
+        key,
+        label: pluriel(dates.length, one, many),
+        detail: `${dates[0]! < today ? "prévu depuis le" : "prévu le"} ${fr(dates[0]!)}`,
+        late: dates[0]! < today,
+        date: dates[0]!,
+        href: `/administratif/securite?e=${establishmentId}#${key}`,
+        action: "Voir",
+      });
   const href = `/rh/duerp?e=${establishmentId}`;
   if (duerp?.late.length)
     out.push({
@@ -231,11 +253,11 @@ export async function safetyTodos(
 const REMIND_EVERY_DAYS = 7;
 
 /**
- * Planificateur : une notification par établissement et par semaine au plus, entre 9 h et 20 h. Un document
+ * Planificateur : une notification par établissement et par semaine au plus, entre 8 h et 20 h. Un document
  * « restreint » n'est jamais nommé dans la cloche.
  */
 export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
-  if (hour < 9 || hour >= 20) return 0;
+  if (hour < 8 || hour >= 20) return 0; // 8 h : avec les autres rappels du jour
   const today = todayParis(now);
   const B = schema.businessDocuments,
     R = schema.duerpRisks,

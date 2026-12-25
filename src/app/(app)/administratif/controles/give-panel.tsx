@@ -125,6 +125,12 @@ export function GivePanel({
             maxLength={200}
             autoComplete="off"
             placeholder="prenom.nom@exemple.gouv.fr"
+            // Entrée prendrait le premier bouton du formulaire : un QR code se créait et l'e-mail ne partait pas.
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              e.currentTarget.form?.querySelector<HTMLButtonElement>('button[value="email"]')?.click();
+            }}
           />
         </div>
         <button

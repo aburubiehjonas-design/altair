@@ -264,12 +264,12 @@ const lum = (h: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
+const contrast = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x! + 0.05) / (y! + 0.05);
+};
 /** Encre du verso : la couleur de fond du recto si elle se lit sur le verso, sinon noir ou blanc. */
 export function versoInk(c: ReviewCard["colors"]): string {
-  const contrast = (a: string, b: string) => {
-    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-    return (x! + 0.05) / (y! + 0.05);
-  };
   if (contrast(c.fond, c.verso) >= 4.5) return c.fond;
   if (contrast(c.texte, c.verso) >= 4.5) return c.texte;
   return inkOn(c.verso);
@@ -621,13 +621,14 @@ const FONT_WORDS: [RegExp, PosterFont][] = [
 const TARGETS: [RegExp, "stars" | "logo" | "verso" | "phrase" | InfoField][] = [
   [/etoile/, "stars"],
   [/logo/, "logo"],
-  [/verso|dos\b/, "verso"],
   [/phrase|slogan/, "phrase"],
   [/adresse/, "adresse"],
   [/telephone|\btel\b|numero/, "telephone"],
   [/horaire/, "horaires"],
   [/site/, "site"],
   [/instagram|insta\b|reseau/, "reseau"],
+  // En dernier : « enlève le téléphone du verso » ne retire que le téléphone, pas tout le verso.
+  [/verso|dos\b/, "verso"],
 ];
 const REMOVE =
   /\b(enleve|enlever|retire|retirer|supprime|supprimer|cache|cacher|efface|effacer|sans|plus de|pas de|vire)\b/;
@@ -653,6 +654,21 @@ const SETTER_MAX: Record<"titre" | "phrase" | InfoField, number> = {
   reseau: 60,
 };
 
+/** Message le plus long lu par la carte. */
+const MESSAGE_MAX = 400;
+/** Un texte trop long n'est jamais coupé : la carte serait imprimée avec une phrase sans fin. */
+const tropLong = (n: number, max: number) =>
+  `Trop long : ${n} caractères, ${max} au plus. Rien n'est changé, raccourcissez puis renvoyez.`;
+
+/** Sans les deux-points : « téléphone 06 12 34 56 78 », « change le titre en … ». Seulement si la valeur est évidente. */
+const SANS_POINTS: RegExp[] = [
+  /^(?:(?:mon|notre|le)\s+)?(t[ée]l[ée]phone|tel|num[ée]ro)\s+(\+?\d[\d\s.]{7,})$/i,
+  /^(?:(?:nos|mes|les)\s+)?(horaires?)\s+((?:\d|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|du\s|tous\s)[\s\S]*)$/i,
+  /^(?:(?:mon|notre|le)\s+)?(site(?: web| internet)?)\s+(\S+\.\S+)$/i,
+  /^(?:(?:mon|notre)\s+)?(instagram|insta)\s+(@\S+)$/i,
+  /^(?:change|changer|remplace|remplacer|modifie|modifier|mets|mettre)\s+(?:le|la|l['’]|notre|mon)\s*(titre|nom|phrase|slogan|adresse)\s+(?:en|par)\s+(?!(?:plus|moins)\s)([\s\S]+)$/i,
+];
+
 export interface CardMessageResult {
   card: ReviewCard;
   replies: string[];
@@ -674,7 +690,8 @@ export const CARD_EXAMPLES = [
  * Une consigne de texte (« écris : … ») prend tout ce qui suit les deux-points, sans couper sur « et ».
  */
 export function applyCardMessage(card: ReviewCard, message: string, d: CardDefaults): CardMessageResult {
-  const raw = message.trim().slice(0, 400);
+  const raw = message.trim();
+  if (raw.length > MESSAGE_MAX) return { card, replies: [tropLong(raw.length, MESSAGE_MAX)], understood: false };
   let c: ReviewCard = structuredClone(card);
   const replies: string[] = [];
   let understood = false;
@@ -705,6 +722,9 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
       understood = true;
     } else if (JSON.stringify(c) === before) unknown.push(clause);
   }
+  // Jugé une fois toutes les consignes lues : « texte blanc et fond noir » se lit très bien.
+  if (JSON.stringify(c.colors) !== JSON.stringify(card.colors) && contrast(c.colors.texte, c.colors.fond) < 2)
+    replies.push("Attention : les textes du recto se lisent mal sur ce fond.");
   if (unknown.length)
     replies.push(
       `Je n'ai pas compris « ${unknown.join(" », « ")} ». Essayez par exemple : ${CARD_EXAMPLES.slice(0, 4)
@@ -716,15 +736,18 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
 
 /** « téléphone : 01 23 … », « écris : … » : modifie la carte et rend la réponse, ou null si ce n'est pas une consigne de texte. */
 function trySetter(c: ReviewCard, text: string): string | null {
-  const colon = text.match(/^\s*([^:]{1,30}?)\s*:\s*([\s\S]*)$/);
+  const libre = SANS_POINTS.map((re) => text.trim().match(re)).find(Boolean);
+  // « Change le nom en doré » parle de la couleur, pas du nom.
+  const colon =
+    libre && !(/^(titre|nom|phrase)$/i.test(libre[1]!) && COLOR_WORDS.some(([w]) => norm(libre[2]!) === w))
+      ? libre
+      : text.match(/^\s*([^:]{1,30}?)\s*:\s*([\s\S]*)$/);
   if (!colon) return null;
   const hit = SETTERS.find(([re]) => re.test(norm(colon[1]!)));
   if (!hit) return null;
   const field = hit[1];
-  const value = colon[2]!
-    .trim()
-    .replace(/^[«"“]\s*|\s*[»"”]$/g, "")
-    .slice(0, SETTER_MAX[field]);
+  const value = colon[2]!.trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "");
+  if (value.length > SETTER_MAX[field]) return tropLong(value.length, SETTER_MAX[field]);
   if (field === "titre") {
     c.titre = value;
     return value ? `Nom affiché : « ${value} ».` : "Nom retiré.";
@@ -878,6 +901,7 @@ function applyClause(
             /^.*?(adresse|t[ée]l[ée]phone|\btel\b|num[ée]ro|horaires?|site(?: web| internet)?|instagram|insta|r[ée]seaux?)\s*/i,
             "",
           )
+          .replace(/\s*\b(?:au|sur le) (?:verso|dos)\s*$/i, "")
           .trim();
         const fallback =
           target === "adresse"
@@ -885,7 +909,8 @@ function applyClause(
             : target === "telephone" || target === "site" || target === "reseau"
               ? (d[target] ?? "")
               : "";
-        const value = after && after !== original.trim() ? after.slice(0, SETTER_MAX[target]) : fallback;
+        const value = after && !original.trim().startsWith(after) ? after : fallback;
+        if (value.length > SETTER_MAX[target]) return { card: c, reply: tropLong(value.length, SETTER_MAX[target]) };
         if (!value)
           return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
         c.infos[target] = value;

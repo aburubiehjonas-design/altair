@@ -6,6 +6,7 @@
  * - un simple tableau (Excel ou CSV) dont les colonnes sont reconnues par leur titre (nom, e-mail, téléphone, SIRET, adresse…).
  * Rien n'est écrit ici : la lecture produit un aperçu, l'écriture est dans `src/lib/services/purchasing/supplier-import.ts`.
  */
+import { cleNom } from "@/lib/format/sans-accent";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import { PriceListError, normalizeLabel, parsePriceCell, readTable, readXlsxSheets } from "./price-list";
@@ -733,14 +734,14 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
   // Export des références : une ligne par référence (le plus précis) ; l'export des produits apporte alors la famille.
   // Export des produits seul : un prix par produit (son fournisseur le moins cher).
   if (references.length) {
-    const fam = new Map(products.map((p) => [normalizeLabel(p.name), p.family ?? null]));
-    articles.push(...references.map((a) => ({ ...a, family: fam.get(normalizeLabel(a.name)) ?? null })));
+    const fam = new Map(products.map((p) => [cleNom(p.name), p.family ?? null]));
+    articles.push(...references.map((a) => ({ ...a, family: fam.get(cleNom(a.name)) ?? null })));
   } else articles.push(...products);
   // Planning : rattaché au fournisseur de même nom (avec ou sans famille), sinon fournisseur à part.
-  const byName = firstOf(suppliers, (s) => normalizeLabel(s.name)),
-    byKey = firstOf(suppliers, (s) => normalizeLabel(s.key));
+  const byName = firstOf(suppliers, (s) => cleNom(s.name)),
+    byKey = firstOf(suppliers, (s) => cleNom(s.key));
   for (const p of planning) {
-    const at = Math.min(byName.get(normalizeLabel(p.name)) ?? Infinity, byKey.get(normalizeLabel(p.key)) ?? Infinity);
+    const at = Math.min(byName.get(cleNom(p.name)) ?? Infinity, byKey.get(cleNom(p.key)) ?? Infinity);
     const same = suppliers[at];
     if (same) {
       same.planning = p.planning;
@@ -749,8 +750,8 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
       if (p.planning?.minOrderHt || !/^franco/i.test(p.planning?.orderNote ?? ""))
         same.minOrderHt = p.planning?.minOrderHt ?? null;
     } else {
-      byName.set(normalizeLabel(p.name), suppliers.length);
-      byKey.set(normalizeLabel(p.key), suppliers.length);
+      byName.set(cleNom(p.name), suppliers.length);
+      byKey.set(cleNom(p.key), suppliers.length);
       suppliers.push(p);
     }
   }

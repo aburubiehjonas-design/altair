@@ -170,7 +170,13 @@ async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {
   const [s] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, id),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!s) throw new ProductError("Fournisseur introuvable.", { code: "introuvable" });
 }
 
@@ -522,18 +528,20 @@ export async function setProductArchived(ctx: AccessContext, id: string, archive
   assertPermission(ctx, "stock.manage");
   if (archived) await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const r = await dbx
-    .update(schema.purchaseItems)
-    .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
-    .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
-    .returning({ id: schema.purchaseItems.id });
-  if (!r.length) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: archived ? "product.archive" : "product.restore",
-    entityType: "purchase_item",
-    entityId: id,
+  await dbx.transaction(async (tx) => {
+    const r = await tx
+      .update(schema.purchaseItems)
+      .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
+      .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
+      .returning({ id: schema.purchaseItems.id });
+    if (!r.length) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: archived ? "product.archive" : "product.restore",
+      entityType: "purchase_item",
+      entityId: id,
+    });
   });
 }
 

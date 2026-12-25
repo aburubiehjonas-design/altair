@@ -5,11 +5,12 @@
  */
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { changedAvailability, type AvailabilityValue } from "@/lib/team/availability";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -300,10 +301,11 @@ export async function saveAvailability(
   employeeId: string,
   days: z.input<typeof dayInput>[],
   dbx: DB = defaultDb,
+  shown: AvailabilityValue[] | null = null,
 ) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
-  await writeAvailability(ctx, e, days, "employee.availability", dbx);
+  await writeAvailability(ctx, e, days, "employee.availability", dbx, shown);
 }
 
 /** Audit 60 métiers A-15 (v0.559) : le salarié lit ses propres disponibilités depuis « Mon espace ». */
@@ -336,12 +338,17 @@ export async function getMyAvailability(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 /** A-15 (v0.559) : le salarié déclare lui-même ses disponibilités ; son responsable les voit sur la fiche et au planning. */
-export async function saveMyAvailability(ctx: AccessContext, days: z.input<typeof dayInput>[], dbx: DB = defaultDb) {
+export async function saveMyAvailability(
+  ctx: AccessContext,
+  days: z.input<typeof dayInput>[],
+  dbx: DB = defaultDb,
+  shown: AvailabilityValue[] | null = null,
+) {
   assertNotAssistance((m) => new EmployeeFileError(m));
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");
-  await writeAvailability(ctx, me, days, "employee.availability_self", dbx);
+  await writeAvailability(ctx, me, days, "employee.availability_self", dbx, shown);
 }
 
 async function writeAvailability(
@@ -350,17 +357,24 @@ async function writeAvailability(
   days: z.input<typeof dayInput>[],
   action: string,
   dbx: DB,
+  shown: AvailabilityValue[] | null,
 ) {
   const parsed = z.array(dayInput).max(7).safeParse(days);
   if (!parsed.success) throw new EmployeeFileError(parsed.error.issues[0]?.message ?? "Disponibilités invalides.");
   const A = schema.employeeAvailabilities;
   await dbx.transaction(async (tx) => {
+    // Deux enregistrements en même temps : l'un après l'autre, sinon le second ne verrait pas les jours du premier.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`dispo:${e.id}`}))`);
     const before = await tx
       .select()
       .from(A)
       .where(and(eq(A.organizationId, ctx.organizationId), eq(A.employeeId, e.id)));
     await tx.delete(A).where(and(eq(A.organizationId, ctx.organizationId), eq(A.employeeId, e.id)));
-    const rows = parsed.data.map((d) => ({
+    const changed = new Set(changedAvailability(parsed.data, shown).map((d) => d.weekday));
+    const kept = parsed.data.map((d) =>
+      changed.has(d.weekday) ? d : (before.find((b) => b.weekday === d.weekday) ?? d),
+    );
+    const rows = kept.map((d) => ({
       organizationId: ctx.organizationId,
       employeeId: e.id,
       weekday: d.weekday,
@@ -601,7 +615,9 @@ export async function listCoverages(ctx: AccessContext, employeeId: string, dbx:
     .where(and(eq(H.organizationId, ctx.organizationId), eq(H.employeeId, e.id)))
     .orderBy(desc(H.startDate));
   // Motif de dispense : vie privée (couverture du conjoint, aide sociale), réservé à la gestion des dossiers (C13-011).
-  return seesCivilStatus(ctx) ? rows : rows.map((r) => ({ ...r, dispenseReason: null }));
+  return seesCivilStatus(ctx)
+    ? rows
+    : rows.map((r) => ({ ...r, dispenseReason: null, note: null, employerShare: null, employeeShare: null }));
 }
 
 export async function addCoverage(
@@ -775,11 +791,13 @@ export async function listTransport(ctx: AccessContext, employeeId: string, dbx:
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const T = schema.employeeTransportAllowances;
-  return dbx
+  const rows = await dbx
     .select()
     .from(T)
     .where(and(eq(T.organizationId, ctx.organizationId), eq(T.employeeId, e.id)))
     .orderBy(desc(T.startDate));
+  // Un montant versé à la personne se lit comme son salaire, sur la même fiche (C02-138).
+  return rows.map((r) => ({ ...r, monthlyAmount: canReadPayroll(ctx) ? r.monthlyAmount : null }));
 }
 
 /** Mois verrouillé (C02-071) : l'indemnité est déjà dans l'export envoyé, elle ne change plus sans déverrouiller. */

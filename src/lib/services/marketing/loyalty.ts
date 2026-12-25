@@ -89,27 +89,30 @@ export async function saveProgram(ctx: AccessContext, input: ProgramInput, dbx: 
     updatedBy: ctx.userId,
     updatedAt: new Date(),
   };
-  const [row] = before
-    ? await dbx.update(lp).set(values).where(eq(lp.id, before.id)).returning()
-    : await dbx
-        .insert(lp)
-        .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
-        .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: before ? "loyalty.program.update" : "loyalty.program.create",
-    entityType: "loyalty_program",
-    entityId: row!.id,
-    before: before
-      ? {
-          active: before.active,
-          visitsPerReward: before.visitsPerReward,
-          rewardLabel: before.rewardLabel,
-          startsOn: before.startsOn,
-        }
-      : undefined,
-    after: { active: v.active, visitsPerReward: v.visitsPerReward, rewardLabel: v.rewardLabel, startsOn: v.startsOn },
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = before
+      ? await tx.update(lp).set(values).where(eq(lp.id, before.id)).returning()
+      : await tx
+          .insert(lp)
+          .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
+          .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: before ? "loyalty.program.update" : "loyalty.program.create",
+      entityType: "loyalty_program",
+      entityId: row!.id,
+      before: before
+        ? {
+            active: before.active,
+            visitsPerReward: before.visitsPerReward,
+            rewardLabel: before.rewardLabel,
+            startsOn: before.startsOn,
+          }
+        : undefined,
+      after: { active: v.active, visitsPerReward: v.visitsPerReward, rewardLabel: v.rewardLabel, startsOn: v.startsOn },
+    });
+    return row;
   });
   return row!;
 }

@@ -1099,6 +1099,7 @@ export async function cashPosition(
     salesNote,
     missingOutflows,
     habitualWarnings,
+    salesFlows,
     salesTotal: salesFlows.length ? sum(salesFlows) : null,
     warnings,
     totals: {

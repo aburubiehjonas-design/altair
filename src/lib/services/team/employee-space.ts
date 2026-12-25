@@ -13,6 +13,7 @@ type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { changedContact, type ContactValues } from "@/lib/team/contact-shown";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -543,11 +544,13 @@ export async function updateMyContact(
   ctx: AccessContext,
   input: z.input<typeof selfContactSchema>,
   dbx: DB = defaultDb,
+  shown: ContactValues | null = null,
 ) {
   assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
-  const v = selfContactSchema.parse(input);
-  const wrong = contactInputError(v, me);
+  const v = changedContact(selfContactSchema.parse(input), shown);
+  if (!Object.keys(v).length) return;
+  const wrong = contactInputError({ ...me, ...v }, me);
   if (wrong) throw new SpaceError(wrong);
   const before = {
     phone: me.phone,

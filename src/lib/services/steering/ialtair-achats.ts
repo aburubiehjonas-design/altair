@@ -129,6 +129,7 @@ export async function pertes(d: Demande): Promise<Bloc> {
   });
 }
 
+const ENSEIGNES = new Set(["metro", "transgourmet", "pomona", "sysco", "promocash", "davigel", "brake"]);
 /** « Ma dernière facture chez Metro », « factures de plus de 500 euros » : les factures elles-mêmes. */
 export async function factures(d: Demande): Promise<Bloc> {
   const filtre = await filtreAchats(d);
@@ -136,9 +137,9 @@ export async function factures(d: Demande): Promise<Bloc> {
   if (filtre?.lus) d = { ...d, lus: filtre.lus };
   const demandes = new Set(filtre?.fournisseurs);
   // « La facture de la boucherie » : le mot peut être un métier, il est cherché dans les noms de fournisseurs.
-  const nomme = demandes.size
-    ? null
-    : motsPropres(/(?<= |^)factures? (?:de la|de l|du|des|de) ([a-z]\w{2,})/.exec(d.ecrit)?.[1] ?? "")[0];
+  const cite = /(?<= |^)factures? (?:de la|de l|du|des|de) ([a-z]\w{2,})/.exec(d.ecrit)?.[1] ?? "";
+  // « Factures de Metro » : l'enseigne est un mot connu, elle n'en désigne pas moins un fournisseur.
+  const nomme = demandes.size ? null : ENSEIGNES.has(cite) ? cite : motsPropres(cite)[0];
   if (nomme) {
     for (const s of await listSuppliers(d.ctx, { includeArchived: true }))
       if (correspond(s.name, nomme)) demandes.add(s.name);

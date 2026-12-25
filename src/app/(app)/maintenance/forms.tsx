@@ -35,13 +35,19 @@ export function IssueForm({
   equipment,
   severities,
   selected,
+  subject,
   known,
+  establishmentId,
 }: {
   equipment: { id: string; name: string; location: string | null }[];
   /** Pannes déjà en cours : montrées avant d'en signaler une deuxième pour le même équipement. */
   known: { id: string; equipmentId: string; title: string; reported: string }[];
   severities: readonly Opt[];
   selected?: string;
+  /** Établissement montré : les locaux n'ont pas encore de ligne à eux. */
+  establishmentId: string;
+  /** Texte proposé quand la panne vient d'ailleurs (écart de température), modifiable. */
+  subject?: string;
 }) {
   const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
   const [eq, setEq] = useState(selected ?? "");
@@ -67,9 +73,10 @@ export function IssueForm({
   return (
     <form action={submit} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="equipmentId" value={eq} />
+      <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="severity" value={sev} />
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg">Équipement</legend>
+        <legend className="mb-1.5 text-meta font-medium text-fg">Équipement ou locaux</legend>
         <div className="grid grid-cols-2 gap-2">
           {equipment.map((e) => (
             <button
@@ -130,6 +137,7 @@ export function IssueForm({
           required
           minLength={3}
           maxLength={160}
+          defaultValue={subject}
           className={big}
           placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal"
         />

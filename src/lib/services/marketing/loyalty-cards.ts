@@ -64,13 +64,15 @@ export async function ensureSignupCode(ctx: AccessContext, establishmentId: stri
   if (!p) throw new LoyaltyError("Créez d'abord le programme de fidélité.");
   if (p.signupCode) return p.signupCode;
   const code = newCode(8);
-  await dbx.update(lp).set({ signupCode: code, updatedAt: new Date() }).where(eq(lp.id, p.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "loyalty.signup_link",
-    entityType: "establishment",
-    entityId: establishmentId,
+  await dbx.transaction(async (tx) => {
+    await tx.update(lp).set({ signupCode: code, updatedAt: new Date() }).where(eq(lp.id, p.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "loyalty.signup_link",
+      entityType: "establishment",
+      entityId: establishmentId,
+    });
   });
   return code;
 }
