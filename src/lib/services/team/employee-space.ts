@@ -44,7 +44,7 @@ import { open } from "@/lib/auth/secret-box";
 import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   hashPassword,
@@ -951,7 +951,7 @@ export async function readEmployeeFile(
     await dbx.transaction(async (tx) => {
       await tx.insert(schema.fileDownloads).values({
         organizationId: ctx.organizationId,
-        userId: ctx.userId,
+        userId: lecteurReel(ctx),
         source: "employee_file",
         entityId: f.f.id,
         fileName: f.f.fileName,
