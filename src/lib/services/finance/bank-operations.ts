@@ -9,7 +9,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
-import { pennylaneList, transactionToJustify, type Fetcher } from "@/lib/pennylane/client";
+import { isCreditNote } from "@/lib/pennylane/categories";
+import { notDueInPennylane, pennylaneList, transactionToJustify, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection } from "@/lib/services/finance/pennylane";
 
@@ -91,6 +92,8 @@ export interface InvoiceCandidate {
   date: string | null;
   amount: string;
   exact: boolean;
+  /** Avoir : justifie un remboursement (sens inverse d'une facture). */
+  credit: boolean;
 }
 
 /** Une opération : fiche, factures déjà reliées (lues en direct) et factures candidates. */
@@ -105,7 +108,6 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
   if (!t) return null;
   await requireEstablishment(ctx, t.establishmentId, dbx);
   const out = t.amount ? Money.of(t.amount).isNegative() : true;
-  const kind = out ? "supplier_invoice" : "customer_invoice";
   // Factures déjà reliées, lues en direct chez Pennylane (null si Pennylane ne répond pas).
   let matched: { type: "supplier" | "customer"; id: string; recordId: string | null; label: string }[] | null = null;
   const c = await connection(ctx, t.establishmentId, dbx);
@@ -153,6 +155,8 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
       matched = null;
     }
   }
+  // Une sortie règle une facture fournisseur ou rembourse un avoir client ; une entrée, l'inverse. Un avoir du même montant
+  // qu'un achat était proposé pour le justifier, comme une facture annulée dans Pennylane (C19-187).
   // Factures candidates : sens opposé, montant à 2 % près, 90 jours avant à 10 jours après l'opération.
   let candidates: InvoiceCandidate[] = [];
   if (t.amount && t.date) {
@@ -170,13 +174,14 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
         number: R.number,
         date: R.date,
         amount: R.amount,
+        raw: R.raw,
       })
       .from(R)
       .where(
         and(
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, t.establishmentId),
-          eq(R.kind, kind),
+          inArray(R.kind, ["supplier_invoice", "customer_invoice"]),
           gte(R.date, from),
           lte(R.date, to),
           // Facture déjà rapprochée d'un autre paiement : ne plus la proposer (C19-045).
@@ -184,22 +189,27 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
         ),
       );
     candidates = invs
-      .filter((i) => i.amount && !taken.has(`${i.kind}:${i.externalId}`))
+      .filter(
+        (i) =>
+          i.amount && !taken.has(`${i.kind}:${i.externalId}`) && !notDueInPennylane(i.raw as Record<string, unknown>),
+      )
       .map((i) => {
         const a = abs(Money.of(i.amount!));
-        return { i, a, gap: abs(a.sub(due)) };
+        return { i, a, gap: abs(a.sub(due)), credit: isCreditNote(i.raw as Record<string, unknown>, i.amount!) };
       })
+      .filter((x) => ((x.i.kind === "supplier_invoice") !== x.credit) === out)
       .filter((x) => x.gap.compare(due.mul("0.02")) <= 0)
       .sort((x, y) => x.gap.compare(y.gap) || (x.i.date! > y.i.date! ? -1 : 1))
       .slice(0, 5)
       .map((x) => ({
         id: x.i.id,
-        kind,
+        kind: x.i.kind as InvoiceCandidate["kind"],
         thirdParty: x.i.thirdParty,
         number: x.i.number,
         date: x.i.date,
         amount: x.a.toFixed(),
         exact: x.gap.isZero(),
+        credit: x.credit,
       }));
   }
   return { record: t, row: toRow(t), out, matched, candidates };

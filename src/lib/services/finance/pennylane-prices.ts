@@ -251,8 +251,17 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
   }
   const P = schema.pennylaneItemPrices,
     I = schema.purchaseItems;
+  // Dernier prix de chaque article, sur toutes les factures : les 2 000 dernières lignes seulement étaient lues, un article
+  // acheté avant elles disparaissait de la liste et le compte s'arrêtait à 2 000 (C19-189).
+  const mine = and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId));
+  const counts = await dbx
+    .select({ itemId: P.itemId, n: sql<number>`count(*)::int` })
+    .from(P)
+    .where(mine)
+    .groupBy(P.itemId);
+  const lines = new Map(counts.map((c) => [c.itemId, c.n]));
   const linked = await dbx
-    .select({
+    .selectDistinctOn([P.itemId], {
       itemId: P.itemId,
       name: I.name,
       unit: I.unit,
@@ -264,20 +273,14 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
     })
     .from(P)
     .innerJoin(I, eq(I.id, P.itemId))
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
-    .orderBy(desc(P.invoiceDate))
-    .limit(2000);
-  // Dernier prix par article (les lignes sont triées de la plus récente à la plus ancienne).
-  const latest = new Map<string, (typeof linked)[number] & { lines: number }>();
-  for (const l of linked) {
-    const cur = latest.get(l.itemId);
-    if (cur) cur.lines++;
-    else latest.set(l.itemId, { ...l, lines: 1 });
-  }
+    .where(mine)
+    .orderBy(P.itemId, desc(P.invoiceDate), desc(P.lineIndex), desc(P.recordId));
   return {
     invoices: invoices.length,
-    linkedLines: linked.length,
-    latest: [...latest.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    linkedLines: counts.reduce((t, c) => t + c.n, 0),
+    latest: linked
+      .map((l) => ({ ...l, lines: lines.get(l.itemId) ?? 1 }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr")),
     toConfirm: [...groups.values()].sort(
       (a, b) => b.lastDate.localeCompare(a.lastDate) || b.occurrences - a.occurrences,
     ),
