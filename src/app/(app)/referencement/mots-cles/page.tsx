@@ -176,6 +176,13 @@ export default async function MotsClesPage({
                     )
                   )}
                 </div>
+                {kw.caution && (
+                  <p className="mt-2 text-xs text-warning" data-caution={kw.caution}>
+                    {kw.caution === "nom"
+                      ? "Peut-être le nom d'un autre restaurant ou d'une rue. À ajouter seulement si ces mots parlent bien de vous : ALTAIR les reprendrait dans vos actualités Google."
+                      : "Google comprend tout seul « près de moi » : inutile de l'écrire."}
+                  </p>
+                )}
                 {months.length > 0 && !kw.months.slice(-6).some((m) => searchesText(m)) && (
                   <p className="mt-2 text-xs text-muted">
                     Pas encore dans les recherches relevées par Google ces derniers mois.
