@@ -431,8 +431,9 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "systeme",
     label: "Tests et messages d'ALTAIR",
-    description: "Notifications d'essai envoyées depuis cette page.",
-    kinds: ["test", "systeme"],
+    description:
+      "Notifications d'essai envoyées depuis cette page, et invitation que vous avez envoyée sans qu'elle arrive.",
+    kinds: ["test", "systeme", "invitation_non_remise"],
     channels: { in_app: { mode: "always" }, email: off, push: on, sms: off },
   },
 ];

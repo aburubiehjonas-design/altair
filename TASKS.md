@@ -341,6 +341,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 51 (v0.2405) : huit types d'alerte réglés une fois traités (réservations, groupes, demandes de prix, infos en ligne, fermeture annulée) ; envoi chiffré vérifié de bout en bout.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
+- [x] Audit 360°, chantier 16, notifications, tour 54 (v0.2625) : un e-mail refusé après l'envoi passe en échec, et la personne qui a invité est prévenue.
 - [x] Audit 360°, chantier 16, notifications, tour 50 (v0.2335) : réglages rangés par domaine et repliés au téléphone ; alerte touchée sans être connecté, lue après la connexion.
 - [x] Audit 360°, chantier 16, notifications, tour 48 (v0.2068) : e-mail du matin arrêté si l'alerte est réglée, rappels gardés pendant une suspension, rappel de papier jamais noté sans destinataire.
 - [x] Audit 360°, chantier 16, notifications, tour 49 (v0.2098) : papiers renouvelés, entretien, sécurité et thermomètres, le rappel se règle quand le travail est fait ; alerte de budget publicitaire jamais notée sans destinataire.

@@ -213,6 +213,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
   },
   {
+    // C16-142 : invitation renvoyée, adresse corrigée, ou accès retiré.
+    kinds: ["invitation_non_remise"],
+    open: sql`select 1 from ${schema.accountInvites} x join ${schema.users} u on u.id = x.user_id
+      where x.organization_id = ${N}.organization_id and x.used_at is null and x.created_at <= ${N}.created_at
+        and starts_with(${N}.body, lower(u.email) || ' : ')`,
+  },
+  {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id

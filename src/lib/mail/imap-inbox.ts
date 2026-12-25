@@ -1,8 +1,9 @@
 /**
- * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.694).
+ * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.694) et les avis de non-remise.
  *
  * - Lecture seule : la boîte est ouverte en `readOnly` (EXAMINE) ; rien n'est marqué lu, déplacé ni supprimé.
- * - Seuls les e-mails adressés à un alias « +m-<jeton> » sont téléchargés (en-têtes lus d'abord) ; les autres ne sont pas ouverts.
+ * - Seuls les e-mails adressés à un alias « +m-<jeton> » (en-têtes lus d'abord) et les avis de « mailer-daemon » sont
+ *   téléchargés ; les autres ne sont pas ouverts.
  * - Identification : adresse et mot de passe d'application Google de la boîte d'envoi (le même mot de passe ouvre l'IMAP).
  */
 import { ImapFlow } from "imapflow";
@@ -32,8 +33,8 @@ export const SAFE_PARSE = {
   skipImageLinks: true,
 } as const;
 
-export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
-  const client = new ImapFlow({
+const gmail = (box: { user: string; pass: string }) =>
+  new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
     secure: true,
@@ -41,6 +42,45 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
     logger: false,
     socketTimeout: 60_000,
   });
+
+/** Avis lus au plus par passage, et début lu de chacun : les en-têtes recopiés viennent avant le corps et ses pièces. */
+const MAX_BOUNCES = 100;
+const BOUNCE_BYTES = 100_000;
+/** Avis déjà lus par ce serveur : la recherche porte sur trois jours, à chaque passe. */
+const readBounces = new Set<string>();
+
+/** Avis de non-remise reçus depuis `since`, chacun une fois. */
+export async function fetchBounceSources(box: { user: string; pass: string }, since: Date) {
+  const client = gmail(box);
+  const out: { source: string; date: Date }[] = [];
+  await client.connect();
+  try {
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    try {
+      const uids = (await client.search({ since, from: "mailer-daemon" }, { uid: true })) || [];
+      const fresh = uids.filter((u) => !readBounces.has(`${box.user} ${u}`)).slice(0, MAX_BOUNCES);
+      for (const uid of fresh) {
+        const m = await client.fetchOne(
+          String(uid),
+          { internalDate: true, source: { start: 0, maxLength: BOUNCE_BYTES } },
+          { uid: true },
+        );
+        if (!m || !m.source) continue;
+        out.push({ source: m.source.toString("latin1"), date: new Date(m.internalDate ?? Date.now()) });
+        if (readBounces.size > 5000) readBounces.clear();
+        readBounces.add(`${box.user} ${uid}`);
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => client.close());
+  }
+  return out;
+}
+
+export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
+  const client = gmail(box);
   const out: InboxMessage[] = [];
   await client.connect();
   try {

@@ -18,6 +18,8 @@ import { settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
 import { maskLinkKeys } from "@/lib/mail/liens";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { SEND_ID_HEADER } from "@/lib/mail/retours";
 import { listHeaders, REPLY_HINT } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
@@ -654,9 +656,6 @@ export const isDailyQuota = (e: unknown) =>
 export const isPermanentRefusal = (e: unknown) =>
   [550, 551, 553].includes((e as SmtpError).responseCode ?? 0) && !isDailyQuota(e);
 
-/** Refus définitif du destinataire : seule la personne peut corriger son adresse (ses réglages le lui disent). */
-export const ADDRESS_REFUSED = "Adresse du destinataire refusée par Gmail.";
-
 function explain(e: unknown): string {
   const err = e as SmtpError;
   if (isDailyQuota(e)) return "Limite d'envoi du jour de Gmail atteinte : l'e-mail repart automatiquement plus tard.";
@@ -852,7 +851,10 @@ export async function deliverOutbox(
             platform: viaPlat || isPlatformOrg,
             pixel: m.trackingPixel,
           }),
-          headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : undefined,
+          headers: {
+            [SEND_ID_HEADER]: m.id,
+            ...(m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : {}),
+          },
           attachments:
             m.kind === "signature_faite" && doc?.pdf
               ? [
