@@ -20,6 +20,7 @@ import { publicHolidays } from "@/lib/forecast/calendar";
 import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
+import { controlesDemandes } from "@/lib/ialtair/controles";
 import {
   lirePeriode,
   nomJour,
@@ -1426,6 +1427,8 @@ export async function repondre(
     lirePeriode(l.texte, today) ?? (rel && avant?.periode ? lirePeriode(avant.periode, today) : null);
   const compte = compteDe(l.texte, today, periodeDuCalcul);
   if (compte) l = { ...l, intentions: [calculs.sujetDuCalcul(compte)], devine: false };
+  // « Prochain contrôle du gaz ? » : le registre de sécurité, et non les charges de gaz (C06-127).
+  if (!compte && controlesDemandes(l.texte)) l = { ...l, intentions: ["documents"], devine: false };
   // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
   if (
     personnes?.cites.length &&

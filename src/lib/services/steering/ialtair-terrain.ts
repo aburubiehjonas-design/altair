@@ -53,6 +53,7 @@ import {
   stockDuProduit,
 } from "@/lib/services/steering/ialtair-achats";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { controlesSecurite } from "@/lib/services/steering/ialtair-securite";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import {
   avecNomsProches,
@@ -1366,6 +1367,15 @@ const ACCENTS: Readonly<Record<string, string>> = {
   securite: "sécurité",
 };
 export const documents: Reponseur = async (d) => {
+  const registre = await controlesSecurite(d);
+  if (!registre) return papiers(d);
+  // Rien au registre : un document déposé peut encore répondre (attestation sans date, contrat du prestataire).
+  if (registre.certitude !== "absente" || !DOCUMENT_NOMME.test(d.texte)) return registre;
+  const depose = await papiers(d);
+  return depose.certitude === "absente" ? registre : depose;
+};
+
+const papiers: Reponseur = async (d) => {
   if (
     (/renouvel|expir|perime|echeances?|arrive(?:nt)? a (?:terme|echeance)/.test(d.texte) ||
       (DOCUMENT_NOMME.test(d.texte) && /(?<= |^)(?:quand|prochaine?|termine|finit)(?= |$)/.test(d.texte))) &&

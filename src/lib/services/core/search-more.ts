@@ -190,7 +190,6 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
               status: I.status,
               day: sql<string>`to_char(${I.reportedAt} at time zone 'Europe/Paris', 'DD/MM/YYYY')`,
               equipment: E.name,
-              equipmentId: I.equipmentId,
             })
             .from(I)
             .innerJoin(E, and(eq(E.id, I.equipmentId), eq(E.organizationId, org)))
@@ -208,8 +207,8 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           id: x.id,
           title: x.title,
           detail: parts(x.equipment, ISSUE_STATE[x.status], `signalée le ${x.day}`),
-          // La page d'une panne est la fiche de son équipement.
-          href: `/administratif/pannes/${x.equipmentId}`,
+          // Devis, réparation et facture sont sur la page de la panne, pas sur la fiche de l'équipement (C06-128).
+          href: `/maintenance/pannes/${x.id}`,
         })),
     });
   }
