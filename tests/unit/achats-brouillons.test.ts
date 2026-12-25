@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   invoiceDraftKey,
+  parseCreditDraft,
+  parseTemplateDraft,
   invoiceDraftWorthKeeping,
   parseInvoiceDraft,
   parseOrderDraft,
@@ -126,6 +128,41 @@ describe("bon de commande quitté sans enregistrer (C03-093)", () => {
     expect(parseOrderDraft(d, "v1", (id) => (id === "a" ? "L|30" : "kg|1"))?.values).toEqual({
       b: { amount: "1", price: "2" },
     });
+  });
+});
+
+describe("demande d'avoir et commande récurrente quittées sans enregistrer (tour 92)", () => {
+  it("reprend les lignes tant que la page propose la même chose", () => {
+    const value = {
+      head: { establishmentId: "e1", supplierId: "s1", name: "Lundi" },
+      days: [1, 4],
+      lines: [{ itemId: "a", amount: "2,5" }],
+    };
+    const raw = JSON.stringify({ base: "b1", value });
+    expect(parseTemplateDraft(raw, "b1")).toEqual(value);
+    expect(parseTemplateDraft(raw, "b2")).toBeNull();
+    expect(parseTemplateDraft("{", "b1")).toBeNull();
+  });
+  it("garde le motif, les prix et le retrait du stock d'une demande d'avoir", () => {
+    const line = {
+      itemId: null,
+      label: "Colis abîmé",
+      unit: "colis",
+      category: "food",
+      reason: "abime",
+      quantity: "1",
+      unitPriceHt: "9,10",
+      note: "carton ouvert",
+      expectedUnitPriceHt: "",
+      deliveredUnitPriceHt: "",
+    };
+    const value = {
+      head: { establishmentId: "e1", supplierId: "s1", requestDate: "2026-12-25", comment: "" },
+      removeFromStock: true,
+      lines: [line],
+    };
+    expect(parseCreditDraft(JSON.stringify({ base: "[]", value }), "[]")).toEqual(value);
+    expect(parseCreditDraft(null, "[]")).toBeNull();
   });
 });
 
