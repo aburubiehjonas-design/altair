@@ -5,6 +5,7 @@
  */
 import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
 import type { ReplyLanguage } from "./review-language";
+import { memoize } from "@/lib/cache/memo";
 import { aLieu, deLieu } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
@@ -1049,12 +1050,14 @@ export const isTheme = (c: string): c is ReviewTheme => REVIEW_THEMES.some((t) =
 
 const THEME_PATTERNS = REVIEW_THEMES.map((t) => ({ code: t.code as ReviewTheme, words: t.words.map((w) => ` ${w} `) }));
 
-/** Thèmes abordés par un texte (ordre de la liste). « trop salé » parle de la cuisine, pas de la propreté. */
-export function themesOf(text: string | null): ReviewTheme[] {
-  if (!text) return [];
+/** Relus à chaque ouverture de l'accueil pour tous les avis de l'année : 0,05 s de calcul pour 4 000 avis (C10-056). */
+const themesOfText = memoize((text: string): readonly ReviewTheme[] => {
   const p = reviewPlain(text);
-  return THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code);
-}
+  return Object.freeze(THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code));
+}, 20_000);
+
+/** Thèmes abordés par un texte (ordre de la liste). « trop salé » parle de la cuisine, pas de la propreté. */
+export const themesOf = (text: string | null): readonly ReviewTheme[] => (text ? themesOfText(text) : []);
 
 /** Par thème : nombre d'avis, dont négatifs (1-2 ★) et positifs (4-5 ★), sur les avis qui ont un texte. Thèmes jamais cités exclus ; les plus critiqués d'abord. */
 export function themeStats(reviews: { rating: number; text: string | null }[]) {

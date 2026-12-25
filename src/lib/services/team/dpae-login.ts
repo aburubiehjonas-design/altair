@@ -26,6 +26,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export const DPAE_PROVIDER = "urssaf_dpae";
 export const DPAE_MANDATE_PROVIDER = "urssaf_dpae_mandat";
@@ -103,7 +104,8 @@ const inputSchema = z.object({
 });
 
 /** Enregistre les identifiants ; un mot de passe laissé vide garde celui déjà enregistré. */
-export async function saveDpaeLogin(
+export const saveDpaeLogin = recommenceSiDoublon(saveDpaeLoginUneFois);
+async function saveDpaeLoginUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { siret: string; nom: string; prenom: string; password?: string; mode: string },
@@ -228,7 +230,8 @@ const mandateSchema = z.object({
 });
 
 /** Le restaurant autorise ALTAIR (case cochée obligatoire) : le SIRET est celui de l'établissement, jamais un SIRET saisi. */
-export async function acceptDpaeMandate(
+export const acceptDpaeMandate = recommenceSiDoublon(acceptDpaeMandateUneFois);
+async function acceptDpaeMandateUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { nom: string; prenom: string; mode: string; accepted: boolean },

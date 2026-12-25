@@ -66,7 +66,7 @@ function feeText(s: FeeSupplier) {
       return `${eur0(new D(t[0]!.fee))} sous ${eur0(new D(t[1]!.from))}, puis offerts`;
     return t.length ? `${t.length} paliers` : null;
   }
-  return "Aucuns frais";
+  return "aucun renseigné";
 }
 
 export default async function OffersComparisonPage({

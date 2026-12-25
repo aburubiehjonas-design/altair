@@ -37,6 +37,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { DomainError } from "@/lib/errors";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class GroupBookingError extends DomainError {}
 export type GroupOrigin = "compte" | "pdf";
@@ -539,7 +540,8 @@ export async function getClubConnection(ctx: AccessContext, establishmentId: str
 }
 
 /** Relie le compte du Club : identifiant et mot de passe saisis par le restaurant, chiffrés, puis première lecture. */
-export async function connectClub(
+export const connectClub = recommenceSiDoublon(connectClubUneFois);
+async function connectClubUneFois(
   ctx: AccessContext,
   establishmentId: string,
   creds: { login: string; password: string },

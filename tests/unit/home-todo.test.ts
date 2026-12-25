@@ -537,3 +537,39 @@ describe("accueil « À faire » : obligations", () => {
       expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["rappel", "accident", "nettoyages"]);
   });
 });
+
+describe("accueil « À faire » : un détail ne se répète pas (C08-164, C08-165)", () => {
+  const round = (dueBy: string, detail: string) =>
+    ({
+      key: `releve:${dueBy}`,
+      kind: "releve",
+      title: `Températures ${dueBy.replace(":", " h ")}`,
+      detail,
+      dueBy,
+      state: "en_retard",
+      href: "/haccp/releves",
+      count: 2,
+    }) as Parameters<typeof fromHaccpNow>[0][number];
+  const o = { establishment: "Brasserie Fictive", homeHref: "/haccp" };
+  it("une tournée de températures donne l'heure une fois et nomme les appareils", () => {
+    expect(fromHaccpNow([round("11:00", "Frigo 1, Congélateur")], "2026-12-25", o)[0]!.detail).toBe(
+      "prévu à 11:00 · Brasserie Fictive · Frigo 1, Congélateur",
+    );
+    // Deux tournées des mêmes appareils : chacun est cité une fois.
+    expect(
+      fromHaccpNow([round("11:00", "Frigo 1, Congélateur"), round("15:00", "Frigo 1")], "2026-12-25", o)[0]!.detail,
+    ).toBe("prévu à 11:00 · Brasserie Fictive · Frigo 1, Congélateur");
+  });
+  it("le même écart plusieurs jours tient en une phrase", () => {
+    const g = (title: string) => ({ source: "nettoyage_manquant", title, proposed: false });
+    const detail = (titles: string[]) =>
+      fromOpenGaps(titles.map(g), { establishmentId: "e1", place: null, manage: true })[0]!.detail;
+    const clean = "Nettoyage non enregistré le ";
+    expect(
+      detail([clean + "22/12/2026", clean + "23/12/2026", "Relevés de température incomplets le 23/12/2026"]),
+    ).toBe("Nettoyage non enregistré (2 jours), Relevés de température incomplets le 23/12/2026");
+    expect(detail([clean + "22/12/2026"])).toBe("Nettoyage non enregistré le 22/12/2026");
+    // Le même texte deux fois le même jour : rien à compter.
+    expect(detail(["Frigo 1 à 9 °C", "Frigo 1 à 9 °C"])).toBe("Frigo 1 à 9 °C");
+  });
+});

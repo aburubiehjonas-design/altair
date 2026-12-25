@@ -113,7 +113,7 @@ function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
     .sort((a, b) => (a.actionDue ?? "9999").localeCompare(b.actionDue ?? "9999"));
   if (!open.length) return null;
   return (
-    <Card className="mb-5" data-duerp-actions>
+    <Card id="actions" className="mb-5 scroll-mt-24" data-duerp-actions>
       <CardTitle hint="De la plus urgente à la plus lointaine">Actions à mener ({open.length})</CardTitle>
       <LongList
         first={5}

@@ -91,7 +91,12 @@ export function RecipeTable({ groups, children }: { groups: readonly RecipeGroup
                       loading="lazy"
                     />
                   ) : (
-                    <span className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" aria-hidden />
+                    <Img
+                      src={r.fallback}
+                      alt=""
+                      className={`h-9 w-9 shrink-0 rounded-lg bg-surface-2 ${r.fallback.startsWith("/produits/photo/") ? "object-cover" : "object-contain p-1.5"}`}
+                      loading="lazy"
+                    />
                   )}
                   {r.name}
                 </Link>

@@ -380,7 +380,7 @@ export async function CashView({
               <div>
                 <Label
                   htmlFor="c-reg"
-                  aide="Tous les mois, tous les trois mois ou une fois par an : votre comptable vous le dira."
+                  aide="Tous les mois ou tous les trois mois : votre comptable vous le dira. Une fois par an : laissez « Non renseignée »."
                 >
                   Déclaration de TVA
                 </Label>

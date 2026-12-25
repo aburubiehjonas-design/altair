@@ -219,6 +219,34 @@ describe("durées de conservation", () => {
     expect(cu).toMatchObject({ first_name: null, last_name: "Client anonymisé", phone: null, allergies: null });
   });
 
+  it("client ancien : un passage ou une modification récente le garde", async () => {
+    const vieux = ago(4 * 365);
+    const ajouter = async (nom: string, creee: unknown, modifiee: unknown) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO customers (organization_id, first_name, last_name, created_at, updated_at) VALUES ($1, 'Essai', $2, $3, $4) RETURNING id`,
+          [A.ctx.organizationId, nom, creee, modifiee],
+        )
+      )[0]!.id;
+    const passage = (id: string, quand: unknown) =>
+      q(
+        `INSERT INTO loyalty_events (organization_id, establishment_id, customer_id, kind, visits, label, created_at) VALUES ($1, $2, $3, 'ajustement', 1, 'Passage', $4)`,
+        [A.ctx.organizationId, est, id, quand],
+      );
+    await ajouter("Sans passage", vieux, vieux);
+    await ajouter("Modifié", vieux, ago(10));
+    await passage(await ajouter("Passage ancien", vieux, vieux), vieux);
+    const fidele = await ajouter("Passage récent", vieux, vieux);
+    await passage(fidele, vieux);
+    await passage(fidele, ago(10));
+    expect((await upcomingRecords(A.ctx, "clients", NOW)).map((u) => u.label).sort()).toEqual([
+      "Essai Passage ancien",
+      "Essai Sans passage",
+    ]);
+    await q(`DELETE FROM loyalty_events WHERE organization_id = $1`, [A.ctx.organizationId]);
+    await q(`DELETE FROM customers WHERE organization_id = $1 AND first_name = 'Essai'`, [A.ctx.organizationId]);
+  });
+
   it("pointages : effacés malgré la garde « ajout seul », seulement ceux de plus de 3 ans", async () => {
     const e = await employee(A.ctx.organizationId, est, 10, null);
     for (const d of [4 * 365, 10]) {

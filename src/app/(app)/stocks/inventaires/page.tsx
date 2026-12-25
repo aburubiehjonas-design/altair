@@ -156,6 +156,13 @@ export default async function StocksPage({
                               {inv.label ?? `Inventaire du ${day(inv.countDate)}`}
                             </span>
                             <span className="block text-sm text-muted">{establishmentName}</span>
+                            {done && inv.totalValue && (
+                              <span className="num mt-1 block text-xs leading-relaxed text-muted" data-inventory-groups>
+                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim.{" "}
+                                {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim.{" "}
+                                {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
+                              </span>
+                            )}
                           </span>
                           <span className="w-full shrink-0 sm:w-48">
                             <span className="block text-meta font-semibold">
@@ -178,15 +185,8 @@ export default async function StocksPage({
                                   ? "Valeur : Donnée manquante"
                                   : "Valeur calculée à la validation"}
                             </span>
-                            {done && inv.totalValue && (
-                              <span className="num mt-1 block text-xs leading-relaxed text-muted" data-inventory-groups>
-                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim.{" "}
-                                {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim.{" "}
-                                {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
-                              </span>
-                            )}
                           </span>
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold">
+                          <span className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold sm:w-52">
                             {done ? "Voir l'inventaire" : "Consulter le brouillon"}
                             <ArrowRight className="h-4 w-4" aria-hidden />
                           </span>
