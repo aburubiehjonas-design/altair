@@ -187,10 +187,10 @@ export function OrderDetails({ v }: { v: OrderView }) {
                       {control.lines.map((l) => (
                         <tr key={l.lineId}>
                           <td>{l.label}</td>
-                          <td data-label="Commandé" className="num text-right">
+                          <td data-label="Commandé" className="num text-right md:whitespace-nowrap">
                             {unitCount(l.ordered, l.unit)}
                           </td>
-                          <td data-label="Reçu" className="num text-right">
+                          <td data-label="Reçu" className="num text-right md:whitespace-nowrap">
                             <div className="min-w-0">
                               {unitCount(l.received, l.unit)}
                               {l.receivedLater.gt(0) && (

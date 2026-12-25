@@ -3,7 +3,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
-import { Img } from "@/components/ui/img";
+import { PhotoViewer } from "@/components/ui/photo-viewer";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -432,13 +432,10 @@ export default async function CreditRequestPage({
             <ul className="mb-3 grid grid-cols-2 gap-2" data-credit-photos>
               {photos.map((p, i) => (
                 <li key={p.id} className="space-y-1">
-                  <a href={`/achats/avoirs/photo/${p.id}`} target="_blank" rel="noreferrer">
-                    <Img
-                      src={`/achats/avoirs/photo/${p.id}`}
-                      alt={`Photo ${i + 1} de la demande ${r.number}`}
-                      className="aspect-square w-full rounded-xl border border-border object-cover"
-                    />
-                  </a>
+                  <PhotoViewer
+                    docs={[{ src: `/achats/avoirs/photo/${p.id}`, label: `Photo ${i + 1} de la demande ${r.number}` }]}
+                    thumbClass="aspect-square w-full"
+                  />
                   {open && canManage && (
                     <AskForm
                       action={removeCreditPhotoAction}

@@ -1,3 +1,4 @@
+import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AnswerOnTop } from "@/components/ui/answer-on-top";
@@ -75,6 +76,7 @@ export default async function OrderTemplatePage({
             establishments={scope.establishments}
             suppliers={suppliers}
             items={await templateItemOptions(s.ctx)}
+            draftKey={listDraftKey("recurrente", s.ctx.organizationId, s.ctx.userId, t.id)}
             initial={{
               establishmentId: t.establishmentId,
               supplierId: t.supplierId,
