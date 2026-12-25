@@ -257,6 +257,12 @@ function relireQuotidien(texte: string): string | null {
       texte,
     )?.[1];
   if (heuresHier) return `heures travaillees ${heuresHier}`;
+  // « Les heures de l'équipe avant-hier » : le même cas, l'équipe nommée. « Heures sup » et « coût » gardent leur réponse.
+  const heuresEquipe =
+    /^(?!.*(?<= )(?:sup\w*|cout\w*|euros?|prevues?|planning)(?= |$))(?:combien d |les |mes |nos |l )?heures (?:de travail |travaillees )?(?:de l equipe|du personnel|de mes salaries|des salaries)(?: (.+))?$/.exec(
+      texte,
+    );
+  if (heuresEquipe) return `heures travaillees ${heuresEquipe[1] ?? ""}`.trim();
   // « Mon beurre coûte combien au kilo ? »
   const prixAu =
     /^(?:mon |ma |mes |le |la |les |l )([a-z]{3,}(?: [a-z]{4,})?) (?:me )?coute(?:nt)? combien (?:au |le |du |la |a la |a l )(?:kilo|kg|litre|piece|unite|bouteille)$/.exec(

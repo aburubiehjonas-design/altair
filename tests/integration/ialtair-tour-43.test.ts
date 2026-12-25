@@ -1,4 +1,4 @@
-/** IA.LTAIR : suites du contre-audit et questions neuves (audit 360°, tour 43, C15-390 à 398). Attendus posés à la main. */
+/** IA.LTAIR : suites du contre-audit et questions neuves (audit 360°, tour 43, C15-390 à 398, CA15-69 à 73). Attendus posés à la main. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -72,5 +72,48 @@ describe("clients et équipe", () => {
   });
   it("les ventes par chèque restent un chiffre de caisse", async () => {
     expect((await dire("Mes ventes par chèque ce mois ?")).sujet).toBe("paiements");
+  });
+});
+
+describe("urgences : le geste d'abord (CA15-69)", () => {
+  it.each([
+    ["Le gaz sent dans la cuisine", "Odeur de gaz", /0 800 47 33 33/],
+    ["Ça sent le gaz", "Odeur de gaz", /Ne touchez à aucun interrupteur/],
+    ["Une cliente s'étouffe", "Une personne s'étouffe", /15 ou le 112.*5 claques dans le dos/],
+    ["Un client s'étrangle avec un os", "Une personne s'étouffe", /5 claques dans le dos/],
+    ["Un client est tombé, il ne respire plus", "Une personne ne réagit plus", /massage cardiaque/],
+    ["Le feu a pris dans la friteuse", "Un feu en cuisine", /^Jamais d'eau/],
+    ["Une fuite d'eau dans la réserve", "Une fuite d'eau", /Fermez l'arrivée d'eau/],
+    [
+      "Coupure de courant pendant 3 heures le poisson est encore bon ?",
+      "Coupure de courant et produits froids",
+      /2 °C pour la viande hachée et le poisson/,
+    ],
+  ])("%s", async (q, titre, attendu) => {
+    const b = await dire(q);
+    expect(b.titre).toBe(titre);
+    expect(b.texte).toMatch(attendu);
+  });
+  it.each(["Ma facture de gaz a augmenté ?", "Combien d'extincteurs il me faut ?", "Mes charges m'étouffent"])(
+    "« %s » n'est pas une urgence",
+    async (q) => {
+      expect((await dire(q)).sujet).not.toBe("definition");
+    },
+  );
+});
+
+describe("autres retours du contre-audit", () => {
+  it.each([
+    ["Il fait 38 en cuisine les cuisiniers peuvent refuser de travailler ?", /danger grave et imminent/],
+    ["Température maximum légale au travail", /aucune température maximale/],
+    ["Mon commis sent l'alcool", /ni travailler ni conduire/],
+    ["Un salarié refuse de venir travailler", /Demandez-lui d'abord pourquoi/],
+    ["Je paie un vin 6 euros je le mets à combien", /20,00 € HT, soit 24,00 € TTC/],
+    ["15000 par semaine et 28 % de matière il reste combien", /il reste 10 800,00 € sur 15 000,00 €/],
+  ])("%s", async (q, attendu) => {
+    expect((await dire(q)).texte).toMatch(attendu);
+  });
+  it("les heures de l'équipe, et non leur coût", async () => {
+    expect((await dire("Les heures de l'équipe avant-hier")).titre).toBe("Heures de travail");
   });
 });

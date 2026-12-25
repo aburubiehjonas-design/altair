@@ -40,6 +40,8 @@ const seule = (re: string) => new RegExp(`^(?:(?:et|ok|oui|mais|donc|alors) )*(?
 const duMois = (quand: string) => (/^(?:ce|cette|la|le|l|du|de|des|en|\d+) |^$/.test(quand) ? quand : `de ${quand}`);
 const avec = (question: string) => (a: Avant) => `${question} ${a.quand}`.trim();
 const pareil = (a: Avant) => a.question;
+/** « Depuis l'an passé », puis « laquelle a le plus monté ? » : la même comparaison, donc les mêmes écarts (CA15-73). */
+const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 /** « le 19/12/2026 » : samedi. */
@@ -163,7 +165,7 @@ const SUITES: readonly Suite[] = [
       "(?:laquelle|lesquelles|qu est ce qui|quoi) (?:a|ont|est ce qui a) (?:le plus )?(augmente|baisse|monte|diminue)e?s?",
     ),
     apres: ["charges"],
-    question: (a, m) => `quelles charges ont ${m[1]} ${a.quand}`.trim(),
+    question: (a, m) => `quelles charges ont ${m[1]} ${a.quand}`.trim() + memeContre(a),
   },
   // « Et le loyer », puis « combien par mois ? » ou « chaque mois ? ».
   {
@@ -723,7 +725,7 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:lesquelles|laquelle|quoi)(?: (?:surtout|le plus|en particulier|principalement))?"),
     apres: ["charges"],
     dite: /(?<= |^)(?:augment|mont|hauss)\w*(?= |$)/,
-    question: avec("quelle charge a le plus augmente"),
+    question: (a) => `quelle charge a le plus augmente ${a.quand}`.trim() + memeContre(a),
   },
   // « Dernier avis reçu ? », puis « je réponds quoi ? ».
   {

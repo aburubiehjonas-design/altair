@@ -340,7 +340,21 @@ const DECONGELER: Definition = {
   page: { href: "/haccp/decongelation", label: "Noter une décongélation" },
 };
 
+/** « Coupure de courant pendant 3 heures, le poisson est encore bon ? » : on mesure, aucune durée ne suffit à répondre. */
+const SANS_COURANT =
+  /(?<= |^)(?:(?:coupures?|pannes?) (?:de |d |du )?(?:courant|electricite|electriques?|secteur)|plus (?:de |d )(?:courant|electricite)|sans (?:courant|electricite)|courant (?:a |est )?(?:saute|coupe|disjoncte)|disjonct\w*)(?= |$)/;
+const COURANT_COUPE: Definition = {
+  titre: "Coupure de courant et produits froids",
+  texte: `La durée ne suffit pas pour répondre : mesurez les produits. Au plus : ${limiteDe("viande_hachee")} pour la viande hachée et le poisson, ${limiteDe("plat_prepare")} pour les plats préparés, ${limiteDe("viande")} pour la viande et la volaille. Plus chaud, sans savoir depuis quand : jetez. Un produit décongelé ne se recongèle pas. Pendant la coupure, gardez les portes fermées. Notez l'heure, les températures et ce que vous jetez : votre assurance peut le demander.`,
+  page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+};
+
 export function temperatureConseillee(texte: string): Definition | null {
+  if (
+    SANS_COURANT.test(texte) &&
+    !/(?<= |^)(?:combien coute|coutent?|factures?|prix|liste|historique)(?= |$)/.test(texte)
+  )
+    return COURANT_COUPE;
   const huile = huileMesuree(texte);
   if (huile) return huile;
   const refroidi = refroidiEn(texte);

@@ -29,6 +29,92 @@ const CONTROLE_HYGIENE: Definition = {
 };
 
 const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
+  // Les urgences d'abord : un geste, avant toute autre lecture de la phrase (CA15-69).
+  {
+    si: [mots("gaz"), mots("sent|sentent|odeurs?|fuites?|fuit|fuient")],
+    sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*"),
+    dit: {
+      titre: "Odeur de gaz",
+      texte:
+        "Éteignez les flammes et les cigarettes. Ne touchez à aucun interrupteur, appareil ni téléphone à l'intérieur. Ouvrez portes et fenêtres, et faites sortir tout le monde. Fermez l'arrivée de gaz si vous le pouvez sans danger. Une fois dehors et loin, appelez le 18 ou le 112, ou Urgence Sécurité Gaz au 0 800 47 33 33. Ne rentrez pas avant l'accord des secours. Source : Pompiers de France.",
+      source: {
+        label: "Pompiers de France, fuite de gaz",
+        url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
+      },
+    },
+  },
+  {
+    si: [mots("(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|fausse route")],
+    sauf: mots("combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?"),
+    dit: {
+      titre: "Une personne s'étouffe",
+      texte:
+        "Faites appeler le 15 ou le 112 tout de suite. Si elle ne peut plus parler, respirer ni tousser : penchez-la en avant et donnez jusqu'à 5 claques dans le dos, entre les omoplates. Si cela ne suffit pas, placez-vous derrière elle, le poing entre le nombril et le bas du sternum, et tirez vers vous et vers le haut, jusqu'à 5 fois. Alternez. Si elle perd connaissance, allongez-la et commencez le massage cardiaque, guidé par les secours. Pour un bébé de moins d'un an, ces gestes changent : suivez le 15. Source : hopital.fr.",
+      source: {
+        label: "hopital.fr, que faire si une personne s'étouffe",
+        url: "https://hopital.fr/Vos-dossiers-sante/Prevention-et-sante-publique/Gestes-de-premier-secours/Etouffement-que-faire-si-une-personne-s-etouffe",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|perdu connaissance|infarctus",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Une personne ne réagit plus",
+      texte:
+        "Appelez tout de suite le 15, le 18 ou le 112, et mettez le haut-parleur. Si elle ne respire pas, commencez le massage cardiaque : les secours vous guident au téléphone. Envoyez quelqu'un chercher un défibrillateur et une autre personne attendre les secours dehors. Notez les faits après, pas avant.",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:prend|pris|prennent|en) feu|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|en flammes?|flammes?",
+      ),
+      mots(
+        "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire",
+      ),
+    ],
+    sauf: mots(
+      "pot au feu|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
+    ),
+    dit: {
+      titre: "Un feu en cuisine",
+      texte:
+        "Jamais d'eau sur de l'huile en feu. Appelez le 18 ou le 112. Si le feu est petit et que vous ne risquez rien, utilisez l'extincteur pour feux de cuisson (classe F). Sinon, faites sortir tout le monde, fermez les portes derrière vous et ne prenez pas l'ascenseur. Ne restez jamais dans la fumée. Source : UFC-Que Choisir.",
+      source: {
+        label: "UFC-Que Choisir, bien réagir en cas d'incendie",
+        url: "https://www.quechoisir.org/conseils-logement-bien-reagir-en-cas-d-incendie-n50848/",
+      },
+    },
+  },
+  {
+    si: [mots("fuites? d eau|inondations?|inondee?s?|degats? des eaux|canalisation (?:bouchee|cassee|percee)")],
+    sauf: mots("factures?|prix|combien|assurance"),
+    dit: {
+      titre: "Une fuite d'eau",
+      texte:
+        "Fermez l'arrivée d'eau. Si l'eau approche des prises ou d'un appareil, coupez le courant au tableau, sans marcher dans l'eau. Jetez les produits alimentaires mouillés, prenez des photos, puis appelez le plombier et votre assurance. Rouvrez la zone une fois nettoyée et sèche.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|cuistots?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|apprentie?s?",
+      ),
+      mots("refuse(?:nt)? (?:de |d )(?:venir|travailler|faire|obeir|aller|mettre|porter|servir|nettoyer)"),
+    ],
+    sauf: mots("signer|combien|\\d+ ?(?:°c?|degres?)|chaleur|chaude?"),
+    dit: {
+      titre: "Un salarié refuse une tâche",
+      texte:
+        "Demandez-lui d'abord pourquoi : un danger, un horaire changé trop tard ou une tâche hors de son contrat peuvent lui donner raison. Si la demande est normale, redites-la par écrit et notez la date et les faits. Un refus répété peut mener à une sanction : demandez conseil à votre cabinet de paie ou à un avocat avant de la donner.",
+    },
+  },
   {
     si: [
       ...GARDER,
@@ -156,7 +242,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|s etouffe|etouffement|brulee?s?|blessee?s?")],
+    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|brulee?s?|blessee?s?")],
     sauf: mots("combien|quels?"),
     dit: {
       titre: "Un client fait un malaise ou se blesse",
@@ -322,15 +408,19 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
-      mots("(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?) ?(?:°c?|degres?|c)?"),
-      mots("cuisine|equipe|salariee?s?|travailler|bosser|service"),
-      mots("legale?|droit|interdit|normal|maximum|max|limite|obliges?|que faire|je fais quoi|autorise|trop"),
+      mots(
+        "(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?|temperatures? (?:maxi\\w*|max|legales?)) ?(?:°c?|degres?|c)?",
+      ),
+      mots("cuisine|equipe|salariee?s?|travail|travailler|bosser|service"),
+      mots(
+        "legale?|droit|interdit|normal|maximum|max|limite|obliges?|que faire|je fais quoi|autorise|trop|refus\\w*|arreter",
+      ),
     ],
     sauf: mots("plats?|frigos?|chambres?|huile|soupe|h|heures?|euros?|€|%|clients?|ventes?|heures? par"),
     dit: {
       titre: "Chaleur en cuisine",
       texte:
-        "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Source : INRS.",
+        "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Il peut se retirer de son poste seulement devant un danger grave et imminent. Source : INRS.",
       source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
     },
   },
@@ -468,7 +558,9 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
-      mots("ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu"),
+      mots(
+        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
+      ),
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
     ],
     dit: {
@@ -854,7 +946,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   {
     si: [
       mots(
-        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?)|s etouffe)",
+        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?))",
       ),
     ],
     sauf: mots("combien|qui|liste"),
