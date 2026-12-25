@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { teamNames } from "@/lib/services/team/team";
+import { teamNames } from "@/lib/services/team/team-lecture";
 import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { EmployeeForm } from "../employee-form";

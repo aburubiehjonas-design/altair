@@ -5,7 +5,7 @@ import { extractPriceRows } from "@/lib/imports/price-list";
 import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { extractRecipes, parseNumberCell, readRecipeFile } from "@/lib/imports/recipe-file";
 import { parseFranco, parseOrderRule, readPackaging, suppliersFromTable } from "@/lib/imports/supplier-file";
-import { legalTitle } from "@/lib/services/purchasing/orders";
+import { legalTitle } from "@/lib/services/purchasing/orders-envoi";
 import { parseProductLine } from "@/lib/ocr/delivery-note-text";
 import { looksLikeProduct } from "@/lib/stock/invoice-line-pricing";
 

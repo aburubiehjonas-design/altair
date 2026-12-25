@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { TeamError } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";

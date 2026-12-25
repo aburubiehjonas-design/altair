@@ -12,14 +12,8 @@ import { D, packsFor } from "@/lib/finance";
 import { earliestDelivery, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  createOrder,
-  holdItemsUnchecked,
-  supplierCatalogUnchecked,
-  orderPacksUnchecked,
-  otherOrderableItems,
-  saveOrderDraft,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, holdItemsUnchecked, orderPacksUnchecked, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext } from "@/lib/services/core/access";

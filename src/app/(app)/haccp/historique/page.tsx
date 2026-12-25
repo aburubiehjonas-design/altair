@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { HISTORY_MODULES, haccpHistoryPage, isHistoryModule } from "@/lib/services/haccp/haccp-history";
-import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, PageHeader, tableClass, SEARCH_INPUT } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -91,6 +91,7 @@ export default async function HaccpHistoryPage({
           <input
             id="h-q"
             name="q"
+            {...SEARCH_INPUT}
             defaultValue={q}
             maxLength={80}
             placeholder={mod.search}

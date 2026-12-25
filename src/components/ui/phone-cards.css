@@ -33,6 +33,10 @@
   /* `data-vide` : case à « — », utile dans un tableau à colonnes, à passer sur une carte de `PhoneTable` (plus de 7 colonnes).
      Même seuil que lui : la place du tableau, pas l'appareil. */
   @container not (min-width: 64rem) {
-    table[data-phone-cards] tr > td[data-vide] { display: none !important; }
+    table[data-phone-cards]:not([data-phone-cards="compact"]) tr > td[data-vide] { display: none !important; }
+  }
+  /* `compact` passe en cartes un cran plus tard : entre les deux, c'est encore un tableau, ses cases vides restent. */
+  @container not (min-width: 48rem) {
+    table[data-phone-cards="compact"] tr > td[data-vide] { display: none !important; }
   }
 }

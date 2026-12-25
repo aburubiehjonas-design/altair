@@ -11,7 +11,7 @@ const KINDS = [
   { name: "plan", when: "Le 1er du mois, 9 h", label: "Plan du mois qui commence", what: "6 pages" },
 ] as const;
 const box =
-  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3.5 has-checked:border-accent has-checked:bg-accent-soft has-disabled:cursor-default";
+  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3.5 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-disabled:cursor-default";
 
 /** Ce qui part tout seul, et à qui. Tout est coupé tant que la direction ne coche rien. */
 export function Sendings({ s, establishmentId }: { s: SendingSettings; establishmentId: string }) {

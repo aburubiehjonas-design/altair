@@ -15,6 +15,8 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { pickOffer, recordOfferPricesUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
+import { guessVat } from "@/lib/purchasing/import-vat";
+import { productVatField } from "@/lib/purchasing/product-vat";
 import { newProductPrice, priceInItemUnit } from "@/lib/purchasing/file-unit";
 import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
@@ -54,6 +56,22 @@ export interface PreviewLine {
   fileUnit: string | null;
   /** Produit non reconnu : fiche proposée à la création (famille, catégorie, unité devinées). */
   proposal: { name: string; family: string | null; category: string; unit: string; priceHt: string } | null;
+  /** TVA après l'import (null : à choisir) et d'où elle vient : écrite dans le fichier, déjà sur la fiche, ou d'après la famille. */
+  vat?: { rate: string | null; from: "fichier" | "fiche" | "famille" | null; before: string | null };
+}
+
+/** Le taux du fichier l'emporte, puis celui de la fiche, puis celui de la famille (Jonas, 25/12/2026). */
+function vatOf(
+  fromFile: string | null | undefined,
+  it: Pick<Item, "name" | "family" | "category" | "vatRate"> | null,
+  sheet: { name: string; family: string | null; category: string },
+  supplierFamily: string | null,
+): NonNullable<PreviewLine["vat"]> {
+  const before = it?.vatRate ?? null;
+  if (fromFile) return { rate: fromFile, from: "fichier", before };
+  if (before) return { rate: before, from: "fiche", before };
+  const rate = guessVat({ ...(it ?? sheet), supplierFamily });
+  return { rate, from: rate ? "famille" : null, before };
 }
 
 async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
@@ -142,7 +160,7 @@ export async function previewPriceList(
   dbx: DB = defaultDb,
 ): Promise<PreviewLine[]> {
   assertPermission(ctx, "stock.manage");
-  await loadSupplier(ctx, supplierId, dbx);
+  const supplier = await loadSupplier(ctx, supplierId, dbx);
   const items = await dbx
     .select()
     .from(schema.purchaseItems)
@@ -222,6 +240,7 @@ export async function previewPriceList(
       item: it ? { id: it.id, name: it.name, unit: it.unit, packSize: it.packSize } : null,
       fileUnit: r.unit ?? null,
       proposal: null,
+      vat: vatOf(r.vat, it, { name: r.name ?? "", family: null, category: "food" }, supplier.family),
     } as const;
     const oldPrice = it ? (prices.get(it.id) ?? null) : null;
     if (r.price === null) return { ...base, newPrice: null, oldPrice, variation: null, status: "prix_illisible" };
@@ -295,6 +314,8 @@ const applySchema = z.object({
           .nullable()
           .optional(),
         offerPackLabel: z.string().trim().max(40).nullable().optional(),
+        /** TVA du fichier ou choisie à l'aperçu ; null = à choisir ; absente = la fiche garde la sienne, ou celle de sa famille. */
+        vatRate: productVatField,
       }),
     )
     .min(1, "Aucune ligne cochée.")
@@ -350,6 +371,7 @@ export async function applyPriceList(
     strong = 0,
     outdated = 0;
   let offers: { itemId: string; offerId: string; created: boolean }[] = [];
+  const vat: { itemId: string; before: string | null; after: string | null }[] = [];
   const fileRefs = new Set(data.lines.map((l) => (l.ref ?? "").trim().toLowerCase()).filter(Boolean));
   await dbx.transaction(async (tx) => {
     // Fiches tenues dans le même ordre pour tous : deux mercuriales appliquées en même temps ne se bloquent pas l'une l'autre.
@@ -407,6 +429,8 @@ export async function applyPriceList(
     for (const l of data.lines) {
       await souffle();
       const it = items.get(l.itemId)!;
+      const rate = l.vatRate === undefined ? vatOf(null, it, it, supplier.family).rate : l.vatRate;
+      if (rate !== it.vatRate) vat.push({ itemId: it.id, before: it.vatRate, after: rate });
       const oldPrice = prices.get(it.id) ?? null;
       const v = variationPct(oldPrice, l.priceHt);
       if (isPriceRise(v, threshold)) strong++;
@@ -517,6 +541,12 @@ export async function applyPriceList(
         where ${schema.purchaseItems}.id = x.id
           and ${schema.purchaseItems}.organization_id = ${ctx.organizationId}::uuid`);
     for (const part of parLots(changes)) await tx.insert(C).values(part);
+    for (const part of parLots(vat))
+      await tx.execute(sql`
+        update ${schema.purchaseItems} set vat_rate = x.rate, updated_at = now()
+        from jsonb_to_recordset(${JSON.stringify(part.map((v) => ({ id: v.itemId, rate: v.after })))}::jsonb) as x(id uuid, rate numeric)
+        where ${schema.purchaseItems}.id = x.id
+          and ${schema.purchaseItems}.organization_id = ${ctx.organizationId}::uuid`);
     const known = new Set(updated.map((o) => o.id));
     offers = data.lines.map((l) => {
       const offerId = kept.get(l.itemId)!;
@@ -537,6 +567,7 @@ export async function applyPriceList(
         thresholdPct: threshold,
         basis: data.basis,
         offers,
+        ...(vat.length ? { vat } : {}),
       },
     });
   });
@@ -547,6 +578,8 @@ export async function applyPriceList(
     /** Lignes plus anciennes que le prix en cours : gardées dans l'historique seulement. */
     outdated,
     offerIds: offers.map((o) => o.offerId),
+    /** Produits dont la TVA vient d'être mise ou changée. */
+    vatSet: vat.length,
   };
 }
 
@@ -668,6 +701,8 @@ const createSchema = z
       /** Famille et catégorie connues (sinon devinées d'après le nom). */
       category: z.enum(["food", "beverage", "cleaning_maintenance", "other"]).nullable().optional(),
       family: z.string().trim().max(60).nullable().optional(),
+      /** TVA du fichier ou choisie à l'aperçu ; null = à choisir ; absente = d'après la famille. */
+      vatRate: productVatField,
     }),
   )
   .max(5000);
@@ -689,7 +724,7 @@ export async function createItemsFromPriceList(
   assertPermission(ctx, "stock.manage");
   const supplier = await loadSupplier(ctx, supplierId, dbx);
   const rows = createSchema.parse(input);
-  const out: { itemId: string; priceHt: string; ref: string | null }[] = [];
+  const out: { itemId: string; priceHt: string; ref: string | null; vatRate?: string | null }[] = [];
   let created = 0,
     restored = 0,
     repaired = 0;
@@ -757,6 +792,10 @@ export async function createItemsFromPriceList(
             unit: r.unit,
             category: g.family ? g.category : (r.category ?? g.category),
             family,
+            vatRate:
+              r.vatRate === undefined
+                ? guessVat({ name: r.name, family, category: r.category, supplierFamily: supplier.family })
+                : r.vatRate,
             defaultSupplierId: supplier.id,
             supplierRef: r.ref?.trim() || null,
             ...(r.packSize && Number(r.packSize) > 0
@@ -776,7 +815,13 @@ export async function createItemsFromPriceList(
         created++;
       }
       touched.add(id);
-      if (!out.some((o) => o.itemId === id)) out.push({ itemId: id, priceHt: r.priceHt, ref: r.ref?.trim() || null });
+      if (!out.some((o) => o.itemId === id))
+        out.push({
+          itemId: id,
+          priceHt: r.priceHt,
+          ref: r.ref?.trim() || null,
+          ...(r.vatRate === undefined ? {} : { vatRate: r.vatRate }),
+        });
     }
   });
   return { created, restored, repaired, lines: out };

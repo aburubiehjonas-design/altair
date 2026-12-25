@@ -177,7 +177,7 @@ export function DepositForm({
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <label
         className={cn(
-          "flex cursor-pointer items-center justify-center gap-4 rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-4 py-5 focus-within:outline focus-within:outline-2 focus-within:outline-accent hover:border-accent",
+          "flex cursor-pointer items-center justify-center gap-4 rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-4 py-5 focus-within:ring-2 focus-within:ring-accent hover:border-accent",
           over ? "border-accent bg-accent-soft" : "border-border-strong",
         )}
         onDragOver={(e) => {

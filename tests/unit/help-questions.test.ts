@@ -557,16 +557,21 @@ describe("aide : questions tapées en plein service", () => {
     ["oubliée", (w, i) => w.slice(0, i) + w.slice(i + 1)],
     ["inversée", (w, i) => w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)],
     ["doublée", (w, i) => w.slice(0, i) + w[i] + w.slice(i)],
-  ])("une lettre %s dans le titre : le guide reste dans les trois premiers", (_, wrong) => {
-    const lost = manager
-      .map((g) => {
-        const long = g.title.split(" ").reduce((x, y) => (y.length > x.length ? y : x));
-        return { g, q: g.title.replace(long, wrong(long, Math.floor(long.length / 2))) };
-      })
-      .filter(({ g, q }) => !searchHelp(q, manager, 3).guides.includes(g))
-      .map(({ q }) => q);
-    expect(lost).toEqual([]);
-  });
+  ])(
+    "une lettre %s dans le titre : le guide reste dans les trois premiers",
+    (_, wrong) => {
+      const lost = manager
+        .map((g) => {
+          const long = g.title.split(" ").reduce((x, y) => (y.length > x.length ? y : x));
+          return { g, q: g.title.replace(long, wrong(long, Math.floor(long.length / 2))) };
+        })
+        .filter(({ g, q }) => !searchHelp(q, manager, 3).guides.includes(g))
+        .map(({ q }) => q);
+      expect(lost).toEqual([]);
+      // Trois recherches par guide : 12 à 23 s sur la CI avec la couverture, selon la machine (limite commune : 20 s).
+    },
+    60_000,
+  );
   it("« cmbien je dois » est lu « combien je dois »", () => {
     expect(searchHelp("cmbien je dois", manager).guides[0]?.slug).toBe("voir-les-factures-a-payer");
   });

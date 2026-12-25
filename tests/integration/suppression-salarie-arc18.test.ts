@@ -4,7 +4,8 @@ import { eq, getTableName } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, deleteEmployee, employeeDeletionBlockers } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { deleteEmployee, employeeDeletionBlockers } from "@/lib/services/team/team-depart";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -179,7 +180,7 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
     );
     expect(rows.map((r) => r.t).sort()).toEqual([...partAvecLaFiche, ...resteSansLui, ...bloque].sort());
     // Une table rangée dans « bloque » est vraiment comptée par le service (C12-037).
-    const source = await readFile("src/lib/services/team/team.ts", "utf8");
+    const source = await readFile("src/lib/services/team/team-depart.ts", "utf8");
     const controle = source.slice(
       source.indexOf("function employeeDeletionBlockers"),
       source.indexOf("function deleteEmployee"),

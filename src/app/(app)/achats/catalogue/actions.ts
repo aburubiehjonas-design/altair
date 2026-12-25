@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { OrderError } from "@/lib/services/purchasing/orders";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import { submitCart, type CartInput, type CartResult } from "@/lib/services/purchasing/order-catalog";
 import {
   getSharedCart,

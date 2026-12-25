@@ -47,7 +47,9 @@ export default async function RoundPage({
             ) : undefined
           }
         >
-          Demandez à votre responsable d&apos;ajouter les frigos et congélateurs dans ALTAIR.
+          {hasPermission(s.ctx, "haccp.manage")
+            ? "Ajoutez vos frigos et congélateurs : chacun arrive ensuite dans la tournée des relevés."
+            : "Demandez à votre responsable d'ajouter les frigos et congélateurs dans ALTAIR."}
         </EmptyState>
       ) : (
         <RoundForm

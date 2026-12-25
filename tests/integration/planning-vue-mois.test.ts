@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { planningMonthView } from "@/lib/services/team/planning-month";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

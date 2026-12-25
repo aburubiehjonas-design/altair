@@ -4,6 +4,7 @@ import { avecPageDemandee, storeAppFromUserAgent, storeAppRedirect } from "@/lib
 import { companySwitchUrl } from "@/lib/notify/company-link";
 import { legacyRedirect } from "@/lib/site/url";
 import { proxyRedirectTo } from "@/lib/http/redirect";
+import { pageDeLExport } from "@/lib/web/export-exterieur";
 import {
   ESTABLISHMENT_COOKIE,
   PAGE_ESTABLISHMENT_HEADER,
@@ -121,6 +122,9 @@ export function proxy(request: NextRequest) {
   const company =
     request.method === "GET" ? companySwitchUrl(request.nextUrl.pathname, request.nextUrl.searchParams) : null;
   if (company) return proxyRedirectTo(request, company, 303);
+  // Export complet appelé par un lien d'un autre site : la page de son bouton s'ouvre à la place (C13-152).
+  const bouton = pageDeLExport(request.nextUrl.pathname, request.headers);
+  if (bouton) return proxyRedirectTo(request, bouton, 303);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development", SAME_ORIGIN_FRAME.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);
