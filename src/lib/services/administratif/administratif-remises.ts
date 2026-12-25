@@ -1,0 +1,192 @@
+/**
+ * Administratif › Registre de sécurité (audit 360°, chantier 06) : équipements de protection remis aux salariés et attestations
+ * de vigilance des prestataires. Ces deux registres existaient en base mais n'avaient plus de page depuis le retrait des modules
+ * masqués (v0.747). Les noms des salariés et des prestataires sont réservés à la gestion de la conformité.
+ */
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { REGISTER_REMINDER_DAYS, proposedNextDue, topicKey } from "@/lib/admin/registers";
+import { dueState } from "@/lib/business-docs/rules";
+import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
+import { openPacks } from "./administratif-annuaire";
+
+const R = schema.registerEntries,
+  E = schema.employees,
+  S = schema.suppliers;
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+/** Au-delà, la date dépassée n'est plus rappelée : le prestataire n'intervient sans doute plus. */
+const FORGET_AFTER_DAYS = 180;
+
+/** Équipements remis, le plus récent d'abord ; les lignes annulées restent en fin de liste. */
+export async function workGear(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const { entries } = await listRegister(ctx, establishmentId, "epi", today, dbx);
+  return entries.map((e) => ({
+    id: e.id,
+    title: e.title,
+    employeeId: e.employeeId,
+    employeeName: e.employeeName,
+    performedOn: e.performedOn,
+    nextDueOn: e.nextDueOn,
+    quantity: e.quantity,
+    size: e.size,
+    cancelledAt: e.cancelledAt,
+    cancelReason: e.cancelReason,
+  }));
+}
+export type WorkGear = Awaited<ReturnType<typeof workGear>>[number];
+
+/** Attestations de vigilance : prestataires au-dessus du seuil ou déjà suivis. Null si le compte n'a pas les Achats. */
+export async function supplierVigilance(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!(await openPacks(ctx, dbx)).includes("achats")) return null;
+  const { rows } = await vigilanceOverview(ctx, establishmentId, today, dbx);
+  const suppliers = await dbx
+    .select({ id: S.id, name: S.name })
+    .from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt), isNull(S.deletedAt)))
+    .orderBy(asc(S.name));
+  if (!suppliers.length && !rows.length) return null;
+  return {
+    // Les montants d'achats restent dans les Achats : ici, seulement « au-dessus du seuil » ou non.
+    rows: rows.map((r) => ({
+      supplierId: r.supplierId,
+      name: r.name,
+      concerned: r.concerned,
+      state: r.state,
+      entryId: r.attestation?.id ?? null,
+      performedOn: r.attestation?.performedOn ?? null,
+      dueOn: r.attestation
+        ? (r.attestation.nextDueOn ?? proposedNextDue("vigilance", "urssaf", r.attestation.performedOn))
+        : null,
+    })),
+    suppliers,
+  };
+}
+export type SupplierVigilance = NonNullable<Awaited<ReturnType<typeof supplierVigilance>>>;
+
+/**
+ * Ce qui a été noté et arrive à échéance : équipements à remplacer et attestations à redemander. Seuls des nombres sortent
+ * d'ici, aucun nom. Une attestation jamais demandée n'est pas rappelée : la page la montre.
+ */
+export async function handoversDue(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  within: number = REGISTER_REMINDER_DAYS,
+) {
+  const rows = await dbx
+    .select({
+      kind: R.kind,
+      topic: R.topic,
+      title: R.title,
+      employeeId: R.employeeId,
+      supplierId: R.supplierId,
+      performedOn: R.performedOn,
+      nextDueOn: R.nextDueOn,
+      gone: E.archivedAt,
+      supplierArchived: S.archivedAt,
+      supplierDeleted: S.deletedAt,
+    })
+    .from(R)
+    .leftJoin(E, eq(E.id, R.employeeId))
+    .leftJoin(S, eq(S.id, R.supplierId))
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        inArray(R.kind, ["epi", "vigilance"]),
+        isNull(R.cancelledAt),
+      ),
+    )
+    .orderBy(desc(R.performedOn), desc(R.createdAt));
+  const seen = new Set<string>();
+  const out = { gear: [] as string[], vigilance: [] as string[] };
+  for (const x of rows) {
+    const gear = x.kind === "epi";
+    if (!gear && x.topic !== "urssaf") continue;
+    // Seule la dernière remise, ou la dernière attestation, compte.
+    const key = gear ? `${x.employeeId}|${topicKey(x)}` : `v|${x.supplierId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (gear ? x.gone : x.supplierArchived || x.supplierDeleted) continue;
+    const due = gear ? x.nextDueOn : (x.nextDueOn ?? proposedNextDue("vigilance", "urssaf", x.performedOn));
+    if (!due) continue;
+    const { days } = dueState(due, within, today);
+    if (days === null || days > within || (!gear && days < -FORGET_AFTER_DAYS)) continue;
+    out[gear ? "gear" : "vigilance"].push(due);
+  }
+  out.gear.sort();
+  out.vigilance.sort();
+  return out;
+}
+
+/** Fiche de remise à faire signer : une partie par salarié, avec tout ce qui lui a été remis. */
+export async function workGearPdf(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Uint8Array> {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = (await workGear(ctx, establishmentId, today, dbx)).filter((r) => !r.cancelledAt).reverse();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "register.export",
+    entityType: "establishment",
+    entityId: est.id,
+    after: { kind: "epi", rows: rows.length },
+  });
+  const people = new Map<string, WorkGear[]>();
+  for (const r of rows) {
+    const key = r.employeeId ?? "";
+    people.set(key, [...(people.get(key) ?? []), r]);
+  }
+  const blocks: Block[] = [
+    { kind: "title", text: "Équipements de protection remis aux salariés" },
+    { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
+  ];
+  if (!rows.length) blocks.push({ kind: "para", text: "Aucun équipement noté." });
+  const name = (g: WorkGear[]) => g[0]!.employeeName ?? "Donnée manquante";
+  for (const gear of [...people.values()].sort((a, b) => name(a).localeCompare(name(b), "fr")))
+    blocks.push(
+      { kind: "heading", text: name(gear), keep: 60 + Math.min(gear.length, 15) * 18 + 90 },
+      {
+        kind: "table",
+        columns: [
+          { label: "Remis le", width: 2 },
+          { label: "Équipement", width: 5 },
+          { label: "Taille", width: 1.5 },
+          { label: "Quantité", width: 1.5, align: "right" },
+          { label: "À remplacer le", width: 2 },
+        ],
+        rows: gear.map((g) => [
+          fr(g.performedOn),
+          g.title,
+          g.size ?? "",
+          String(g.quantity ?? 1),
+          g.nextDueOn ? fr(g.nextDueOn) : "",
+        ]),
+      },
+      { kind: "signatures", left: ["Signature du responsable"], right: ["Signature du salarié"] },
+    );
+  return renderPdf(blocks, {
+    title: "Équipements de protection remis aux salariés",
+    author: "ALTAIR",
+    subject: est.name,
+    footer: `${est.name} · Confidentiel`,
+  });
+}
