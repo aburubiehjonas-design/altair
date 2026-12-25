@@ -279,7 +279,7 @@ export function presenceReport(i: PresenceInput): { platforms: PlatformReport[];
         advice:
           s.check === "a_corriger"
             ? "Une information y est différente : corrigez-la sur le site, puis touchez « Corrigé » dans Référencement."
-            : `${s.checked === false ? "Vous y êtes, mais vos infos n'y ont jamais été vérifiées" : "Vos infos ou vos horaires ont changé depuis la dernière vérification"} : ouvrez le site, puis touchez « Inscrit et à jour » (ou « Corrigé ») dans Référencement.`,
+            : `${s.checked === false ? "Vos infos n'y ont jamais été vérifiées" : "Vos infos ou vos horaires ont changé depuis la dernière vérification"} : comparez-les sur le site, puis touchez « Inscrit et à jour » dans Référencement.`,
         weight: s.check === "a_corriger" ? (2 as const) : (1 as const),
         href: s.url,
         external: true,
