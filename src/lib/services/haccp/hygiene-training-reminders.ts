@@ -12,7 +12,7 @@ import { aLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, reachedSomeone } from "@/lib/services/core/notification-center";
 import { todayParis } from "@/lib/web/scope";
 
 export const HYGIENE_TRAINING_KIND = "formation_hygiene";
@@ -21,6 +21,12 @@ const FROM_HOUR = 8,
   TO_HOUR = 20;
 /** Date passée depuis plus longtemps (reprise d'un ancien fichier) : la page le montre, pas de notification. */
 const LATE_DAYS = 30;
+
+/**
+ * Restaurants où personne ne reçoit ce sujet, avec le jour de l'essai (C16-128) : un essai par jour suffit. Refait à chaque
+ * passe, il écrivait une ligne « non envoyé » par personne et par canal toutes les 15 minutes dans l'historique.
+ */
+const unheard = new Map<string, string>();
 
 export async function runHygieneTrainingReminders(
   now = new Date(),
@@ -69,7 +75,8 @@ export async function runHygieneTrainingReminders(
       .orderBy(asc(E.lastName), asc(E.firstName));
   let sent = 0;
   const suite = chacun("formation hygiène");
-  for (const est of new Set((await due(dbx)).map((r) => r.est)))
+  for (const est of new Set((await due(dbx)).map((r) => r.est))) {
+    if (unheard.get(est) === today) continue;
     try {
       await dbx.transaction(async (tx) => {
         // Deux passages du planificateur en même temps : un seul envoie.
@@ -90,7 +97,10 @@ export async function runHygieneTrainingReminders(
           establishmentId: est,
         });
         // Module fermé ou sujet coupé par tous : rien n'est noté, le rappel partira s'il est rallumé à temps.
-        if (!(r.inApp + r.email + r.push)) return;
+        if (!reachedSomeone(r)) {
+          unheard.set(est, today);
+          return;
+        }
         for (const t of rows)
           await writeAudit(tx, {
             organizationId: org,
@@ -107,6 +117,7 @@ export async function runHygieneTrainingReminders(
     } catch (e) {
       suite.rater(`établissement ${est}`, e);
     }
+  }
   suite.conclure();
   return sent;
 }

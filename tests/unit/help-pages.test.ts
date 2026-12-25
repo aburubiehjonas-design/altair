@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "@/lib/auth/permissions";
 
 /** Session simulée : un rôle, un abonnement, éventuellement une tablette ou une application des stores. */
-const state = vi.hoisted(() => ({ session: null as unknown, ua: "" }));
+const state = vi.hoisted(() => ({ session: null as unknown, ua: "", fiche: true, restaurants: 2 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({
   requirePage: async () => state.session,
@@ -14,6 +14,11 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent"
 vi.mock("@/lib/services/account/members", async (o) => ({
   ...(await o<object>()),
   accessAdmins: async () => ["Claude Démo"],
+}));
+vi.mock("@/lib/services/team/my-employee", () => ({ myEmployee: async () => (state.fiche ? { id: "e" } : null) }));
+vi.mock("@/lib/services/account/structure", async (o) => ({
+  ...(await o<object>()),
+  listEstablishments: async () => Array.from({ length: state.restaurants }, () => ({})),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {} }),
@@ -38,6 +43,8 @@ const sp = (v: Record<string, string> = {}) => ({ searchParams: Promise.resolve(
 
 beforeEach(() => {
   state.ua = "";
+  state.fiche = true;
+  state.restaurants = 2;
   as("owner");
 });
 
@@ -143,6 +150,23 @@ describe("aide de la page ouverte", () => {
     expect(await pageHelpAction("/haccp")).toEqual({ guides: [], locked: null, terms: [] });
     as("owner");
     expect(await pageHelpAction({ faux: 1 } as unknown as string)).toBeTruthy();
+  });
+  it("contre-audit : pas de guide dont le bouton n'existe pas pour ce compte", async () => {
+    const { guidesOf } = await import("@/lib/help/access");
+    const slugs = async () => (await guidesOf(state.session as Parameters<typeof guidesOf>[0])).map((g) => g.slug);
+    expect(await slugs()).toContain("lancer-une-campagne-de-groupe");
+    // Le module RH est affiché : la personne s'ajoute dans Équipe, pas dans HACCP.
+    expect(await slugs()).not.toContain("ajouter-une-personne-au-haccp");
+    state.fiche = false;
+    state.restaurants = 1;
+    as("owner", { org: { id: "o", name: "Démo", modulePacks: ["haccp"], isTest: false } });
+    expect(await slugs()).toContain("ajouter-une-personne-au-haccp");
+    as("viewer");
+    expect(await slugs()).not.toContain("demander-une-absence");
+    state.fiche = true;
+    expect(await slugs()).toContain("demander-une-absence");
+    as("owner");
+    expect(await slugs()).not.toContain("lancer-une-campagne-de-groupe");
   });
   it("tour 37 : une tablette ne propose jamais un guide dont la page lui est refusée", async () => {
     const { guidesOf } = await import("@/lib/help/access");

@@ -31,6 +31,7 @@ import { isActiveOn } from "@/lib/team/hr";
 import { addDays, hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, closedMonthsIn, monthBounds as monthBoundsOf } from "@/lib/services/finance/period-guard";
 import { BOOKS_CHARGE_RATE_NOTE, chargeRateFromBooks, type BooksPayrollMonth } from "@/lib/finance/books-payroll";
@@ -680,6 +681,8 @@ export async function savePayrollParameters(
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const p = schema.payrollParameters;
   return dbx.transaction(async (tx) => {
+    // Deux objectifs changés en même temps : l'un après l'autre, chacun relit la version de l'autre (C07-091).
+    await unSeulGeste(tx, `objectifs:${data.establishmentId}`);
     await assertParametersRangeOpen(tx, ctx, data.establishmentId, data.effectiveFrom);
     const [before] = await tx
       .select()

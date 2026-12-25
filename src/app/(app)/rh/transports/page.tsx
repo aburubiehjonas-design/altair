@@ -7,6 +7,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { needsAction, transportBoard, type BoardRow } from "@/lib/services/team/transport";
 import { PASS_KINDS, TRANSPORT_STATUSES, addMonths, monthName, type TransportStatus } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
+import { Ailleurs } from "@/components/ui/ailleurs";
+import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, Input, Label, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -107,6 +109,13 @@ export default async function RhTransportsPage({
         </Link>
         {board.sent && <Badge tone="info">Fin de mois déjà envoyée à la comptable</Badge>}
       </div>
+      <Ailleurs
+        here={est.id}
+        restaurants={scope.establishments}
+        count={async (id) => (await transportBoard(s.ctx, id, month, today)).totals.a_verifier}
+        label={(n) => `${pluriel(n, "justificatif")} à vérifier`}
+        href={(id) => `/rh/transports?e=${id}&mois=${month}`}
+      />
       <div className="mb-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap" data-transport-totals>
         {tile(board.totals.valide + board.totals.transmis, "Valides")}
         {tile(board.totals.a_verifier, "À vérifier", board.totals.a_verifier ? "warn" : undefined)}

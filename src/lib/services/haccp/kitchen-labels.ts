@@ -784,8 +784,17 @@ const shelfLifeSchema = z.object({
   storageNote: optText(120),
 });
 
-/** Durée de conservation d'une fiche (après fabrication) ou d'un produit (après ouverture), décidée par l'équipe. */
-export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof shelfLifeSchema>, dbx: DB = defaultDb) {
+/**
+ * Durée de conservation d'une fiche (après fabrication) ou d'un produit (après ouverture), décidée par l'équipe.
+ * `vu` : ce que la ligne affichait (C07-087). Une case non touchée garde la valeur enregistrée entre-temps ; la même case
+ * changée des deux côtés est refusée une fois, avec la valeur de l'autre : une DLC trop longue ne revient pas sans un mot.
+ */
+export async function saveShelfLife(
+  ctx: AccessContext,
+  input: z.input<typeof shelfLifeSchema>,
+  dbx: DB = defaultDb,
+  vu: { days: string; storageNote: string } | null = null,
+) {
   assertPermission(ctx, "haccp.manage");
   const d = shelfLifeSchema.parse(input);
   if (d.days === 0)
@@ -794,44 +803,64 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
     throw new HaccpError(`Après ouverture : ${OPENED_MAX_DAYS} jours au plus.`);
   if (d.target === "thaw" && d.days !== null && d.days > THAWED_MAX_DAYS)
     throw new HaccpError(`Après décongélation : ${THAWED_MAX_DAYS} jours au plus.`);
+  const lu = vu && shelfLifeSchema.safeParse({ ...input, ...vu }).data;
+  const R = schema.recipes,
+    I = schema.purchaseItems;
   return dbx.transaction(async (tx) => {
-    // Durée remplacée gardée au journal : elle décide des dates limites imprimées (C01-217).
-    let before: { days: number | null; storageNote?: string | null } | null = null;
-    if (d.target === "recipe") {
-      const R = schema.recipes;
-      [before = null] = await tx
-        .select({ days: R.shelfLifeDays, storageNote: R.storageNote })
-        .from(R)
-        .where(and(eq(R.id, d.id), eq(R.organizationId, ctx.organizationId)))
-        .for("update");
-      const [r] = await tx
-        .update(schema.recipes)
-        .set({ shelfLifeDays: d.days, storageNote: d.storageNote })
-        .where(and(eq(schema.recipes.id, d.id), eq(schema.recipes.organizationId, ctx.organizationId)))
-        .returning({ id: schema.recipes.id, name: schema.recipes.name });
-      if (!r) throw new HaccpError("Fiche technique introuvable.", { code: "introuvable" });
-    } else {
-      const I = schema.purchaseItems;
-      [before = null] = await tx
-        .select({ days: d.target === "thaw" ? I.thawedShelfLifeDays : I.openedShelfLifeDays })
-        .from(I)
-        .where(and(eq(I.id, d.id), eq(I.organizationId, ctx.organizationId)))
-        .for("update");
-      const [r] = await tx
-        .update(schema.purchaseItems)
-        .set(d.target === "thaw" ? { thawedShelfLifeDays: d.days } : { openedShelfLifeDays: d.days })
-        .where(and(eq(schema.purchaseItems.id, d.id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
-        .returning({ id: schema.purchaseItems.id });
-      if (!r) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
+    const [cur] =
+      d.target === "recipe"
+        ? await tx
+            .select({ days: R.shelfLifeDays, storageNote: R.storageNote })
+            .from(R)
+            .where(and(eq(R.id, d.id), eq(R.organizationId, ctx.organizationId)))
+            .for("update")
+        : await tx
+            .select({
+              days: d.target === "thaw" ? I.thawedShelfLifeDays : I.openedShelfLifeDays,
+              storageNote: sql<string | null>`null`,
+            })
+            .from(I)
+            .where(and(eq(I.id, d.id), eq(I.organizationId, ctx.organizationId)))
+            .for("update");
+    if (!cur)
+      throw new HaccpError(d.target === "recipe" ? "Fiche technique introuvable." : "Produit introuvable.", {
+        code: "introuvable",
+      });
+    const next = { days: d.days, storageNote: d.target === "recipe" ? d.storageNote : null };
+    if (lu) {
+      const garder = <T>(mien: T, affiche: T, actuel: T, dire: (v: T) => string): T => {
+        if (mien === affiche) return actuel;
+        if (actuel !== affiche && actuel !== mien)
+          throw new HaccpError(
+            `Une autre personne vient de mettre ${dire(actuel)}. Rien n'est enregistré : appuyez de nouveau sur OK pour garder votre valeur.`,
+          );
+        return mien;
+      };
+      next.days = garder(d.days, lu.days, cur.days, (v) => (v === null ? "cette durée à vide" : `J+${v}`));
+      if (d.target === "recipe")
+        next.storageNote = garder(d.storageNote, lu.storageNote, cur.storageNote, (v) =>
+          v === null ? "cette consigne à vide" : `la consigne « ${v} »`,
+        );
     }
+    if (next.days === cur.days && next.storageNote === cur.storageNote) return;
+    if (d.target === "recipe")
+      await tx
+        .update(R)
+        .set({ shelfLifeDays: next.days, storageNote: next.storageNote })
+        .where(and(eq(R.id, d.id), eq(R.organizationId, ctx.organizationId)));
+    else
+      await tx
+        .update(I)
+        .set(d.target === "thaw" ? { thawedShelfLifeDays: next.days } : { openedShelfLifeDays: next.days })
+        .where(and(eq(I.id, d.id), eq(I.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "kitchen_label.shelf_life",
       entityType: d.target === "recipe" ? "recipe" : "purchase_item",
       entityId: d.id,
-      before,
-      after: { target: d.target, days: d.days, ...(d.target === "recipe" ? { storageNote: d.storageNote } : {}) },
+      before: cur,
+      after: next,
     });
   });
 }

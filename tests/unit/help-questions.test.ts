@@ -3,9 +3,22 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, salarieHelp, searchHelp } f
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "recevoir-les-prix-par-email": ["mercuriale par e-mail", "mon fournisseur envoie ses prix par mail"],
   "changer-les-acces-dun-collegue": ["changer les droits d'un membre", "droit de voir les stocks"],
   "demander-un-acces": ["je n'ai pas le droit", "accès refusé", "pourquoi je ne peux pas modifier"],
-  "signaler-une-panne": ["ampoule grillee", "signaler une panne", "prévenir d'une panne"],
+  // Tour 39 : une chose cassée se signale d'abord ; « Suivre une panne » vient après.
+  "signaler-une-panne": [
+    "ampoule grillee",
+    "signaler une panne",
+    "prévenir d'une panne",
+    "fuite d'eau",
+    "la porte est cassee",
+    "panne du four",
+    "la chambre froide est en panne",
+    "le frigo marche plus",
+    "le frigo est en panne",
+    "le lave vaisselle est cassé",
+  ],
   "compter-un-produit-en-litres": [
     "passer un produit en litres",
     "changer l'unité",
@@ -96,7 +109,7 @@ const QUESTIONS: Record<string, string[]> = {
   "rouvrir-une-panne": ["rouvrir une panne", "devis mal saisi", "panne pas réparée"],
   "comparer-son-instagram": ["comparer mon instagram"],
   "valider-une-publication": ["publication en retard", "publication à valider"],
-  "preparer-une-campagne-du-groupe": ["campagne du groupe"],
+  "lancer-une-campagne-de-groupe": ["campagne du groupe"],
   "ajouter-une-hotte": ["ajouter une hotte"],
   "personnaliser-laccueil": ["personnaliser l'accueil", "masquer mise en place"],
   "retrouver-un-lot": ["clore un lot"],
@@ -224,16 +237,11 @@ const QUESTIONS: Record<string, string[]> = {
     "le frigo est a 9 degres je fais quoi",
   ],
   "suivre-une-panne": [
-    "fuite d'eau",
-    "la porte est cassee",
     "qui appeler pour une panne",
     "numéro du dépanneur",
     "facture de réparation montant faux",
     "détacher une facture",
-    "panne du four",
-    "la chambre froide est en panne",
-    "le frigo marche plus",
-    "le lave vaisselle est cassé",
+    "le réparateur est passé",
   ],
   "relever-les-temperatures": ["temperature du congelateur", "j'ai oublié de relever la température ce matin"],
   "imprimer-une-etiquette-dlc": [
@@ -448,7 +456,7 @@ const QUESTIONS: Record<string, string[]> = {
   "programmer-une-commande-habituelle": ["refaire la meme commande chaque lundi"],
   "annuler-une-commande": ["j'ai trop commandé"],
   "comparer-les-prix": ["fournisseur trop cher"],
-  "importer-une-mercuriale": ["mercuriale par e-mail", "prix du saumon"],
+  "importer-une-mercuriale": ["prix du saumon"],
   "voir-les-factures-a-payer": [
     "facture annulée dans pennylane",
     "est-ce que j'ai payé metro",

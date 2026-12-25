@@ -78,3 +78,19 @@ export function objectivesFromTarget(
     productivity: productivity ? productivity.toFixed(2) : null,
   };
 }
+
+/** Cases du formulaire des objectifs, et ce qu'elles montrent d'une valeur enregistrée. */
+export const CASES_OBJECTIFS = [
+  "maxCostPct",
+  "targetWeeklySalesHt",
+  "maxWeeklyCost",
+  "maxWeeklyHours",
+  "targetMonthlySalesHt",
+  "maxMonthlyCost",
+  "maxMonthlyHours",
+  "minProductivityHt",
+] as const;
+export type CaseObjectif = (typeof CASES_OBJECTIFS)[number];
+export const objectifAffiche = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") : "");
+export const objectifsAffiches = (v: Record<CaseObjectif, string | null>) =>
+  Object.fromEntries(CASES_OBJECTIFS.map((k) => [k, objectifAffiche(v[k])])) as Record<CaseObjectif, string>;

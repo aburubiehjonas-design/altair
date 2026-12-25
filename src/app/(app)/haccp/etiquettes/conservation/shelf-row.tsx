@@ -63,18 +63,27 @@ export function ShelfList({ target, rows, canManage }: { target: Target; rows: S
       if (!st.pending && st.s.status === "success") forms.current.get(id)?.reset();
     }
   }, [states]);
-  const submit = useCallback((e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = e.currentTarget;
-    const fd = new FormData(f);
-    const id = String(fd.get("id"));
-    forms.current.set(id, f);
-    setStates((m) => ({ ...m, [id]: { pending: true, s: m[id]?.s ?? idle, n: (m[id]?.n ?? 0) + 1 } }));
-    startTransition(async () => {
-      const s = await sansCoupure(saveShelfLifeAction)(idle, fd);
-      startTransition(() => setStates((m) => ({ ...m, [id]: { pending: false, s, n: (m[id]?.n ?? 0) + 1 } })));
-    });
-  }, []);
+  const submit = useCallback(
+    (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      const f = e.currentTarget;
+      const fd = new FormData(f);
+      const id = String(fd.get("id"));
+      // Ce que la ligne affichait (C07-087), joint à l'envoi plutôt qu'en champs cachés : la liste peut avoir 900 lignes.
+      const lue = rows.find((r) => r[0] === id);
+      if (lue) {
+        fd.set("vuDays", String(lue[2] ?? ""));
+        fd.set("vuNote", lue[3] ?? "");
+      }
+      forms.current.set(id, f);
+      setStates((m) => ({ ...m, [id]: { pending: true, s: m[id]?.s ?? idle, n: (m[id]?.n ?? 0) + 1 } }));
+      startTransition(async () => {
+        const s = await sansCoupure(saveShelfLifeAction)(idle, fd);
+        startTransition(() => setStates((m) => ({ ...m, [id]: { pending: false, s, n: (m[id]?.n ?? 0) + 1 } })));
+      });
+    },
+    [rows],
+  );
   const pret = usePret();
   const rest = rows.length - FOLDED;
   return (

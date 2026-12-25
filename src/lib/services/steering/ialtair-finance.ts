@@ -1635,7 +1635,7 @@ export const charges: Reponseur = async (d) => {
       : "";
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
   const hausse =
-    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges|depenses|frais) (?:\w+ ){0,3}(?:augmente|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
+    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:augment|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
       d.texte,
     ) && !dite;
   // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
@@ -2030,9 +2030,10 @@ export const tresorerie: Reponseur = async (d) => {
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
   // « Est-ce que je peux me verser 3 000 € ? » : ce qu'il resterait, sans décider à sa place (CA15-36).
-  const retire = /(?<= |^)(?:me |nous )(?:verser?|prendre|payer|sortir|retirer) (?:\w+ ){0,2}?(\d{2,7})(?= |$)/.exec(
-    d.texte,
-  )?.[1];
+  const retire =
+    /(?<= |^)(?:(?:me |nous )(?:verser?|prendre|payer|sortir|retirer)|achet\w*|depenser?|investir|mettre|financer) (?:\w+ ){0,6}?(\d{3,7})(?= |$)/.exec(
+      d.texte,
+    )?.[1];
   const reste = retire && fin.value !== null ? Money.of(fin.value).sub(Money.of(retire)) : null;
   // « Quand serai-je à découvert ? » : le premier jour prévu sous zéro.
   const decouvert = /(?<= |^)decouvert(?= |$)/.test(d.texte)
@@ -2207,6 +2208,14 @@ export const prevision: Reponseur = async (d) => {
     : [];
   const dire = (j: (typeof classes)[number]) =>
     `le ${nomJour(j.date)} ${frDate(j.date)}, ${valeur(j.revenue)} HT prévus`;
+  // « On est fermés quand ? » : les jours notés d'abord.
+  const notes =
+    /(?<= |^)fermeture(?= |$)/.test(d.texte) && fermes.length && !tousFermes
+      ? `Fermé : ${fermes
+          .slice(0, 5)
+          .map((x) => `${nomJour(x.date)} ${frDate(x.date)}${x.tous ? "" : ` (${x.noms.join(", ")})`}`)
+          .join(", ")}${fermes.length > 5 ? ` et ${pluriel(fermes.length - 5, "autre jour", "autres jours")}` : ""}. `
+      : "";
   const rang =
     classes.length > 1
       ? `Le plus fort devrait être ${dire(classes[0]!)}. Le plus calme : ${dire(classes.at(-1)!)}. En tout : `
@@ -2221,7 +2230,7 @@ export const prevision: Reponseur = async (d) => {
           ? partiel
             ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
             : "Il n'y a pas assez de ventes passées pour prévoir cette période."
-          : `${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
+          : `${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
     ...(montre.length > 1

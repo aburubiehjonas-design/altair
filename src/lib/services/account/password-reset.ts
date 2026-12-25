@@ -380,6 +380,12 @@ export async function completePasswordReset(
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
   const passwordHash = await hashPassword(password);
   return dbx.transaction(async (tx) => {
+    // Le compte d'abord, puis ses liens : même ordre que Mon compte, sinon deux gestes simultanés se bloquent.
+    await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, r.user.id))
+      .for("no key update");
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })
@@ -401,6 +407,7 @@ export async function completePasswordReset(
       })
       .where(eq(schema.users.id, r.user.id));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, r.user.id));
+    await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, r.user.id));
     await forgetPushAfterPassword(r.user.id, keepPushId, tx as unknown as DB);
     // Audit sécurité S-02 : le compte protégé après des essais depuis plusieurs IP se rouvre avec le nouveau mot de passe.
     await clearAccountFailures(r.user.id, tx, [r.user.email, r.user.username]);

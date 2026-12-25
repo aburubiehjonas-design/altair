@@ -39,7 +39,7 @@ export const organizations = pgTable(
     createdVia: text("created_via"),
     /** Liste « Bien démarrer » masquée par la direction (page d'accueil). */
     onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
-    /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/setup-guide.ts). */
+    /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/account/setup-guide.ts). */
     onboardingSkipped: jsonb("onboarding_skipped")
       .$type<string[]>()
       .notNull()
@@ -1072,6 +1072,8 @@ export const notificationDeliveries = pgTable(
       /** E-mail au texte écrit exprès : jamais fondu dans le résumé du matin. */
       own?: boolean;
       device?: string;
+      /** Cloche coupée par la personne : empreinte du texte, pour reconnaître un doublon sans garder le texte. */
+      mark?: string;
     } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
