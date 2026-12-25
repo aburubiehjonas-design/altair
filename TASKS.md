@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 18, tour 4 (v0.2418) : page du code, liens expirés, page refusée et boutons des e-mails du compte (C18-035 à C18-038).
 - [x] Audit 360°, chantier 18, tour 3 (v0.2320) : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits, vitesse mesurée sur réseau lent (C18-031 à C18-034).
 - [x] Audit 360°, chantier 18, tour 2 (v0.2175) : appareils nommés, notifications coupées avec l'appareil, mot de passe, copie des données (C18-026 à C18-030).
 - [x] Audit 360°, chantier 14, tour 39 (v0.2063) : les gestes de personnes extérieures et les messages classés par ALTAIR ne comptent plus comme de l'activité d'un restaurant (C14-135, C14-136).

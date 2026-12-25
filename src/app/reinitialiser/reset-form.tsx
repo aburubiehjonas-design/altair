@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { resetAction, resetInfoAction, type ResetState } from "./actions";
-import { Button, Input, Label } from "@/components/ui/primitives";
+import { Link2Off } from "lucide-react";
+import { AuthResult } from "@/app/inscription/auth-result";
+import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 
@@ -38,15 +40,24 @@ export function ResetForm() {
     );
   if (!info)
     return (
-      <p role="alert" className="text-sm text-muted">
-        Ce lien n&apos;est plus valable (déjà utilisé ou expiré).{" "}
-        <Link
-          href="/mot-de-passe-oublie"
-          className="inline-flex min-h-6 items-center text-accent underline pointer-coarse:min-h-11"
-        >
-          Refaire une demande
-        </Link>
-      </p>
+      <AuthResult
+        icon={Link2Off}
+        tone="warning"
+        title="Ce lien n'est plus valable"
+        data-lien-mort
+        actions={
+          <>
+            <Link href="/mot-de-passe-oublie" className={buttonClass("primary")}>
+              Refaire une demande
+            </Link>
+            <Link href="/login" className={buttonClass("secondary")}>
+              Retour à la connexion
+            </Link>
+          </>
+        }
+      >
+        <p>Il a déjà servi ou il a expiré. Un lien ne marche qu&apos;une fois.</p>
+      </AuthResult>
     );
   return (
     <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-4">
