@@ -285,3 +285,11 @@ lignes) n'en a pas besoin.
   personne vérifie chez l'éditeur avant de recommencer.
 - La liste des valeurs présentes dans une très grande table se lit de saut en saut dans un index (`db-cube.ts`), jamais par
   `SELECT DISTINCT` (C12-110).
+
+## 27. Une liste plafonnée (C12-111 à C12-113)
+
+- Un total, une alerte ou un contrôle ne se calcule jamais sur une lecture plafonnée : la base compte (`readingsByEquipment`).
+- Une tâche commune à tous les restaurants ne se plafonne pas d'un bloc : elle lit par lots de restaurants (`runCorrectiveReminders`).
+- Une page qui garde un plafond lit une ligne de plus et dit qu'elle ne montre pas tout (`/haccp/receptions`).
+- Un plafond gardé pour la vitesse a toujours un ordre utile et stable : sans `ORDER BY`, les lignes gardées changent au hasard.
+- Le jour d'une date et heure se lit à Paris (`parisDay`), jamais par `toISOString().slice(0, 10)`.

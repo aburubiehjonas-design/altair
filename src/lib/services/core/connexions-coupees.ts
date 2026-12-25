@@ -69,8 +69,8 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
     .select({ id: C.id, provider: C.provider, modulePacks: O.modulePacks })
     .from(C)
     .innerJoin(O, eq(O.id, C.organizationId))
-    .where(coupee)
-    .limit(200);
+    // Sans plafond (C12-111) : les connexions d'un module fermé, jamais marquées, prenaient les places des autres.
+    .where(coupee);
   let n = 0;
   for (const { id, provider, modulePacks } of rows) {
     // Module fermé : la page qui répare n'existe plus pour cette société.

@@ -24,7 +24,7 @@ import {
   type RecallProduct,
 } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -161,7 +161,7 @@ export async function establishmentProducts(
       brand: l.brand,
       lot: l.lot,
       barcode: l.barcode,
-      when: new Date(l.when).toISOString().slice(0, 10),
+      when: parisDay(new Date(l.when)),
       at: new Date(l.when),
     })),
     ...lots.map((l) => ({
@@ -179,7 +179,7 @@ export async function establishmentProducts(
       name: l.name,
       lot: l.lot,
       barcode: l.barcode,
-      when: new Date(l.when).toISOString().slice(0, 10),
+      when: parisDay(new Date(l.when)),
       at: new Date(l.when),
     })),
     ...items.map((i) => ({ kind: "produit" as const, id: i.id, name: i.name, barcode: i.barcode })),

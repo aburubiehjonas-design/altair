@@ -747,6 +747,44 @@ export async function sensorReadingsByDay(
     .orderBy(day, asc(schema.equipment.position), schema.equipment.name);
 }
 
+/**
+ * Relevés non annulés d'une période, résumés par équipement : nombre, plus basse, plus haute, hors limites, et nombre au-dessus
+ * de `seuil`. Compté par la base (C12-112) : avec des sondes, les 5 000 derniers relevés ne couvraient que quelques jours.
+ */
+export async function readingsByEquipment(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  opts: { seuil?: string | null } = {},
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const r = schema.temperatureReadings,
+    Q = schema.equipment,
+    E = schema.establishments;
+  return dbx
+    .select({
+      equipmentId: Q.id,
+      equipmentName: Q.name,
+      establishmentName: E.name,
+      n: sql<number>`count(*)::int`,
+      min: sql<string>`min(${r.temperature})::text`,
+      max: sql<string>`max(${r.temperature})::text`,
+      // Dernière fois où la plus haute température a été relevée.
+      maxAt: sql<string>`(array_agg(${r.readAt} ORDER BY ${r.temperature} DESC, ${r.readAt} DESC))[1]::text`,
+      nonConform: sql<number>`(count(*) FILTER (WHERE NOT ${r.conform}))::int`,
+      above: sql<number>`${opts.seuil ? sql`(count(*) FILTER (WHERE ${r.temperature} > ${opts.seuil}::numeric))::int` : sql`0`}`,
+    })
+    .from(r)
+    .innerJoin(Q, eq(Q.id, r.equipmentId))
+    .innerJoin(E, eq(E.id, r.establishmentId))
+    .where(and(readingsWhere(ctx, establishmentIds, period, {}), isNull(r.cancelledAt)))
+    .groupBy(Q.id, E.id)
+    .orderBy(E.name, asc(Q.position), Q.name);
+}
+
 export type RoundItem = {
   equipment: typeof schema.equipment.$inferSelect;
   todayCount: number;

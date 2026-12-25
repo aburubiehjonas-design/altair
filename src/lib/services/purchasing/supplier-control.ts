@@ -174,7 +174,7 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
   const [aliases, offers] = ids.length
     ? await Promise.all([
         dbx
-          .selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
+          .select({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
           .from(schema.purchaseInvoiceLines)
           .where(
             and(
@@ -182,6 +182,9 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
               inArray(schema.purchaseInvoiceLines.itemId, ids),
             ),
           )
+          // Les libellés les plus courants d'abord : le plafond gardait des lignes au hasard, et le rapprochement changeait (C12-113).
+          .groupBy(schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
+          .orderBy(sql`count(*) DESC`, schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
           .limit(Math.max(500, ids.length * 20)),
         dbx
           .select({
