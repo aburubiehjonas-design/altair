@@ -18,6 +18,7 @@
 - [x] Audit 360°, chantier 08, tour 42 (v0.2174) : urgent avant la mise en place, détails de tâches coupés proprement, questions dans la recherche rapide (C08-143 à C08-150).
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2188.0 : audit 360° Sécurité, tour 50 (C06-165).
+- [x] v0.2196.0 : audit 360° Sécurité, tour 51 (C06-166, C06-167).
 - [x] v0.2145.0 : audit 360° Sécurité, tour 47 (C06-157, C06-158).
 - [x] Audit 360°, chantier 13, tour 54 : bibliothèques d'e-mail (C13-144, K-807), expéditeur des mercuriales (C13-145, C13-146). v0.2146.0
 - [x] Demande du 25/12 : publications automatiques sur Instagram, Facebook et Xiaohongshu (v0.2150).

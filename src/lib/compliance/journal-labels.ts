@@ -654,6 +654,8 @@ const EXACT: Record<string, string> = {
   "duerp.risk_archive": "Document unique : risque retiré",
   "duerp.risk_restore": "Document unique : risque remis",
   "duerp.publish": "Document unique : version publiée",
+  "duerp.sent": "Document unique : version notée comme envoyée au service de santé au travail",
+  "duerp.unsent": "Document unique : envoi au service de santé au travail annulé",
   "safety_device.add": "Moyen de secours ajouté",
   "safety_device.update": "Moyen de secours corrigé",
   "safety_device.archive": "Moyen de secours retiré",
