@@ -227,6 +227,8 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1360)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+**25/12/2026 (v0.2076)** : AltairPDF, audit 360°, tour 34 : photos en PowerPoint, commentaires signalés avant un envoi.
+
 **25/12/2026 (v0.1553)** : AltairPDF, audit 360°, tour 32 : un scan posé de travers (jusqu'à 20°) se lit comme un scan droit.
 
 **25/12/2026 (v0.1520)** : AltairPDF, audit 360°, tours 30 et 31 : « Vérifier les signatures » juge juste les contrats horodatés et nomme les pages changées depuis.
