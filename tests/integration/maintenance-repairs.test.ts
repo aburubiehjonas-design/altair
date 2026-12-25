@@ -405,6 +405,13 @@ describe("audit 360°, chantier 06, tour 3", () => {
     const told = await bell(cook.userId, "panne_rouverte");
     expect(told).toHaveLength(base + 1);
     expect(told.some((n) => n.body?.includes("mauvaise panne"))).toBe(true);
+    // C16-110 : « Panne réparée », devenue fausse, s'éteint ; réparée de nouveau, c'est « Panne rouverte » qui s'éteint.
+    const lit = async (kind: string) =>
+      (await bell(cook.userId, kind)).filter((n) => n.href?.endsWith(issue) && !n.readAt).length;
+    expect([await lit("panne_reparee"), await lit("panne_rouverte")]).toEqual([0, 1]);
+    await setIssueStatus(chef, { id: issue, status: "resolu", resolution: "Moteur changé" });
+    expect([await lit("panne_reparee"), await lit("panne_rouverte")]).toEqual([1, 0]);
+    await setIssueStatus(chef, { id: issue, status: "ouvert" });
     // Doublon : l'autre intervention sur la même panne compte toujours.
     const twice = await report("Moteur bruyant");
     const first = await fix(twice);
@@ -426,7 +433,7 @@ describe("audit 360°, chantier 06, tour 3", () => {
     expect(await cancelIntervention(chef, seen.id, "erreur")).toEqual({ reopened: false });
     expect((await status(manual)).status).toBe("resolu");
     await setIssueStatus(chef, { id: manual, status: "ouvert" });
-    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 3);
+    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 4);
     // Les autres responsables sont prévenus aussi, pas la personne qui vient de rouvrir (C06-090).
     const again = (u: string) =>
       bell(u, "panne_signalee").then((l) => l.filter((n) => n.body?.startsWith("Filtre bouché · rouverte")));
