@@ -11,7 +11,7 @@ import { reservationNoticeHref } from "@/lib/reservations/links";
 import { guestsRange } from "@/lib/reservations/group-menu-hint";
 import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -28,6 +28,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ReservationError, availability, createReservation } from "@/lib/services/reservations/reservations";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { notify } from "@/lib/services/core/feedback";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sousLimite } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -136,7 +137,8 @@ export async function saveOnlineSettings(
     const values = {
       onlineEnabled: d.enabled,
       onlineToken: token,
-      onlineBy: d.enabled ? ctx.userId : (cur?.onlineBy ?? ctx.userId),
+      // La page vit avec l'accès de cette personne : quelqu'un qui ne prend pas de réservations la couperait en l'enregistrant.
+      onlineBy: d.enabled && hasPermission(ctx, "reservations.manage") ? ctx.userId : (cur?.onlineBy ?? ctx.userId),
       onlineMaxCovers: d.maxCovers,
       onlineAutoConfirm: d.autoConfirm,
       onlineLeadMinutes: d.leadMinutes,
@@ -226,6 +228,55 @@ async function loadPublic(token: string, dbx: DB) {
 /** Vrai si la page publique de ce jeton accepte des réservations (ouverte, compte auteur toujours habilité). */
 export async function isPublicBookingOpen(token: string, dbx: DB = defaultDb) {
   return !!(await loadPublic(token, dbx));
+}
+
+/**
+ * Page restée « ouverte » dans les réglages, mais coupée pour les clients : la personne qui l'a ouverte a quitté l'équipe ou perdu
+ * son accès (C21-129). Avant, rien ne le disait et le bouton Google menait à une page fermée. Passe du planificateur : un message
+ * par coupure aux personnes qui peuvent la rouvrir, réarmé dès que les réglages sont enregistrés de nouveau.
+ */
+export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number> {
+  const t = schema.reservationSettings,
+    L = schema.auditLog;
+  const rows = await dbx
+    .select({ org: t.organizationId, est: t.establishmentId, token: t.onlineToken })
+    .from(t)
+    .where(
+      and(
+        eq(t.onlineEnabled, true),
+        isNotNull(t.onlineToken),
+        organisationOuverte(t.organizationId),
+        sql`not exists (select 1 from ${L} where ${L.organizationId} = ${t.organizationId} and ${L.action} = 'reservation.page_cut' and ${L.entityId} = ${t.establishmentId}::text and ${L.createdAt} >= ${t.updatedAt})`,
+      ),
+    );
+  let n = 0;
+  for (const r of rows)
+    try {
+      if (await isPublicBookingOpen(r.token!, dbx)) continue;
+      await dbx.transaction(async (tx) => {
+        const who = await membersWith(tx, r.org, "reservations.settings", r.est);
+        if (!who.length) return;
+        await dispatchNotification(tx, r.org, who, {
+          category: "reservations",
+          kind: "page_reservation_coupee",
+          establishmentId: r.est,
+          title: "Page de réservation coupée",
+          body: "La personne qui l'avait ouverte n'a plus l'accès nécessaire : vos clients ne peuvent plus réserver en ligne. Enregistrez de nouveau les réglages pour la rouvrir.",
+          href: `/reservations-google?e=${r.est}`,
+        });
+        await writeAudit(tx, {
+          organizationId: r.org,
+          userId: null,
+          action: "reservation.page_cut",
+          entityType: "establishment",
+          entityId: r.est,
+        });
+        n++;
+      });
+    } catch (e) {
+      console.error("[page de réservation coupée]", r.est, e);
+    }
+  return n;
 }
 
 export async function publicBookingPage(token: string, now = new Date(), dbx: DB = defaultDb) {

@@ -316,6 +316,7 @@ const EXACT: Record<string, string> = {
   "contract.amend": "Contrat : avenant",
   "waitlist.offer": "Liste d'attente : table proposée",
   "reservation.tables": "Réservation : tables changées",
+  "reservation.page_cut": "Page de réservation coupée : responsables prévenus",
   "reservation.booking_channels": "Réservation : canaux de réservation modifiés",
   "platform.catalog_price_list": "Catalogue commun : tarif importé",
   "platform.catalog_offer_restaurants": "Catalogue commun : restaurants concernés par une offre",
