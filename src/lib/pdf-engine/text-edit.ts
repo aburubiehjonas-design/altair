@@ -136,12 +136,23 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
   });
   function split(l: TextLine): TextLine[] {
     const tol = l.h * 0.35;
+    // Un mot à cheval sur deux styles (« **Modèle**, ») est lu d'un bloc : chaque ligne n'en prend que ce qui lui revient.
+    const edge = 1 / Math.max(1, pageW);
+    const tokens = l.text.split(" ");
     const inside = words
-      .filter((w) => {
-        const cx = (w.x0 + w.x1) / 2;
-        return Math.abs(w.y0 - l.y) < tol && Math.abs(w.y1 - (l.y + l.h)) < tol && cx > l.x && cx < l.x + l.w;
-      })
-      .sort((a, b) => a.x0 - b.x0);
+      .filter(
+        (w) =>
+          Math.abs(w.y0 - l.y) < tol &&
+          Math.abs(w.y1 - (l.y + l.h)) < tol &&
+          Math.min(w.x1, l.x + l.w) - Math.max(w.x0, l.x) > Math.min(edge, (w.x1 - w.x0) / 2),
+      )
+      .map((w) => ({
+        ...w,
+        x0: w.x0 < l.x - edge ? l.x : w.x0,
+        x1: w.x1 > l.x + l.w + edge ? l.x + l.w : w.x1,
+      }))
+      .sort((a, b) => a.x0 - b.x0)
+      .map((w, i, all) => (all.length === tokens.length ? { ...w, t: tokens[i]! } : w));
     if (!inside.length) return [l];
     const groups: Word[][] = [[inside[0]!]];
     for (const w of inside.slice(1)) {
@@ -210,6 +221,30 @@ export function alignLines(lines: TextLine[]): TextLine[] {
 /** Décalage (en points) de la nouvelle ligne pour garder l'axe de l'ancienne : rien à gauche, moitié au centre. */
 export function alignShift(align: Align, oldWidth: number, newWidth: number): number {
   return align === "c" ? (oldWidth - newWidth) / 2 : align === "d" ? oldWidth - newWidth : 0;
+}
+
+/**
+ * Espacement de la ligne d'origine, à garder : `word` après chaque espace (ligne justifiée, qui se recale sur l'ancienne
+ * largeur), `letter` après chaque lettre (titre espacé). Largeurs en points, `natural` = sans espacement. Règle pure.
+ */
+export function keptSpacing(
+  before: { text: string; width: number; natural: number },
+  after: { text: string; natural: number },
+  size: number,
+): { word: number; letter: number } {
+  const none = { word: 0, letter: 0 };
+  const extra = before.width - before.natural;
+  const spaces = (t: string) => t.split(" ").length - 1;
+  const [n, m] = [spaces(before.text), spaces(after.text)];
+  const each = extra / Math.max(1, n) / size;
+  if (n && Math.abs(each) < 0.45) {
+    // Presque rien (approche des lettres, justification légère) : le même écart suffit, sans se recaler.
+    if (Math.abs(each) < 0.03) return { word: each * size, letter: 0 };
+    if (each < 0 || !m) return none;
+    return { word: Math.min(0.45, Math.max(-0.06, (before.width - after.natural) / m / size)) * size, letter: 0 };
+  }
+  const letter = extra / Math.max(1, before.text.length - 1);
+  return letter > 0.03 * size && letter < 1.5 * size ? { word: 0, letter } : none;
 }
 
 // ————————————————————————————————————————— encodage des polices —————————————————————————————————————————
@@ -409,6 +444,13 @@ export function encodeWith(codes: FontCodes, text: string): { hex: string; missi
   return { hex, missing };
 }
 
+/** Texte codé pour l'instruction TJ, avec `word` (en fraction de la taille) ajouté après chaque espace. Règle pure. */
+export function spacedText(codes: FontCodes, text: string, word: number): string {
+  const kern = word ? ` ${Math.round(-word * 1000)} ` : "";
+  const parts = text.split(/(?<= )/).map((t) => `<${encodeWith(codes, t).hex}>`);
+  return `[${parts.join(kern)}]`;
+}
+
 // ————————————————————————————————————————— polices du document —————————————————————————————————————————
 
 export interface DocFont {
@@ -476,6 +518,20 @@ function simpleWidths(f: PDFDict, desc: PDFDict | null): { map: Map<number, numb
     if (v !== null) map.set(first + i, v);
   }
   return { map, dflt: numOf(desc?.lookup(PDFName.of("MissingWidth"))) ?? 0 };
+}
+
+/** Chasses d'une police de la page, pour suivre le texte lettre à lettre ; null si on ne sait pas les lire. */
+export function glyphWidths(f: PDFDict): { bytes: 1 | 2; map: Map<number, number>; dflt: number } | null {
+  const sub = f.lookup(PDFName.of("Subtype"));
+  if (sub === PDFName.of("Type3")) return null;
+  if (sub !== PDFName.of("Type0")) {
+    const w = simpleWidths(f, null);
+    return w && { bytes: 1, ...w };
+  }
+  const kids = f.lookup(PDFName.of("DescendantFonts"));
+  const kid = kids instanceof PDFArray ? kids.lookup(0) : undefined;
+  if (!(kid instanceof PDFDict) || f.lookup(PDFName.of("Encoding")) !== PDFName.of("Identity-H")) return null;
+  return { bytes: 2, ...cidWidths(kid) };
 }
 
 /** Toutes les polices du document qu'on sait réécrire (pages et formulaires XObject, sans doublon). */

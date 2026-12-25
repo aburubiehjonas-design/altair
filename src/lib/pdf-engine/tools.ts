@@ -24,7 +24,6 @@ import fontkit from "@pdf-lib/fontkit";
 import {
   LineCapStyle,
   PDFDocument,
-  PDFHexString,
   beginText,
   clip,
   endPath,
@@ -36,7 +35,8 @@ import {
   setFillingRgbColor,
   setFontAndSize,
   setTextMatrix,
-  showText,
+  PDFOperator,
+  PDFOperatorNames,
   PDFName,
   PDFDict,
   PDFArray,
@@ -44,15 +44,27 @@ import {
   degrees,
   rgb,
   drawImage,
+  type PDFFont,
   type PDFObject,
 } from "pdf-lib";
 import { openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
-import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
+import {
+  alignShift,
+  docFonts,
+  encodeWith,
+  fontVerdict,
+  keptSpacing,
+  spacedText,
+  textFreeCopy,
+  textWidth,
+  type FontVerdict,
+} from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfArgFile, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
+import { canWrite, plainFonts } from "./plain-font";
 import { withFoundTable } from "./xref-rescue";
 import {
   PDF_MIME,
@@ -530,12 +542,9 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
   const opacity = optNum(o, "opacite", 15, 5, 60, "Opacité") / 100;
   const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = await withPdfLib(dir, p, async (doc) => {
-    const font = await doc.embedFont(StandardFonts.HelveticaBold);
-    try {
-      font.encodeText(text);
-    } catch {
+    const font = await plainFonts(doc, true)(text);
+    if (!font)
       throw new PdfEngineError("Ce texte contient des caractères que la police du filigrane ne sait pas écrire.");
-    }
     for (const n of chosen) {
       const page = doc.getPage(n - 1);
       const v = pageView(page);
@@ -568,6 +577,18 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
     ],
     engines: ["pdf-lib"],
   };
+}
+
+/** Police des champs remplis, si Helvetica ne sait pas écrire leur texte. */
+async function fieldFont(doc: PDFDocument, fields: { v: string }[]): Promise<PDFFont | undefined> {
+  const font = await plainFonts(doc)(fields.map((f) => f.v).join("\n"));
+  return font && !Object.values<string>(StandardFonts).includes(font.name) ? font : undefined;
+}
+
+/** Première ligne qu'aucune police ne sait écrire. */
+async function firstUnwritable(rows: string[], fontFor: (t: string) => Promise<PDFFont | null>): Promise<string> {
+  for (const row of rows) if (!(await fontFor(row))) return row;
+  return rows[0]!;
 }
 
 /** Police de remplacement, dite au résultat comme elle l'a été avant l'enregistrement. */
@@ -665,7 +686,7 @@ async function applyContentEdits(
   let kept = 0;
   if (!pics.length && !fields.length) return { p, tight, kept };
   const edited = await withPdfLib(dir, p, async (doc) => {
-    if (fields.length) tight = fillFields(doc, fields);
+    if (fields.length) tight = fillFields(doc, fields, await fieldFont(doc, fields));
     const embedded = new Map<number, EmbeddedImage>();
     const pageOf = new Map<number, ImageChange[]>();
     for (const e of pics) {
@@ -721,7 +742,7 @@ export async function applyEdits(
   const fontNotes: string[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
     doc.registerFontkit(fontkit);
-    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const fontFor = plainFonts(doc);
     const pages = doc.getPages();
     const fonts = replaced.length ? docFonts(doc) : [];
     const fallbacks = new Map<string, Awaited<ReturnType<typeof doc.embedFont>>>();
@@ -788,14 +809,30 @@ export async function applyEdits(
             ff = await doc.embedFont(await readFile(fallback!.file), { subset: true });
             fallbacks.set(fallback!.file, ff);
           }
+          if (!canWrite(ff, e.v)) {
+            // Lettres d'une autre écriture : mieux vaut une police voisine complète qu'un carré vide.
+            ff = await fontFor(e.v);
+            if (!ff)
+              throw new PdfEngineError(
+                `« ${e.v.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`,
+              );
+          }
         }
         // Largeur exacte de la nouvelle ligne (chasses de la police) : une ligne centrée ou à droite garde son axe.
         const oldW = e.w * shown.w;
         const em = same !== null ? textWidth(docFont!, same) : null;
+        const oldHex = same !== null ? encodeWith(docFont!.codes, e.o) : null;
+        const oldEm = oldHex && !oldHex.missing.length ? textWidth(docFont!, oldHex.hex) : null;
+        // Ligne justifiée ou titre espacé : la nouvelle ligne garde cet espacement.
+        const kept =
+          em !== null && oldEm !== null
+            ? keptSpacing({ text: e.o, width: oldW, natural: oldEm * size }, { text: e.v, natural: em * size }, size)
+            : { word: 0, letter: 0 };
+        const spaced = kept.word * (e.v.split(" ").length - 1) + kept.letter * (e.v.length - 1);
         const newW = ff
           ? ff.widthOfTextAtSize(e.v, size)
           : em !== null
-            ? em * size
+            ? em * size + spaced
             : (oldW * e.v.length) / Math.max(1, e.o.length);
         const left = Math.min(
           Math.max(0, e.x + alignShift(e.a, oldW, newW) / shown.w),
@@ -816,9 +853,9 @@ export async function applyEdits(
             setFillingRgbColor(cr, cg, cb),
             beginText(),
             setFontAndSize(key, size),
-            setCharacterSpacing(0),
+            setCharacterSpacing(kept.letter),
             setTextMatrix(cos, sin, -sin, cos, base.x, base.y),
-            showText(PDFHexString.of(same)),
+            PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [spacedText(docFont.codes, e.v, kept.word / size)]),
             endText(),
             popGraphicsState(),
           );
@@ -829,15 +866,14 @@ export async function applyEdits(
       } else if (e.t === "texte") {
         const color = rgb(...EDIT_COLORS[e.c]);
         const shown = shownSize(box, rot);
-        e.v.split("\n").forEach((line, i) => {
+        const font = await fontFor(e.v);
+        const rows = e.v.split("\n");
+        if (!font) {
+          const first = await firstUnwritable(rows, fontFor);
+          throw new PdfEngineError(`« ${first.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`);
+        }
+        rows.forEach((line, i) => {
           if (!line) return;
-          try {
-            font.encodeText(line);
-          } catch {
-            throw new PdfEngineError(
-              `« ${line.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`,
-            );
-          }
           const base = at(e.x, Math.min(1, e.y + (e.s * 0.8 + i * e.s * 1.2) / shown.h));
           page.drawText(line, { x: base.x, y: base.y, size: e.s, font, color, rotate: degrees(rot) });
         });
