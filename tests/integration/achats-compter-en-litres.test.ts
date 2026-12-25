@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct, saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
-import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { offerComparisons, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
@@ -199,5 +199,30 @@ describe("Un autre restaurant a réglé des seuils pour ce produit", () => {
 describe("Identifiant mal formé", () => {
   it("produit introuvable, jamais une erreur de base de données", async () => {
     await expect(convertItemToContentUnit(A.ctx, "x".repeat(50))).rejects.toThrow("Produit introuvable.");
+  });
+});
+
+describe("Conversion pendant un comptage (appli Commande, tour 53)", () => {
+  it("le comptage en cours suit ; une page restée ouverte est refusée", async () => {
+    const [{ companyId }] = (await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est))) as [{ companyId: string }];
+    const cave = (await createEstablishment(A.ctx, { companyId, name: "Cave Test" })).id;
+    const id = (
+      await createProduct(A.ctx, { name: "Fût cidre 30L", unit: "fût", category: "beverage", catalogPriceHt: "60" })
+    ).id;
+    const inv = (await createInventory(A.ctx, { establishmentId: cave, countDate: T })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: id, quantity: "4", unit: "fût" }], undefined, { merge: true });
+    await convertItemToContentUnit(A.ctx, id);
+    const lines = async () => (await getInventory(A.ctx, inv))!.lines.map((l) => l.line.quantity);
+    expect(await lines()).toEqual(["120.0000"]);
+    const stale = [{ itemId: id, quantity: "5", unit: "fût" }];
+    await expect(saveInventoryCounts(A.ctx, inv, stale, undefined, { merge: true })).rejects.toThrow(
+      /« Fût cidre 30L » se compte maintenant en L, plus en fût/,
+    );
+    expect(await lines()).toEqual(["120.0000"]);
+    // 120 L à 2 € le litre : la valeur des 4 fûts à 60 €, pas celle de 4 litres.
+    expect((await validateInventory(A.ctx, inv)).toFixed()).toBe("240.00");
   });
 });
