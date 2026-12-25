@@ -744,7 +744,7 @@ function bord(
   const visee = tot ? tri[0] : tri.at(-1);
   if (!visee) return "";
   const noms = [...new Set(rows.filter((r) => heure(r) === visee).map((r) => r.firstName ?? ""))].filter(Boolean);
-  return `${noms.join(", ")} ${tot ? (noms.length > 1 ? "commencent" : "commence") : noms.length > 1 ? "finissent" : "finit"} ${tot ? "en premier" : "en dernier"}, à ${visee.slice(-5)}. `;
+  return `${noms.join(", ").replace(/, ([^,]+)$/, " et $1")} ${tot ? (noms.length > 1 ? "commencent" : "commence") : noms.length > 1 ? "finissent" : "finit"} ${tot ? "en premier" : "en dernier"}, à ${visee.slice(-5)}. `;
 }
 
 export const equipeJour: Reponseur = async (d) => {
