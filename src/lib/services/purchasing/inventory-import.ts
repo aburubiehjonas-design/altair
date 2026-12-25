@@ -10,14 +10,16 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
-import { labelMatcher, normalizeLabel, toStock, MATCH_THRESHOLD } from "@/lib/finance/document-match";
+import { labelMatcher, labelSimilarity, normalizeLabel, MATCH_THRESHOLD } from "@/lib/finance/document-match";
 import type { InventoryFileRow } from "@/lib/imports/inventory-file";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { importedStock } from "@/lib/purchasing/imported-stock";
 import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
+import { souffleur } from "@/lib/web/souffleur";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
@@ -36,6 +38,8 @@ export interface ImportPreviewRow {
   itemUnit: string | null;
   matchedBy: "reference" | "code_barres" | "libelle" | "ressemblance" | null;
   score: number | null;
+  /** Quantité lue dans le fichier, dans son unité (`rawUnit`) ; null si illisible. */
+  readQuantity: string | null;
   /** Quantité en unité de stock du produit, null si non calculable. */
   quantity: string | null;
   status: ImportStatus;
@@ -46,6 +50,11 @@ export interface ImportPreviewRow {
 
 const BEVERAGE =
   /\b(boisson|boissons|biere|bieres|vin|vins|alcool|alcools|spiritueux|soft|softs|cafe|the|sirop|jus|eau|eaux|cave|bar|liquide)\b/;
+const DRINK_NAME =
+  /\b(biere|vin|soda|sirop|jus de|eau minerale|eau gazeuse|eau plate|limonade|tonic|cola|whisky|vodka|rhum|gin|tequila|cognac|armagnac|liqueur|vermouth|prosecco|champagne)\b/;
+/** Produits de cuisine dont le nom contient celui d'une boisson : vinaigre de vin, jus de veau. */
+const KITCHEN_NAME =
+  /\b(vinaigre|vinaigrette|sauce|moutarde|jus de (veau|viande|volaille|boeuf|agneau|canard|roti|truffe))\b/;
 const NON_FOOD =
   /\b(hygiene|entretien|nettoyage|menage|menager|menagers|droguerie|consommable|consommables|emballage|emballages|non alimentaire)\b/;
 const NON_FOOD_NAME =
@@ -55,8 +64,7 @@ export function guessCategory(category: string | null, name: string): "food" | "
   if (NON_FOOD.test(normalizeLabel(category ?? "")) || (!category && NON_FOOD_NAME.test(normalizeLabel(name))))
     return "cleaning_maintenance";
   return BEVERAGE.test(normalizeLabel(category ?? "")) ||
-    (!category &&
-      /\b(biere|vin|soda|sirop|jus de|eau minerale|whisky|vodka|rhum|gin|champagne)\b/.test(normalizeLabel(name)))
+    (!category && DRINK_NAME.test(normalizeLabel(name)) && !KITCHEN_NAME.test(normalizeLabel(name)))
     ? "beverage"
     : "food";
 }
@@ -117,38 +125,61 @@ type Item = {
   name: string;
   unit: string;
   packSize: string | null;
+  netQuantity?: string | null;
+  netUnit?: string | null;
   supplierRef: string | null;
   barcode: string | null;
 };
 
 /** Rapprochement pur (testé sans base) : références, codes-barres, libellé exact, puis ressemblance ≥ seuil. */
 export function matchInventoryRows(rows: readonly InventoryFileRow[], items: readonly Item[]): ImportPreviewRow[] {
-  const byRef = new Map<string, Item>(),
+  return rows.map(rowMatcher(items));
+}
+
+/** Produits préparés une fois, puis une ligne à la fois et dans l'ordre du fichier (les doublons en dépendent). */
+function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPreviewRow {
+  const byRef = new Map<string, Item[]>(),
     byCode = new Map<string, Item>(),
-    byName = new Map<string, Item>();
+    byName = new Map<string, Item[]>();
+  const add = (m: Map<string, Item[]>, k: string, it: Item) => m.set(k, [...(m.get(k) ?? []), it]);
   for (const it of items) {
-    if (it.supplierRef) byRef.set(normalizeLabel(it.supplierRef), it);
+    if (it.supplierRef) add(byRef, normalizeLabel(it.supplierRef), it);
     if (it.barcode) byCode.set(it.barcode.replace(/\D/g, ""), it);
-    byName.set(normalizeLabel(it.name), it);
+    add(byName, normalizeLabel(it.name), it);
   }
+  /** Même nom en kg et à la pièce : celui que l'unité du fichier permet de compter. */
+  const countable = (list: Item[], r: InventoryFileRow) =>
+    list.find((x) => x.unit === stockUnitOf(r.unit)) ??
+    list.find((x) => r.quantity !== null && importedStock(x, r.quantity, r.unit).quantity !== null) ??
+    list[0]!;
   const seen = new Set<string>();
   // 3 000 lignes × 1 000 produits comparés un à un bloquaient le serveur une douzaine de secondes, pour tout le monde.
   const closest = labelMatcher(items);
-  return rows.map((r) => {
+  return (r) => {
     const label = r.name ?? r.ref ?? "";
     let it: Item | null = null,
       matchedBy: ImportPreviewRow["matchedBy"] = null,
-      score: number | null = null;
+      score: number | null = null,
+      doubt: string | null = null;
     const ref = r.ref ? normalizeLabel(r.ref) : "";
     if (ref && byCode.has(ref.replace(/\D/g, "")) && /^\d{8,14}$/.test(ref.replace(/\D/g, ""))) {
       it = byCode.get(ref.replace(/\D/g, ""))!;
       matchedBy = "code_barres";
-    } else if (ref && byRef.has(ref)) {
-      it = byRef.get(ref)!;
-      matchedBy = "reference";
     } else if (r.name && byName.has(normalizeLabel(r.name))) {
-      it = byName.get(normalizeLabel(r.name))!;
+      // Avant la référence : deux fournisseurs, ou le logiciel d'avant, peuvent donner le même code à deux produits (C03-212).
+      it = countable(byName.get(normalizeLabel(r.name))!, r);
       matchedBy = "libelle";
+    } else if (ref && byRef.has(ref)) {
+      const near = byRef
+        .get(ref)!
+        .map((x) => ({ x, s: r.name ? labelSimilarity(r.name, x.name) : 1 }))
+        .sort((a, b) => b.s - a.s);
+      // Référence partagée et rien pour départager : la personne choisit.
+      if (near.length === 1 || near[0]!.s > near[1]!.s) {
+        it = near[0]!.x;
+        matchedBy = "reference";
+        if (near[0]!.s < MATCH_THRESHOLD) doubt = "Même référence, mais un autre nom : vérifiez le produit.";
+      }
     } else if (r.name) {
       const best = closest(r.name);
       if (best && best.score >= MATCH_THRESHOLD) {
@@ -164,6 +195,7 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
       rawUnit: r.unit,
       matchedBy,
       score,
+      readQuantity: r.quantity,
       note: null as string | null,
       create: null as ImportPreviewRow["create"],
     };
@@ -195,8 +227,8 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
           : "Choisissez le produit, ou indiquez une unité (kg, L, pièce…) dans le fichier pour le créer.",
       };
     }
-    const conv = toStock({ unit: it.unit, packSize: it.packSize }, new D(r.quantity), r.unit);
-    if (conv.q === null)
+    const conv = importedStock(it, r.quantity, r.unit);
+    if (conv.quantity === null)
       return {
         ...base,
         itemId: it.id,
@@ -208,21 +240,20 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
       };
     const dup = seen.has(it.id);
     seen.add(it.id);
-    const converted = !conv.q.eq(r.quantity);
+    const converted = !new D(conv.quantity).eq(r.quantity);
     return {
       ...base,
       itemId: it.id,
       itemName: it.name,
       itemUnit: it.unit,
-      quantity: conv.q.toDecimalPlaces(4).toString(),
+      quantity: conv.quantity,
       status: dup ? ("doublon" as const) : converted ? ("converti" as const) : ("ok" as const),
       note: dup
         ? "Additionné à la ligne précédente du même produit."
-        : converted
-          ? `${r.rawQuantity} ${r.unit ?? ""} → ${conv.q.toDecimalPlaces(4).toString().replace(".", ",")} ${it.unit}`
-          : null,
+        : (doubt ??
+          (converted ? `${r.rawQuantity} ${r.unit ?? ""} → ${conv.quantity.replace(".", ",")} ${it.unit}` : null)),
     };
-  });
+  };
 }
 
 async function activeItems(ctx: AccessContext, dbx: DB): Promise<Item[]> {
@@ -233,6 +264,8 @@ async function activeItems(ctx: AccessContext, dbx: DB): Promise<Item[]> {
       name: I.name,
       unit: I.unit,
       packSize: I.packSize,
+      netQuantity: I.netQuantity,
+      netUnit: I.netUnit,
       supplierRef: I.supplierRef,
       barcode: I.barcode,
     })
@@ -247,7 +280,15 @@ export async function previewInventoryImport(
 ) {
   assertPermission(ctx, "stock.manage");
   if (!rows.length) throw new InventoryImportError("Aucune ligne à importer.");
-  return matchInventoryRows(rows, await activeItems(ctx, dbx));
+  // 3 000 lignes × 4 000 produits : 1,7 s de calcul, sans arrêter les autres personnes (C12-120).
+  const match = rowMatcher(await activeItems(ctx, dbx)),
+    souffle = souffleur();
+  const out: ImportPreviewRow[] = [];
+  for (const r of rows) {
+    out.push(match(r));
+    await souffle();
+  }
+  return out;
 }
 
 const qty = z

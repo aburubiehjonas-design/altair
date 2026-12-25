@@ -696,8 +696,23 @@ export function computeSalesMetrics(input: {
         sum: null as Money | null,
       };
     }
-    const sumTtc = Money.sum(withV.map((x) => Money.of(pick(x)!)));
-    const sumHt = Money.sum(withV.map((x) => fromTTC(Money.of(pick(x)!), toDecimal(x.vatRate, "taux de TVA")).ht));
+    // Même montant au même taux : même HT. La plupart des lignes valent 0 ou un prix de carte (C12-115).
+    const htOf = new Map<string, string>();
+    const ttcAcc = new ExactSum(),
+      htAcc = new ExactSum();
+    for (const x of withV) {
+      const amount = pick(x)!,
+        k = `${amount}|${x.vatRate}`;
+      let lineHt = htOf.get(k);
+      if (lineHt === undefined) {
+        lineHt = fromTTC(Money.of(amount), toDecimal(x.vatRate, "taux de TVA")).ht.toFixed();
+        htOf.set(k, lineHt);
+      }
+      ttcAcc.add(amount);
+      htAcc.add(lineHt);
+    }
+    const sumTtc = ttcAcc.toMoney(),
+      sumHt = htAcc.toMoney();
     const partial = withV.length < s.length;
     const rel: Reliability = partial ? "low" : "high";
     const w = [

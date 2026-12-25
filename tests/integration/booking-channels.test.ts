@@ -18,6 +18,8 @@ import {
   resolveBookingButton,
   saveBookingChannels,
 } from "@/lib/services/reservations/booking-channels";
+import { publicRestaurantPage } from "@/lib/services/marketing/visibility";
+import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { withUtm } from "@/lib/reservations/channels";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -276,6 +278,23 @@ describe("bouton « Réserver » au choix", () => {
       .update(schema.reservationSettings)
       .set({ onlineBy: left!.id })
       .where(eq(schema.reservationSettings.establishmentId, est));
+    // Page publique, « Ma réservation » et proposition d'actualité ne mènent plus à une page fermée (C21-131).
+    await db.insert(schema.seoProfiles).values({
+      establishmentId: est,
+      organizationId: A.org.id,
+      publicSlug: "le-bistrot-test",
+      publicEnabled: true,
+    });
+    const [mine] = await db
+      .select({ t: schema.reservations.manageToken })
+      .from(schema.reservations)
+      .where(eq(schema.reservations.establishmentId, est))
+      .limit(1);
+    const links = async () => [
+      (await publicRestaurantPage("le-bistrot-test"))!.bookingToken,
+      (await publicReservationView(mine!.t!))!.bookingToken,
+    ];
+    expect(await links()).toEqual([null, null]);
     expect(await isPublicBookingOpen(token)).toBe(false);
     expect(await signalerPagesCoupees()).toBe(1);
     expect(await signalerPagesCoupees()).toBe(0);
@@ -296,6 +315,16 @@ describe("bouton « Réserver » au choix", () => {
       });
     await reopen(A.ctx);
     expect(await isPublicBookingOpen(token)).toBe(true);
+    expect(await links()).toEqual([token, token]);
+    // Restaurant fermé définitivement sur Google : la page publique ne propose plus de réserver.
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: { insights: { info: { openStatus: "CLOSED_PERMANENTLY" } } },
+    });
+    expect((await publicRestaurantPage("le-bistrot-test"))!).toMatchObject({ closed: "definitif", bookingToken: null });
     await settleSolvedAlerts();
     expect((await told())[0]!.readAt).not.toBeNull();
     // Enregistrée par quelqu'un qui règle la page sans prendre de réservations : elle reste ouverte.

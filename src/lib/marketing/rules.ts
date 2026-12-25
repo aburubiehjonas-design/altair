@@ -137,8 +137,8 @@ export function personalize(text: string, firstName: string | null): string {
   return (
     text
       // « Cher {prénom}, » sans prénom : « Bonjour, », jamais « Cher, ».
-      .replace(/(?<!\p{L})Ch(?:er|ère)(?:\(e\)|[·.]e|\/chère)?[ \t]+\{pr[ée]nom\}/giu, "Bonjour")
-      .replace(/(?<!\p{L})Dear[ \t]+\{pr[ée]nom\}/giu, "Hello")
+      .replace(/(^|[^\p{L}])Ch(?:er|ère)(?:\(e\)|[·.]e|\/chère)?[ \t]+\{pr[ée]nom\}/giu, "$1Bonjour")
+      .replace(/(^|[^\p{L}])Dear[ \t]+\{pr[ée]nom\}/giu, "$1Hello")
       .replace(
         /((?:^|[.!?…][ \t]+)[^\p{L}\p{N}{}\n]*)\{pr[ée]nom\}[ \t]*[,:!]*[ \t]*(\p{L}?)/gimu,
         (_m, before: string, next: string) => before + next.toLocaleUpperCase("fr-FR"),

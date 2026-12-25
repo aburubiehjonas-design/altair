@@ -797,7 +797,6 @@ export const nomsDuCatalogue = async (d: Demande): Promise<string[]> =>
       .where(
         and(eq(schema.purchaseItems.organizationId, d.ctx.organizationId), isNull(schema.purchaseItems.archivedAt)),
       )
-      .limit(5000)
   ).map((x) => x.name);
 
 const ETATS = { rupture: "En rupture", sous_minimum: "Sous le minimum" } as Partial<Record<string, string>>;

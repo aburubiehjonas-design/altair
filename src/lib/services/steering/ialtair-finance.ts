@@ -38,6 +38,7 @@ import {
   demandeParDate,
   cesJoursLa,
   demandeRecord,
+  demandeJoursDeCouverts,
   joursHabituels,
   joursPresents,
   paiementDemande,
@@ -69,6 +70,7 @@ import {
   dernieresVentes,
   LIGNES_MAX,
   achatsIncomplets,
+  sansFacture,
   aVenir,
   absent,
   blocChiffres,
@@ -412,7 +414,68 @@ async function couvertsParMois(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
+/** « Quel jour j'ai eu le plus de couverts ? » : la date record, puis la moyenne de chaque jour de la semaine. */
+async function joursDeCouverts(d: Demande): Promise<Bloc | null> {
+  const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?(?:la )?semaine/g, "jour");
+  const p = lirePeriode(texte, d.today) ?? d.periode ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const v = await ventes(d, p.period);
+  const comptes = [...v.couvertsParJour].filter((x): x is [string, number] => x[1] !== null && x[1] > 0);
+  if (comptes.length < 2) return null;
+  const pire = /(?<= |^)(?:pire|moins|faibles?|calmes?|mauvaise?|creux)(?= |$)/.test(texte);
+  const jours = comptes.sort((a, b) => (pire ? a[1] - b[1] : b[1] - a[1]) || a[0].localeCompare(b[0]));
+  const [date, record] = jours[0]!;
+  const types = JOURS_FR.map((nom, i) => {
+    const xs = jours.filter(([j]) => rangJour(j) === i).map(([, n]) => n);
+    const total = xs.reduce((n, x) => n + x, 0);
+    return {
+      nom,
+      n: xs.length,
+      moyenne: xs.length ? toDecimal(total).div(xs.length).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null,
+    };
+  });
+  const connus = types
+    .filter((t): t is typeof t & { moyenne: number } => t.moyenne !== null)
+    .sort((a, b) => (pire ? a.moyenne - b.moyenne : b.moyenne - a.moyenne));
+  // Moins de deux semaines : une moyenne par jour de la semaine ne reposerait que sur une seule date.
+  const moyennes = comptes.length >= 14 && connus.length > 1;
+  const manquants = v.couvertsParJour.size - comptes.length;
+  return blocChiffres("couverts", d, p, {
+    titre: "Couverts par jour",
+    texte: `Votre journée avec le ${pire ? "moins" : "plus"} de couverts : ${nomJour(date)} ${frDate(date)}, ${pluriel(record, "couvert")}.${
+      moyennes
+        ? ` En moyenne, le ${connus[0]!.nom} est le jour le ${pire ? "plus calme" : "plus chargé"} (${pluriel(connus[0]!.moyenne, "couvert")}), le ${connus.at(-1)!.nom} le ${pire ? "plus chargé" : "plus calme"} (${connus.at(-1)!.moyenne}).`
+        : ""
+    }`,
+    chiffres: [],
+    certitude: manquants ? "partielle" : "sure",
+    sources: v.couverts.sources,
+    aSavoir: manquants
+      ? [
+          `${pluriel(manquants, "jour")} sans nombre de couverts complet : ${manquants > 1 ? "ils ne sont pas comptés" : "il n'est pas compté"}.`,
+        ]
+      : [],
+    tableau: moyennes
+      ? {
+          colonnes: ["Jour", "Couverts en moyenne", "Jours comptés"],
+          nombres: [1, 2],
+          lignes: types.map((t) => [
+            majuscule(t.nom),
+            t.moyenne === null ? "Donnée manquante" : String(t.moyenne),
+            String(t.n),
+          ]),
+        }
+      : {
+          colonnes: ["Jour", "Couverts"],
+          nombres: [1],
+          lignes: jours.slice(0, 7).map(([j, n]) => [`${nomJour(j)} ${frDate(j)}`, String(n)]),
+        },
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 export const couverts: Reponseur = async (d) => {
+  const enCouverts = demandeJoursDeCouverts(d.texte) ? await joursDeCouverts(d) : null;
+  if (enCouverts) return enCouverts;
   const habituels = joursHabituels(d.texte);
   if (habituels) return ticketHabituel(d, habituels);
   const p = periodeDe(d, "couverts");
@@ -1077,8 +1140,10 @@ const manque = (r: OperatingResult) => [
       ]
     : []),
   ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
+  ...[sansFacture(r)].filter((x) => x !== null),
 ];
-const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
+const douteux = (r: OperatingResult) =>
+  r.missingCategories.length > 0 || achatsIncomplets(r) || sansFacture(r) !== null;
 
 /**
  * « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155).
@@ -2343,23 +2408,39 @@ export const seuil: Reponseur = async (d) => {
     connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
+  // « Avec un ticket à 45 € » : ce ticket TTC à la place du ticket actuel, le seuil en euros ne change pas.
+  const vise =
+    /(?<= |^)(?:tickets?|paniers?)(?: moyens?)? (?:\w+ ){0,3}?(\d{1,4}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/.exec(
+      d.texte,
+    );
+  const actuel = vise && connu ? (await ventes(d, p.period)).ticket : null;
+  const change =
+    vise && actuel && !absent(actuel) ? toDecimal(vise[1]!.replace(",", ".")).div(toDecimal(actuel.value!)) : null;
   // « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert.
   const servis = result.covers.value === null ? null : toDecimal(result.covers.value);
-  const enCouverts =
+  const parCouvert =
     connu &&
     servis?.gt(0) &&
     !absent(result.revenueHt) &&
-    /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
-      ? `Environ ${toDecimal(s.breakEvenRevenue.value!)
-          .times(servis)
-          .div(toDecimal(result.revenueHt.value!))
-          .toDecimalPlaces(0, D.ROUND_UP)
-          .toString()
-          .replace(
-            /\B(?=(\d{3})+$)/g,
-            " ",
-          )} couverts, à ${formatEUR(Money.of(result.revenueHt.value!).div(servis).round())} HT chacun en moyenne. `
-      : "";
+    (vise || /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte))
+      ? toDecimal(result.revenueHt.value!)
+          .div(servis)
+          .times(change ?? 1)
+      : null;
+  const nombre = (ventesHt: D) =>
+    ventesHt
+      .div(parCouvert!)
+      .toDecimalPlaces(0, D.ROUND_UP)
+      .toString()
+      .replace(/\B(?=(\d{3})+$)/g, " ");
+  const enCouverts = parCouvert?.gt(0)
+    ? `${change ? `Avec un ticket moyen de ${formatEUR(Money.of(vise![1]!.replace(",", ".")))} TTC (${valeur(actuel!)} aujourd'hui) : ` : ""}${
+        parJour ? `environ ${nombre(parJour.amount)} couverts par jour, soit ` : "environ "
+      }${nombre(toDecimal(s.breakEvenRevenue.value!))} couverts sur la période, à ${formatEUR(Money.of(parCouvert.toFixed(2)))} HT chacun en moyenne. `.replace(
+        /^e/,
+        "E",
+      )
+    : "";
   return blocChiffres("seuil", d, p, {
     texte: connu
       ? `${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`

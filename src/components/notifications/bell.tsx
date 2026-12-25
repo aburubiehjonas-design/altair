@@ -86,7 +86,7 @@ export function NotificationBell({ initial, href = "/notifications" }: { initial
         {/* En rem : la cloche et son compteur grandissent ensemble. Compteur calé sur l'icône, en haut à droite : posé sur
             le bouton, « 99+ » la recouvrait presque en entier. */}
         <span className="relative">
-          <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden />
+          <Bell className="h-4.5 w-4.5" aria-hidden />
           {n > 0 && (
             <span
               aria-hidden

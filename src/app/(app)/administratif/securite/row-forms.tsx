@@ -9,10 +9,11 @@ import { LazyDetails } from "@/components/ui/lazy-details";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { TOPICS } from "@/lib/admin/registers";
-import { DEVICE_KINDS, RESULTS, SAFETY_TOPICS } from "@/lib/admin/safety";
+import { DEVICE_KINDS, RESULTS, SAFETY_TOPICS, SAFETY_TRAININGS } from "@/lib/admin/safety";
 import type { SafetyRegister } from "@/lib/services/administratif/administratif-registre";
 import {
   addGearAction,
+  addTrainingAction,
   addVigilanceAction,
   archiveDeviceAction,
   cancelAccidentAction,
@@ -407,6 +408,57 @@ export function GearForm({ est, today }: { est: string; today: string }) {
 }
 
 /** Attestation reçue : d'un prestataire de la liste, ou d'un autre à choisir. */
+export function TrainingForm({ est, today }: { est: string; today: string }) {
+  const employees = useContext(People);
+  return (
+    <LazyDetails summary="Noter une formation" summaryClassName={opener}>
+      {() => (
+        <ActionForm
+          action={addTrainingAction}
+          hidden={{ establishmentId: est }}
+          submit="Noter la formation"
+          reset
+          uneFois
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="tr-e" label="Salarié" required>
+              <Select id="tr-e" name="employeeId" required defaultValue="">
+                <option value="">Choisir…</option>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="tr-c" label="Formation" required>
+              <Select id="tr-c" name="category" required defaultValue="">
+                <option value="">Choisir…</option>
+                {SAFETY_TRAININGS.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="tr-n" label="Nom, si autre formation">
+              <Input id="tr-n" name="title" maxLength={160} placeholder="Gestes et postures" />
+            </Field>
+            <Field id="tr-d" label="Faite le" required>
+              <Input id="tr-d" name="doneOn" type="date" required max={today} />
+            </Field>
+            <Field id="tr-o" label="Organisme">
+              <Input id="tr-o" name="provider" maxLength={160} />
+            </Field>
+            <Field id="tr-v" label="À renouveler le (secouriste : deux ans si vide)">
+              <Input id="tr-v" name="validUntil" type="date" />
+            </Field>
+          </div>
+        </ActionForm>
+      )}
+    </LazyDetails>
+  );
+}
 export function VigilanceForm({
   est,
   today,

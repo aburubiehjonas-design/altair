@@ -452,6 +452,22 @@ export const demandePlanningFait = (texte: string): boolean =>
 export const demandeParDate = (texte: string): boolean =>
   /(?<= |^)(?:jour (?:par|apres) jour|chaque jour)(?= |$)/.test(texte);
 
+const DES_CLIENTS = ici("couverts?|clients?|monde");
+const AUTRE_QUE_CLIENTS = ici(
+  "ca|chiffres?|ventes?|vendu\\w*|recettes?|euros?|tickets?|paniers?|reserv\\w*|equipe|serveurs?|extras?|heures?|midi|soir|services?|sera|seront|demain|prevu\\w*|prevoir|prevision|ouvr\\w*|ferm\\w*|pleut|pluie|meteo|avis|perdus?|satisf\\w*|content\\w*|mecontent\\w*",
+);
+/** « Quel jour j'ai le plus de couverts ? », « record de clients en novembre » : les jours comptés en couverts, et non en euros. */
+export const demandeJoursDeCouverts = (texte: string): boolean =>
+  DES_CLIENTS.test(texte) &&
+  !AUTRE_QUE_CLIENTS.test(texte) &&
+  (demandeRecord(texte) ||
+    ici(
+      "quels? jours?|(?:meilleure?|pire|plus (?:gros|grosse|fort|forte|calme|faible)|mauvaise?) (?:jour|journee)|jours? de (?:la )?semaine|(?:jour|journee) (?:ou|avec) .*(?:plus|moins)",
+    ).test(texte));
+/** « Combien de couverts par jour » : une moyenne de couverts, sans les ventes de chaque jour de la semaine. */
+export const demandeCouvertsParJour = (texte: string): boolean =>
+  DES_CLIENTS.test(texte) && !AUTRE_QUE_CLIENTS.test(texte) && ici("(?:par|chaque) jour(?:nee)?").test(texte);
+
 /** « Ma meilleure journée de l'année », « mon record » : une date précise, et non un jour type de la semaine. */
 export const demandeRecord = (texte: string): boolean =>
   ici(

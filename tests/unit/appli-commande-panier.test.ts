@@ -93,6 +93,10 @@ describe("Saisies gardées sur l'appareil", () => {
     expect(isRedirect(Object.assign(new Error("x"), { digest: "NEXT_REDIRECT;push;/a;303;" }))).toBe(true);
     expect(isRedirect(new TypeError("Failed to fetch"))).toBe(false);
   });
+  it("reprendre une réception ne remet pas les produits non validés à leur ancienne quantité (page 2 du bon lue depuis)", () => {
+    const d = { vals: { a: { q: "9", p: "3" }, b: { q: "0", p: "2" } }, temps: {}, extra: {}, done: ["a"] };
+    expect(parseReceptionDraft(JSON.stringify(d), ["a", "b"])!.vals).toEqual({ a: { q: "9", p: "3" } });
+  });
   it("relit un brouillon de réception et ignore un texte illisible ou d'autres lignes", () => {
     const d = { vals: { a: { q: "2", p: "3" }, vieux: { q: "1", p: "1" } }, temps: { a: "4" }, extra: {}, done: ["a"] };
     expect(parseReceptionDraft(JSON.stringify(d), ["a", "b"])).toEqual({

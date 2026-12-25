@@ -48,7 +48,7 @@ beforeAll(async () => {
     })
   ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
-  await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.9", userAgent: "vitest" });
   await createShift(A.ctx, {
     establishmentId: est,
     employeeId: lina,

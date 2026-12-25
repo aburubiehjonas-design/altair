@@ -9,9 +9,10 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentTenant } from "@/lib/db/tenant";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
-import { sansTraits, versPgm } from "@/lib/ocr/sans-traits";
+import { auNet, sansTraits, versPgm } from "@/lib/ocr/sans-traits";
 import { readPnm } from "@/lib/pdf-engine/page-raster";
 import { imageLooksWhole } from "@/lib/social/rules";
 
@@ -25,24 +26,36 @@ const TIMEOUT_MS = 90_000;
 /**
  * PERF-23 (audit performance du 19/12/2026) : une seule lecture à la fois par copie du serveur, sur un seul cœur
  * (`OMP_THREAD_LIMIT=1`), les suivantes attendent leur tour. Cinq bons envoyés ensemble ne prennent plus tout le
- * processeur pendant le service ; au-delà de OCR_MAX_WAITING en attente, la lecture est refusée avec un message clair.
+ * processeur pendant le service ; au-delà de OCR_MAX_WAITING en attente pour un même restaurant, la lecture est refusée
+ * avec un message clair. Chaque restaurant passe à son tour (C13-126) : la file était commune, un seul qui envoyait beaucoup
+ * de photos faisait refuser celles de tous les autres.
  */
 export const OCR_MAX_WAITING = 6;
+/** Tous restaurants réunis : chaque lecture en attente garde son fichier en mémoire. */
+export const OCR_MAX_WAITING_ALL = 24;
 let busy = false;
-const waiting: (() => void)[] = [];
-export async function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+const waiting: { who: string; go: () => void }[] = [];
+/** Restaurants servis depuis que la file n'est plus vide, le plus récent en dernier. */
+let served: string[] = [];
+export async function oneAtATime<T>(job: () => Promise<T>, who = currentTenant() ?? "serveur"): Promise<T> {
   if (busy) {
-    if (waiting.length >= OCR_MAX_WAITING)
+    if (waiting.length >= OCR_MAX_WAITING_ALL || waiting.filter((w) => w.who === who).length >= OCR_MAX_WAITING)
       throw new OcrError("Beaucoup de documents sont en cours de lecture : réessayez dans une minute.");
-    await new Promise<void>((resolve) => waiting.push(resolve));
+    await new Promise<void>((resolve) => waiting.push({ who, go: resolve }));
   }
   busy = true;
+  served = [...served.filter((x) => x !== who), who];
   try {
     return await job();
   } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else busy = false;
+    // Au restaurant servi il y a le plus longtemps ; à égalité, au premier arrivé.
+    const turns = waiting.map((w) => served.indexOf(w.who));
+    const [next] = waiting.splice(turns.indexOf(Math.min(...turns)), 1);
+    if (next) next.go();
+    else {
+      busy = false;
+      served = [];
+    }
   }
 }
 
@@ -114,39 +127,59 @@ function run(cmd: string, args: string[], input?: Buffer, cpu = OCR_MAX_CPU_SECO
   });
 }
 
-const tesseract = (file: string) =>
-  run("tesseract", [file, "stdout", "-l", "fra+eng", "--psm", "6", "-c", "preserve_interword_spaces=1"]);
+const tesseract = (file: string, columns = false) =>
+  run("tesseract", [
+    file,
+    "stdout",
+    "-l",
+    "fra+eng",
+    "--psm",
+    columns ? "4" : "6",
+    "-c",
+    "preserve_interword_spaces=1",
+  ]);
 
-/** Grand côté, en points, d'une photo remise au propre : au-delà, la lecture n'y gagne rien. */
-const CLEAN_SIDE = 2400;
+/**
+ * Grand côté, en points, d'une photo préparée pour la lecture. Sur une photo de téléphone, les caractères d'un bon font 20 points
+ * de haut : Tesseract y perdait les virgules (« 5,000 kg » lu « 5000 kg »). Agrandie, la même photo se lit trois fois mieux.
+ */
+const READ_SIDE = 3000;
 
-/** Photo décodée en gris, réduite si besoin, sans ses traits. */
-async function cleanPhoto(bytes: Uint8Array): Promise<Buffer> {
+/**
+ * Façon de lire : le document tel quel ; agrandi ; agrandi et sans les traits du tableau ; agrandi, colonne par colonne
+ * (tableau aux colonnes écartées).
+ */
+export type Reading = "tel quel" | "agrandi" | "sans traits" | "colonnes";
+
+/** Photo décodée en gris, remise au net et à la bonne taille (agrandie deux fois au plus), sans ses traits si demandé. */
+async function preparePhoto(bytes: Uint8Array, noRules: boolean): Promise<Buffer> {
   // Une photo coupée ferait planter tout le serveur au décodage, sans erreur rattrapable.
   if (!imageLooksWhole(bytes)) throw new OcrError("Photo incomplète : reprenez la photo du document.");
   const image = await loadImageSafe(bytes);
   const { createCanvas } = await import("@napi-rs/canvas");
-  const k = Math.min(1, CLEAN_SIDE / Math.max(image.width, image.height));
+  const k = Math.min(2, READ_SIDE / Math.max(image.width, image.height));
   const width = Math.max(1, Math.round(image.width * k)),
     height = Math.max(1, Math.round(image.height * k));
   const c = createCanvas(width, height).getContext("2d");
   c.fillStyle = "#fff";
   c.fillRect(0, 0, width, height);
+  c.imageSmoothingQuality = "high";
   c.drawImage(image, 0, 0, width, height);
   const rgba = c.getImageData(0, 0, width, height).data;
   const data = new Uint8Array(width * height);
   for (let i = 0; i < data.length; i++)
     data[i] = (rgba[4 * i]! * 77 + rgba[4 * i + 1]! * 150 + rgba[4 * i + 2]! * 29) >> 8;
-  return versPgm(sansTraits({ width, height, data }));
+  const gray = auNet({ width, height, data }, Math.max(1, Math.round(1.5 * k)));
+  return versPgm(noRules ? sansTraits(gray) : gray);
 }
 
 /** Texte d'une photo ou d'un PDF (texte du PDF s'il en contient, sinon pages converties en images puis lues). */
-export async function ocrDocument(bytes: Uint8Array, mime: OcrMime, clean = false): Promise<string> {
-  if (process.env.ALTAIR_OCR_TRANSPORT !== "mock") return oneAtATime(() => ocrNow(bytes, mime, clean));
-  return ocrNow(bytes, mime, clean);
+export async function ocrDocument(bytes: Uint8Array, mime: OcrMime, how: Reading = "tel quel"): Promise<string> {
+  if (process.env.ALTAIR_OCR_TRANSPORT !== "mock") return oneAtATime(() => ocrNow(bytes, mime, how));
+  return ocrNow(bytes, mime, how);
 }
 
-async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise<string> {
+async function ocrNow(bytes: Uint8Array, mime: OcrMime, how: Reading): Promise<string> {
   if (process.env.ALTAIR_OCR_TRANSPORT === "mock") {
     const s = Buffer.from(bytes).toString("latin1");
     const i = s.indexOf("ALTAIR-OCR:");
@@ -161,10 +194,10 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise
     // Image trop grande une fois décodée (une photo de 246 Ko peut faire 45 000 × 45 000 pixels) : refusée sans lecture.
     if (mime !== "application/pdf") {
       if (!safeToDecode(bytes)) throw new OcrError("Image trop grande pour être lue : reprenez une photo du bon.");
-      if (!clean) return await tesseract(src);
+      if (how === "tel quel") return await tesseract(src);
       const page = join(dir, "propre.pgm");
-      await writeFile(page, await cleanPhoto(bytes));
-      return await tesseract(page);
+      await writeFile(page, await preparePhoto(bytes, how === "sans traits"));
+      return await tesseract(page, how === "colonnes");
     }
     // PDF produit par un logiciel : le texte est déjà dedans, mise en page conservée.
     const text = await run(
@@ -174,6 +207,7 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise
       PDF_TEXT_CPU_SECONDS,
     ).catch(logged("tesseract", ""));
     if (text.length <= PDF_TEXT_MAX && hasWordThenDigit(text)) return text;
+    const clean = how === "sans traits";
     // PDF scanné : pages en images (2 400 pixels pour le grand côté, soit ~200 dpi pour un A4), puis OCR. Taille bornée
     // quelle que soit la page déclarée par le PDF (une page de 5 m de côté à 200 dpi = 40 000 × 40 000 pixels).
     // TIFF (PGM pour une page à remettre au propre) et non PNG : Poppler compresse le PNG au maximum, jusqu'à 16 s par page scannée.
@@ -194,7 +228,7 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise
       const gray = readPnm(await readFile(join(dir, p)));
       if (gray?.per === 1) await writeFile(join(dir, p), versPgm(sansTraits(gray)));
     }
-    for (const p of pages) out += `${await tesseract(join(dir, p))}\n`;
+    for (const p of pages) out += `${await tesseract(join(dir, p), how === "colonnes")}\n`;
     return out;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -202,20 +236,39 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, clean: boolean): Promise
 }
 
 /**
- * Meilleure de deux lectures : le document tel quel, puis, si `score` n'atteint pas `enough`, le document remis au propre (sans
- * les traits du tableau). La seconde ne remplace la première que si son score est meilleur ; son échec ne change rien.
+ * Lectures successives du même document, jusqu'à ce que `enough` soit atteint : agrandi, sans les traits du tableau, puis
+ * colonne par colonne. Seul l'échec de toutes les lectures est une erreur.
  */
+export async function ocrReadings(
+  bytes: Uint8Array,
+  mime: OcrMime,
+  enough: (texts: readonly string[]) => boolean,
+): Promise<string[]> {
+  // Photo que la mise à la taille refuse (format rare) : lue telle quelle, comme avant.
+  const texts = [await ocrDocument(bytes, mime, "agrandi").catch(() => ocrDocument(bytes, mime))];
+  for (const how of ["sans traits", "colonnes"] as const) {
+    if (enough(texts)) break;
+    const more = await ocrDocument(bytes, mime, how).catch(logged("lecture-suivante", ""));
+    if (more) texts.push(more);
+  }
+  return texts;
+}
+
+/** La lecture au meilleur `score` ; on ne relit que si `sufficient` n'est pas atteint. À score égal, la première est gardée. */
 export async function ocrBest(
   bytes: Uint8Array,
   mime: OcrMime,
   score: (text: string) => number,
-  enough: number,
+  sufficient: number,
 ): Promise<string> {
-  const first = await ocrDocument(bytes, mime);
-  const reached = score(first);
-  if (reached >= enough) return first;
-  const second = await ocrDocument(bytes, mime, true).catch(logged("lecture-sans-traits", ""));
-  return second && score(second) > reached ? second : first;
+  // Un scan de plusieurs pages est déjà à la bonne taille : deux lectures suffisent, la troisième ferait attendre pour rien.
+  const most = mime === "application/pdf" ? 2 : 3;
+  const texts = await ocrReadings(
+    bytes,
+    mime,
+    (all) => all.length >= most || Math.max(...all.map(score)) >= sufficient,
+  );
+  return texts.reduce((best, t) => (score(t) > score(best) ? t : best));
 }
 
 /** Réponse de Tesseract sur le sens de la page : degrés à tourner dans le sens des aiguilles, null si droite ou incertaine. */

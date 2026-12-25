@@ -87,7 +87,9 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
     titre: `${nom}, mois par mois`,
     texte:
       un && dernier && un !== dernier
-        ? `Le mois le plus ${haut ? "haut" : "bas"} : ${un.nom}, ${un.dit}${unite}. Le plus ${haut ? "bas" : "haut"} : ${dernier.nom}, ${dernier.dit}${unite}.`
+        ? un.n.equals(dernier.n)
+          ? `Le même montant chaque mois : ${un.dit}${unite}.`
+          : `Le mois le plus ${haut ? "haut" : "bas"} : ${un.nom}, ${un.dit}${unite}. Le plus ${haut ? "bas" : "haut"} : ${dernier.nom}, ${dernier.dit}${unite}.`
         : "Il faut au moins deux mois complets et connus : je ne peux pas les classer.",
     chiffres: [],
     certitude: classes.length < 2 ? "absente" : classes.length < xs.length ? "partielle" : "sure",

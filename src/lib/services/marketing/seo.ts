@@ -29,6 +29,7 @@ import { todayParis } from "@/lib/web/scope";
 import { DIRECTORY_CATALOG, detectListings, listingState } from "@/lib/seo/directories";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { openBookingToken } from "@/lib/services/reservations/online-booking";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { GOOGLE_LISTING_PROVIDER as GOOGLE_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 
@@ -216,11 +217,10 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const sp = schema.seoProfiles,
     rs = schema.reservationServices,
-    set = schema.reservationSettings,
     rep = schema.reputationSettings,
     rv = schema.reviews;
   const since = new Date(new Date(`${today}T00:00:00Z`).getTime() - 89 * 86_400_000).toISOString().slice(0, 10);
-  const [[profile], services, [booking], [repS], [reviews], listings] = await Promise.all([
+  const [[profile], services, bookingToken, [repS], [reviews], listings] = await Promise.all([
     dbx
       .select()
       .from(sp)
@@ -231,10 +231,7 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
       .where(
         and(eq(rs.organizationId, ctx.organizationId), eq(rs.establishmentId, establishmentId), eq(rs.active, true)),
       ),
-    dbx
-      .select({ enabled: set.onlineEnabled, token: set.onlineToken })
-      .from(set)
-      .where(and(eq(set.organizationId, ctx.organizationId), eq(set.establishmentId, establishmentId))),
+    openBookingToken(ctx.organizationId, establishmentId, dbx),
     dbx
       .select({ reviewUrl: rep.reviewUrl })
       .from(rep)
@@ -311,7 +308,7 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     links: profile?.links ?? {},
     keywords: profile?.keywords ?? [],
     hours: shownHours(googleWeek, openingHours(services)),
-    bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
+    bookingUrl: bookingToken && origin ? `${origin}/reserver/${bookingToken}` : null,
   };
   const hash = napHash(input);
   // Empreinte des vérifications faites avant que la fiche Google complète la fiche ALTAIR : elles restent valables.

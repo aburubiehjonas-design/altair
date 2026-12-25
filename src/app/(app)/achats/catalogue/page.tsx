@@ -82,7 +82,7 @@ export default async function CataloguePage({
             <Select
               name="e"
               defaultValue={est}
-              className="h-10 max-w-[9.5rem] truncate text-sm sm:max-w-none"
+              className="h-10 max-w-38 truncate text-sm sm:max-w-none"
               aria-label="Établissement"
             >
               {scope.establishments.map((e) => (

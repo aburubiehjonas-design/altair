@@ -144,6 +144,25 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
+type OfferAmount = Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit">;
+type PricedOffer = OfferAmount & Pick<OfferRow, "id" | "priceDate">;
+type OfferPriceSource = "manual" | "import" | "demande_prix";
+const samePrice = (offer: OfferAmount, before?: OfferAmount | null) =>
+  !!before &&
+  new D(before.priceHt).eq(offer.priceHt) &&
+  new D(before.contentQuantity).eq(offer.contentQuantity) &&
+  before.contentUnit === offer.contentUnit;
+const pricePoint = (ctx: AccessContext, offer: PricedOffer, source: OfferPriceSource) => ({
+  organizationId: ctx.organizationId,
+  offerId: offer.id,
+  priceHt: offer.priceHt,
+  contentQuantity: offer.contentQuantity,
+  contentUnit: offer.contentUnit,
+  effectiveDate: offer.priceDate ?? today(),
+  source,
+  createdBy: ctx.userId,
+});
+
 /**
  * Historique des prix d'offre (K-120) : ajoute un point si le prix ou le contenu a changé (ou à la création). Appelée dans la
  * transaction de l'écriture d'origine (droits et organisation déjà vérifiés). Aussi utilisée par l'import de mercuriale.
@@ -152,30 +171,28 @@ export async function recordOfferPriceUnchecked(
   tx: Tx | DB,
   ctx: AccessContext,
   offer: OfferRow,
-  source: "manual" | "import" | "demande_prix",
-  before?: Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit"> | null,
+  source: OfferPriceSource,
+  before?: OfferAmount | null,
   note: { priceKind?: PriceKind | null; reason?: string | null } = {},
 ) {
-  if (
-    before &&
-    new D(before.priceHt).eq(offer.priceHt) &&
-    new D(before.contentQuantity).eq(offer.contentQuantity) &&
-    before.contentUnit === offer.contentUnit
-  )
-    return false;
+  if (samePrice(offer, before)) return false;
   await tx.insert(schema.supplierOfferPrices).values({
-    organizationId: ctx.organizationId,
-    offerId: offer.id,
-    priceHt: offer.priceHt,
-    contentQuantity: offer.contentQuantity,
-    contentUnit: offer.contentUnit,
-    effectiveDate: offer.priceDate ?? today(),
-    source,
+    ...pricePoint(ctx, offer, source),
     priceKind: note.priceKind ?? null,
     reason: note.reason ?? null,
-    createdBy: ctx.userId,
   });
   return true;
+}
+
+/** Même historique pour une mercuriale entière, écrit par lots de 500 (C12-121). */
+export async function recordOfferPricesUnchecked(
+  tx: Tx | DB,
+  ctx: AccessContext,
+  changes: { offer: PricedOffer; before?: OfferAmount | null }[],
+  source: OfferPriceSource,
+) {
+  const rows = changes.filter((c) => !samePrice(c.offer, c.before)).map((c) => pricePoint(ctx, c.offer, source));
+  for (let i = 0; i < rows.length; i += 500) await tx.insert(schema.supplierOfferPrices).values(rows.slice(i, i + 500));
 }
 
 /**

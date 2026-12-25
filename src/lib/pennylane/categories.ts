@@ -298,7 +298,7 @@ const normName = (v: string | null | undefined) =>
     .replace(LEGAL, " ")
     .replace(/\s+/g, " ")
     .trim();
-const sameSupplier = (a: string | null, b: string | null) => {
+export const sameSupplier = (a: string | null, b: string | null) => {
   const x = normName(a),
     y = normName(b);
   return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))));
@@ -577,10 +577,12 @@ export function pennylaneChargeLines(input: {
     m.set(inv.establishmentId, l);
   };
   const latestBefore = (m: typeof statements, inv: PennylaneInvoiceInput) => {
-    let best: string | null = null;
-    for (const s of m.get(inv.establishmentId) ?? [])
-      if (s.date < inv.date && (!best || s.date > best) && sameSupplier(s.supplier, inv.thirdParty)) best = s.date;
-    return best;
+    // Bornes rangées dans l'ordre des dates : la première trouvée en partant de la fin est la plus récente. Tout relire pour
+    // chaque pièce figeait le serveur sur un gros historique (C12-115).
+    const bounds = m.get(inv.establishmentId) ?? [];
+    for (let i = bounds.length - 1; i >= 0; i--)
+      if (bounds[i]!.date < inv.date && sameSupplier(bounds[i]!.supplier, inv.thirdParty)) return bounds[i]!.date;
+    return null;
   };
   for (const inv of ordered) {
     const ht = supplierInvoiceHt(inv.raw);
@@ -695,13 +697,17 @@ export function pennylaneChargeLines(input: {
       // Pièces positives du fournisseur dans la fenêtre, de la plus récente à la plus ancienne : une facture ordinaire
       // postérieure au vrai relevé précédent ne masque pas la borne de celui-ci.
       const lo = window[0]?.date ?? inv.date;
-      const plain = (positives.get(inv.establishmentId) ?? [])
-        .filter((s) => s.date < inv.date && s.date >= lo && sameSupplier(s.supplier, inv.thirdParty))
-        .map((s) => s.date)
-        .sort()
-        .reverse()
-        .slice(0, 5);
-      const deliveries = [after(latestBefore(statements, inv)), ...plain.map(after), window].find(matches) ?? null;
+      const bounds = window.length < 2 ? [] : (positives.get(inv.establishmentId) ?? []);
+      const plain: string[] = [];
+      // Même ordre des dates que ci-dessus : on remonte depuis la fin et on s'arrête au bord de la fenêtre.
+      for (let i = bounds.length - 1; i >= 0 && bounds[i]!.date >= lo && plain.length < 5; i--)
+        if (bounds[i]!.date < inv.date && sameSupplier(bounds[i]!.supplier, inv.thirdParty))
+          plain.push(bounds[i]!.date);
+      // Un relevé couvre au moins deux livraisons : en dessous, aucun ensemble ne peut correspondre.
+      const deliveries =
+        window.length < 2
+          ? null
+          : ([after(latestBefore(statements, inv)), ...plain.map(after), window].find(matches) ?? null);
       if (deliveries) {
         for (const d of deliveries) statementUsed.add(d.invoiceId);
         pushBound(statements, inv);

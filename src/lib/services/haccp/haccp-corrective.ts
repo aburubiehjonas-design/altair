@@ -35,7 +35,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const CA = schema.haccpCorrectiveActions;
 
 export type OpenInput = {
@@ -962,6 +962,8 @@ export const REMINDER_STEPS = [
   { key: "72h", hours: 72, direction: true },
 ] as const;
 const REMINDER_LOOKBACK_DAYS = 30;
+/** Établissements lus à la fois. */
+const REMINDER_BATCH = 100;
 
 export function reminderStep(detectedAt: Date, now: Date) {
   const h = (now.getTime() - detectedAt.getTime()) / 3_600_000;
@@ -978,86 +980,100 @@ export async function runCorrectiveReminders(
 ): Promise<{ sent: number; establishments: number }> {
   const A = schema.haccpLateAlerts;
   const since = new Date(now.getTime() - REMINDER_LOOKBACK_DAYS * 86_400_000);
-  const open = await dbx
-    .select({
-      id: CA.id,
-      org: CA.organizationId,
-      est: CA.establishmentId,
-      title: CA.title,
-      detectedAt: CA.detectedAt,
-      proposed: CA.proposedAt,
-      estName: schema.establishments.name,
-    })
-    .from(CA)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, CA.establishmentId))
-    .where(
-      and(
-        isNull(CA.closedAt),
-        // Société suspendue (C16-126) : la relance partira à sa réouverture au lieu d'être notée sans être partie.
-        organisationOuverte(CA.organizationId),
-        gte(CA.detectedAt, since),
-        lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
-      ),
-    )
-    .orderBy(CA.detectedAt)
-    .limit(5000);
-  const byEst = new Map<string, typeof open>();
-  for (const r of open) byEst.set(r.est, [...(byEst.get(r.est) ?? []), r]);
+  const aRappeler = and(
+    isNull(CA.closedAt),
+    // Société suspendue (C16-126) : la relance partira à sa réouverture au lieu d'être notée sans être partie.
+    organisationOuverte(CA.organizationId),
+    gte(CA.detectedAt, since),
+    lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
+  );
+  // Lus par lots d'établissements (C12-111) : un plafond commun de 5 000 écarts, les plus anciens d'abord, laissait les écarts
+  // récents de tout le monde sans relance dès que quelques restaurants n'en fermaient plus.
+  const concernes = (await dbx.selectDistinct({ id: CA.establishmentId }).from(CA).where(aRappeler)).map((x) => x.id);
   const suite = chacun("écarts HACCP ouverts");
   let sent = 0,
     touched = 0;
-  for (const [est, rows] of byEst) {
-    await suite.essayer(`établissement ${est}`, async () => {
-      const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
-      if (!due.length) return;
-      // Marque et message ensemble (C12-027) : une coupure entre les deux perdait la relance pour toujours.
-      await dbx.transaction(async (tx) => {
-        const inserted = await tx
-          .insert(A)
-          .values(
-            due.map(({ r, step }) => ({
-              organizationId: r.org,
-              establishmentId: est,
-              day: parisDay(new Date(r.detectedAt)),
-              taskKey: `ca:${r.id}:${step.key}`,
-              title: r.title.slice(0, 200),
-            })),
-          )
-          .onConflictDoNothing()
-          .returning({ k: A.taskKey });
-        const keys = new Set(inserted.map((x) => x.k));
-        const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
-        if (!fresh.length) return;
-        touched++;
-        const org = fresh[0]!.r.org,
-          name = fresh[0]!.r.estName;
-        const managers = await membersWith(tx, org, "haccp.manage", est);
-        const direction = fresh.some((x) => x.step.direction) ? await membersWith(tx, org, "members.manage", est) : [];
-        const who = [...new Set([...managers, ...direction])];
-        // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
-        const all = [...fresh, ...due.filter((x) => !fresh.includes(x))];
-        const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
-        const href = `/haccp/actions-correctives?e=${est}`;
-        await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
-        await dispatchNotification(tx, org, who, {
-          category: "hygiene",
-          kind: "ecart_en_retard",
-          title:
-            all.length === 1
-              ? `Écart ouvert ${age} ${aLieu(name)} : ${all[0]!.r.title}`.slice(0, 200)
-              : `${all.length} écarts HACCP ouverts ${aLieu(name)}, le plus ancien ${age}`,
-          // Au-delà de quatre, le compte suffit : la liste complète est sur la page.
-          body: [
-            ...all
-              .slice(0, 4)
-              .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`.slice(0, 100)),
-            ...(all.length > 4 ? [`et ${pluriel(all.length - 4, "autre")}`] : []),
-          ].join(" · "),
-          href,
+  for (let i = 0; i < concernes.length; i += REMINDER_BATCH) {
+    const lot = concernes.slice(i, i + REMINDER_BATCH);
+    const open = await dbx
+      .select({
+        id: CA.id,
+        org: CA.organizationId,
+        est: CA.establishmentId,
+        title: CA.title,
+        detectedAt: CA.detectedAt,
+        proposed: CA.proposedAt,
+        estName: schema.establishments.name,
+      })
+      .from(CA)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, CA.establishmentId))
+      .where(and(aRappeler, inArray(CA.establishmentId, lot)))
+      .orderBy(CA.detectedAt);
+    const byEst = new Map<string, typeof open>();
+    for (const r of open) {
+      const list = byEst.get(r.est);
+      if (list) list.push(r);
+      else byEst.set(r.est, [r]);
+    }
+    for (const [est, rows] of byEst) {
+      await suite.essayer(`établissement ${est}`, async () => {
+        const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
+        if (!due.length) return;
+        // Marque et message ensemble (C12-027) : une coupure entre les deux perdait la relance pour toujours.
+        await dbx.transaction(async (tx) => {
+          // Par paquets (règle 23) : au-delà de 13 000 écarts, une seule écriture dépassait la limite de la base (C12-116).
+          const keys = new Set<string>();
+          for (let k = 0; k < due.length; k += 500) {
+            const inserted = await tx
+              .insert(A)
+              .values(
+                due.slice(k, k + 500).map(({ r, step }) => ({
+                  organizationId: r.org,
+                  establishmentId: est,
+                  day: parisDay(new Date(r.detectedAt)),
+                  taskKey: `ca:${r.id}:${step.key}`,
+                  title: r.title.slice(0, 200),
+                })),
+              )
+              .onConflictDoNothing()
+              .returning({ k: A.taskKey });
+            for (const x of inserted) keys.add(x.k);
+          }
+          const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
+          if (!fresh.length) return;
+          touched++;
+          const org = fresh[0]!.r.org,
+            name = fresh[0]!.r.estName;
+          const managers = await membersWith(tx, org, "haccp.manage", est);
+          const direction = fresh.some((x) => x.step.direction)
+            ? await membersWith(tx, org, "members.manage", est)
+            : [];
+          const who = [...new Set([...managers, ...direction])];
+          // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
+          const all = [...fresh, ...due.filter(({ r, step }) => !keys.has(`ca:${r.id}:${step.key}`))];
+          const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
+          const href = `/haccp/actions-correctives?e=${est}`;
+          await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
+          await dispatchNotification(tx, org, who, {
+            category: "hygiene",
+            kind: "ecart_en_retard",
+            title:
+              all.length === 1
+                ? `Écart ouvert ${age} ${aLieu(name)} : ${all[0]!.r.title}`.slice(0, 200)
+                : `${all.length} écarts HACCP ouverts ${aLieu(name)}, le plus ancien ${age}`,
+            // Au-delà de quatre, le compte suffit : la liste complète est sur la page.
+            body: [
+              ...all
+                .slice(0, 4)
+                .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`.slice(0, 100)),
+              ...(all.length > 4 ? [`et ${pluriel(all.length - 4, "autre")}`] : []),
+            ].join(" · "),
+            href,
+          });
+          sent += fresh.length;
         });
-        sent += fresh.length;
       });
-    });
+    }
   }
   suite.conclure();
   return { sent, establishments: touched };

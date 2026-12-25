@@ -4,7 +4,7 @@ import { Printer } from "lucide-react";
 import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ACCIDENT_NOTE, deviceLabel, resultLabel } from "@/lib/admin/safety";
+import { ACCIDENT_NOTE, deviceLabel, resultLabel, safetyTrainingLabel } from "@/lib/admin/safety";
 import {
   retiredSafetyDevices,
   safetyRegister,
@@ -16,6 +16,7 @@ import {
   type SupplierVigilance,
   type WorkGear,
 } from "@/lib/services/administratif/administratif-remises";
+import { safetyTrainings, type SafetyTrainingRow } from "@/lib/services/administratif/administratif-formations";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -30,9 +31,11 @@ import {
   addAccidentAction,
   addDeviceAction,
   addEntryAction,
+  cancelTrainingAction,
   restoreAccidentAction,
   restoreDeviceAction,
   restoreEntryAction,
+  restoreTrainingAction,
 } from "./actions";
 import {
   AccidentCorrect,
@@ -44,6 +47,7 @@ import {
   EntryFields,
   GearForm,
   PeopleProvider,
+  TrainingForm,
   VigilanceForm,
 } from "./row-forms";
 import { small } from "./styles";
@@ -214,6 +218,14 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
         </>
       ) : (
         <>
+          {a.stopOn && (
+            <div className="my-2" data-accident-stop>
+              <Alert tone="warning" title="Cet accident n'est plus bénin">
+                Un arrêt de travail est noté à partir du {fr(a.stopOn)}. Déclarez l&apos;accident à la CPAM, si ce
+                n&apos;est pas déjà fait, en indiquant qu&apos;il était au registre. Gardez cette ligne.
+              </Alert>
+            </div>
+          )}
           <AccidentCorrect a={a} today={today} />
           <CancelRow id={a.id} of="accident" />
         </>
@@ -225,20 +237,41 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
 function AccidentsCard({
   accidents,
   duerpBefore,
+  toDeclare,
   est,
   today,
 }: {
   accidents: NonNullable<SafetyRegister["accidents"]>;
+  toDeclare: string | null;
   duerpBefore: string | null;
   est: string;
   today: string;
 }) {
   return (
-    <Card className="mb-5" data-safety-accidents>
+    <Card id="accidents" className="mb-5 scroll-mt-20" data-safety-accidents>
       <CardTitle hint="Visible seulement par les personnes qui gèrent la conformité">
         Accidents bénins ({accidents.filter((a) => !a.cancelledAt).length})
       </CardTitle>
       <p className="mb-2 text-xs text-muted">{ACCIDENT_NOTE}</p>
+      {toDeclare && (
+        <div className="mb-3" data-accident-declare>
+          <Alert tone="warning" title="Accident avec arrêt : à déclarer sous 48 heures">
+            <p>
+              Un arrêt pour accident du travail ou de trajet, à partir du {fr(toDeclare)}, vient d&apos;être noté dans
+              les absences. ALTAIR ne fait pas la déclaration. Dimanches et jours fériés ne comptent pas dans les 48
+              heures. Déjà déclaré ? Ce rappel s&apos;éteint seul en quelques jours.
+            </p>
+            <a
+              href="https://www.net-entreprises.fr/"
+              target="_blank"
+              rel="noopener"
+              className={linkButton("secondary", "mt-2")}
+            >
+              Ouvrir net-entreprises.fr
+            </a>
+          </Alert>
+        </div>
+      )}
       {duerpBefore && (
         <div className="mb-3" data-accident-duerp>
           <Alert tone="info" title="Un accident peut révéler un risque à ajouter">
@@ -336,6 +369,59 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
   );
 }
 
+function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: string; today: string }) {
+  return (
+    <Card className="mb-5 scroll-mt-24" id="formations" data-safety-trainings>
+      <CardTitle hint="Secouristes, incendie, habilitation électrique : l'attestation se range dans la fiche du salarié">
+        Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced).length})
+      </CardTitle>
+      {rows.length ? (
+        <LongList
+          first={5}
+          rows={rows.map((r) => (
+            <li
+              key={r.id}
+              className={`py-2.5 text-sm ${r.cancelled || r.replaced ? "text-muted" : ""}`}
+              data-training={r.category}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 break-words font-medium">
+                  {r.employeeName}{" "}
+                  <span className="font-normal text-muted">· {safetyTrainingLabel(r.category, r.title)}</span>
+                </p>
+                {(r.state === "expired" || r.state === "soon") && (
+                  <Badge tone={DUE[r.state].tone}>{r.state === "expired" ? "À renouveler" : "Bientôt"}</Badge>
+                )}
+              </div>
+              <p className="break-words text-xs text-muted">
+                {[
+                  r.doneOn ? `faite le ${fr(r.doneOn)}` : "Donnée manquante",
+                  r.provider,
+                  r.validUntil && !r.replaced && `à renouveler le ${fr(r.validUntil)}`,
+                  r.replaced && "remplacée par une plus récente",
+                  r.cancelled && "annulée",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <ActionForm
+                action={r.cancelled ? restoreTrainingAction : cancelTrainingAction}
+                hidden={{ id: r.id }}
+                submit={r.cancelled ? "Remettre au registre" : "Annuler"}
+                confirm={r.cancelled ? undefined : "Annuler cette formation ? Vous pourrez la remettre."}
+                buttonClass={small}
+              />
+            </li>
+          ))}
+        />
+      ) : (
+        <p className="text-sm text-muted">Aucune formation notée.</p>
+      )}
+      <TrainingForm est={est} today={today} />
+    </Card>
+  );
+}
+
 const VIGILANCE = {
   manquante: { tone: "warning", label: "À demander" },
   echue: { tone: "danger", label: "À redemander" },
@@ -394,7 +480,7 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, people, retired, gear, vigilance] = await Promise.all([
+  const [r, people, retired, gear, vigilance, trainings] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
     manage
       ? db
@@ -406,6 +492,7 @@ export default async function SafetyPage({
     manage ? retiredSafetyDevices(s.ctx, est.id) : [],
     manage ? workGear(s.ctx, est.id, today) : [],
     manage ? supplierVigilance(s.ctx, est.id, today) : null,
+    manage ? safetyTrainings(s.ctx, est.id, today) : [],
   ]);
   const names = people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }));
   return (
@@ -443,13 +530,24 @@ export default async function SafetyPage({
               <GearCard gear={gear} est={est.id} today={today} />
             </PeopleProvider>
           )}
+          {(names.length > 0 || trainings.length > 0) && (
+            <PeopleProvider people={names}>
+              <TrainingsCard rows={trainings} est={est.id} today={today} />
+            </PeopleProvider>
+          )}
           {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
         </div>
         <div className="min-w-0">
           <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
           {r.accidents && (
             <PeopleProvider people={names}>
-              <AccidentsCard accidents={r.accidents} duerpBefore={r.duerpBefore} est={est.id} today={today} />
+              <AccidentsCard
+                accidents={r.accidents}
+                toDeclare={r.toDeclare}
+                duerpBefore={r.duerpBefore}
+                est={est.id}
+                today={today}
+              />
             </PeopleProvider>
           )}
         </div>

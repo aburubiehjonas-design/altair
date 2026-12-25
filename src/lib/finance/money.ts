@@ -4,6 +4,8 @@ export type Currency = "EUR";
 
 /** Nombre de décimales légales par devise (ISO 4217). */
 const MINOR_UNITS: Record<Currency, number> = { EUR: 2 };
+/** Centimes dans une unité : calculé une fois, `pow` coûtait plus que la conversion elle-même (C12-115). */
+const MINOR_FACTOR: Record<Currency, D> = { EUR: new D(10).pow(MINOR_UNITS.EUR) };
 
 /**
  * Montant monétaire immuable à précision intermédiaire élevée.
@@ -24,7 +26,7 @@ export class Money {
   /** Construit depuis des unités mineures entières (centimes). */
   static fromMinor(minor: bigint | number, currency: Currency = "EUR"): Money {
     const m = toDecimal(minor, "unités mineures");
-    return new Money(m.div(new D(10).pow(MINOR_UNITS[currency])), currency);
+    return new Money(m.div(MINOR_FACTOR[currency]), currency);
   }
 
   private assertSame(other: Money): void {
@@ -56,14 +58,14 @@ export class Money {
    * demi-centime exact tombait au centime du dessous (C19-203). Vingt décimales : aucun montant réel n'en porte autant.
    */
   private settled(): D {
-    return this.amount.toDecimalPlaces(20, D.ROUND_HALF_UP);
+    return this.amount.decimalPlaces() <= 20 ? this.amount : this.amount.toDecimalPlaces(20, D.ROUND_HALF_UP);
   }
   /** Arrondi réglementaire à l'unité mineure, demi vers le haut (arrondi commercial). */
   round(): Money {
     return new Money(this.settled().toDecimalPlaces(MINOR_UNITS[this.currency], D.ROUND_HALF_UP), this.currency);
   }
   toMinor(): bigint {
-    const r = this.settled().times(new D(10).pow(MINOR_UNITS[this.currency])).toDecimalPlaces(0, D.ROUND_HALF_UP);
+    const r = this.settled().times(MINOR_FACTOR[this.currency]).toDecimalPlaces(0, D.ROUND_HALF_UP);
     return BigInt(r.toFixed(0));
   }
   isZero(): boolean {

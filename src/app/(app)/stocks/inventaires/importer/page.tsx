@@ -18,7 +18,14 @@ export default async function ImportInventoryPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const items = (await listItems(s.ctx))
     .filter((i) => !i.archivedAt)
-    .map((i) => ({ id: i.id, name: i.name, unit: i.unit }));
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      unit: i.unit,
+      packSize: i.packSize,
+      netQuantity: i.netQuantity,
+      netUnit: i.netUnit,
+    }));
   return (
     <>
       <PageHeader
