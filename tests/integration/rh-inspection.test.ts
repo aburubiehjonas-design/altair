@@ -32,6 +32,7 @@ import {
 } from "@/lib/services/team/rh-inspection";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { addMonths } from "@/lib/team/inspection-pack";
+import { listPayslips } from "@/lib/services/administratif/administratif-paie";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -432,5 +433,53 @@ describe("dossier de contrôle : tout le personnel de la période (C02-059, C02-
     // Une seule ligne par personne dans le dossier.
     const all = (await rhInspectionCheck(A.ctx, est, { from: PREV, to: CUR })).rows.filter((r) => r.id === lou);
     expect(all).toHaveLength(1);
+  });
+});
+
+describe("bulletins de paie du dossier Administratif (C05-071)", () => {
+  it("un bulletin suit le restaurant du mois travaillé, pas celui d'aujourd'hui", async () => {
+    const [{ companyId } = { companyId: "" }] = await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est));
+    const arrivee = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Trois" })).id;
+    const M = addMonths(CUR, -3);
+    const mois = [M, addMonths(M, 1), addMonths(M, 2)] as const;
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Mina",
+      birthName: "Mutée",
+      gender: "F",
+      birthDate: "1995-04-02",
+      nationality: "française",
+      contract: {
+        kind: "cdi",
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+        startDate: `${addMonths(M, -2)}-01`,
+      } as never,
+    });
+    for (const period of mois)
+      await uploadEmployeeFile(A.ctx, id, {
+        category: "bulletin",
+        title: `Bulletin ${period}`,
+        period,
+        fileName: `bulletin-${period}.pdf`,
+        bytes: pdf(period),
+      });
+    const lus = async (e: string) =>
+      (await listPayslips(A.ctx, e, { from: mois[0], to: mois[2] }))
+        .filter((x) => x.employee.includes("Mina"))
+        .map((x) => x.period);
+    expect(await lus(est)).toEqual([...mois]);
+    await db.transaction(async (tx) => {
+      await moveEmployee(tx, A.ctx, { id, userId: null, establishmentId: est }, arrivee, `${mois[1]}-15`);
+      await tx.update(schema.employees).set({ establishmentId: arrivee }).where(eq(schema.employees.id, id));
+    });
+    // Le mois de la mutation compte des deux côtés.
+    expect(await lus(est)).toEqual([mois[0], mois[1]]);
+    expect(await lus(arrivee)).toEqual([mois[1], mois[2]]);
   });
 });
