@@ -58,7 +58,12 @@ export function RoundForm({
   rows: RoundRow[];
   canManage?: boolean;
 }) {
-  const [s, setS] = useState<{ status: "idle" | "success" | "error"; message: string | null }>({
+  const [s, setS] = useState<{
+    status: "idle" | "success" | "error";
+    message: string | null;
+    /** Équipement à corriger : le motif s'écrit aussi sur sa carte. */
+    fautif?: string;
+  }>({
     status: "idle",
     message: null,
   });
@@ -114,6 +119,7 @@ export function RoundForm({
       setS({
         status: "error",
         message: `${name} : « ${wrong.temperature.replace("-", "−")} » n'est pas une température possible (−60 à 300 °C). Corrigez la valeur.`,
+        fautif: wrong.equipmentId,
       });
       form
         .querySelector<HTMLElement>(`[name="t:${wrong.equipmentId}"]`)
@@ -130,7 +136,11 @@ export function RoundForm({
     });
     if (vague) {
       const name = rows.find((r) => r.id === vague.equipmentId)?.name ?? "Équipement";
-      setS({ status: "error", message: `${name} : ${correctiveTextProblem(vague.correctiveAction)}` });
+      setS({
+        status: "error",
+        message: `${name} : ${correctiveTextProblem(vague.correctiveAction)}`,
+        fautif: vague.equipmentId,
+      });
       const field = form.querySelector<HTMLElement>(`[name="a:${vague.equipmentId}"]`);
       field?.closest("li")?.scrollIntoView({ block: "center" });
       field?.focus({ preventScroll: true });
@@ -248,7 +258,14 @@ export function RoundForm({
       )}
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {rows.map((r) => (
-          <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} draft={kept?.draft[r.id]} />
+          <Row
+            key={r.id}
+            r={r}
+            hidden={!visible(r)}
+            canManage={canManage}
+            draft={kept?.draft[r.id]}
+            faute={s.fautif === r.id ? s.message : null}
+          />
         ))}
       </ul>
       {/* Audit applis AP2-06 (v0.741) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
@@ -414,11 +431,13 @@ function Row({
   hidden,
   canManage,
   draft,
+  faute,
 }: {
   r: RoundRow;
   hidden?: boolean;
   canManage: boolean;
   draft?: RoundDraft[string];
+  faute?: string | null;
 }) {
   // « Sonde connectée » d'office quand une sonde active est reliée ; « Manuel » reste toujours possible (sonde muette, contrôle croisé…).
   const [mode, setMode] = useState<"sonde" | "manuel">(!draft && r.sensor && !r.sensor.silent ? "sonde" : "manuel");
@@ -442,6 +461,16 @@ function Row({
       data-round-fait={folded ? "" : undefined}
       className={`rounded-2xl border bg-surface p-4 shadow-xs ${out ? "border-danger" : "border-border"}`}
     >
+      {/* Tour 63 : téléphone couché ou clavier ouvert, la barre du bas (et son message) reste au bout de la liste. L'écran
+          remontait à la carte fautive sans rien dire. Aux autres hauteurs, le message collé en bas suffit. */}
+      {faute && (
+        <p
+          className="mb-3 hidden rounded-xl bg-danger px-3 py-2 text-sm font-semibold text-white [@media(max-height:520px)]:block"
+          data-round-faute
+        >
+          {faute}
+        </p>
+      )}
       <input type="hidden" name="equipmentId" value={r.id} />
       <input type="hidden" name={`t:${r.id}`} value={mode === "manuel" ? value : ""} />
       <div className="flex flex-wrap items-start justify-between gap-2">
