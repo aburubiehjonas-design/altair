@@ -375,6 +375,17 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     }
   });
 
+  it("une capture chargée au défilement prend sa largeur réelle, jamais une capture chargée tout de suite (tour 41)", async () => {
+    const { shotSizes } = await import("@/lib/site/shots");
+    expect(shotSizes("280px")).toBe("auto, 280px");
+    expect(shotSizes("280px", true)).toBe("280px");
+    for (const f of ["parts", "explorers"]) {
+      const code = readFileSync(`src/components/site/${f}.tsx`, "utf8");
+      const srcSets = code.match(/srcSet=\{shotSrcSet\(/g)?.length;
+      expect(code.match(/sizes=\{shotSizes\(/g)?.length, f).toBe(srcSets);
+    }
+  });
+
   it("titres et descriptions tiennent dans un résultat Google (SV-13)", async () => {
     const { GUIDES } = await import("@/lib/site/guides");
     const items = [
