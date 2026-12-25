@@ -15,6 +15,9 @@ import { parseBbox } from "./redact";
 export type Line = { p: number; x: number; y: number; w: number; h: number };
 type Word = { x0: number; y0: number; x1: number; y1: number; text: string };
 
+/** Mots à cheval sur le bord d'une ligne corrigée, au plus. */
+const CUT_MAX = 1000;
+
 /**
  * Les mots restés sont-ils exactement ceux d'avant, moins ceux des lignes retirées ? Un mot à cheval (« Modèle, » dont seul
  * « Modèle » est dans la ligne) doit garder juste ce qui dépasse. `inside` : part du mot, de 0 à 1, couverte par une ligne,
@@ -44,18 +47,19 @@ export function onlyLinesGone(
     left.set(key(w), n - 1);
     rest--;
   }
-  if (!gone) return false;
+  // Une ligne corrigée coupe quelques mots, jamais des milliers : la comparaison deux à deux bloquerait le serveur (C13-116).
+  if (!gone || cut.length > CUT_MAX) return false;
   // Ce qui reste d'un mot à cheval : son début ou sa fin, à la même place.
   for (const { w, share, from } of cut) {
     const slack = 1 + 0.15 * (w.x1 - w.x0);
     const edge = from === "debut" ? w.x0 + share * (w.x1 - w.x0) : w.x0;
     const found = after.find(
       (a) =>
-        (left.get(key(a)) ?? 0) > 0 &&
+        Math.abs(a.y0 - w.y0) < 1 &&
+        Math.abs(a.x0 - edge) < slack &&
         a.text.length < w.text.length &&
         (from === "debut" ? w.text.endsWith(a.text) : w.text.startsWith(a.text)) &&
-        Math.abs(a.y0 - w.y0) < 1 &&
-        Math.abs(a.x0 - edge) < slack,
+        (left.get(key(a)) ?? 0) > 0,
     );
     if (!found) return false;
     left.set(key(found), left.get(key(found))! - 1);

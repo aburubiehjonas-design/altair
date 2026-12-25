@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,13 +15,15 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
 import { GLOSSARY, HELP_AREAS, guidesForPage, searchHelp, termsForPage } from "@/lib/help";
-import { guidesOf, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import { elsewhereGuide, guidesOf, lockedGuide, otherModuleGuide } from "@/lib/help/access";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
+import { Elsewhere } from "@/components/help/elsewhere";
 import { Fold } from "@/components/help/fold";
 import { GuideList } from "@/components/help/guide-list";
 import { HelpSearch } from "@/components/help/search-box";
@@ -70,15 +73,21 @@ export default async function AidePage({
   /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
   async function results() {
     const hits = searchHelp(q, guides);
+    // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
+    const app = storeAppFromUserAgent((await headers()).get("user-agent"));
     const pages = search
-      ? (searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
-        [])
+      ? (
+          searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
+          []
+        ).filter((p) => !app || storeAppAllows(app, p.href))
       : [];
     const other = hits.missing ? null : await otherModuleGuide(s, q, guides);
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
-    const locked = other || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
-    const none = !other && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
+    const away = hits.missing ? null : await elsewhereGuide(s, q, guides);
+    const locked = other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+    const none =
+      !other && !away && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
         {hits.missing && (
@@ -99,6 +108,12 @@ export default async function AidePage({
             )}
           </Card>
         )}
+        {away && (
+          <Card data-help-elsewhere>
+            <p className="mb-3 text-body font-semibold text-fg">{away.guide.title}</p>
+            <Elsewhere place={away.place} />
+          </Card>
+        )}
         {locked && (
           <Card data-help-locked>
             <p className="text-body text-fg">
@@ -107,13 +122,14 @@ export default async function AidePage({
             </p>
           </Card>
         )}
-        {hits.guides.length > 0 && (
+        {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
+        {!away && hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>
             <GuideList guides={hits.guides} />
           </Card>
         )}
-        {hits.terms.length > 0 && (
+        {!away && hits.terms.length > 0 && (
           <Card>
             <CardTitle>En clair</CardTitle>
             <dl className="space-y-4">

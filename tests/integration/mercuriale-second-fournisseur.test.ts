@@ -11,7 +11,7 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct, getProduct } from "@/lib/services/purchasing/products";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { applyPriceList, previewPriceList, recentPriceChanges } from "@/lib/services/purchasing/price-import";
-import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { parisToday } from "@/lib/services/purchasing/stock";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -113,5 +113,56 @@ describe("date d'application", () => {
       .from(schema.catalogPriceChanges)
       .where(eq(schema.catalogPriceChanges.itemId, p.id));
     expect(changes.length).toBe(2);
+  });
+});
+
+describe("Fiche convertie depuis la lecture du prix (appli Commande, tour 68)", () => {
+  const file = { fileName: "t.csv", effectiveDate: today };
+  const product = async (name: string, packSize = "6") =>
+    (await createProduct(A.ctx, { name, unit: "bouteille", category: "food", packSize, defaultSupplierId: habituel }))
+      .id;
+  const set = (id: string, values: Partial<typeof schema.purchaseItems.$inferInsert>) =>
+    db.update(schema.purchaseItems).set(values).where(eq(schema.purchaseItems.id, id));
+
+  it("prix lu au fût, produit compté en litres depuis : rien n'est enregistré", async () => {
+    const id = await product("Blonde pression");
+    await set(id, { unit: "L" });
+    const line = { itemId: id, priceHt: "90", unit: "bouteille" };
+    await expect(applyPriceList(A.ctx, habituel, { ...file, lines: [line] })).rejects.toThrow(
+      /se compte maintenant en L, plus en bouteille/,
+    );
+    expect((await getProduct(A.ctx, id))!.item.catalogPriceHt).toBeNull();
+    await applyPriceList(A.ctx, habituel, { ...file, lines: [{ ...line, priceHt: "3", unit: "L" }] });
+    expect(Number((await getProduct(A.ctx, id))!.item.catalogPriceHt)).toBe(3);
+  });
+
+  it("prix du colis lu avec un autre colis : refusé ; prix à l'unité : le colis ne compte pas", async () => {
+    const id = await product("Cidre brut");
+    await set(id, { packSize: "12" });
+    const line = { itemId: id, priceHt: "2", offerPriceHt: "12", unit: "bouteille", packSize: "6.0000" };
+    await expect(applyPriceList(A.ctx, habituel, { ...file, basis: "pack", lines: [line] })).rejects.toThrow(
+      /Le colis de « Cidre brut » vient de changer/,
+    );
+    expect((await applyPriceList(A.ctx, habituel, { ...file, lines: [line] })).applied).toBe(1);
+  });
+
+  it("deux mercuriales des mêmes produits dans un ordre inverse, en même temps : aucune ne se bloque", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 12; i++) ids.push(await product(`Soda ${i}`));
+    const lines = ids.map((itemId) => ({ itemId, priceHt: "1", unit: "bouteille" }));
+    const both = await Promise.all(
+      [lines, [...lines].reverse(), lines, [...lines].reverse()].map((l) =>
+        applyPriceList(A.ctx, habituel, { ...file, lines: l }),
+      ),
+    );
+    expect(both.map((r) => r.applied)).toEqual([12, 12, 12, 12]);
+  });
+
+  it("offre saisie sur une page qui montrait l'ancienne unité : refusée", async () => {
+    const itemId = await product("Limonade");
+    await set(itemId, { unit: "L" });
+    const offer = { itemId, supplierId: habituel, priceHt: "90", contentQuantity: "1", priceMode: "unite" as const };
+    await expect(saveOffer(A.ctx, { ...offer, contentUnit: "bouteille" })).rejects.toThrow(/rechargez la page/);
+    expect((await saveOffer(A.ctx, { ...offer, priceHt: "3", contentUnit: "L" })).contentUnit).toBe("L");
   });
 });

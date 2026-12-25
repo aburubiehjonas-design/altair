@@ -7,7 +7,15 @@ import { article, minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso } from "@/lib/reports/period";
 import { listSalesTotals, salesGrouped } from "@/lib/services/finance/sales";
-import { blocChiffres, lienPeriode, nombreFr, references, type Demande } from "@/lib/services/steering/ialtair-commun";
+import {
+  blocChiffres,
+  lienPeriode,
+  periodeDe,
+  nombreFr,
+  references,
+  ventesEnRetard,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
 
 const SOURCES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
 const LIGNES = 10;
@@ -39,9 +47,16 @@ async function parProduit(d: Demande, period: Period, famille: string | null = n
 const familleDite = (texte: string) => /(?<= |^)(desserts?|boissons?|entrees?|vins?)(?= |$)/.exec(texte)?.[1] ?? null;
 const signe = (m: Money) => `${m.isNegative() ? "−" : "+"}${formatEUR(m.isNegative() ? m.negate() : m)}`;
 
+/** Les 30 derniers jours sans période dite, arrêtés au dernier jour de ventes reçu : 29 jours ne se comparent pas à 30. */
+const periodeProduits = (d: Demande): PeriodeLue =>
+  periodeDe(
+    d.periode ? d : { ...d, periode: { ...lirePeriode("30 derniers jours", d.today)!, parDefaut: true } },
+    "meilleures_ventes",
+  );
+
 /** « Quels produits se vendent moins ? » : chaque produit comparé à la période d'avant, de même durée. */
 async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
-  const p: PeriodeLue = d.periode ?? { ...lirePeriode("30 derniers jours", d.today)!, parDefaut: true };
+  const p = periodeProduits(d);
   const { avant, avantDit } = references(d, p);
   const famille = familleDite(d.texte);
   const [ici, la] = (await Promise.all([p.period, avant].map((q) => parProduit(d, q, famille)))) as [
@@ -58,6 +73,8 @@ async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
           return { nom: (ici.get(cle) ?? la.get(cle))!.nom, a, b, ecart: b.sub(a) };
         })
         .filter((x) => (sens === "baisse" ? x.ecart.isNegative() : x.ecart.amount.gt(0)))
+        // Moins de 1 % d'écart : le produit est stable, il n'est ni en hausse ni en baisse.
+        .filter((x) => x.ecart.amount.abs().times(100).gte(x.a.amount.abs()))
         .sort((x, y) => (sens === "baisse" ? x.ecart.compare(y.ecart) : y.ecart.compare(x.ecart)));
   const premier = liste[0];
   return blocChiffres("meilleures_ventes", d, p, {
@@ -68,7 +85,7 @@ async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
         ? `${premier.nom} : ${signe(premier.ecart)} HT par rapport ${article(minuscule(avantDit))} (${formatEUR(premier.b)} contre ${formatEUR(premier.a)}). ${pluriel(liste.length, "produit")} en ${sens} en tout.`
         : `Aucun produit en ${sens} par rapport ${article(minuscule(avantDit))}.`,
     chiffres: [],
-    certitude: connus ? "sure" : "absente",
+    certitude: !connus ? "absente" : ventesEnRetard(d, p).length ? "partielle" : "sure",
     sources: SOURCES,
     ...(premier
       ? {
@@ -80,14 +97,17 @@ async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
           },
         }
       : {}),
-    aSavoir: ["Un produit renommé dans la caisse compte comme un autre produit."],
+    aSavoir: [
+      "Un écart de moins de 1 % compte comme stable.",
+      "Un produit renommé dans la caisse compte comme un autre produit.",
+    ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
 }
 
 /** « Produits qui ne se vendent plus », « nouveaux produits » : présents d'un côté seulement. */
 async function presence(d: Demande, sens: "arretes" | "nouveaux"): Promise<Bloc> {
-  const p: PeriodeLue = d.periode ?? { ...lirePeriode("30 derniers jours", d.today)!, parDefaut: true };
+  const p = periodeProduits(d);
   const recul = sens === "arretes" ? 90 : 365;
   const avant = { from: addDaysIso(p.period.from, -recul), to: addDaysIso(p.period.from, -1) };
   const famille = familleDite(d.texte);
@@ -113,7 +133,7 @@ async function presence(d: Demande, sens: "arretes" | "nouveaux"): Promise<Bloc>
           ? `${pluriel(liste.length, "produit")} jamais vendu${liste.length > 1 ? "s" : ""} dans ${dit}. Le plus gros : ${liste[0]!.nom}, ${formatEUR(liste[0]!.ht)} HT.`
           : `Aucun nouveau produit : tout se vendait déjà dans ${dit}.`,
     chiffres: [],
-    certitude: connus ? "sure" : "absente",
+    certitude: !connus ? "absente" : ventesEnRetard(d, p).length ? "partielle" : "sure",
     sources: SOURCES,
     ...(liste.length
       ? {
@@ -149,4 +169,54 @@ export async function moinsVendus(d: Demande, period: Period, n: number) {
       ht: formatEUR(x.ht),
       part: `${toDecimal(x.ht.toFixed()).div(total.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} %`,
     }));
+}
+
+/** « Combien de desserts pour 100 clients ? » : les quantités vendues, rapportées aux couverts. */
+export async function tauxDePrise(d: Demande, famille: string): Promise<Bloc> {
+  const p = periodeDe(d, "meilleures_ventes");
+  const [vendus, jours] = await Promise.all([
+    parProduit(d, p.period, famille),
+    listSalesTotals(d.ctx, d.ids, p.period),
+  ]);
+  const lignes = [...vendus.values()];
+  const connues = lignes.length > 0 && lignes.every((x) => x.quantite !== null);
+  const quantite = lignes.reduce((t, x) => t.plus(x.quantite ?? 0), new D(0));
+  // Un jour sans couverts connus rendrait le rapport trop haut : pas de calcul.
+  const couverts =
+    jours.length && jours.every((x) => x.covers !== null)
+      ? jours.reduce((t, x) => t.plus(x.covers ?? 0), new D(0))
+      : null;
+  const pour100 = (q: D) => nombreFr(q.div(couverts!).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP));
+  const calcul = connues && couverts?.gt(0);
+  return blocChiffres("meilleures_ventes", d, p, {
+    titre: `Pour 100 clients : ${famille}`,
+    texte: calcul
+      ? `Environ ${pour100(quantite)} pour 100 couverts : ${quantite.toNumber().toLocaleString("fr-FR")} vendus pour ${couverts!.toNumber().toLocaleString("fr-FR")} couverts.`
+      : !lignes.length
+        ? `Aucune vente ne porte « ${famille} » dans son nom ou sa catégorie de caisse sur cette période.`
+        : !connues
+          ? "Votre caisse n'envoie pas toutes les quantités : je ne peux pas faire ce calcul."
+          : "Les couverts de certains jours ne sont pas connus : je ne peux pas faire ce calcul.",
+    chiffres: [],
+    certitude: calcul ? "sure" : "absente",
+    sources: SOURCES,
+    ...(calcul && lignes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Quantité", "Pour 100 couverts"],
+            nombres: [1, 2],
+            lignes: lignes
+              .sort((a, b) => b.quantite!.comparedTo(a.quantite!))
+              .slice(0, LIGNES)
+              .map((x) => [x.nom, nombreFr(x.quantite!), pour100(x.quantite!)]),
+          },
+        }
+      : {}),
+    aSavoir: calcul
+      ? [
+          "Je compte les produits vendus, pas les clients : une personne peut en prendre deux, et une formule compte pour un seul produit.",
+        ]
+      : [],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
 }

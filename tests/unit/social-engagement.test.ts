@@ -104,6 +104,15 @@ describe("Meta : commentaires et Business Discovery", () => {
         createdAt: "2026-12-19T10:00:00+0000",
         answered: true,
       },
+      // Photo ou autocollant seul : montré, à répondre (tour 38). L'identifiant invalide reste ignoré.
+      {
+        id: "1782",
+        network: "instagram",
+        author: "bob",
+        text: "(photo, GIF ou autocollant, sans texte)",
+        createdAt: "2026-12-19T10:00:00+0000",
+        answered: false,
+      },
     ]);
     const fb = await listComments(
       conn,

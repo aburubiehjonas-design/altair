@@ -196,19 +196,22 @@ export async function chooseMetaAdAccount(
   const a = cfg.accounts?.find((x) => x.id === accountId);
   if (!row || !a) throw new AdsError("Compte publicitaire introuvable : reliez de nouveau la publicité Meta.");
   // Publicité reliée de nouveau entre l'affichage et le choix (C12-053) : la nouvelle liaison n'est pas écrasée.
-  const [fait] = await dbx
-    .update(IC)
-    .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
-    .where(connexionInchangee(row))
-    .returning({ id: IC.id });
-  if (!fait) throw new AdsError("La publicité Meta vient d'être reliée de nouveau : rechargez la page et choisissez.");
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ads.meta_account",
-    entityType: "integration",
-    entityId: e.id,
-    after: { accountId: a.id },
+  await dbx.transaction(async (tx) => {
+    const [fait] = await tx
+      .update(IC)
+      .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
+      .where(connexionInchangee(row))
+      .returning({ id: IC.id });
+    if (!fait)
+      throw new AdsError("La publicité Meta vient d'être reliée de nouveau : rechargez la page et choisissez.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.meta_account",
+      entityType: "integration",
+      entityId: e.id,
+      after: { accountId: a.id },
+    });
   });
 }
 
@@ -218,14 +221,16 @@ export async function disconnectMetaAds(ctx: AccessContext, establishmentId: str
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const row = await adsRow(ctx.organizationId, e.id, dbx);
   if (!row) return;
-  await dbx.delete(IC).where(eq(IC.id, row.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ads.meta_disconnect",
-    entityType: "integration",
-    entityId: e.id,
-    after: {},
+  await dbx.transaction(async (tx) => {
+    await tx.delete(IC).where(eq(IC.id, row.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.meta_disconnect",
+      entityType: "integration",
+      entityId: e.id,
+      after: {},
+    });
   });
 }
 
@@ -246,28 +251,30 @@ export async function setAdBudget(
     throw new AdsError((err as Error).message);
   }
   if (v !== null && Money.of(v).isZero()) v = null;
-  if (v === null) await dbx.delete(B).where(and(eq(B.establishmentId, e.id), eq(B.platform, platform)));
-  else
-    await dbx
-      .insert(B)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: e.id,
-        platform,
-        monthlyBudget: v,
-        updatedBy: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: [B.establishmentId, B.platform],
-        set: { monthlyBudget: v, updatedBy: ctx.userId, updatedAt: new Date() },
-      });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ads.budget",
-    entityType: "establishment",
-    entityId: e.id,
-    after: { platform, monthlyBudget: v },
+  await dbx.transaction(async (tx) => {
+    if (v === null) await tx.delete(B).where(and(eq(B.establishmentId, e.id), eq(B.platform, platform)));
+    else
+      await tx
+        .insert(B)
+        .values({
+          organizationId: ctx.organizationId,
+          establishmentId: e.id,
+          platform,
+          monthlyBudget: v,
+          updatedBy: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: [B.establishmentId, B.platform],
+          set: { monthlyBudget: v, updatedBy: ctx.userId, updatedAt: new Date() },
+        });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.budget",
+      entityType: "establishment",
+      entityId: e.id,
+      after: { platform, monthlyBudget: v },
+    });
   });
 }
 

@@ -202,6 +202,40 @@ describe("silence de la nuit", () => {
     expect(await unreadNotificationCount(staff)).toBe(5);
     expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
   });
+  it("rappels du jour : trois sujets de la même passe ne sonnent qu'une fois ; une température n'attend pas (C16-120)", async () => {
+    await savePushSubscription(staff, web("rappels"));
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T07:00:00Z") });
+    for (const [i, k] of ["entretien_a_suivre", "formation_hygiene", "thermometre_a_verifier"].entries()) {
+      vi.setSystemTime(new Date(Date.parse("2026-12-23T07:00:00Z") + i * 60_000));
+      await alert(`Rappel ${i + 1}`, k);
+    }
+    await alert("Chambre froide hors plage");
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Chambre froide hors plage"]);
+    vi.setSystemTime(new Date("2026-12-23T07:10:01Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 0 });
+    expect(sentPushLog[1]!.payload).toMatchObject({
+      title: "3 rappels à voir",
+      body: "Rappel 1 · Rappel 2 · Rappel 3",
+      href: "/haccp",
+      level: "normal",
+    });
+    expect(await unreadNotificationCount(staff)).toBe(4);
+    vi.setSystemTime(new Date("2026-12-23T08:00:00Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
+    // Deux rappels : chacun garde son texte et sa page. Un rappel lu entre-temps ne sonne pas.
+    for (const t of ["A", "B", "C"]) await alert(t, "entretien_a_suivre");
+    await markNotificationsRead(staff, [(await db.select().from(N).where(eq(N.title, "C")))[0]!.id]);
+    vi.setSystemTime(new Date("2026-12-23T08:10:01Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    expect(
+      sentPushLog
+        .slice(2)
+        .map((x) => x.payload.title)
+        .sort(),
+    ).toEqual(["A", "B"]);
+  });
   it("la personne peut l'arrêter pour elle", async () => {
     await savePushSubscription(staff, web("nuit2"));
     expect((await getPreferences(staff)).quietNight).toBe(true);

@@ -14,9 +14,11 @@ import { contentMatches } from "@/lib/services/administratif/administratif-conte
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
+import { searchKey } from "@/lib/search/pages";
 import { namedPart } from "@/lib/search/phrase";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { normalizeBarcode } from "@/lib/stock/barcode";
@@ -34,6 +36,7 @@ const SEARCH_FAMILIES = [
   "fournisseurs",
   "produits",
   "fiches",
+  "restaurants",
   "reservations",
   "devis",
   "commercial",
@@ -61,6 +64,8 @@ export type SearchGroup = {
   more?: boolean;
   /** Vrai quand les résultats ne font que ressembler au mot tapé (faute de frappe, milieu d'un mot). */
   weak?: boolean;
+  /** Vrai quand la recherche ne fait que commencer un mot courant de la page, ou en contient un. */
+  loose?: boolean;
   /** Vrai quand le premier résultat porte exactement le titre tapé. */
   exact?: boolean;
   /** Vrai quand la période a été retirée pour trouver ces pages : une réponse à la phrase entière passe devant. */
@@ -290,6 +295,32 @@ async function searchOnce(
         })),
     );
   }
+
+  // Un de ses restaurants, par son nom, sa ville ou son SIRET : son accueil, ou sa fiche quand il n'y en a qu'un.
+  chercher("restaurants", (max) =>
+    listEstablishments(ctx, dbx).then((rows) => ({
+      key: "restaurants",
+      label: "Restaurants",
+      items: rows
+        .filter(({ e }) => {
+          // Début d'un mot seulement : « sel » ne donne pas tous les restaurants de Marseille.
+          const text = ` ${searchKey(`${e.name} ${e.city ?? ""} ${e.siret ?? ""}`)}`;
+          const words = searchKey(siret ?? q).split(" ");
+          return q.length > 2 && words.every((w) => text.includes(` ${w}`));
+        })
+        .flatMap(({ e }) => {
+          const home = rows.length > 1 && can("dashboard.view");
+          if (!home && !can("structure.manage")) return [];
+          return {
+            id: e.id,
+            title: e.name,
+            detail: [home ? "Son accueil" : "Sa fiche", e.city].filter(Boolean).join(" · "),
+            href: home ? `/?e=${e.id}` : `/administration/etablissements/${e.id}`,
+          };
+        })
+        .slice(0, max),
+    })),
+  );
 
   if (can("reservations.view")) {
     const r = schema.reservations;

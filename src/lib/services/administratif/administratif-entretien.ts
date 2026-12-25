@@ -4,10 +4,11 @@
  * Les pannes d'un équipement archivé ne sont plus rappelées.
  */
 import { chacun } from "@/lib/ops/chacun";
-import { and, asc, eq, gt, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { TodoTask } from "@/lib/home/todo";
+import { addDays } from "@/lib/team/planning";
 import { servicesToPlan } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -30,7 +31,7 @@ const INVOICE_DAYS = 14;
 const LONG_DAYS = 30;
 
 export interface MaintenanceReminder {
-  key: "bloquantes" | "a-prendre" | "qui-dure" | "devis" | "factures" | "entretiens" | "a-prevoir";
+  key: "bloquantes" | "a-prendre" | "qui-dure" | "devis" | "factures" | "entretiens" | "a-prevoir" | "garanties";
   title: string;
   detail: string;
   late: boolean;
@@ -51,7 +52,7 @@ async function remindersOf(
 ): Promise<MaintenanceReminder[]> {
   const old = (d: Date) => !o.before || d <= o.before;
   const repairedBefore = new Date(Date.parse(`${today}T12:00:00Z`) - INVOICE_DAYS * DAY);
-  const [issues, quotes, unbilled, services] = await Promise.all([
+  const [issues, quotes, unbilled, services, warranties] = await Promise.all([
     o.follow
       ? dbx
           .select({
@@ -111,6 +112,22 @@ async function remindersOf(
           .orderBy(asc(P.resolvedAt))
       : [],
     o.follow ? servicesToPlan(organizationId, establishmentId, today, o.before ? PLAN_DAYS_BELL : PLAN_DAYS, dbx) : [],
+    // Passé la date, la même réparation se paie : la fin de garantie s'annonce avant, jamais après (C06-144).
+    o.follow
+      ? dbx
+          .select({ id: E.id, name: E.name, until: sql<string>`${E.warrantyUntil}::text` })
+          .from(E)
+          .where(
+            and(
+              eq(E.organizationId, organizationId),
+              eq(E.establishmentId, establishmentId),
+              isNull(E.archivedAt),
+              gte(E.warrantyUntil, today),
+              lte(E.warrantyUntil, addDays(today, o.before ? PLAN_DAYS_BELL : PLAN_DAYS)),
+            ),
+          )
+          .orderBy(asc(E.warrantyUntil))
+      : [],
   ]);
   const list = `/administratif/pannes?e=${establishmentId}`;
   const out: MaintenanceReminder[] = [];
@@ -200,10 +217,21 @@ async function remindersOf(
       { late: false, date: mine[0]?.dueOn ?? null, action: late ? "Noter" : "Appeler" },
     );
   }
+  add(
+    "garanties",
+    warranties.map((w) => ({
+      equipment: w.name,
+      detail: `jusqu'au ${fr(w.until)}, faites réparer les défauts avant`,
+      href: `/administratif/pannes/${w.id}`,
+    })),
+    "Garantie bientôt terminée",
+    "garanties bientôt terminées",
+    { late: false, date: warranties[0]?.until ?? null, action: "Vérifier" },
+  );
   return out;
 }
 
-/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Sept lignes au plus. */
+/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Huit lignes au plus. */
 export async function maintenanceTodos(
   ctx: AccessContext,
   establishment: { id: string; name: string },
@@ -234,9 +262,9 @@ export async function maintenanceTodos(
   }));
 }
 
-/** Planificateur : au plus une notification par établissement et par semaine, entre 9 h et 20 h. Aucun montant dans la cloche. */
+/** Planificateur : au plus une notification par établissement et par semaine, entre 8 h et 20 h. Aucun montant dans la cloche. */
 export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
-  if (hour < 9 || hour >= 20) return 0;
+  if (hour < 8 || hour >= 20) return 0; // 8 h : avec les autres rappels du jour
   const today = todayParis(now);
   const T = schema.establishments,
     D = schema.notificationDeliveries;

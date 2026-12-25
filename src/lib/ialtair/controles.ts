@@ -14,7 +14,10 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
   ],
   ["controle:electricite", pres(VERIFIER, "(?:electricite|electriques?|installations? electriques?)")],
   ["controle:gaz", pres(VERIFIER, "gaz")],
-  ["controle:hotte", `ramonages?|${pres("(?:degraiss\\w*|ramon\\w*|control\\w*|verif\\w*)", "(?:hottes?|conduits?)")}`],
+  [
+    "controle:hotte",
+    `ramonages?|${pres("(?:degraiss\\w*|ramon\\w*|nettoyages?|entretiens?|control\\w*|verif\\w*)", "(?:hottes?|conduits?)")}`,
+  ],
   ["controle:alarme", "alarmes? incendie|desenfumage"],
   ["controle:eclairage_securite", "eclairages? (?:de )?securite|baes|blocs? de secours"],
   ["controle:trousse_secours", "trousses? (?:de |a )?(?:premiers )?(?:secours|pharmacie)"],

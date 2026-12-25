@@ -43,14 +43,15 @@ vi.mock("@/lib/auth/session", async (original) => {
 
 type Route = { GET?: (req: NextRequest, a: { params: Promise<Record<string, string>> }) => Promise<Response> };
 const fichiers = import.meta.glob<Route>("/src/app/*/**/route.ts");
-// La photo d'un mot (« tomate ») a l'illustration livrée pour repli : elle ne peut pas manquer.
+// Sans lecture en base : la photo d'un mot (« tomate ») a l'illustration livrée pour repli, le résultat d'AltairPDF est gardé
+// 30 minutes sur le serveur, l'export Pennylane renvoie vers sa page de suivi.
 const routes = Object.keys(fichiers)
   .filter(
     (f) =>
       f.startsWith("/src/app/(app)/") &&
-      f.includes("/[") &&
-      !f.includes("/oauth/") &&
-      !f.includes("/produits/photo/[mot]"),
+      !["/oauth/", "/produits/photo/[mot]", "/altair-pdf/resultat/", "/exports/telecharger/"].some((x) =>
+        f.includes(x),
+      ),
   )
   .sort();
 
@@ -84,7 +85,7 @@ async function sansBase<T>(geste: () => Promise<T>): Promise<T> {
 
 describe("base coupée quelques secondes", () => {
   it("aucun fichier n'est annoncé introuvable", async () => {
-    expect(routes.length).toBeGreaterThan(40);
+    expect(routes.length).toBeGreaterThan(80);
     session.ctx = A.ctx;
     const faux: string[] = [];
     for (const f of routes) {
@@ -92,10 +93,14 @@ describe("base coupée quelques secondes", () => {
       if (!GET) continue;
       const params: Record<string, string> = {};
       for (const [, p] of f.matchAll(/\[(?:\.\.\.)?(\w+)\]/g)) params[p!] = VALEURS[p!] ?? randomUUID();
-      const req = new NextRequest(`http://localhost/x?type=contrat&scan=${randomUUID()}&e=${randomUUID()}`);
+      const adresse = new URL("http://localhost/x?type=contrat&date=2026-12-01&mois=2026-12&month=2026-12&year=2026");
+      for (const c of ["scan", "e", "id", "ids", "establishmentId", "etablissement", "est", "v", "version"])
+        adresse.searchParams.set(c, randomUUID());
+      const req = new NextRequest(adresse);
       // Une erreur qui remonte devient une réponse 500 de Next.js : la page dit que c'est une panne.
       const r = await sansBase(() => GET(req, { params: Promise.resolve(params) }).catch(() => null));
-      if (r && r.status < 500) faux.push(`${r.status} ${f}`);
+      // Sans numéro dans son adresse, une route peut refuser une demande incomplète (400) ou renvoyer vers sa page.
+      if (r && (f.includes("/[") ? r.status < 500 : r.status === 404)) faux.push(`${r.status} ${f}`);
     }
     expect(faux).toEqual([]);
   });

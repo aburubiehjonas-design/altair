@@ -296,20 +296,38 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const data = orderLinesSchema.parse(input);
   const kept = data.lines.filter((l) => new D(l.amount).gt(0));
   if (new Set(kept.map((l) => l.itemId)).size !== kept.length) throw new OrderError("Un produit apparaît deux fois.");
-  const items = kept.length
-    ? await dbx
-        .select()
-        .from(schema.purchaseItems)
-        .where(
-          and(
-            eq(schema.purchaseItems.organizationId, ctx.organizationId),
-            inArray(
-              schema.purchaseItems.id,
-              kept.map((l) => l.itemId),
-            ),
-          ),
-        )
-    : [];
+  return dbx.transaction((tx) => writeDraftLines(ctx, o, data, kept, tx));
+}
+
+/**
+ * Produits tenus dans leur unité jusqu'à la fin de la transaction, à prendre AVANT la première ligne de journal : le journal
+ * est réservé au premier qui y écrit, et « Compter en litres » tient le produit puis attend le journal (C12-097).
+ */
+export async function holdItemsUnchecked(tx: Tx, organizationId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const I = schema.purchaseItems;
+  return tx
+    .select()
+    .from(I)
+    .where(and(eq(I.organizationId, organizationId), inArray(I.id, ids)))
+    .orderBy(asc(I.id))
+    .for("key share");
+}
+
+async function writeDraftLines(
+  ctx: AccessContext,
+  o: typeof schema.purchaseOrders.$inferSelect,
+  data: z.output<typeof orderLinesSchema>,
+  kept: z.output<typeof orderLinesSchema>["lines"],
+  tx: Tx,
+) {
+  const id = o.id;
+  // Lus une fois tenus : une conversion en litres finie pendant l'attente laissait « 3 fûts » devenir « 3 L ».
+  const items = await holdItemsUnchecked(
+    tx,
+    ctx.organizationId,
+    kept.map((l) => l.itemId),
+  );
   const byId = new Map(items.map((i) => [i.id, i]));
   // Conditionnement propre au fournisseur du bon (v0.225) : il prime sur celui de la fiche produit.
   const offerPacks = items.length
@@ -317,7 +335,7 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
         ctx,
         o.supplierId,
         items.map((i) => ({ id: i.id, unit: i.unit, supplierRef: i.supplierRef })),
-        dbx,
+        tx,
       )
     : new Map<string, never>();
   const lines = kept.map((l, i) => {
@@ -346,35 +364,33 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
       lineHt: lineHt.toFixed(),
     };
   });
-  const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+  const [sup] = await tx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
   const linesHt = Money.sum(lines.map((l) => Money.of(l.lineHt)));
   let fee = lines.length ? deliveryFee(feeRule(sup!), linesHt) : Money.zero();
-  await dbx.transaction(async (tx) => {
-    await lockOrder(tx, ctx, id, ["draft"]);
-    await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
-    if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
-    // Commande groupée : la date de livraison est celle du groupe, les frais sont répartis ensuite sur tous ses bons.
-    await tx
-      .update(schema.purchaseOrders)
-      .set({
-        expectedDate: o.groupId ? o.expectedDate : data.expectedDate,
-        comment: data.comment,
-        ...(data.costCenter !== undefined ? { costCenter: data.costCenter } : {}),
-        linesHt: linesHt.toFixed(),
-        deliveryFeeHt: fee.toFixed(),
-        totalHt: linesHt.add(fee).toFixed(),
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.purchaseOrders.id, id));
-    if (o.groupId) fee = (await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, o.groupId)).get(id) ?? Money.zero();
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "purchase_order.save",
-      entityType: "purchase_order",
-      entityId: id,
-      after: { lines: lines.length, totalHt: linesHt.add(fee).toFixed() },
-    });
+  await lockOrder(tx, ctx, id, ["draft"]);
+  await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+  if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
+  // Commande groupée : la date de livraison est celle du groupe, les frais sont répartis ensuite sur tous ses bons.
+  await tx
+    .update(schema.purchaseOrders)
+    .set({
+      expectedDate: o.groupId ? o.expectedDate : data.expectedDate,
+      comment: data.comment,
+      ...(data.costCenter !== undefined ? { costCenter: data.costCenter } : {}),
+      linesHt: linesHt.toFixed(),
+      deliveryFeeHt: fee.toFixed(),
+      totalHt: linesHt.add(fee).toFixed(),
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.purchaseOrders.id, id));
+  if (o.groupId) fee = (await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, o.groupId)).get(id) ?? Money.zero();
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "purchase_order.save",
+    entityType: "purchase_order",
+    entityId: id,
+    after: { lines: lines.length, totalHt: linesHt.add(fee).toFixed() },
   });
   return { lines: lines.length, linesHt, fee };
 }
@@ -1414,6 +1430,15 @@ export interface OrderLinePrice {
 export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, orderId, dbx, ["draft"]);
+  return supplierCatalogUnchecked(ctx, o, dbx);
+}
+
+/** Même catalogue avant que le bon existe : calculé avant d'écrire, il ne retient pas le journal de l'entreprise (C12-097). */
+export async function supplierCatalogUnchecked(
+  ctx: AccessContext,
+  o: { id?: string; supplierId: string; establishmentId: string },
+  dbx: DB = defaultDb,
+) {
   const bought = await dbx
     .selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId })
     .from(schema.purchaseInvoiceLines)
@@ -1422,6 +1447,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
         eq(schema.purchaseInvoices.supplierId, o.supplierId),
+        isNull(schema.purchaseInvoices.cancelledAt),
         sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
       ),
     );
@@ -1437,7 +1463,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
         eq(schema.purchaseOrders.establishmentId, o.establishmentId),
         inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
         gte(schema.purchaseOrders.expectedDate, stillComingFrom(today())),
-        ne(schema.purchaseOrders.id, orderId),
+        o.id ? ne(schema.purchaseOrders.id, o.id) : undefined,
       ),
     );
   const incoming = new Map<string, D>();
@@ -1548,16 +1574,25 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
   const src = await mustLoad(ctx, sourceId, dbx, ["sent", "confirmed", "received", "cancelled"]);
   const date = isoDate.parse(expectedDate);
   if (date < today()) throw new OrderError("La date de livraison souhaitée est déjà passée.");
-  const srcLines = await dbx
-    .select({ line: schema.purchaseOrderLines, item: schema.purchaseItems })
-    .from(schema.purchaseOrderLines)
-    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
-    .where(eq(schema.purchaseOrderLines.orderId, src.id))
-    .orderBy(asc(schema.purchaseOrderLines.position));
-  const kept = srcLines.filter((r) => !r.item.archivedAt);
-  if (!kept.length) throw new OrderError("Aucun produit de cette commande n'est encore actif.");
   return dbx.transaction(async (tx) => {
     const t = tx;
+    const L = schema.purchaseOrderLines;
+    const ofSource = eq(L.orderId, src.id);
+    const ids = (await tx.select({ id: L.itemId }).from(L).where(ofSource)).map((r) => r.id);
+    await holdItemsUnchecked(tx, ctx.organizationId, ids);
+    const srcLines = await tx
+      .select({ line: L, item: schema.purchaseItems })
+      .from(L)
+      .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, L.itemId))
+      .where(ofSource)
+      .orderBy(asc(L.position));
+    const kept = srcLines.filter((r) => !r.item.archivedAt);
+    if (!kept.length) throw new OrderError("Aucun produit de cette commande n'est encore actif.");
+    const catalog = await supplierCatalogUnchecked(
+      ctx,
+      { supplierId: src.supplierId, establishmentId: src.establishmentId },
+      t,
+    );
     const created = await createOrder(
       ctx,
       {
@@ -1568,7 +1603,7 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
       },
       t,
     );
-    const prices = new Map((await orderCatalog(ctx, created.id, t)).map((c) => [c.itemId, c.price?.price ?? null]));
+    const prices = new Map(catalog.map((c) => [c.itemId, c.price?.price ?? null]));
     const packs = await orderPacksUnchecked(
       ctx,
       src.supplierId,

@@ -40,6 +40,8 @@ import {
   type ReceptionInput,
   receptionCountedOn,
 } from "@/lib/services/purchasing/orders";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { asForm } from "@/lib/web/action-args";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { logged } from "@/lib/fallback";
@@ -376,12 +378,13 @@ export async function saveBudgetsAction(_p: OrderState, f: FormData): Promise<Or
   f = asForm(f);
   const s = await requirePage("purchases.view");
   try {
-    await saveBudgets(s.ctx, str(f, "establishmentId"), {
-      cuisine: str(f, "cuisine"),
-      bar: str(f, "bar"),
-      salle: str(f, "salle"),
-      entretien: str(f, "entretien"),
-    });
+    // Un budget non touché garde ce qu'un collègue vient d'y mettre (tour 66).
+    const inchanges = champsInchanges(f);
+    await saveBudgets(
+      s.ctx,
+      str(f, "establishmentId"),
+      Object.fromEntries(COST_CENTERS.filter((c) => !inchanges.has(c)).map((c) => [c, str(f, c)])),
+    );
   } catch (e) {
     return toError(e);
   }

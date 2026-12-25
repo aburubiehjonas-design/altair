@@ -2,6 +2,13 @@
 import { useActionState, useEffect, useState } from "react";
 import { setupAction, type SetupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+
+/** Coupure : les champs déjà remplis restent (jamais le mot de passe). */
+const saisie = (s: SetupState, f: FormData): SetupState => {
+  const v = (k: string) => String(f.get(k) ?? "");
+  return { ...s, values: { orgName: v("orgName"), email: v("email"), displayName: v("displayName") } };
+};
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'est jamais envoyé dans les journaux du serveur web. */
 export function SetupForm() {
@@ -18,7 +25,7 @@ export function SetupForm() {
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
-  const [state, action, pending] = useActionState<SetupState, FormData>(setupAction, {
+  const [state, action, pending] = useActionState<SetupState, FormData>(sansCoupureErreur(setupAction, saisie), {
     error: null,
     values: { orgName: "", email: "", displayName: "" },
   });

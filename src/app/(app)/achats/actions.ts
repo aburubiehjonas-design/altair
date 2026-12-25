@@ -250,7 +250,7 @@ export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormS
       input.priceMode = String(f.get("priceMode"));
       input.packCount = String(f.get("packCount") ?? "");
     }
-    await saveOffer(s.ctx, input as never);
+    await saveOffer(s.ctx, input as never, undefined, champsInchanges(f));
   } catch (e) {
     return formError(e, "offres fournisseurs");
   }

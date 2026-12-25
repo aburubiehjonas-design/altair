@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
-import { schema, type DB } from "@/lib/db/pool";
+import { ecrireJournal } from "@/lib/db/journal-differe";
+import type { DB } from "@/lib/db/pool";
 import { currentRequestMeta } from "@/lib/web/request-meta";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -155,7 +156,7 @@ export type AuditEntry = {
 
 export async function writeAudit(dbx: DB | Tx, entry: AuditEntry): Promise<void> {
   const req = currentRequestMeta();
-  await dbx.insert(schema.auditLog).values({
+  await ecrireJournal(dbx, {
     organizationId: entry.organizationId,
     userId: entry.userId,
     action: entry.action,

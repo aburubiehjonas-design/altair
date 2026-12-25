@@ -78,11 +78,11 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const scale = new Map<number, { width: number; height: number }>();
   for (const [i, n] of scanned.entries()) {
     reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
-    const { path, turn } = await pageForOcr(dir, p, n);
+    const { path, turn, tilt } = await pageForOcr(dir, p, n);
     const { words } = await ocrImageFile(dir, path, "fra+eng", n);
     // Les traits sont cherchés sur la page telle qu'affichée : ceux d'une page remise droite ne correspondraient pas.
     const { width, height } = await loadImageSafe(await readFile(path));
-    if (!turn) scale.set(n, { width, height });
+    if (!turn && !tilt) scale.set(n, { width, height });
     await eraseImages(dir, `ocr-${n}`);
     pages[n - 1] = words.map((w) => ({
       x0: w.box.x,

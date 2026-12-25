@@ -22,7 +22,8 @@ import {
   createOrder,
   deleteDraftOrder,
   francoLinesOf,
-  orderCatalog,
+  holdItemsUnchecked,
+  supplierCatalogUnchecked,
   orderCustomerRef,
   orderLineRefs,
   rebalanceGroupFeesUnchecked,
@@ -101,6 +102,12 @@ export async function canOpenOrderGroup(ctx: AccessContext, id: string, dbx: DB 
   }
 }
 
+type Prefill = Awaited<ReturnType<typeof supplierCatalogUnchecked>>;
+
+/** Quantités recommandées d'un restaurant, calculées avant la moindre écriture. */
+const recommended = async (ctx: AccessContext, o: { supplierId: string; establishmentId: string }, dbx: DB) =>
+  (await supplierCatalogUnchecked(ctx, o, dbx)).filter((c) => c.suggested);
+
 /**
  * Préremplit un bon du groupe avec les quantités recommandées. Produit recommandé sans prix connu : gardé à 0 € et signalé
  * dans le commentaire (comme les commandes récurrentes), au lieu de disparaître de la commande sans un mot.
@@ -108,9 +115,9 @@ export async function canOpenOrderGroup(ctx: AccessContext, id: string, dbx: DB 
 async function prefillOrder(
   ctx: AccessContext,
   order: { id: string; expectedDate: string; comment: string | null },
+  wanted: Prefill,
   dbx: DB,
 ): Promise<number> {
-  const wanted = (await orderCatalog(ctx, order.id, dbx)).filter((c) => c.suggested);
   if (!wanted.length) return 0;
   const note = unpricedNote(wanted.filter((c) => !c.price).map((c) => c.name));
   await saveOrderDraft(
@@ -123,6 +130,7 @@ async function prefillOrder(
         itemId: c.itemId,
         amount: c.suggested!.toString(),
         unitPriceHt: c.price?.price ?? "0",
+        shown: { unit: c.unit, packSize: c.packSize?.toString() ?? null },
       })),
     },
     dbx,
@@ -139,9 +147,18 @@ export async function createOrderGroup(
   assertPermission(ctx, "purchases.manage");
   const v = orderGroupSchema.parse(input);
   for (const e of v.establishmentIds) await requireEstablishment(ctx, e, dbx);
+  // Calculé avant d'écrire, et produits tenus avant la première ligne de journal (C12-097) : la commande et « Compter en
+  // litres » s'attendaient l'une l'autre, et les autres écritures de l'entreprise attendaient tous les calculs.
+  const wanted = new Map<string, Prefill>();
+  if (v.prefill)
+    for (const establishmentId of v.establishmentIds)
+      wanted.set(establishmentId, await recommended(ctx, { supplierId: v.supplierId, establishmentId }, dbx));
   // Tout ou rien (C12-085) : serveur redémarré ou refus au milieu, il restait un groupe sans tous ses restaurants, ou un bon
   // hors du groupe.
   return dbx.transaction(async (tx) => {
+    await holdItemsUnchecked(tx, ctx.organizationId, [
+      ...new Set([...wanted.values()].flatMap((l) => l.map((c) => c.itemId))),
+    ]);
     const [g] = await tx
       .insert(G)
       .values({
@@ -172,8 +189,12 @@ export async function createOrderGroup(
         .update(O)
         .set({ groupId: g!.id, createdAt: sql`clock_timestamp()` })
         .where(eq(O.id, o.id));
-      if (!v.prefill) continue;
-      prefilled += await prefillOrder(ctx, { id: o.id, expectedDate: v.expectedDate, comment: v.comment }, tx);
+      prefilled += await prefillOrder(
+        ctx,
+        { id: o.id, expectedDate: v.expectedDate, comment: v.comment },
+        wanted.get(establishmentId) ?? [],
+        tx,
+      );
     }
     await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id);
     return { id: g!.id, prefilled };
@@ -192,6 +213,8 @@ export async function addGroupEstablishment(
   if (g.status !== "draft") throw new OrderError("La commande groupée est déjà envoyée.");
   if (children.some((c) => c.establishmentId === establishmentId))
     throw new OrderError("Cet établissement est déjà dans la commande groupée.");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const wanted = await recommended(ctx, { supplierId: g.supplierId, establishmentId }, dbx);
   return dbx.transaction(async (tx) => {
     // Double tap : le deuxième attend, puis voit l'établissement déjà ajouté (jamais deux bons pour le même).
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-group:${g.id}`}))`);
@@ -200,13 +223,18 @@ export async function addGroupEstablishment(
       .from(O)
       .where(and(eq(O.groupId, g.id), eq(O.establishmentId, establishmentId)));
     if (already) throw new OrderError("Cet établissement est déjà dans la commande groupée.");
+    await holdItemsUnchecked(
+      tx,
+      ctx.organizationId,
+      wanted.map((c) => c.itemId),
+    );
     const o = await createOrder(
       ctx,
       { establishmentId, supplierId: g.supplierId, expectedDate: g.expectedDate, comment: g.comment ?? undefined },
       tx,
     );
     await tx.update(O).set({ groupId: g.id }).where(eq(O.id, o.id));
-    await prefillOrder(ctx, { id: o.id, expectedDate: g.expectedDate, comment: g.comment }, tx);
+    await prefillOrder(ctx, { id: o.id, expectedDate: g.expectedDate, comment: g.comment }, wanted, tx);
     await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g.id);
     return o.id;
   });

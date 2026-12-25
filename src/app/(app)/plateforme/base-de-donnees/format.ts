@@ -18,6 +18,7 @@ export const READ_ONLY_NOTE =
 export const CHANNEL: Record<string, string> = {
   web: "Site (saisie ou clic)",
   systeme: "Automatique (planificateur, synchronisations)",
+  planificateur: "Automatique (rappel à heure fixe)",
   assistance: "Assistance ALTAIR",
   tablette: "Tablette",
   api: "API",

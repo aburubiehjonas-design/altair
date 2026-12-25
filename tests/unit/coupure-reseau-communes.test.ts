@@ -98,6 +98,20 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
       }
     expect(nus).toEqual([]);
   });
+  it("C07-084 : dans tout ALTAIR, aucun formulaire ne reste sans garde", () => {
+    const nus: string[] = [];
+    for (const d of ["src/app", "src/components"])
+      for (const f of readdirSync(d, { recursive: true, encoding: "utf8" })) {
+        if (!f.endsWith(".tsx")) continue;
+        const code = readFileSync(join(d, f), "utf8");
+        for (const a of actionsDe(code)) {
+          // Garde posée sur place, ou dans une fonction du même fichier (« const importer = … sansCoupure(…) »).
+          const corps = new RegExp(`const ${a} =[\\s\\S]{0,600}?[sS]ansCoupure`);
+          if (!/sansCoupure/i.test(a) && !corps.test(code)) nus.push(`${d}/${f} : ${a}`);
+        }
+      }
+    expect(nus).toEqual([]);
+  });
   it("liens reçus par e-mail : un réseau coupé à l'ouverture propose de réessayer, jamais « Chargement… » sans fin", () => {
     for (const d of ["desabonnement", "demande-de-prix"]) {
       const code = readFileSync(join("src/app", d, "view.tsx"), "utf8");

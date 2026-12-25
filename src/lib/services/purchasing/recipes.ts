@@ -626,18 +626,20 @@ export async function setRecipeArchived(ctx: AccessContext, id: string, archived
   assertPermission(ctx, "recipes.manage");
   if (archived) await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  const r = await dbx
-    .update(schema.recipes)
-    .set({ archivedAt: archived ? new Date() : null })
-    .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)))
-    .returning({ id: schema.recipes.id });
-  if (!r.length) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: archived ? "recipe.archive" : "recipe.restore",
-    entityType: "recipe",
-    entityId: id,
+  await dbx.transaction(async (tx) => {
+    const r = await tx
+      .update(schema.recipes)
+      .set({ archivedAt: archived ? new Date() : null })
+      .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)))
+      .returning({ id: schema.recipes.id });
+    if (!r.length) throw new StockError("Fiche introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: archived ? "recipe.archive" : "recipe.restore",
+      entityType: "recipe",
+      entityId: id,
+    });
   });
 }
 

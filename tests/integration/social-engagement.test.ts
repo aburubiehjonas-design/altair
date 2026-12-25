@@ -294,6 +294,25 @@ describe("tour 19 : rien d'annoncé à tort", () => {
     expect(r!.notRead).toBe(2);
   });
 
+  it("lit cinq publications à la fois, dans l'ordre, et montre un commentaire sans texte (tour 38)", async () => {
+    let now = 0,
+      max = 0;
+    const lent: MetaFetcher = async (url) => {
+      const id = new URL(url).pathname.split("/")[2]!;
+      max = Math.max(max, ++now);
+      // La première répond en dernier : l'ordre affiché reste celui des publications.
+      await new Promise((r) => setTimeout(r, id.endsWith("911") ? 60 : 10));
+      now--;
+      const data = id.endsWith("911") ? [{ id: "555", username: "julie.m", timestamp: "2027-06-11T10:00:00Z" }] : [];
+      return { status: 200, text: async () => JSON.stringify({ data }) };
+    };
+    const r = await listRecentComments(A.ctx, est, "instagram", new Date("2027-06-12T10:00:00Z"), db, lent);
+    expect(max).toBe(5);
+    expect(r!.posts.map((p) => p.caption)).toEqual(Array.from({ length: 10 }, (_, i) => `Plat ${i + 11}`));
+    expect(r!.posts[0]!.comments[0]!.text).toMatch(/sans texte/);
+    expect(r!.toAnswer).toBe(1);
+  });
+
   it("copie d'une publication d'été recopiée en hiver : même heure de Paris", async () => {
     const [p] = await db
       .insert(P)

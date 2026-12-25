@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PAGE_GUIDES, chosenFor } from "@/lib/help/page-guides";
+import { myHelpHref, mySpacePage } from "@/components/help/open";
 import { termForFigure } from "@/lib/help/figure-terms";
 import {
   GLOSSARY,
@@ -71,6 +73,7 @@ const NEXT_PAGE: Record<string, string> = {
   "voir-les-hausses-de-prix": "/achats/reglages",
   "envoyer-une-newsletter": "/marketing/[id]",
   "lancer-une-carte-de-fidelite": "/carte/[code]",
+  "tamponner-une-carte-de-fidelite": "/carte/[code]",
   "faire-un-dossier-pour-la-banque": "/administratif/controles/[code]",
   "suivre-une-panne": "/maintenance/pannes/[id]",
 };
@@ -182,6 +185,58 @@ describe("aide : sur la page ouverte", () => {
     expect(slugs("/achats/avoirs/0b6e")).toContain("demander-un-avoir");
     expect(slugs("/stocks/pertes/12/photo")).toContain("declarer-une-perte");
   });
+  it("une fiche ouverte propose les gestes de cette fiche", () => {
+    const id = "0b6e1c2a-1111-4222-8333-444455556666";
+    expect(slugs(`/administratif/pannes/${id}`)[0]).toBe("suivre-une-panne");
+    expect(slugs(`/achats/commandes/${id}`)).toContain("annuler-une-commande");
+    expect(slugs(`/achats/commandes/recurrentes/${id}`)[0]).toBe("programmer-une-commande-habituelle");
+    expect(slugs(`/administration/societes/${id}/supprimer`)[0]).toBe("supprimer-un-restaurant");
+    expect(slugs(`/equipe/conges/${id}`)[0]).toBe("corriger-un-solde-de-conges");
+    expect(slugs(`/equipe/${id}?onglet=documents`)[0]).toBe("faire-signer-un-contrat");
+  });
+  it("Mon espace : l'aide sait de quelle page le salarié vient, et rien d'autre", () => {
+    expect(myHelpHref("/mon-planning/documents")).toBe("/mon-planning/aide?depuis=%2Fmon-planning%2Fdocuments");
+    for (const p of [
+      "",
+      "/mon-planning/aide",
+      "/finance",
+      "//exemple.fr",
+      "/mon-planning/../finance",
+      "/mon-planningx",
+    ])
+      expect(mySpacePage(p), p).toBeNull();
+    expect(slugs("/mon-planning/compte")[0]).toBe("changer-mon-mot-de-passe");
+    expect(slugs("/mon-planning/documents")[0]).toBe("trouver-ma-fiche-de-paie");
+  });
+  it("une page fixe n'est pas prise pour une fiche", () => {
+    expect(chosenFor("/equipe/employeur")).toEqual([]);
+    expect(chosenFor("/constructor")).toEqual([]);
+    expect(slugs("/achats/prix/hausses")).toContain("negocier-un-prix");
+  });
+  it("sans le droit, la règle générale reprend", () => {
+    const vue = HELP_GUIDES.filter((g) => g.slug === "relier-pennylane");
+    expect(guidesForPage("/finance/factures", vue).map((g) => g.slug)).toEqual(["relier-pennylane"]);
+    expect(guidesForPage("/finance/factures", [])).toEqual([]);
+  });
+  it("les listes choisies citent des guides et des pages qui existent", () => {
+    for (const [page, list] of Object.entries(PAGE_GUIDES)) {
+      expect(new Set(list).size, page).toBe(list.length);
+      expect(list.length, page).toBeLessThanOrEqual(5);
+      for (const slug of list) {
+        const g = guideBySlug(slug);
+        expect(g, `${page} : ${slug}`).not.toBeNull();
+        expect(g!.href.startsWith("/mon-planning"), `${page} : ${slug}`).toBe(page.startsWith("/mon-planning"));
+      }
+      const parts = page.split("/").slice(1);
+      const base = page.startsWith("/mon-planning") ? "src/app" : "src/app/(app)";
+      const dir = parts.reduce<string | null>((d, part) => {
+        if (d === null) return null;
+        const name = part === "[id]" ? readdirSync(d).find((x) => /^\[\w+\]$/.test(x)) : part;
+        return name && existsSync(`${d}/${name}`) ? `${d}/${name}` : null;
+      }, base);
+      expect(dir && existsSync(`${dir}/page.tsx`), `page introuvable : ${page}`).toBe(true);
+    }
+  });
   it("l'accueil propose les premiers pas, une page inconnue rien", () => {
     expect(slugs("/")[0]).toBe("bien-demarrer");
     expect(slugs("/page-inconnue")).toEqual([]);
@@ -190,7 +245,16 @@ describe("aide : sur la page ouverte", () => {
     expect(termsForPage("/finance/previsions").map((t) => t.slug)).toContain("seuil-de-rentabilite");
     expect(termsForPage("/page-inconnue")).toEqual([]);
   });
+  it("les mots d'une fiche ne débordent pas sur les pages voisines", () => {
+    const terms = (p: string) => termsForPage(p).map((t) => t.term);
+    expect(terms("/equipe/0b6e1c2a")).toContain("RQTH");
+    expect(terms("/equipe/demandes")).not.toContain("RQTH");
+    expect(terms("/menus/allergenes")).toEqual([]);
+    expect(terms("/achats/commandes/0b6e1c2a")).toContain("Reliquat de commande");
+  });
   it("motifs et chemins", () => {
+    expect(pageMatches("/equipe/[id]", "/equipe/0b6e")).toBe(true);
+    expect(pageMatches("/equipe/[id]", "/equipe/employeur")).toBe(false);
     expect(pageMatches("/menus/*", "/menus")).toBe(false);
     expect(pageMatches("/menus/*", "/menus/12")).toBe(true);
     expect(cleanPath("/haccp/?e=1#x")).toBe("/haccp");

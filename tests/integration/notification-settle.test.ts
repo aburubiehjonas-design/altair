@@ -644,4 +644,25 @@ describe("alertes réglées", () => {
     const all = await db.select({ body: N.body }).from(N);
     expect(all.map((x) => x.body).sort()).toEqual(["Après-midi (16 h 00) · Midi (13 h 00)", "Midi (13 h 00)"]);
   });
+
+  it("restaurant supprimé ou accès retiré : l'alerte ne reste pas « non lue » (C16-121)", async () => {
+    await db.delete(N);
+    const M = schema.memberships,
+      ME = schema.membershipEstablishments;
+    await put("tresorerie_alerte", `/banque?e=${est}`, "ouvert");
+    await put("tresorerie_alerte", `/banque?e=${est2}`, "retiré");
+    await put("tresorerie_alerte", "/banque?e=11111111-1111-4111-8111-111111111111", "supprimé");
+    await put("echeance_rh", "/rh?e=all", "tous");
+    await put("feedback_reponse", "/idees", "sans restaurant");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["ouvert", "retiré", "sans restaurant", "tous"]);
+    const [m] = await db.select().from(M).where(eq(M.userId, A.userId));
+    await db.update(M).set({ allEstablishments: false }).where(eq(M.id, m!.id));
+    await db.insert(ME).values({ membershipId: m!.id, establishmentId: est });
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["ouvert", "sans restaurant", "tous"]);
+    expect(await db.$count(N)).toBe(5);
+    await db.delete(ME).where(eq(ME.membershipId, m!.id));
+    await db.update(M).set({ allEstablishments: true }).where(eq(M.id, m!.id));
+  });
 });
