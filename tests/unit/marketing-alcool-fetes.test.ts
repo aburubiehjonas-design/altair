@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seasonalMoments, templateDraft, type PostFacts } from "@/lib/google-posts/rules";
-import { mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
 
 const E = { name: "Le Fictif", city: "Paris", postalCode: "75011", style: "brasserie", today: "2026-12-20" };
 const texte = (day: string, code: string) => {
@@ -40,6 +40,58 @@ describe("publications automatiques, tour 36", () => {
       null,
     ])
       expect(mentionsAlcohol(t), String(t)).toBe(false);
+  });
+
+  it("reconnaît le contexte, les cocktails, les marques et les appellations, sans retenir une ville (CA04-04)", () => {
+    const missed = [
+      "Un verre de rosé en terrasse",
+      "Planche et pichet de rouge",
+      "Apéro entre amis",
+      "Bloody Mary du dimanche",
+      "Côtes-du-Rhône au verre",
+      "Get 27 givré",
+      "La Guinness coule à flots",
+      "Shot offert",
+      "Mimosa au brunch",
+      "Un ballon de Chablis",
+      "Dégustation de crus",
+      "Bordeaux 2019",
+      "Place au beaujolais nouveau",
+      "Coupe de bulles",
+      "Un Chablis et des huîtres",
+    ].filter((t) => !mentionsAlcohol(t));
+    expect(missed).toEqual([]);
+    const wrong = [
+      "Cocktail de crevettes",
+      "Nos virgin mojitos",
+      "Œufs mimosa",
+      "Crème brûlée à la vanille Bourbon",
+      "Restaurant à Bordeaux",
+      "Notre terrasse à Chinon",
+      "Un verre d'eau",
+      "Carafe d'eau offerte",
+      "Côte de bœuf",
+      "Magret rosé",
+      "Poissons crus",
+      "Boudin blanc",
+      "Glace rhum raisin",
+      "Tarte aux poires",
+      "Coupe de glace",
+    ].filter((t) => mentionsAlcohol(t));
+    expect(wrong).toEqual([]);
+  });
+
+  it("une boisson de la carte au nom maison est reconnue, pas un café ni un jus (CA04-04)", () => {
+    const house = houseDrinks([
+      "Le Fictif rouge passion",
+      "Café crème",
+      "Jus d'orange pressé",
+      "Thé vert",
+      "Eau pétillante",
+    ]);
+    expect(house).toEqual(["Le Fictif rouge passion"]);
+    expect(mentionsAlcohol("Ce soir, LE FICTIF Rouge-Passion au bar", house)).toBe(true);
+    expect(mentionsAlcohol("Ce soir, blanquette maison", house)).toBe(false);
   });
 
   it("aucun texte de l'année n'invente un plat, et seul le beaujolais parle d'alcool (C04-219)", () => {

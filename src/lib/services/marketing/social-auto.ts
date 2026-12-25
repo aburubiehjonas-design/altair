@@ -22,7 +22,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { closedDays, estInfo, gatherCommonFacts } from "@/lib/services/marketing/post-facts";
+import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import {
   DEFAULT_SOCIAL_SETTINGS,
@@ -256,9 +256,9 @@ async function preparerCtx(st: Settings, dbx: DB): Promise<AccessContext | null>
 }
 
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. */
-async function nextPhoto(st: Settings, dbx: DB, sober = false) {
+async function nextPhoto(st: Settings, dbx: DB, sober?: readonly string[]) {
   for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
-    if (sober && mentionsAlcohol(ph.title)) continue;
+    if (sober && mentionsAlcohol(ph.title, sober)) continue;
     const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
     if (m && (await toJpeg(m.data, m.mime))) return ph;
   }
@@ -338,6 +338,7 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
         .where(and(here, isNotNull(P.sourceKey)))
     ).map((r) => `${factSourceOf(r.s)}|${r.k}`),
   );
+  const drinks = free.length ? await menuDrinks(st.organizationId, dbx) : [];
   for (const slot of free) {
     const day = parisDay(slot);
     const next = await nextPhoto(st, dbx);
@@ -379,10 +380,10 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     used.add(`${f.source}|${f.key}`);
     // Un verre de vin n'illustre pas une fermeture : la photo suivante, s'il y en a une.
     const photo =
-      f.source !== "photo" && mentionsAlcohol(next.title) ? ((await nextPhoto(st, dbx, true)) ?? next) : next;
+      f.source !== "photo" && mentionsAlcohol(next.title, drinks) ? ((await nextPhoto(st, dbx, drinks)) ?? next) : next;
     const caption = withHashtags(templateDraft(f, { ...info, publishDay: day }).summary, parseHashtags(st.hashtags));
     const bad = findForbiddenWords(caption, words);
-    const alcohol = mentionsAlcohol(caption) || mentionsAlcohol(photo.title);
+    const alcohol = mentionsAlcohol(caption, drinks) || mentionsAlcohol(photo.title, drinks);
     const source = sourceOf(f.source);
     // Un avis client repris sur les réseaux est toujours relu par une personne (audit Marketing MK-06).
     const status: SocialStatus =

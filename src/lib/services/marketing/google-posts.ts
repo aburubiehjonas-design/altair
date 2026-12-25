@@ -88,6 +88,7 @@ import {
   gatherCommonFacts,
   noLongerTrue,
   PHOTO_REMOVED,
+  menuDrinks,
 } from "@/lib/services/marketing/post-facts";
 import {
   accessToken,
@@ -1739,6 +1740,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
       if (slots.length) {
         const info = await estInfo(st.organizationId, st.establishmentId, now, dbx);
         const words = await forbiddenFor(ctx, st.establishmentId, dbx);
+        const drinks = await menuDrinks(st.organizationId, dbx);
         const defaultCtaUrl = await liveBookingLink(st.defaultCtaUrl, st.organizationId, st.establishmentId, dbx);
         // Annulées par un changement de rythme : ni leur source ni leur jour ne sont « pris ».
         const live = sql`NOT (${P.status} = 'annule' AND ${P.lastError} IS NOT DISTINCT FROM ${SETTINGS_RHYTHM_CHANGED})`;
@@ -1801,7 +1803,8 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           const bad = findForbiddenWords(d.summary, words);
           // Alcool : une personne relit, et jamais de bouton « Réserver » ou « Commander », que Google refuse (C04-217).
           const alcohol =
-            mentionsAlcohol(d.summary) || (facts.source === "photo" && mentionsAlcohol(facts.title ?? null));
+            mentionsAlcohol(d.summary, drinks) ||
+            (facts.source === "photo" && mentionsAlcohol(facts.title ?? null, drinks));
           const status: GooglePostStatus = bad.length ? "bloque" : autopublish && !alcohol ? "planifie" : "brouillon";
           const ctaType = (
             !alcohol && st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(defaultCtaUrl))
@@ -1827,7 +1830,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
                 ? [{ id: facts.mediaId }]
                 : (
                     await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })
-                  ).filter((ph) => !mentionsAlcohol(ph.title));
+                  ).filter((ph) => !mentionsAlcohol(ph.title, drinks));
             for (const ph of queue) {
               // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
               if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;
