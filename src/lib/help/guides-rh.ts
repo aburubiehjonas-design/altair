@@ -95,7 +95,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     href: "/planning/signatures",
     open: "Envoyer à signer",
     needs: ["team.manage"],
-    words: ["signature", "signer", "heures", "preuve", "émargement"],
+    words: ["signature", "signer", "heures", "preuve", "émargement", "planning à signer"],
     pages: ["/planning", "/rh/presence"],
   },
   {
@@ -212,6 +212,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "invitation",
       "application",
       "mot de passe salarié",
+      "planning sur son téléphone",
     ],
     pages: ["/equipe/*"],
   },
@@ -246,6 +247,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Équipe",
     needs: ["team.view", "team.manage"],
     words: [
+      "arrêter un contrat",
       "abandon de poste",
       "solde de tout compte",
       "certificat de travail",
@@ -440,6 +442,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Émargement",
     needs: ["clock.manage"],
     words: [
+      "il manque des heures",
+      "manque deux heures",
       "pointage incomplet",
       "ajouter un pointage oublié",
       "valider la journée",
@@ -877,6 +881,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "modulation",
       "heures en trop",
       "trop d'heures",
+      "heures sup de la semaine",
     ],
     pages: ["/planning/bande-heures"],
   },
@@ -924,6 +929,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "accepter les pointages",
       "accepter plusieurs pointages",
       "pointage en attente",
+      "pointeuse sans réseau",
+      "pointeuse a perdu le réseau",
     ],
   },
   {

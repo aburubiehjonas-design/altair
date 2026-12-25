@@ -1311,7 +1311,15 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     href: "/mon-planning/equipe",
     open: "L'équipe",
     needs: ["self.view"],
-    words: ["qui travaille", "travaille avec moi", "collègue", "collègues", "mon équipe", "planning des autres"],
+    words: [
+      "qui travaille",
+      "qui est de service",
+      "travaille avec moi",
+      "collègue",
+      "collègues",
+      "mon équipe",
+      "planning des autres",
+    ],
   },
   {
     slug: "repondre-au-qcm",

@@ -369,4 +369,26 @@ describe("aide : questions dictées", () => {
     expect(searchHelp("bar cassé hier soir", manager).guides[0]?.slug).not.toBe("imprimer-une-etiquette-dlc");
     expect(searchHelp("pla", manager).guides.length).toBeGreaterThan(0);
   });
+  it("« œuf » et « bœuf » se lisent comme « oeuf » et « boeuf »", () => {
+    expect(searchHelp("la cuisson du bœuf", manager)).toEqual(searchHelp("la cuisson du boeuf", manager));
+    expect(searchHelp("b xylophone", manager).guides).toEqual([]);
+  });
+  it.each(["acheter une voiture", "horoscope du jour", "acheter un scooter", "changer un pneu"])(
+    "sans rapport avec un restaurant : « %s » ne trouve rien",
+    (q) => expect(searchHelp(q, manager).guides).toEqual([]),
+  );
+  it("un mot qu'aucun guide ne contient est dit, tel que la personne l'a écrit", () => {
+    expect(searchHelp("réserver un hôtel", manager).unknown).toEqual(["hôtel"]);
+    expect(searchHelp("résultat du match", manager).unknown).toEqual(["match"]);
+    for (const q of ["ajouter un frigo", "je ne trouve plus une facture de mars", "le bip des alertes me gêne"])
+      expect(searchHelp(q, manager).unknown).toEqual([]);
+  });
+  it.each([
+    ["un car de touristes veut réserver", "repondre-a-un-groupe"],
+    ["je ne trouve plus une facture de mars", "retrouver-une-facture"],
+    ["ajouter un micro-ondes", "ajouter-une-hotte"],
+    ["stories instagram", "publier-sur-instagram"],
+    ["donner le planning à signer", "faire-signer-le-planning"],
+    ["la hotte est sale", "cocher-le-nettoyage"],
+  ])("contre-audit, 2e série : « %s »", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
 });

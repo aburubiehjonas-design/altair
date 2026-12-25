@@ -110,6 +110,9 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Plan de nettoyage",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "hotte sale",
+      "sale",
+      "lavage de la hotte",
       "qui a nettoyé",
       "nettoyé",
       "nettoyer",
@@ -226,7 +229,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/tracabilite",
     open: "Traçabilité",
     needs: ["haccp.view", "haccp.record"],
-    words: ["traçabilité", "étiquette", "photo", "lot", "origine", "viande", "numéro de lot"],
+    words: ["traçabilité", "étiquette", "photo", "lot", "origine", "viande", "numéro de lot", "tampon sur la viande"],
     pages: ["/haccp"],
   },
   {
@@ -288,7 +291,16 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/temperatures-produit",
     open: "Températures produit",
     needs: ["haccp.view", "haccp.record"],
-    words: ["cuisson", "à cœur", "réchauffer", "plat chaud", "bain-marie", "sonde"],
+    words: [
+      "cuisson",
+      "à cœur",
+      "réchauffer",
+      "plat chaud",
+      "bain-marie",
+      "sonde",
+      "température d'un plat",
+      "température du bœuf",
+    ],
     pages: ["/haccp"],
   },
   {

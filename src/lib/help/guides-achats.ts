@@ -775,6 +775,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "mangé à midi",
       "serveur a mangé",
       "équipe a mangé",
+      "manger pour le personnel",
     ],
   },
   {
@@ -866,6 +867,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "écart fournisseur",
       "avoir pas reçu",
       "relancer un avoir",
+      "bon de livraison ne correspond pas",
     ],
   },
   {

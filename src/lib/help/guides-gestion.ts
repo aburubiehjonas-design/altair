@@ -256,6 +256,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
 
       "chercher la facture",
       "perdu une facture",
+      "ne trouve plus une facture",
     ],
     pages: ["/achats/avoirs"],
   },
@@ -550,6 +551,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "publication",
       "sur Facebook",
       "menu de Noël sur Facebook",
+      "stories Instagram",
     ],
     pages: ["/facebook/programmer", "/reseaux-sociaux/*", "/instagram", "/facebook"],
   },
@@ -1305,6 +1307,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "coordonnées d'un client",
       "liste des clients",
       "anniversaire d'un client",
+      "numéro d'un client",
     ],
     pages: ["/clients/*"],
   },
@@ -1934,7 +1937,13 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/administratif/pannes",
     open: "Pannes et entretien",
     needs: ["maintenance.view", "maintenance.manage", "haccp.manage"],
-    words: ["ajouter une hotte", "ajouter un four", "ajouter un lave-vaisselle", "nouvel équipement"],
+    words: [
+      "ajouter une hotte",
+      "ajouter un four",
+      "ajouter un lave-vaisselle",
+      "nouvel équipement",
+      "ajouter un micro-ondes",
+    ],
   },
   {
     slug: "signaler-un-avis-faux",
