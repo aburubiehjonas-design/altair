@@ -447,6 +447,16 @@ describe("repas du personnel", () => {
       ["Max", false],
     ]);
     expect((await names("2026-12-04")).map(([n]) => n)).toEqual(["Eva", "Max"]);
+    // C01-203 : la personne limitée à ce restaurant se voyait proposer Zoé, puis refuser son repas.
+    const limite: AccessContext = { ...chef, establishmentIds: [est] };
+    const repas = (mealDate: string) =>
+      recordStaffMeals(
+        limite,
+        { establishmentId: est, mealDate, employeeIds: [zoe], recipeId: plat, pricing: "offert" },
+        new Date("2026-12-05T10:00:00Z"),
+      );
+    expect((await repas("2026-12-03")).count).toBe(1);
+    await expect(repas("2026-12-04")).rejects.toThrow(/Salarié introuvable/);
   });
 });
 

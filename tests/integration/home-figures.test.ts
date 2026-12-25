@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { and, eq, lt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -191,7 +192,14 @@ describe("Accueil › chiffres clés", () => {
   it("aucune vente : une seule invitation à relier la caisse", async () => {
     const co = await createCompany(B.ctx, { legalName: "Vide SAS" });
     const vide = (await createEstablishment(B.ctx, { companyId: co.id, name: "Vide" })).id;
-    expect((await tiles([vide], B.ctx)).f?.noSales).toBe(true);
+    expect((await tiles([vide], B.ctx)).f).toMatchObject({ noSales: true, lastSale: null });
+  });
+
+  it("ventes arrêtées depuis plus de six semaines : la dernière date connue, pas l'accueil d'un nouveau restaurant", async () => {
+    const f = await homeFigures(A.ctx, FINANCE, [cafe, bistrot], "2027-02-28");
+    expect(f).toMatchObject({ noSales: true, lastSale: "2026-12-22" });
+    expect((await homeFigures(A.ctx, FINANCE, [bistrot], "2027-02-28"))?.lastSale).toBe("2026-12-20");
+    expect((await tiles([cafe])).f?.lastSale).toBeNull();
   });
 
   it("droits : ni sans le module, ni sans « finance.view », ni pour le restaurant d'un autre compte", async () => {
@@ -229,10 +237,17 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     expect(todo.tasks.map((t) => [t.module, t.level, t.title])).toEqual([
       ["administratif", "urgent", "Document échu : Assurance fictive"],
       ["finance", "semaine", "2 factures en retard de paiement"],
+      ["administratif", "temps", expect.stringMatching(/^\d+ papiers à déposer$/)],
     ]);
+    // Tour 31 : le nombre est celui du tableau des papiers par restaurant (Administratif), et le lien ouvre ce qui reste à traiter.
+    const [papers] = await groupPapers(A.ctx, { now: NOW, ids: [cafe] });
+    expect(todo.tasks[2]).toMatchObject({
+      title: `${papers!.missing} papiers à déposer`,
+      href: `/administratif/documents?e=${cafe}&voir=traiter`,
+    });
     expect(plain(todo.tasks[1]!.detail)).toBe("201,00 € TTC · la plus ancienne était due le 10/12/2026");
     expect(todo).toMatchObject({ covered: ["finance", "administratif"], failed: [], sites: { read: 1, total: 1 } });
-    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks).toEqual([]);
+    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks.map((t) => t.level)).toEqual(["temps"]);
   });
 
   it("salarié au planning puis déclaré malade : compté absent, pas présent ; un repos travaillé reste présent", async () => {
@@ -302,6 +317,7 @@ describe("Accueil › À faire et Aujourd'hui", () => {
       ["urgent", "Transmettre la commande à Marée B"],
       ["semaine", "Recevoir Cave C"],
       ["semaine", "Recevoir Primeur A"],
+      ["temps", expect.stringContaining("papiers à déposer")],
     ]);
   });
 
@@ -326,7 +342,7 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     const spy = vi.spyOn(payablesService, "overduePayables").mockRejectedValue(new Error("panne"));
     const todo = await homeTodo(A.ctx, FINANCE, NOW, [cafe]);
     expect(todo.failed).toEqual(["finance"]);
-    expect(todo.tasks.map((t) => t.module)).toEqual(["administratif"]);
+    expect([...new Set(todo.tasks.map((t) => t.module))]).toEqual(["administratif"]);
     spy.mockRestore();
     log.mockRestore();
   });

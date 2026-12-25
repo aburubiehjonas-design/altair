@@ -47,7 +47,9 @@ export type Seuil =
   /** « Combien va me coûter le planning de la semaine prochaine ? » */
   | { genre: "cout_planning" }
   /** « Ce qui se vend le mieux le dimanche » : tous les dimanches récents, et non le dernier. */
-  | { genre: "ventes_du_jour"; rangs: readonly number[]; sens: "haut" | "bas" };
+  | { genre: "ventes_du_jour"; rangs: readonly number[]; sens: "haut" | "bas" }
+  /** « Ce qui se vend le mieux le soir », « le samedi soir ». Sans jour nommé : tous les jours de la période. */
+  | { genre: "ventes_du_service"; service: "midi" | "soir"; rangs?: readonly number[]; sens: "haut" | "bas" };
 
 const SEMAINE = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ");
 const JOUR = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
@@ -204,7 +206,7 @@ const COUT_PLANNING = ici(
   "(?:cout\\w*|coute\\w*|prix) (?:\\w+ ){0,3}plannings?|plannings? (?:\\w+ ){0,5}(?:coute\\w*|cout)|masse salariale (?:prevue|planifiee)",
 );
 const SE_VEND = ici(
-  "vend(?:ent|u|us|ue|ues)? (?:\\w+ )?le (?:plus|mieux|moins)|(?:top|flop|meilleures|pires) (?:\\w+ )?ventes|(?:plus|moins|mieux) vendu\\w*",
+  "vend(?:ent|u|us|ue|ues)? (?:\\w+ )?le (?:plus|mieux|moins)|(?:top|flop|meilleures|pires) (?:\\w+ ){0,2}ventes|(?:plus|moins|mieux) vendu\\w*",
 );
 const LE_JOUR = ici("(?:le|les|du) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?");
 
@@ -229,18 +231,20 @@ function autresCalculs(texte: string): Seuil | null {
   if (servis && !/\d+ ?(?:€|euros?|couverts?|clients?|personnes?)/.test(texte))
     return { genre: "ticket_service", service: servis, couverts: true };
   if (COUT_PLANNING.test(texte) && !ici("heures?").test(texte)) return { genre: "cout_planning" };
-  const jour =
-    SE_VEND.test(texte) && !ici("derniere?s?|passe|prochain\\w*|midis?|soirs?|serveu\\w*").test(texte)
-      ? LE_JOUR.exec(texte)?.[1]
+  const vendus = SE_VEND.test(texte) && !ici("serveu\\w*|jours?|semaines?|quand").test(texte);
+  const jour = vendus && !ici("derniere?s?|passe|prochain\\w*").test(texte) ? LE_JOUR.exec(texte)?.[1] : null;
+  const i = jour ? SEMAINE.indexOf(jour) : -1;
+  const rangs = jour ? { rangs: i < 0 ? [5, 6] : [i] } : null;
+  const sens = ici("moins|flop|pires").test(texte) ? "bas" : "haut";
+  const moment =
+    vendus &&
+    !ici(
+      "quels? (?:midis?|soirs?)|desserts?|entrees?|vins?|bieres?|cocktails?|boissons?|cafes?|fromages?|pizzas?|burgers?|cartes?",
+    ).test(texte)
+      ? serviceDemande(texte)
       : null;
-  if (jour) {
-    const i = SEMAINE.indexOf(jour);
-    return {
-      genre: "ventes_du_jour",
-      rangs: i < 0 ? [5, 6] : [i],
-      sens: ici("moins|flop|pires").test(texte) ? "bas" : "haut",
-    };
-  }
+  if (moment) return { genre: "ventes_du_service", service: moment, ...rangs, sens };
+  if (rangs && !ici("midis?|soirs?").test(texte)) return { genre: "ventes_du_jour", ...rangs, sens };
   return null;
 }
 
@@ -303,6 +307,8 @@ export function phraseDuSeuil(c: Seuil): string {
       return "cout du planning";
     case "ventes_du_jour":
       return `ce qui se vend le ${c.sens === "haut" ? "mieux" : "moins"} le ${c.rangs.length > 1 ? "week end" : SEMAINE[c.rangs[0]!]}`;
+    case "ventes_du_service":
+      return `ce qui se vend le ${c.sens === "haut" ? "mieux" : "moins"} ${c.rangs ? `le ${c.rangs.length > 1 ? "week end" : SEMAINE[c.rangs[0]!]} ${c.service}` : `le ${c.service}`}`;
   }
 }
 
@@ -339,6 +345,10 @@ export function sansMotsDuSeuil(texte: string, c: { genre: string }): string | n
     }
     case "ventes_du_jour":
       return reste(texte.replace(LE_JOUR, " "));
+    case "ventes_du_service":
+      return reste(
+        texte.replace(LE_JOUR, " ").replace(new RegExp(`(?<= |^)(?:le |du |au )?${SERVICE}(?= |$)`, "g"), " "),
+      );
     case "points":
       return reste(POINTS.reduce((t, [re]) => t.replace(re, " "), texte));
     case "ticket_service":
@@ -356,6 +366,8 @@ export function suiteDuSeuil(texte: string, c: { genre: string }): Seuil | null 
   const s = c as Seuil;
   const mots = texte.replace(/^et (?:pour |avec )?/, "").replace(/^(?:les|le|la|l|des|du|de la) /, "");
   if (s.genre === "ticket_service" && /^(?:midis?|soirs?)$/.test(mots))
+    return { ...s, service: mots.startsWith("m") ? "midi" : "soir" };
+  if (s.genre === "ventes_du_service" && /^(?:midis?|soirs?)$/.test(mots))
     return { ...s, service: mots.startsWith("m") ? "midi" : "soir" };
   if (s.genre === "ventes_du_jour")
     return /^(?:l |d )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?$/.test(mots)

@@ -9,6 +9,7 @@
  * - Boîte d'envoi de la plateforme : seule une organisation de test (`is_test`, la société qui exploite ALTAIR) peut être choisie,
  *   et seulement si sa boîte Gmail est connectée et testée.
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -430,7 +431,7 @@ async function suspendOrganizationUnscoped(
   dbx: DB = defaultDb,
 ) {
   // Motif (audit admin AA-12, v0.603) : facultatif, écrit au journal du client et repris dans l'e-mail au propriétaire.
-  const reason = (meta.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+  const reason = uneLigne(meta.reason ?? "").slice(0, 300) || null;
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);

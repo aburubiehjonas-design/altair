@@ -3,6 +3,7 @@
  * (7 pages) et plan du mois (6 pages). Mêmes chiffres que les écrans ; un chiffre absent s'écrit « Donnée manquante ».
  * Version équipe : aucune page ni ligne de salaires.
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { D } from "@/lib/finance";
@@ -376,9 +377,9 @@ export async function weekPdf(r: WeekReview, team: boolean): Promise<Uint8Array>
   );
   d.text(
     r.rest !== null && r.restPerDay !== null
-      ? `Reste à faire en ${monthName(r.month)}, à partir du ${dayLabel(r.restFrom)} : ${euros(r.rest)} en ${r.daysLeft} jour${r.daysLeft > 1 ? "s" : ""}, soit ${euros(r.restPerDay)} par jour.`
+      ? `${r.restPast ? "Il restait à faire" : "Reste à faire"} en ${monthName(r.month)}, à partir du ${dayLabel(r.restFrom)} : ${euros(r.rest)} en ${r.daysLeft} jour${r.daysLeft > 1 ? "s" : ""}, soit ${euros(r.restPerDay)} par jour.`
       : r.rest !== null && !new D(r.rest).gt(0)
-        ? `L'objectif ${ofMonth(r.month)} est atteint.`
+        ? `L'objectif ${ofMonth(r.month)} ${r.restPast ? "était déjà" : "est"} atteint.`
         : "",
     M,
     488,

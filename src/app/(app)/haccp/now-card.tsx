@@ -228,7 +228,7 @@ function NextRow({ t, nowHHMM, canRecord }: { t: NowTask; nowHHMM: string; canRe
     <>
       <Icon className={cn("h-5 w-5 shrink-0", t.state === "en_retard" ? "text-danger" : "text-accent")} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-sm font-semibold">{t.title}</span>
+        <span className="line-clamp-2 wrap-anywhere text-sm font-semibold">{t.title}</span>
         {t.detail && <span className="block truncate text-xs text-muted">{t.detail}</span>}
       </span>
       <span className={cn("shrink-0 text-xs font-semibold", tone.text)}>{dueLabel(t, nowHHMM)}</span>

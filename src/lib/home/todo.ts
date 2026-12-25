@@ -272,7 +272,11 @@ const HACCP_ACTION: Record<NowTask["kind"], string> = {
 export function fromHaccpNow(
   tasks: readonly NowTask[],
   today: string,
-  opts: { establishment?: string | null; homeHref: string },
+  opts: {
+    establishment?: string | null;
+    homeHref: string;
+    /** Avant 4 h : contrôles du service de la veille. */ eve?: boolean;
+  },
 ): TodoTask[] {
   const out: TodoTask[] = [];
   for (const state of ["en_retard", "a_faire"] as const) {
@@ -307,7 +311,11 @@ export function fromHaccpNow(
         level: late ? "urgent" : "semaine",
         title: tallyTitle(tally),
         tally,
-        detail: [what, due ? (late ? `prévu à ${due}` : `avant ${due}`) : null, opts.establishment]
+        detail: [
+          what,
+          due ? (late ? `prévu ${opts.eve && due >= "04:00" ? "hier " : ""}à ${due}` : `avant ${due}`) : null,
+          opts.establishment,
+        ]
           .filter(Boolean)
           .join(" · "),
         date: today,
@@ -325,6 +333,41 @@ export function fromHaccpNow(
     }
   }
   return out;
+}
+
+/**
+ * Papiers attendus jamais déposés (tour 31) : la page Administratif les comptait et l'accueil n'en disait rien. Une seule
+ * ligne, sans urgence ; un papier expiré ou à renouveler garde sa propre ligne.
+ */
+export function fromMissingPapers(
+  rows: readonly { id: string; name: string; missing: number }[],
+  multi: boolean,
+): TodoTask[] {
+  return rows
+    .filter((r) => r.missing > 0)
+    .map((r) => {
+      const tally = {
+        key: "papiers",
+        n: r.missing,
+        one: "Papier à déposer",
+        many: "Papiers à déposer",
+        end: "",
+      };
+      return {
+        key: `papiers-${r.id}`,
+        module: "administratif",
+        level: "temps",
+        title: tallyTitle(tally),
+        tally,
+        detail: ["demandés lors des contrôles", multi ? r.name : null].filter(Boolean).join(" · "),
+        date: null,
+        amount: null,
+        minutes: Math.min(2 * r.missing, 30),
+        href: `/administratif/documents?e=${r.id}&voir=traiter`,
+        action: "Déposer",
+        ...(multi ? { place: r.name } : {}),
+      };
+    });
 }
 
 /* ── HACCP : rappels de produits et écarts ouverts ─────────────────────────── */

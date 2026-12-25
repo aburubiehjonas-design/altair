@@ -326,10 +326,12 @@ export function checkFinancialText(text: string): FinanceReport {
     // Même ligne avec les caractères confondus remplacés : cohérente ? On le propose, sans rien changer.
     const tokens = clean.split(/(\s+)/);
     // Un scan perd aussi la virgule : « 235 » pour « 2,35 ». Un seul nombre à la fois.
+    // Chaque essai relit la ligne : au-delà d'une quarantaine de nombres, ce n'est plus une ligne de facture (C13-107).
+    const whole = tokens.flatMap((t, i) => (/^\d{3,7}$/.test(t) ? [i] : []));
     const fixedLine = [
       tokens.map((t) => confusableNumber(t) ?? t).join(""),
-      ...tokens.flatMap((t, i) =>
-        /^\d{3,7}$/.test(t) ? [tokens.with(i, `${t.slice(0, -2)},${t.slice(-2)}`).join("")] : [],
+      ...(whole.length > MAX_LINE_NUMBERS ? [] : whole).map((i) =>
+        tokens.with(i, `${tokens[i]!.slice(0, -2)},${tokens[i]!.slice(-2)}`).join(""),
       ),
     ].find((l) => l !== clean && matchLine(l, numbersOf(l)));
     if (fixedLine) {

@@ -103,6 +103,20 @@ describe("guide et lexique", () => {
     as("cuisine", { org: { id: "o", name: "Démo", modulePacks: ["haccp"], isTest: false } });
     expect(await html(Page(sp({ q: "publier le planning" })))).not.toContain("data-help-locked");
   });
+  it("un geste d'un module masqué dit dans quel module il est, avec le bouton pour l'afficher", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    const org = { id: "o", name: "Démo", modulePacks: ["haccp"], isTest: false };
+    as("owner", { org });
+    const h = await html(Page(sp({ q: "faire une commande" })));
+    expect(h).toContain("data-help-other-module");
+    expect(h).toContain("module Achats");
+    expect(h).toContain("/?modules=1#gerer-modules");
+    expect(h).not.toContain("Rien trouvé");
+    expect(await html(Page(sp({ q: "relever les températures" })))).not.toContain("data-help-other-module");
+    // Une application des stores n'ouvre pas l'accueil où se choisissent les modules.
+    state.ua = "Mozilla/5.0 AltairApp/haccp/1.0";
+    expect(await html(Page(sp({ q: "faire une commande" })))).not.toContain("data-help-other-module");
+  });
 });
 
 describe("aide de la page ouverte", () => {

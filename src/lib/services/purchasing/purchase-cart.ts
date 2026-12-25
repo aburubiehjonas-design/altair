@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -63,6 +63,8 @@ export async function saveSharedCart(
   const lines = data.lines.filter((l) => (seen.has(l.itemId) ? false : (seen.add(l.itemId), true)));
   return dbx.transaction(async (tx) => {
     const C = schema.purchaseCarts;
+    // Tout premier panier ouvert sur deux appareils : sans ligne à verrouiller, le deuxième tombait en erreur (C03-192).
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`purchase-cart:${data.establishmentId}`}))`);
     const [cur] = await tx
       .select()
       .from(C)

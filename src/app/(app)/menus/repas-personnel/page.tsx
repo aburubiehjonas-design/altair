@@ -6,14 +6,10 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { listRecipes } from "@/lib/services/purchasing/recipes";
-import {
-  listStaffMeals,
-  mealBeneficiaryChoices,
-  mealPricingLabel,
-  staffMealRecap,
-} from "@/lib/services/haccp/staff-meals";
+import { listStaffMeals, mealPeople, mealPricingLabel, staffMealRecap } from "@/lib/services/haccp/staff-meals";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { mealValueFor } from "@/lib/team/meal-value";
+import { repasDuMoment } from "@/lib/haccp/service-time";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -43,10 +39,6 @@ const shiftMonth = (m: string, n: number) => {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
   return d.toISOString().slice(0, 7);
 };
-const parisHour = () =>
-  Number(
-    new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()),
-  );
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
 export default async function StaffMealsPage({
@@ -61,12 +53,14 @@ export default async function StaffMealsPage({
   const canRecord = hasPermission(s.ctx, "stock.manage"),
     canSee = hasPermission(s.ctx, "team.view");
   const today = todayParis();
-  const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
+  const repas = repasDuMoment(new Date());
+  const month =
+    typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : repas.day.slice(0, 7);
   const fiche = typeof sp.fiche === "string" ? sp.fiche : "";
   const [recipes, people, recap, rows, params] = est
     ? await Promise.all([
         canRecord ? listRecipes(s.ctx) : Promise.resolve([]),
-        canRecord ? mealBeneficiaryChoices(s.ctx, est.id, today) : Promise.resolve([]),
+        canRecord ? mealPeople(s.ctx, est.id, repas.day) : Promise.resolve([]),
         canSee ? staffMealRecap(s.ctx, est.id, month) : Promise.resolve(null),
         canSee ? listStaffMeals(s.ctx, est.id, month) : Promise.resolve([]),
         hasPermission(s.ctx, "finance.view") ? getPayrollParameters(s.ctx, est.id) : Promise.resolve(null),
@@ -103,9 +97,11 @@ export default async function StaffMealsPage({
             <Card className="min-w-0 xl:self-start">
               <CardTitle>Nouveau repas</CardTitle>
               <MealForm
+                key={est.id}
                 establishmentId={est.id}
                 today={today}
-                defaultService={parisHour() < 16 ? "midi" : "soir"}
+                day={repas.day}
+                defaultService={repas.service}
                 mealValue={params === null ? "selon vos paramètres" : mealValue ? formatEUR(Money.of(mealValue)) : null}
                 initialRecipeId={recipes.some((r) => r.recipe.id === fiche) ? fiche : ""}
                 recipes={recipes
@@ -116,12 +112,7 @@ export default async function StaffMealsPage({
                     course: r.recipe.course,
                     costPerPortion: r.cost.costPerPortion ? formatEUR(r.cost.costPerPortion) : null,
                   }))}
-                people={people.map((x) => ({
-                  id: x.id,
-                  name: `${x.firstName} ${x.lastName}`,
-                  team: x.team,
-                  working: x.working,
-                }))}
+                people={people}
               />
             </Card>
           )}

@@ -176,14 +176,24 @@ export function DirectoryList({
       {manage && leads.length > 0 && (
         <Card className="mb-5" data-directory-leads>
           <CardTitle>Déjà cités dans ALTAIR ({leads.length})</CardTitle>
-          <p className="mb-2 text-sm text-muted">Il ne manque que leur numéro.</p>
+          <p className="mb-2 text-sm text-muted">
+            {leads.some((l) => l.phone)
+              ? "Complétez le numéro s'il manque, puis enregistrez."
+              : "Il ne manque que leur numéro."}
+          </p>
           <ul className="flex flex-wrap gap-2">
             {leads.slice(0, 8).map((l) => (
               <li key={l.name} className="max-w-full">
                 <button
                   type="button"
                   onClick={() =>
-                    setDraft({ ...EMPTY_CONTACT, name: l.name, trade: l.trade, urgent: tradeOf(l.trade).urgent })
+                    setDraft({
+                      ...EMPTY_CONTACT,
+                      name: l.name,
+                      trade: l.trade,
+                      phone: l.phone ?? "",
+                      urgent: tradeOf(l.trade).urgent,
+                    })
                   }
                   title={`Trouvé dans ${l.source}`}
                   className={buttonClass("secondary", "md") + " max-w-full"}

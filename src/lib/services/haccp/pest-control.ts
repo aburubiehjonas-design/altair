@@ -23,7 +23,7 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { motifSaisi } from "@/lib/format/motif";
-import { nextContractVisit } from "@/lib/haccp/contrat-passages";
+import { REGISTRE_NUISIBLES_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
 
 const C = schema.pestControlContracts,
   V = schema.pestControlVisits,
@@ -483,6 +483,8 @@ export async function recordVisit(
   const est = await requireEstablishment(ctx, data.establishmentId, dbx);
   const now = opts.now ?? new Date();
   if (data.visitOn > parisDay(now)) throw new HaccpError("Le passage ne peut pas être dans le futur.");
+  const ancien = passageTropAncien(data.visitOn, addDays(parisDay(now), -REGISTRE_NUISIBLES_JOURS));
+  if (ancien) throw new HaccpError(ancien);
   // C01-161 : des nuisibles cochés sans activité ne prévenaient personne et n'ouvraient aucun écart.
   if (data.pests.length && data.activity === "aucune")
     throw new HaccpError("« Aucune activité » et des nuisibles cochés : corrigez l'un des deux.");
@@ -607,7 +609,7 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
       and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNotNull(C.archivedAt)),
     )
     .orderBy(desc(C.archivedAt));
-  const since = addDays(parisDay(now), -730);
+  const since = addDays(parisDay(now), -REGISTRE_NUISIBLES_JOURS);
   const visits = await dbx
     .select({ v: V, by: schema.users.displayName })
     .from(V)

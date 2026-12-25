@@ -10,7 +10,8 @@ import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
-import { csvDoc } from "@/lib/reports/period";
+import { csvJoin, csvLine } from "@/lib/reports/period";
+import { souffleur } from "@/lib/web/souffleur";
 import { isSecretField } from "@/lib/services/core/audit";
 import {
   JOURNAL_MODULES,
@@ -376,6 +377,25 @@ const PARIS_DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
   second: "2-digit",
 });
 
+const AUDIT_EXPORT_HEAD = [
+  "Date (Paris)",
+  "N° dans la chaîne",
+  "Auteur",
+  "Module",
+  "Ce qui s'est passé",
+  "Action (code)",
+  "Objet",
+  "Nom de l'objet",
+  "Identifiant de l'objet",
+  "Établissement",
+  "Motif",
+  "Canal",
+  "Adresse IP",
+  "Navigateur",
+  "Avant",
+  "Après",
+];
+
 export async function exportAuditLogCsv(
   ctx: AccessContext,
   f: AuditFilters,
@@ -388,64 +408,44 @@ export async function exportAuditLogCsv(
     .orderBy(desc(A.createdAt), desc(A.chainSeq))
     .limit(AUDIT_EXPORT_MAX + 1);
   const truncated = rows.length > AUDIT_EXPORT_MAX;
-  const kept = rows.slice(0, AUDIT_EXPORT_MAX).map((raw) => {
-    const r = readableAuditData(ctx, raw);
-    return {
-      ...r,
-      module: moduleLabel(moduleOfAction(r.action)),
-      summary: journalSummary(r),
-      name: nameFromData(r.before, r.after),
-    };
-  });
   // Un seul format réutilisé (PERF-13) : `toLocaleString` recrée le format à chaque ligne (44 µs contre 1,3 µs, ~2 s
   // sur 50 000 lignes). Texte identique, vérifié sur 100 000 dates.
   const fmt = (d: Date) => PARIS_DATE_TIME.format(d);
-  const body = csvDoc(
-    [
-      "Date (Paris)",
-      "N° dans la chaîne",
-      "Auteur",
-      "Module",
-      "Ce qui s'est passé",
-      "Action (code)",
-      "Objet",
-      "Nom de l'objet",
-      "Identifiant de l'objet",
-      "Établissement",
-      "Motif",
-      "Canal",
-      "Adresse IP",
-      "Navigateur",
-      "Avant",
-      "Après",
-    ],
-    kept.map((r) => [
-      fmt(r.createdAt),
-      r.chainSeq,
-      auditAuthor(r),
-      r.module,
-      r.summary,
-      r.action,
-      entityLabel(r.entityType),
-      r.name,
-      r.entityId,
-      r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
-      r.reason,
-      r.source,
-      r.ip,
-      r.userAgent,
-      json(r.before),
-      json(r.after),
-    ]),
-  );
+  const lines = [csvLine(AUDIT_EXPORT_HEAD)];
+  // Jusqu'à 20 000 lignes : préparées d'un bloc, elles figeaient les pages des autres personnes (C10-036).
+  const souffler = souffleur();
+  for (const raw of rows.slice(0, AUDIT_EXPORT_MAX)) {
+    await souffler();
+    const r = readableAuditData(ctx, raw);
+    lines.push(
+      csvLine([
+        fmt(r.createdAt),
+        r.chainSeq,
+        auditAuthor(r),
+        moduleLabel(moduleOfAction(r.action)),
+        journalSummary(r),
+        r.action,
+        entityLabel(r.entityType),
+        nameFromData(r.before, r.after),
+        r.entityId,
+        r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
+        r.reason,
+        r.source,
+        r.ip,
+        r.userAgent,
+        json(r.before),
+        json(r.after),
+      ]),
+    );
+  }
   const stamp = todayParis();
   // Export plafonné : le nom du fichier le dit, pour qu'un fichier incomplet ne passe jamais pour le journal entier.
   return {
     fileName: truncated
       ? `journal-audit-${stamp}-tronque-${AUDIT_EXPORT_MAX}-plus-recents.csv`
       : `journal-audit-${stamp}.csv`,
-    body,
-    rows: kept.length,
+    body: csvJoin(lines),
+    rows: lines.length - 1,
     truncated,
   };
 }

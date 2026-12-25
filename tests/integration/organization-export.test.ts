@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addAccident } from "@/lib/services/administratif/administratif-registre";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createEmployee } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
@@ -108,6 +109,38 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
       true,
     );
     for (const n of names) expect(strFromU8(files[n]!)).not.toContain("ALTAIR-CHIFFRE-1:");
+  });
+
+  it("registre des accidents bénins et allergies : chiffrés dans la base, lisibles dans l'archive (C06-133)", async () => {
+    await addAccident(
+      A.ctx,
+      {
+        establishmentId: estA,
+        personName: "Camille Fictif",
+        occurredOn: "2026-12-01",
+        occurredTime: "11:30",
+        place: "Cuisine",
+        circumstances: "Coupure en épluchant (fictif)",
+        injury: "Index gauche",
+        care: "Pansement",
+      },
+      "2026-12-02",
+    );
+    await db.insert(schema.customers).values({
+      organizationId: A.org.id,
+      establishmentId: estA,
+      lastName: "Fictif",
+      allergies: "Arachide (fictif)",
+    } as never);
+    const { files } = await unzip(A);
+    const csv = (end: string) => strFromU8(files[Object.keys(files).find((n) => n.endsWith(end))!]!);
+    const register = csv("/accidents bénins.csv");
+    for (const x of ["Camille Fictif", "Coupure en épluchant (fictif)", "Index gauche", "Pansement"])
+      expect(register).toContain(x);
+    expect(register.split("\r\n")[0]).toContain("personne concernée (person_name)");
+    const all = Object.keys(files).filter((n) => n.endsWith(".csv"));
+    expect(all.some((n) => strFromU8(files[n]!).includes("Arachide (fictif)"))).toBe(true);
+    for (const n of all) expect(strFromU8(files[n]!)).not.toMatch(/(^|[;"\n])v[12]\.[\w-]+\.[\w-]+\.[\w-]+/);
   });
 
   it("est tracé (audit + téléchargements) et réservé au propriétaire", async () => {

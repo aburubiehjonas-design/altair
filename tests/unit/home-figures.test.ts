@@ -18,7 +18,7 @@ import {
 } from "@/lib/home/figures";
 import { HOME_ITEMS, hiddenItems, mergeHomeItems } from "@/lib/home/prefs";
 import { emptyTodoMessage, fromDueDocuments, type DueDocument } from "@/lib/home/todo";
-import { deMois, frDate } from "@/lib/home/dates";
+import { deMois, frDate, pastDay } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
 
 // Audit 360° du 23/12/2026, chantier 08 (Accueil) : calculs vérifiés à la main, données fictives.
@@ -324,6 +324,25 @@ describe("Accueil › documents et liste vide", () => {
     expect(emptyTodoMessage(["haccp"], [], true)).toMatchObject({ ok: false, title: "Aucune tâche pour l'instant" });
     expect(emptyTodoMessage([], []).title).toBe("Aucune tâche pour votre accès");
     expect(emptyTodoMessage(["haccp", "rh"], ["haccp"])).toMatchObject({ ok: false, title: "Liste incomplète" });
+  });
+  it("dernier jour reçu d'un autre mois : le mois est écrit (tour 29)", () => {
+    expect(pastDay("2026-12-21", "2026-12-24")).toBe("lundi 21");
+    expect(pastDay("2026-12-23", "2027-01-02")).toBe("mercredi 23 déc.");
+    expect(pastDay("2025-12-24", "2026-12-24")).toBe("mercredi 24 déc.");
+  });
+  it("ventes arrêtées : « En bref » le dit avec la date (tour 29)", () => {
+    const lines = homeBrief({
+      urgent: { count: 0, first: null },
+      openShifts: 0,
+      away: 0,
+      lateDeliveries: 0,
+      tiles: [],
+      monthName: "février",
+      lastSale: "2026-12-23",
+    });
+    expect(lines).toEqual([
+      expect.objectContaining({ key: "ventes-arret", text: "Aucune vente reçue depuis le 23 décembre 2026." }),
+    ]);
   });
   it("dates en français", () => {
     expect(frDate("2026-12-23", "long")).toBe("mercredi 23 décembre");

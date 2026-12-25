@@ -10,6 +10,7 @@
  * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
 import { closeInvites } from "@/lib/services/account/close-invites";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
@@ -37,7 +38,7 @@ type Meta = {
 
 /** Saisie « Demandé par » nettoyée (5 à 200 caractères), ou null. */
 export function cleanDemande(v: string | null | undefined): string | null {
-  const t = (v ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const t = uneLigne(v ?? "").slice(0, 200);
   return t.length >= 5 ? t : null;
 }
 const DEMANDE_REQUIRED =
@@ -65,15 +66,16 @@ export type EstablishmentGroup = {
 export type GroupableClient = { id: string; name: string; establishments: { id: string; name: string }[] };
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const nameSchema = z.string().trim().min(2, "Nom du groupe obligatoire (2 caractères au moins)").max(120);
+const nameSchema = z
+  .string()
+  .transform(uneLigne)
+  .pipe(z.string().min(2, "Nom du groupe obligatoire (2 caractères au moins)").max(120));
 export const groupManagerSchema = z.object({
-  name: z.string().trim().min(2, "Nom obligatoire").max(120),
+  name: z.string().transform(uneLigne).pipe(z.string().min(2, "Nom obligatoire").max(120)),
   email: z
     .string()
-    .trim()
-    .toLowerCase()
-    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
-    .max(200),
+    .transform((v) => uneLigne(v).toLowerCase())
+    .pipe(z.string().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").max(200)),
 });
 
 function parse<T>(s: z.ZodType<T>, v: unknown): T {

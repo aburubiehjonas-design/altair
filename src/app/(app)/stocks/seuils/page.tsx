@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { saveStockPreferencesAction } from "../preferences-actions";
 import { Pager } from "@/components/ui/pager";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Seuils de stock" };
@@ -37,7 +37,7 @@ export default async function SettingsPage({
     a.localeCompare(b, "fr"),
   );
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
-  const found = rows.filter((r) => (!fam || r.item.family === fam) && (!q || trouve(r.item.name, q)));
+  const found = rows.filter((r) => (!fam || r.item.family === fam) && (!q || trouveMots(r.item.name, q)));
   const showAll = sp.tout === "1";
   const pages = Math.max(1, Math.ceil(found.length / PAGE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.p)) || 1));

@@ -34,7 +34,7 @@ export default async function EcosystemPage() {
         </Link>
       </PageHero>
 
-      <div className="st-wrap space-y-28 py-24 sm:space-y-40 sm:py-32">
+      <div className="st-wrap st-serre space-y-20 py-24 sm:space-y-40 sm:py-32">
         {MODULES.map((m, i) => (
           <section
             key={m.slug}
@@ -77,17 +77,19 @@ export default async function EcosystemPage() {
                 className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
                 style={{ background: m.soft }}
               />
-              <AdaptiveShot shot={m.shots.desktop} eager={i === 0} />
+              <div className="st-coupe">
+                <AdaptiveShot shot={m.shots.desktop} eager={i === 0} />
+              </div>
             </div>
           </section>
         ))}
         <Captured />
       </div>
 
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="st-serre border-y border-border bg-bg py-24 sm:py-32">
         <div className="st-wrap">
           <SectionHead eyebrow="Comment ils se parlent" title="Un module en appelle un autre." />
-          <ol className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-2">
+          <ol className="st-bloc mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-2">
             {[
               [
                 "Achats → HACCP",
@@ -131,7 +133,7 @@ export default async function EcosystemPage() {
         </div>
       </section>
 
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <SectionHead
           eyebrow="Les applications"
           title="Chaque module a son icône."
@@ -155,7 +157,7 @@ export default async function EcosystemPage() {
         </ul>
       </section>
 
-      <section className="ink st-night py-24 sm:py-32">
+      <section className="ink st-night st-serre py-24 sm:py-32">
         <div aria-hidden className="st-aurora" />
         <div aria-hidden className="st-stars" />
         <div className="st-wrap">

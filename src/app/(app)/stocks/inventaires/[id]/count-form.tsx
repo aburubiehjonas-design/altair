@@ -1,7 +1,7 @@
 "use client";
 import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { unitCount } from "@/lib/format/quantite";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
@@ -211,7 +211,7 @@ export function CountForm({
     (r) =>
       (!cat || chipOf(r) === cat) &&
       (!onlyTodo || totalOf(r) === null) &&
-      (!needle || trouve(r.name, needle) || trouve(r.family, needle)),
+      (!needle || trouveMots(`${r.name} ${r.family ?? ""}`, needle)),
   );
   const groups = new Map<string, CountRow[]>();
   for (const r of shown) {

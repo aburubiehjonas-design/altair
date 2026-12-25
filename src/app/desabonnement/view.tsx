@@ -58,7 +58,7 @@ export function UnsubscribeView() {
   if (done || info.done)
     return (
       <Alert tone="success" title="C'est fait : vous ne recevrez plus nos e-mails d'information.">
-        {info.establishment} a été prévenu. Vous pouvez toujours réserver comme d&apos;habitude.
+        Votre choix est enregistré pour {info.establishment}. Vous pouvez toujours réserver comme d&apos;habitude.
       </Alert>
     );
   return (

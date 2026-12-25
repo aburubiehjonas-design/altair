@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { DIRECTORY_CATALOG } from "./directories";
 import { textCovers } from "./words";
+import { aLieu } from "@/lib/format/lieu";
 
 /** Catalogue complet des sites (v0.153) : voir directories.ts. */
 export const DIRECTORIES = DIRECTORY_CATALOG;
@@ -151,18 +152,29 @@ export function plainProfile(i: SeoInput): string {
     .trim();
 }
 
-/** Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon. */
-export function suggestKeywords(city: string | null, cuisines: readonly string[]): string[] {
+/** Cuisine saisie « Restaurant italien » : « italien », pour ne pas proposer « restaurant restaurant italien ». */
+export const cuisineWord = (cuisine: string) =>
+  cuisine
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("fr-FR")
+    .replace(/^restaurant( |$)/, "");
+
+/**
+ * Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon.
+ * `closedSunday` : horaires connus, sans le dimanche ; « ouvert dimanche » n'est alors pas proposé.
+ */
+export function suggestKeywords(city: string | null, cuisines: readonly string[], closedSunday = false): string[] {
   const c = city?.trim();
   const out = new Set<string>();
   if (c) {
     out.add(`restaurant ${c}`);
-    out.add(`où manger à ${c}`);
-    out.add(`restaurant ouvert dimanche ${c}`);
+    out.add(`où manger ${aLieu(c)}`);
+    if (!closedSunday) out.add(`restaurant ouvert dimanche ${c}`);
     out.add(`restaurant groupe ${c}`);
   }
   for (const k of cuisines.slice(0, 5)) {
-    const x = k.trim().toLocaleLowerCase("fr-FR");
+    const x = cuisineWord(k);
     if (!x) continue;
     out.add(c ? `restaurant ${x} ${c}` : `restaurant ${x}`);
     out.add(c ? `${x} ${c}` : x);
