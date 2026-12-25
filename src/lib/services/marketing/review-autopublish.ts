@@ -205,20 +205,20 @@ async function draftFor(
   const level = pol.levels[lv];
   if (!facts.keywords.has(lv))
     facts.keywords.set(lv, replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx));
-  // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
+  // Le client reçoit une réponse dans sa langue ; le modèle du restaurant sert quand l'avis est écrit dans la sienne.
   const { original, translation } = splitTranslation(review.text);
-  const language = draftLanguage(original, !!level.template, pol.language);
+  const { language, template } = draftLanguage(original, level.template, pol.language);
   const d = buildReplyDraft(review, {
     establishment: name,
     signature: facts.signature || defaultSignature(name, language),
     action: level.action,
-    template: level.template,
+    template,
     keywords: await facts.keywords.get(lv)!,
     tone: pol.tone,
     language,
     forbiddenWords: pol.forbiddenWords,
   });
-  const check = checkAutoReply({ ...review, text: original, translation }, d.text, language);
+  const check = checkAutoReply({ ...review, text: original, translation }, d.text);
   return {
     text: d.text,
     blocked: d.blocked,
@@ -485,6 +485,73 @@ export async function scheduleAutoReplies(
   return out;
 }
 
+/** Réponses retenues seulement à cause de la langue, reprises par passage. */
+const LANGUAGE_HOLDS_PER_RUN = 20;
+
+/**
+ * Avant le 25/12/2026, un avis dans une autre langue attendait une relecture. Jonas a demandé qu'il n'attende plus : ces
+ * réponses sont réécrites dans la langue du client et programmées, avec le délai habituel. Celles qui ont une autre raison
+ * d'attendre (fait grave, mot interdit, note non cochée) gardent cette raison.
+ */
+export async function releaseLanguageHolds(tx: Tx, ctx: AccessContext, establishmentId: string, now: Date) {
+  if (await orgIsDemo(ctx.organizationId, tx)) return 0;
+  const row = await settingsRow(ctx.organizationId, establishmentId, tx);
+  if (!row || row.pausedReason || !row.enabledAt) return 0;
+  const waiting = await tx
+    .select({ id: P.id, requestedBy: P.requestedBy, review: V })
+    .from(P)
+    .innerJoin(V, eq(V.id, P.reviewId))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, establishmentId),
+        eq(P.status, "blocked"),
+        isNull(V.replyText),
+        sql`${P.lastError} LIKE '%avis en %, réponse en %'`,
+      ),
+    )
+    .limit(LANGUAGE_HOLDS_PER_RUN);
+  if (!waiting.length) return 0;
+  const levels = levelsOf(row);
+  const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+  const facts = await draftFacts(establishmentId, tx);
+  let released = 0;
+  for (const { id, requestedBy, review } of waiting) {
+    const lv = levels[levelOf(review.rating)];
+    const d = await draftFor(ctx.organizationId, establishmentId, review, tx, policy, facts);
+    if (heldNegative(review.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);
+    else if (!lv.enabled && !requestedBy) d.hold.push("publication toute seule non cochée pour cette note");
+    const held = isHeld(d);
+    const when = inPublishWindow(new Date(now.getTime() + lv.delayMinutes * 60_000));
+    const [done] = await tx
+      .update(P)
+      .set({
+        text: d.text,
+        rating: review.rating,
+        status: held ? "blocked" : "scheduled",
+        scheduledFor: held ? null : when,
+        nextAttemptAt: held ? null : when,
+        attempts: 0,
+        blockedWords: d.blocked.length ? d.blocked : null,
+        lastError: held ? holdReason(d) : null,
+        updatedAt: now,
+      })
+      .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId), eq(P.status, "blocked")))
+      .returning({ id: P.id });
+    if (!done || held) continue;
+    released++;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "review.autopublish_schedule",
+      entityType: "review",
+      entityId: review.id,
+      after: { status: "scheduled", scheduledFor: when.toISOString(), reason: "langue de l'avis" },
+    });
+  }
+  return released;
+}
+
 /* ───────── Répondre à tous les anciens avis (v0.329) ───────── */
 
 /** Réponses publiées par minute au plus pour une demande « anciens avis » : 2 appels Google chacune (relecture + réponse), loin du quota de 300 par minute. */
@@ -676,7 +743,7 @@ export async function replyToOldReviews(
           title: `Anciens avis : ${out.blocked} réponse${out.blocked > 1 ? "s" : ""} à relire`,
           body: out.words.size
             ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} ») ou avis à relire. Rien n'a été publié pour ces avis.`
-            : "Avis sensibles, dans une autre langue ou réponse à corriger : rien n'a été publié pour ces avis (filtre « À répondre »).",
+            : "Avis sensibles ou réponse à corriger : rien n'a été publié pour ces avis (filtre « À répondre »).",
           href: "/reputation?f=a_repondre",
           establishmentId: e.id,
         },

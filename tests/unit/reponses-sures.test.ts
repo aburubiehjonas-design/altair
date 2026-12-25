@@ -26,19 +26,19 @@ describe("réponses sûres", () => {
     expect(citedRatings("cinq étoiles, 4/5 et 3★")).toEqual([3, 4, 5]);
   });
 
-  it("retient les avis sensibles, dans une autre langue ou avec un marqueur", () => {
+  it("retient les avis sensibles, quelle que soit la langue, ou avec un marqueur", () => {
     const en = { rating: 2, text: "The food was cold and we were overcharged on the bill, very disappointing." };
-    const c = checkAutoReply(en, "Bonjour, merci pour votre avis.", "fr");
+    const c = checkAutoReply(en, "Bonjour, merci pour votre avis.");
     expect(c.language).toBe("en");
     expect(c.topics).toContain("facturation");
-    expect(c.hold.length).toBeGreaterThanOrEqual(2);
+    // La langue ne retient plus une réponse (Jonas, 25/12/2026) : seul le sujet sensible compte.
+    expect(c.hold).toHaveLength(1);
     expect(
-      checkAutoReply({ rating: 5, text: "Excellent repas, service parfait et très bon accueil." }, "Merci !", "fr")
-        .hold,
+      checkAutoReply({ rating: 5, text: "Excellent repas, service parfait et très bon accueil." }, "Merci !").hold,
     ).toEqual([]);
     // Un avis positif qui parle d'allergie bien gérée n'est pas retenu.
     expect(
-      checkAutoReply({ rating: 5, text: "Très bon, mon allergie a été bien prise en compte." }, "Merci !", "fr").topics,
+      checkAutoReply({ rating: 5, text: "Très bon, mon allergie a été bien prise en compte." }, "Merci !").topics,
     ).toEqual([]);
     expect(sensitiveTopics("J'ai été malade toute la nuit, intoxication")).toHaveLength(1);
     expect(

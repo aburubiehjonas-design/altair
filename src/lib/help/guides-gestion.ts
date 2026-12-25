@@ -394,7 +394,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Cochez « Publier toute seule » pour les notes de votre choix.",
       "Touchez « Valider ».",
     ],
-    tip: "Commencez par les 5 étoiles. Un avis à 1 ou 2 étoiles qui sort de l'ordinaire (hygiène, allergie, facture…) attend toujours votre relecture.",
+    tip: "Commencez par les 5 étoiles. Un avis à 1 ou 2 étoiles qui sort de l'ordinaire (hygiène, facture…) attend toujours votre relecture. Un client étranger reçoit une réponse dans sa langue.",
     href: "/reputation/reponses",
     open: "Réponses automatiques",
     needs: ["reviews.view", "reviews.manage"],
