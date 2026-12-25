@@ -17,7 +17,8 @@ import { straighten, tiltOfImage } from "./skew";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
-import { isImageFormat, type RealFormat } from "./sniff";
+import { unreadableTiff } from "./tiff-header";
+import { isImageFormat, sniffFormat, type RealFormat } from "./sniff";
 
 export interface Produced {
   name: string;
@@ -122,15 +123,11 @@ export async function withPdfLib(
   return out;
 }
 
-/** Décode une image, déjà remise droite d'après son EXIF (tout format lu par @napi-rs/canvas) en contrôlant sa taille ; HEIC refusé clairement. */
+/** Décode une image, déjà remise droite d'après son EXIF (tout format lu par @napi-rs/canvas) en contrôlant sa taille ; HEIC et TIFF passent d'abord par `photoPages`. */
 export async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) {
-  if (format === "heic")
+  if (format === "heic" || format === "tiff")
     throw new PdfEngineError(
-      `${name} : cet appareil ne sait pas convertir une photo HEIC (iPhone). Envoyez-la depuis l'iPhone ou un Mac avec Safari, ou enregistrez-la en JPEG.`,
-    );
-  if (format === "tiff")
-    throw new PdfEngineError(
-      `${name} : une image TIFF ne se pose pas dans une page. Passez-la d'abord dans « Images vers PDF ».`,
+      `${name} : une image ${format.toUpperCase()} ne se lit pas ici. Passez-la d'abord dans « Images vers PDF ».`,
     );
   // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
   const head = readImageHeader(bytes);
@@ -275,8 +272,13 @@ export async function embedImage(
  * Pages d'une image TIFF (télécopie, scanner), chacune en PNG. Le lecteur TIFF de Tesseract tourne dans un programme
  * limité en mémoire et en temps, à l'écart d'ALTAIR ; Poppler en ressort ensuite les images, sans perte.
  */
-export async function tiffPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+async function tiffPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
   const file = await prepareFile(dir, i, f);
+  const why = unreadableTiff(f.bytes);
+  if (why)
+    throw new PdfEngineError(
+      `${f.name} : image TIFF ${why === "transparente" ? "à fond transparent" : "en gris 16 bits"}, un format que le serveur ne sait pas lire. Enregistrez-la en PNG ou en JPEG, puis recommencez.`,
+    );
   const base = join(dir, `tiff-${i}`);
   // Lecture « une seule ligne » : la plus rapide, son texte n'est pas utilisé.
   const r = await runEngine("tesseract", [file.path, base, "-l", "eng", "--psm", "7", "pdf"], { cwd: dir });
@@ -291,6 +293,32 @@ export async function tiffPages(dir: string, i: number, f: InputFile): Promise<I
   for (const [k, path] of files.entries())
     out.push({ name: pages > 1 ? `${f.name} (page ${k + 1})` : f.name, bytes: await readFile(path) });
   return out;
+}
+
+/**
+ * Photos d'un fichier HEIC (iPhone), en JPEG. libheif tourne dans un programme limité en mémoire et en temps, et remet
+ * la photo droite : la consigne d'orientation recopiée à côté, comme l'auteur et le lieu, est retirée.
+ */
+async function heicPhotos(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+  const file = await prepareFile(dir, i, f);
+  await runEngine("heif-convert", ["-q", "92", file.path, join(dir, `heic-${i}-p.jpg`)], { cwd: dir });
+  const files = await listFiles(dir, `heic-${i}-p`);
+  if (!files.length) throw new PdfEngineError(`${f.name} : photo HEIC illisible.`);
+  if (files.length > TIFF_MAX_PAGES)
+    throw new PdfEngineError(`${f.name} : ${files.length} photos, ${TIFF_MAX_PAGES} au plus.`);
+  const out: InputFile[] = [];
+  for (const [k, path] of files.entries())
+    out.push({
+      name: files.length > 1 ? `${f.name} (photo ${k + 1})` : f.name,
+      bytes: cleanJpeg(await readFile(path)),
+    });
+  return out;
+}
+
+/** Image telle que les outils savent la poser ou la lire : TIFF et HEIC convertis, les autres laissées telles quelles. */
+export async function photoPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+  const format = sniffFormat(f.bytes.subarray(0, 2048));
+  return format === "tiff" ? tiffPages(dir, i, f) : format === "heic" ? heicPhotos(dir, i, f) : [f];
 }
 
 /** Normalise une image d'entrée pour Tesseract : photo de téléphone redressée, WebP, GIF, AVIF et BMP décodés. */

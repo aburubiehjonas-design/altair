@@ -15,6 +15,8 @@ export type Rules = { across: Rule[]; down: Rule[] };
 /** Résolution de la page rendue pour y chercher les traits. */
 export const RULES_DPI = 100;
 const CONTRAST = 16;
+/** Au-dessus, le gris d'un bout de lettre se confond avec le papier : un morceau court n'est pas prolongé. */
+const FAINT = 170;
 /** Écart, en points de l'image, en dessous duquel deux morceaux sont le même trait. */
 const NEAR = 3;
 
@@ -43,16 +45,20 @@ function alongRows(px: Uint8Array, long: number, wide: number, shortest: number)
     const k = j * long + i;
     return Math.min(px[k - long]!, px[k]!, px[k + long]!);
   };
-  const extend = (r: Rule): Rule => {
+  const shade = (from: number, to: number, j: number) => {
     let sum = 0;
-    for (let i = r.from; i <= r.to; i++) sum += dark(i, r.at);
-    const most = sum / (r.to - r.from + 1) + CONTRAST;
+    for (let i = from; i <= to; i++) sum += dark(i, j);
+    return sum / (to - from + 1);
+  };
+  const extend = (r: Rule): Rule => {
+    const most = shade(r.from, r.to, r.at) + CONTRAST;
     let { from, to } = r;
     while (from > 0 && dark(from - 1, r.at) <= most) from--;
     while (to < long - 1 && dark(to + 1, r.at) <= most) to++;
     return { at: r.at, from, to };
   };
   const found: Rule[] = [];
+  const known = (at: number, i: number) => found.some((r) => Math.abs(r.at - at) <= 1 && r.from <= i && r.to >= i);
   for (let j = 1; j < wide - 1; j++) {
     let from = -1;
     let last = -1;
@@ -62,6 +68,14 @@ function alongRows(px: Uint8Array, long: number, wide: number, shortest: number)
         last = i;
       } else if (from >= 0 && (i - last > 2 || i === long)) {
         if (last - from >= shortest) join(found, extend({ at: j, from, to: last }));
+        else if (last > from && !known(j, from) && shade(from, last, j) < FAINT) {
+          // Un texte collé au trait sur toutes les lignes ne laisse que des morceaux trop courts : gardés si le trait se
+          // poursuit au-delà de plusieurs lignes. Le bord d'un aplat, lui, n'a presque aucun point contrasté.
+          const r = extend({ at: j, from, to: last });
+          let seen = 0;
+          for (let n = r.from; n <= r.to; n++) if (lit[j * long + n]) seen++;
+          if (r.to - r.from >= 4 * shortest && seen > 0.2 * (r.to - r.from)) join(found, r);
+        }
         from = -1;
       }
     }
@@ -128,7 +142,14 @@ export function ruledTables(words: PlacedWord[], rules: Rules): Grid[] {
       .filter((w) => r.at > w.y0 + 0.15 * (w.y1 - w.y0) && r.at < w.y1 && w.x1 > r.from && w.x0 < r.to)
       .reduce((s, w) => s + Math.min(w.x1, r.to) - Math.max(w.x0, r.from), 0) >
     0.7 * (r.to - r.from);
-  for (const g of crossings({ across: rules.across.filter((r) => !underlines(r)), down: rules.down }, near)) {
+  // Dans des lignes serrées, les jambages de deux mots l'un sous l'autre (« pièce », « kg ») se touchent à travers le trait.
+  const stems = (r: Rule) =>
+    words
+      .filter((w) => r.at > w.x0 + 0.15 * (w.y1 - w.y0) && r.at < w.x1 && w.y1 > r.from && w.y0 < r.to)
+      .reduce((s, w) => s + Math.min(w.y1, r.to) - Math.max(w.y0, r.from), 0) >
+    0.7 * (r.to - r.from);
+  const kept = { across: rules.across.filter((r) => !underlines(r)), down: rules.down.filter((r) => !stems(r)) };
+  for (const g of crossings(kept, near)) {
     const ends = (list: Rule[]) => [Math.min(...list.map((r) => r.from)), Math.max(...list.map((r) => r.to))];
     // Un tableau ouvert sur les côtés s'arrête au bout de ses traits.
     const xs = cluster([...g.down.map((r) => r.at), ...ends(g.across)], near);
