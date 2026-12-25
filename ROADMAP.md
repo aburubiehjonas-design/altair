@@ -11,8 +11,6 @@
 - v0.2106.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 44. Secouristes et formations à la sécurité au registre, avec rappels sans nom (C06-153).
 **25/12/2026 (v0.2107)** : Aide, tour 41 : la recherche compare le sens de la question à environ 700 phrases de tous les jours, sans service extérieur.
 
-**25/12/2026 (v0.2135)** : Aide, tour 40 : le sujet de la question compte plus que le verbe, mot inconnu dit franchement, « œuf » et « bœuf » bien lus.
-
 **25/12/2026 (v0.2108)** : cybersécurité, tour 49 : deux gestes contraires au même instant (accès, client effacé, contrat signé) et envois sur un téléphone partagé (C13-130 à C13-133).
 - v0.2110.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 45. Fiche d’une panne et déclaration refaites, recherche d’équipement (C06-154, C06-155).
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
