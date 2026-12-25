@@ -202,7 +202,7 @@ export async function DocumentsTab({
                     <td>
                       <span className="font-medium">{x.title}</span>
                       <span className="block text-xs text-muted">
-                        envoyé à {x.signerEmail}
+                        {x.signerEmail ? `envoyé à ${x.signerEmail}` : "envoyé au salarié"}
                         {x.status === "en_attente" && x.events.length > 1
                           ? ` · ${signatureEventLabel(x.events[x.events.length - 1]!.event).toLowerCase()}`
                           : ""}

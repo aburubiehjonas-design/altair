@@ -2,6 +2,7 @@ import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import { hasPermission } from "@/lib/auth/permissions";
 import { doubleCountFlags, listExpenses } from "@/lib/services/finance/expenses";
 import { payrollOverlapFlags } from "@/lib/services/team/payroll-cost";
@@ -103,6 +104,12 @@ export default async function ChargesPage({
           >
             Charges enregistrées
           </CardTitle>
+          {!seesLaborCost(s.ctx) && (
+            <p className="mb-3 text-sm text-muted">
+              Les salaires et cotisations notés par quelqu&apos;un d&apos;autre ne sont montrés qu&apos;à la direction,
+              à la paie et à la finance.
+            </p>
+          )}
           {rows.length === 0 ? (
             <EmptyState title="Aucune charge sur cette période">
               Les catégories sans charge sont signalées comme manquantes dans le résultat estimé.
