@@ -1,6 +1,9 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { downloadTrame } from "@/lib/services/team/contract-trames";
+
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /** Téléchargement de la trame Word déposée par l'établissement pour un poste (v0.656), pour la relire. */
 export async function GET(req: Request) {
@@ -10,10 +13,10 @@ export async function GET(req: Request) {
   try {
     const t = await downloadTrame(s.ctx, sp.get("e") ?? "", (sp.get("poste") ?? "").replaceAll("\0", ""));
     if (!t) return new Response("Introuvable", { status: 404 });
-    const name = t.fileName.replace(/[^\w.\- ]+/g, "_");
+    const name = nomSur(t.fileName, DOCX).replace(/[^\w.\- ]+/g, "_");
     return new Response(Buffer.from(t.bytes), {
       headers: {
-        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Type": DOCX,
         "Content-Disposition": `attachment; filename="${name}"`,
         "Cache-Control": "no-store",
       },

@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readPestDocument } from "@/lib/services/haccp/pest-control";
@@ -13,8 +14,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const id = (await params).id;
     const f = await readPestDocument(s.ctx, id);
     if (!f) return new Response("Document introuvable", { status: 404 });
-    const name = (f.name ?? (f.mime === "application/pdf" ? "document.pdf" : "photo.jpg")).replace(/[^\w.\- ]+/g, "_");
     const vue = await photoOuMiniature(req, `nuisibles/${id}`, f.bytes, f.mime);
+    const name = nomSur(f.name, vue.mime, vue.mime === "application/pdf" ? "document" : "photo").replace(
+      /[^\w.\- ]+/g,
+      "_",
+    );
     return new Response(new Uint8Array(vue.data), {
       headers: {
         "Content-Type": vue.mime,

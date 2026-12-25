@@ -61,7 +61,7 @@ export default async function ShelfLifePage({
           Rechercher
         </button>
       </form>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:items-start">
         <Card className="min-w-0">
           <CardTitle
             hint={`${data.recipes.filter((r) => r.shelfLifeDays).length} / ${data.recipes.length} renseignées`}
@@ -80,7 +80,7 @@ export default async function ShelfLifePage({
             />
           )}
         </Card>
-        <Card className="min-w-0">
+        <Card className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <CardTitle
             hint={`${data.items.filter((i) => i.openedShelfLifeDays).length} / ${data.items.length} renseignés`}
           >

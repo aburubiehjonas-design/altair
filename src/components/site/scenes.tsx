@@ -1,6 +1,6 @@
 import { SiteLink as Link } from "@/components/site/link";
 import { ChevronDown } from "lucide-react";
-import { AltairMark } from "@/components/brand/logo";
+import { Img } from "@/components/ui/img";
 import { MODULES } from "@/lib/site/catalog";
 import { SiteIcon } from "./icons";
 import { frShown } from "@/lib/site/typo";
@@ -39,6 +39,7 @@ export function EcosystemOrbit() {
 
 /** Centre de contrôle : des établissements (fictifs) reliés au cœur ALTAIR. Aucun nombre annoncé. */
 export function ControlCenter() {
+  // Noms posés du côté opposé au centre : un trait ne traverse jamais un mot.
   const nodes = [
     { x: 120, y: 90, n: "Brasserie", s: "HACCP du jour fait" },
     { x: 500, y: 52, n: "Bistrot", s: "Planning publié" },
@@ -52,7 +53,7 @@ export function ControlCenter() {
   return (
     <div className="relative mx-auto max-w-5xl" data-reveal="scale">
       <svg
-        viewBox="0 0 1000 600"
+        viewBox="0 -6 1000 624"
         className="hidden h-auto w-full sm:block"
         role="img"
         aria-label="Schéma : plusieurs établissements reliés à ALTAIR, chacun avec l'état de ses modules"
@@ -103,14 +104,20 @@ export function ControlCenter() {
             />
             <text
               x={n.x}
-              y={n.y - 22}
+              y={n.y + (n.y < 300 ? -42 : n.y > 300 ? 36 : -22)}
               textAnchor="middle"
               fill="#f8f5ec"
               style={{ font: "600 19px var(--font-display)" }}
             >
               {n.n}
             </text>
-            <text x={n.x} y={n.y + 34} textAnchor="middle" fill="#b9c3d8" style={{ font: "400 14px var(--font-sans)" }}>
+            <text
+              x={n.x}
+              y={n.y + (n.y < 300 ? -20 : n.y > 300 ? 58 : 34)}
+              textAnchor="middle"
+              fill="#b9c3d8"
+              style={{ font: "400 14px var(--font-sans)" }}
+            >
               {n.s}
             </text>
           </g>
@@ -118,9 +125,12 @@ export function ControlCenter() {
       </svg>
       {/* Téléphone : le même schéma, en liste lisible. */}
       <div className="sm:hidden">
-        <div className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border border-white/30 bg-accent">
+        <div
+          className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border border-white/30"
+          style={{ background: "var(--mod-pilotage)" }}
+        >
           <span aria-hidden className="st-pulse absolute inset-0 rounded-full border border-sky-light" />
-          <AltairMark className="h-12 w-12" title="ALTAIR" />
+          <Img src="/brand/altair-mark.svg" alt="ALTAIR" width={58} height={55} />
         </div>
         <div aria-hidden className="mx-auto h-8 w-px bg-gradient-to-b from-sky-light to-transparent" />
         <ul className="grid grid-cols-2 gap-2.5 text-left">

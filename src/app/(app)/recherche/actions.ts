@@ -1,4 +1,6 @@
 "use server";
+import { isQuestion } from "@/lib/search/phrase";
+import { peutDemander } from "@/lib/ialtair/droits";
 import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { canSearch } from "@/lib/shell/navigation";
@@ -27,6 +29,7 @@ export async function quickSearchAction(raw: string): Promise<{
   expired?: boolean;
   suggestion?: string | null;
   answer?: string | null;
+  ask?: boolean;
 }> {
   raw = asText(raw);
   const s = await currentSession();
@@ -51,5 +54,5 @@ export async function quickSearchAction(raw: string): Promise<{
     incomplete || open.some((g) => g.key !== help?.key)
       ? null
       : await searchSuggestion(ctx, q, todayParis()).catch(logged("recherche-proposition", null));
-  return { groups: open, incomplete, suggestion, answer: missingAnswer(q) };
+  return { groups: open, incomplete, suggestion, answer: missingAnswer(q), ask: isQuestion(q) && peutDemander(ctx) };
 }
