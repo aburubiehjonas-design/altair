@@ -162,7 +162,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Coût d'une fiche = Σ quantité convertie × dernier prix HT (tous établissements accessibles), sans arrondi intermédiaire ; coût par portion = total ÷ portions. Un ingrédient sans prix rend le total « Donnée manquante ».
 - Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
 
-## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/purchasing/products.ts`)
+## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/purchasing/stocks-niveaux.ts`)
 - Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (inconnu si la case y est restée vide, voir ci-dessous) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées + quantités reçues par transfert − quantités envoyées par transfert (transferts non annulés, FIN-STOCK-008) − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante » (un transfert reçu ne crée pas de stock connu).
 - Case laissée vide au dernier inventaire validé = non compté : stock inconnu (« Non compté »), sauf produit épuisé au comptage précédent sans entrée depuis, ou entré pour la première fois après l'inventaire (départ à 0) (C03-002, v0.920).
 - Prix retenu : dernière facture de l'établissement à la date ; à défaut, prix catalogue de la fiche produit (daté de sa saisie) ; sinon « Donnée manquante ». Ce prix sert aussi aux inventaires et aux fiches techniques.

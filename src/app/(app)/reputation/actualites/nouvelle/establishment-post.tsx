@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { Alert, Label, Select } from "@/components/ui/primitives";
 import { PostFields, type PostFieldValues } from "../post-fields";
 
@@ -26,6 +27,8 @@ export function EstablishmentPost({
   v: Omit<PostFieldValues, "ctaType" | "ctaUrl">;
 }) {
   const [id, setId] = useState(selected);
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(selected)) setId(selected);
   const est = establishments.find((e) => e.id === id) ?? establishments[0]!;
   return (
     <>

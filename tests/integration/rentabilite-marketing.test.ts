@@ -25,7 +25,8 @@ import { createExpense } from "@/lib/services/finance/expenses";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { feeOverview, listFeeRules, saveFeeRule, setFeeRuleArchived } from "@/lib/services/purchasing/fee-rules";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
-import { listPosts, saveSocialSettings, schedulePost } from "@/lib/services/marketing/social";
+import { listPosts, schedulePost } from "@/lib/services/marketing/social";
+import { saveSocialSettings } from "@/lib/services/marketing/social-reglages";
 import { addDaysIso, parisDay, parisInstant } from "@/lib/social/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

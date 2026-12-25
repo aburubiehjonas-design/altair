@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { ActionForm } from "@/components/ui/action-form";
 import { currentTablet } from "@/lib/auth/session";
-import { getQrEnabled } from "@/lib/services/team/clock";
+import { getQrEnabled } from "@/lib/services/team/clock-qr";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/account/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";

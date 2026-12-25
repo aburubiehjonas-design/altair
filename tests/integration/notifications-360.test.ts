@@ -921,6 +921,28 @@ describe("pendant un congé (tour 20)", () => {
   });
 });
 
+it("motif d'une absence : dans la cloche, jamais sur l'écran verrouillé (C16-154)", async () => {
+  await savePushSubscription(A.ctx, web("verrou"));
+  const what = "Arrêt maladie du 28/12/2026 au 30/12/2026";
+  await dispatchNotification(db, A.org.id, [A.ctx.userId], {
+    category: "absences",
+    kind: "absence_demande",
+    title: "Demande d'absence : Sam Serveur",
+    body: what,
+    href: "/equipe/demandes",
+    email: false,
+  });
+  await deliverPendingPush();
+  const seen = sentPushLog.filter((x) => x.payload.title === "Demande d'absence : Sam Serveur");
+  expect(seen.length).toBeGreaterThan(0);
+  for (const x of seen) {
+    expect(JSON.stringify(x.payload)).not.toContain("maladie");
+    expect(x.payload.body).toContain("Absence du 28/12/2026 au 30/12/2026");
+  }
+  const [n] = await db.select().from(N).where(eq(N.kind, "absence_demande"));
+  expect(n!.body).toContain(what);
+});
+
 describe("e-mails de la nuit (tour 18)", () => {
   const O = schema.emailOutbox;
   const mails = async () => (await db.select().from(O).where(eq(O.toEmail, "sam.360@test.local"))).map((m) => m);

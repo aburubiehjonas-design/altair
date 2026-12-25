@@ -82,20 +82,22 @@ async function deliveriesUncached(org: string, establishmentIds: string[], perio
 const BEFORE = 5,
   AFTER = 35;
 
+interface BilledDay {
+  establishmentId: string;
+  date: string;
+  supplier: string | null;
+}
 /**
- * Avertissement du résultat estimé. Prudent : la moindre facture proche du même fournisseur (ALTAIR ou Pennylane, relevé
- * mensuel compris) écarte la livraison, comme une charge d'achats saisie à la main sur ce jour.
+ * Jours de facture par restaurant et fournisseur, cherchés une fois par fournisseur : comparer chaque livraison à chaque facture
+ * prenait la moitié du calcul de Mon argent et du Budget (C10-057). Gardés avec la liste de factures, jamais modifiée : Bénéfice
+ * la présente une fois par tranche (tour 34).
  */
-export function uninvoicedWarning(
-  deliveries: readonly UninvoicedDelivery[],
-  invoices: readonly { establishmentId: string; date: string; supplier: string | null }[],
-  charges: readonly { establishmentId: string | null; category: string; periodStart: string; periodEnd: string }[],
-): string | null {
-  // Jours de facture par restaurant et fournisseur, cherchés une fois par fournisseur : comparer chaque livraison à chaque
-  // facture prenait la moitié du calcul de Mon argent et du Budget (C10-057).
+function billedDays(invoices: readonly BilledDay[]) {
+  const kept = BILLED_DAYS.get(invoices);
+  if (kept) return kept;
   const billed = groupBy(invoices, (i) => i.establishmentId);
   const daysOf = new Map<string, string[]>();
-  const invoiceDays = (d: UninvoicedDelivery) => {
+  const find = (d: UninvoicedDelivery) => {
     const key = `${d.establishmentId}|${d.supplier}`;
     let days = daysOf.get(key);
     if (!days) {
@@ -108,6 +110,21 @@ export function uninvoicedWarning(
     }
     return days;
   };
+  BILLED_DAYS.set(invoices, find);
+  return find;
+}
+const BILLED_DAYS = new WeakMap<readonly BilledDay[], (d: UninvoicedDelivery) => string[]>();
+
+/**
+ * Avertissement du résultat estimé. Prudent : la moindre facture proche du même fournisseur (ALTAIR ou Pennylane, relevé
+ * mensuel compris) écarte la livraison, comme une charge d'achats saisie à la main sur ce jour.
+ */
+export function uninvoicedWarning(
+  deliveries: readonly UninvoicedDelivery[],
+  invoices: readonly BilledDay[],
+  charges: readonly { establishmentId: string | null; category: string; periodStart: string; periodEnd: string }[],
+): string | null {
+  const invoiceDays = billedDays(invoices);
   const covered = (d: UninvoicedDelivery) => {
     const from = addDays(d.date, -BEFORE),
       to = addDays(d.date, AFTER);

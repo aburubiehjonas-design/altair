@@ -3,10 +3,11 @@ import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { parEtapes } from "@/lib/imports/par-etapes";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
 import {
   SALES_SOURCE,
-  parseSalesImport,
+  etapesSalesImport,
   type SalesFormat,
   type SalesFormatChoice,
   type SalesImportParse,
@@ -50,11 +51,13 @@ export async function importSalesFile(
 ): Promise<ImportOutcome> {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const parsed = parseSalesImport(input.content, {
-    today: input.today,
-    format: input.format,
-    mappedExport: input.mappedExport,
-  });
+  const parsed = await parEtapes(
+    etapesSalesImport(input.content, {
+      today: input.today,
+      format: input.format,
+      mappedExport: input.mappedExport,
+    }),
+  );
   if (parsed.errors.length) return { ok: false, errors: parsed.errors.slice(0, 200), warnings: parsed.warnings };
   return importParsedSales(
     {

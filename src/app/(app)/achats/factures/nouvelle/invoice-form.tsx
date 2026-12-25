@@ -1,6 +1,7 @@
 "use client";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { useActionState, useMemo, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { Plus, Trash2 } from "lucide-react";
 import { createInvoiceAction, type ActionState } from "../../actions";
 import { CODE_INPUT, Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -137,6 +138,8 @@ export function InvoiceForm({
     printedTtc: "",
     notes: "",
   });
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(defaults.establishmentId)) setHead({ ...head, establishmentId: defaults.establishmentId });
 
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));

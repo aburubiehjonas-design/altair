@@ -121,6 +121,8 @@ export function CreditRequestForm({
     requestDate: defaults.requestDate,
     comment: "",
   });
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(defaults.establishmentId)) setHead({ ...head, establishmentId: defaults.establishmentId });
   const [removeFromStock, setRemoveFromStock] = useState(false);
   const blank = (): CreditLineInit => ({
     itemId: null,

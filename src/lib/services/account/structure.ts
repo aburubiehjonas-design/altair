@@ -1,3 +1,4 @@
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
@@ -13,8 +14,10 @@ import { toDecimal } from "@/lib/finance";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
-  return o ?? null;
+  return parAffichage(dbx, ["organisation", ctx.organizationId], async () => {
+    const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+    return o ?? null;
+  });
 }
 
 /** Établissements visibles par l'utilisateur (filtrés par tenant ET par périmètre). */

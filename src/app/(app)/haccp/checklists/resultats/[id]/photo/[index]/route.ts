@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readChecklistPhoto } from "@/lib/services/haccp/haccp-routines";
+import { readChecklistPhoto } from "@/lib/services/haccp/haccp-listes-controle";
 import { photoHeaders } from "@/lib/services/haccp/photo-proof";
 import { fileFailure } from "@/lib/http/file-failure";
 import { photoOuMiniature } from "@/lib/files/miniature";

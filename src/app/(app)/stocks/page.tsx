@@ -10,7 +10,8 @@ import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-libra
 import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { stockLevels, productVocabulary, type StockRow } from "@/lib/services/purchasing/products";
+import { stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
+import { productVocabulary } from "@/lib/services/purchasing/products";
 import { Money, formatEUR, formatQuantity, formatUnitPrice, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {

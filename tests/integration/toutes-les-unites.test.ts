@@ -10,7 +10,9 @@ import { saveOrderTemplate, prepareFromTemplate } from "@/lib/services/purchasin
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
-import { createProduct, recordLoss, saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PURCHASE_UNITS, createSupplier } from "@/lib/services/purchasing/purchases";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
