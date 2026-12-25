@@ -29,6 +29,7 @@ import {
   isOnceTrigger,
   matches,
   parseRuleParams,
+  mergeSituations,
   situationKey,
   triggerLabel,
   type DraftAction,
@@ -466,113 +467,120 @@ export async function runAutomations(
     );
     const handled = new Set<string>();
     const recipients = [...rule.recipientIds].sort((a, b) => +plan.resting.has(a) - +plan.resting.has(b));
+    // Une personne dont la lecture échoue n'empêche ni les autres personnes ni les règles suivantes (C19-193).
     for (const uid of recipients) {
-      const person = await loadAccessContext(uid, organizationId, dbx);
-      if (!person) continue;
-      let found = (await situationsFor(person, rule, today, dbx, now)).filter(
-        (s) => matches(rule, s) && keywordMatches(cond, s),
-      );
-      // AUTO-ADV-002 : seulement les situations qui durent depuis le délai choisi.
-      found = await afterDelay(rule, uid, found, dbx, now);
-      if (plan.covering.has(uid)) for (const s of found) handled.add(situationKey(s));
-      const quiet = (s: Situation) => plan.resting.has(uid) && handled.has(situationKey(s));
-      if (found.length && isOnceTrigger(rule.trigger)) {
-        // Un événement déjà signalé (un autre jour) ne revient pas.
-        const seen = new Set(
-          (
-            await dbx
-              .select({ k: schema.automationRuns.itemKey })
-              .from(schema.automationRuns)
-              .where(
-                and(
-                  eq(schema.automationRuns.ruleId, rule.id),
-                  eq(schema.automationRuns.userId, uid),
-                  inArray(schema.automationRuns.itemKey, found.map(situationKey)),
-                ),
-              )
-          ).map((x) => x.k),
+      try {
+        const person = await loadAccessContext(uid, organizationId, dbx);
+        if (!person) continue;
+        let found = mergeSituations(
+          (await situationsFor(person, rule, today, dbx, now)).filter(
+            (s) => matches(rule, s) && keywordMatches(cond, s),
+          ),
         );
-        found = found.filter((s) => !seen.has(situationKey(s)));
-      }
-      if (!found.length) continue;
-      const fresh: Situation[] = [];
-      await dbx.transaction(async (tx) => {
-        // Arrêt d'urgence déclenché pendant la passe : on s'arrête net.
-        const [st] = await tx
-          .select({ paused: schema.automationSettings.paused })
-          .from(schema.automationSettings)
-          .where(eq(schema.automationSettings.organizationId, organizationId));
-        if (st?.paused) return;
-        for (const s of found) {
-          const ins = await tx
-            .insert(schema.automationRuns)
-            .values({
-              organizationId,
-              ruleId: rule.id,
-              userId: uid,
-              day: today,
-              itemKey: situationKey(s),
-              title: s.title.slice(0, 200),
-              href: s.href,
-              emailed: !!(rule.byEmail && cfg) && !quiet(s),
-            })
-            .onConflictDoNothing()
-            .returning({ id: schema.automationRuns.id });
-          if (ins.length) fresh.push(s);
+        // AUTO-ADV-002 : seulement les situations qui durent depuis le délai choisi.
+        found = await afterDelay(rule, uid, found, dbx, now);
+        if (plan.covering.has(uid)) for (const s of found) handled.add(situationKey(s));
+        const quiet = (s: Situation) => plan.resting.has(uid) && handled.has(situationKey(s));
+        if (found.length && isOnceTrigger(rule.trigger)) {
+          // Un événement déjà signalé (un autre jour) ne revient pas.
+          const seen = new Set(
+            (
+              await dbx
+                .select({ k: schema.automationRuns.itemKey })
+                .from(schema.automationRuns)
+                .where(
+                  and(
+                    eq(schema.automationRuns.ruleId, rule.id),
+                    eq(schema.automationRuns.userId, uid),
+                    inArray(schema.automationRuns.itemKey, found.map(situationKey)),
+                  ),
+                )
+            ).map((x) => x.k),
+          );
+          found = found.filter((s) => !seen.has(situationKey(s)));
         }
-        if (!fresh.length) return;
-        const shown = fresh.slice(0, MAX_ITEMS_PER_PASS);
-        for (const s of shown)
-          await dispatchNotification(tx, organizationId, [uid], {
-            category: "automatisations",
-            kind: "automatisation",
-            title: s.title,
-            body: `${rule.name} · ${s.detail}`,
-            href: s.href,
-            bellOnly: quiet(s) ? [uid] : [],
-          });
-        if (fresh.length > shown.length)
-          await dispatchNotification(tx, organizationId, [uid], {
-            category: "automatisations",
-            kind: "automatisation",
-            title: `${rule.name} : ${pluriel(fresh.length - shown.length, "autre situation")}`,
-            body: triggerLabel(rule.trigger),
-            href: "/alertes",
-            bellOnly: fresh.slice(shown.length).every(quiet) ? [uid] : [],
-          });
-        res.notified += fresh.length;
-        const toMail = fresh.filter((s) => !quiet(s));
-        if (rule.byEmail && cfg && toMail.length) {
-          const [u] = await tx
-            .select({ email: schema.users.email, name: schema.users.displayName })
-            .from(schema.users)
-            .where(eq(schema.users.id, uid));
-          if (u) {
-            // Pointage : l'e-mail ne nomme personne (K-139) ; les noms restent dans la cloche, réservée à « clock.view ».
-            const clock = TRIGGERS.find((t) => t.code === rule.trigger)?.group === "pointage";
-            // Un lien par établissement et par journée (l'URL ne contient ni nom ni salarié, seulement l'établissement et la date).
-            const clockLinks = [...new Map(toMail.map((s) => [s.href, 0])).keys()].slice(0, 10);
-            const lines = clock
-              ? `• ${pluriel(toMail.length, "pointage")} à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
-              : toMail.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
-            const sent = await enqueueMail(
-              tx,
-              organizationId,
-              {
-                kind: "automatisation",
-                to: u.email,
-                subject: clock
-                  ? `${rule.name} : ${pluriel(toMail.length, "pointage")} à vérifier`
-                  : `${rule.name} : ${pluriel(toMail.length, "situation")} à regarder`,
-                text: `Bonjour ${u.name.split(" ")[0] ?? u.name},\n\nLa règle « ${rule.name} » a repéré :\n\n${lines}\n\nCet e-mail est envoyé par une automatisation d'ALTAIR. Pour la modifier ou tout arrêter : ${cfg.appUrl}/automatisations\n\n${cfg.senderName}`,
-              },
-              cfg,
-            );
-            if (sent) res.emailed++;
+        if (!found.length) continue;
+        const fresh: Situation[] = [];
+        await dbx.transaction(async (tx) => {
+          // Arrêt d'urgence déclenché pendant la passe : on s'arrête net.
+          const [st] = await tx
+            .select({ paused: schema.automationSettings.paused })
+            .from(schema.automationSettings)
+            .where(eq(schema.automationSettings.organizationId, organizationId));
+          if (st?.paused) return;
+          for (const s of found) {
+            const ins = await tx
+              .insert(schema.automationRuns)
+              .values({
+                organizationId,
+                ruleId: rule.id,
+                userId: uid,
+                day: today,
+                itemKey: situationKey(s),
+                title: s.title.slice(0, 200),
+                href: s.href,
+                emailed: !!(rule.byEmail && cfg) && !quiet(s),
+              })
+              .onConflictDoNothing()
+              .returning({ id: schema.automationRuns.id });
+            if (ins.length) fresh.push(s);
           }
-        }
-        fired = true;
-      });
+          if (!fresh.length) return;
+          const shown = fresh.slice(0, MAX_ITEMS_PER_PASS);
+          for (const s of shown)
+            await dispatchNotification(tx, organizationId, [uid], {
+              category: "automatisations",
+              kind: "automatisation",
+              title: s.title,
+              body: `${rule.name} · ${s.detail}`,
+              href: s.href,
+              bellOnly: quiet(s) ? [uid] : [],
+            });
+          if (fresh.length > shown.length)
+            await dispatchNotification(tx, organizationId, [uid], {
+              category: "automatisations",
+              kind: "automatisation",
+              title: `${rule.name} : ${pluriel(fresh.length - shown.length, "autre situation")}`,
+              body: triggerLabel(rule.trigger),
+              href: "/alertes",
+              bellOnly: fresh.slice(shown.length).every(quiet) ? [uid] : [],
+            });
+          res.notified += fresh.length;
+          const toMail = fresh.filter((s) => !quiet(s));
+          if (rule.byEmail && cfg && toMail.length) {
+            const [u] = await tx
+              .select({ email: schema.users.email, name: schema.users.displayName })
+              .from(schema.users)
+              .where(eq(schema.users.id, uid));
+            if (u) {
+              // Pointage : l'e-mail ne nomme personne (K-139) ; les noms restent dans la cloche, réservée à « clock.view ».
+              const clock = TRIGGERS.find((t) => t.code === rule.trigger)?.group === "pointage";
+              // Un lien par établissement et par journée (l'URL ne contient ni nom ni salarié, seulement l'établissement et la date).
+              const clockLinks = [...new Map(toMail.map((s) => [s.href, 0])).keys()].slice(0, 10);
+              const lines = clock
+                ? `• ${pluriel(toMail.length, "pointage")} à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
+                : toMail.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
+              const sent = await enqueueMail(
+                tx,
+                organizationId,
+                {
+                  kind: "automatisation",
+                  to: u.email,
+                  subject: clock
+                    ? `${rule.name} : ${pluriel(toMail.length, "pointage")} à vérifier`
+                    : `${rule.name} : ${pluriel(toMail.length, "situation")} à regarder`,
+                  text: `Bonjour ${u.name.split(" ")[0] ?? u.name},\n\nLa règle « ${rule.name} » a repéré :\n\n${lines}\n\nCet e-mail est envoyé par une automatisation d'ALTAIR. Pour la modifier ou tout arrêter : ${cfg.appUrl}/automatisations\n\n${cfg.senderName}`,
+                },
+                cfg,
+              );
+              if (sent) res.emailed++;
+            }
+          }
+          fired = true;
+        });
+      } catch (e) {
+        console.error("[automatisations] règle", rule.id, e);
+      }
     }
     if (fired) await dbx.update(R).set({ lastTriggeredAt: new Date() }).where(eq(R.id, rule.id));
   }
@@ -636,8 +644,8 @@ async function queueForApproval(
   const approver = await loadAccessContext(rule.approverId!, organizationId, dbx);
   if (!approver) return 0;
   const cond = (rule.conditions ?? {}) as RuleConditions;
-  let found = (await situationsFor(approver, rule, today, dbx, now)).filter(
-    (s) => matches(rule, s) && keywordMatches(cond, s),
+  let found = mergeSituations(
+    (await situationsFor(approver, rule, today, dbx, now)).filter((s) => matches(rule, s) && keywordMatches(cond, s)),
   );
   found = await afterDelay(rule, approver.userId, found, dbx, now);
   if (found.length && isOnceTrigger(rule.trigger)) {
