@@ -9,7 +9,7 @@ import {
   publicTimes,
 } from "@/lib/services/reservations/online-booking";
 import { LeadError } from "@/lib/services/marketing/commercial";
-import { ReservationError } from "@/lib/services/reservations/reservations";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
 

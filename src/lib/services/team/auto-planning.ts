@@ -12,7 +12,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
-import { permitCheck } from "@/lib/services/team/planning";
+import { permitCheck } from "@/lib/services/team/planning-semaine";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";

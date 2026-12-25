@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { CloudOff } from "lucide-react";
-import { avecDelai } from "@/lib/web/coupure-reseau";
+import { avecDelai, enFond } from "@/lib/web/coupure-reseau";
 import { auteurDe, compteOuvert, compteToujoursOuvert } from "@/lib/web/compte-ouvert";
 import { OFFLINE_SEND_PREFIX as PREFIX, isRedirect, readKeptForm, writeKeptForm } from "@/lib/purchasing/offline-send";
 
@@ -44,7 +44,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     busy.current = true;
     try {
       if (!(await compteToujoursOuvert(compteOuvert()))) return;
-      const r = await avecDelai(send({ status: "idle", message: null } as never, f), WAIT_MS);
+      const r = await enFond(() => send({ status: "idle", message: null } as never, f), WAIT_MS);
       // Un formulaire gardé pendant l'envoi reste en attente : seul celui qui vient de partir est retiré.
       if (readStored(storeKey) !== raw) return;
       if (r.status === "error") {

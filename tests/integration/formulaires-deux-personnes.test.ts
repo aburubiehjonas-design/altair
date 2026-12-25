@@ -16,7 +16,7 @@ import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage
 import { listCoolingMethods, saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
 import { saveContract } from "@/lib/services/haccp/pest-control";
 import { saveLabContract } from "@/lib/services/haccp/lab-sampling";
-import { saveShiftTemplate } from "@/lib/services/team/planning";
+import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { createEmployee } from "@/lib/services/team/team";
 import { startReviewNow } from "@/lib/services/team/team-development";
 import { saveProgram } from "@/lib/services/marketing/loyalty";
@@ -25,7 +25,8 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre";
-import { createReservation, saveService } from "@/lib/services/reservations/reservations";
+import { createReservation } from "@/lib/services/reservations/reservations";
+import { saveService } from "@/lib/services/reservations/reservations-services";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

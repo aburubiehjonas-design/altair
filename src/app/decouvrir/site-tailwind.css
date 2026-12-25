@@ -15,6 +15,7 @@
 @source "../../components/ui/cn.ts";
 @source "../../components/ui/file-weight-guard.tsx";
 @source "../../components/ui/explication-au-doigt.tsx";
+@source "../../components/ui/reseau-muet.tsx";
 @source "../../components/ui/toast.tsx";
 @source "../../components/ui/confirm-dialog.tsx";
 @source "../../components/ui/page-description.tsx";

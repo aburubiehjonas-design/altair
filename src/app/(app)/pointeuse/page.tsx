@@ -10,6 +10,7 @@ import {
   CLOCK_STATE_LABEL,
   fmtMinutes,
   hasRepeatedHour,
+  lateLabel,
   parisHHMM,
   serviceDay,
   type ClockKind,
@@ -55,12 +56,10 @@ export default async function ClockDayPage({
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
   // Heure de début dépassée sans pointage : « En retard », comme sur l'émargement (« Pas encore arrivé » le contredisait).
-  const stateBadge = (r: { state: keyof typeof CLOCK_STATE_LABEL; issues: string[]; sessions: unknown[] }) =>
-    r.state === "absent" && day === today && !r.sessions.length && r.issues.length ? (
-      <Badge tone="danger">En retard</Badge>
-    ) : (
-      <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
-    );
+  const stateBadge = (r: Row) => {
+    const late = r.state === "absent" && day === today ? lateLabel(r.planGaps) : null;
+    return late ? <Badge tone="danger">{late}</Badge> : <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>;
+  };
   const canManage = hasPermission(s.ctx, "clock.manage");
   // Reporter écrit dans le planning : sans ce droit, le bouton ne pouvait que refuser.
   const canApply = canManage && hasPermission(s.ctx, "team.manage");

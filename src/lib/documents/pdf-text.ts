@@ -47,3 +47,16 @@ export const pdfText = (t: string, charset: ReadonlySet<number>) =>
 
 /** Accents composés (« e » + accent, noms copiés depuis un Mac) réunis en une seule lettre, que la police connaît. */
 export const pdfCompose = (t: string) => t.normalize("NFC");
+
+/** Jeu WinAnsi des polices standard, connu sans charger pdf-lib (écrans). Comparé à celui de pdf-lib par un test. */
+export const WINANSI: ReadonlySet<number> = new Set([
+  ...Array.from({ length: 95 }, (_, i) => 0x20 + i),
+  ...Array.from({ length: 96 }, (_, i) => 0xa0 + i),
+  ...[..."€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ"].map((c) => c.codePointAt(0)!),
+]);
+
+/** Lettres d'un autre alphabet (chinois, arabe, cyrillique…) qui s'imprimeraient « ? » ; "" si tout s'imprime. */
+export const lettresIllisibles = (t: string) =>
+  [...pdfCompose(t)]
+    .filter((c) => c !== "?" && !WINANSI.has(c.codePointAt(0)!) && pdfFallback(c, WINANSI) === "?")
+    .join("");

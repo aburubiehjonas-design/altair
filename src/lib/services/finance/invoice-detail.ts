@@ -13,7 +13,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
 import { isCreditNote } from "@/lib/pennylane/categories";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
-import { getOrder, orderPdf } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
 import { parisDate } from "@/lib/team/clock";
 import type { OrderForPennylane } from "@/lib/services/finance/pennylane-write-commandes";
 

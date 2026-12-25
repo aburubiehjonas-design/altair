@@ -22,6 +22,7 @@ import {
   DEVICE_MONTHS,
   EXPIRED_SESSION_DAYS,
   ORPHAN_ATTACHMENT_DAYS,
+  PAYSLIP_MONTHS,
   NOTICE_DAYS,
   NOTICE_REPEAT_DAYS,
   NOTICE_WINDOW_DAYS,
@@ -50,12 +51,21 @@ const monthsAgo = (now: Date, months: number) => {
   return d;
 };
 
+const BULLETIN = sql`f.organization_id = e.organization_id AND f.category = 'bulletin'`;
+/** Le salarié `e` a un bulletin à garder. `cutoff` : date limite de la règle « Fiche d'un salarié parti ». */
+const bulletinGarde = (cutoff: string) =>
+  sql`EXISTS (SELECT 1 FROM employee_files f WHERE f.employee_id = e.id AND ${BULLETIN}
+    AND f.created_at >= ${cutoff}::timestamptz - ${PAYSLIP_MONTHS - ruleOf("salarie_identite")!.months} * interval '1 month')`;
+
 /** Identifiants des fiches de l'organisation arrivées à échéance à `cutoff` (date limite de la règle). */
 function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
   const c = cutoff.toISOString();
   switch (key) {
     case "salarie_identite":
-      return sql`SELECT id FROM employees WHERE organization_id = ${org} AND archived_at < ${c} AND anonymized_at IS NULL`;
+      // Une fiche déjà anonymisée revient une fois : quand son dernier bulletin a fait son temps (C13-147).
+      return sql`SELECT e.id FROM employees e WHERE e.organization_id = ${org} AND e.archived_at < ${c}
+      AND (e.anonymized_at IS NULL OR (EXISTS (SELECT 1 FROM employee_files f WHERE f.employee_id = e.id AND ${BULLETIN})
+        AND NOT ${bulletinGarde(c)}))`;
     case "salarie_banque":
       return sql`SELECT id FROM employees WHERE organization_id = ${org} AND archived_at < ${c}
       AND (iban_enc IS NOT NULL OR social_security_enc IS NOT NULL OR bic IS NOT NULL OR account_holder IS NOT NULL)`;
@@ -136,10 +146,16 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
   );
   const n = now.toISOString();
   switch (key) {
-    case "salarie_identite":
+    case "salarie_identite": {
       await forgetInChats(tx, "employees", org, list);
-      await tx.execute(sql`UPDATE employees SET first_name = 'Ancien', last_name = 'salarié n° ' || registry_number, birth_name = 'salarié n° ' || registry_number,
-        gender = NULL, birth_date = NULL, birth_place = NULL, nationality = NULL, birth_country = NULL, birth_department = NULL, family_situation = NULL,
+      // Bulletins de paie (Code du travail D3243-8, C13-147) : tant qu'il en reste à garder, le nom et la date de naissance restent
+      // aussi, sinon personne ne pourrait les retrouver pour les rendre au salarié.
+      const garde = bulletinGarde(monthsAgo(now, ruleOf(key)!.months).toISOString());
+      await tx.execute(sql`UPDATE employees e SET first_name = CASE WHEN ${garde} THEN first_name ELSE 'Ancien' END,
+        last_name = CASE WHEN ${garde} THEN last_name ELSE 'salarié n° ' || registry_number END,
+        birth_name = CASE WHEN ${garde} THEN birth_name ELSE 'salarié n° ' || registry_number END,
+        birth_date = CASE WHEN ${garde} THEN birth_date END,
+        gender = NULL, birth_place = NULL, nationality = NULL, birth_country = NULL, birth_department = NULL, family_situation = NULL,
         work_permit_type = NULL, work_permit_number = NULL, work_permit_expiry = NULL, work_permits = '[]'::jsonb, email = NULL, phone = NULL,
         address_line = NULL, postal_code = NULL, city = NULL, emergency_contact = NULL, emergency_phone = NULL, disability = false,
         medical_visit_date = NULL, medical_visit_next_due = NULL, reinforced_medical = false, notes = NULL, anonymized_at = ${n}, updated_at = ${n}
@@ -155,11 +171,12 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         "employee_availabilities",
         "sales_server_links",
         "candidates",
-        "employee_files",
       ])
         await tx.execute(
           sql`DELETE FROM ${sql.identifier(t)} WHERE organization_id = ${org} AND employee_id IN (${list})`,
         );
+      await tx.execute(sql`DELETE FROM employee_files x USING employees e WHERE e.id = x.employee_id
+        AND x.organization_id = ${org} AND x.employee_id IN (${list}) AND (x.category <> 'bulletin' OR NOT ${garde})`);
       // Textes libres écrits par ou sur la personne ; les dates, types et montants restent.
       await tx.execute(
         sql`UPDATE absence_requests SET comment = NULL, decision_note = NULL WHERE organization_id = ${org} AND employee_id IN (${list})`,
@@ -176,6 +193,7 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
       await eraseFormerAccounts(tx, org, list, now);
       await forgetTabletPeople(tx, org, { employeeIds: ids });
       return;
+    }
     case "salarie_banque":
       await tx.execute(sql`UPDATE employees SET iban_enc = NULL, social_security_enc = NULL, bic = NULL, account_holder = NULL, updated_at = ${n}
         WHERE organization_id = ${org} AND id IN (${list})`);

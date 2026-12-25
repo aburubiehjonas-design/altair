@@ -9,15 +9,8 @@ import type { PurchaseOrderPayload } from "@/lib/services/steering/automation-dr
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { archiveOffer, offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import {
-  createOrder,
-  getOrder,
-  orderCatalog,
-  otherOrderableItems,
-  reorderOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, orderCatalog, otherOrderableItems, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

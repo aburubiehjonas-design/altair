@@ -4,14 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  getWeek,
-  moveAbsences,
-  removeAbsence,
-  setAbsence,
-  validateShift,
-} from "@/lib/services/team/planning";
+import { createShift, moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import {
   addCoverage,
   addTransport,

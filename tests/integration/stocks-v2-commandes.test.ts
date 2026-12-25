@@ -6,15 +6,9 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { getInventory, validateInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
-import {
-  backorderLinks,
-  createOrder,
-  getOrder,
-  orderCatalog,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { backorderLinks, receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, orderCatalog } from "@/lib/services/purchasing/orders-lecture";
 import {
   getOrderTemplate,
   listOrderTemplates,

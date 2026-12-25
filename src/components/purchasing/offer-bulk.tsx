@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eye, EyeOff, ListChecks, Shapes, Tag, Trash2, X } from "lucide-react";
+import { Check, Eye, EyeOff, ListChecks, Percent, Shapes, Tag, Trash2, X } from "lucide-react";
 import { Button, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { bulkOffersAction } from "@/app/(app)/achats/mercuriales/actions";
@@ -21,7 +21,8 @@ type Ctx = {
 };
 const SelectionContext = createContext<Ctx | null>(null);
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
-type Dialog = "family" | "category" | "delete" | null;
+type Dialog = "family" | "category" | "vat" | "delete" | null;
+const TITLES = { family: "Changer de catégorie", category: "Changer de type", vat: "Mettre la TVA" } as const;
 
 export function OfferBulkSelection({
   pageIds,
@@ -31,6 +32,7 @@ export function OfferBulkSelection({
   canHide,
   canRemove,
   canClassify,
+  vatOptions = [],
   children,
 }: {
   pageIds: string[];
@@ -40,6 +42,8 @@ export function OfferBulkSelection({
   canHide: boolean;
   canRemove: boolean;
   canClassify: boolean;
+  /** Taux proposés ; vide : la personne ne peut pas changer la TVA. */
+  vatOptions?: { value: string; label: string }[];
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -49,6 +53,7 @@ export function OfferBulkSelection({
   const [open, setOpen] = useState<Dialog>(null);
   const [family, setFamily] = useState("");
   const [category, setCategory] = useState(categories[0]?.code ?? "");
+  const [vat, setVat] = useState("0.055");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -84,7 +89,7 @@ export function OfferBulkSelection({
     if (d === "family") setFamily("");
     dialog.current?.showModal();
   };
-  const run = (kind: "hide" | "show" | "delete" | "family" | "category", value?: string) =>
+  const run = (kind: "hide" | "show" | "delete" | "family" | "category" | "vat", value?: string) =>
     start(async () => {
       setError(null);
       setDone(null);
@@ -216,6 +221,18 @@ export function OfferBulkSelection({
                   </Button>
                 </>
               )}
+              {vatOptions.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!n || pending}
+                  onClick={() => show("vat")}
+                  data-offer-bulk-vat
+                >
+                  <Percent className="h-4 w-4" aria-hidden /> TVA
+                </Button>
+              )}
               {canRemove && (
                 <Button
                   type="button"
@@ -235,13 +252,7 @@ export function OfferBulkSelection({
 
       <dialog
         ref={dialog}
-        aria-label={
-          open === "delete"
-            ? "Supprimer des références"
-            : open === "family"
-              ? "Changer de catégorie"
-              : "Changer de type"
-        }
+        aria-label={open === "delete" ? "Supprimer des références" : TITLES[open ?? "category"]}
         onClose={() => setOpen(null)}
         data-offer-bulk-dialog={open ?? ""}
         className="m-auto w-[min(460px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
@@ -250,11 +261,7 @@ export function OfferBulkSelection({
           <>
             <div className="flex items-center justify-between border-b border-border px-6 py-4">
               <h2 className="text-lg font-bold">
-                {open === "delete"
-                  ? `Supprimer ${plural(n, "référence", "références")} ?`
-                  : open === "family"
-                    ? "Changer de catégorie"
-                    : "Changer de type"}
+                {open === "delete" ? `Supprimer ${plural(n, "référence", "références")} ?` : TITLES[open]}
               </h2>
               <button
                 type="button"
@@ -319,6 +326,25 @@ export function OfferBulkSelection({
                   </Select>
                 </>
               )}
+              {open === "vat" && (
+                <>
+                  <p className="text-muted">
+                    {plural(n, "référence cochée", "références cochées")} : ce taux remplace celui de leurs produits.
+                  </p>
+                  <Select
+                    aria-label="Taux de TVA"
+                    value={vat}
+                    onChange={(e) => setVat(e.target.value)}
+                    data-offer-bulk-vat-select
+                  >
+                    {vatOptions.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              )}
               {open !== "delete" && (
                 <p className="text-xs text-muted">Toutes les références d&apos;un même produit suivent.</p>
               )}
@@ -343,7 +369,7 @@ export function OfferBulkSelection({
                   type="button"
                   size="sm"
                   disabled={pending}
-                  onClick={() => run(open, open === "family" ? family : category)}
+                  onClick={() => run(open, { family, category, vat }[open])}
                   data-offer-bulk-confirm
                 >
                   {pending ? "Enregistrement…" : "Appliquer"}

@@ -6,7 +6,9 @@ import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/pur
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {
   closeCreditRequest,
   createCreditRequest,

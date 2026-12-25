@@ -8,14 +8,10 @@ import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/p
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import {
-  cancelOrder,
-  deleteDraftOrder,
-  getOrder,
-  orderEmailText,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { cancelOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { deleteDraftOrder } from "@/lib/services/purchasing/orders-reception";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { orderEmailText } from "@/lib/services/purchasing/orders-envoi";
 import {
   addGroupEstablishment,
   cancelOrderGroup,

@@ -68,7 +68,7 @@ describe("saisies Achats gardées sans réseau (audit 360°, chantier 13, tour 3
   it("les deux files vérifient le compte avant d'envoyer, et la page porte ce compte", async () => {
     for (const f of ["offline-queue", "kept-losses"]) {
       const code = await readFile(`src/components/purchasing/${f}.tsx`, "utf8");
-      const envoi = code.search(/avecDelai\((?:send|recordLossAction)\(/);
+      const envoi = code.search(/enFond\(\(\) => (?:send|recordLossAction)\(/);
       expect(code.indexOf("auteurDe(")).toBeGreaterThan(-1);
       expect(code.lastIndexOf("compteToujoursOuvert(", envoi), f).toBeGreaterThan(code.indexOf("busy.current = true"));
     }

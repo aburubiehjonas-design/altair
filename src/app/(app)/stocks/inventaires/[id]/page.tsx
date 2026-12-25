@@ -9,7 +9,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getInventory, lastPricesUnchecked, listItems } from "@/lib/services/purchasing/stock";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
-import { lateOrders } from "@/lib/services/purchasing/orders";
+import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CountForm, type CountRow } from "./count-form";

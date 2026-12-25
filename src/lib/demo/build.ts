@@ -16,11 +16,8 @@ import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-control
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp/haccp-trace";
 import { saveTask } from "@/lib/services/steering/tasks";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
-import {
-  createDefaultServices,
-  createReservation,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { createCustomer, setConsent, updateCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
@@ -39,7 +36,8 @@ import { seedDemoTeamHistory, type DemoScheduled } from "@/lib/demo/team-history
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { createTransfer } from "@/lib/services/purchasing/stock-transfers";

@@ -309,6 +309,8 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
         membersWith(dbx, e.org, "maintenance.manage", e.id),
         membersWith(dbx, e.org, "maintenance.approve", e.id),
       ]);
+      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141).
+      await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title });
       const both = follow.filter((u) => decide.includes(u));
       let any = false;
       for (const [who, list] of [

@@ -17,9 +17,11 @@ export function KeepFolds() {
     affichee.current = path + (query ? `?${query}` : "");
   }, [path, query]);
   // Lien vers un endroit précis (« #… ») rangé dans une partie repliée : elle s'ouvre, sinon on arrivait devant rien.
+  // De même quand l'endroit est lui-même la ligne à ouvrir (« Relier » vers un compte de Connexions, C07-101).
   useEffect(() => {
     const cible = cibleAncre();
-    if (cible?.closest("main details:not([open])") && !cible.checkVisibility?.()) montreCible(cible);
+    if (!cible?.closest("main details:not([open])")) return;
+    if (cible instanceof HTMLDetailsElement || !cible.checkVisibility?.()) montreCible(cible);
   }, [path, query]);
   useEffect(() => {
     const ici = () => {

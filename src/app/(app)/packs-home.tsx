@@ -78,7 +78,7 @@ function TaskRow({ t }: { t: TodoTask }) {
     <li style={toneStyle(t.module)} data-todo={t.key}>
       <Link
         href={t.href}
-        className={`group flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-x-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}
+        className={`group flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-x-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/3" : "border-border bg-surface"}`}
       >
         <span
           aria-hidden

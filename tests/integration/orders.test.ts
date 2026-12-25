@@ -18,21 +18,16 @@ import {
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { cancelOrder, confirmOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { deleteDraftOrder, receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {
-  cancelOrder,
-  confirmOrder,
-  createOrder,
-  deleteDraftOrder,
   draftsToFinish,
   getOrder,
   lateOrders,
   listOrders,
   orderCatalog,
-  orderEmailText,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+} from "@/lib/services/purchasing/orders-lecture";
+import { orderEmailText } from "@/lib/services/purchasing/orders-envoi";
 import { supplierUsage } from "@/lib/services/purchasing/supplier-usage";
 import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";

@@ -6,7 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { shelfText } from "@/lib/haccp/kitchen-labels";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { todayParis } from "@/lib/web/scope";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -99,6 +99,7 @@ export default async function ThawPage({
               <input type="hidden" name="e" value={est.id} />
               <input
                 name="q"
+                {...SEARCH_INPUT}
                 defaultValue={q}
                 maxLength={60}
                 aria-label="Rechercher un produit ou un lot"

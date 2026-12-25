@@ -34,17 +34,15 @@ import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { orderPack, type OrderPack } from "@/lib/purchasing/pack-count";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { habitByItem, type Habit } from "@/lib/purchasing/order-habits";
+import { OrderError, feeRule } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderError,
   assertFranco,
   createOrder,
-  emailOrderToSupplier,
-  feeRule,
   holdItemsUnchecked,
   saveOrderDraft,
   sendOrRequestApproval,
-  type OrderEmailResult,
 } from "@/lib/services/purchasing/orders";
+import { emailOrderToSupplier, type OrderEmailResult } from "@/lib/services/purchasing/orders-envoi";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";

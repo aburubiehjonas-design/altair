@@ -6,7 +6,7 @@ import { isPartTime } from "@/lib/team/documents";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { csvCell as cell } from "@/lib/web/csv";
 import { todayParis } from "@/lib/web/scope";
-import type { personnelRegister } from "@/lib/services/team/team";
+import type { personnelRegister } from "@/lib/services/team/team-lecture";
 
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
 const GENDER: Record<string, string> = { F: "F", M: "M", X: "X" };

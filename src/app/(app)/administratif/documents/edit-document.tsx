@@ -60,7 +60,7 @@ export function EditDocument({ d, est }: { d: EditableDocument; est: string }) {
             </div>
             <div>
               <Label htmlFor={field("n")}>Préavis à envoyer avant le</Label>
-              <Input id={field("n")} type="date" name="noticeOn" defaultValue={d.noticeOn ?? ""} />
+              <Input key={d.noticeOn} id={field("n")} type="date" name="noticeOn" defaultValue={d.noticeOn ?? ""} />
             </div>
             <div>
               <Label htmlFor={field("d")}>Me prévenir (jours avant)</Label>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
+import { foundText, guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
@@ -12,7 +12,15 @@ import { GuideSteps } from "@/components/help/steps";
 import { buttonClass } from "@/components/ui/primitives";
 import { BackLink } from "@/components/team/my-space/back-link";
 
-export const metadata: Metadata = { title: "Aide" };
+/** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { q } = await searchParams;
+  return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
 
 /**
  * Aide du salarié, dans Mon espace (audit 360° du 23/12/2026) : un compte « Mon planning » seul n'ouvre pas la page Aide
@@ -51,7 +59,7 @@ export default async function MyHelpPage({
     <div className="max-w-2xl">
       <BackLink href={from ?? "/mon-planning/moi"}>{from ? "Retour" : "Moi"}</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Aide</h1>
-      <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" />
+      <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" found={hits && foundText(hits)} />
       {hits?.missing && (
         <p
           className="rounded-2xl border border-border bg-surface px-4 py-4 text-body text-fg shadow-xs"
@@ -74,6 +82,7 @@ export default async function MyHelpPage({
         <section aria-label="Guides">
           {hits && <UnknownWords words={hits.unknown} />}
           {here.length > 0 && <h2 className="mb-2 text-body font-bold text-fg">Tous les autres guides</h2>}
+          {hits && <h2 className="mb-2 text-body font-bold text-fg">Comment faire</h2>}
           <div className={box} data-my-help>
             {list(guides)}
           </div>

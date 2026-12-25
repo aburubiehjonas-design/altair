@@ -7,7 +7,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { listEstablishments } from "@/lib/services/account/structure";
 
-import { belowMinimumEmployees } from "@/lib/services/team/team";
+import { belowMinimumEmployees } from "@/lib/services/team/team-lecture";
 import { hrComplianceAlerts } from "@/lib/services/compliance/compliance";
 import { closedDaysPeriod } from "@/lib/web/scope";
 import { getOperatingResult, ratioAlertPeriod } from "@/lib/services/steering/reporting";
