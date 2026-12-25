@@ -1,0 +1,1 @@
+ALTER TABLE "posting_records" ADD COLUMN "posted_digest" text;

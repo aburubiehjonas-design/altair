@@ -1921,6 +1921,8 @@ export const postingRecords = pgTable(
     values: jsonb("values").$type<Record<string, string>>().notNull().default({}),
     location: text("location"),
     installedOn: date("installed_on", { mode: "string" }),
+    /** Empreinte du texte affiché au mur (C05-067) : si le texte change ensuite, l'affiche est « À réimprimer ». */
+    postedDigest: text("posted_digest"),
     photoMime: text("photo_mime"),
     photoSize: integer("photo_size"),
     photo: bytea("photo"),

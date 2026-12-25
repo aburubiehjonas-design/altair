@@ -2206,6 +2206,13 @@
       "when": 1798090736567,
       "tag": "0317_cout_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1798152194472,
+      "tag": "0318_affiche_empreinte",
+      "breakpoints": true
     }
   ]
 }
