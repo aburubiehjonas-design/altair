@@ -1,4 +1,5 @@
 "use client";
+import { EmailInput } from "@/components/ui/email-input";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { quickHireAction, type ActionState } from "./actions";
@@ -207,10 +208,9 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
         )}
         <div className="sm:col-span-2">
           <Label htmlFor="qh-email">E-mail du salarié</Label>
-          <Input
+          <EmailInput
             id="qh-email"
             name="email"
-            type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="off"

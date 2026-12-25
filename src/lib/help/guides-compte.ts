@@ -411,7 +411,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Tout télécharger (ZIP) ».",
       "Gardez le fichier en lieu sûr : il contient des informations sur votre équipe.",
     ],
-    tip: "Seul le propriétaire du compte peut le faire. « Fermer mon compte… » est à côté : rien n'est effacé avant 30 jours.",
+    tip: "Seul le propriétaire du compte peut le faire. « Fermer le compte du restaurant… » est à côté : rien n'est effacé avant 30 jours.",
     href: "/administration/journal",
     open: "Journal et données",
     needs: ["audit.view", "structure.manage"],
@@ -554,7 +554,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     ],
     tip: "Seul le propriétaire du compte peut le faire. Il est prévenu une semaine avant l'effacement.",
     href: "/administration/fermer",
-    open: "Fermer mon compte",
+    open: "Fermer le compte du restaurant",
     needs: ["structure.manage"],
     words: [
       "abonnement ALTAIR",

@@ -4,6 +4,7 @@
 **25/12/2026 (v0.2278)** : AltairPDF, audit 360°, tour 37 : page photographiée de côté ou gondolée remise à plat avant lecture, passages non lus annoncés.
 
 **25/12/2026 (v0.2279.0)** : Aide, audit 360°, tour 55. Les cinq détails du contre-audit de la v0.2243 sont corrigés, « En clair » n'explique que les mots demandés.
+**25/12/2026 (v0.2283)** : Mon compte, audit 360°, chantier 18, tour 10 : textes de réglages entiers, fermeture au même nom partout, faute de frappe dans l'e-mail signalée à l'inscription, à l'invitation et à l'embauche (C18-053 à C18-057).
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
 
 **25/12/2026 (v0.2247)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
