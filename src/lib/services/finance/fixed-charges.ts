@@ -4,7 +4,7 @@
  * Lecture seule ; la saisie passe par `createExpense` (charges récurrentes). Rien n'est jamais écrit dans Pennylane.
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { listExpenses } from "@/lib/services/finance/expenses";
@@ -37,7 +37,7 @@ export async function fixedChargesOfMonth(
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
-  const result = operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
+  const result = operatingResultFromInputs(inputs, period, establishmentIds, canSeePayByPerson(ctx));
   const ests = new Set(establishmentIds);
   const penny = pennylaneChargeLines({
     invoices: inputs.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
