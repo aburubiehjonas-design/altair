@@ -7,7 +7,7 @@ import { db, schema } from "@/lib/db/pool";
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { suggestedPrice } from "@/lib/finance/recipe-graph";
 import { addDaysIso } from "@/lib/reports/period";
-import { JOURS_FR, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { JOURS_FR, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { pluriel } from "@/lib/format/pluriel";
 import {
   achatDemande,
@@ -66,7 +66,9 @@ export async function filtreAchats(d: Demande): Promise<Filtre | null> {
   ];
   let fournisseurs = trouver(d.texte, d.ecrit);
   let lus: Filtre["lus"];
-  const absent = fournisseurs.length ? null : chezQui(d.ecrit);
+  // « Achats metro nov » se relit « achats chez metro en novembre » : le nom n'est alors que dans la phrase relue.
+  const chezLui = chezQui(d.ecrit) ?? chezQui(d.texte);
+  const absent = fournisseurs.length ? null : chezLui;
   // « Chez la cremrie » : le seul fournisseur qui s'écrit presque ainsi.
   const proche = absent ? avecNomsProches(d, absent, noms) : null;
   if (proche) {
@@ -75,7 +77,7 @@ export async function filtreAchats(d: Demande): Promise<Filtre | null> {
   }
   // « Et Metro ? » : le nom du fournisseur n'est pas aussi un produit à chercher chez lui.
   const mot = lu && fournisseurs.some((n) => correspond(n, lu)) ? null : lu;
-  const inconnu = fournisseurs.length ? null : chezQui(d.ecrit);
+  const inconnu = fournisseurs.length ? null : chezLui;
   return mot || fournisseurs.length || inconnu ? { fournisseurs, inconnu, mot, ...(lus ? { lus } : {}) } : null;
 }
 /** « Metro ou Metro Nanterre » : les noms retenus, écrits comme dans la liste des fournisseurs. */
@@ -738,7 +740,11 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
             `C'est ${nombreFr(toDecimal(total.value!).div(part.amount).times(100).toDecimalPlaces(1))} % de vos achats HT de la période (${formatEUR(part)}).`,
           ]
         : []),
-      ...(e ? [`Achats ${e}.`] : []),
+      ...(e
+        ? [`Achats ${e}.`]
+        : d.contre && !avant.lignes.length
+          ? [`Rien à comparer : aucun achat ${dit} n'est facturé (${periodeTexte(c.avant)}).`]
+          : []),
     ],
     chiffres: [{ figure: total, avant: prec, avantDit: c.avantDit, baisseBonne: true }],
     certitude: f.mot ? "partielle" : "sure",

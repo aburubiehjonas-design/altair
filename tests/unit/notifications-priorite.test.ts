@@ -6,6 +6,7 @@ import { devicesForHref, deviceApp } from "@/lib/notify/devices";
 import { nativeEndpoint } from "@/lib/notify/native-push";
 import { createFlusher } from "@/lib/notify/flusher";
 import { nightDays, nightDeferral, nightSummary, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
+import { cutText } from "@/lib/format/couper";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import {
   companyKey,
@@ -104,6 +105,15 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
       href: "/x",
     });
     expect(nightSummary([n("A", "/x"), n("B", null)]).href).toBe("/notifications");
+  });
+  it("texte trop long : coupé entre deux équipements ou deux mots, jamais au milieu d'une température", () => {
+    const list = Array.from({ length: 20 }, (_, i) => `Frigo ${i + 1} : 15,2 °C`).join(" · ");
+    const cut = cutText(list, 200);
+    expect(cut.length).toBeLessThanOrEqual(200);
+    expect(cut).toMatch(/ : 15,2 °C …$/);
+    expect(cutText("un deux trois quatre", 14)).toBe("un deux …");
+    expect(cutText("x".repeat(30), 10)).toBe("xxxxxxxx …");
+    expect(cutText("court", 10)).toBe("court");
   });
   it("nuits du changement d'heure : 7 h à Paris, ni 6 h ni 8 h", () => {
     expect(nightDeferral("ecart_ouvert", new Date("2026-10-24T21:30:00Z"))?.toISOString()).toBe(

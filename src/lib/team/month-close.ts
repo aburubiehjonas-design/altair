@@ -129,6 +129,8 @@ export type CheckInput = {
   /** Sous contrat dans le mois, sans aucune heure ni absence (RH-04) : la ligne est gardée, à vérifier. */
   idle?: { id: string; name: string }[];
   pendingAdvances: number;
+  /** Acomptes accordés sur ce mois sans date de versement : ils sont pourtant déduits dans l'export (C02-122). */
+  unpaidAdvances?: { month: string; people: { name: string }[] };
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
   exits: { id: string; name: string; date: string }[];
@@ -227,6 +229,16 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       title: "Demandes d'acompte à traiter",
       detail: `${plural(i.pendingAdvances, "demande")} sans réponse`,
       href: `/rh/acomptes${e}&filtre=a_traiter`,
+      action: "Acomptes",
+    });
+  const unpaid = i.unpaidAdvances?.people ?? [];
+  if (unpaid.length)
+    out.push({
+      key: "acomptes-non-verses",
+      severity: "orange",
+      title: "Acomptes accordés, versement non noté",
+      detail: `${plural(unpaid.length, "acompte")} (${names(unpaid)}) : déduit${unpaid.length > 1 ? "s" : ""} de la paie de ce mois. Notez la date de versement, ou supprimez l'acompte s'il n'a pas été remis.`,
+      href: `/rh/acomptes${e}&filtre=acceptes&mois=${i.unpaidAdvances!.month}`,
       action: "Acomptes",
     });
   const ns = i.noShows.filter((x) => x.count > 0);

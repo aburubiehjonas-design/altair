@@ -513,6 +513,14 @@ describe("mots interdits et transmission manuelle", () => {
     expect(audit).toHaveLength(2);
     // Ordre des lignes du journal non garanti (même instant) : la seconde transmission garde l'ancien destinataire.
     expect(audit.map((a) => (a.before as { assignedTo?: string } | null)?.assignedTo)).toContain(u.owner);
+    // Double appui : ni seconde notification, ni seconde ligne au journal.
+    const cloches = (await bell(u.manager!, "avis_transmis")).length;
+    await assignReview(A.ctx, r.id, u.manager!);
+    expect(await bell(u.manager!, "avis_transmis")).toHaveLength(cloches);
+    // La page montrait encore « personne » : l'avis déjà pris n'est pas repris sans le dire.
+    await expect(assignReview(A.ctx, r.id, u.owner!, undefined, undefined, "")).rejects.toThrow(/s'occupe déjà/);
+    await assignReview(A.ctx, r.id, u.owner!, undefined, undefined, u.manager!);
+    expect((await getReview(A.ctx, r.id)).review.assignedTo).toBe(u.owner);
   });
 });
 

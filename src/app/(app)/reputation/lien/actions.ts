@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
 import { PlatformError, setQrMode } from "@/lib/services/marketing/review-platforms";
+import type { ReviewCard } from "@/lib/reputation/review-card";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm, asText } from "@/lib/web/action-args";
 
@@ -17,12 +18,12 @@ function fail(e: unknown): { ok: false; message: string } {
 export async function saveReviewCardAction(
   establishmentId: string,
   card: unknown,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+  avant: unknown,
+): Promise<{ ok: true; card: ReviewCard } | { ok: false; message: string }> {
   establishmentId = asText(establishmentId);
   const s = await requirePage("reviews.manage");
   try {
-    await saveReviewCard(s.ctx, establishmentId, card);
-    return { ok: true };
+    return { ok: true, card: await saveReviewCard(s.ctx, establishmentId, card, undefined, avant) };
   } catch (e) {
     return fail(e);
   }

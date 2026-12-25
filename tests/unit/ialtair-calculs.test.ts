@@ -87,6 +87,17 @@ const CALCULS: Calcul[] = [
   { genre: "ventes_du_jour", rangs: [6], sens: "haut" },
   { genre: "ventes_du_jour", rangs: [5, 6], sens: "bas" },
   { genre: "service_palmares", service: "midi", sens: "haut", semaine: true, vise: 0 },
+  { genre: "heures", de: 12, a: 14 },
+  { genre: "heures", de: 22, a: 26 },
+  { genre: "heures", de: 19, a: 30 },
+  { genre: "heures", de: 24, a: 30 },
+  { genre: "serie", de: "5000" },
+  { genre: "serie", a: "4000.5" },
+  { genre: "serie", de: "8000", compris: true },
+  { genre: "par_couvert", quoi: "desserts" },
+  { genre: "prix_achat", quoi: "saumon", pct: "10", sens: 1 },
+  { genre: "prix_achat", quoi: "electricite", pct: "2.5", sens: -1 },
+  { genre: "autonomie" },
 ];
 
 describe("calculs", () => {
