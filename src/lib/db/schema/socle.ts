@@ -1065,6 +1065,8 @@ export const notificationDeliveries = pgTable(
       href: string | null;
       kind?: string;
       night?: boolean;
+      /** Rappel du jour, réuni avec les autres de la même passe (GROUPED). */
+      grouped?: boolean;
       /** Rien la nuit pour cette alerte et cette personne : un envoi du soir en retard attend 7 h. */
       quiet?: boolean;
       /** E-mail au texte écrit exprès : jamais fondu dans le résumé du matin. */

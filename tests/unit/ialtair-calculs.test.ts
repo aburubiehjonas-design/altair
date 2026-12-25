@@ -216,6 +216,25 @@ describe("calculs", () => {
       expect(relireRaccourci(dit!), dit).toBe(lu);
   });
 
+  it("relit les sorties d'argent, les pannes et les raccourcis du tour 26", () => {
+    for (const [dit, lu] of [
+      ["depenses prevues en janvier", "l argent qui sortira en janvier"],
+      ["combien je vais payer la semaine prochaine", "l argent qui sortira la semaine prochaine"],
+      ["combien d argent est sorti la semaine derniere", "sorties d argent la semaine derniere"],
+      ["combien il me reste a depenser en achats ce mois ci", "budget achats ce mois ci"],
+      ["factures en retard de transgourmet", "factures a payer chez transgourmet"],
+      ["factures en retard de novembre", "factures en retard de novembre"],
+      ["il reste combien samedi", "resultat samedi"],
+      ["il reste combien de tomates", "il reste combien de tomates"],
+      ["pannes en cours", "materiel en panne"],
+      ["combien de cdi et de cdd", "combien de salaries j ai"],
+      ["quel mois je paie la tva", "quand payer la tva"],
+      ["qui vend le beurre le moins cher", "prix du beurre"],
+      ["prochain entretien de la clim", "entretiens a prevoir"],
+      ["quel est mon creux de la semaine", "quel jour je vends le moins"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
   it("relit les évolutions et les parts (tour 25)", () => {
     for (const [dit, lu] of [
       ["evolution du ticket moyen", "ticket moyen mois par mois sur les 12 derniers mois"],

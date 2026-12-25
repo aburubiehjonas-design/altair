@@ -132,7 +132,7 @@ export async function saveContract(
     if (id) {
       if (!isUuid(id)) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       const [before] = await tx
-        .select()
+        .select(sansFichiers(C))
         .from(C)
         .where(
           and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
@@ -144,15 +144,15 @@ export async function saveContract(
         .update(C)
         .set({ ...data, updatedAt: new Date() })
         .where(eq(C.id, id))
-        .returning();
+        .returning(sansFichiers(C));
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "pest_contract.update",
         entityType: "pest_control_contract",
         entityId: id,
-        before: { ...before, trapPlan: undefined },
-        after: { ...after!, trapPlan: undefined },
+        before,
+        after: after!,
       });
       return after!;
     }
@@ -171,14 +171,14 @@ export async function saveContract(
     const [row] = await tx
       .insert(C)
       .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+      .returning(sansFichiers(C));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "pest_contract.create",
       entityType: "pest_control_contract",
       entityId: row!.id,
-      after: { ...row!, trapPlan: undefined },
+      after: row!,
     });
     return row!;
   });

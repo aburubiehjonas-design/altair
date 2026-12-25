@@ -664,7 +664,11 @@ const CREW = [
 
 function ClockDemo() {
   const [state, setState] = useState<Record<string, { in?: string; out?: string }>>({});
-  const now = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  // Heure écrite à la main : le premier `toLocaleTimeString` bloquait un téléphone lent 0,1 s au toucher.
+  const now = () => {
+    const d = new Date();
+    return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+  };
   const punch = (name: string) =>
     setState((s) => {
       const c = s[name] ?? {};

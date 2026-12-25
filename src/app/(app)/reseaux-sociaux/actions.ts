@@ -9,18 +9,17 @@ import {
   approvePost,
   attachPostImage,
   cancelPost,
+  changeSocialSettings,
   chooseMetaPage,
   disconnectMeta,
   getMetaStatus,
   getPost,
-  getSocialSettings,
   metaBack,
   pageHoursFrom,
   rememberSocialChoices,
   retryPost,
   saveFacebookPage,
   saveMetaConnection,
-  saveSocialSettings,
   schedulePhotoPost,
   scheduleVideoPost,
   updatePost,
@@ -163,13 +162,11 @@ export async function savePhotoAutoAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("marketing.manage");
   try {
     const id = str(f, "establishmentId");
-    const cur = await getSocialSettings(s.ctx, id);
-    await saveSocialSettings(s.ctx, id, {
-      ...cur,
+    await changeSocialSettings(s.ctx, id, () => ({
       autoPhotos: on(f, "autoPhotos"),
       photosPerWeek: str(f, "photosPerWeek") || "3",
       photoTime: str(f, "photoTime") || "12:00",
-    });
+    }));
   } catch (e) {
     return fail(e);
   }

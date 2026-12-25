@@ -40,6 +40,7 @@ import {
   createOrder,
   emailOrderToSupplier,
   feeRule,
+  holdItemsUnchecked,
   saveOrderDraft,
   sendOrRequestApproval,
   type OrderEmailResult,
@@ -633,6 +634,13 @@ export async function submitCart(
         if (twin) throw new CartAlreadySubmitted(twin, true);
       }
       const out: { id: string; supplierId: string; expectedDate: string }[] = [];
+      // Tenus avant la première ligne de journal ; passés en litres depuis la lecture du catalogue, prix et quantité seraient faux.
+      const held = await holdItemsUnchecked(tx, ctx.organizationId, [...new Set(data.lines.map((l) => l.itemId))]);
+      const converted = held.find((i) => i.unit !== items.get(i.id)!.unit);
+      if (converted)
+        throw new OrderError(
+          `« ${converted.name} » a changé d'unité pendant votre commande : rechargez la page, puis vérifiez sa quantité.`,
+        );
       for (const [sid, lines] of groups) {
         const s = sups.get(sid);
         if (!s) throw new OrderError("Fournisseur introuvable ou archivé.", { code: "introuvable" });
