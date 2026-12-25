@@ -1,4 +1,4 @@
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -174,14 +174,17 @@ export default async function PricesPage({
                           </span>
                         </span>
                       </td>
-                      <td className="num text-right text-muted whitespace-nowrap" data-label="Précédent">
+                      <td
+                        className={`num text-right text-muted whitespace-nowrap ${vide(!i.previous)}`}
+                        data-label="Précédent"
+                      >
                         {i.previous ? formatUnitPrice(i.previous.price) : "—"}
                       </td>
-                      <td className="text-right" data-label="Dernier achat">
+                      <td className={`text-right ${vide(i.changePct === null)}`} data-label="Dernier achat">
                         <ChangeBadge pct={i.changePct} thresholdPct={threshold} />
                       </td>
                       <td
-                        className="text-right"
+                        className={`text-right ${vide(!r?.measure.pct)}`}
                         title={r?.measure.method}
                         data-label={`Sur ${control.riseWindowDays} jours`}
                       >

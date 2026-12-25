@@ -41,8 +41,8 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
   return (
     <>
       <fieldset className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
-        <legend className="px-1 text-body font-semibold text-fg">Je ne mange pas&nbsp;:</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <legend className="float-left mb-3 w-full text-body font-semibold text-fg">Je ne mange pas&nbsp;:</legend>
+        <div className="clear-both flex flex-wrap gap-2">
           {ALLERGENS.map((a) => (
             <button
               key={a.code}
