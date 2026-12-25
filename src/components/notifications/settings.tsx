@@ -93,10 +93,11 @@ export async function NotificationSettings({
               La nuit, seulement les urgences
             </p>
             <p className="mt-0.5 text-xs leading-snug text-muted">
-              De {NIGHT_FROM} h à {NIGHT_TO} h, vos appareils ne sonnent que pour ce qui ne peut pas attendre :
-              température hors plage, suspicion d&apos;intoxication, rappel d&apos;un fournisseur, panne, alerte de
-              sécurité, pointage oublié, horaires changés pour le lendemain. Le reste arrive à {NIGHT_TO} h, e-mails
-              compris.
+              De {NIGHT_FROM} h à {NIGHT_TO} h, vos appareils ne sonnent que pour ce qui ne peut pas attendre :{" "}
+              {only
+                ? "pointage oublié, horaires changés pour le lendemain, alerte de sécurité."
+                : "température hors plage, suspicion d'intoxication, rappel d'un fournisseur, panne, alerte de sécurité, pointage oublié, horaires changés pour le lendemain."}{" "}
+              Le reste arrive à {NIGHT_TO} h, e-mails compris.
             </p>
           </div>
         </div>

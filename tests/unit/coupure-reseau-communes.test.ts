@@ -132,16 +132,20 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
       expect(code, f).toContain("onInput={verifierConfirmation}");
       expect(code, f).toContain("onSubmit={submit}");
     }
-    const saisir = (password: string, confirm: string) => {
+    // Tour 47 de l'appli PLANNING : aussi pour changer son mot de passe (champ « next »), dans Mon compte et Mon espace.
+    expect(readFileSync("src/app/(app)/profil/forms.tsx", "utf8")).toContain("onInput={verifierConfirmation}");
+    const saisir = (password: string, confirm: string, champ = "password") => {
       let message = "";
       const champs: Record<string, unknown> = {
-        password: { value: password },
+        [champ]: { value: password },
         confirm: { value: confirm, setCustomValidity: (m: string) => (message = m) },
       };
       verifierConfirmation({ currentTarget: { elements: { namedItem: (n: string) => champs[n] } } } as never);
       return message;
     };
     expect(saisir("Une phrase longue", "Une phrase longu")).toContain("ne correspondent pas");
+    expect(saisir("Une phrase longue", "Une phrase longu", "next")).toContain("ne correspondent pas");
+    expect(saisir("Une phrase longue", "Une phrase longue", "next")).toBe("");
     expect(saisir("Une phrase longue", "")).toBe("");
     expect(saisir("Une phrase longue", "Une phrase longue")).toBe("");
   });
