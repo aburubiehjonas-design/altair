@@ -13,6 +13,15 @@ const CONSERVATION = {
 /** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
 const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
 
+/** Un client qui dit avoir été malade, avec ses mots. */
+const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
+const CONTROLE_HYGIENE: Definition = {
+  titre: "Lors d'un contrôle d'hygiène",
+  texte:
+    "Montrez le plan de maîtrise sanitaire, les relevés de température, la traçabilité des produits, le plan de nettoyage signé, les contrôles d'huile, l'attestation de formation à l'hygiène et la liste des allergènes. ALTAIR les réunit dans un seul dossier.",
+  page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+};
+
 const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
   {
     si: [
@@ -130,12 +139,9 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [
-      mots("clients?|clientes?|personnes?|table"),
-      mots("malades?|intoxi\\w*|intoxication|tiac|vomi\\w*"),
-      mots("quoi|que faire|comment|dois|grave"),
-    ],
-    sauf: mots("equipe|salarie\\w*|arrets?|combien|maladie"),
+    // Sans exiger « que faire ? » : la phrase seule suffit (CA15-57).
+    si: [mots("clients?|clientes?|personnes?|tables?|intoxi\\w*|tiac"), mots(SYMPTOMES)],
+    sauf: mots("equipe|salarie\\w*|serveu\\w*|cuisini\\w*|arrets?|combien|quels?|maladie|qui"),
     dit: {
       titre: "Un client a été malade",
       texte:
@@ -144,13 +150,52 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
+    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|s etouffe|etouffement|brulee?s?|blessee?s?")],
+    sauf: mots("combien|quels?"),
     dit: {
-      titre: "Lors d'un contrôle d'hygiène",
+      titre: "Un client fait un malaise ou se blesse",
       texte:
-        "Montrez le plan de maîtrise sanitaire, les relevés de température, la traçabilité des produits, le plan de nettoyage signé, les contrôles d'huile, l'attestation de formation à l'hygiène et la liste des allergènes. ALTAIR les réunit dans un seul dossier.",
-      page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+        "Appelez le 15 ou le 112 si vous avez un doute, et restez avec la personne. Suivez ce que dit le secours au téléphone. Ensuite, notez l'heure, la table, les témoins et ce qui a été fait, puis prévenez votre assurance.",
     },
+  },
+  {
+    si: [mots("clients?|clientes?"), mots("allergiques?|allergies?"), mots("quoi|que faire|comment|dois|est|a")],
+    sauf: mots("combien|quels?"),
+    dit: {
+      titre: "Un client allergique",
+      texte:
+        "Montrez-lui la liste écrite des allergènes de vos plats : elle est obligatoire. Prévenez la cuisine, qui prépare le plat avec des ustensiles propres. Si vous n'êtes pas sûr d'un ingrédient, dites-le et proposez un autre plat. S'il réagit, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
+  {
+    si: [
+      mots("inspect(?:eur|rice|ion)s?|ddpp|services? veterinaires?|controles? (?:d hygiene|sanitaires?)"),
+      mots(
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)",
+      ),
+    ],
+    sauf: mots("travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter"),
+    dit: CONTROLE_HYGIENE,
+  },
+  {
+    si: [
+      mots("inspect\\w+ du travail|controle (?:de l )?(?:urssaf|inspection du travail)|urssaf"),
+      mots(
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici)|controle|surprise|quoi|que faire|montrer|presenter|preparer",
+      ),
+    ],
+    sauf: mots("combien|quand|dpae|declar\\w*|payer|cotis\\w*|du montant"),
+    dit: {
+      titre: "Contrôle du travail",
+      texte:
+        "Préparez le registre du personnel, les contrats, les déclarations d'embauche, les bulletins de paie, les horaires et les heures faites, et le document unique des risques. La page Contrôle de RH dit, pour chaque salarié, ce qui est prêt et ce qui manque.",
+      page: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
+    },
+  },
+  {
+    si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
+    dit: CONTROLE_HYGIENE,
   },
   {
     si: [mots("extras?"), mots("payer|paye|regler|declarer|declare"), mots("comment")],

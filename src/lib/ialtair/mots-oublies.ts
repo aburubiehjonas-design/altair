@@ -57,6 +57,7 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("produits? d entretien"), repris: /entretien/ },
   { mots: mot("smic"), repris: /smic/ },
   { mots: mot("fetes(?: de fin d annee)?"), repris: /fete|noel/ },
+  { mots: /(?<= |^)clients? (?:\w+ ){0,2}?(malades?|allergiques?)(?= |$)/, repris: /malade|allerg/ },
   { mots: mot("impots?"), repris: /impot|tva|taxe|cotis|echeance/ },
   { mots: mot("etiquettes?"), repris: /etiquette|dlc|date limite/ },
   { mots: mot("loyers?"), repris: /loyer|financer/ },

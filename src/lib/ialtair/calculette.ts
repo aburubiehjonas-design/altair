@@ -66,29 +66,37 @@ const TAUX_JUGES: readonly [RegExp, string, D][] = [
   [/loyer/, "le loyer", new D(10)],
 ];
 
+function jugerTaux(quoi: string | undefined, pct: string): Calcul | null {
+  const juge = quoi && TAUX_JUGES.find(([re]) => re.test(quoi));
+  if (!juge) return null;
+  const [, nom, repere] = juge;
+  const taux = lire(pct);
+  const ecart = taux.minus(repere);
+  return {
+    titre: `${dit(taux)} % pour ${nom}`,
+    texte: ecart.isZero()
+      ? `C'est juste le repère courant : ${dit(repere)} % des ventes HT.`
+      : ecart.gt(0)
+        ? `C'est ${ecart.gt(5) ? "nettement " : ""}au-dessus du repère courant de ${dit(repere)} % des ventes HT : ${dit(ecart)} ${ecart.gte(2) ? "points" : "point"} de trop, soit ${eur(ecart.times(10))} pour 1 000 € de ventes.`
+        : `C'est en dessous du repère courant de ${dit(repere)} % des ventes HT : c'est bien, si toutes les ${nom === "les marchandises" ? "factures" : "charges"} sont comptées.`,
+    detail: ["Un repère de la profession, pas une norme : un quartier cher ou un service à table le font monter."],
+  };
+}
+
 const REGLES: readonly Regle[] = [
   // « C'est normal 38 % de masse salariale ? », « 32 % de coût matière c'est bien ? », « un loyer à 12 % du chiffre »
   [
     new RegExp(
       `^(?=.*(?<= |^)(?:normal|bien|bon|correct|trop|eleve|raisonnable|beaucoup|mauvais)(?= |$))(?:c est |est ce que c est |est ce que )?(?:normal |bien |bon |correct |trop |beaucoup |raisonnable )?(?:d avoir |que |un |une |mon |ma |le |la )?(?:(loyer|masse salariale|personnel|cout matiere|food cost|ratio (?:matiere|personnel)) (?:est |represente |fait )?(?:a |de )?)?${N} ?%(?: de | d | en )?(loyer|masse salariale|(?:charges de |cout du |frais de )?personnel|salaires|cout (?:de )?matieres?|matieres?|food cost|marchandises)?(?: (?:du |de |mon |sur |le )*(?:ca|chiffre(?: d affaires)?|ventes))?(?: (?:c est|est ce que c est|ca va|est|trop|normal|bien|bon|correct|eleve|raisonnable|beaucoup|mauvais))*$`,
     ),
-    (m) => {
-      const quoi = m[1] ?? m[3];
-      const juge = quoi && TAUX_JUGES.find(([re]) => re.test(quoi));
-      if (!juge) return null;
-      const [, nom, repere] = juge;
-      const taux = lire(m[2]!);
-      const ecart = taux.minus(repere);
-      return {
-        titre: `${dit(taux)} % pour ${nom}`,
-        texte: ecart.isZero()
-          ? `C'est juste le repère courant : ${dit(repere)} % des ventes HT.`
-          : ecart.gt(0)
-            ? `C'est ${ecart.gt(5) ? "nettement " : ""}au-dessus du repère courant de ${dit(repere)} % des ventes HT : ${dit(ecart)} ${ecart.gte(2) ? "points" : "point"} de trop, soit ${eur(ecart.times(10))} pour 1 000 € de ventes.`
-            : `C'est en dessous du repère courant de ${dit(repere)} % des ventes HT : c'est bien, si toutes les ${nom === "les marchandises" ? "factures" : "charges"} sont comptées.`,
-        detail: ["Un repère de la profession, pas une norme : un quartier cher ou un service à table le font monter."],
-      };
-    },
+    (m) => jugerTaux(m[1] ?? m[3], m[2]!),
+  ],
+  // « Un loyer à 12 % ? », « je paie 12 % de loyer » : le même repère, sans « c'est normal ».
+  [
+    new RegExp(
+      `^(?:et )?(?:(?:un |une |mon |ma |le |la )?(loyer|masse salariale|personnel|cout matiere|food cost) (?:a|de|est a) ${N} ?%|(?:je (?:paie|paye|suis a) |j ai |et )?${N} ?% (?:de |d )(loyer|masse salariale|personnel|cout matiere|food cost))(?: (?:du |de |mon |sur |le )*(?:ca|chiffre(?: d affaires)?|ventes))?$`,
+    ),
+    (m) => jugerTaux(m[1] ?? m[4], m[2] ?? m[3]!),
   ],
   // « Combien de litres pour 80 verres de 12 cl ? », « … de bouteilles … »
   [
@@ -105,6 +113,26 @@ const REGLES: readonly Regle[] = [
         detail: [
           `${dit(lire(m[2]!))} × ${dit(lire(m[3]!))} cl = ${dit(litres.times(100))} cl`,
           "Prévoyez un peu plus pour les pertes.",
+        ],
+      };
+    },
+  ],
+  // « Combien de bouteilles pour 40 personnes à deux verres ? » : 6 verres de 12,5 cl par bouteille (CA15-58).
+  [
+    new RegExp(
+      `^(?:il (?:me )?faut )?combien de bouteilles(?: de (?:vin|blanc|rouge|rose|champagne))? (?:il (?:me )?faut |je prevois |prevoir )?(?:pour|avec) ${N} (?:personnes?|couverts?|clients?|invites?)(?: (?:a |avec |et )?(${N}|un|deux|trois|quatre) verres?(?: (?:chacun|par personne|par tete|par client))?)?$`,
+    ),
+    (m) => {
+      const ecrits: Record<string, string> = { un: "1", deux: "2", trois: "3", quatre: "4" };
+      const verres = m[2] ? lire(ecrits[m[2]] ?? m[2]) : new D(2);
+      const total = lire(m[1]!).times(verres);
+      if (total.isZero()) return null;
+      return {
+        titre: "Bouteilles à prévoir",
+        texte: `${pluriel(total.div(6).toDecimalPlaces(0, D.ROUND_UP), "bouteille")} de 75 cl, avec ${pluriel(verres, "verre")} de 12,5 cl par personne.`,
+        detail: [
+          `${dit(lire(m[1]!))} × ${dit(verres)} = ${pluriel(total, "verre")}, 6 par bouteille`,
+          ...(m[2] ? [] : ["Deux verres par personne est une hypothèse : dites-moi combien vous en comptez."]),
         ],
       };
     },
@@ -129,14 +157,14 @@ const REGLES: readonly Regle[] = [
   // « 40 burgers par jour à 15 €, ça fait combien par mois ? »
   [
     new RegExp(
-      `^(?:si )?(?:(?:je |on |nous )(?:vends?|vendons|fais|fait) )?${N} ((?!(?:heures?|jours?) )[a-z]{3,}) (?:par jour |chaque jour |a ${N}${E} (?:par jour|chaque jour)|)(?:a ${N}${E})?(?: (ht|ttc))? ?(?:(?:ca |cela )?(?:fait|donne|rapporte) )?combien (?:par|au|en) (mois|semaine|an)$`,
+      `^(?:si )?(?:(?:je |on |nous )(?:vends?|vendons|fais|fait) )?${N} ((?!(?:heures?|jours?) )[a-z]{3,}) (?:par jour |chaque jour |a ${N}${E} (?:par jour|chaque jour)|)(?:a ${N}${E})?(?: (ht|ttc))?(?: (?:(?:ca |cela )?(?:fait|donne|rapporte) )?combien (?:par|au|en) (mois|semaine|an))?$`,
     ),
     (m) => {
       const prix = m[3] ?? m[4];
       if (!prix || !/(?:par|chaque) jour/.test(m[0]) || (m[3] && m[4])) return null;
       const jour = lire(m[1]!).times(lire(prix));
       const [six, sept, nom] =
-        m[6] === "mois" ? [26, 30, "mois"] : m[6] === "an" ? [312, 365, "an"] : [6, 7, "semaine"];
+        m[6] === "an" ? [312, 365, "an"] : m[6] === "semaine" ? [6, 7, "semaine"] : [26, 30, "mois"];
       return {
         titre: "Ventes prévues",
         texte: `${eur(jour)} par jour${m[5] ? ` ${m[5].toUpperCase()}` : ""}, soit ${eur(jour.times(six))} par ${nom} avec ${six} jours ouverts, ou ${eur(jour.times(sept))} avec ${sept} jours.`,

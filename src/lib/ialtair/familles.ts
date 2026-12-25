@@ -174,6 +174,18 @@ function relireQuotidien(texte: string): string | null {
     `^(?:est ce que )?(?:je |on |nous )(?:gagne|gagnons|ai gagne|a gagne) (?:plus|moins|autant|mieux) (?:d argent )?(?:qu|que) (?:en )?(${MOIS}|le mois dernier|l an dernier|l annee derniere)$`,
   ).exec(texte)?.[1];
   if (gagnePlus) return `resultat par rapport a ${gagnePlus}`;
+  // « Pourquoi mon chiffre baisse ? » : le sens est d'abord vérifié, comme pour « pourquoi mon CA baisse ».
+  const baisse =
+    /^pourquoi (?:est ce que )?(?:le |mon |mes |les |notre )?(?:chiffre(?: d affaires)?|recettes?) (baisse|chute|recule|diminue|monte|augmente)(?:nt)?(?= |$)/.exec(
+      texte,
+    )?.[1];
+  if (baisse) return avec(`pourquoi mon ca ${baisse}`, texte);
+  // « J'ai trop de monde ? » : le planning du jour face aux ventes prévues, et non la masse salariale du mois.
+  const effectifJuge =
+    /^(?:est ce que |est ce qu )?(?:j ai|on a|nous avons) (trop|assez) de monde(?: au travail| en equipe)?(?: (aujourd hui|ce soir|ce midi|demain(?: soir| midi)?))?$/.exec(
+      texte,
+    );
+  if (effectifJuge) return `${effectifJuge[1]} de monde ${effectifJuge[2] ?? "aujourd hui"}`;
   // « Commande minimum chez Métro ? » : une condition du fournisseur, et non l'ordre de commander.
   const minimum =
     /^(?:la |quelle? (?:est la )?)?(?:commande (?:minimum|minimale|mini)|franco)( (?:chez|de|du|pour) .+)?$/.exec(

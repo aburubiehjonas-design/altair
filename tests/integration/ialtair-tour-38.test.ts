@@ -225,4 +225,46 @@ describe("IA.LTAIR, tour 38 : questions de tous les jours", () => {
     for (const q of ["Les fêtes ont rapporté combien l'an dernier ?", "Les étiquettes sont à jour ?"])
       expect((await dire(q)).certitude).not.toBe("sure");
   });
+
+  it.each([
+    ["Le poisson est arrivé à 5 degrés", "Température d'un produit", /trop chaud.*Refusez/],
+    ["Un steak est arrivé à 9 degrés je fais quoi", "Température d'un produit", /trop chaud/],
+    ["Le poulet est arrivé à 3 degrés", "Température d'un produit", /dans la limite/],
+    ["Les surgelés sont arrivés à -10", "Température d'un produit", /−10 °C, c'est trop chaud/],
+    ["Le congélateur est à -20 degrés", "Température d'un appareil", /dans la limite/],
+    ["Un client a été malade", "Un client a été malade", /agence régionale de santé/],
+    ["Un client dit qu'il a vomi après avoir mangé chez nous", "Un client a été malade", /Notez la date/],
+    ["L'inspecteur arrive", "Lors d'un contrôle d'hygiène", /plan de maîtrise sanitaire/],
+    ["À quelle température je garde le riz chaud ?", "Température à respecter", /63 °C au moins/],
+    ["Combien de bouteilles pour 40 personnes à deux verres ?", "Bouteilles à prévoir", /^14 bouteilles/],
+    ["Un client est allergique, je fais quoi ?", "Un client allergique", /liste écrite/],
+  ] as const)("un fait annoncé sans « que faire » suffit (CA15-57, CA15-58) : %s", async (q, titre, texte) => {
+    const b = await dire(q);
+    expect(b.titre).toBe(titre);
+    expect(b.texte).toMatch(texte);
+  });
+
+  it("un salarié malade reste une absence, un relevé demandé reste un relevé (CA15-57)", async () => {
+    for (const q of ["Un serveur a été malade", "Qui a été malade ?", "Combien de clients malades ?"])
+      expect((await dire(q)).titre).not.toBe("Un client a été malade");
+    expect((await dire("Est-ce que le frigo est à 4 degrés ?")).titre).not.toBe("Température d'un appareil");
+    expect((await dire("L'inspecteur du travail arrive")).titre).not.toBe("Lors d'un contrôle d'hygiène");
+  });
+
+  // Les phrases citées dans les Nouveautés, mot pour mot : chacune donne la réponse annoncée (CA15-57).
+  it.each([
+    ["40 burgers par jour à 15 €", "Ventes prévues"],
+    ["un loyer à 12 % ?", "12 % pour le loyer"],
+    ["Je paie 12 % de loyer", "12 % pour le loyer"],
+    ["C'est normal 38 % de masse salariale ?", "38 % pour le personnel"],
+    ["Pourquoi mon chiffre baisse ?", "Chiffre d'affaires"],
+    ["Une bouteille à 8 € vendue au verre", "Prix au verre"],
+    ["35 heures à 13,50 € par mois", "Salaire du mois"],
+    ["Que faire si un frigo est à 8 degrés ?", "Température d'un appareil"],
+    ["un client a été malade", "Un client a été malade"],
+    ["l'inspecteur arrive", "Lors d'un contrôle d'hygiène"],
+    ["L'inspecteur du travail arrive", "Contrôle du travail"],
+  ] as const)("une phrase des Nouveautés tient sa promesse : %s", async (q, titre) =>
+    expect((await dire(q)).titre).toBe(titre),
+  );
 });

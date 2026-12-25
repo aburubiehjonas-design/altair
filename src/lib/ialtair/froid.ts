@@ -32,10 +32,16 @@ const EQUIPEMENTS: readonly [RegExp, string][] = [
 ];
 const PRODUITS: readonly [RegExp, string][] = [
   [/(?<= |^)(?:viandes? hachees?|steaks? haches?|tartares?)(?= |$)/, "viande_hachee"],
-  [/(?<= |^)(?:poissons?|crustaces?|coquillages?|fruits de mer)(?= |$)/, "poisson"],
-  [/(?<= |^)(?:volailles?|poulets?|canards?|lapins?)(?= |$)/, "volaille"],
+  [
+    /(?<= |^)(?:poissons?|crustaces?|coquillages?|fruits de mer|saumons?|thons?|cabillauds?|bars?|daurades?|soles?|moules|huitres?|crevettes?)(?= |$)/,
+    "poisson",
+  ],
+  [/(?<= |^)(?:volailles?|poulets?|canards?|dindes?|pintades?|lapins?)(?= |$)/, "volaille"],
   [/(?<= |^)abats?(?= |$)/, "abats"],
-  [/(?<= |^)viandes?(?= |$)/, "viande"],
+  [
+    /(?<= |^)(?:viandes?|steaks?|boeufs?|veaux?|porcs?|agneaux?|entrecotes?|bavettes?|rotis?|magrets?)(?= |$)/,
+    "viande",
+  ],
   [/(?<= |^)(?:plats? (?:cuisines?|prepares?)|preparations?)(?= |$)/, "plat_prepare"],
   [/(?<= |^)surgeles?(?= |$)/, "surgele"],
   [/(?<= |^)glaces?(?= |$)/, "glace"],
@@ -54,13 +60,17 @@ const PLAT_TEMOIN: Definition = {
 /** « Que faire si un frigo est à 8 degrés ? », « le poisson est arrivé à 5 °C, je fais quoi ? » */
 const QUE_FAIRE =
   /(?<= |^)(?:que faire|quoi faire|(?:je|on) (?:fais|fait|dois faire) quoi|que dois je faire|qu est ce (?:que je|qu on) fait|c est grave|je (?:refuse|accepte|garde|jette))(?= |$)/;
-const DEGRES = /(?<= )(?:a |de )?(moins |-|−)?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c)(?= |$)/;
+const DEGRES =
+  /(?<= )(?:a |de )?(moins |-|−)?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c)(?= |$)|(?<= )(?:a |de )(moins )(\d{1,2}(?:,\d)?)(?= je | on | que | quoi |$)/;
+/** « Le poisson est arrivé à 5 degrés » : un fait annoncé, sans « que faire ? » (CA15-57). Une question demande le relevé. */
+const CONSTAT =
+  /^(?!(?:est ce|quel|quand|combien|ou|qui) )(?:.* )?(?:est|sont|etait|etaient|arrive\w*|livre\w*|livraisons?|recue?s?|reception|affiche|indique|monte\w*)(?= ).* (?:a |de )?(?:moins )?\d/;
 
 function horsLimite(texte: string): Definition | null {
   const lu = DEGRES.exec(texte);
-  if (!lu || !QUE_FAIRE.test(texte)) return null;
-  const degres = `${lu[1] ? "-" : ""}${lu[2]!.replace(",", ".")}`;
-  const recu = /(?<= |^)(?:livraison|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
+  if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
+  const degres = `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`;
+  const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
   const produit = PRODUITS.find(([mots]) => mots.test(texte));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
   if (p?.max) {
@@ -108,12 +118,29 @@ const RECEPTION_CHAUDE: Definition = {
   page: { href: "/haccp/receptions", label: "Noter une réception" },
 };
 
+/** « À quelle température je garde le riz chaud ? », « maintien au chaud, c'est combien ? » : un plat, et non un appareil. */
+const MAINTIEN =
+  /(?<= |^)(?:maintien (?:au )?chaud|(?:garde\w*|garder|tenir|tiens|maintenir|rester?|conserver|servir|sers) (?:\w+ ){0,5}(?:au )?chaude?s?)(?= |$)/;
+const CHAUD = EQUIPMENT_KINDS.find((k) => k.code === "maintien_chaud");
+const AU_CHAUD: Definition = {
+  titre: "Température à respecter",
+  texte: `Un plat servi chaud (riz, sauce, viande, soupe) reste à ${formatTemperature(CHAUD?.min ?? "63")} au moins, du début à la fin du service. Votre plan de maîtrise sanitaire passe avant. Source : arrêté du 21 décembre 2009.`,
+  page: { href: "/haccp/temperatures", label: "Voir les températures" },
+};
+
 export function temperatureConseillee(texte: string): Definition | null {
   if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
     return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);
   if (alerte) return alerte;
   if (/(?<= |^)(?:plats?|echantillons?|repas) temoins?(?= |$)/.test(texte)) return PLAT_TEMOIN;
+  if (
+    MAINTIEN.test(texte) &&
+    !MESURE.test(texte) &&
+    /(?<= |^)(?:combien|quelle?|temperatures?|degres?)(?= |$)/.test(texte) &&
+    !/combien de temps/.test(texte)
+  )
+    return AU_CHAUD;
   if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
   const produit = PRODUITS.find(([mots]) => mots.test(texte));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
