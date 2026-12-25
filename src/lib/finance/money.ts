@@ -51,12 +51,19 @@ export class Money {
   negate(): Money {
     return new Money(this.amount.neg(), this.currency);
   }
+  /**
+   * Montant débarrassé du reste d'une division infinie : 3 963,54 × (23 ÷ 92) vaut 990,885 et non 990,88499…, sans quoi le
+   * demi-centime exact tombait au centime du dessous (C19-203). Vingt décimales : aucun montant réel n'en porte autant.
+   */
+  private settled(): D {
+    return this.amount.toDecimalPlaces(20, D.ROUND_HALF_UP);
+  }
   /** Arrondi réglementaire à l'unité mineure, demi vers le haut (arrondi commercial). */
   round(): Money {
-    return new Money(this.amount.toDecimalPlaces(MINOR_UNITS[this.currency], D.ROUND_HALF_UP), this.currency);
+    return new Money(this.settled().toDecimalPlaces(MINOR_UNITS[this.currency], D.ROUND_HALF_UP), this.currency);
   }
   toMinor(): bigint {
-    const r = this.amount.times(new D(10).pow(MINOR_UNITS[this.currency])).toDecimalPlaces(0, D.ROUND_HALF_UP);
+    const r = this.settled().times(new D(10).pow(MINOR_UNITS[this.currency])).toDecimalPlaces(0, D.ROUND_HALF_UP);
     return BigInt(r.toFixed(0));
   }
   isZero(): boolean {
@@ -74,11 +81,11 @@ export class Money {
   }
   /** Chaîne arrondie à 2 décimales (stockage/affichage). */
   toFixed(): string {
-    return this.amount.toFixed(MINOR_UNITS[this.currency], D.ROUND_HALF_UP);
+    return this.settled().toFixed(MINOR_UNITS[this.currency], D.ROUND_HALF_UP);
   }
   /** Chaîne à précision de stockage (4 décimales, colonnes NUMERIC(19,4)). */
   toStorage(): string {
-    return this.amount.toFixed(4, D.ROUND_HALF_UP);
+    return this.settled().toFixed(4, D.ROUND_HALF_UP);
   }
   static sum(items: readonly Money[], currency: Currency = "EUR"): Money {
     return items.reduce((acc, m) => acc.add(m), Money.zero(currency));

@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
-import { PennylaneError, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
+import { PennylaneError, cancelledInPennylane, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
@@ -62,7 +62,7 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     Array.isArray(raw.altair_matched_transactions) ? (raw.altair_matched_transactions as unknown[]).map(String) : [],
   );
   let candidates: MatchCandidate[] = [];
-  if (r.amount && r.date) {
+  if (r.amount && r.date && !cancelledInPennylane(raw)) {
     const abs = (m: Money) => (m.isNegative() ? m.negate() : m);
     const due = abs(Money.of(r.amount));
     const from = addDays(r.date, -MATCH_WINDOW.before),
@@ -109,6 +109,8 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     : [];
   return {
     record: r,
+    /** Annulée ou retirée dans Pennylane : plus aucun geste, sauf défaire un ancien rapprochement (C19-202). */
+    cancelled: cancelledInPennylane(raw),
     row,
     deadline: r.dueDate,
     rawPaymentStatus: typeof raw.payment_status === "string" ? raw.payment_status : null,

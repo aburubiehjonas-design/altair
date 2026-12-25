@@ -9,7 +9,7 @@ Statut des règles : **à valider par l'expert-comptable** avant tout usage déc
 - Stockage : `NUMERIC(19,4)` ; taux de TVA `NUMERIC(6,4)` ; jamais de `real`/`double precision`.
 
 ## 2. Arrondis
-- Aucun arrondi intermédiaire. Arrondi explicite au centime (`round()`), demi vers le haut, symétrique pour les négatifs (−2,345 → −2,35).
+- Aucun arrondi intermédiaire. Arrondi explicite au centime (`round()`), demi vers le haut, symétrique pour les négatifs (−2,345 → −2,35). Le reste d'une division infinie (au-delà de 20 décimales) est retiré juste avant : 3 963,54 × 23 ÷ 92 = 990,885 → 990,89 (C19-203).
 - Affichage toujours à partir d'une valeur arrondie (`formatEUR`).
 
 ## 3. TVA
