@@ -156,7 +156,7 @@ export default async function ThawPage({
                           {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}
                         </div>
                         {!r.cancelledAt && (
-                          <div className="flex shrink-0 flex-col items-end gap-1">
+                          <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-4">
                             <ReprintButton
                               ids={[r.id]}
                               copies={1}

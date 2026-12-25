@@ -71,3 +71,6 @@ export function matchesSearch(text: string, query: string): boolean {
     .split(/\s+/)
     .every((w) => key.includes(w));
 }
+
+/** Morceaux effacés du serveur (ALTAIR redémarré, dépôt de plus d'une heure) : l'écran renvoie le fichier de lui-même. */
+export const ENVOI_EXPIRE = "Envoi expiré ou interrompu : redéposez le fichier.";

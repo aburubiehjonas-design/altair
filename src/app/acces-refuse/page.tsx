@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { LogOut } from "lucide-react";
+import { Lock, LogOut } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 import { currentSession } from "@/lib/auth/session";
 import { PLANNING_APP } from "@/lib/team/planning-only";
@@ -11,7 +11,7 @@ import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps"
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
-import { AltairWordmark } from "@/components/brand/logo";
+import { AuthShell } from "../inscription/shell";
 import { logoutAction } from "../login/actions";
 import { logged } from "@/lib/fallback";
 
@@ -48,57 +48,55 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
     }
   }
   return (
-    <main className="grid min-h-dvh place-items-center px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center">
-      <div className="w-full min-w-0 max-w-md">
-        <AltairWordmark className="mb-6 justify-center" />
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-danger">Accès refusé</p>
-        <h1 className="mt-2 text-xl font-semibold">Cette page n&apos;est pas ouverte à votre compte.</h1>
-        {known && <p className="mt-2 text-sm text-muted">Il faut l&apos;accès « {permissionLabel(known)} ».</p>}
-        <p className="mt-2 text-sm text-muted">Pour l&apos;obtenir, demandez à {who}.</p>
+    <AuthShell title="Page non ouverte à votre compte">
+      <div className="rounded-[var(--radius-card)] border border-border bg-surface p-5 text-center shadow-xs">
+        <span aria-hidden className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent">
+          <Lock className="h-6 w-6" />
+        </span>
+        {known && (
+          <p className="mt-4 text-body font-semibold text-fg">Il faut l&apos;accès « {permissionLabel(known)} ».</p>
+        )}
+        <p className={`${known ? "mt-2" : "mt-4"} text-sm text-muted`}>Pour l&apos;obtenir, demandez à {who}.</p>
         {s && !s.tablet && (
-          <p className="mt-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm" data-acces-compte>
+          <p className="mt-4 border-t border-border pt-4 text-sm" data-acces-compte>
             Vous êtes connecté avec le compte <strong className="font-semibold">{s.user.displayName}</strong>
             {s.user.email && <span className="block truncate text-muted">{s.user.email}</span>}
           </p>
         )}
-        <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
-          {s && !s.tablet && (
-            <form action={logoutAction}>
-              <InstalledAppField />
-              <button
-                type="submit"
-                data-acces-deconnexion
-                className={buttonClass("primary") + " w-full min-h-12 gap-2 sm:w-auto"}
-              >
-                <LogOut className="h-4 w-4" aria-hidden />
-                Se déconnecter et changer de compte
-              </button>
-            </form>
-          )}
-          {ownPlanning && (!storeApp || storeApp.code === "planning") && (
-            <Link href={PLANNING_APP} className={buttonClass("secondary") + " min-h-12"}>
-              Voir mon planning
-            </Link>
-          )}
-          {/* Dans une application des stores que ce compte peut ouvrir (vérifié plus haut), une page isolée refusée ne doit pas
-              laisser pour seule sortie la déconnexion : l'iPhone n'a pas de bouton retour. */}
-          {storeApp && storeApp.code !== "planning" && s && !s.tablet && (
-            <Link
-              href={storeApp.startUrl}
-              prefetch={false}
-              className={buttonClass("secondary") + " min-h-12"}
-              data-acces-retour
-            >
-              Retour à {storeApp.shortName}
-            </Link>
-          )}
-          {(!storeApp || s?.tablet) && (
-            <Link href="/" className={buttonClass("secondary") + " min-h-12"}>
-              Retour à l&apos;accueil
-            </Link>
-          )}
-        </div>
       </div>
-    </main>
+      <div className="mt-4 flex flex-col items-stretch gap-3">
+        {s && !s.tablet && (
+          <form action={logoutAction}>
+            <InstalledAppField />
+            <button type="submit" data-acces-deconnexion className={buttonClass("primary") + " w-full min-h-12 gap-2"}>
+              <LogOut className="h-4 w-4" aria-hidden />
+              Se déconnecter et changer de compte
+            </button>
+          </form>
+        )}
+        {ownPlanning && (!storeApp || storeApp.code === "planning") && (
+          <Link href={PLANNING_APP} className={buttonClass("secondary") + " min-h-12"}>
+            Voir mon planning
+          </Link>
+        )}
+        {/* Dans une application des stores que ce compte peut ouvrir (vérifié plus haut), une page isolée refusée ne doit pas
+              laisser pour seule sortie la déconnexion : l'iPhone n'a pas de bouton retour. */}
+        {storeApp && storeApp.code !== "planning" && s && !s.tablet && (
+          <Link
+            href={storeApp.startUrl}
+            prefetch={false}
+            className={buttonClass("secondary") + " min-h-12"}
+            data-acces-retour
+          >
+            Retour à {storeApp.shortName}
+          </Link>
+        )}
+        {(!storeApp || s?.tablet) && (
+          <Link href="/" className={buttonClass("secondary") + " min-h-12"}>
+            Retour à l&apos;accueil
+          </Link>
+        )}
+      </div>
+    </AuthShell>
   );
 }

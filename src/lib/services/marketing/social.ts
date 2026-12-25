@@ -1337,6 +1337,7 @@ export async function draftCampaignSocialPost(
   dbx: DB | Tx = defaultDb,
 ): Promise<string> {
   assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, input.establishmentId, dbx as DB);
   const [m] = await dbx
     .select({ id: M.id })
     .from(M)

@@ -27,7 +27,7 @@ export default async function SecurityPage() {
         lead="Vous nous confiez votre équipe, vos fournisseurs et votre hygiène. Voici, sans embellissement, ce qui est en place pour les protéger."
       />
       <section className="st-wrap py-20 sm:py-28">
-        <ul className="st-bloc st-icones grid gap-4 sm:grid-cols-2">
+        <ul className="st-bloc st-icones st-plein grid gap-4 sm:grid-cols-2">
           {SECURITY.map((s, i) => (
             <li
               key={s.title}

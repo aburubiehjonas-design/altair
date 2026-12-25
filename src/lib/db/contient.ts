@@ -1,5 +1,5 @@
 import { and, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import { motsCherches, sansAccent } from "@/lib/format/sans-accent";
+import { finDeMot, motSingulier, motsCherches, motsTapes, sansAccent } from "@/lib/format/sans-accent";
 
 /**
  * Recherche « contient » sans tenir compte des accents ni des majuscules : « creme » trouve « Crème brûlée », « l'huile »
@@ -19,8 +19,10 @@ const echappe = (m: string) => m.replace(/[%_\\]/g, (x) => `\\${x}`);
  * Un texte sans lettre accentuée (autant d'octets que de caractères) n'a rien à retirer : le mettre en minuscules suffit. Sur
  * 100 000 opérations de banque, `translate` ligne par ligne prenait près de deux secondes (tour 14 de l'accueil).
  */
+const compare = (colonne: SQLWrapper): SQL =>
+  sql`case when octet_length(${colonne}) = char_length(${colonne}) then lower(${colonne}) else ${simple(colonne)} end`;
 export const contient = (colonne: SQLWrapper, motif: string): SQL =>
-  sql`(case when octet_length(${colonne}) = char_length(${colonne}) then lower(${colonne}) else ${simple(colonne)} end LIKE ${sansAccent(motif)})`;
+  sql`(${compare(colonne)} LIKE ${sansAccent(motif)})`;
 
 /**
  * Ordre des résultats : le nom exact, puis ceux qui commencent par ce qui est tapé, puis ceux où un mot commence ainsi, puis le
@@ -46,14 +48,18 @@ const debutDeMot = (colonne: SQLWrapper, mot: string): SQL =>
 
 /**
  * Chaque mot tapé est dans une des colonnes, dans n'importe quel ordre : « café grains » trouve « Café en grains », « Lou Marinier »
- * trouve la cliente dont le prénom et le nom sont dans deux colonnes.
+ * trouve la cliente dont le prénom et le nom sont dans deux colonnes. Un pluriel est un mot fini : « poires » trouve « Poire
+ * Williams », pas « Poireau ».
  */
 export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL | undefined =>
   and(
-    ...motsCherches(tape).map((m) => {
+    ...motsTapes(tape).map((entier) => {
+      const m = motSingulier(entier);
       const motif = `%${echappe(m)}%`;
       // Deux ou trois lettres : au début d'un mot seulement, « sel » trouvait « Lave-vaisselle » (contre-audit CA08-02).
       const court = /^\p{L}{2,3}$/u.test(m);
-      return or(...colonnes.map((c) => (court ? and(contient(c, motif), debutDeMot(c, m)) : contient(c, motif))));
+      // Le singulier d'abord, comparaison rapide : la fin du mot n'est regardée que sur les lignes qui le contiennent.
+      const fini = (c: SQLWrapper) => (m === entier ? undefined : sql`${compare(c)} ~ ${finDeMot(entier)}`);
+      return or(...colonnes.map((c) => and(contient(c, motif), court ? debutDeMot(c, m) : fini(c))));
     }),
   );

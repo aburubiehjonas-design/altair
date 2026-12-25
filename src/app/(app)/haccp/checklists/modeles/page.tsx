@@ -6,6 +6,7 @@ import { listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../../scope-data";
+import { PointsField } from "./points-field";
 import { saveChecklistTemplateAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Modèle de liste de contrôle" };
@@ -26,7 +27,7 @@ export default async function ChecklistTemplatePage({
           ?.template
       : undefined;
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl lg:max-w-5xl">
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={t ? `Modifier « ${t.name} »` : "Nouvelle liste de contrôle"}
@@ -52,7 +53,7 @@ export default async function ChecklistTemplatePage({
             submit={t ? "Enregistrer" : "Créer la liste de contrôle"}
           >
             {t && <OpenedSince />}
-            <div>
+            <div className="lg:max-w-md">
               <Label htmlFor="cl-name" required>
                 Nom
               </Label>
@@ -62,7 +63,7 @@ export default async function ChecklistTemplatePage({
                 required
                 maxLength={80}
                 defaultValue={t?.name ?? ""}
-                placeholder="Ex. Fin de service, Contrôle hebdomadaire"
+                placeholder="Ex. Fin de service"
               />
             </div>
             <div className="[&>input]:max-w-48">
@@ -72,24 +73,9 @@ export default async function ChecklistTemplatePage({
                 Passé cette heure sans liste de contrôle remplie, l&apos;alerte devient importante.
               </p>
             </div>
-            <div>
-              <Label htmlFor="cl-items" required>
-                Points de contrôle (un par ligne)
-              </Label>
-              <textarea
-                id="cl-items"
-                name="items"
-                required
-                rows={12}
-                defaultValue={t?.items.map((x, i) => (t.photoItems?.includes(i) ? `${x} [photo]` : x)).join("\n") ?? ""}
-                placeholder={"Mains lavées, tenue propre\nTempératures relevées\nAlarme activée [photo]"}
-                className="w-full rounded-btn border border-border bg-field p-3 text-sm text-fg shadow-xs placeholder:text-muted"
-              />
-              <p className="mt-1 text-xs text-muted">
-                Ajoutez «&nbsp;[photo]&nbsp;» à la fin d&apos;un point pour exiger une photo de preuve (prise avec le
-                téléphone au moment du contrôle).
-              </p>
-            </div>
+            <PointsField
+              initial={t?.items.map((x, i) => (t.photoItems?.includes(i) ? `${x} [photo]` : x)).join("\n") ?? ""}
+            />
           </ActionForm>
         </Card>
       )}

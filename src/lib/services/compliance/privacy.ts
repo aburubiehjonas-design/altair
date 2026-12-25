@@ -36,6 +36,7 @@ import { todayParis } from "@/lib/web/scope";
 import { markOf } from "@/lib/administratif/sales-steps";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class PrivacyError extends DomainError {}
 /** Export individuel au-delà du plafond (K-133) : rien n'est préparé ni tracé. */
@@ -1258,7 +1259,7 @@ export async function exportEmployeeData(
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: org,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "privacy_export",
       entityId: e.id,
       fileName,
@@ -1581,7 +1582,7 @@ export async function exportCustomerData(
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: org,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "privacy_export",
       entityId: c.id,
       fileName,

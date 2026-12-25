@@ -1,7 +1,6 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
@@ -13,6 +12,7 @@ import {
   getPaymentNoticeSettings,
   paymentNoticeLog,
   paymentNoticeSuppliers,
+  supplierNoticeState,
   type NoticeStatus,
 } from "@/lib/services/purchasing/supplier-payment-notices";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -53,14 +53,6 @@ export default async function SupplierNoticesPage() {
         eyebrow="Finance › À payer"
         title="Fournisseurs prévenus"
         description="Quand une facture fournisseur est payée, dans Pennylane ou directement depuis la banque, ALTAIR envoie un e-mail au fournisseur avec la ou les factures réglées. Une seule fois par facture."
-        actions={
-          <Link
-            href="/finance/a-payer"
-            className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
-          >
-            Retour à « À payer »
-          </Link>
-        }
       />
 
       <Card className="mb-6" data-section="notice-switch">
@@ -121,38 +113,41 @@ export default async function SupplierNoticesPage() {
       )}
 
       <Card className="mb-6" id="fournisseurs" data-section="notice-suppliers">
-        <CardTitle hint="Décochez un fournisseur pour qu'il ne reçoive jamais cet e-mail.">Fournisseurs</CardTitle>
+        <CardTitle hint="« Exclure » : ce fournisseur ne reçoit jamais cet e-mail.">Fournisseurs</CardTitle>
         {suppliers.length ? (
           <ul className="mt-2 divide-y divide-border/70">
-            {suppliers.map((x) => (
-              <li
-                key={x.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5"
-                data-supplier={x.enabled ? "on" : "off"}
-              >
-                <div className="min-w-0 flex-1 basis-48">
-                  <p className="truncate font-semibold text-fg">{x.name}</p>
-                  <p className="truncate text-xs text-muted">{x.to ?? "Pas d'adresse e-mail"}</p>
-                </div>
-                {canManage ? (
-                  <form action={toggleSupplierAction}>
-                    <FormPending />
-                    <input type="hidden" name="id" value={x.id} />
-                    <input type="hidden" name="enabled" value={x.enabled ? "0" : "1"} />
-                    <button
-                      type="submit"
-                      aria-pressed={x.enabled}
-                      className="text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
-                    >
-                      {x.enabled ? <Badge tone="success">Prévenu</Badge> : <Badge tone="neutral">Exclu</Badge>}{" "}
-                      <span className="ml-1">{x.enabled ? "Exclure" : "Inclure"}</span>
-                    </button>
-                  </form>
-                ) : (
-                  <Badge tone={x.enabled ? "success" : "neutral"}>{x.enabled ? "Prévenu" : "Exclu"}</Badge>
-                )}
-              </li>
-            ))}
+            {suppliers.map((x) => {
+              const state = supplierNoticeState(settings.enabled, x);
+              return (
+                <li
+                  key={x.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5"
+                  data-supplier={x.enabled ? "on" : "off"}
+                >
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="truncate font-semibold text-fg">{x.name}</p>
+                    <p className="truncate text-xs text-muted">{x.to ?? "Pas d'adresse e-mail"}</p>
+                  </div>
+                  {canManage ? (
+                    <form action={toggleSupplierAction}>
+                      <FormPending />
+                      <input type="hidden" name="id" value={x.id} />
+                      <input type="hidden" name="enabled" value={x.enabled ? "0" : "1"} />
+                      <button
+                        type="submit"
+                        aria-pressed={x.enabled}
+                        className="text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
+                      >
+                        <Badge tone={state.tone}>{state.label}</Badge>{" "}
+                        <span className="ml-1">{x.enabled ? "Exclure" : "Inclure"}</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <Badge tone={state.tone}>{state.label}</Badge>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <EmptyState title="Aucun fournisseur">Les fournisseurs se créent dans Achats.</EmptyState>
