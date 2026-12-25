@@ -85,7 +85,7 @@ describe("Chaîne d'inventaires (FIN-RESULT-001)", () => {
     });
     expect(inventoryChain([], nov)).toEqual({
       chain: null,
-      reason: "il faut un inventaire validé avant le 01/11/2026 et un autre à partir du 30/11/2026",
+      reason: "aucun inventaire validé avant le 01/11/2026, ni à partir du 30/11/2026",
     });
   });
 });
