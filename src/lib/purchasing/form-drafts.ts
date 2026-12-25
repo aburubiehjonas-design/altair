@@ -26,8 +26,12 @@ export interface InvoiceDraft {
   lines: InvoiceDraftLine[];
 }
 
-/** Un brouillon par personne et par société : jamais montré à la personne suivante sur une tablette partagée. */
-export const invoiceDraftKey = (organizationId: string, userId: string) => `altair.facture.${organizationId}.${userId}`;
+/**
+ * Un brouillon par personne et par société : jamais montré à la personne suivante sur une tablette partagée.
+ * `source` : commande ou demande d'avoir dont les lignes viennent, chacune a le sien.
+ */
+export const invoiceDraftKey = (organizationId: string, userId: string, source?: string) =>
+  `altair.facture.${organizationId}.${userId}${source ? `.${source}` : ""}`;
 
 /** Vrai dès qu'il y a quelque chose à perdre : un numéro, une désignation ou un prix. */
 export const invoiceDraftWorthKeeping = (d: InvoiceDraft) =>
@@ -88,4 +92,71 @@ export function parseOrderDraft(
     if (unitOf(id) !== null && (units[id] === undefined || units[id] === unitOf(id)))
       values[id] = { amount: text(record(v).amount), price: text(record(v).price) };
   return { head: { expectedDate: text(h.expectedDate), comment: text(h.comment) }, values };
+}
+
+/** Clé de la saisie d'une demande d'avoir ou d'une commande récurrente : par personne, par société et par fiche. */
+export const listDraftKey = (kind: "avoir" | "recurrente", organizationId: string, userId: string, source: string) =>
+  `altair.${kind}.${organizationId}.${userId}.${source}`;
+
+/** Valeur gardée, si la page propose toujours la même chose qu'au moment de la saisie. */
+const sameBase = (raw: string | null, base: string) => {
+  const d = parsed(raw);
+  return d && d.base === base ? record(d.value) : null;
+};
+const texts = <K extends string>(v: unknown, keys: readonly K[]) =>
+  Object.fromEntries(keys.map((k) => [k, text(record(v)[k])])) as Record<K, string>;
+const list = (v: unknown) => (Array.isArray(v) ? v : []);
+
+export interface CreditDraft {
+  head: { establishmentId: string; supplierId: string; requestDate: string; comment: string };
+  removeFromStock: boolean;
+  lines: {
+    itemId: string | null;
+    label: string;
+    unit: string;
+    category: string;
+    reason: string;
+    quantity: string;
+    unitPriceHt: string;
+    note: string;
+    expectedUnitPriceHt: string;
+    deliveredUnitPriceHt: string;
+  }[];
+}
+export function parseCreditDraft(raw: string | null, base: string): CreditDraft | null {
+  const v = sameBase(raw, base);
+  if (!v) return null;
+  return {
+    head: texts(v.head, ["establishmentId", "supplierId", "requestDate", "comment"]),
+    removeFromStock: v.removeFromStock === true,
+    lines: list(v.lines).map((l) => ({
+      itemId: text(record(l).itemId) || null,
+      ...texts(l, [
+        "label",
+        "unit",
+        "category",
+        "reason",
+        "quantity",
+        "unitPriceHt",
+        "note",
+        "expectedUnitPriceHt",
+        "deliveredUnitPriceHt",
+      ]),
+    })),
+  };
+}
+
+export interface TemplateDraft {
+  head: { establishmentId: string; supplierId: string; name: string };
+  days: number[];
+  lines: { itemId: string; amount: string }[];
+}
+export function parseTemplateDraft(raw: string | null, base: string): TemplateDraft | null {
+  const v = sameBase(raw, base);
+  if (!v) return null;
+  return {
+    head: texts(v.head, ["establishmentId", "supplierId", "name"]),
+    days: list(v.days).filter((d): d is number => typeof d === "number"),
+    lines: list(v.lines).map((l) => texts(l, ["itemId", "amount"])),
+  };
 }

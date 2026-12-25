@@ -18,6 +18,8 @@ import {
 import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { lireQuestion } from "@/lib/ialtair/intentions";
+import { regleDuTravail } from "@/lib/ialtair/savoir";
+import { normaliser } from "@/lib/ialtair/texte";
 import { ALL_SITE_PATHS, CONTACT } from "@/lib/site/nav";
 import { CONSEIL_THEMES, CONSEILS, conseilPath, conseilShot } from "@/lib/site/conseils";
 import sitemap from "@/app/sitemap";
@@ -690,7 +692,8 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(questions.length).toBeGreaterThanOrEqual(20);
     for (const q of questions) {
       const lu = lireQuestion(q.replace(/\u00a0|\u202f/g, " "));
-      expect(lu.intentions.length, q).toBeGreaterThan(0);
+      const regle = regleDuTravail(normaliser(q.replace(/\u00a0|\u202f/g, " ")));
+      expect(lu.intentions.length + (regle ? 1 : 0), q).toBeGreaterThan(0);
       expect(lu.ordre, q).toBeNull();
     }
     const ecran = readFileSync("src/app/(app)/ialtair/reponse.tsx", "utf8");

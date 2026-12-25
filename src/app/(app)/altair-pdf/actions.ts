@@ -7,12 +7,13 @@ import { FileUploadError, putChunk, startUpload, takeUpload } from "@/lib/fichie
 import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
 import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
-import type { PagePreview, PageRender } from "@/lib/pdf-engine/preview";
+import type { PagePreview, PageRender, PhotoPreview } from "@/lib/pdf-engine/preview";
 import type { FontVerdict } from "@/lib/pdf-engine/text-edit";
 import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
 import {
   eraseStudioFiles,
   previewStudioPages,
+  previewStudioPhoto,
   renderStudioPage,
   checkStudioTextEdit,
   previewStudioTextEdits,
@@ -202,6 +203,18 @@ export async function renderPdfPageAction(input: {
         input.reading === true,
       ),
     };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Éditeur : une photo que ce navigateur ne sait pas afficher (HEIC, TIFF), convertie par le serveur. */
+export async function previewPdfPhotoAction(uploadId: string): Promise<Result<{ photo: PhotoPreview }>> {
+  uploadId = asText(uploadId);
+  const s = await requirePage("marketing.view");
+  try {
+    const { bytes, fileName } = await takeUpload(owner(s), uploadId, { keep: true });
+    return { ok: true, photo: await previewStudioPhoto(s.ctx, { name: fileName, bytes }) };
   } catch (e) {
     return fail(e);
   }

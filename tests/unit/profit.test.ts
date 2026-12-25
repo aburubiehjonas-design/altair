@@ -200,6 +200,7 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     expect(l.tax).toMatchObject({ value: null, status: "missing", reliability: "none" });
     expect(l.profitAfterTax).toMatchObject({ value: null, status: "missing" });
     expect(l.tax.warnings.join(" ")).toMatch(/Taux d'impôt : Donnée manquante/);
+    expect(l.tax.formula).toMatch(/ramené à 365 jours, pas encore connu : 15 % jusqu'à 42\s500\s€ puis 25 %/);
   });
 
   it("FIN-010 : exercice partiel → seuls les jours couverts sont annualisés, fiabilité basse, avertissement", () => {
@@ -210,6 +211,7 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     const l = profitLineFromResult(r, t);
     expect(l.tax.value).toBe("126.71");
     expect(l.tax.reliability).toBe("low");
+    expect(l.tax.formula).toMatch(/365 jours, soit 109\s500,00\s€ :/);
     expect(l.tax.warnings.join(" ")).toMatch(/Exercice partiel : ALTAIR n'a des ventes que depuis le 01\/12\/2026/);
     expect(effectiveTaxRate(Money.of("600.00"), 336, DEFAULT_CORPORATE_TAX, basis, basis).partial).toBe(false);
   });

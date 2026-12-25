@@ -142,6 +142,8 @@ export function FieldInput({
   const common = {
     "aria-label": field.name,
     "data-pdf-field": field.name,
+    // Taille exacte du champ : agrandi à 44 px comme un champ ordinaire, il recouvrait ses voisins sur téléphone.
+    "data-touch-halo": true,
     onPointerDown: (e: RPointerEvent) => e.stopPropagation(),
     onClick: (e: { stopPropagation: () => void }) => e.stopPropagation(),
     className:
