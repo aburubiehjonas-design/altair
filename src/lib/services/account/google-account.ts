@@ -231,6 +231,13 @@ export async function finishGoogleConnect(
     const sameAccount = previous?.toLowerCase() === email.toLowerCase();
     // Google ne redonne pas toujours l'accès hors ligne au même compte : celui déjà reçu reste valable et est gardé.
     const offlineToken = refreshToken ?? (sameAccount ? readGoogleTokens(row?.secretEnc)?.refreshToken : null) ?? null;
+    // Ligne en double laissée avant la C12-096 : elle garderait l'ancien accès.
+    if (row)
+      await tx
+        .delete(IC)
+        .where(
+          and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER), ne(IC.id, row.id)),
+        );
     const values = {
       status: "connected" as const,
       secretEnc: sealGoogleTokens({ accessToken, refreshToken: offlineToken, expiresAt }),
@@ -422,12 +429,17 @@ export async function disconnectGoogleAccount(
     throw Object.assign(new PermissionDeniedError("establishment"), { message: FULL_SCOPE_MESSAGE });
   const done = await dbx.transaction(async (tx) => {
     // Ligne effacée telle qu'elle est maintenant : c'est son accès, peut-être renouvelé depuis la lecture, qui est retiré.
-    const [gone] = await tx
+    // Toutes les lignes : deux propriétaires qui reliaient au même instant en laissaient deux (C12-096).
+    await connexionCommuneTenue(tx, ctx.organizationId, GOOGLE_ACCOUNT_PROVIDER);
+    const gone = await tx
       .delete(IC)
-      .where(and(eq(IC.id, row.id), eq(IC.organizationId, ctx.organizationId)))
+      .where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER)))
       .returning();
-    if (!gone) return null; // déjà déconnecté par quelqu'un d'autre
-    const account = (gone.publicConfig as { account?: string } | null)?.account ?? null;
+    if (!gone.length) return null; // déjà déconnecté par quelqu'un d'autre
+    const acces = gone.map((g) => ({
+      account: (g.publicConfig as { account?: string } | null)?.account ?? null,
+      secretEnc: g.secretEnc,
+    }));
     // Réputation : publications en attente annulées, publication automatique effacée, avis lus chez Google retirés (même transaction).
     const released = await releaseGoogleReviewData(tx, ctx.organizationId, new Date());
     await writeAudit(tx, {
@@ -436,12 +448,12 @@ export async function disconnectGoogleAccount(
       action: "connect.google_account_disconnect",
       entityType: "integration",
       entityId: row.id,
-      before: { account },
+      before: { account: acces.map((a) => a.account).join(", ") || null },
       after: released,
     });
-    return { released, account, secretEnc: gone.secretEnc };
+    return { released, acces };
   });
   if (!done) return null;
-  await revokeUnused(done.account, done.secretEnc, dbx, fetcher);
+  for (const a of done.acces) await revokeUnused(a.account, a.secretEnc, dbx, fetcher);
   return done.released;
 }

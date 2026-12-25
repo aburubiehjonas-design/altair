@@ -255,3 +255,24 @@ Une connexion commune à tous les établissements (`establishment_id` vide : bo�
 PostgreSQL refuse une requête de plus de 65 535 valeurs. Une écriture dont le nombre de lignes dépend de l'historique ou d'un
 fichier se fait par paquets de 500, dans la même transaction. Une liste venue d'un formulaire ou d'un import plafonné (2 000
 lignes) n'en a pas besoin.
+
+## 24. Le journal s'écrit à la fin de la transaction (C12-097, C12-101, C12-105)
+
+- La base réserve le journal de l'entreprise dès la première ligne, jusqu'à la fin de la transaction. `writeAudit` garde donc ses
+  lignes et les écrit toutes ensemble juste avant la validation (`src/lib/db/journal-differe.ts`, C12-105) : tout est enregistré,
+  ou rien. Conséquence : dans la même transaction, une ligne qu'on vient de noter ne se relit pas dans `audit_log`.
+- Ne jamais écrire dans `audit_log` autrement que par `writeAudit`. Tenir les lignes dont on aura besoin avant de les modifier reste
+  la règle : deux gestes se croisent aussi sur les fiches elles-mêmes.
+- Des lignes de commande se comptent dans l'unité du produit : le tenir d'abord (`holdItemsUnchecked`), lire l'unité ensuite.
+- Une fusion champ par champ (`champsInchanges`) relit la fiche une fois tenue, jamais avant (C12-100).
+- Une écriture et le compte rendu qui l'annonce vont dans la même transaction. Un travail abandonné après plusieurs essais prévient
+  la personne au lieu de s'arrêter en silence (C12-101).
+- Un élément mis de côté parce qu'il échoue l'est seulement pour son propre défaut, pas pour une coupure de la base, et il revient
+  dès qu'il est corrigé (C12-098).
+
+## 25. Un changement et sa ligne de journal ensemble (C12-107)
+
+- Une écriture et son `writeAudit` vont dans la même transaction (`dbx.transaction(async (tx) => { … })`), et l'alerte qui l'annonce
+  aussi. `tests/unit/journal-avec-ecriture` le vérifie ; une exception (appel extérieur au milieu, essai de mot de passe compté
+  d'avance) s'y inscrit avec sa raison.
+- Un essai qui échoue au hasard se cherche jusqu'à sa cause avant d'être relancé : l'un d'eux cachait un vrai défaut (C12-106).

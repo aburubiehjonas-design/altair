@@ -463,18 +463,21 @@ export async function completeMfaLogin(
 
 /** Ferme toutes les sessions du compte sauf la session courante. */
 export async function revokeOtherSessions(userId: string, keepSessionId: string, meta: Meta, dbx: DB = defaultDb) {
-  const del = await dbx
-    .delete(schema.sessions)
-    .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keepSessionId)))
-    .returning({ id: schema.sessions.id });
-  await writeAudit(dbx, {
-    organizationId: null,
-    userId,
-    action: "account.sessions_revoked",
-    entityType: "user",
-    entityId: userId,
-    after: { count: del.length },
-    ip: meta.ip,
+  const del = await dbx.transaction(async (tx) => {
+    const del = await tx
+      .delete(schema.sessions)
+      .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keepSessionId)))
+      .returning({ id: schema.sessions.id });
+    await writeAudit(tx, {
+      organizationId: null,
+      userId,
+      action: "account.sessions_revoked",
+      entityType: "user",
+      entityId: userId,
+      after: { count: del.length },
+      ip: meta.ip,
+    });
+    return del;
   });
   return del.length;
 }
@@ -492,23 +495,28 @@ export async function markReleaseSeen(
   dbx: DB = defaultDb,
 ): Promise<boolean> {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
-  const rows = await dbx
-    .update(schema.users)
-    .set({ seenRelease: version })
-    .where(
-      and(eq(schema.users.id, ctx.userId), or(isNull(schema.users.seenRelease), ne(schema.users.seenRelease, version))),
-    )
-    .returning({ id: schema.users.id });
-  if (!rows.length) return false;
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "user.release_seen",
-    entityType: "user",
-    entityId: ctx.userId,
-    after: { version },
+  return await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .update(schema.users)
+      .set({ seenRelease: version })
+      .where(
+        and(
+          eq(schema.users.id, ctx.userId),
+          or(isNull(schema.users.seenRelease), ne(schema.users.seenRelease, version)),
+        ),
+      )
+      .returning({ id: schema.users.id });
+    if (!rows.length) return false;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "user.release_seen",
+      entityType: "user",
+      entityId: ctx.userId,
+      after: { version },
+    });
+    return true;
   });
-  return true;
 }
 
 /**

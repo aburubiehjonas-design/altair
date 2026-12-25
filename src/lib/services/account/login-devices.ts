@@ -208,19 +208,22 @@ export async function forgetKnownDevice(
   dbx: DB = defaultDb,
 ): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(deviceId)) return false;
-  const del = await dbx
-    .delete(K)
-    .where(and(eq(K.id, deviceId), eq(K.userId, userId)))
-    .returning({ label: K.label });
-  if (del.length)
-    await writeAudit(dbx, {
-      organizationId: null,
-      userId,
-      action: "account.device_forgotten",
-      entityType: "user",
-      entityId: userId,
-      ip: meta.ip,
-      after: { device: del[0]!.label },
-    });
+  const del = await dbx.transaction(async (tx) => {
+    const del = await tx
+      .delete(K)
+      .where(and(eq(K.id, deviceId), eq(K.userId, userId)))
+      .returning({ label: K.label });
+    if (del.length)
+      await writeAudit(tx, {
+        organizationId: null,
+        userId,
+        action: "account.device_forgotten",
+        entityType: "user",
+        entityId: userId,
+        ip: meta.ip,
+        after: { device: del[0]!.label },
+      });
+    return del;
+  });
   return del.length > 0;
 }

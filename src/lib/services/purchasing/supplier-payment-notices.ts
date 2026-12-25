@@ -548,6 +548,8 @@ export async function runPaymentNoticesFor(
     invoices = 0,
     archived = 0;
   const baseline = new Set(settings.baselineEstablishments);
+  // Un restaurant en échec n'empêche pas les suivants de prévenir leurs fournisseurs (C12-102).
+  const suite = chacun("avis de paiement");
   for (const est of ests) {
     const r = await dbx
       .transaction(async (tx) => {
@@ -715,13 +717,16 @@ export async function runPaymentNoticesFor(
       })
       .catch((err) => {
         if (err instanceof PaymentNoticeError) return { emails: 0, invoices: 0, archived: 0 };
-        throw err;
+        suite.rater(`établissement ${est.id}`, err);
+        return null;
       });
+    if (!r) continue;
     baseline.add(est.id);
     emails += r.emails;
     invoices += r.invoices;
     archived += r.archived;
   }
+  suite.conclure();
   return { emails, invoices, archived };
 }
 

@@ -74,15 +74,17 @@ export async function removeAiKey(ctx: AccessContext, dbx: DB = defaultDb) {
   await requireAllEstablishments(ctx, dbx);
   const c = await aiConnection(ctx.organizationId, dbx);
   if (!c) return;
-  await dbx
-    .update(schema.integrationConnections)
-    .set({ secretEnc: null, status: "not_configured", lastError: null })
-    .where(eq(schema.integrationConnections.id, c.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ai.disconnect",
-    entityType: "integration",
-    entityId: null,
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.integrationConnections)
+      .set({ secretEnc: null, status: "not_configured", lastError: null })
+      .where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ai.disconnect",
+      entityType: "integration",
+      entityId: null,
+    });
   });
 }

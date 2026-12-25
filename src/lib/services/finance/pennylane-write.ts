@@ -126,21 +126,23 @@ export async function setEInvoiceStatus(
   await put(connId, token, `/supplier_invoices/${r.externalId}/e_invoice_status`, body, dbx, fetcher);
   const R = schema.pennylaneRecords;
   const newReason = "reason" in body ? body.reason : null;
-  await dbx
-    .update(R)
-    .set({
-      raw: sql`jsonb_set(${R.raw}, '{e_invoicing}', coalesce(${R.raw}->'e_invoicing', '{}'::jsonb) || jsonb_build_object('status', ${body.status}::text, 'reason', ${newReason}::text))`,
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: AUDIT_ACTION[action],
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { status: (ei as Record<string, unknown>).status ?? null },
-    after: { number: r.number, status: body.status, reason: newReason },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        raw: sql`jsonb_set(${R.raw}, '{e_invoicing}', coalesce(${R.raw}->'e_invoicing', '{}'::jsonb) || jsonb_build_object('status', ${body.status}::text, 'reason', ${newReason}::text))`,
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: AUDIT_ACTION[action],
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { status: (ei as Record<string, unknown>).status ?? null },
+      after: { number: r.number, status: body.status, reason: newReason },
+    });
   });
 }
 
@@ -173,23 +175,25 @@ export async function markPaidInPennylane(
     fetcher,
   );
   const R = schema.pennylaneRecords;
-  await dbx
-    .update(R)
-    .set({
-      paymentStatus: "paid",
-      remaining: "0.00",
-      raw: sql`jsonb_set(${R.raw}, '{payment_status}', '"paid_offline"'::jsonb)`,
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.mark_paid",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { paymentStatus: r.paymentStatus },
-    after: { number: r.number, paymentStatus: "paid" },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        paymentStatus: "paid",
+        remaining: "0.00",
+        raw: sql`jsonb_set(${R.raw}, '{payment_status}', '"paid_offline"'::jsonb)`,
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.mark_paid",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { paymentStatus: r.paymentStatus },
+      after: { number: r.number, paymentStatus: "paid" },
+    });
   });
 }
 
@@ -223,20 +227,22 @@ export async function updateInvoiceInPennylane(
   if (edit.deadline) body.deadline = edit.deadline;
   await put(connId, token, `/supplier_invoices/${r.externalId}`, body, dbx, fetcher);
   const R = schema.pennylaneRecords;
-  await dbx
-    .update(R)
-    // FI-14 (v0.600) : un libellé vidé l'est des deux côtés (Pennylane reçoit null, ALTAIR aussi).
-    .set({ number, date: edit.date, dueDate: edit.deadline ?? r.dueDate, label })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.update",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { number: r.number, date: r.date, deadline: r.dueDate, label: r.label },
-    after: { number, date: edit.date, deadline: edit.deadline ?? r.dueDate, label },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      // FI-14 (v0.600) : un libellé vidé l'est des deux côtés (Pennylane reçoit null, ALTAIR aussi).
+      .set({ number, date: edit.date, dueDate: edit.deadline ?? r.dueDate, label })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.update",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { number: r.number, date: r.date, deadline: r.dueDate, label: r.label },
+      after: { number, date: edit.date, deadline: edit.deadline ?? r.dueDate, label },
+    });
   });
 }
 
@@ -257,23 +263,25 @@ export async function markToBePaidInPennylane(
     fetcher,
   );
   const R = schema.pennylaneRecords;
-  await dbx
-    .update(R)
-    .set({
-      paymentStatus: "unpaid",
-      remaining: r.amount,
-      raw: sql`jsonb_set(${R.raw}, '{payment_status}', '"to_be_paid"'::jsonb)`,
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.mark_to_be_paid",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { paymentStatus: r.paymentStatus },
-    after: { number: r.number, paymentStatus: "unpaid" },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        paymentStatus: "unpaid",
+        remaining: r.amount,
+        raw: sql`jsonb_set(${R.raw}, '{payment_status}', '"to_be_paid"'::jsonb)`,
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.mark_to_be_paid",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { paymentStatus: r.paymentStatus },
+      after: { number: r.number, paymentStatus: "unpaid" },
+    });
   });
 }
 
@@ -307,26 +315,28 @@ export async function matchTransactionInPennylane(
     dbx,
     fetcher,
   );
-  await dbx
-    .update(R)
-    .set({
-      raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  // Même effet que depuis la banque : l'opération n'est plus « à justifier » (C19-043).
-  await dbx
-    .update(R)
-    .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.match_transaction",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: null,
-    after: { number: r.number, transaction: t.externalId, amount: t.amount, date: t.date },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    // Même effet que depuis la banque : l'opération n'est plus « à justifier » (C19-043).
+    await tx
+      .update(R)
+      .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.match_transaction",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: null,
+      after: { number: r.number, transaction: t.externalId, amount: t.amount, date: t.date },
+    });
   });
 }
 
@@ -467,21 +477,23 @@ export async function linkOrderInPennylane(
     dbx,
     fetcher,
   );
-  await dbx
-    .update(R)
-    .set({
-      raw: sql`(${R.raw} - 'altair_purchase_request_pending') || jsonb_build_object('altair_purchase_request_id', ${String(prId)}::text, 'altair_order_id', ${order.orderId}::text)`,
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.link_order",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: null,
-    after: { number: r.number, order: order.number, purchaseRequest: prId },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        raw: sql`(${R.raw} - 'altair_purchase_request_pending') || jsonb_build_object('altair_purchase_request_id', ${String(prId)}::text, 'altair_order_id', ${order.orderId}::text)`,
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.link_order",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: null,
+      after: { number: r.number, order: order.number, purchaseRequest: prId },
+    });
   });
   return prId;
 }
@@ -747,19 +759,21 @@ export async function categorizeInPennylane(
   );
   const R = schema.pennylaneRecords;
   const next = [{ id: category.id, label: category.label.slice(0, 150), weight: "1", groupId: category.groupId }];
-  await dbx
-    .update(R)
-    .set({ categories: next })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.categorize",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { categories: r.categories ?? null },
-    after: { number: r.number, categories: next },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({ categories: next })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.categorize",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { categories: r.categories ?? null },
+      after: { number: r.number, categories: next },
+    });
   });
 }
 
@@ -773,19 +787,21 @@ export async function validateAccountingInPennylane(
   const { r, token, connId } = await target(ctx, recordId, dbx);
   await write(connId, token, "PUT", `/supplier_invoices/${r.externalId}/validate_accounting`, null, dbx, fetcher);
   const R = schema.pennylaneRecords;
-  await dbx
-    .update(R)
-    .set({ raw: sql`jsonb_set(${R.raw}, '{accounting_status}', '"complete"'::jsonb)` })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.validate_accounting",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { accountingStatus: (r.raw as Record<string, unknown>).accounting_status ?? null },
-    after: { number: r.number, accountingStatus: "complete" },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({ raw: sql`jsonb_set(${R.raw}, '{accounting_status}', '"complete"'::jsonb)` })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.validate_accounting",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { accountingStatus: (r.raw as Record<string, unknown>).accounting_status ?? null },
+      after: { number: r.number, accountingStatus: "complete" },
+    });
   });
 }
 
@@ -817,22 +833,24 @@ export async function unmatchTransactionInPennylane(
     fetcher,
   );
   const R = schema.pennylaneRecords;
-  await dbx
-    .update(R)
-    .set({
-      // FI-15 (v0.600) : sans paiement rapproché restant, la facture n'est plus marquée rapprochée.
-      raw: withoutMatch(transactionExternalId),
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.unmatch_transaction",
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { transaction: transactionExternalId },
-    after: { number: r.number },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        // FI-15 (v0.600) : sans paiement rapproché restant, la facture n'est plus marquée rapprochée.
+        raw: withoutMatch(transactionExternalId),
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.unmatch_transaction",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { transaction: transactionExternalId },
+      after: { number: r.number },
+    });
   });
 }
 
@@ -1113,19 +1131,21 @@ export async function categorizeTransactionInPennylane(
   );
   const R = schema.pennylaneRecords;
   const next = [{ id: category.id, label: category.label.slice(0, 150), weight: "1", groupId: category.groupId }];
-  await dbx
-    .update(R)
-    .set({ categories: next })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.transaction.categorize",
-    entityType: "pennylane_record",
-    entityId: t.id,
-    establishmentId: t.establishmentId,
-    before: { categories: t.categories ?? null },
-    after: { label: t.label, categories: next },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({ categories: next })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.transaction.categorize",
+      entityType: "pennylane_record",
+      entityId: t.id,
+      establishmentId: t.establishmentId,
+      before: { categories: t.categories ?? null },
+      after: { label: t.label, categories: next },
+    });
   });
 }
 
@@ -1163,25 +1183,27 @@ export async function matchInvoiceToTransaction(
     dbx,
     fetcher,
   );
-  await dbx
-    .update(R)
-    .set({
-      raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
-    })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, inv.id)));
-  await dbx
-    .update(R)
-    .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.transaction.match_invoice",
-    entityType: "pennylane_record",
-    entityId: t.id,
-    establishmentId: t.establishmentId,
-    before: null,
-    after: { transaction: t.externalId, invoice: inv.externalId, kind: inv.kind, number: inv.number },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
+      })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, inv.id)));
+    await tx
+      .update(R)
+      .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.transaction.match_invoice",
+      entityType: "pennylane_record",
+      entityId: t.id,
+      establishmentId: t.establishmentId,
+      before: null,
+      after: { transaction: t.externalId, invoice: inv.externalId, kind: inv.kind, number: inv.number },
+    });
   });
 }
 
@@ -1206,28 +1228,30 @@ export async function unmatchInvoiceFromTransaction(
     fetcher,
   );
   const R = schema.pennylaneRecords;
-  await dbx
-    .update(R)
-    .set({
-      raw: withoutMatch(t.externalId),
-    })
-    .where(
-      and(
-        eq(R.organizationId, ctx.organizationId),
-        eq(R.establishmentId, t.establishmentId),
-        eq(R.kind, `${invoice.type}_invoice`),
-        eq(R.externalId, invoice.id),
-      ),
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.transaction.unmatch_invoice",
-    entityType: "pennylane_record",
-    entityId: t.id,
-    establishmentId: t.establishmentId,
-    before: { invoice: invoice.id, type: invoice.type },
-    after: { transaction: t.externalId },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        raw: withoutMatch(t.externalId),
+      })
+      .where(
+        and(
+          eq(R.organizationId, ctx.organizationId),
+          eq(R.establishmentId, t.establishmentId),
+          eq(R.kind, `${invoice.type}_invoice`),
+          eq(R.externalId, invoice.id),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.transaction.unmatch_invoice",
+      entityType: "pennylane_record",
+      entityId: t.id,
+      establishmentId: t.establishmentId,
+      before: { invoice: invoice.id, type: invoice.type },
+      after: { transaction: t.externalId },
+    });
   });
 }
 
@@ -1497,18 +1521,20 @@ export async function customerInvoiceAction(
     await write(connId, token, "PUT", `${base}/mark_as_paid`, null, dbx, fetcher);
     patch = { paymentStatus: "paid", remaining: "0.0000", raw: { ...raw, paid: true, status: "paid" } };
   }
-  await dbx
-    .update(R)
-    .set(patch)
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: `pennylane.customer_invoice.${action}`,
-    entityType: "pennylane_record",
-    entityId: r.id,
-    establishmentId: r.establishmentId,
-    before: { status: raw.status ?? null, paymentStatus: r.paymentStatus },
-    after: { number: patch.number ?? r.number, customer: r.thirdParty },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set(patch)
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: `pennylane.customer_invoice.${action}`,
+      entityType: "pennylane_record",
+      entityId: r.id,
+      establishmentId: r.establishmentId,
+      before: { status: raw.status ?? null, paymentStatus: r.paymentStatus },
+      after: { number: patch.number ?? r.number, customer: r.thirdParty },
+    });
   });
 }
