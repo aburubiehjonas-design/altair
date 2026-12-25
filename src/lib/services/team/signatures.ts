@@ -307,7 +307,7 @@ export async function listSignatures(ctx: AccessContext, employeeId: string, dbx
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) return [];
   await requireEstablishment(ctx, e.est, dbx);
-  return dbx
+  const rows = await dbx
     .select(listColumns)
     .from(schema.signatureRequests)
     .where(
@@ -318,6 +318,8 @@ export async function listSignatures(ctx: AccessContext, employeeId: string, dbx
     )
     .orderBy(desc(schema.signatureRequests.createdAt))
     .limit(30);
+  // Un avertissement ou une fin de période d'essai ne s'annonce pas à un compte qui n'a pas le droit de l'ouvrir (C02-125).
+  return rows.filter((r) => signatureFileCategory(r.kind) !== "autre" || managerCanReadFile(ctx, "autre"));
 }
 
 export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -614,11 +616,14 @@ export async function signaturePdfForManager(
   assertPermission(ctx, "team.view");
   const r = await loadForManager(ctx, id, dbx);
   // Audit RH v0.611.5 : un contrat, un avenant ou un solde de tout compte (restreint) ne s'ouvre qu'avec team.sensitive.
-  if (!managerCanReadFile(ctx, signatureFileCategory(r.kind))) throw new PermissionDeniedError("team.sensitive");
+  // C02-125 : un avertissement ou une fin de période d'essai (« autre »), avec le droit de gérer l'équipe.
+  const category = signatureFileCategory(r.kind);
+  if (!managerCanReadFile(ctx, category))
+    throw new PermissionDeniedError(category === "autre" ? "team.manage" : "team.sensitive");
   const signed = r.status === "signe" && r.signedPdf;
   const bytes = openFileData(signed ? r.signedPdf! : r.documentPdf);
   const fileName = signed ? r.fileName.replace(/\.pdf$/, "-signe.pdf") : r.fileName;
-  const sensitivity = fileSensitivity(signatureFileCategory(r.kind));
+  const sensitivity = fileSensitivity(category);
   if (sensitivity !== "normal") {
     await dbx.insert(schema.fileDownloads).values({
       organizationId: ctx.organizationId,

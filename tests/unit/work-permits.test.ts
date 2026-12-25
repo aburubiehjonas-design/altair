@@ -43,6 +43,12 @@ describe("liste des types de document", () => {
       expect(labels).toContain(l);
     for (const l of labels) expect(l.length).toBeLessThanOrEqual(160);
   });
+  it("étudiant algérien : autorisation de travail et 50 %, pas la règle des 964 heures (C02-126)", () => {
+    const hint = (l: string) => WORK_PERMIT_TYPES.find((t) => t.label === l)!.hint;
+    expect(hint("Carte de séjour « Étudiant Algérien »")).toMatch(/Autorisation de travail .*50 %/);
+    expect(hint("Carte de séjour « Étudiant Algérien »")).not.toMatch(/964/);
+    expect(hint("VLS-TS* ou Carte de séjour « Étudiant »")).toMatch(/964/);
+  });
   it("recherche sans accents ni casse, par mot-clé", () => {
     expect(searchWorkPermitTypes("etudiant algerien").map((t) => t.label)).toContain(
       "Carte de séjour « Étudiant Algérien »",
