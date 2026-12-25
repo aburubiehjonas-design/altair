@@ -560,7 +560,8 @@ describe("aide : questions tapées en plein service", () => {
         .filter((q) => !searchHelp(q, manager, 3).guides.includes(g));
     });
     expect(lost).toEqual([]);
-  });
+    // Trois recherches par guide : 12 à 23 s sur la CI avec la couverture, selon la machine (limite commune : 20 s).
+  }, 60_000);
   it("« cmbien je dois » est lu « combien je dois »", () => {
     expect(searchHelp("cmbien je dois", manager).guides[0]?.slug).toBe("voir-les-factures-a-payer");
   });
