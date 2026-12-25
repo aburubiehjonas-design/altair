@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     <>
       <PageHeader
         title="Automatique"
-        description="Ce qui se prépare sans vous. Rien ne part sans votre accord."
+        description="ALTAIR écrit en chinois, choisit la photo et fait sonner votre téléphone à l'heure. Xiaohongshu réserve la publication par un logiciel aux applications qu'il a choisies : le dernier geste reste le vôtre."
         actions={picker}
       />
       <XhsNotLinked linked={p.linked} name={est.name} />
@@ -27,30 +27,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <XhsSettingsForm
           establishmentId={est.id}
           manage={hasPermission(s.ctx, "marketing.manage")}
+          rhythm={{ weekdays: p.autoWeekdays, time: p.autoTime }}
           toggles={[
             {
               key: "autoPhotos",
-              label: "2 publications par semaine",
-              hint: "Mardi et vendredi à 18 h 30, avec une photo jamais utilisée de Mes photos. Jamais un jour de fermeture. À valider.",
+              label: "Publier les jours choisis",
+              hint: "Avec une photo jamais utilisée de Mes photos. Jamais un jour de fermeture.",
               on: p.autoPhotos,
             },
             {
               key: "autoClosures",
               label: "Fermetures exceptionnelles",
-              hint: "Dès qu'une fermeture est enregistrée dans ALTAIR, annoncée 3 jours avant. À valider.",
+              hint: "Dès qu'une fermeture est enregistrée dans ALTAIR, annoncée 3 jours avant, à 11 h.",
               on: p.autoClosures,
             },
             {
               key: "autoMenus",
               label: "Nouveaux menus",
-              hint: "Dès qu'un menu est ajouté dans ALTAIR. À valider.",
+              hint: "Dès qu'un menu est ajouté dans ALTAIR.",
               on: p.autoMenus,
             },
             {
               key: "autoInstagram",
               label: "Reprendre mes publications Instagram",
-              hint: "Mêmes photos, avec un texte chinois adapté. À valider.",
+              hint: "Mêmes photos, avec un texte chinois adapté.",
               on: p.autoInstagram,
+            },
+            {
+              key: "autoReady",
+              label: "Prêtes sans validation",
+              hint: "Rien à relire avant : la publication est prête et le téléphone sonne. Sinon, chacune attend votre accord.",
+              on: p.autoReady,
             },
             {
               key: "remindPublish",
