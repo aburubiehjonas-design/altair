@@ -34,6 +34,7 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class DocError extends DomainError {}
 export const MAX_DOC_BYTES = Math.floor(4.5 * 1024 * 1024);
@@ -132,7 +133,7 @@ function checkFile(f: DocFile | null) {
 async function load(ctx: AccessContext, id: string, dbx: Q) {
   if (!isUuid(id)) throw new DocError("Document introuvable.", { code: "introuvable" });
   const [d] = await dbx
-    .select()
+    .select(sansFichiers(schema.businessDocuments))
     .from(schema.businessDocuments)
     .where(and(eq(schema.businessDocuments.id, id), eq(schema.businessDocuments.organizationId, ctx.organizationId)));
   if (!d) throw new DocError("Document introuvable.", { code: "introuvable" });
@@ -637,7 +638,7 @@ export async function getDocument(ctx: AccessContext, id: string, today: string,
         .orderBy(desc(F.createdAt))
         .limit(20)
     : [];
-  const { data: _data, contentText: _text, contentVersion: _read, ...meta } = d;
+  const { contentText: _text, contentVersion: _read, ...meta } = d;
   return {
     ...meta,
     due: dueState(d.expiresOn, d.reminderDays, today),
@@ -682,6 +683,7 @@ export async function readDocumentFile(
 ) {
   assertPermission(ctx, "documents.view");
   const d = await load(ctx, id, dbx);
+  let sensitivity = d.sensitivity;
   let file: {
     data: Buffer;
     mime: string;
@@ -709,19 +711,36 @@ export async function readDocumentFile(
       versionNo: v.versionNo,
     };
   } else {
-    if (!d.data || !d.mime || !d.fileName) throw new DocError("Aucun fichier joint.");
+    // Relu avec le reste de la ligne : un fichier remplacé entre-temps garde son nom, son type et son empreinte.
+    const B = schema.businessDocuments;
+    const [f] = await dbx
+      .select({
+        data: B.data,
+        mime: B.mime,
+        fileName: B.fileName,
+        sha256: B.sha256,
+        fileVersion: B.fileVersion,
+        sensitivity: B.sensitivity,
+      })
+      .from(B)
+      .where(and(eq(B.id, d.id), eq(B.organizationId, ctx.organizationId)));
+    // Passé à un niveau plus restreint entre les deux lectures : introuvable, comme pour un document à accès restreint.
+    if (!f || !canReadSensitivity(ctx, f.sensitivity))
+      throw new DocError("Document introuvable.", { code: "introuvable" });
+    sensitivity = f.sensitivity;
+    if (!f.data || !f.mime || !f.fileName) throw new DocError("Aucun fichier joint.");
     file = {
-      data: d.data,
-      mime: d.mime,
-      fileName: d.fileName,
-      sha256: d.sha256,
+      data: f.data,
+      mime: f.mime,
+      fileName: f.fileName,
+      sha256: f.sha256,
       entityId: d.id,
       source: "business_document",
-      versionNo: d.fileVersion,
+      versionNo: f.fileVersion,
     };
   }
   const disposition = opts.disposition ?? "inline";
-  if (mustLogDownload(d.sensitivity)) {
+  if (mustLogDownload(sensitivity)) {
     await dbx.transaction(async (tx) => {
       await tx.insert(schema.fileDownloads).values({
         organizationId: ctx.organizationId,
@@ -730,11 +749,11 @@ export async function readDocumentFile(
         entityId: file.entityId,
         fileName: file.fileName,
         sha256: file.sha256,
-        sensitivity: d.sensitivity,
+        sensitivity,
         disposition,
         ip: opts.ip ?? null,
       });
-      if (d.sensitivity === "restreint")
+      if (sensitivity === "restreint")
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
           userId: ctx.userId,
@@ -750,7 +769,7 @@ export async function readDocumentFile(
     data: file.data,
     mime: file.mime,
     fileName: file.fileName,
-    sensitivity: d.sensitivity,
+    sensitivity,
     versionNo: file.versionNo,
   };
 }

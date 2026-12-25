@@ -24,6 +24,8 @@ import {
   suggestKeywords,
   type SeoInput,
 } from "@/lib/seo/rules";
+import { closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
+import { todayParis } from "@/lib/web/scope";
 import { DIRECTORY_CATALOG, detectListings, listingState } from "@/lib/seo/directories";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -558,6 +560,8 @@ export async function publicJsonLd(
     links: p?.links ?? {},
     keywords: [],
     hours: shownHours(info?.week, openingHours(services)),
+    specialDays: upcomingSpecialDays(info?.specialDays, todayParis()),
+    closed: closedStatus(info?.openStatus),
     bookingUrl,
   });
 }

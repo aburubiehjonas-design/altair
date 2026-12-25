@@ -4,6 +4,7 @@
  * s'attribuer ses propres avis dans le balisage).
  */
 import { DAYS, type WeekHours } from "@/lib/google/fiche-edit";
+import { slotLd, specialDaysLd, type ClosedStatus, type PublicSpecialDay } from "./opening-ld";
 
 /** Adresse lisible : « le-bistrot-de-paul-lyon ». */
 export function restaurantSlug(name: string, city: string | null): string {
@@ -42,6 +43,9 @@ export interface PublicRestaurant {
   cuisines: readonly string[];
   priceRange: string | null;
   hours: WeekHours | null;
+  /** Jours particuliers et fermeture de la fiche Google reliée. */
+  specialDays?: readonly PublicSpecialDay[];
+  closed?: ClosedStatus;
   bookingUrl: string | null;
   menuUrl: string | null;
   links: readonly string[];
@@ -73,16 +77,16 @@ export function publicRestaurantLd(r: PublicRestaurant, pageUrl: string): Record
     ld.acceptsReservations = true;
     ld.potentialAction = { "@type": "ReserveAction", target: r.bookingUrl };
   }
-  if (r.hours) {
+  // Fiche marquée fermée : annoncer les horaires habituels ferait venir des clients devant une porte close.
+  if (r.hours && !r.closed) {
     const spec = DAYS.flatMap((d) =>
       r.hours![d].map((s) => ({
-        "@type": "OpeningHoursSpecification",
+        ...slotLd(s),
         dayOfWeek: `https://schema.org/${SCHEMA_DAY[d]}`,
-        opens: s.open,
-        closes: s.close,
       })),
     );
     if (spec.length) ld.openingHoursSpecification = spec;
+    if (r.specialDays?.length) ld.specialOpeningHoursSpecification = specialDaysLd(r.specialDays);
   }
   const sameAs = [...(r.website ? [r.website] : []), ...r.links];
   if (sameAs.length) ld.sameAs = [...new Set(sameAs)];
