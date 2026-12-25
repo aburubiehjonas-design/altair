@@ -299,9 +299,13 @@ describe("HX-09 : alertes sanitaires", () => {
       { ...photo, productLabel: "Lait A", lotNumber: "L-70 812" },
       { ...photo, productLabel: "Lait B", lotNumber: "Lot 70812" },
       { ...photo, productLabel: "Lait C", lotNumber: "970812" },
+      { ...photo, productLabel: "Lait D", lotNumber: "N° de lot : B-70955" },
     ]);
     for (const q of ["L70812", "lot n° 70812", "L 70812"])
       expect((await searchLot(A.ctx, [est], q)).labels.map((l) => l.productLabel).sort()).toEqual(["Lait A", "Lait B"]);
+    // CA01-09 : lot qui commence par une lettre.
+    for (const q of ["Lot B70955", "B 70955"])
+      expect((await searchLot(A.ctx, [est], q)).labels.map((l) => l.productLabel)).toEqual(["Lait D"]);
     // C01-219 : même règle dans la liste de traçabilité et dans l'historique.
     const period = { from: day(ago(5)), to: day(ago(0)) };
     const names = (l: { productLabel: string }[]) => l.map((x) => x.productLabel).sort();
@@ -361,7 +365,7 @@ describe("HX-09 : alertes sanitaires", () => {
     ]);
     expect(await recalledLotNotice(cook, "INCONNU-9")).toContain("ne pas l'utiliser");
     // C01-218 : le même lot écrit sans tiret, avec « Lot » devant.
-    expect(await recalledLots(cook, ["Lot inconnu9", "INCONNU9", "INCONNU-8"])).toEqual(["INCONNU9"]);
+    expect(await recalledLots(cook, ["Lot inconnu9", "INCONNU9", "INCONNU-8"])).toEqual(["Lot inconnu9", "INCONNU9"]);
     expect(await recalledLots(B.ctx, ["INCONNU-9"])).toEqual([]);
     await closeCorrectiveAction(A.ctx, none.opened[0]!.actionId, "Lot rendu au fournisseur, rien servi");
     expect(await sujets(est2)).toEqual(["Steak haché (lot LOT-ABC123)"]);
