@@ -41,6 +41,8 @@ const MEASURE_WORDS = new Set([
   "cl",
   "ml",
 ]);
+/** Vendu au poids ou au litre : le prix de la ligne est celui d'un kilo ou d'un litre. */
+const WEIGHED = new Set(["kg", "kgs", "kilo", "kilos", "l", "lt", "ltr", "litre", "litres"]);
 const UNIT_WORDS = new Set([
   ...MEASURE_WORDS,
   "pce",
@@ -110,6 +112,8 @@ function toDec(raw: string): D | null {
     return null;
   }
 }
+/** Nombre calculé, remis à la française : « 1.125 » se relirait 1 125 (point des milliers). */
+const written = (v: D) => v.toFixed().replace(".", ",");
 /** Nombre écrit comme un prix ou un montant : au moins deux décimales. */
 const isMoney = (raw: string) => /[.,]\d{2,4}$/.test(raw);
 const hasCents = (raw: string) => /[.,]\d{2}$/.test(raw.replace(/[  ]/g, ""));
@@ -295,10 +299,27 @@ function readProductLine(
         if (rebate === undefined) continue;
         qi = i;
         q = nums[i]!.raw;
-        pu = rebate ? nums[j]!.v.times(rebate.keep).toDecimalPlaces(4).toString() : nums[j]!.raw;
+        pu = rebate ? written(nums[j]!.v.times(rebate.keep).toDecimalPlaces(4)) : nums[j]!.raw;
         total = nums[k]!.raw;
         break outer;
       }
+  // Virgule perdue à la lecture (« 2,5 kg » lu « 25 kg ») ou point décimal (« 1.250 kg ») : le montant de la ligne la rend.
+  // Seulement au poids ou au litre : « 250 pièces à 4,50 le cent » est un vrai compte. Une contenance ronde (« fût 30 L »)
+  // n'est pas touchée.
+  const weighed = nums.at(-3);
+  if (qi < 0 && weighed && !weighed.glued && WEIGHED.has(normalizeLabel(weighed.unit ?? firstUnit ?? ""))) {
+    const [price, amount] = [nums.at(-2)!, nums.at(-1)!];
+    if (hasCents(price.raw) && hasCents(amount.raw) && price.v.gt(0) && weighed.v.gt(0) && !weighed.raw.includes(","))
+      for (const by of [10, 100, 1000]) {
+        const real = weighed.v.div(by);
+        if (!near(real.times(price.v), amount.v) || (real.isInteger() && !weighed.raw.includes("."))) continue;
+        qi = nums.length - 3;
+        q = written(real);
+        pu = price.raw;
+        total = amount.raw;
+        break;
+      }
+  }
   // Quantité illisible, prix et montant lus : montant ÷ prix, seulement si le compte tombe juste (C03-154).
   const [before, last] = [nums.at(-2), nums.at(-1)];
   if (qi < 0 && before && last && [before, last].every((n) => hasCents(n.raw) && !n.unit && n.v.gt(0))) {

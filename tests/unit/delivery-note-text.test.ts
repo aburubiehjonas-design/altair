@@ -207,3 +207,26 @@ describe("Mises en page courantes des bons (tour 15)", () => {
     expect(parseDeliveryNoteText("TVA 5,5 % : 28,18 €\nTotal HT\nMaison Durand").supplierName).toBe("Maison Durand");
   });
 });
+
+describe("virgule perdue à la lecture d'un bon (appli Commande, tour 75)", () => {
+  const read = (l: string) => {
+    const r = parseProductLine(l);
+    return r && [r.quantity, r.unitPriceHt, r.lineHt];
+  };
+  it("le montant de la ligne rend la quantité au poids ou au litre", () => {
+    expect(read("Tomate grappe  25 kg  1,50  3,75")).toEqual(["2.5", "1.5", "3.75"]);
+    expect(read("Tomate grappe  1125 kg  8,00  9,00")).toEqual(["1.125", "8", "9"]);
+    expect(read("Tomate grappe  1.250 kg  8,00  10,00")).toEqual(["1.25", "8", "10"]);
+    expect(read("Huile  10.000 L  4,00  40,00")).toEqual(["10", "4", "40"]);
+  });
+  it("ne touche ni un vrai compte, ni une contenance, ni une ligne juste", () => {
+    expect(read("Gobelets  250 pièces  4,50  11,25")![0]).toBe("250");
+    const keg = parseProductLine("Biere fut 30 L  128,00  384,00")!;
+    expect([keg.quantity, keg.unit]).not.toEqual(["3", "L"]);
+    expect(read("Poivre moulu  105 g  35,00  3,68")![0]).toBe("105");
+    expect(read("Tomate grappe  25 kg  1,50  37,50")).toEqual(["25", "1.5", "37.5"]);
+  });
+  it("le prix net d'une remise n'est pas relu en milliers", () => {
+    expect(read("Citron jaune  8 kg  1,25  10 %  9,00")).toEqual(["8", "1.125", "9"]);
+  });
+});
