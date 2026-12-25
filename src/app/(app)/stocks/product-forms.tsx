@@ -1,6 +1,7 @@
 "use client";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
+import { ValeurLue } from "@/components/ui/champs-lus";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -87,6 +88,7 @@ export function ProductForm({
     <form ref={shown} action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
+      {initial.id && <ValeurLue name="uniteVue" valeur={initial.unit} reponse={s} />}
       <datalist id="p-zones">
         {zones.map((z) => (
           <option key={z} value={z} />

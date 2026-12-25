@@ -214,6 +214,10 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - L'action et le type sont ceux que le service écrit au journal : un nom mal écrit ne prévient jamais (`edit-conflict-names`).
 - Une fiche dont l'identifiant est l'établissement est déclarée dans `PAR_ETABLISSEMENT` (`edit-conflict.ts`).
 - Une fiche qui fusionne déjà champ par champ (`champsInchanges`) ou qui porte sa propre version (`vue`) n'en a pas besoin.
+- `changedByOther` ne regarde qu'une action du journal. Si un autre écran écrit les mêmes champs (Mon espace, planning de commande),
+  poser aussi `<ChampsLus />` et fusionner avec `champsInchanges` : une case non touchée garde la valeur enregistrée (C12-077, C12-078).
+- Une unité change le sens de tous les nombres de la fiche : on refuse au lieu de fusionner (C12-079). Un montant et son unité se
+  fusionnent ensemble.
 - Formulaire ouvert par un bouton : `<OpenedSince loadedAt={useLoadedAt(donnees)} />`, car la fiche affichée date de l'arrivée de la page.
 - Ce qu'un service extérieur garde préparé (vidéo Instagram) porte l'empreinte du texte et le compte : corrigé, on le refait ;
   refusé ou expiré, on l'oublie (C12-059).
