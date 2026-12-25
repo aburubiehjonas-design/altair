@@ -311,7 +311,8 @@ select.border-0:focus-visible { outline: 2px solid var(--ring); outline-offset: 
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 :where(input, select, textarea):disabled { cursor: not-allowed; opacity: 0.6; }
 :where(input, textarea)::placeholder { color: var(--text-muted); }
-select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1rem; padding-right: 2rem; text-overflow: ellipsis; }
+/* overflow : sous Safari, un choix au texte très long élargissait la page, qui glissait de côté au téléphone (lot 30). */
+select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1rem; padding-right: 2rem; text-overflow: ellipsis; overflow: clip; }
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--accent); }
 input[type="checkbox"], input[type="radio"] { cursor: pointer; }
 /* Cases à cocher et boutons radio dessinés par le design system (même rendu en clair et en sombre, plus de carré gris natif). */
