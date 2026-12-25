@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REFUS_VIRUS } from "@/lib/files/antivirus";
 import { estInfecte } from "@/lib/services/core/fichiers-recus";
-import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
+import { CHUNK_BYTES, ENVOI_EXPIRE, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
 
 export class FileUploadError extends Error {}
 
@@ -48,7 +48,7 @@ async function metaOf(owner: Owner, id: string): Promise<Meta> {
   try {
     meta = JSON.parse(await readFile(join(dirOf(id), "meta.json"), "utf8")) as Meta;
   } catch {
-    throw new FileUploadError("Envoi expiré ou interrompu : redéposez le fichier.");
+    throw new FileUploadError(ENVOI_EXPIRE);
   }
   if (meta.organizationId !== owner.organizationId || meta.userId !== owner.userId)
     throw new FileUploadError("Envoi inconnu : redéposez le fichier.");
