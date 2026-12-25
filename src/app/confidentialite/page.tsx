@@ -65,6 +65,11 @@ export default function PrivacyPage() {
             d&apos;hygiène. Pour le service (contrat) et les obligations d&apos;hygiène du restaurant (obligation
             légale).
           </li>
+          <li data-confidentialite-abonnement>
+            <strong>Abonnement</strong> : société, SIREN, adresse, e-mail de facturation, IBAN chiffré, factures, et
+            preuve de la signature en ligne (nom, date, adresse IP, navigateur). Pour facturer et prélever (contrat) et
+            tenir la comptabilité de l&apos;éditeur (obligation légale). L&apos;éditeur en est responsable.
+          </li>
           <li>
             <strong>Salariés</strong>, si le restaurant les saisit : identité, contrat, planning, heures, absences,
             documents ; numéro de sécurité sociale et IBAN chiffrés. Pointage : signature, et photo seulement si le
@@ -117,6 +122,12 @@ export default function PrivacyPage() {
           <li>
             <strong>E-mails</strong> : envoyés par Gmail (Google), depuis la boîte de la plateforme ALTAIR ou celle que
             le restaurant relie.
+          </li>
+          <li>
+            <strong>Abonnement</strong> : pour chaque prélèvement, la banque de l&apos;éditeur reçoit le nom de la
+            société, son IBAN, la référence du mandat et le montant. Une fois la facture électronique activée,
+            Pennylane, plateforme agréée par l&apos;État, reçoit la facture (nom, SIREN, adresse, e-mail) pour la
+            transmettre à la plateforme du membre et à l&apos;administration fiscale.
           </li>
           <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
@@ -223,6 +234,15 @@ export default function PrivacyPage() {
             Compte supprimé par un membre depuis « Mon compte », ou après connexion si le restaurant lui a retiré son
             accès : e-mail, mot de passe, appareils et réglages effacés aussitôt. Son nom reste sur les relevés et
             signatures que le restaurant doit garder.
+          </li>
+          <li>
+            Abonnement : factures 10 ans après l&apos;année comptable (Code de commerce, art. L123-22), mandats de
+            prélèvement et preuves de signature 5 ans après leur fin. Ils restent gardés si le compte est fermé.
+          </li>
+          <li>
+            Empreintes servant à n&apos;accorder qu&apos;une période gratuite par entreprise (SIREN, e-mail, nom et code
+            postal du restaurant, transformés par un calcul à sens unique), avec la référence d&apos;une facture impayée
+            s&apos;il y en a une : tant que le compte existe, puis 3 ans (intérêt légitime de l&apos;éditeur).
           </li>
           <li>
             Compte du restaurant fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données

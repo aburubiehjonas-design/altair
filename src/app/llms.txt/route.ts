@@ -1,4 +1,5 @@
 import { FAQ, MODULES } from "@/lib/site/catalog";
+import { PRICING_FAQ } from "@/lib/site/pricing-faq";
 import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { CONTACT, PAGES } from "@/lib/site/nav";
@@ -34,7 +35,7 @@ export function GET() {
     `- [${CONTACT.label}](${base}${CONTACT.href}): e-mail et téléphone d'ALTAIR`,
     "",
     "## Questions fréquentes",
-    ...FAQ.map((f) => `- ${f.q} ${f.a}`),
+    ...[...PRICING_FAQ, ...FAQ].map((f) => `- ${f.q} ${f.a}`),
     "",
   ];
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });

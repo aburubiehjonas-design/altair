@@ -1,7 +1,7 @@
 "use server";
 import { isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { canSearch } from "@/lib/shell/navigation";
 import { viewOf } from "@/lib/modules/packs";
@@ -32,7 +32,7 @@ export async function quickSearchAction(raw: string): Promise<{
   ask?: boolean;
 }> {
   raw = asText(raw);
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s) return { groups: [], incomplete: false, expired: true };
   if (!s.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
   const ctx = s.ctx;
