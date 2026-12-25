@@ -283,3 +283,10 @@ export function shareOfRevenue(costHt: string, revenueHt: string | null): string
   // Petite part : deux décimales, sinon une vraie dépense s'afficherait « 0,0 % ».
   return part.gt(0) && part.lt("0.1") ? part.toDecimalPlaces(2).toFixed(2) : part.toDecimalPlaces(1).toFixed(1);
 }
+
+/**
+ * Une porte, une ampoule ou une fuite n'est pas un équipement : elle se signale sur cette ligne, créée au premier signalement.
+ */
+export const PREMISES = "locaux";
+export const PREMISES_NAME = "Locaux (porte, éclairage, eau)";
+export const isPremises = (e: { kind: string; name: string }) => e.kind === "autre" && e.name === PREMISES_NAME;

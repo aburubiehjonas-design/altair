@@ -30,6 +30,7 @@ const DISCRET = new Set([
 ]);
 /** Dans un sujet urgent, ce qui peut attendre quelques heures. */
 const NOT_URGENT = new Set([
+  "formation_hygiene",
   "thermometre_a_verifier",
   "sonde_muette",
   "releve_saisi_en_retard",
@@ -112,10 +113,12 @@ const TEAM_WORK = new Set([
   "reservations",
   "avis",
   "publications",
+  "publicite",
   "presence",
   "papiers",
   "echeances_rh",
   "tresorerie",
+  "hausses_prix",
   "courrier",
   "connexions",
   "automatisations",

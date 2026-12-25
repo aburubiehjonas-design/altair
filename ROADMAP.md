@@ -3,6 +3,16 @@
 **25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
 
 **25/12/2026 (v0.1515)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
+**25/12/2026 (v0.1523)** : audit 360°, chantier 06, tour 37 : équipements de protection remis aux salariés et attestations de vigilance des prestataires de retour dans le registre de sécurité (C06-140, C06-141).
+**25/12/2026 (v0.1524)** : Achats (audit 360°, tour 29) : noms en chinois jamais confondus à l'import, fournisseur archivé réactivé, plus aucun prix chez un fournisseur supprimé.
+
+**25/12/2026 (v0.1526)** : Cybersécurité (audit 360°, chantier 13, tour 40) : coût du planning et aides d'un collègue réservés à qui lit la paie (C13-112, C13-113).
+**25/12/2026 (v0.1528)** : Marketing, tour 31 : page Réservations légère quand elle est très remplie, noms lisibles dans l'Analyse des clients au téléphone.
+
+**25/12/2026 (v0.1533)** : HACCP, audit 360°, tour 26 : lots rappelés reconnus quelle que soit leur écriture, historique des listes de contrôle complet (C01-213 à C01-218).
+**25/12/2026 (v0.1535)** : audit 360°, chantier 06, tour 38 : une panne des locaux (porte, éclairage, eau) se signale sans équipement enregistré (C06-142).
+
+**25/12/2026 (v0.1538)** : Google (audit 360°, chantier 21, tour 31) : page publique retirable, noms d'autres restaurants signalés dans les mots-clés, connexion Google coupée dite clairement.
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 **25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
@@ -187,6 +197,8 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1360)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+**25/12/2026 (v0.1520)** : AltairPDF, audit 360°, tours 30 et 31 : « Vérifier les signatures » juge juste les contrats horodatés et nomme les pages changées depuis.
+
 **25/12/2026 (v0.1481)** : AltairPDF, audit 360°, tour 29 : « Modifier » retire vraiment l'ancien texte, même dans un tableau, et écrit les noms étrangers.
 **25/12/2026 (v0.1429)** : AltairPDF, audit 360°, tour 27 : « Caviarder » désigne les lignes trop floues pour être lues et couvre les ombres presque noires.
 

@@ -302,18 +302,22 @@ export default async function RhTransportsPage({
                               id={`a-${p.id}`}
                               name="amount"
                               defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1") ?? ""}
+                              placeholder={board.sensitive ? undefined : "Inchangé"}
                               className="w-24"
                             />
                           </div>
-                          <div>
-                            <Label htmlFor={`r-${p.id}`}>Taux %</Label>
-                            <Input
-                              id={`r-${p.id}`}
-                              name="rate"
-                              defaultValue={p.rate?.replace(/\.00$/, "") ?? "50"}
-                              className="w-16"
-                            />
-                          </div>
+                          {/* Le taux enregistré est caché à ce rôle : proposer 50 % le remplaçait (C02-136). */}
+                          {board.sensitive && (
+                            <div>
+                              <Label htmlFor={`r-${p.id}`}>Taux %</Label>
+                              <Input
+                                id={`r-${p.id}`}
+                                name="rate"
+                                defaultValue={p.rate?.replace(/\.00$/, "") ?? "50"}
+                                className="w-16"
+                              />
+                            </div>
+                          )}
                         </ActionForm>
                         <ActionForm
                           action={refusePassAction}

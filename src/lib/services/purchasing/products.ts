@@ -170,7 +170,13 @@ async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {
   const [s] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, id),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!s) throw new ProductError("Fournisseur introuvable.", { code: "introuvable" });
 }
 

@@ -1,7 +1,10 @@
-import { and, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { CASHPAD_PROVIDER } from "@/lib/cashpad/client";
+import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
+import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -9,7 +12,8 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 /**
  * Connexion coupée (audit 360°, C07-048) : boîte d'envoi refusée par Gmail, caisse ou comptabilité dont la lecture automatique
  * a échoué 6 fois de suite. Avant, seule la page Connexions le disait : les plannings ne partaient plus et les ventes
- * n'arrivaient plus sans que personne soit prévenu. Passe du planificateur : un message par panne, jamais un par essai.
+ * n'arrivaient plus sans que personne soit prévenu. Depuis C16-115, aussi le Club des restaurants (demandes de groupes, qui reste
+ * « relié » pendant ses échecs) et la publicité Meta (accès refusé, environ tous les 60 jours). Passe du planificateur : un message par panne, jamais un par essai.
  */
 const TEXTE: Record<string, { title: string; body: string; href: string }> = {
   [MAIL_PROVIDER]: {
@@ -27,6 +31,16 @@ const TEXTE: Record<string, { title: string; body: string; href: string }> = {
     body: "Six essais de suite ont échoué. ALTAIR réessaie une fois par jour : vérifiez l'accès ou relancez la lecture.",
     href: "/banque/pennylane",
   },
+  [CLUB_PROVIDER]: {
+    title: "Club des restaurants : groupes plus lus",
+    body: "Les nouvelles demandes de groupes n'arrivent plus dans ALTAIR. Vérifiez l'accès au Club, ou reliez-le à nouveau.",
+    href: "/groupes",
+  },
+  [META_ADS_PROVIDER]: {
+    title: "Publicité Meta : dépenses plus lues",
+    body: "Meta refuse l'accès : ALTAIR ne peut plus surveiller votre budget. Reliez la publicité à nouveau.",
+    href: ADS_BACK,
+  },
 };
 
 export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<number> {
@@ -37,19 +51,34 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
   await dbx
     .update(C)
     .set({ publicConfig: sql`${C.publicConfig} - ${PANNE_SIGNALEE}::text` })
-    .where(and(connues, eq(C.status, "connected"), marque));
+    .where(and(connues, eq(C.status, "connected"), lt(C.consecutiveFailures, 1), marque));
   const coupee = and(
     connues,
-    eq(C.status, "error"),
     isNotNull(C.secretEnc),
     // Jamais reliée : la personne qui l'a saisie a vu l'erreur à l'écran.
     isNotNull(C.lastSyncAt),
-    or(eq(C.provider, MAIL_PROVIDER), gte(C.consecutiveFailures, MAX_AUTO_FAILURES)),
+    or(
+      // Accès refusé : ALTAIR ne réessaie pas seul, il faut relier à nouveau.
+      and(inArray(C.provider, [MAIL_PROVIDER, META_ADS_PROVIDER, CLUB_PROVIDER]), eq(C.status, "error")),
+      and(inArray(C.status, ["error", "connected"]), gte(C.consecutiveFailures, MAX_AUTO_FAILURES)),
+    ),
     sql`not (${marque})`,
   );
-  const rows = await dbx.select({ id: C.id }).from(C).where(coupee).limit(200);
+  const O = schema.organizations;
+  const rows = await dbx
+    .select({ id: C.id, provider: C.provider, modulePacks: O.modulePacks })
+    .from(C)
+    .innerJoin(O, eq(O.id, C.organizationId))
+    .where(coupee)
+    .limit(200);
   let n = 0;
-  for (const { id } of rows)
+  for (const { id, provider, modulePacks } of rows) {
+    // Module fermé : la page qui répare n'existe plus pour cette société.
+    if (
+      [CLUB_PROVIDER, META_ADS_PROVIDER].includes(provider) &&
+      pathHidden(TEXTE[provider]!.href, viewOf({ modulePacks }))
+    )
+      continue;
     try {
       await dbx.transaction(async (tx) => {
         const [c] = await tx
@@ -73,5 +102,6 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
     } catch (e) {
       console.error("[connexions coupées]", id, e);
     }
+  }
   return n;
 }

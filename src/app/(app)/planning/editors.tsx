@@ -1,5 +1,6 @@
 "use client";
 import { OpenedSince } from "@/components/ui/opened-since";
+import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
 import { UtensilsCrossed } from "lucide-react";
 import { useActionState, useState } from "react";
 import {
@@ -422,6 +423,8 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} />
       <input type="hidden" name="date" value={date} />
+      {/* Relue après un refus : le deuxième envoi passe. */}
+      <ValeurLue key={s.status === "error" ? s.message : ""} name="noteLue" valeur={text} reponse={s} />
       <input
         name="text"
         defaultValue={text}
@@ -595,6 +598,7 @@ export function BudgetForm({
     <form action={a} onSubmit={aSubmit} className="space-y-2">
       <Hidden c={c} />
       <input type="hidden" name="week" value={week} />
+      <ChampsLus reponse={s} valeurs={{ salesForecastHt, hoursBudget }} />
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <Label htmlFor="bu-sales">CA HT prévu (€)</Label>

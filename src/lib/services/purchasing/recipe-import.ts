@@ -18,7 +18,7 @@ import {
   conversionIssueMessage,
   resolveItemContent,
 } from "@/lib/finance";
-import { normalizeLabel } from "@/lib/imports/price-list";
+import { cleNom } from "@/lib/format/sans-accent";
 import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
@@ -67,9 +67,9 @@ const stockUnitFor = (u: string) =>
 
 /** Recherche par nom dans une liste préparée une fois (300 fiches de 15 lignes la relisaient 4 500 fois). */
 function nameFinder<T extends { name: string }>(list: readonly T[]) {
-  const keyed = list.map((x) => ({ x, key: normalizeLabel(x.name) }));
+  const keyed = list.map((x) => ({ x, key: cleNom(x.name) }));
   return (name: string, skip?: string): T | null => {
-    const n = normalizeLabel(name);
+    const n = cleNom(name);
     const from = skip === undefined ? keyed : keyed.filter((k) => k.key !== skip);
     const exact = from.filter((k) => k.key === n);
     if (exact.length === 1) return exact[0]!.x;
@@ -118,10 +118,10 @@ export async function planRecipeImport(
   const findItem = nameFinder(items),
     findRecipe = nameFinder(recipes),
     findInFile = nameFinder(fileNames);
-  const taken = new Map(recipes.map((r) => [normalizeLabel(r.name), r]));
+  const taken = new Map(recipes.map((r) => [cleNom(r.name), r]));
   const planned = file.map((f): PlannedRecipe => {
     const problems: string[] = [];
-    const exists = taken.get(normalizeLabel(f.name));
+    const exists = taken.get(cleNom(f.name));
     // Une fiche archivée n'est pas dans la liste : « Existe déjà » seul laissait la personne la chercher.
     if (exists?.archivedAt)
       problems.push("une fiche archivée porte ce nom : restaurez-la, ou changez le nom dans le fichier");
@@ -141,7 +141,7 @@ export async function planRecipeImport(
         };
       }
       const sub = findRecipe(l.ingredient);
-      const inFile = sub ? null : findInFile(l.ingredient, normalizeLabel(f.name));
+      const inFile = sub ? null : findInFile(l.ingredient, cleNom(f.name));
       if (sub || inFile) {
         const yu = sub ? (sub.yieldQuantity ? sub.yieldUnit : null) : inFile!.yieldUnit;
         const ok = unit === PORTION_UNIT || (yu ? compatibleUnits(yu).includes(unit) : false);
@@ -155,7 +155,7 @@ export async function planRecipeImport(
         };
       }
       if (!createMissing) return { ...base, match: null, problem: "produit introuvable dans votre compte" };
-      const key = normalizeLabel(l.ingredient);
+      const key = cleNom(l.ingredient);
       const stockUnit = stockUnitFor(unit);
       const prev = newProducts.get(key);
       if (prev && conversionIssue(unit, prev.unit, null))
@@ -193,7 +193,7 @@ export async function planRecipeImport(
       const dep = r.lines.find(
         (l) =>
           l.match?.kind === "file" &&
-          planned.find((p) => normalizeLabel(p.name) === normalizeLabel(l.match!.name))?.status === "blocked",
+          planned.find((p) => cleNom(p.name) === cleNom(l.match!.name))?.status === "blocked",
       );
       if (dep) {
         r.status = "blocked";
@@ -205,7 +205,7 @@ export async function planRecipeImport(
   const used = new Set(
     planned
       .filter((r) => r.status === "ready")
-      .flatMap((r) => r.lines.filter((l) => l.match?.kind === "new").map((l) => normalizeLabel(l.match!.name))),
+      .flatMap((r) => r.lines.filter((l) => l.match?.kind === "new").map((l) => cleNom(l.match!.name))),
   );
   return { recipes: planned, newProducts: [...newProducts.entries()].filter(([k]) => used.has(k)).map(([, v]) => v) };
 }
@@ -234,13 +234,13 @@ export async function importRecipes(
 ): Promise<RecipeImportResult> {
   assertPermission(ctx, "recipes.manage");
   const plan = await planRecipeImport(ctx, file, opts.createMissing, dbx);
-  const wanted = opts.only ? new Set(opts.only.map(normalizeLabel)) : null;
-  const todo = plan.recipes.filter((r) => r.status === "ready" && (!wanted || wanted.has(normalizeLabel(r.name))));
+  const wanted = opts.only ? new Set(opts.only.map(cleNom)) : null;
+  const todo = plan.recipes.filter((r) => r.status === "ready" && (!wanted || wanted.has(cleNom(r.name))));
   const result: RecipeImportResult = {
     created: [],
     productsCreated: 0,
     skipped: plan.recipes
-      .filter((r) => r.status !== "ready" || (wanted && !wanted.has(normalizeLabel(r.name))))
+      .filter((r) => r.status !== "ready" || (wanted && !wanted.has(cleNom(r.name))))
       .map((r) => r.name),
     failed: [],
   };
@@ -249,19 +249,15 @@ export async function importRecipes(
 
   const productIds = new Map<string, string>();
   for (const p of plan.newProducts) {
-    if (
-      !todo.some((r) =>
-        r.lines.some((l) => l.match?.kind === "new" && normalizeLabel(l.match.name) === normalizeLabel(p.name)),
-      )
-    )
+    if (!todo.some((r) => r.lines.some((l) => l.match?.kind === "new" && cleNom(l.match.name) === cleNom(p.name))))
       continue;
     const restored = await dbx.transaction((tx) => restoreArchivedItemUnchecked(tx, ctx, p.name, p.unit));
     if (restored) {
-      productIds.set(normalizeLabel(p.name), restored);
+      productIds.set(cleNom(p.name), restored);
       continue;
     }
     const row = await createProduct(ctx, { name: p.name, unit: p.unit as never, category: "food" }, dbx);
-    productIds.set(normalizeLabel(p.name), row.id);
+    productIds.set(cleNom(p.name), row.id);
     result.productsCreated++;
   }
   const cats = await listRecipeCategories(ctx, dbx);
@@ -270,7 +266,7 @@ export async function importRecipes(
   let pending = [...todo];
   while (pending.length) {
     const next = pending.filter((r) =>
-      r.lines.every((l) => l.match?.kind !== "file" || fileIds.has(normalizeLabel(l.match.name))),
+      r.lines.every((l) => l.match?.kind !== "file" || fileIds.has(cleNom(l.match.name))),
     );
     if (!next.length) {
       for (const r of pending)
@@ -279,7 +275,7 @@ export async function importRecipes(
     }
     for (const r of next) {
       try {
-        const cat = r.category ? cats.find((c) => normalizeLabel(c.name) === normalizeLabel(r.category!)) : undefined;
+        const cat = r.category ? cats.find((c) => cleNom(c.name) === cleNom(r.category!)) : undefined;
         const saved = await saveRecipe(
           ctx,
           null,
@@ -294,16 +290,14 @@ export async function importRecipes(
             yieldUnit: r.yieldUnit,
             lines: r.lines.map((l) => {
               const m = l.match!;
-              const itemId =
-                m.kind === "item" ? m.id : m.kind === "new" ? productIds.get(normalizeLabel(m.name))! : null;
-              const subRecipeId =
-                m.kind === "recipe" ? m.id : m.kind === "file" ? fileIds.get(normalizeLabel(m.name))! : null;
+              const itemId = m.kind === "item" ? m.id : m.kind === "new" ? productIds.get(cleNom(m.name))! : null;
+              const subRecipeId = m.kind === "recipe" ? m.id : m.kind === "file" ? fileIds.get(cleNom(m.name))! : null;
               return { itemId, subRecipeId, quantity: l.quantity!, unit: l.unit!, wastePct: l.wastePct };
             }),
           },
           dbx,
         );
-        fileIds.set(normalizeLabel(r.name), saved.id);
+        fileIds.set(cleNom(r.name), saved.id);
         result.created.push({ id: saved.id, name: r.name });
       } catch (e) {
         result.failed.push({ name: r.name, reason: importFailure(e) });

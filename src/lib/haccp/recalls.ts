@@ -6,6 +6,7 @@
  * INTEGRATION_REGISTRY.md). Champ identification_produits : « GTIN$lot$type de date$date$ » par produit.
  */
 import { sansAccent } from "@/lib/format/sans-accent";
+import { lotsIn, sameLotKey } from "@/lib/haccp/lot-number";
 
 export const RAPPELCONSO_DATASET = "rappelconso-v2-gtin-espaces";
 export const RAPPELCONSO_API = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/${RAPPELCONSO_DATASET}/records`;
@@ -68,12 +69,6 @@ export function normalizeGtin(v: string | null | undefined): string | null {
   return d.padStart(14, "0");
 }
 
-/** Numéro de lot comparable : majuscules, sans espaces ni ponctuation. Trop court (moins de 3 caractères) : ignoré. */
-export function normalizeLot(v: string | null | undefined): string | null {
-  const t = (v ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-  return t.length >= 3 ? t : null;
-}
-
 /** Mention « tous les lots », « tous lots », « l'ensemble des lots » : pas un numéro de lot. */
 const ALL_LOTS =
   /^\s*(tous\s+(les\s+)?lots?|toutes?|tous|l['’]?\s*ensemble\s+des\s+lots|ensemble\s+des\s+lots|lots?\s+concern[ée]s?\s*:?\s*tous)\s*$/i;
@@ -102,8 +97,7 @@ export function parseRecall(r: RawRecall): ParsedRecall | null {
     // « tous les lots » (fréquent depuis fin 2026) n'est pas un numéro : tout le produit est rappelé, le code-barres suffit (v0.385).
     for (const part of (lot ?? "").split(/[;,]| et /i)) {
       if (ALL_LOTS.test(part)) continue;
-      const l = normalizeLot(part);
-      if (l) lots.add(l);
+      for (const l of lotsIn(part)) lots.add(l);
     }
   }
   const endsOn = clean(r.date_de_fin_de_la_procedure_de_rappel, 30);
@@ -202,15 +196,14 @@ export function matchRecall(
   products: RecallProduct[],
 ): RecallMatch | null {
   const gtins = new Set(recall.gtins),
-    lots = new Set(recall.lots);
+    lots = new Set(recall.lots.map(sameLotKey));
   const brandKw = keywords(recall.brand);
   const labelKw = new Set([...keywords(recall.label), ...keywords(recall.references)]);
   for (const b of brandKw) labelKw.delete(b);
   const hits: { p: RecallProduct; s: RecallMatch["strength"]; why: string }[] = [];
   for (const p of products) {
     const g = normalizeGtin(p.barcode);
-    const l = normalizeLot(p.lot);
-    const lotHit = !!l && lots.has(l);
+    const lotHit = lotsIn(p.lot).some((l) => lots.has(sameLotKey(l)));
     if (g && gtins.has(g)) {
       hits.push({
         p,
@@ -255,11 +248,8 @@ export function recalledLotsSince(
   products: readonly RecallProduct[],
   closedAt: Date,
 ): RecallProduct[] {
-  const lots = new Set(recall.lots);
-  return products.filter((p) => {
-    const l = normalizeLot(p.lot);
-    return !!l && lots.has(l) && !!p.at && p.at > closedAt;
-  });
+  const lots = new Set(recall.lots.map(sameLotKey));
+  return products.filter((p) => !!p.at && p.at > closedAt && lotsIn(p.lot).some((l) => lots.has(sameLotKey(l))));
 }
 
 export const STRENGTH_LABEL: Record<RecallMatch["strength"], string> = {

@@ -65,7 +65,7 @@ export async function getPresence(
       error: fbError,
       page: page ? { about: page.about, phone: page.phone, website: page.website, hours: page.hours } : null,
     },
-    sites: v.sites.map((s) => ({ code: s.code, label: s.label, check: s.check, url: s.url })),
+    sites: v.sites.map((s) => ({ code: s.code, label: s.label, check: s.check, url: s.url, checked: !!s.checkedAt })),
   });
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
