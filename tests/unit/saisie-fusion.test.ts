@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAMPS_LUS, champsInchanges, champsLus, fusionner } from "@/lib/web/saisie-fusion";
+import { casesChangees, CHAMPS_LUS, champsInchanges, champsLus, fusionner } from "@/lib/web/saisie-fusion";
 
 const form = (values: Record<string, string>) => {
   const f = new FormData();
@@ -32,5 +32,22 @@ describe("Deux personnes sur la même fiche (audit 360° C07-017)", () => {
     });
     expect(fusionner({ tel: "vieux" }, { tel: null }, new Set(["tel"]))).toEqual({ tel: "" });
     expect(fusionner({ autre: "x" }, {}, new Set(["autre"]))).toEqual({ autre: "x" });
+  });
+});
+
+describe("Liste de cases à cocher à plusieurs (appli Commande, tour 65)", () => {
+  const f = (lus: Record<string, string> | null, ...coches: string[]) => {
+    const d = lus ? form({ [CHAMPS_LUS]: champsLus(lus) }) : new FormData();
+    for (const c of coches) d.append("plat", c);
+    return d;
+  };
+  it("ne renvoie que les cases cochées ou décochées par la personne", () => {
+    expect(casesChangees(f({ plat: "a,b" }, "a", "c"), "plat")?.sort()).toEqual(["b", "c"]);
+    expect(casesChangees(f({ plat: "a,b" }, "b", "a"), "plat")).toEqual([]);
+    expect(casesChangees(f({ plat: "" }), "plat")).toEqual([]);
+  });
+  it("page ouverte avant ce champ : null", () => {
+    expect(casesChangees(f(null, "a"), "plat")).toBeNull();
+    expect(casesChangees(f({ nom: "x" }, "a"), "plat")).toBeNull();
   });
 });

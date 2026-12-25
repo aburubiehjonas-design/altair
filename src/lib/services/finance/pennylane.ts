@@ -763,38 +763,42 @@ export async function testPennylane(
           `Cette société Pennylane est déjà reliée à « ${twin.name} ». Une société Pennylane se relie à un seul établissement : sinon ses factures seraient comptées deux fois.`,
         );
     }
-    await dbx
-      .update(schema.integrationConnections)
-      .set({
-        status: "connected",
-        lastError: null,
-        // Seuls ces deux champs sont écrits : une lecture en cours a pu compléter le reste entre-temps (C19-052).
-        publicConfig: mergeConfig({ companyId: me.companyId, companyName: me.companyName }),
-      })
-      .where(connexionInchangee(c));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "pennylane.test",
-      entityType: "integration",
-      after: { ok: true, company: me.companyName },
+    await dbx.transaction(async (tx) => {
+      await tx
+        .update(schema.integrationConnections)
+        .set({
+          status: "connected",
+          lastError: null,
+          // Seuls ces deux champs sont écrits : une lecture en cours a pu compléter le reste entre-temps (C19-052).
+          publicConfig: mergeConfig({ companyId: me.companyId, companyName: me.companyName }),
+        })
+        .where(connexionInchangee(c));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "pennylane.test",
+        entityType: "integration",
+        after: { ok: true, company: me.companyName },
+      });
     });
     return { ok: true, error: null, companyName: me.companyName };
   } catch (e) {
     const error = e instanceof PennylaneError ? e.message : "Erreur technique pendant le test.";
     if (!(e instanceof PennylaneError)) console.error("[pennylane] test", e);
     // Pennylane en panne une minute : la comptabilité reliée le reste (C07-052).
-    if (!(c.status === "connected" && e instanceof PennylaneError && pannePassagere(e.status)))
-      await dbx
-        .update(schema.integrationConnections)
-        .set({ status: "error", lastError: error })
-        .where(connexionInchangee(c));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "pennylane.test",
-      entityType: "integration",
-      after: { ok: false, error },
+    await dbx.transaction(async (tx) => {
+      if (!(c.status === "connected" && e instanceof PennylaneError && pannePassagere(e.status)))
+        await tx
+          .update(schema.integrationConnections)
+          .set({ status: "error", lastError: error })
+          .where(connexionInchangee(c));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "pennylane.test",
+        entityType: "integration",
+        after: { ok: false, error },
+      });
     });
     return { ok: false, error, companyName: null };
   }

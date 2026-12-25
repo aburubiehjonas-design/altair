@@ -22,6 +22,7 @@ import { AppPushBridge } from "@/components/shell/app-push";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { headers } from "next/headers";
+import { MyHelpLink } from "@/components/help/my-help-link";
 import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { accessAdmins } from "@/lib/services/account/members";
@@ -126,14 +127,10 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         <MyAppTabs variant="rail" toSign={toSign} otherTools={other} showPointer={showPointer} />
         <div className="mt-auto">
           {self && (
-            <Link
-              prefetch={false}
-              href="/mon-planning/aide"
-              className="flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
-            >
+            <MyHelpLink className="flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg">
               <CircleHelp className="h-4 w-4" aria-hidden />
               Aide
-            </Link>
+            </MyHelpLink>
           )}
           {logout}
         </div>
@@ -149,14 +146,12 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <div className="ml-auto flex shrink-0 items-center">
             {bell}
             {self && (
-              <Link
-                prefetch={false}
-                href="/mon-planning/aide"
-                aria-label="Aide"
+              <MyHelpLink
+                label="Aide"
                 className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-fg"
               >
                 <CircleHelp className="h-5 w-5" aria-hidden />
-              </Link>
+              </MyHelpLink>
             )}
             {logout}
           </div>
