@@ -111,3 +111,24 @@ const HOME_THING =
 /** « La machine à laver de la maison » : un appareil personnel, sans guide ici. */
 export const atHome = (asked: string): boolean =>
   HOME_THING.test(asked) && !/ (?:alerte|temperature|surveill\w*|voir|suivre) /.test(asked);
+
+const LINK_WORDS = "(?:(?:mon|ma|me|le|la|ce|cette|un|une|l) )?";
+const LEFT = "(?:quitt|ferm|sorti|parti|chang|cliqu|eteint|plant|coup|recharg|retour)\\w*";
+const SAVE = "(?:enregistr|sauvegard|sauv)\\w*";
+const WRITTEN = "(?:texte|saisie|formulaire|brouillon|modification|changement|page|ecran|appli|application)";
+/** « J'ai fermé la page sans sauver mon texte », « j'ai oublié de sauvegarder ». */
+const leftUnsaved = new RegExp(
+  ` ${LEFT} (?:\\w+ )*(?:san|avant|pa|oublie) (?:\\w+ ){0,3}${SAVE} (?:$|${LINK_WORDS}${WRITTEN} )| pa ${SAVE} (?:\\w+ ){0,3}${LEFT} `,
+);
+const forgotSave = new RegExp(` oublie (?:de|d) ${SAVE} (?:$|${LINK_WORDS}(?:${WRITTEN}|recette|fiche|commande) )`);
+/** « Tout ce que j'avais écrit a disparu ». */
+const lostWords =
+  / (?:perdu|disparu|parti|efface|envole|retrouver?|recuperer?|reprendre) (?:\w+ )*ce que j \w+ (?:\w+ ){0,3}(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) | ce que j \w+ (?:\w+ )?(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) (?:\w+ )*(?:perdu|disparu|parti|efface|envole|plus la) /;
+const textGone = / (?:texte|saisie|formulaire|brouillon) (?:\w+ ){0,4}(?:disparu|perdue?|efface|vide|envole|plus la) /;
+/** Une saisie sans réseau, un fichier ou le texte d'un PDF ont leur propre guide. */
+const otherLoss =
+  / (?:reseau|internet|wifi|connexion|livraison|reception|pdf|document|contrat|salaire|donnee|compte|vente|menu|erreur) /;
+
+/** Page quittée ou fermée avant l'enregistrement : la personne cherche ce qu'elle avait écrit. */
+export const lostText = (asked: string): boolean =>
+  !otherLoss.test(asked) && [leftUnsaved, forgotSave, lostWords, textGone].some((r) => r.test(asked));
