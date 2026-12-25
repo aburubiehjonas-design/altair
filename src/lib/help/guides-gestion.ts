@@ -845,6 +845,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Noter un équipement remis à un salarié ou l'attestation URSSAF d'un prestataire",
     steps: [
       "Dans « Équipements remis aux salariés », touchez « Noter un équipement remis », choisissez le salarié et l'équipement.",
+      "Une erreur de taille ou de date ? Touchez « Corriger » sous la ligne.",
       "Touchez « Fiches de remise à signer » pour imprimer une fiche par salarié.",
       "Dans « Attestations de vigilance URSSAF », touchez « Noter l'attestation reçue » sous le prestataire.",
       "Écrivez la date de l'attestation : ALTAIR vous prévient quand il faut la redemander.",
@@ -865,6 +866,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Choisissez le salarié et la formation : secouriste, incendie, habilitation électrique ou une autre.",
       "Écrivez la date. Pour un secouriste, ALTAIR propose deux ans ; pour les autres, choisissez la date de renouvellement.",
       "Touchez « Noter la formation » : l'accueil et la cloche vous préviennent avant la date.",
+      "Une erreur ? Touchez « Corriger » sous la formation : l'attestation déjà rangée reste.",
     ],
     tip: "Le registre en PDF donne le nombre de personnes formées, jamais leurs noms. La formation à l'hygiène se note dans HACCP.",
     href: "/administratif/securite",

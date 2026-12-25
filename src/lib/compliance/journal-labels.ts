@@ -608,6 +608,7 @@ const EXACT: Record<string, string> = {
   "contract.rectify": "Contrat : rectification",
   "haccp.trace_photos_expired": "Photos de traçabilité effacées (durée dépassée)",
   "safety_training.add": "Formation à la sécurité : ajoutée",
+  "safety_training.update": "Formation à la sécurité : corrigée",
   "safety_training.cancel": "Formation à la sécurité : annulée",
   "safety_training.restore": "Formation à la sécurité : remise au registre",
   "haccp.hygiene_training.renewal": "Formation hygiène renouvelée",
