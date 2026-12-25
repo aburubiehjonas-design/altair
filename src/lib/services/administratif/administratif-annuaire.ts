@@ -14,6 +14,8 @@ import {
   tradeFromApe,
   tradeFromDocument,
   tradeOf,
+  tradeFromTopic,
+  tradesForEquipment,
   type TradeCode,
 } from "@/lib/administratif/directory";
 import { readableLevels } from "@/lib/business-docs/rules";
@@ -21,6 +23,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
 import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from "@/lib/structure/company-directory";
 import { writeAudit } from "@/lib/services/core/audit";
+import { citedProviders } from "@/lib/services/compliance/maintenance-contacts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError, NotFoundError } from "@/lib/errors";
 
@@ -111,6 +114,8 @@ export interface ContactLead {
   name: string;
   trade: TradeCode;
   source: string;
+  /** Déjà noté sur la fiche d'un équipement : repris tel quel. */
+  phone: string | null;
 }
 
 /** Modules ouverts sur le compte. */
@@ -134,7 +139,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
     B = schema.businessDocuments;
   const levels = readableLevels(ctx);
   const maintenance = hasPermission(ctx, "maintenance.view");
-  const [contacts, suppliers, pest, interventions, quotes, documents] = await Promise.all([
+  const [contacts, suppliers, pest, interventions, quotes, documents, cited] = await Promise.all([
     ownContacts(ctx, est.id, dbx),
     packs.includes("achats") && hasPermission(ctx, "purchases.view")
       ? dbx
@@ -185,6 +190,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
             and(eq(B.organizationId, org), eq(B.establishmentId, est.id), isNull(B.archivedAt), isNotNull(B.party)),
           )
       : [],
+    citedProviders(ctx, est.id, dbx),
   ]);
   const linked: LinkedContact[] = [
     ...pest.map((p) => ({
@@ -211,12 +217,17 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
   // Sociétés déjà citées ailleurs dans ALTAIR et absentes de l'annuaire : proposées une seule fois.
   const known = new Set([...contacts, ...linked].map((x) => companyKey(x.name)));
   const leads: ContactLead[] = [];
-  const lead = (name: string | null, trade: TradeCode, source: string) => {
+  const lead = (name: string | null, trade: TradeCode, source: string, phone: string | null = null) => {
     const k = companyKey(name ?? "");
     if (!name || k.length < 2 || known.has(k)) return;
     known.add(k);
-    leads.push({ name: name.trim(), trade, source });
+    leads.push({ name: name.trim(), trade, source, phone: formatPhone(phone) });
   };
+  // La fiche d'un équipement connaît le métier et souvent le numéro : elle passe avant les autres sources.
+  if (maintenance)
+    for (const x of [...cited.equipment].sort((a, b) => Number(!formatPhone(a.phone)) - Number(!formatPhone(b.phone))))
+      lead(x.name, tradesForEquipment(x.kind)[0]!, "vos équipements", x.phone);
+  for (const x of cited.register) lead(x.name, tradeFromTopic(x.topic), "le registre de sécurité");
   for (const d of documents)
     if ((levels as string[]).includes(d.sensitivity)) lead(d.name, tradeFromDocument(d.category), "vos documents");
   for (const x of [...interventions, ...quotes]) lead(x.name, "materiel", "la maintenance");

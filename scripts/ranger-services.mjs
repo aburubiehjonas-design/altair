@@ -32,7 +32,7 @@ export const DOMAINES = {
   reservations:
     "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google visits waitlist waitlist-offer",
   compliance:
-    "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality maintenance maintenance-repairs privacy registers retention sensitive-views",
+    "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality maintenance maintenance-contacts maintenance-repairs privacy registers retention sensitive-views",
   steering:
     "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-figures home-prefs home-setup home-todo ialtair ialtair-achats ialtair-caisse ialtair-calculs ialtair-commun ialtair-dehors ialtair-fermetures ialtair-finance ialtair-hygiene ialtair-liaisons ialtair-mesures ialtair-oubli ialtair-personne ialtair-precision ialtair-presence ialtair-projets ialtair-rh ialtair-securite ialtair-seuils ialtair-suivi ialtair-synthese ialtair-terrain public-data reporting service-briefing tasks weather",
   platform:
