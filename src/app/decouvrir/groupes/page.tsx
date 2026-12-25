@@ -55,10 +55,15 @@ const TODAY: [string, string][] = [
   ],
 ];
 const SOON: [string, string][] = [
+<<<<<<< HEAD
   [
     "Tableau de bord de groupe",
     "toutes les activités et toutes les alertes sur un seul écran, avec le module Pilotage.",
   ],
+=======
+  ["Comparaison des établissements", "les mêmes indicateurs côte à côte, sur un seul écran."],
+  ["Alertes et tableaux de bord de groupe", "avec le module Pilotage."],
+>>>>>>> origin/main
 ];
 
 export default async function GroupsPage() {

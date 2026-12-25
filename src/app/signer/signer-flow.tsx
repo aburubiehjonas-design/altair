@@ -1,5 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { showToast } from "@/components/ui/toast";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import {
   refuseAction,
@@ -11,7 +13,7 @@ import {
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { SignaturePad } from "@/components/ui/signature-pad";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
@@ -38,6 +40,15 @@ export function SignerFlow({ id }: { id?: string }) {
   const [refused, refuse, refusing] = useActionState(sansCoupure(refuseAction.bind(null, loc ?? { id: "" })), IDLE);
   const refuseSubmit = useKeptSubmit(refused, refuse);
   const [showRefuse, setShowRefuse] = useState(false);
+  // Dans Mon espace, la page autour change aussi : « Je signe avec ma signature » et le nombre de documents à signer
+  // restaient après un refus ou une signature par code.
+  const router = useRouter();
+  const done = signed.status === "success" ? signed.message : refused.status === "success" ? refused.message : null;
+  useEffect(() => {
+    if (!id || !done) return;
+    showToast(done);
+    router.refresh();
+  }, [id, done, router]);
 
   if (info === undefined && offline)
     return (
@@ -144,7 +155,10 @@ export function SignerFlow({ id }: { id?: string }) {
                   setCode(
                     await sendCodeAction(loc).catch((e: unknown): SignState => {
                       if (!estCoupureReseau(e)) throw e;
-                      return { status: "error", message: "Pas de connexion : le code n'est pas parti. Réessayez." };
+                      return {
+                        status: "error",
+                        message: selonPanne(e, "Pas de connexion : le code n'est pas parti. Réessayez."),
+                      };
                     }),
                   ),
                 )

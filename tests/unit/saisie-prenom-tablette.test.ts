@@ -9,7 +9,7 @@ describe("tablette HACCP : prénom expiré ou changé pendant une saisie", () =>
   it("un envoi refusé faute de prénom le dit, et force la page à redemander le prénom", () => {
     const session = lire("src/lib/auth/session.ts");
     expect(session).toMatch(
-      /await noteRefusal\(REFUS_PRENOM\);\s*\/\/[^\n]*\n\s*redirect\(\(await requestPath\(\)\) \+ \(\(await headers\(\)\)\.get\(SEARCH_HEADER\) \?\? ""\)\);/,
+      /await noteRefusal\(REFUS_PRENOM\);\s*\/\/[^\n]*\n\s*redirect\(await requestPathAndSearch\(\)\);/,
     );
     expect(REFUS_PRENOM).toContain("Rien n'est encore enregistré");
     expect(REFUS_PRENOM.length).toBeLessThan(300);

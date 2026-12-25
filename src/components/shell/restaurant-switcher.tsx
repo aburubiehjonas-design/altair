@@ -1,6 +1,8 @@
 "use client";
 import { useRef } from "react";
 import { Store } from "lucide-react";
+import { useCurseurRendu } from "@/lib/react/curseur-rendu";
+import { listeAuClavier } from "@/lib/web/liste-au-clavier";
 
 export type RestaurantOption = { value: string; label: string };
 export type RestaurantGroup = { label: string; options: RestaurantOption[] };
@@ -25,6 +27,7 @@ export function RestaurantSwitcher({
 }) {
   const form = useRef<HTMLFormElement>(null);
   const vue = useRef<HTMLInputElement>(null);
+  const { ref: liste, retenir } = useCurseurRendu("restaurant");
   return (
     <form
       ref={form}
@@ -39,12 +42,15 @@ export function RestaurantSwitcher({
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Restaurant</span>
         <select
+          ref={liste}
           name="restaurant"
           defaultValue={current}
           title="Changer de restaurant"
+          onKeyDown={listeAuClavier}
           onChange={() => {
             // Lu au moment du choix : la barre d'adresse a pu changer depuis l'ouverture de la page.
             if (vue.current) vue.current.value = window.location.pathname + window.location.search;
+            retenir();
             form.current?.requestSubmit();
           }}
           className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-meta font-semibold text-fg focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

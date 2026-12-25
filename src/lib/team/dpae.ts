@@ -35,6 +35,14 @@ export const bornInFrance = (p: Pick<Person, "birthCountry">) =>
 /** Département de naissance : 2 chiffres, 2A/2B (Corse) ou 3 chiffres (outre-mer). 99 = né à l'étranger. */
 export const isBirthDepartment = (v: string) => /^(0[1-9]|[1-8]\d|9[0-5]|2[AB]|97[1-8]|98[4-9]|99)$/.test(v);
 
+/** Ce que le bloc DPAE affichait : joint à la saisie manuelle, pour ne pas effacer un accusé reçu entre-temps (C02-144). */
+export const dpaeVue = (c: {
+  dpaeStatus: string | null;
+  dpaeDeclaredOn: string | null;
+  dpaeReference: string | null;
+  dpaeNote: string | null;
+}): string => JSON.stringify([c.dpaeStatus, c.dpaeDeclaredOn, c.dpaeReference, c.dpaeNote]);
+
 /** Durée de la période d'essai en jours calendaires (du premier jour au dernier inclus), ou null sans essai. */
 export function trialDays(startDate: string, trialEndDate: string | null): number | null {
   if (!trialEndDate || trialEndDate < startDate) return null;

@@ -55,6 +55,35 @@ afterAll(async () => {
 });
 
 describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
+  it("mineur embauché bientôt : la visite médicale est rappelée avant son premier jour (C02-150)", async () => {
+    const hire = async (firstName: string, birthDate: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Fictif",
+          birthDate,
+          contract: {
+            kind: "apprentissage",
+            startDate: addDays(today, 10),
+            endDate: addDays(today, 370),
+            position: "Commis",
+            weeklyHours: "35",
+            hourlyRateGross: "8",
+          },
+        })
+      ).id;
+    const young = await hire("Noé", addDays(today, -17 * 365));
+    const adult = await hire("Ana", addDays(today, -25 * 365));
+    const { items } = await rhWatch(A.ctx, est, today);
+    expect(items.find((i) => i.key === `visite-mineur-${young}`)).toMatchObject({
+      title: "Visite médicale avant l'embauche",
+    });
+    expect(items.some((i) => i.key === `visite-mineur-${adult}`)).toBe(false);
+    expect(items.some((i) => i.key === `dpae-${young}`)).toBe(true);
+  });
+
   it("visite médicale en retard, alertes du planning et heures à confirmer", async () => {
     const { items } = await rhWatch(A.ctx, est, today);
     const keys = items.map((i) => i.key);

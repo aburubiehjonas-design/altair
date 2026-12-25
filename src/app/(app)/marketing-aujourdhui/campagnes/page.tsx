@@ -121,8 +121,11 @@ export default async function GroupCampaignsPage({
                   {scope.establishments.map((e) => (
                     <li key={e.id} className="flex flex-wrap items-center gap-3">
                       <label className="inline-flex min-h-11 min-w-48 items-center gap-2 text-sm">
-                        <input type="checkbox" name="site" value={e.id} defaultChecked /> {e.name}
-                        {e.city ? <span className="text-muted">· {e.city}</span> : null}
+                        <input type="checkbox" name="site" value={e.id} defaultChecked className="shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          {e.name}
+                          {e.city ? <span className="text-muted"> · {e.city}</span> : null}
+                        </span>
                       </label>
                       <Input
                         name={`budget_${e.id}`}

@@ -26,6 +26,7 @@ export function showFormMessage(form: HTMLElement, message: string | null | unde
 export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, options?: { offline?: boolean }) {
   const form = useRef<HTMLFormElement | null>(null);
   const first = useRef(true);
+  const sent = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -35,6 +36,9 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     if (!f) return;
     const s = state as { status?: string; error?: string | null; message?: string | null } | null;
     showFormMessage(f, s?.error ?? s?.message);
+    // Le bouton désactivé pendant l'envoi a perdu le curseur : il y revient, sinon le lecteur d'écran repart du haut.
+    if (document.activeElement === document.body && sent.current?.isConnected)
+      sent.current.focus({ preventScroll: true });
     if (s?.status === "success") {
       f.reset();
       return;
@@ -48,8 +52,8 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     secrets.forEach((el) => {
       el.value = "";
     });
-    // Le bouton désactivé pendant l'envoi a perdu le curseur : il revient sur le premier secret à retaper.
-    if (document.activeElement === document.body) secrets[0]?.focus();
+    // Un secret est à retaper : le curseur va dessus plutôt que sur le bouton.
+    if (document.activeElement === document.body || document.activeElement === sent.current) secrets[0]?.focus();
   }, [state]);
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -58,6 +62,8 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     if (navigator.onLine === false && !options?.offline) return showToast(MESSAGE_COUPURE, "erreur");
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     const fd = submitter ? new FormData(e.currentTarget, submitter) : new FormData(e.currentTarget);
+    // Seul un bouton qui avait le curseur le retrouve.
+    sent.current = submitter && document.activeElement === submitter ? submitter : null;
     startTransition(() => dispatch(fd));
   };
 }

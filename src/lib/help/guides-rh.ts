@@ -9,7 +9,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Choisissez la semaine avec les flèches en haut.",
       "Touchez la case d'un salarié, au jour voulu.",
-      "Indiquez les heures, puis touchez « Ajouter le shift ».",
+      "Indiquez les heures, puis touchez « Ajouter ».",
       "Recommencez pour chaque jour. Le planning s'enregistre au fur et à mesure.",
     ],
     tip: "Le même planning revient souvent ? Dans le menu « ⋯ », « Dupliquer la semaine précédente » recopie tout.",
@@ -483,7 +483,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Suivre les Navigo et les transports",
     steps: [
-      "Ouvrez le mois : chaque abonnement et son justificatif sont listés.",
+      "Choisissez le restaurant et le mois : chaque abonnement et son justificatif sont listés.",
       "Regardez le justificatif, puis touchez « Valider » ou « Refuser ».",
       "Il manque un justificatif ? Touchez « Relancer ».",
     ],
@@ -563,7 +563,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Répondre à une demande d'acompte",
     steps: [
-      "Ouvrez l'onglet « À traiter » : les demandes faites depuis Mon espace y arrivent.",
+      "Ouvrez l'onglet « À traiter » : les demandes faites depuis Mon espace y arrivent. Vous avez plusieurs restaurants ? Choisissez-le en haut.",
       "Touchez « Accepter » ou « Refuser ».",
       "Une fois l'argent donné, touchez « Marquer versé ».",
     ],
@@ -603,6 +603,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
       "Dans « Actions », touchez « Déclarer un changement ».",
+      "Gardez « Créer un avenant », puis touchez « Suivant ».",
       "Indiquez ce qui change et la date d'effet, puis touchez « Enregistrer l'avenant ».",
     ],
     tip: "L'avenant se fait ensuite signer depuis l'onglet « Documents ».",
@@ -630,7 +631,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Noter une prime",
     steps: [
-      "Ouvrez « Charges patronales et primes » en bas de la page.",
+      "En bas de la page, dans « Charges patronales et primes », trouvez les primes. Sur un téléphone, ouvrez « Voir et saisir les primes ».",
       "Choisissez le salarié, la date, le montant brut et un libellé.",
       "Touchez « Ajouter la prime ».",
     ],
@@ -773,7 +774,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Reprendre un ancien salarié",
     steps: [
-      "Dans la liste, remplacez « Utilisateurs actifs » par « Utilisateurs sortis », puis touchez son nom.",
+      "Remplacez « Utilisateurs actifs » par « Utilisateurs sortis » (sur un téléphone, dans « Filtres »), touchez « Filtrer », puis son nom.",
       "Ouvrez l'onglet « Accès à ALTAIR » et touchez « Réintégrer dans les effectifs ».",
       "Ouvrez l'onglet « Contrats » et touchez « Nouveau contrat après celui-ci ».",
       "Faites une nouvelle DPAE avant son premier jour.",

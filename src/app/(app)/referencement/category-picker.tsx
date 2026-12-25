@@ -4,7 +4,7 @@ import { Button, Input } from "@/components/ui/primitives";
 import type { CategoryRef } from "@/lib/google/fiche-edit";
 import { MAX_ADDITIONAL_CATEGORIES, promoteCategory } from "@/lib/google/fiche-edit";
 import { searchGoogleCategoriesAction } from "./actions";
-import { estCoupureReseau, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, GESTE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 
 /** Choix des catégories dans la liste officielle de Google (recherche), principale + secondaires ; envoyées par champs cachés. */
 export function CategoryPicker({
@@ -29,7 +29,7 @@ export function CategoryPicker({
       try {
         r = await searchGoogleCategoriesAction(establishmentId, q);
       } catch (e) {
-        if (estCoupureReseau(e)) return setMsg(GESTE_COUPURE);
+        if (estCoupureReseau(e)) return setMsg(selonPanne(e, GESTE_COUPURE));
         throw e;
       }
       if (!r.ok) return setMsg(r.message);

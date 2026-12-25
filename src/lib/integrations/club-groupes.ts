@@ -167,6 +167,9 @@ export function mapClubReservation(
   };
 }
 
+const MUET = "Le site du Club ne répond pas pour le moment.";
+const fige = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+
 async function readJson(res: ClubResponse, what: string): Promise<unknown> {
   if (res.status === 401 || res.status === 403)
     throw new ClubReadError("Le Club refuse l'identifiant ou le mot de passe : reliez de nouveau le compte.");
@@ -174,20 +177,18 @@ async function readJson(res: ClubResponse, what: string): Promise<unknown> {
     throw new ClubReadError(`Le site du Club ne répond pas (${what}, code ${res.status}).`);
   try {
     return await res.json();
-  } catch {
+  } catch (e) {
+    if (fige(e)) throw new ClubReadError(MUET);
     throw new ClubReadError(`Réponse du Club illisible (${what}).`);
   }
 }
 
 const defaultFetch: ClubFetch = async (url, init) => {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal, redirect: "error" });
+    // Le délai couvre aussi la lecture de la réponse (C12-109).
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
   } catch {
-    throw new ClubReadError("Le site du Club ne répond pas pour le moment.");
-  } finally {
-    clearTimeout(t);
+    throw new ClubReadError(MUET);
   }
 };
 
@@ -297,7 +298,10 @@ export function liveClubReader(
           pdfMissing[g.externalRef] = reason;
           continue;
         }
-        const buf = clubPdfBytes(new Uint8Array(await res.arrayBuffer()));
+        const recu = await res.arrayBuffer().catch(() => {
+          throw new ClubReadError(MUET);
+        });
+        const buf = clubPdfBytes(new Uint8Array(recu));
         if (!buf) {
           skipped.push({ ref: g.externalRef, reason: "Fiche PDF du Club illisible" });
           pdfMissing[g.externalRef] = "Fiche PDF reçue du Club mais illisible (ce n'est pas un PDF).";
