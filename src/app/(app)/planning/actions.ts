@@ -199,14 +199,20 @@ export async function validateShiftAction(_p: ActionState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
-    await validateShift(s.ctx, str(f, "id"), {
-      noShow: f.get("noShow") === "on",
-      actualStart: str(f, "actualStart"),
-      actualEnd: str(f, "actualEnd"),
-      actualBreakMinutes: str(f, "actualBreakMinutes"),
-      meals: str(f, "meals"),
-      reason: str(f, "reason") || null,
-    });
+    await validateShift(
+      s.ctx,
+      str(f, "id"),
+      {
+        noShow: f.get("noShow") === "on",
+        actualStart: str(f, "actualStart"),
+        actualEnd: str(f, "actualEnd"),
+        actualBreakMinutes: str(f, "actualBreakMinutes"),
+        meals: str(f, "meals"),
+        reason: str(f, "reason") || null,
+      },
+      undefined,
+      str(f, "vu"),
+    );
   } catch (e) {
     return toError(e);
   }
@@ -743,16 +749,20 @@ export async function undoShiftsDnd(input: {
   establishmentId: string;
   put: unknown[];
   remove: string[];
+  expect?: unknown[];
   redo?: boolean;
-}): Promise<DndResult> {
+}): Promise<DndResult & { conflict?: boolean }> {
   const s = await requirePage("team.manage");
   try {
     await restoreShifts(s.ctx, String(input.establishmentId), {
       put: Array.isArray(input.put) ? input.put : [],
       remove: (Array.isArray(input.remove) ? input.remove : []).map(String),
+      expect: Array.isArray(input.expect) ? input.expect : null,
     });
   } catch (e) {
-    return dndError(e);
+    const conflict = e instanceof DomainError && e.code === "conflit";
+    if (conflict) revalidatePath("/planning");
+    return { ...dndError(e), ...(conflict && { conflict }) };
   }
   revalidatePath("/planning");
   return { ok: true, message: input.redo ? "Changement rétabli." : "Changement annulé." };

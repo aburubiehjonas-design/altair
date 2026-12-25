@@ -736,6 +736,12 @@ export async function confirmSignupEmail(
     return { ok: false, reason: "password" };
   }
   return dbx.transaction(async (tx) => {
+    // Le compte d'abord, puis ses liens : même ordre que le nettoyage des inscriptions, sinon les deux se bloquent (C12-074).
+    await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, r.user.id))
+      .for("no key update");
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })
@@ -797,7 +803,7 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
           .from(schema.memberships)
           .where(eq(schema.memberships.organizationId, s.organizationId));
         if ((members?.n ?? 0) !== 1) return;
-        await tx
+        const [gone] = await tx
           .update(schema.users)
           .set({
             email: `inscription-expiree-${s.userId}@invalid.altair`,
@@ -805,7 +811,10 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
             passwordHash: `effacé:${randomBytes(16).toString("hex")}`,
             disabledAt: now,
           })
-          .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)));
+          .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)))
+          .returning({ id: schema.users.id });
+        // Adresse confirmée depuis la liste (C12-067) : son restaurant était renommé et ses sessions fermées.
+        if (!gone) return;
         await tx
           .update(schema.accountInvites)
           .set({ usedAt: now })

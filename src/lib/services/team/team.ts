@@ -583,7 +583,17 @@ function ibanChange(before: string | null, next: string | null | undefined): "aj
   }
 }
 
-export async function updateEmployee(ctx: AccessContext, id: string, input: EmployeeInput, dbx: DB = defaultDb) {
+/**
+ * `etablissementVu` : l'établissement affiché à l'ouverture de la fiche. Transféré depuis par quelqu'un d'autre, le salarié
+ * reste où il est si la liste n'a pas été touchée ; une fiche restée ouverte annulait le transfert (C12-069).
+ */
+export async function updateEmployee(
+  ctx: AccessContext,
+  id: string,
+  input: EmployeeInput,
+  dbx: DB = defaultDb,
+  etablissementVu?: string | null,
+) {
   assertPermission(ctx, "team.manage");
   const before = await loadEmployee(ctx, id, dbx);
   if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
@@ -605,12 +615,38 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
   const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
   return dbx.transaction(async (tx) => {
+    // Fiche tenue : deux changements d'établissement passent l'un après l'autre, chacun depuis l'établissement réel.
+    const [held] = await tx
+      .select({ establishmentId: schema.employees.establishmentId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, id))
+      .for("no key update");
+    if (!held) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
+    const now = held.establishmentId;
+    const seen = etablissementVu || before.establishmentId;
+    const movedSince = seen !== now && data.establishmentId !== now;
+    if (movedSince && data.establishmentId !== seen)
+      throw new TeamError(
+        "Ce salarié vient de changer d'établissement. Rien n'est enregistré : rechargez la page, puis choisissez l'établissement.",
+        { code: "conflit" },
+      );
+    if (movedSince) {
+      await requireEstablishment(ctx, now, tx as unknown as DB);
+      fields.establishmentId = now;
+    }
     // Changer l'établissement ici vaut mutation à la date du jour (C02-033) : sans cela, le registre du personnel oubliait
     // l'ancien établissement et « Mon espace » était refusé au salarié.
     const access =
-      data.establishmentId === before.establishmentId
+      fields.establishmentId === now
         ? null
-        : await moveEmployee(tx, ctx, before, data.establishmentId, todayParis(), (m) => new TeamError(m));
+        : await moveEmployee(
+            tx,
+            ctx,
+            { ...before, establishmentId: now },
+            fields.establishmentId,
+            todayParis(),
+            (m) => new TeamError(m),
+          );
     const [row] = await tx
       .update(schema.employees)
       .set({
@@ -639,7 +675,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
       before: redact(before),
       after: redact(row!),
     });
-    return { ...row!, movedAccess: access };
+    return { ...row!, movedAccess: access, movedSince };
   });
 }
 
@@ -1273,6 +1309,12 @@ export async function endContract(
     );
   return dbx.transaction(
     async (tx): Promise<{ exited: ExitOutcome | null; shiftsLeft: { count: number; first: string } | null }> => {
+      // Le salarié d'abord, puis son contrat : même ordre qu'un transfert, sinon les deux gestes se bloquent (C12-074).
+      await tx
+        .select({ id: schema.employees.id })
+        .from(schema.employees)
+        .where(eq(schema.employees.id, c.employeeId))
+        .for("no key update");
       const [row] = await tx
         .update(schema.employeeContracts)
         .set({ endDate, endReason: input.endReason, updatedAt: new Date() })

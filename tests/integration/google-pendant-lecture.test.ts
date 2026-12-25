@@ -284,6 +284,40 @@ describe("réponses aux avis", () => {
     expect(puts).toBe(0);
   });
 
+  it("note baissée par le client : responsables prévenus, avec ou sans réponse en ligne ; note montée : silence", async () => {
+    const a = add(L10, 5, "Parfait", T0);
+    a.reviewReply = { comment: "Merci pour ces 5 étoiles !", updateTime: later(1).toISOString() };
+    const b = add(L10, 4, "Bien", T0);
+    const c = add(L10, 2, "Décevant", T0);
+    const d = add(L10, 5, "Super", T0);
+    await syncGoogleReviews(A.ctx, est, later(6), db, fake);
+    for (const [g, star] of [
+      [a, "ONE"],
+      [b, "TWO"],
+      [c, "FIVE"],
+      [d, "ONE"],
+    ] as const) {
+      g.starRating = star;
+      g.updateTime = later(20).toISOString();
+    }
+    // Déjà répondu sur Google depuis le changement : plus rien à revoir.
+    d.reviewReply = { comment: "Nous sommes désolés", updateTime: later(25).toISOString() };
+    await syncGoogleReviews(A.ctx, est, later(30), db, fake);
+    const cloches = await bell(/^Avis passé de/);
+    expect(cloches.map((n) => n.title).sort()).toEqual([
+      "Avis passé de 4 à 2 ★ : Le Bistrot",
+      "Avis passé de 5 à 1 ★ : Le Bistrot",
+    ]);
+    expect(cloches.find((n) => n.title.includes("à 1"))!.body).toMatch(/après votre réponse/);
+    const regle = async (g: { reviewId: string }) =>
+      (await reviews()).find((r) => r.externalId === g.reviewId)!.ruleAction;
+    expect(await regle(a)).toBe("alerte");
+    expect(await regle(c)).toBe("remercier");
+    // Relecture suivante : pas de seconde alerte.
+    await syncGoogleReviews(A.ctx, est, later(60), db, fake);
+    expect(await bell(/^Avis passé de/)).toHaveLength(2);
+  });
+
   it("avis réécrit : la réponse relue par une personne reste", async () => {
     await auto5();
     const g = add(L10, 5, "Très bon repas", later(5));

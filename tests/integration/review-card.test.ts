@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveSettings } from "@/lib/services/marketing/reputation";
+import { getSettings, saveSettings } from "@/lib/services/marketing/reputation";
 import { saveSeoProfile } from "@/lib/services/marketing/seo";
 import {
   exportReviewCardPdf,
@@ -74,6 +74,65 @@ describe("carte d'avis", () => {
     const again = await getReviewCard(A.ctx, est);
     expect(again.saved).toBe(true);
     expect(again.card.colors.fond).toBe("#111111");
+  });
+  it("deux personnes sur la même carte : chacune garde ses changements", async () => {
+    const vue = await getReviewCard(A.ctx, est);
+    const un = applyCardMessage(vue.card, "enlève les étoiles", vue.defaults).card;
+    const deux = applyCardMessage(vue.card, "Horaires : 12 h à 22 h", vue.defaults).card;
+    await saveReviewCard(A.ctx, est, un, db, vue.card);
+    const rendue = await saveReviewCard(A.ctx, est, deux, db, vue.card);
+    expect(rendue).toMatchObject({ stars: false, infos: { horaires: "12 h à 22 h" } });
+    expect((await getReviewCard(A.ctx, est)).card).toEqual(rendue);
+    // Page restée ouverte avant ce changement (sans la carte de départ) : la carte entière, comme avant.
+    await saveReviewCard(A.ctx, est, vue.card);
+    expect((await getReviewCard(A.ctx, est)).card).toEqual(vue.card);
+  });
+  it("nouveau numéro sur la fiche : la carte le reprend, sauf si elle a le sien ou s'il a été retiré", async () => {
+    const e = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "CN SAS" })).id,
+        name: "Le Numéro",
+      })
+    ).id;
+    const tel = (phone: string) =>
+      saveSeoProfile(A.ctx, {
+        establishmentId: e,
+        description: "",
+        cuisines: "",
+        priceRange: "",
+        phone,
+        email: "",
+        website: "",
+        menuUrl: "",
+        links: {},
+        keywords: "",
+      });
+    const message = async (m: string) => {
+      const r = await getReviewCard(A.ctx, e);
+      await saveReviewCard(A.ctx, e, applyCardMessage(r.card, m, r.defaults).card, db, r.card);
+    };
+    const lu = async () => (await getReviewCard(A.ctx, e)).card.infos.telephone;
+    await tel("04 78 00 00 00");
+    await message("fond noir");
+    await tel("04 78 11 11 11");
+    expect(await lu()).toBe("04 78 11 11 11");
+    await message("Téléphone : 06 00 00 00 00");
+    await tel("04 78 22 22 22");
+    expect(await lu()).toBe("06 00 00 00 00");
+    await message("enlève le téléphone");
+    expect(await lu()).toBe("");
+  });
+  it("lien d'avis et signature changés par deux personnes : rien n'est effacé", async () => {
+    await saveSettings(A.ctx, est, { reviewUrl: "https://g.page/r/UN/review", signature: "L'équipe" });
+    await saveSettings(A.ctx, est, { reviewUrl: "https://g.page/r/DEUX/review", signature: "L'équipe" });
+    // La seconde page montrait encore l'ancien lien, seule la signature a été touchée.
+    await saveSettings(A.ctx, est, {
+      reviewUrl: "https://g.page/r/UN/review",
+      signature: "Le Patio",
+      inchanges: new Set(["reviewUrl"]),
+    });
+    const s = await getSettings(A.ctx, est);
+    expect(s).toMatchObject({ manualReviewUrl: "https://g.page/r/DEUX/review", signature: "Le Patio" });
   });
   it("une autre organisation ne voit ni ne modifie la carte", async () => {
     await expect(getReviewCard(B.ctx, est)).rejects.toThrow();

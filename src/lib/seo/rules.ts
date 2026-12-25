@@ -330,7 +330,9 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Annuaires à jour",
       ok: online.length > 0 && !online.some((l) => l.stale),
       weight: 3,
-      advice: "Une information a changé depuis la vérification : corrigez les annuaires signalés.",
+      advice: online.length
+        ? "Une information a changé depuis la vérification : corrigez les annuaires signalés."
+        : "Aucun annuaire vérifié pour l'instant : cochez ci-dessous ceux où votre fiche est à jour.",
     },
   ];
 }

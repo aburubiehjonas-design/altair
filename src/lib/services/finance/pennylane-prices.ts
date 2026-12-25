@@ -7,6 +7,7 @@
  * Pennylane reste la comptabilité officielle (lecture seule). Fonctions publiques : permission, filtrage organization_id,
  * contrôle d'établissement, audit pour toute écriture.
  */
+import { setImmediate } from "node:timers/promises";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -15,7 +16,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   linkKey,
   looksLikeProduct,
-  matchInvoiceLine,
+  invoiceLineMatcher,
   priceInStockUnit,
   type ItemForMatch,
 } from "@/lib/stock/invoice-line-pricing";
@@ -65,7 +66,10 @@ async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMa
   const aliases = new Map<string, string[]>(),
     refs = new Map<string, string[]>();
   const push = (m: Map<string, string[]>, k: string | null, v: string | null) => {
-    if (k && v) m.set(k, [...(m.get(k) ?? []), v]);
+    if (!k || !v) return;
+    const list = m.get(k);
+    if (list) list.push(v);
+    else m.set(k, [v]);
   };
   for (const l of labels) push(aliases, l.itemId, l.label);
   for (const o of offers) {
@@ -135,12 +139,15 @@ export async function refreshPennylanePricesUnchecked(
     invoicesWithLines(organizationId, establishmentId, dbx),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
+  const match = invoiceLineMatcher(items, links);
   const rows: (typeof schema.pennylaneItemPrices.$inferInsert)[] = [];
   let toConfirm = 0,
     unpriced = 0;
-  for (const inv of invoices) {
+  for (const [n, inv] of invoices.entries()) {
+    // Les autres demandes passent pendant la relecture de plusieurs années de factures.
+    if (n % 50 === 49) await setImmediate();
     (inv.lines ?? []).forEach((line: RecordLine, idx) => {
-      const m = matchInvoiceLine(line, inv.supplier, items, links);
+      const m = match(line, inv.supplier);
       if (m.kind === "a_confirmer") {
         toConfirm++;
         return;
@@ -210,10 +217,12 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
     invoicesWithLines(ctx.organizationId, establishmentId, dbx),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
+  const match = invoiceLineMatcher(items, links);
   const groups = new Map<string, ReviewRow>();
-  for (const inv of invoices)
+  for (const [n, inv] of invoices.entries()) {
+    if (n % 50 === 49) await setImmediate();
     for (const line of inv.lines ?? []) {
-      const m = matchInvoiceLine(line, inv.supplier, items, links);
+      const m = match(line, inv.supplier);
       if (m.kind !== "a_confirmer") continue;
       const key = linkKey(inv.supplier, line.label);
       const g = groups.get(key);
@@ -239,6 +248,7 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
         })),
       });
     }
+  }
   const P = schema.pennylaneItemPrices,
     I = schema.purchaseItems;
   const linked = await dbx

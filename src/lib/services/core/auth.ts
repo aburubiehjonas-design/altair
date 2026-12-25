@@ -165,6 +165,7 @@ export async function accountLocks(
     )
     .groupBy(t.ip, t.kind)
     .having(sql`count(*) >= ${Math.min(MAX_FAILED_LOGINS, ACCOUNT_GLOBAL_MAX_FAILURES)}`);
+  if (!rows.length) return out;
   for (const u of users) {
     const global = rows.find((r) => r.kind === "login_global" && r.key === globalAccountKey(u.id, ""));
     if ((global?.n ?? 0) >= ACCOUNT_GLOBAL_MAX_FAILURES) {

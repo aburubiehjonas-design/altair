@@ -28,6 +28,7 @@ import {
   monthFirst,
   monthLast,
   monthName,
+  monthTouched,
   passKindLabel,
   payrollText,
   validatePassInput,
@@ -41,6 +42,7 @@ import { toDecimal } from "@/lib/finance";
 import { contractKindLabel } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 
@@ -832,12 +834,28 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
   });
   const current = contracts.filter((c) => !c.endDate || c.endDate >= today).at(-1) ?? contracts.at(-1) ?? null;
   const perMonth = monthAmount(tp, month, weekMinutes(current?.weeklyHours ?? null)).employer.toFixed();
-  const open = requests.find((r) => !r.answer) ?? null;
+  // Demande encore utile (C02-121) : pas celle d'un mois déjà couvert (justificatif ajouté par la direction), ni celle d'un
+  // abonnement bientôt fini, que l'état du mois suit seul.
+  const open =
+    requests.find(
+      (r) =>
+        !r.answer &&
+        r.reason !== "expire_bientot" &&
+        !tp.some((p) => p.review !== "refuse" && monthTouched(p, r.month)),
+    ) ?? null;
   return {
     state,
     statusLabel: TRANSPORT_STATUSES[state.status].label,
     perMonth,
     openRequest: open ? { month: open.month, reason: open.reason, sentAt: open.sentAt } : null,
+    /**
+     * Mois demandé au salarié, proposé dans le formulaire (C02-121) : celui de la demande ouverte, ou celui qui suit la fin de
+     * l'abonnement. Une demande de décembre remplie le 2 janvier partait avec les dates de janvier et restait ouverte.
+     */
+    askedMonth:
+      state.status === "expire_bientot" && state.coveredUntil
+        ? addDays(state.coveredUntil, 1).slice(0, 7)
+        : (open?.month ?? month),
     passes: passes.map((p) => ({
       id: p.id,
       label: passKindLabel(p.kind),
@@ -1025,6 +1043,11 @@ export async function declareNoPass(ctx: AccessContext, month: string, dbx: DB =
         target: [R.employeeId, R.month],
         set: { answer: "sans_abonnement", answeredAt: new Date() },
       });
+    // « Plus aucun justificatif ne vous sera demandé » : les autres demandes restées ouvertes s'arrêtent aussi (C02-121).
+    await tx
+      .update(R)
+      .set({ answer: "sans_abonnement", answeredAt: new Date() })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id), isNull(R.answer)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

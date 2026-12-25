@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { comparisonPeriod } from "@/lib/finance/profit";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import { comparaisons, lirePeriode, periodeParDefaut, periodeTexte } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 
@@ -47,6 +49,15 @@ describe("période écrite dans une question", () => {
     expect(c.an).toEqual({ from: "2025-12-23", to: "2025-12-23" });
     const m = comparaisons(lirePeriode("ce mois", TODAY)!);
     expect(m.avant).toEqual({ from: "2026-11-01", to: "2026-11-22" });
+  });
+
+  it("un an avant : même règle que les pages (C19-176)", () => {
+    for (const q of ["ce mois", "week end dernier", "cette annee", "mois dernier", "novembre"]) {
+      const p = lirePeriode(q, TODAY)!;
+      const page = comparisonPeriod(p.period, yearCompareMode(p.period));
+      const c = comparaisons(p);
+      expect(p.nature === "annee" ? c.avant : c.an, q).toEqual(page);
+    }
   });
 
   it("un week-end se compare à des week-ends (C19-171)", () => {

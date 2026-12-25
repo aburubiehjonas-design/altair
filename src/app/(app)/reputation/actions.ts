@@ -12,6 +12,7 @@ import {
   saveSettings,
 } from "@/lib/services/marketing/reputation";
 import { ReputationPolicyError } from "@/lib/services/marketing/reputation-policy";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import type { FormState } from "@/components/ui/action-form";
 import { redirect } from "next/navigation";
 import { asForm } from "@/lib/web/action-args";
@@ -73,6 +74,7 @@ export async function settingsAction(_p: FormState, f: FormData): Promise<FormSt
     await saveSettings(s.ctx, str(f, "establishmentId"), {
       reviewUrl: str(f, "reviewUrl"),
       signature: str(f, "signature"),
+      inchanges: champsInchanges(f),
     });
   } catch (e) {
     return fail(e);
@@ -89,7 +91,15 @@ export async function assignReviewAction(_p: FormState, f: FormData): Promise<Fo
   // Retrait seulement sur demande explicite : « Transmettre » sans personne choisie ne doit rien effacer.
   if (!to) return { status: "error", message: "Choisissez la personne à qui transmettre l'avis." };
   try {
-    await assignReview(s.ctx, str(f, "id"), to === "moi" ? s.ctx.userId : to === "retirer" ? null : to);
+    const vu = f.get("vu");
+    await assignReview(
+      s.ctx,
+      str(f, "id"),
+      to === "moi" ? s.ctx.userId : to === "retirer" ? null : to,
+      undefined,
+      undefined,
+      typeof vu === "string" ? vu : undefined,
+    );
   } catch (e) {
     return fail(e);
   }

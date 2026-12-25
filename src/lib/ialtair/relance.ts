@@ -18,7 +18,7 @@ const POURQUOI = toute(
   "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:(?:si |aussi |plus |moins )?(?:bas|haut|eleve|peu|bien|bon|faible|fort|cher)|plus|moins))))?|pourquoi (?:il|elle|ils|elles) (?:est|sont|a|ont) (?:si |aussi |trop )?\\w+|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
 );
 const JUGER = toute(
-  "(?:est ce que )?(?:c est|est ce)(?: que c est)? (?:pas )?(?:bien|bon|mal|mauvais|trop|beaucoup|peu|normal(?: pour (?:un|une|mon|ma) \\w+)?|correct|grave|cher|eleve|inquietant|bon signe)(?: ou (?:pas|non|mauvais|mal))?|(?:c est )?trop (?:haut|bas|eleve)|ca va|bien ou pas|(?:c est quoi |quelle est |et )?la (?:moyenne (?:du secteur|des (?:autres )?restaurants|en restauration)|norme)|c est quoi un bon (?:chiffre|taux|niveau)|(?:elle|il|ca|elles|ils) (?:a|ont) (?:augmente|baisse|monte|diminue)",
+  "(?:est ce que )?(?:c est|est ce)(?: que c est)? (?:pas )?(?:bien|bon|mal|mauvais|trop|beaucoup|peu|normal(?: pour (?:un|une|mon|ma) \\w+)?|correct|grave|cher|eleve|inquietant|bon signe)(?: ou (?:pas|non|mauvais|mal))?|(?:c est )?trop (?:haut|bas|eleve)|ca va|bien ou pas|(?:c est quoi |quelle est |et )?la (?:moyenne (?:du secteur|des (?:autres )?restaurants|en restauration)|norme)|c est quoi un bon (?:chiffre|taux|niveau)|(?:elle|il|ca|elles|ils) (?:(?:a|ont) )?(?:augmente|baisse|monte|diminue|progresse)(?:nt)?",
 );
 const HABITUDE =
   /^(?:c est|on est) (?:mieux|plus|moins|pire)(?: \w+)? (?:que|qu) (?:d habitude|d ordinaire|la normale|la moyenne|avant)$/;
@@ -104,7 +104,7 @@ const AUTRES: readonly {
   },
   // « Pour combien de personnes ? », « ils arrivent à quelle heure ? » après des réservations.
   {
-    mots: /(?:(?:pour |ca fait )?combien de (?:personnes|couverts|gens)(?: en tout| au total)?|a quelle heure|quel(?:le)? (?:heure|table))$/,
+    mots: /(?:(?:pour |ca fait )?combien de (?:personnes|couverts|gens)(?: en tout| au total)?|combien (?:ils|elles) (?:sont|seront)|(?:ils|elles) (?:sont|seront) combien|a quelle heure|quel(?:le)? (?:heure|table))$/,
     apres: ["reservations"],
     question: "",
   },
@@ -124,7 +124,7 @@ const AUTRES: readonly {
     sujets: ["haccp"],
   },
   {
-    mots: toute("combien par jour(?: en moyenne)?|en moyenne par jour"),
+    mots: toute("combien par jour(?: en moyenne)?|par jour (?:ca (?:fait|represente) )?combien|en moyenne par jour"),
     apres: ["ca"],
     question: "ca moyen par jour",
     sujets: ["ca"],
@@ -190,7 +190,7 @@ const AUTRES: readonly {
   },
   {
     mots: toute(
-      "(?:de quoi|qu est ce qu) (?:ils|elles|les gens|les clients) (?:parlent|disent|se plaignent)|(?:ils|elles) disent quoi",
+      "(?:de quoi|qu est ce qu) (?:ils|elles|les gens|les clients) (?:parlent|disent|se plaignent)|(?:ils|elles|il|elle|ca) (?:disent|dit) quoi|(?:qu est ce qu |que )(?:il|elle) dit(?: il| elle)?",
     ),
     apres: ["avis"],
     question: "",
@@ -210,7 +210,12 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
   if (JUGER.test(ecrit) || HABITUDE.test(ecrit)) return { genre: "juger" };
   if (FORMULE.test(ecrit)) return { genre: "formule" };
   if (MEME.test(ecrit) && !(sujets.includes("ventes_detail") && /quelle heure/.test(ecrit))) return { genre: "meme" };
-  if (sujets.includes("objectif") && toute("(?:il (?:me |en )?(?:manque|faut|reste) )?combien par jour").test(ecrit))
+  if (
+    sujets.includes("objectif") &&
+    toute(
+      "(?:il (?:me |en )?(?:manque|faut|reste) )?combien par jour|par jour (?:ca (?:fait|represente) )?combien",
+    ).test(ecrit)
+  )
     return { genre: "meme" };
   if (
     sujets.includes("equipe_jour") &&
