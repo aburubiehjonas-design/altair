@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] **25/12/2026 (v0.1461)** : Aide, audit 360°, tour 32 : les phrases « En clair » disent exactement ce que chaque chiffre calcule.
+- [x] **25/12/2026 (v0.1457)** : Aide, audit 360°, tour 32 : les phrases « En clair » disent exactement ce que chaque chiffre calcule.
 - [x] **25/12/2026 (v0.1460)** : Aide, audit 360°, tour 31 : le module d'un geste masqué est dit, guides revus avec 12 rôles.
 - [x] Audit 360°, chantier 06 Sécurité, tour 28 (v0.1414) : lecture des factures de réparation en PDF (C06-123 à C06-126).
 - [x] Audit 360°, chantier 14, tours 29 et 30 (v0.1425) : retrait d'un gérant de groupe, événements des tables, suppressions prévues comptées à part ; connexions retirées, colonnes personnelles et canaux du cube (C14-105 à C14-112).
