@@ -983,7 +983,9 @@ export function ReceptionForm({
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        <span className="whitespace-nowrap">
+                          · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        </span>
                         {priceGap && ` à ${okNum(v.p) ? formatUnitPrice(norm(v.p)) : `${v.p.trim() || "…"} €`}`}
                       </>
                     )}
