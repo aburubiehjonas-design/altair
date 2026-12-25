@@ -143,6 +143,12 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   sonne tout de suite (C12-028). Sans cela la cloche attend un second échec qui ne viendra pas.
 - Une passe de nuit sur tous les restaurants cherche d'abord, en une requête par restaurant, s'il y a quelque chose à faire
   (C12-030, `busyRules` dans `compliance/retention.ts`). Le détail ne se lit que pour ceux qui en ont besoin.
+- Une étape n'est plus attendue au bout de 10 minutes (`STEP_LIMIT_MS`) : elle finit seule, les passes suivantes la sautent et la
+  signalent (C12-080). Elle peut donc encore tourner pendant les étapes d'après : ne jamais compter sur l'ordre pour la justesse.
+- Une boucle qui appelle un service extérieur pour chaque restaurant s'arrête après quelques échecs de suite et reprend à la passe
+  suivante (C12-081). Le plafond par passe compte les essais, pas les seules réussites.
+- Une source publique qui note son erreur dans `context_sources` est signalée après deux jours de retard : lui donner un nom et un
+  rythme dans `platform/public-sources.ts` (C12-084).
 
 ## 14. Lectures dans une transaction (C12-031)
 
@@ -214,6 +220,10 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - L'action et le type sont ceux que le service écrit au journal : un nom mal écrit ne prévient jamais (`edit-conflict-names`).
 - Une fiche dont l'identifiant est l'établissement est déclarée dans `PAR_ETABLISSEMENT` (`edit-conflict.ts`).
 - Une fiche qui fusionne déjà champ par champ (`champsInchanges`) ou qui porte sa propre version (`vue`) n'en a pas besoin.
+- `changedByOther` ne regarde qu'une action du journal. Si un autre écran écrit les mêmes champs (Mon espace, planning de commande),
+  poser aussi `<ChampsLus />` et fusionner avec `champsInchanges` : une case non touchée garde la valeur enregistrée (C12-077, C12-078).
+- Une unité change le sens de tous les nombres de la fiche : on refuse au lieu de fusionner (C12-079). Un montant et son unité se
+  fusionnent ensemble.
 - Formulaire ouvert par un bouton : `<OpenedSince loadedAt={useLoadedAt(donnees)} />`, car la fiche affichée date de l'arrivée de la page.
 - Ce qu'un service extérieur garde préparé (vidéo Instagram) porte l'empreinte du texte et le compte : corrigé, on le refait ;
   refusé ou expiré, on l'oublie (C12-059).

@@ -71,7 +71,7 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
       );
       if (other) return { status: "error", message: other };
       saved = id
-        ? (await updateProduct(s.ctx, id, productInput(f))).id
+        ? (await updateProduct(s.ctx, id, productInput(f), undefined, str(f, "uniteVue"))).id
         : (await createProduct(s.ctx, productInput(f))).id;
     } catch (e) {
       return toError(e, "produits");

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { equipmentSheet } from "@/lib/services/compliance/maintenance";
+import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { globalSearch } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -164,9 +164,10 @@ describe("recherche : fiches ajoutées", () => {
 
   it("panne à réparer avant celle déjà réparée, fiche de poste, avis et groupe", async () => {
     const issues = await find(A.ctx, "four zinnia", "pannes");
-    // Le lien ouvre la fiche de l'équipement, pas un identifiant de panne (page introuvable).
-    const sheet = await equipmentSheet(A.ctx, issues[0]!.href.split("/").at(-1)!);
-    expect(sheet.equipment.name).toBe("Appareil fictif");
+    // Le lien ouvre la page de la panne : devis, réparation et facture y sont (C06-128).
+    expect(issues[0]!.href).toMatch(/^\/maintenance\/pannes\//);
+    const page = await issueRepairs(A.ctx, issues[0]!.href.split("/").at(-1)!);
+    expect(page.issue.title).toBe("Porte du four Zinnia");
     expect(issues.map((x) => x.title)).toEqual(["Porte du four Zinnia", "Four Zinnia"]);
     expect((await find(A.ctx, "plongeur", "postes")).map((x) => x.title)).toContain("Commis Zinnia");
     const [v] = await find(A.ctx, "tartare camille zinnia", "avis");

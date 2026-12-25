@@ -49,6 +49,7 @@ const NO_PERMISSION: Record<string, string> = {
   "pennylane-changes.ts":
     "tâche planifiée du serveur (changements Pennylane toutes les 5 minutes), aucune personne derrière",
   "planning-notices.ts": "tâche planifiée et suite d'une publication déjà gardée dans planning.ts",
+  "public-sources.ts": "état de lecture des sources publiques communes à tous, aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
   "product-photos.ts": "cache en mémoire des photos publiques",
   "reservation-self-service.ts": "page publique du client, protégée par un jeton secret à usage limité",
