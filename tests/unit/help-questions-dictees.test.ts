@@ -659,3 +659,26 @@ describe("aide : questions dictées", () => {
     expect((performance.now() - start) / 20).toBeLessThan(60);
   });
 });
+
+describe("aide : la recherche doute (tour 48)", () => {
+  const all = guidesFor({ can: () => true, open: () => true });
+  it("un synonyme courant mène au bon guide", () => {
+    const top = (q: string) =>
+      searchHelp(q, all)
+        .guides.slice(0, 3)
+        .map((g) => g.slug);
+    expect(top("lui donner un blâme")).toContain("faire-un-avertissement");
+    expect(top("recadrer un commis qui répond mal")).toContain("faire-un-avertissement");
+    expect(top("récurer les sols")).toContain("cocher-le-nettoyage");
+  });
+  it("sans certitude, des guides sont proposés à part, jamais comme une réponse", () => {
+    const hits = searchHelp("arranger les plages de travail du mois", all);
+    const doubt = hits.maybe ?? [];
+    expect(hits.guides.length + doubt.length).toBeGreaterThan(0);
+    for (const q of ["mon chien est malade", "acheter un chat", "combien pèse un éléphant", "horaires de la piscine"])
+      expect(searchHelp(q, all).guides, q).toEqual([]);
+    expect(foundText({ guides: [], terms: [], missing: null, unknown: [], offTopic: true, maybe: [all[0]!] })).toMatch(
+      /^Rien de sûr/,
+    );
+  });
+});
