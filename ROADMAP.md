@@ -6,6 +6,7 @@
 
 **25/12/2026 (v0.2305.0)** : audit 360°, chantier 21 (Google), tour 42 : langue et sens en français d'une réponse à un avis étranger (C21-148).
 **25/12/2026 (v0.2307.0)** : Achats, audit 360°, tours 39 et 40 : mercuriales Excel lues en entier, 65 produits de plus reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
+**25/12/2026 (v0.2309.0)** : AltairPDF, audit 360°, chantier 13, tour 65 : arrêt immédiat des traitements annulés ou trop longs, espace disque plafonné, extraction d'images plus rapide (C13-161, C13-162).
 
 **25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
 
