@@ -201,7 +201,7 @@ export async function accountsToConnect(
     state: g.state ?? (gcfg.ok ? "ready" : "waiting"),
     detail:
       g.state === "connected"
-        ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Marketing › Google (lecture des avis dès que Google aura ouvert l'accès aux API de fiche).`
+        ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Réglages › Connexions : ses avis et ses chiffres arrivent ensuite tout seuls.`
         : g.state === "failing"
           ? (g.row?.lastError ?? "Dernier test en échec.")
           : gcfg.ok
