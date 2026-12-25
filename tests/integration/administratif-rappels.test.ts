@@ -108,6 +108,34 @@ describe("rappels d'échéance", () => {
     expect((await bell(A.ctx.organizationId)).length).toBeGreaterThan(1);
   });
 
+  it("nouveau rappel groupé : il dit tout ce qui reste et remplace le précédent (CA16-03)", async () => {
+    const C = await makeTenant("Rappels groupés");
+    const bis = await place(C, "Bistrot Groupés");
+    const papier = (title: string, expiresOn: string) =>
+      depositPiece(C.ctx, { establishmentId: bis, piece: "autre", title, expiresOn }, pdf(title));
+    const unread = async () => (await bell(C.org.id)).filter((n) => !n.readAt);
+    await papier("Alpha", "2027-01-10");
+    await papier("Bravo", "2027-01-10");
+    const { id: tardif } = await papier("Charlie", "2027-01-20");
+    await runDocumentReminders(NOW);
+    expect(await unread()).toMatchObject([{ title: "Bistrot Groupés : 3 documents à renouveler" }]);
+    // Alpha et Bravo passent ensemble à sept jours : Charlie, déjà annoncé, n'est pas perdu.
+    await runDocumentReminders(new Date("2027-01-05T10:00:00Z"));
+    const [two, ...others] = await unread();
+    expect(others).toEqual([]);
+    expect(two!.title).toBe("Bistrot Groupés : 3 documents à renouveler");
+    expect(two!.body).toMatch(/^Alpha .*Bravo .*\. Toujours à faire : Charlie \(expire le 20\/01\/2027\)\.$/);
+    // Un seul papier change d'étape : même règle, et la liste s'ouvre plutôt que ce papier.
+    await runDocumentReminders(new Date("2027-01-14T10:00:00Z"));
+    const [last, ...more] = await unread();
+    expect(more).toEqual([]);
+    expect(last!.href).toContain("voir=traiter");
+    expect(last!.body).toContain("Charlie");
+    await setDocumentDates(C.ctx, tardif, { expiresOn: "2028-01-20" });
+    await runDocumentReminders(new Date("2027-01-14T11:00:00Z"));
+    expect(await unread()).toHaveLength(1);
+  });
+
   it("deux passages en même temps : un seul envoi", async () => {
     await deposit("kbis", "kbis-double", { expiresOn: "2026-12-28" });
     const before = (await bell(A.ctx.organizationId)).length;
