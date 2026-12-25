@@ -80,7 +80,17 @@ function wrapRich(f: Fonts, segs: readonly Segment[], width: number, size: numbe
         if (words.length) words[words.length - 1]!.space = true;
         continue;
       }
-      words.push({ t: p, bold: s.bold, space: false });
+      // Un mot plus large que l'étiquette (nom sans espace, long numéro de lot) se coupe au lieu de sortir du papier.
+      const font = s.bold ? f.bold : f.reg;
+      let rest = "";
+      for (const c of p) {
+        if (rest && font.widthOfTextAtSize(rest + c, size) > width) {
+          words.push({ t: rest, bold: s.bold, space: false });
+          rest = "";
+        }
+        rest += c;
+      }
+      words.push({ t: rest, bold: s.bold, space: false });
     }
   }
   const lines: { t: string; bold: boolean; space: boolean }[][] = [[]];
@@ -118,6 +128,20 @@ function drawRich(
   const shown = lines.slice(0, maxLines);
   if (lines.length > maxLines && shown.length) {
     const last = shown[shown.length - 1]!;
+    const dots = f.reg.widthOfTextAtSize("...", size);
+    const wide = () =>
+      last.reduce(
+        (w, x) =>
+          w +
+          (x.bold ? f.bold : f.reg).widthOfTextAtSize(x.t, size) +
+          (x.space ? f.reg.widthOfTextAtSize(" ", size) : 0),
+        dots,
+      );
+    while (last.length && wide() > width) {
+      const end = last[last.length - 1]!;
+      if (last.length > 1 || end.t.length < 2) last.pop();
+      else end.t = end.t.slice(0, -1);
+    }
     last.push({ t: "...", bold: false, space: false });
   }
   shown.forEach((line, i) => {
@@ -164,6 +188,11 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     });
     y -= size * 1.25;
   };
+  /** Mention qui va à la ligne au lieu d'être coupée (lot fournisseur, conservation). */
+  const lines = (t: string, size: number, max: number) => {
+    const n = drawRich(page, f, [{ text: t, bold: false }], pad, y, inner, size, max);
+    y -= n * size * 1.18 + size * 0.07;
+  };
   const dlcTitle = labelDateTitle(l.kind, l.originalDateKind);
   const madeLabel = labelStartTitle(l.kind);
   const allergens = allergenLine(l.allergens);
@@ -180,7 +209,10 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
 
   if (small) {
     // 62 × 29 mm : nom, DLC en gros, lot, allergènes.
-    text(l.productLabel, 8.5, true);
+    // Un nom long s'écrit un peu plus petit avant d'être coupé.
+    let nameSize = 8.5;
+    while (nameSize > 6.5 && f.bold.widthOfTextAtSize(f.clean(l.productLabel), nameSize) > inner) nameSize -= 0.25;
+    text(l.productLabel, nameSize, true);
     text(`${labelDateShort(l.kind, l.originalDateKind)} ${frDay(l.dlc)}`, 12, true);
     text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
     if (l.kind === "decongelation") text("Décongelé au froid · ne jamais recongeler", 6, true);
@@ -219,10 +251,10 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   page.drawText(frDay(l.dlc), { x: pad + 4, y: y - boxH + 4 * k, size: 13 * k, font: f.bold, color: BLACK });
   y -= boxH + 4;
   text(`${madeLabel} ${l.producedAt}${l.service ? ` · ${l.service}` : ""}`, 7 * k, true);
-  text(`Lot ${l.lotNumber}${l.supplierLot ? ` · lot fournisseur ${l.supplierLot}` : ""}`, 7 * k);
+  lines(`Lot ${l.lotNumber}${l.supplierLot ? ` · lot fournisseur ${l.supplierLot}` : ""}`, 7 * k, 3);
   if (origin) text(origin, 7 * k);
   if (l.quantity) text(`Quantité : ${l.quantity}`, 7 * k);
-  if (l.storageNote) text(l.storageNote, 6.5 * k);
+  if (l.storageNote) lines(l.storageNote, 6.5 * k, 3);
   y -= 2;
   const qrSize = qr ? (wMm >= 100 ? 22 : 14) * MM : 0;
   const footer = 7 * k + (qr ? qrSize : 0);
