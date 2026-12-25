@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
@@ -353,18 +354,21 @@ export async function queryPurchaseLines(
     ids = [...establishmentIds].sort();
   return KEPT_LINES.lire(
     `${org}|${ids.join(",")}|${period.from}|${period.to}`,
-    () =>
-      empreinteDe(
-        dbx,
-        [schema.purchaseInvoices, schema.purchaseInvoiceLines, schema.suppliers].map((table) => ({
-          table,
-          where: eq(table.organizationId, org),
-        })),
-      ),
+    () => linesPrint(org),
     () => purchaseLinesUncached(ctx, ids, period, dbx),
   );
 }
 
+/** Empreinte des achats de l'organisation, relue à chaque page, une seule fois par page (plusieurs périodes la demandent). */
+const linesPrint = cache((org: string) =>
+  empreinteDe(
+    defaultDb,
+    [schema.purchaseInvoices, schema.purchaseInvoiceLines, schema.suppliers].map((table) => ({
+      table,
+      where: eq(table.organizationId, org),
+    })),
+  ),
+);
 const KEPT_FROM_DAYS = 60;
 const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length, 60_000);
 
