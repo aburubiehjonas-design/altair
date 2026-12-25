@@ -22,7 +22,8 @@ import {
   restoreSafetyDevice,
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
-import type { DeviceKind } from "@/lib/admin/safety";
+import { addSafetyTraining, setSafetyTrainingCancelled } from "@/lib/services/administratif/administratif-formations";
+import type { DeviceKind, SafetyTraining } from "@/lib/admin/safety";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
@@ -95,6 +96,35 @@ export async function addGearAction(_p: FormState, f: FormData): Promise<FormSta
       todayParis(),
     ),
   );
+}
+
+export async function addTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation notée.", (ctx) =>
+    addSafetyTraining(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        employeeId: str(f, "employeeId"),
+        category: str(f, "category") as SafetyTraining,
+        title: str(f, "title"),
+        provider: str(f, "provider"),
+        doneOn: str(f, "doneOn"),
+        validUntil: str(f, "validUntil"),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+export async function cancelTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation annulée.", (ctx) => setSafetyTrainingCancelled(ctx, str(f, "id"), true));
+}
+
+export async function restoreTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation remise au registre.", (ctx) => setSafetyTrainingCancelled(ctx, str(f, "id"), false));
 }
 
 export async function addVigilanceAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -33,6 +33,7 @@ import { listRegister } from "@/lib/services/compliance/registers";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { viewOf } from "@/lib/modules/packs";
 import { stopToDeclare, stopsAfterAccidents } from "./administratif-declaration";
+import { trainingsDigest } from "./administratif-formations";
 
 export class SafetyError extends DomainError {}
 const D = schema.safetyDevices,
@@ -737,6 +738,7 @@ export async function safetyRegisterPdf(
 ): Promise<Uint8Array> {
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const r = await safetyRegister(ctx, establishmentId, today, dbx, PDF_ROWS);
+  const trained = await trainingsDigest(ctx.organizationId, establishmentId, today, dbx);
   const active = r.entries.filter((e) => !e.cancelledAt);
   const table = (kind: "controle" | "exercice_incendie"): Block => {
     const rows = active.filter((e) => e.kind === kind);
@@ -789,6 +791,20 @@ export async function safetyRegisterPdf(
       table("controle"),
       { kind: "heading", text: "Exercices d'évacuation et consignes" },
       table("exercice_incendie"),
+      // Des nombres seulement : ce registre se montre, la liste des personnes reste dans ALTAIR (C06-153).
+      { kind: "heading", text: "Personnes formées à la sécurité" },
+      trained.length
+        ? {
+            kind: "table",
+            size: 8,
+            columns: [
+              { label: "Formation", width: 3 },
+              { label: "Personnes formées", width: 1.2, align: "right" },
+              { label: "Dernière formation", width: 1.2 },
+            ],
+            rows: trained.map((t) => [t.label, String(t.people), fr(t.last)]),
+          }
+        : { kind: "para", text: "Aucune formation notée." },
       { kind: "space" },
       { kind: "para", size: 8, text: NOTE },
     ],
