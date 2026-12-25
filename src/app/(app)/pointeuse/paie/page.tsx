@@ -1,3 +1,5 @@
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -207,7 +209,7 @@ export default async function PayrollPage({
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -266,14 +268,28 @@ export default async function PayrollPage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right">{hh(r.split.comp10)}</td>
-                        <td className="num text-right">{hh(r.split.comp25)}</td>
-                        <td className="num text-right text-muted">
+                        <td className="num text-right" data-vide={r.split.comp10 === 0 || undefined}>
+                          {hh(r.split.comp10)}
+                        </td>
+                        <td className="num text-right" data-vide={r.split.comp25 === 0 || undefined}>
+                          {hh(r.split.comp25)}
+                        </td>
+                        <td
+                          className="num text-right text-muted"
+                          data-vide={r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50 === 0 || undefined}
+                        >
                           {hh(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50)}
                         </td>
-                        <td className="num text-right">{hh(r.split.ot10 - r.contractOt.ot10)}</td>
-                        <td className="num text-right">{hh(r.split.ot20 - r.contractOt.ot20)}</td>
-                        <td className="num text-right">
+                        <td className="num text-right" data-vide={r.split.ot10 - r.contractOt.ot10 === 0 || undefined}>
+                          {hh(r.split.ot10 - r.contractOt.ot10)}
+                        </td>
+                        <td className="num text-right" data-vide={r.split.ot20 - r.contractOt.ot20 === 0 || undefined}>
+                          {hh(r.split.ot20 - r.contractOt.ot20)}
+                        </td>
+                        <td
+                          className="num text-right"
+                          data-vide={(r.split.ot50 - r.contractOt.ot50 === 0 && !r.restMin) || undefined}
+                        >
                           {hh(r.split.ot50 - r.contractOt.ot50)}
                           {r.restMin > 0 && (
                             <span className="block text-xs font-normal text-muted">
@@ -281,7 +297,9 @@ export default async function PayrollPage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right">{r.meals || "—"}</td>
+                        <td className="num text-right" data-vide={!r.meals || undefined}>
+                          {r.meals || "—"}
+                        </td>
                         <td className="text-xs">
                           {Object.entries(r.absences)
                             .map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`)
@@ -315,7 +333,7 @@ export default async function PayrollPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               <div className="mt-3 flex items-center gap-1.5 text-xs text-muted" data-ot-help>
                 Majorations HCR <Hint rule="heures_sup" />

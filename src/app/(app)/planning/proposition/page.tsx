@@ -8,18 +8,10 @@ import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
 import { DAY_LABELS, addDays, fmtHours, mondayOf, shiftColor, shortDate, workedMinutes } from "@/lib/team/planning";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import {
-  Alert,
-  Badge,
-  Card,
-  CardTitle,
-  EmptyState,
-  PageHeader,
-  Select,
-  buttonClass,
-  tableClass,
-} from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
+import { PeriodNav } from "@/components/ui/period-nav";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { applyAutoPlanningAction } from "./actions";
@@ -88,12 +80,6 @@ export default async function PlanningProposalPage({
                 </button>
               </form>
             )}
-            <Link href={`${base}&semaine=${addDays(monday, -7)}`} className={buttonClass("ghost", "sm") + " h-9"}>
-              ← Semaine précédente
-            </Link>
-            <Link href={`${base}&semaine=${addDays(monday, 7)}`} className={buttonClass("ghost", "sm") + " h-9"}>
-              Semaine suivante →
-            </Link>
             <Link href={`/planning?e=${est.id}&semaine=${monday}`} className="text-sm text-muted hover:text-fg">
               Ouvrir le planning
             </Link>
@@ -101,9 +87,18 @@ export default async function PlanningProposalPage({
         }
       />
 
+      <div className="mb-4">
+        <PeriodNav
+          prev={`${base}&semaine=${addDays(monday, -7)}`}
+          next={`${base}&semaine=${addDays(monday, 7)}`}
+          unit="semaine"
+        >
+          Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+        </PeriodNav>
+      </div>
       <Card data-auto-summary>
         <CardTitle hint="Heures nécessaires = CA HT prévu ÷ productivité visée. Les shifts déjà posés comptent et ne sont jamais modifiés.">
-          Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+          Ce qu&apos;il faut, jour par jour
         </CardTitle>
         <p className="mb-3 text-sm" data-auto-productivity>
           Productivité visée :{" "}
@@ -144,7 +139,7 @@ export default async function PlanningProposalPage({
           role="region"
           aria-label="Planning proposé (défilement horizontal)"
         >
-          <table className={tableClass}>
+          <table className={cn(tableClass, PHONE_CARDS_TROIS)}>
             <thead>
               <tr>
                 <th>Jour</th>
@@ -160,10 +155,10 @@ export default async function PlanningProposalPage({
             <tbody>
               {p.days.map((d, i) => (
                 <tr key={d.date} data-auto-day={d.date}>
-                  <td className="whitespace-nowrap">
+                  <td className="whitespace-nowrap case-titre">
                     {DAY_LABELS[i]} {shortDate(d.date)}
                   </td>
-                  <td className="num text-right">
+                  <td className="num text-right" data-label="CA HT prévu">
                     {d.forecastHt === null ? (
                       <span
                         data-manque="Pas assez de ventes passées pour prévoir ce jour."
@@ -178,16 +173,22 @@ export default async function PlanningProposalPage({
                       </>
                     )}
                   </td>
-                  <td className="text-xs">
+                  <td className={cn("text-xs", vide(!d.labels.length))} data-label="Calendrier">
                     {d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}
                   </td>
-                  <td className="num text-right">{d.neededMinutes === null ? "—" : fmtHours(d.neededMinutes)}</td>
-                  <td className="num text-right">{fmtHours(d.existingMinutes)}</td>
-                  <td className="num text-right font-medium">
+                  <td className="num text-right" data-label="Nécessaires">
+                    {d.neededMinutes === null ? "—" : fmtHours(d.neededMinutes)}
+                  </td>
+                  <td className="num text-right" data-label="Déjà posées">
+                    {fmtHours(d.existingMinutes)}
+                  </td>
+                  <td className="num text-right font-medium" data-label="Proposées">
                     {d.proposedMinutes ? `+ ${fmtHours(d.proposedMinutes)}` : "—"}
                   </td>
-                  <td className="num text-right text-muted">{fmtHours(d.usualMinutes)}</td>
-                  <td className="text-xs text-muted">{d.note ?? ""}</td>
+                  <td className="num text-right text-muted" data-label="Habituelles">
+                    {fmtHours(d.usualMinutes)}
+                  </td>
+                  <td className="text-xs text-muted case-pleine">{d.note ?? ""}</td>
                 </tr>
               ))}
             </tbody>

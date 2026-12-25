@@ -49,7 +49,7 @@ export default async function ShiftTemplatesPage({
         title="Horaires types"
         description={`Vos horaires habituels pour ${est.name}. Sur le planning, glissez-les sur une case ou choisissez-les en un clic à l'ajout d'un shift.`}
         actions={
-          <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">
+          <Link href={`/planning?e=${est.id}`} className="hidden text-sm text-muted hover:text-fg lg:inline">
             ← Retour au planning
           </Link>
         }

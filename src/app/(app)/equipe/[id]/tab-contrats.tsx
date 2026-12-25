@@ -1,4 +1,5 @@
 /** Onglet « Contrats » de la fiche salarié (v0.211) : contrat en cours et ses actions, historique, mutuelle, indemnités de transport. */
+import { PhoneTable } from "@/components/ui/phone-table";
 import { OpenedSince } from "@/components/ui/opened-since";
 import Link from "next/link";
 import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus, ShieldPlus } from "lucide-react";
@@ -72,7 +73,7 @@ const pay = (c: Contract, canSeePay: boolean) =>
     : c.monthlyGross
       ? `${eur(c.monthlyGross)} brut par mois`
       : c.hourlyRateGross
-        ? `${num(c.hourlyRateGross)} € brut de l'heure`
+        ? `${eur(c.hourlyRateGross)} brut de l'heure`
         : "Donnée manquante";
 const iconBtn =
   "inline-flex h-8 items-center rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger";
@@ -398,7 +399,7 @@ export async function ContratsTab({
           ))}
         </nav>
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Contrat de travail</th>
@@ -483,7 +484,7 @@ export async function ContratsTab({
                 </tr>
               )}
             </tbody>
-          </table>
+          </PhoneTable>
           {!covShown.length && !(period === "en_cours" && current) && (
             <EmptyRows
               title={
@@ -511,7 +512,7 @@ export async function ContratsTab({
         }
       >
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Nom du dispositif</th>
@@ -571,7 +572,7 @@ export async function ContratsTab({
                 );
               })}
             </tbody>
-          </table>
+          </PhoneTable>
           {!transports.length && <EmptyRows title="Aucune indemnité de transport" />}
         </div>
       </Section>

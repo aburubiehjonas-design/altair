@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { contractKindLabel } from "@/lib/team/hr";
+import { cn } from "@/components/ui/cn";
 import { Badge } from "@/components/ui/primitives";
 import { ChevronRight, Users } from "lucide-react";
 import { RowHistory } from "@/components/ui/row-history";
@@ -77,7 +78,13 @@ export function FicheHeader({ v }: { v: EmployeeView }) {
             )}
           </div>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:mt-7 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6">
+        {/* Au téléphone, ce rappel reste au premier onglet : répété sur les autres, il poussait leur contenu sous l'écran. */}
+        <dl
+          className={cn(
+            "mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:mt-7 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6",
+            tab !== "informations" && "max-sm:hidden",
+          )}
+        >
           {(
             [
               [

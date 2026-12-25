@@ -1,3 +1,5 @@
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
@@ -272,8 +274,8 @@ export default async function RhMonthClosePage({
           </EmptyState>
         ) : (
           <Card className="!p-0">
-            <div className="overflow-x-auto">
-              <table className={cn(tableClass, "text-xs")} data-variables>
+            <div className="overflow-x-auto px-4 lg:px-0">
+              <PhoneTable className={cn(tableClass, "text-xs")} data-variables>
                 <thead>
                   <tr>
                     <th>Salarié</th>
@@ -301,6 +303,7 @@ export default async function RhMonthClosePage({
                             "align-top",
                           )}
                           data-field={f.key}
+                          data-vide={!r.values[f.key] || undefined}
                         >
                           {r.values[f.key] || "—"}
                         </td>
@@ -308,7 +311,7 @@ export default async function RhMonthClosePage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </Card>
         )}
@@ -464,7 +467,7 @@ export default async function RhMonthClosePage({
           ) : (
             <Card className="!p-0">
               <div className="overflow-x-auto">
-                <table className={cn(tableClass, "text-xs")} data-changes>
+                <PhoneTable className={cn(tableClass, "text-xs")} data-changes>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -483,7 +486,7 @@ export default async function RhMonthClosePage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
           )}

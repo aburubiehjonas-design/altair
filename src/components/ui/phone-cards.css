@@ -24,7 +24,14 @@
     .cartes-tel.cartes-tel-trois td[data-label]::before { white-space: normal; }
     /* Une pastille longue (« Sous le minimum ») passe sur deux lignes au lieu d'être coupée au bord. */
     .cartes-tel.cartes-tel-trois td > .rounded-full { white-space: normal; }
+    .cartes-tel.cartes-tel-trois td.case-pleine { grid-column: 1 / -1; }
+    .cartes-tel td.case-titre { font-weight: 600; }
     .cartes-tel.cartes-tel-trois td.case-large { grid-column: span 2 / span 2; }
     .cartes-tel.cartes-tel-trois td > div { flex-direction: column; align-items: flex-start; gap: 0.125rem; }
+  }
+  /* `data-vide` : case à « — », utile dans un tableau à colonnes, à passer sur une carte de `PhoneTable` (plus de 7 colonnes).
+     Même seuil que lui : la place du tableau, pas l'appareil. */
+  @container not (min-width: 64rem) {
+    table[data-phone-cards] tr > td[data-vide] { display: none !important; }
   }
 }
