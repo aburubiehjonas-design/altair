@@ -3,7 +3,14 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import type { CashpadSynthese, HistoryKind, HistoryRow } from "@/lib/imports/cashpad-synthese";
+import { D } from "@/lib/finance";
+import { importedBeforeEnd } from "@/lib/finance/sales-history";
+import {
+  CashpadSyntheseError,
+  type CashpadSynthese,
+  type HistoryKind,
+  type HistoryRow,
+} from "@/lib/imports/cashpad-synthese";
 
 /**
  * Historique mensuel des ventes (v0.657.0) : enregistre les totaux du mois lus dans un export « Synthèse » Cashpad et
@@ -21,6 +28,38 @@ export interface HistoryImportResult {
 
 const CHUNK = 500;
 
+const plus = (a: string | null, b: string | null) =>
+  a === null || b === null ? (a ?? b) : new D(a).plus(new D(b)).toFixed();
+
+/**
+ * Deux lignes du même mois et du même nom (deux « Menu midi » de la même catégorie, deux terminaux « CB ») s'additionnent :
+ * la base n'en garde qu'une par nom et refusait tout le fichier (C19-205). Deux totaux pour un même mois : rien n'est deviné.
+ */
+export function mergeHistoryRows(rows: readonly HistoryRow[]): HistoryRow[] {
+  const out = new Map<string, HistoryRow>();
+  for (const raw of rows) {
+    const r = { ...raw, category: raw.category.slice(0, 120), label: raw.label.slice(0, 160) };
+    const key = JSON.stringify([r.month, r.kind, r.category, r.label]);
+    const same = out.get(key);
+    if (!same) {
+      out.set(key, r);
+      continue;
+    }
+    if (r.kind === "total")
+      throw new CashpadSyntheseError(
+        `Le mois ${r.month.slice(5, 7)}/${r.month.slice(0, 4)} est présent deux fois dans cet export : exportez-le de nouveau, un établissement à la fois.`,
+      );
+    out.set(key, {
+      ...same,
+      quantity: plus(same.quantity, r.quantity),
+      amountHt: plus(same.amountHt, r.amountHt),
+      vat: plus(same.vat, r.vat),
+      amountTtc: plus(same.amountTtc, r.amountTtc),
+    });
+  }
+  return [...out.values()];
+}
+
 export async function importSalesHistory(
   ctx: AccessContext,
   input: { establishmentId: string; fileName: string; data: CashpadSynthese },
@@ -28,7 +67,7 @@ export async function importSalesHistory(
 ): Promise<HistoryImportResult> {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const rows = input.data.rows;
+  const rows = mergeHistoryRows(input.data.rows);
   const months = [...new Set(rows.map((r) => r.month))].sort();
   await dbx.transaction(async (tx) => {
     for (let i = 0; i < rows.length; i += CHUNK) {
@@ -37,8 +76,8 @@ export async function importSalesHistory(
         establishmentId: input.establishmentId,
         month: r.month,
         kind: r.kind,
-        category: r.category.slice(0, 120),
-        label: r.label.slice(0, 160),
+        category: r.category,
+        label: r.label,
         quantity: r.quantity,
         amountHt: r.amountHt,
         vat: r.vat,
@@ -152,7 +191,7 @@ export async function historyTotalsFor(
   if (!months.length) return new Map();
   const t = schema.salesMonthHistory;
   const rows = await dbx
-    .select({ month: t.month, amountHt: t.amountHt, covers: t.covers })
+    .select({ month: t.month, amountHt: t.amountHt, covers: t.covers, importedAt: t.importedAt })
     .from(t)
     .where(
       and(
@@ -162,5 +201,8 @@ export async function historyTotalsFor(
         inArray(t.month, months),
       ),
     );
-  return new Map(rows.map((r) => [r.month, { revenueHt: r.amountHt, covers: r.covers }]));
+  // Mois importé avant sa fin : son total s'arrête en route, jamais une base de budget (C19-206).
+  return new Map(
+    rows.filter((r) => !importedBeforeEnd(r)).map((r) => [r.month, { revenueHt: r.amountHt, covers: r.covers }]),
+  );
 }

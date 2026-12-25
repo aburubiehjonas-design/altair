@@ -6,6 +6,7 @@
  * (modification, assemblage, copie, impression) sont respectées : sans le mot de passe propriétaire, un traitement qui
  * les contournerait est refusé. Le fichier d'origine n'est jamais modifié.
  */
+import { splitPages } from "./parse";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
@@ -33,6 +34,8 @@ export interface PreparedPdf {
   info: PdfInspection;
   /** Texte natif page par page (contrôle de conservation du texte). */
   textPages: string[];
+  /** Même texte sans ce que le recadrage cache : celui de `viewPath`, à comparer à une conversion ou à une lecture. */
+  seenText: string[];
   /** Mot de passe propriétaire reconnu (déverrouillage autorisé des restrictions). */
   ownerMatched: boolean;
 }
@@ -107,13 +110,23 @@ export async function preparePdf(dir: string, i: number, f: InputFile): Promise<
     if (r.code !== 0 && r.code !== 3) throw new PdfEngineError(`${f.name} : impossible d'ouvrir le document chiffré.`);
     ownerMatched = await isOwnerPassword(dir, file.path, f.password);
   }
+  const viewPath = await visibleCopy(dir, i, path, info.pages);
+  let seenText = textPages;
+  if (viewPath !== path) {
+    const r = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", viewPath, "-"], {
+      cwd: dir,
+      maxOutputBytes: 128 * 1024 * 1024,
+    });
+    seenText = splitPages(r.stdout.toString("utf8"), info.pages);
+  }
   return {
     name: f.name,
     path,
-    viewPath: await visibleCopy(dir, i, path, info.pages),
+    viewPath,
     originalPath: file.path,
     info,
     textPages,
+    seenText,
     ownerMatched,
   };
 }

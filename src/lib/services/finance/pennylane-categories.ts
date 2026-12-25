@@ -3,7 +3,7 @@
  * leur poste ALTAIR (automatique par nom, ou choisi à la main en secours), montants des 12 derniers mois, factures
  * « Non catégorisé » signalées. Rien n'est jamais écrit dans Pennylane.
  */
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
@@ -12,6 +12,7 @@ import {
   categoryKey,
   isCategoryTarget,
   isUncategorized,
+  signedSupplierHt,
   splitByCategories,
   suggestTarget,
   supplierInvoiceHt,
@@ -94,6 +95,8 @@ export async function pennylaneCategoriesOverview(
           inArray(R.establishmentId, establishmentIds),
           inArray(R.kind, ["supplier_invoice", "transaction"]),
           gte(R.date, since),
+          // Pièce retirée de Pennylane : hors des charges, donc hors de cette page aussi (C19-207).
+          sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       )
       .orderBy(desc(R.date)),
@@ -163,7 +166,9 @@ export async function pennylaneCategoriesOverview(
       continue;
     }
     invoicesRead++;
-    const ht = supplierInvoiceHt(raw);
+    // Un avoir se déduit, comme dans le résultat, même quand Pennylane l'écrit en positif (C19-208).
+    const read = supplierInvoiceHt(raw);
+    const ht = read && signedSupplierHt(raw, read);
     if (ht) {
       const split = splitByCategories(Money.of(ht), rec.categories, mapping);
       rec.categories.forEach((l) => {

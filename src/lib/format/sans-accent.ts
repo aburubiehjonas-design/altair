@@ -60,5 +60,14 @@ export const nomFichier = (v: string, repli = "salarie"): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || repli;
 
+/**
+ * Clé d'un nom, pour reconnaître le même produit ou le même fournisseur aux accents, majuscules et signes près. Les lettres de tous
+ * les alphabets restent : sans elles, « 豆腐 » et « 面条 » donnaient la même clé vide, et l'un prenait le prix de l'autre.
+ */
+export const cleNom = (v: string): string =>
+  sansAccent(v)
+    .replace(/[^\p{L}\p{M}\p{Nd}%]+/gu, " ")
+    .trim();
+
 /** Lettres d'un autre alphabet (chinois, arabe, cyrillique…) : la police des PDF les écrit « ? ». */
 export const horsAlphabetLatin = (v: string): boolean => /(?!\p{Script=Latin})\p{L}/u.test(v);

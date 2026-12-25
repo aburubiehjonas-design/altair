@@ -63,7 +63,7 @@ export default async function DesktopOnlyPage({
       <div className="w-full max-w-sm text-center" data-sur-ordinateur={page ?? ""}>
         <AltairWordmark className="mb-6 justify-center" />
         <h1 className="text-xl font-semibold">
-          {name} {name.startsWith("Les ") ? "se font" : "se fait"} sur ordinateur
+          {name} {/^Les | et la /.test(name) ? "se font" : "se fait"} sur ordinateur
         </h1>
         <p className="mt-2 text-sm text-muted">
           C&apos;est plus simple sur un grand écran.

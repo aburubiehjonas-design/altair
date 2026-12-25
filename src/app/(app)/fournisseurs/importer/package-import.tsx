@@ -66,6 +66,7 @@ export function PackageImport() {
       <div className="space-y-4" data-package-done>
         <Alert tone="success" title="Fournisseurs importés">
           {plural(r.suppliersCreated, "fournisseur créé", "fournisseurs créés")}
+          {r.suppliersRestored ? `, ${plural(r.suppliersRestored, "fiche réactivée", "fiches réactivées")}` : ""}
           {r.suppliersCompleted
             ? `, ${plural(r.suppliersCompleted, "fiche complétée", "fiches complétées")}`
             : ""}, {plural(r.logos, "logo")}, {plural(r.productsCreated, "produit créé", "produits créés")},{" "}
@@ -224,7 +225,7 @@ export function PackageImport() {
                           {s.family && <span className="ml-2 text-xs text-muted">{s.family}</span>}
                           {s.existingId && (
                             <Badge tone="neutral" className="ml-2">
-                              Déjà présent
+                              {s.archived ? "Archivé, sera réactivé" : "Déjà présent"}
                             </Badge>
                           )}
                         </td>

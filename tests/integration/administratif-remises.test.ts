@@ -1,0 +1,127 @@
+/** Audit 360°, chantier 06, tour 37 : équipements remis aux salariés et attestations de vigilance. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { extractText, getDocumentProxy } from "unpdf";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  handoversDue,
+  supplierVigilance,
+  workGear,
+  workGearPdf,
+} from "@/lib/services/administratif/administratif-remises";
+import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { createEmployee } from "@/lib/services/team/team";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const ago = (months: number) => addMonthsClamped(T, -months);
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, cook: string;
+const supplier = async (name: string) =>
+  (
+    await db
+      .insert(schema.suppliers)
+      .values({ organizationId: A.ctx.organizationId, name, createdBy: A.ctx.userId })
+      .returning()
+  )[0]!.id;
+const viewer = () => ({ ...A.ctx, role: "viewer" as const });
+const attest = (supplierId: string, performedOn: string) =>
+  addRegisterEntry(A.ctx, { establishmentId: est, kind: "vigilance", topic: "urssaf", supplierId, performedOn }, T);
+const todos = () => safetyTodos(A.ctx, { id: est, name: "Bistrot" }, { rh: false, multi: false, today: T });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Remises");
+  B = await makeTenant("RemisesVoisin");
+  const co = await createCompany(A.ctx, { legalName: "Remises SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
+  cook = (
+    await createEmployee(A.ctx, { establishmentId: est, team: "cuisine", firstName: "Camille", birthName: "Fictif" })
+  ).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("équipements remis", () => {
+  it("C06-140 : une remise se note, s'imprime, et le remplacement est rappelé sans nommer personne", async () => {
+    const gear = { establishmentId: est, kind: "epi" as const, employeeId: cook };
+    await expect(addRegisterEntry(A.ctx, { ...gear, topic: "autre", performedOn: T }, T)).rejects.toThrow(/nom de cet/);
+    const old = await addRegisterEntry(
+      A.ctx,
+      { ...gear, topic: "chaussures", performedOn: ago(14), nextDueOn: ago(2), size: "42", quantity: 1 },
+      T,
+    );
+    await addRegisterEntry(A.ctx, { ...gear, topic: "gants_coupure", performedOn: ago(1), quantity: 2 }, T);
+    expect((await workGear(A.ctx, est, T)).map((g) => [g.employeeName, g.size, g.quantity])).toEqual([
+      ["Camille Fictif", null, 2],
+      ["Camille Fictif", "42", 1],
+    ]);
+    const { text } = await extractText(await getDocumentProxy(await workGearPdf(A.ctx, est, T)), { mergePages: true });
+    expect(text).toContain("Camille Fictif");
+    expect(text).toContain("Signature du salarié");
+    const todo = (await todos()).find((t) => t.key.startsWith("securite-equipements"))!;
+    expect(todo).toMatchObject({ title: "1 équipement de protection à remplacer", level: "urgent" });
+    expect(JSON.stringify(todo)).not.toContain("Camille");
+    // La paire suivante remplace le rappel.
+    const next = await addRegisterEntry(A.ctx, { ...gear, topic: "chaussures", performedOn: T, size: "42" }, T);
+    expect((await handoversDue(A.ctx.organizationId, est, T, db)).gear).toEqual([]);
+    await cancelRegisterEntry(A.ctx, next.id, "Mauvaise personne");
+    expect((await handoversDue(A.ctx.organizationId, est, T, db)).gear).toEqual([old.nextDueOn]);
+    // Salarié parti : plus rien à remplacer.
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, cook));
+    expect((await handoversDue(A.ctx.organizationId, est, T, db)).gear).toEqual([]);
+  });
+
+  it("noms réservés à la gestion de la conformité, jamais lus par une autre organisation", async () => {
+    await expect(workGear(viewer(), est, T)).rejects.toThrow(PermissionDeniedError);
+    await expect(workGearPdf(viewer(), est, T)).rejects.toThrow(PermissionDeniedError);
+    await expect(supplierVigilance(viewer(), est, T)).rejects.toThrow(PermissionDeniedError);
+    await expect(workGear(B.ctx, est, T)).rejects.toThrow();
+    await expect(supplierVigilance(B.ctx, est, T)).rejects.toThrow();
+  });
+});
+
+describe("attestations de vigilance", () => {
+  it("C06-141 : un prestataire suivi sans facture est montré, l'attestation dépassée est rappelée", async () => {
+    const cleaning = await supplier("Nettoyage Fictif");
+    const big = await supplier("Grossiste Fictif");
+    await db.insert(schema.purchaseInvoices).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      supplierId: big,
+      invoiceNumber: "F-1",
+      invoiceDate: ago(1),
+      totalHt: "6000",
+      totalVat: "1200",
+      totalTtc: "7200",
+      createdBy: A.ctx.userId,
+    });
+    await attest(cleaning, ago(7));
+    const v = (await supplierVigilance(A.ctx, est, T))!;
+    expect(v.rows.map((r) => [r.name, r.concerned, r.state])).toEqual([
+      ["Grossiste Fictif", true, "manquante"],
+      ["Nettoyage Fictif", false, "echue"],
+    ]);
+    // Aucun montant d'achats ne sort d'ici.
+    expect(JSON.stringify(v)).not.toContain("6000");
+    // Jamais demandée : montrée sur la page, pas rappelée.
+    expect((await todos()).find((t) => t.key.startsWith("securite-vigilance"))).toMatchObject({
+      title: "1 attestation de vigilance à redemander",
+    });
+    await attest(cleaning, T);
+    expect((await handoversDue(A.ctx.organizationId, est, T, db)).vigilance).toEqual([]);
+    // Prestataire archivé : il quitte le suivi.
+    await db.update(schema.suppliers).set({ archivedAt: new Date() }).where(eq(schema.suppliers.id, big));
+    expect((await supplierVigilance(A.ctx, est, T))!.rows.map((r) => r.name)).toEqual(["Nettoyage Fictif"]);
+  });
+
+  it("une attestation dépassée depuis plus de six mois n'est plus rappelée", async () => {
+    await attest(await supplier("Ancien Prestataire Fictif"), ago(14));
+    expect((await handoversDue(A.ctx.organizationId, est, T, db)).vigilance).toEqual([]);
+  });
+});

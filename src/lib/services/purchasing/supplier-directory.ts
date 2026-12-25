@@ -54,7 +54,13 @@ async function mustSupplier(ctx: AccessContext, supplierId: string, dbx: DB) {
   const [s] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, supplierId),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!s) throw new SupplierLogoError("Fournisseur introuvable.", { code: "introuvable" });
 }
 
