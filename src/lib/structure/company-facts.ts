@@ -155,6 +155,8 @@ export function departmentOf(postalCode: string | null): string | null {
   if (postalCode.startsWith("20")) return Number(postalCode) < 20200 ? "2A" : "2B";
   return postalCode.slice(0, 2);
 }
+/** Noms d'URSSAF régionales qu'ALTAIR déduit d'une adresse. */
+export const URSSAF_REGIONALES: ReadonlySet<string> = new Set(URSSAF_INDEX.values());
 export const urssafForDepartment = (dept: string | null) => (dept ? (URSSAF_INDEX.get(dept) ?? null) : null);
 
 function street(e: Obj): string | null {

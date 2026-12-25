@@ -5,7 +5,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { apeField, isValidIdcc, isValidSiren, siretField } from "@/lib/structure/identifiers";
+import { apeField, isValidIdcc, isValidSiren, siretField, siretHorsSiren, vatError } from "@/lib/structure/identifiers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
@@ -128,7 +128,7 @@ function mergeHr(
   prev: (typeof schema.companies.$inferSelect)["hrSettings"],
   v: { representativeName: string | null; representativeTitle: string | null; registeredAddress: string | null },
 ) {
-  const hr = { ...(prev ?? {}) } as Record<string, string | undefined>;
+  const hr = { ...(prev ?? {}) } as Record<string, unknown>;
   for (const [k, x] of Object.entries(v)) {
     if (x === null) delete hr[k];
     else hr[k] = x;
@@ -164,12 +164,19 @@ async function assertUsableSiren(tx: Tx, organizationId: string, siren: string, 
   if (twin) throw new StructureError(`Ce SIREN est déjà celui de « ${twin.name} » : modifiez plutôt sa fiche.`);
 }
 
+/** Clé du numéro de TVA (C07-108), seulement quand il est nouveau ou changé : une fiche ancienne reste modifiable. */
+function assertUsableVat(vat: string | null) {
+  const problem = vatError(vat);
+  if (problem) throw new StructureError(problem);
+}
+
 export async function createCompany(ctx: AccessContext, input: z.input<typeof companySchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
   // C07-002 : un accès limité à certains restaurants ne verrait pas la société qu'il vient de créer.
   assertWholeGroup(ctx);
   const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse(input);
   const hrSettings = mergeHr(null, { representativeName, representativeTitle, registeredAddress });
+  assertUsableVat(data.vatNumber);
   return dbx.transaction(async (tx) => {
     if (data.siren) await assertUsableSiren(tx, ctx.organizationId, data.siren, null);
     const [c] = await tx
@@ -231,6 +238,7 @@ export async function updateCompany(
     });
     const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
     if (data.siren && data.siren !== prev.siren) await assertUsableSiren(tx, ctx.organizationId, data.siren, companyId);
+    if (data.vatNumber !== prev.vatNumber) assertUsableVat(data.vatNumber);
     const [c] = await tx
       .update(C)
       .set({ ...data, hrSettings })
@@ -362,6 +370,25 @@ export async function sameSiretName(
   if (!e.siret) return null;
   const twin = (await listEstablishments(ctx, dbx)).find((r) => r.e.id !== e.id && r.e.siret === e.siret);
   return twin?.e.name ?? null;
+}
+
+/**
+ * Société du restaurant dont le SIREN n'est pas celui du SIRET saisi (C07-109) : contrats et DPAE citeraient deux entreprises.
+ * Simple avertissement, comme pour un SIRET partagé.
+ */
+export async function siretOtherCompany(
+  ctx: AccessContext,
+  e: { companyId: string; siret: string | null },
+  dbx: DB = defaultDb,
+): Promise<{ legalName: string; siren: string } | null> {
+  assertPermission(ctx, "structure.manage");
+  if (!e.siret) return null;
+  const C = schema.companies;
+  const [c] = await dbx
+    .select({ legalName: C.legalName, siren: C.siren })
+    .from(C)
+    .where(and(eq(C.id, e.companyId), eq(C.organizationId, ctx.organizationId)));
+  return c?.siren && siretHorsSiren(e.siret, c.siren) ? { legalName: c.legalName, siren: c.siren } : null;
 }
 
 export const establishmentUpdateSchema = establishmentSchema.omit({ companyId: true });

@@ -26,9 +26,9 @@ import {
   pageList,
   redactionHits,
   scrubStrings,
-  uncovered,
   unturn,
 } from "@/lib/pdf-engine/redact";
+import { uncovered } from "@/lib/pdf-engine/ocr-unread";
 
 const words = (s: string) => s.split(" ").map((text) => ({ text }));
 
