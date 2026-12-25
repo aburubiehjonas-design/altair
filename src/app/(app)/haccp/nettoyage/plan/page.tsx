@@ -91,6 +91,7 @@ function Controls({
         hidden={{ kind, id }}
         className="flex flex-col space-y-0"
         submit="Supprimer"
+        quoi={name}
         pending="…"
         confirm={
           kind === "zone"

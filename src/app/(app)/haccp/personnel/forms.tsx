@@ -314,6 +314,7 @@ export function RetirerPersonneForm({ employeeId, name }: { employeeId: string; 
     <ActionForm
       action={retirerPersonneAction}
       submit="Retirer"
+      quoi={name}
       pending="…"
       hidden={{ employeeId }}
       className="space-y-0"

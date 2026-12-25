@@ -26,6 +26,7 @@ export function LongList({
   empty,
   filterClassName,
   itemClassName,
+  lead,
 }: {
   rows: { id: string; search: string; node: ReactNode; member?: string }[];
   /** Ex. « Chercher un membre ». */
@@ -34,6 +35,8 @@ export function LongList({
   empty: string;
   filterClassName?: string;
   itemClassName?: string;
+  /** Action de la liste (« Inviter un membre »), sur la même ligne que la recherche. */
+  lead?: ReactNode;
 }) {
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
@@ -45,17 +48,21 @@ export function LongList({
   const rest = q.trim() ? 0 : rows.length - shown.size;
   return (
     <>
-      {rows.length >= LONG_LIST_FILTER_FROM && (
-        <div className={filterClassName}>
-          <Input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            autoComplete="off"
-            data-list-filter
-          />
+      {(lead || rows.length >= LONG_LIST_FILTER_FROM) && (
+        <div className={cn(!!lead && "flex flex-wrap items-start gap-3", filterClassName)}>
+          {lead}
+          {rows.length >= LONG_LIST_FILTER_FROM && (
+            <Input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              autoComplete="off"
+              data-list-filter
+              className={lead ? "min-w-0 flex-1 basis-60" : undefined}
+            />
+          )}
         </div>
       )}
       <ul className="divide-y divide-border">

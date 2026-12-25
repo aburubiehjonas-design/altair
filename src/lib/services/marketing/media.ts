@@ -253,14 +253,15 @@ export async function readMediaThumb(ctx: AccessContext, id: string, dbx: DB = d
 export async function updateMedia(
   ctx: AccessContext,
   id: string,
-  input: { title: string; tags: string },
+  /** `tags` absent : les étiquettes ne bougent pas. */
+  input: { title: string; tags?: string },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "marketing.manage");
   const m = await loadMedia(ctx, id, dbx);
   const title = input.title.trim().slice(0, 120);
   if (!title) throw new MediaError("Donnez un titre à la photo.");
-  const tags = normalizeTags(input.tags);
+  const tags = input.tags === undefined ? m.tags : normalizeTags(input.tags);
   await dbx.transaction(async (tx) => {
     await tx
       .update(M)

@@ -6,7 +6,7 @@ const FILES = [
   "src/app/(app)/rh/fin-de-mois/page.tsx",
   "src/app/(app)/banque/pennylane/page.tsx",
   "src/app/(app)/packs-home.tsx",
-  "src/components/shell/recent-pages.tsx",
+  "src/components/shell/recent-pages-strip.tsx",
 ];
 
 describe("audit design tour 3 : titres h2", () => {

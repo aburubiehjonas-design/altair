@@ -1009,6 +1009,13 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
               submit="Mettre à jour Facebook"
               pending="Envoi à Facebook…"
               className="space-y-3"
+              lus={{
+                about: page.about ?? "",
+                phone: page.phone ?? "",
+                website: page.website ?? "",
+                email: page.email ?? "",
+                ...Object.fromEntries(PAGE_DAYS.map((d) => [`h_${d}`, dayValue(d)])),
+              }}
             >
               <fieldset disabled={!manage} className="space-y-3">
                 <div>

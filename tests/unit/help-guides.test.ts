@@ -110,7 +110,7 @@ describe("aide : contenu exact", () => {
     expect(missing).toEqual([]);
   }, 60_000);
 
-  it("tour 38 : un geste rangé dans un bloc replié au téléphone nomme ce bloc", () => {
+  it("tour 38 : un geste rangé dans un bloc replié au téléphone nomme ce bloc, avant le geste", () => {
     // `PhoneFold` : ouvert sur ordinateur, replié au téléphone. Sans son nom, l'étape cite un bouton que l'on ne voit pas.
     const split = (file: string) => {
       const raw = withoutComments(readFileSync(file, "utf8"));
@@ -127,8 +127,9 @@ describe("aide : contenu exact", () => {
       });
       return { inside, outside: plain(outside) };
     };
-    // Le bouton « Noter un passage » de l'en-tête ouvre lui-même le bloc ; l'accueil regroupe tous les modules.
-    const known = new Set(["suivre-les-nuisibles", "personnaliser-laccueil"]);
+    // Le bouton « Noter un passage » de l'en-tête ouvre lui-même le bloc ; l'accueil regroupe tous les modules ;
+    // « Créer le fournisseur » se touche sur la page de création, sans bloc.
+    const known = new Set(["suivre-les-nuisibles", "personnaliser-laccueil", "ajouter-un-fournisseur"]);
     const missing = HELP_GUIDES.filter((g) => !known.has(g.slug)).flatMap((g) => {
       const files = new Set(pagesUnder(dirname(pageFile(g.href)!)).flatMap((f) => [f, ...load(f).imports]));
       const all = [...g.steps, g.tip ?? ""].flatMap(quotedLabels);
@@ -136,13 +137,20 @@ describe("aide : contenu exact", () => {
         .filter((f) => readFileSync(f, "utf8").includes("<PhoneFold"))
         .flatMap((file) => {
           const { inside, outside } = split(file);
-          return inside
-            .filter((f) => !all.includes(f.name))
-            .flatMap((f) =>
-              all
-                .filter((l) => l.length > 9 && f.text.includes(plain(l)) && !outside.includes(plain(l)))
-                .map((l) => `${g.slug} (${file}) : « ${l} » est dans « ${f.name} »`),
-            );
+          // Le bloc se nomme avant le geste : une étape lue dans l'ordre ne cherche jamais un bouton encore caché.
+          const opened = (name: string, l: string) => all.includes(name) && all.indexOf(name) < all.indexOf(l);
+          return inside.flatMap((f) =>
+            all
+              .filter(
+                (l) =>
+                  l !== f.name &&
+                  !opened(f.name, l) &&
+                  l.length > 9 &&
+                  f.text.includes(plain(l)) &&
+                  !outside.includes(plain(l)),
+              )
+              .map((l) => `${g.slug} (${file}) : « ${l} » est dans « ${f.name} »`),
+          );
         });
     });
     expect(missing).toEqual([]);
@@ -465,7 +473,7 @@ describe("aide : recherche comme on parle", () => {
     ["trouver un fournisseur moins cher", "comparer-les-prix"],
     ["budget nourriture semaine", "fixer-un-budget-dachat"],
     // Tour 3 : questions neuves et CA17-04.
-    ["mon cuisinier s'est coupé", "imprimer-le-registre-des-accidents"],
+    ["mon cuisinier s'est coupé", "declarer-un-accident-du-travail"],
     ["qui travaille demain", "demander-un-chiffre"],
     ["un client a eu une intoxication", "declarer-une-intoxication"],
     ["fermeture annuelle", "indiquer-les-jours-fermes"],

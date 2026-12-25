@@ -44,6 +44,7 @@ import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-jou
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { BOOKS_RECENT_MONTHS, booksMonthsToRead, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
 import { raisonLisible } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { PennylaneError };
 export const PENNYLANE_PROVIDER = "pennylane";
@@ -636,7 +637,8 @@ export async function getPennylaneSettings(ctx: AccessContext, establishmentId: 
  * Remplacement d'un jeton (C19-051) : le nouveau est essayé d'abord. Refusé, l'ancien reste en place ; d'une autre société
  * Pennylane, il est refusé, sinon les factures des deux sociétés se mélangeraient.
  */
-export async function savePennylaneToken(
+export const savePennylaneToken = recommenceSiDoublon(savePennylaneTokenUneFois);
+async function savePennylaneTokenUneFois(
   ctx: AccessContext,
   establishmentId: string,
   rawToken: string,
