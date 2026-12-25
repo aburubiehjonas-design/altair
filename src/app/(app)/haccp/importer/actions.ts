@@ -11,6 +11,7 @@ import {
   previewHaccpImport,
   type ImportPreview,
 } from "@/lib/services/haccp/haccp-import";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 type Failure = { ok: false; message: string };
@@ -30,7 +31,7 @@ async function readInput(f: FormData) {
   return {
     establishmentId: String(f.get("establishmentId") ?? ""),
     fileName: file.name,
-    bytes: new Uint8Array(await file.arrayBuffer()),
+    bytes: await octetsRecus(file),
     kind: String(f.get("kind") ?? "") || null,
   };
 }

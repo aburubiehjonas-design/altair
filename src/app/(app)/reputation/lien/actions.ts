@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
 import { PlatformError, setQrMode } from "@/lib/services/marketing/review-platforms";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { ReviewCard } from "@/lib/reputation/review-card";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -39,7 +40,7 @@ export async function cardLogoAction(_p: FormState, f: FormData): Promise<FormSt
       const file = f.get("logo");
       if (!(file instanceof File) || file.size === 0)
         return { status: "error", message: "Choisissez une image de logo." };
-      await saveCardLogo(s.ctx, establishmentId, new Uint8Array(await file.arrayBuffer()));
+      await saveCardLogo(s.ctx, establishmentId, await octetsRecus(file));
     }
   } catch (e) {
     return { status: "error", message: fail(e).message };

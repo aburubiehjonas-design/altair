@@ -160,7 +160,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               >
                 Votre réponse
               </CardTitle>
-              <p className="whitespace-pre-line text-sm">{r.replyText}</p>
+              <p dir="auto" className="whitespace-pre-line text-sm">
+                {r.replyText}
+              </p>
               {pub?.status === "published" && pub.googleReplyState === "PENDING" && (
                 <p className="mt-2 text-xs text-muted">
                   Contrôle par Google en cours : elle peut mettre un moment à s&apos;afficher.
@@ -217,6 +219,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     <textarea
                       name="text"
                       aria-label="Réponse prévue"
+                      dir="auto"
                       defaultValue={pub.text}
                       className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                     />
@@ -240,7 +243,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   </div>
                 </div>
               ) : (
-                <p className="whitespace-pre-line text-sm">{pub.text}</p>
+                <p dir="auto" className="whitespace-pre-line text-sm">
+                  {pub.text}
+                </p>
               )}
             </Card>
           )}

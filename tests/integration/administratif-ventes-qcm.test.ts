@@ -149,6 +149,21 @@ describe("QCM", () => {
     b = await quizBoard(A.ctx, est, "2026-12-20");
     expect([b.chosen, b.positions.length]).toEqual([["Chef de rang"], 3]);
   });
+  it("la date de l'affiche suit sa version, pas les réglages du QCM (C05-084)", async () => {
+    const old = new Date("2026-01-05T10:00:00Z");
+    const G = schema.salesGuides;
+    await db.update(G).set({ updatedAt: old }).where(eq(G.establishmentId, est));
+    const before = await salesGuide(A.ctx, est);
+    await saveQuizSettings(A.ctx, est, settings, false);
+    await redrawQuiz(A.ctx, est);
+    const step = before.steps[0]!;
+    await saveStep(A.ctx, est, step, step.id);
+    expect(await salesGuide(A.ctx, est)).toMatchObject({ version: before.version, updatedAt: old });
+    await saveStep(A.ctx, est, { ...step, instruction: `${step.instruction} Merci.` }, step.id);
+    const after = await salesGuide(A.ctx, est);
+    expect(after.version).toBe(before.version + 1);
+    expect(after.updatedAt!.getTime()).toBeGreaterThan(old.getTime());
+  });
   it("rien dans Mon espace sans activation ; la note d'information d'abord", async () => {
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
     await saveQuizSettings(A.ctx, est, settings, true, db, "2026-12-21");
@@ -271,6 +286,17 @@ describe("QCM", () => {
       .returning();
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("attente");
     await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, sick!.id));
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
+  });
+  it("sans question à poser, pas de « QCM à faire » qui mène à une page vide", async () => {
+    const at = new Date("2027-01-25T11:00:00Z");
+    const guide = eq(schema.salesGuides.establishmentId, est);
+    const [kept] = await db.select().from(schema.salesGuides).where(guide);
+    await db.delete(schema.salesQuizzes).where(eq(schema.salesQuizzes.day, "2027-01-25"));
+    await db.update(schema.salesGuides).set({ steps: [], quizCustom: [] }).where(guide);
+    expect(await myQuiz(A.ctx, at)).toBeNull();
+    expect(await myQuizStatus(A.ctx, at)).toBeNull();
+    await db.update(schema.salesGuides).set({ steps: kept!.steps, quizCustom: kept!.quizCustom }).where(guide);
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
   });
   it("arrêté : plus rien dans Mon espace ; notes effacées après 12 mois", async () => {

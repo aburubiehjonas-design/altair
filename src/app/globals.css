@@ -1,4 +1,6 @@
 @import "tailwindcss" source("..");
+/* Mots de texte ou de code pris à tort pour des classes : inutiles, ils partaient sur chaque écran. */
+@source not inline("{ordinal,blur,!relative,!hidden,table!}");
 
 /* Secours d'Inter sur Android, qui n'a pas Arial : Roboto élargie à la largeur d'Inter (mesurée sur des textes du site), pour
    qu'aucune ligne ne se coupe autrement quand Inter arrive. iPhone, Mac et Windows utilisent l'Arial ajustée de next/font. */
@@ -10,8 +12,13 @@
 /*
  * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
  * en `lab()` (0,6 Ko de plus sur chaque écran). Une couleur ajoutée sans figurer ici marche quand même.
+ *
+ * « inline » (audit 360°, C10-050) : la valeur est écrite directement dans la classe. Une couleur fixe avec une opacité (`bg-white/20`) était
+ * livrée deux fois, en clair puis en `color-mix()`, pour le même rendu : 0,3 Ko de moins sur chaque écran. À réserver aux
+ * couleurs qui ne changent jamais : celles d'un thème ou d'un module restent dans les autres blocs.
  */
-@theme {
+@theme inline {
+  --color-white: #fff; --color-black: #000; --color-night: #081a3a; --color-coal: #1d1a1b;
   --color-red-500: #fb2c36; --color-red-600: #e40014; --color-orange-500: #fe6e00;
   --color-orange-700: #c53c00; --color-amber-500: #f99c00; --color-amber-800: #953d00;
   --color-yellow-500: #edb200; --color-green-700: #008138; --color-green-800: #016630;
@@ -188,7 +195,6 @@
   --color-navy-mist: #eaf0fa;
   --color-navy-tint: #dce6f5;
   --color-navy-dot: #6b8fc4;
-  --color-night: #081a3a;
   --color-night-2: #06142e;
   --color-night-3: #0b2147;
   --color-sky: #2f6db5;
@@ -199,7 +205,6 @@
   --color-violet: #6b5bb5;
   --color-violet-ink: #4b3a7a;
   --color-violet-soft: #e6e0f3;
-  --color-coal: #1d1a1b;
   --color-stone: #b4b4b8;
 }
 

@@ -97,7 +97,7 @@ beforeAll(async () => {
     })
   ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
-  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", meta);
+  const s = await acceptInvite(g.token!, "MotDePasse-Essai-1", meta);
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
   shiftId = (
     await createShift(A.ctx, {

@@ -123,6 +123,18 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         text: "Le résultat publié par l'État sur Alim'confiance est lu chaque semaine à partir de votre SIRET, sans rien modifier.",
       },
       {
+        title: "Nuisibles et laboratoire",
+        text: "Le contrat, les passages prévus et chaque compte rendu, avec le bon ou le rapport en photo. Tout rejoint le dossier de contrôle.",
+      },
+      {
+        title: "Formation et thermomètres",
+        text: "La formation à l'hygiène de l'équipe et la vérification de vos thermomètres sont suivies au même endroit.",
+      },
+      {
+        title: "Un client malade",
+        text: "Vous notez le repas et les symptômes, sans aucun nom : ALTAIR rappelle quoi faire. C'est vous qui prévenez les autorités.",
+      },
+      {
         title: "Enregistrements inaltérables",
         text: "Chaque saisie est horodatée, signée et ne peut plus être modifiée : une correction s'ajoute, elle n'efface rien.",
       },
@@ -217,6 +229,14 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Pointeuse et émargement",
         text: "Sur la tablette de l'établissement, sans code à retenir : une signature, et l'heure est enregistrée. La photo de contrôle se règle, et les écarts avec le planning ressortent jour par jour.",
+      },
+      {
+        title: "Pointage au téléphone",
+        text: "Une option que vous activez : le salarié pointe depuis son téléphone. Vous pouvez l'exiger sur place, dans une zone autour du restaurant : ALTAIR garde la distance, jamais sa position.",
+      },
+      {
+        title: "Embauche en huit champs",
+        text: "Vous saisissez l'essentiel du contrat. Le salarié complète sa fiche depuis son téléphone, et la déclaration d'embauche se prépare avec ces informations.",
       },
       {
         title: "Fiche salarié et contrats",
@@ -395,7 +415,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Instagram et Facebook",
-        text: "Une fois votre page reliée : vos publications et leurs statistiques depuis ALTAIR.",
+        text: "Une fois votre page reliée : vos publications, les réponses aux commentaires et vos statistiques, depuis ALTAIR.",
       },
       {
         title: "Votre page de réservation",
@@ -485,7 +505,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Trésorerie et charges fixes",
-        text: "Le solde lu dans Pennylane, et le bail, l'énergie ou l'assurance reconnus tout seuls ; vous complétez seulement ce qui manque.",
+        text: "Le solde lu dans Pennylane, et le bail, l'énergie ou l'assurance reconnus tout seuls ; vous complétez seulement ce qui manque. Les commissions des plateformes de livraison comptent dans le résultat.",
       },
       {
         title: "Prévisions",
@@ -669,7 +689,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Restaurants comparés",
-        text: "Demandez à IA.LTAIR quel restaurant gagne le plus : il les classe, et dit quand il manque des données pour trancher.",
+        text: "Hygiène du jour, coût matière, bénéfice : trois tableaux où vos restaurants sont côte à côte. Et IA.LTAIR répond à « Quel restaurant gagne le plus ? ».",
       },
     ],
     useCases: [

@@ -24,7 +24,7 @@ describe("anciens avis : bouton et confirmation", () => {
 });
 
 describe("réponse automatique : avis 1 et 2 ★ (CA21-04)", () => {
-  const held = (text: string, rating = 1) => checkAutoReply({ rating, text }, "Merci pour votre avis.", "fr").hold;
+  const held = (text: string, rating = 1) => checkAutoReply({ rating, text }, "Merci pour votre avis.").hold;
 
   it("retient les avis graves, même jamais prévus par une liste", () => {
     for (const t of [
@@ -58,9 +58,10 @@ describe("réponse automatique : avis 1 et 2 ★ (CA21-04)", () => {
       "Ils font travailler des sans-papiers",
       "Un pansement dans mes pâtes",
       "Mon chien est mort après avoir léché leurs restes",
-      "サービスが悪い",
     ])
       expect(held(t), t).not.toEqual([]);
+    // Un reproche ordinaire dans une autre langue part sans relecture (Jonas, 25/12/2026).
+    expect(held("サービスが悪い")).toEqual([]);
   });
 
   it("laisse partir les reproches ordinaires", () => {
@@ -79,21 +80,18 @@ describe("réponse automatique : avis 1 et 2 ★ (CA21-04)", () => {
       "Nous avions réservé, mais la table n'était pas prête.",
       null,
     ])
-      expect(checkAutoReply({ rating: 2, text: t }, "Merci pour votre avis.", "fr").hold, t ?? "sans texte").toEqual(
-        [],
-      );
+      expect(checkAutoReply({ rating: 2, text: t }, "Merci pour votre avis.").hold, t ?? "sans texte").toEqual([]);
     expect(
       checkAutoReply(
         { rating: 1, text: "Food was cold and the waiter was slow, very overpriced." },
         "Thank you for your review.",
-        "en",
       ).hold,
     ).toEqual([]);
   });
 
   it("juge un avis traduit sur sa traduction et cite les mots en cause", () => {
     const r = { rating: 1, text: "Comida fría", translation: "Plat froid" };
-    expect(checkAutoReply(r, "Merci.", "fr").hold).toEqual([]);
+    expect(checkAutoReply(r, "Merci.").hold).toEqual([]);
     expect(held("Le serveur portait un masque de clown")[0]).toContain("« portait », « masque », « clown »");
   });
 

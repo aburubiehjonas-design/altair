@@ -3,6 +3,7 @@
  * « prix au kilo si 250 g coûtent 4 € ». Aucune donnée lue, aucun flottant : `Money` et `D`.
  */
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
+import { BENCHMARKS } from "@/lib/finance/explain";
 import type { Calcul } from "./savoir";
 
 const N = "(\\d{1,9}(?:,\\d{1,4})?)";
@@ -22,8 +23,8 @@ const heures = (d: D) => {
   return `${dit(minutes.minus(reste).div(60))} h${reste.isZero() ? "" : ` ${reste.toString().padStart(2, "0")}`}`;
 };
 const eur = (d: D) => formatEUR(Money.of(d.toFixed(4)).round());
-const FIN =
-  "(?: (?:ca |cela )?(?:fait|donne|represente|coute|font)(?: combien| quoi)?(?: en tout| au total)?| combien| en tout| au total)*$";
+/** Chaque suite de mots ne se lit que d'une façon : deux lectures possibles, répétées, bloquaient le calcul sans fin. */
+const FIN = "(?: (?:(?:ca |cela )?(?:fait|donne|represente|coute|font)|combien|quoi|en tout|au total))*$";
 const DEBUT =
   "^(?:et |si |combien (?:font |fait |coutent |coute )?|j ai vendu |je vends |on vend |on a vendu |calcule )*";
 
@@ -46,7 +47,7 @@ const REGLES: readonly Regle[] = [
   // « 80 plats à 15 € ça fait combien »
   [
     new RegExp(
-      `${DEBUT}${N} (?!(?:h|heures?|%|€|euros?|personnes?|kg|kilos?|g|grammes?|jours?|mois|ans?) )([a-z]{3,}) a ${N}${E}(?: (ht|ttc))?${FIN}`,
+      `${DEBUT}${N} (?!(?:h|heures?|%|€|euros?|personnes?|kg|kilos?|g|grammes?|jours?|mois|ans?) )([a-z]{3,}) (?:a |payee?s? )${N}${E}(?: (ht|ttc))?${FIN}`,
     ),
     (m) => ({
       titre: "Total",
@@ -191,6 +192,186 @@ const REGLES: readonly Regle[] = [
         detail: [`100 ÷ ${dit(k)} = ${dit(new D(100).div(k), 4)}`],
       };
     },
+  ],
+  // « Un plat à 15 € TTC avec 30 % de coût matière, je peux dépenser combien », « combien doit me coûter un plat vendu 20 € »
+  [
+    new RegExp(
+      `^(?:combien (?:doit|peut|devrait) (?:me )?couter (?:un |une |ce |mon )?(?:\\w+ ){1,2}|cout (?:matiere )?max(?:imum|imal)? (?:pour |d )(?:un |une )?(?:\\w+ ){1,2}|(?:un |une )?(?:\\w+ ){1,2})(?:vendue? |a )+${N}${E}(?: (ht|ttc))?(?: (?:avec |pour |a )${N} ?%(?: de (?:cout matiere|matiere|food cost|cout))?)?(?: (?:je |on )(?:peux|peut|dois) (?:depenser|mettre|acheter|payer) combien(?: de (?:matiere|marchandises?))?| (?:il )?doit (?:me )?couter combien)?$`,
+    ),
+    (m) => {
+      const demande = /couter|cout |depenser|mettre|acheter|payer/.test(m[0]);
+      if (!demande) return null;
+      const taux = m[3] ? lire(m[3]) : BENCHMARKS.materialPct;
+      const ht = m[2] === "ht" ? lire(m[1]!) : lire(m[1]!).div("1.1");
+      return {
+        titre: "Coût matière à ne pas dépasser",
+        texte: `${eur(ht.times(taux).div(100))} HT de marchandises au plus, pour rester à ${dit(taux)} % de coût matière.`,
+        detail: [
+          m[2] === "ht"
+            ? `Prix de vente : ${eur(ht)} HT`
+            : `Prix de vente : ${eur(lire(m[1]!))} TTC, soit ${eur(ht)} HT avec une TVA de 10 %`,
+          ...(m[3] ? [] : ["30 % est le repère courant, pas une règle : écrivez votre taux pour le changer."]),
+        ],
+      };
+    },
+  ],
+  // « 1 200 € de charges et 65 % de marge, il faut vendre combien »
+  [
+    new RegExp(
+      `^(?:avec |j ai |si j ai |pour )?${N}${E}(?: de)? (?:charges?|frais|couts?)(?: fixes)?(?: par mois)? (?:et |avec )(?:une marge (?:de |a ))?${N} ?%(?: de marge)? (?:(?:combien )?(?:je |il |on )?(?:dois|doit|faut)(?: je| il)? (?:vendre|faire)(?: combien)?|combien (?:vendre|de ventes))$`,
+    ),
+    (m) => {
+      const marge = lire(m[2]!);
+      if (marge.isZero() || marge.gt(100)) return null;
+      return {
+        titre: "Ventes à faire",
+        texte: `${eur(lire(m[1]!).div(marge).times(100))} HT de ventes pour couvrir ${eur(lire(m[1]!))} de charges.`,
+        detail: [`${eur(lire(m[1]!))} ÷ ${dit(marge)} % de marge`],
+      };
+    },
+  ],
+  // « 180 € de recette pour 12 couverts, ça fait quel ticket moyen »
+  [
+    new RegExp(
+      `^${N}${E}(?: (ht|ttc))?(?: de (?:recettes?|ventes?|ca|chiffre))? (?:pour|avec|sur|a) ${N} (?:couverts?|clients?|personnes?|tables?)(?: (?:ca |cela )?(?:fait|donne) (?:quel (?:ticket|panier)(?: moyen)?|combien(?: par (?:couvert|client|personne|tete|table))?)| (?:quel )?(?:ticket|panier) moyen)?$`,
+    ),
+    (m) => {
+      const n = lire(m[3]!);
+      if (n.isZero()) return null;
+      return {
+        titre: "Montant par personne",
+        texte: `${eur(lire(m[1]!).div(n))}${m[2] ? ` ${m[2].toUpperCase()}` : ""} chacun.`,
+        detail: [`${eur(lire(m[1]!))} ÷ ${dit(n)}`],
+      };
+    },
+  ],
+  // « Partager 450 € de pourboires entre 6 »
+  [
+    new RegExp(
+      `^(?:je |on )?(?:partager?|diviser?|repartir|partage|divise|repartis) ${N}${E}?(?: de \\w+)? (?:entre|par|en) ${N}(?: (?:personnes?|salaries?|serveurs?|employes?|parts?))?${FIN}`,
+    ),
+    (m) => {
+      const n = lire(m[2]!);
+      return n.isZero()
+        ? null
+        : {
+            titre: "Partage",
+            texte: `${eur(lire(m[1]!).div(n))} chacun.`,
+            detail: [`${eur(lire(m[1]!))} ÷ ${dit(n)}`],
+          };
+    },
+  ],
+  // « 300 € de matière pour 1 000 € de ventes, ça fait quel ratio »
+  [
+    new RegExp(
+      `^${N}${E}(?: de)? (matieres?|marchandises?|achats?|personnel|salaires?|loyer|charges?)(?: premieres?)? (?:pour|sur) ${N}${E}(?: ht)?(?: de (?:ventes?|ca|chiffre))?(?: (?:ca |cela )?(?:fait|donne) (?:quel (?:ratio|pourcentage|taux)|combien(?: (?:de|en) (?:pour ?cents?|%|pourcentage))?))?$`,
+    ),
+    (m) => {
+      const v = lire(m[3]!);
+      if (v.isZero()) return null;
+      return {
+        titre: "Part des ventes",
+        texte: `${dit(lire(m[1]!).div(v).times(100), 1)} % des ventes.`,
+        detail: [`${eur(lire(m[1]!))} ÷ ${eur(v)}, à compter tous les deux hors taxes`],
+      };
+    },
+  ],
+  // « Le chiffre est passé de 8 000 à 9 200, ça fait combien en pourcentage »
+  [
+    new RegExp(
+      `(?:^| )(?:passe\\w*|monte\\w*|descendu\\w*|baisse\\w*|augmente\\w*|entre) (?:de )?${N}${E}? (?:a|et) ${N}${E}? (?:(?:ca|cela) (?:fait|donne|represente) )?(?:combien|quel(?:le)?)(?: (?:en|de|d))?(?: (?:pour ?cents?|%|pourcentage|hausse|baisse|evolution))+$`,
+    ),
+    (m) => {
+      const [avant, apres] = [lire(m[1]!), lire(m[2]!)];
+      if (avant.isZero()) return null;
+      const p = apres.minus(avant).div(avant).times(100);
+      return {
+        titre: "Évolution",
+        texte: p.isZero() ? "Aucun changement." : `${p.gt(0) ? "Hausse" : "Baisse"} de ${dit(p.abs(), 1)} %.`,
+        detail: [`(${dit(apres)} − ${dit(avant)}) ÷ ${dit(avant)}`],
+      };
+    },
+  ],
+  // « Combien d'heures entre 17h30 et 23h15 » ; après minuit, la fin est le lendemain.
+  [
+    /^(?:combien (?:d heures?|de temps)(?: (?:ca fait|il y a|font))? )?(?:entre|de) (\d{1,2}) ?h ?(\d{2})? (?:et|a|jusqu a) (\d{1,2}) ?h ?(\d{2})?(?: combien (?:d heures?|de temps)| (?:ca |cela )?(?:fait|donne) (?:combien(?: d heures?)?|quelle duree))?$/,
+    (m) => {
+      if (!/combien|duree/.test(m[0])) return null;
+      const min = (h: string, mn?: string) =>
+        lire(h)
+          .times(60)
+          .plus(lire(mn ?? "0"));
+      const [debut, fin] = [min(m[1]!, m[2]), min(m[3]!, m[4])];
+      if (debut.gt(1440) || fin.gt(1440) || lire(m[2] ?? "0").gt(59) || lire(m[4] ?? "0").gt(59)) return null;
+      const lendemain = fin.lte(debut);
+      return {
+        titre: "Durée",
+        texte: `${heures(
+          fin
+            .minus(debut)
+            .plus(lendemain ? 1440 : 0)
+            .div(60),
+        )}${lendemain ? ", fin le lendemain" : ""}, pause comprise.`,
+        detail: [],
+      };
+    },
+  ],
+  // « Une bouteille de 75 cl fait combien de verres de 12 cl »
+  [
+    new RegExp(
+      `^(?:avec )?(?:combien de verres (?:de |a )${N} ?cl (?:dans|avec|pour) )?(?:une |la )?(?:bouteille|bib|fut|litron|magnum)(?: de)? ${N} ?(cl|l|litres?)(?: a ${N}${E})?(?: (?:ca )?(?:fait|donne|contient) combien de verres (?:de |a )${N} ?cl)?$`,
+    ),
+    (m) => {
+      const verre = m[1] ?? m[5];
+      if (!verre || lire(verre).isZero()) return null;
+      const total = lire(m[2]!).times(m[3] === "cl" ? 1 : 100);
+      const n = total.div(lire(verre)).toDecimalPlaces(0, D.ROUND_DOWN);
+      if (n.isZero()) return null;
+      return {
+        titre: "Verres par bouteille",
+        texte: `${pluriel(n, "verre")} de ${dit(lire(verre))} cl${m[4] ? `, soit ${eur(lire(m[4]).div(n))} de coût par verre` : ""}.`,
+        detail: [`${dit(total)} cl ÷ ${dit(lire(verre))} cl, il reste ${dit(total.minus(n.times(lire(verre))))} cl`],
+      };
+    },
+  ],
+  // « Combien de TVA sur 3 500 € de ventes TTC à 10 % »
+  [
+    new RegExp(`^combien de tva (?:sur|dans|pour) ${N}${E}(?: de \\w+)? (ht|ttc)(?: a)? ${N} ?%$`),
+    (m) => {
+      const base = lire(m[1]!);
+      const taux = lire(m[3]!);
+      const tva = m[2] === "ht" ? base.times(taux).div(100) : base.minus(base.div(taux.div(100).plus(1)));
+      return {
+        titre: "TVA",
+        texte: `${eur(tva)} de TVA dans ${eur(base)} ${m[2]!.toUpperCase()} à ${dit(taux)} %.`,
+        detail: [],
+      };
+    },
+  ],
+  // « 5 % de remise sur une note de 240 € »
+  [
+    new RegExp(
+      `^${N} ?% de (?:remise|reduction|rabais) (?:sur|pour) (?:une |un |la )?(?:\\w+ (?:de |a ))?${N}${E}?${FIN}`,
+    ),
+    (m) => {
+      const r = lire(m[2]!).times(lire(m[1]!)).div(100);
+      return {
+        titre: "Remise",
+        texte: `Il reste ${eur(lire(m[2]!).minus(r))} à payer : la remise est de ${eur(r)}.`,
+        detail: [],
+      };
+    },
+  ],
+  // « Prix HT d'un menu à 25 € » : un prix de carte est TTC.
+  [
+    new RegExp(
+      `^(?:quel est )?(?:le )?prix ht (?:d un |d une |du |de la |pour un |pour une )(?:\\w+ ){1,2}(?:a |vendue? )+${N}${E}(?: ttc)?$`,
+    ),
+    (m) => ({
+      titre: "Du TTC au HT",
+      texte: `${eur(lire(m[1]!).div("1.1"))} HT avec une TVA de 10 %, ou ${eur(lire(m[1]!).div("1.2"))} HT pour de l'alcool (20 %).`,
+      detail: ["Un prix de carte est lu TTC."],
+    }),
   ],
 ];
 

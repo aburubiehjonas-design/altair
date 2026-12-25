@@ -77,4 +77,24 @@ describe("Import de fiches : nombres écrits avec leur mot (C03-214)", () => {
     const [r] = extractRecipes([head, ["Fond", "8 à 10", "", "", "Beurre", "150 g"]]).recipes;
     expect(r!.issues?.[0]).toContain("8 à 10");
   });
+  it("texte après l'unité : jamais perdue en silence, et le décilitre est lu (C03-227)", () => {
+    const read = (c: string, unit = "kg", column = "") => {
+      const r = extractInventoryRows([
+        ["Désignation", "Quantité", "Unité"],
+        ["Beurre", c, column],
+      ]).rows[0]!;
+      return r.quantity && importedStock({ name: "Beurre", unit, packSize: null }, r.quantity, r.unit).quantity;
+    };
+    expect(["500g (2 sachets)", "5 kg environ", "0,5kg.", "3 (frigo)"].map((c) => read(c))).toEqual([
+      "0.5",
+      "5",
+      "0.5",
+      "3",
+    ]);
+    expect(["1 kg 500", "2 colis de 6", "4 à 5 kg", "4 a 5 kg", "17 dl", "4 sachets"].map((c) => read(c))).toEqual(
+      Array(6).fill(null),
+    );
+    expect([read("17 dl", "L"), read("17", "L", "dl"), read("4 sachets", "sachet")]).toEqual(["1.7", "1.7", "4"]);
+    expect([read("1.2E-2"), read("500", "kg", "g"), read("1 250,5")]).toEqual(["0.012", "0.5", "1250.5"]);
+  });
 });

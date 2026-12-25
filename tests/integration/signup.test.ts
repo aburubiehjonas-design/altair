@@ -549,6 +549,14 @@ describe("inscriptions jamais confirmées (C12-067)", () => {
     expect(await registerRestaurant(input("oublie@test.local"), META, guard())).toMatchObject({ ok: true });
   });
 
+  it("renvois demandés ensemble : la limite par compte tient (C13-128)", async () => {
+    await registerRestaurant(input("rafale@test.local"), META, guard());
+    const deja = await outboxTo("rafale@test.local");
+    await Promise.all(Array.from({ length: 6 }, () => resendVerification("rafale@test.local", META)));
+    expect(deja).toBe(1);
+    expect(await outboxTo("rafale@test.local")).toBe(SIGNUP_LIMITS.verifyPerUserHour);
+  });
+
   it("adresse confirmée pendant le nettoyage : le compte, le restaurant et les sessions restent intacts", async () => {
     await inscrit("tardif@test.local", "Tardif SAS");
     const { u, orgId } = await compte("tardif@test.local");

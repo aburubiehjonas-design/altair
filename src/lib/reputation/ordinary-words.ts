@@ -133,6 +133,9 @@ const known = (w: string) =>
 const ALARMING =
   /[\u{1F922}\u{1F92E}\u{1F912}\u{1F915}\u{1FAB3}\u{1F400}\u{1F401}\u{1FAB0}\u{1FAB1}\u{1F691}\u{1F480}\u{1FA78}\u2620]/gu;
 
+/** Emoji de nausée, de secours, de sang… : compris dans toutes les langues. */
+export const alarmingEmoji = (text: string) => (text.match(ALARMING) ?? []).length > 0;
+
 /** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée », « pas mal ». */
 const HARMLESS =
   /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;

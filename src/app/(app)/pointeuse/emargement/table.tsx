@@ -459,7 +459,7 @@ export function EmargementTable({
                     <td className="px-3 py-3">{control(r)}</td>
                     <td className="px-3 py-3">{real(r)}</td>
                     <td className="whitespace-nowrap px-3 py-3 font-medium">
-                      {minutes !== null && minutes !== undefined ? dur(minutes) : "-"}
+                      {minutes !== null && minutes !== undefined ? dur(minutes) : "—"}
                     </td>
                     <td className="px-3 py-3">{status(r)}</td>
                     <td className="px-3 py-3">{see(r)}</td>

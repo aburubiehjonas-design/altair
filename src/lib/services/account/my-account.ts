@@ -101,8 +101,10 @@ export async function renameAccount(
   });
 }
 
-/** Dernières actions du journal reprises dans la copie des données. */
+/** Au plus, pour le journal comme pour les messages : les plus récents sont gardés et la copie le dit. */
 const EXPORT_JOURNAL_MAX = 5000;
+/** Une cellule Excel s'arrête à 32 767 caractères : au-delà, le fichier s'ouvrirait avec une erreur. */
+const CELLULE_MAX = 32_000;
 
 /** Copie lisible de ce qu'ALTAIR garde sur le compte lui-même (les données du restaurant ne sont pas les siennes). */
 export async function exportMyAccount(
@@ -118,7 +120,9 @@ export async function exportMyAccount(
       K = schema.knownDevices,
       P = schema.pushSubscriptions,
       N = schema.notificationPreferences,
-      L = schema.auditLog;
+      L = schema.auditLog,
+      C = schema.aiConversations,
+      I = schema.aiMessages;
     const [members, sessions, devices, pushes, prefs, talks, logs] = await Promise.all([
       dbx
         .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
@@ -135,10 +139,12 @@ export async function exportMyAccount(
       dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
       dbx.select().from(N).where(eq(N.userId, userId)).orderBy(asc(N.category), asc(N.channel)),
       dbx
-        .select({ title: schema.aiConversations.title, at: schema.aiConversations.updatedAt })
-        .from(schema.aiConversations)
-        .where(eq(schema.aiConversations.userId, userId))
-        .orderBy(desc(schema.aiConversations.updatedAt)),
+        .select({ title: C.title, role: I.role, content: I.content, at: I.createdAt, debut: C.createdAt })
+        .from(C)
+        .leftJoin(I, eq(I.conversationId, C.id))
+        .where(eq(C.userId, userId))
+        .orderBy(desc(C.updatedAt), asc(I.createdAt), desc(I.role))
+        .limit(EXPORT_JOURNAL_MAX),
       dbx
         .select({ action: L.action, at: L.createdAt, ip: L.ip })
         .from(L)
@@ -169,8 +175,16 @@ export async function exportMyAccount(
       ...devices.map((x) => ["Appareil connu", x.label, x.lastIp, d(x.lastSeenAt)]),
       ...pushes.map((x) => ["Notifications sur appareil", x.label, null, d(x.at)]),
       ...prefs.map((x) => ["Choix de notification", `${x.category} · ${x.channel}`, x.enabled ? "Oui" : "Non", null]),
-      ...talks.map((x) => ["Conversation avec IA.LTAIR", x.title, null, d(x.at)]),
+      ...talks.map((x) => [
+        "Conversation avec IA.LTAIR",
+        x.title,
+        x.content && `${x.role === "user" ? "Vous" : "IA.LTAIR"} : ${x.content}`.slice(0, CELLULE_MAX),
+        d(x.at ?? x.debut),
+      ]),
       ...logs.map((x) => ["Journal", describeAction(x.action).label, x.ip, d(x.at)]),
+      ...(logs.length === EXPORT_JOURNAL_MAX
+        ? [["Journal", `Seules les ${EXPORT_JOURNAL_MAX} dernières actions sont reprises`, null, null]]
+        : []),
     ];
     return { head: ["Rubrique", "Élément", "Détail", "Date"], rows };
   });

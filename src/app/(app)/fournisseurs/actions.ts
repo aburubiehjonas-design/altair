@@ -47,6 +47,7 @@ import {
 } from "@/lib/services/purchasing/supplier-package";
 import { readSupplierPackage } from "@/lib/purchasing/supplier-package";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asBoolean, asForm, asNumber, asOptionalText, asText, asTexts } from "@/lib/web/action-args";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
@@ -96,7 +97,7 @@ export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<Lo
     else {
       if (!(file instanceof File) || !file.size)
         return { status: "error", message: "Choisissez une image (PNG, JPEG ou WebP)." };
-      await saveSupplierLogo(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+      await saveSupplierLogo(s.ctx, id, await octetsRecus(file));
     }
   } catch (e) {
     if (e instanceof SupplierLogoError || e instanceof PermissionDeniedError)
@@ -122,7 +123,7 @@ async function filesOf(f: FormData) {
     .getAll("files")
     .filter((x): x is File => x instanceof File && x.size > 0)
     .slice(0, 5);
-  return Promise.all(list.map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })));
+  return Promise.all(list.map(async (x) => ({ name: x.name, bytes: await octetsRecus(x) })));
 }
 const importError = (e: unknown): CatalogueState => {
   if (e instanceof SupplierImportError || e instanceof PriceListError || e instanceof PermissionDeniedError)
@@ -183,7 +184,7 @@ async function packageOf(f: FormData) {
   const file = f.get("file");
   if (!(file instanceof File) || !file.size)
     throw new SupplierPackageError("Déposez le fichier .zip exporté depuis l'autre établissement.");
-  return { name: file.name, pkg: readSupplierPackage(new Uint8Array(await file.arrayBuffer())) };
+  return { name: file.name, pkg: readSupplierPackage(await octetsRecus(file)) };
 }
 const packageError = (e: unknown): PackageState => {
   if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError)

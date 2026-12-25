@@ -42,6 +42,7 @@ export async function togglePreferenceAction(category: string, channel: string, 
   const s = await requirePage();
   return guard(async () => {
     await setPreference(s.ctx, { category, channel: channel as "email", enabled });
+    revalidatePath("/mon-planning/notifications/reglages");
     return enabled ? "Activé." : "Désactivé.";
   }, "/notifications/preferences");
 }

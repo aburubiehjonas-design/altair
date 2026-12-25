@@ -12,7 +12,12 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  reachedSomeone,
+} from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { Money } from "@/lib/finance/money";
@@ -416,7 +421,7 @@ async function alertBudget(
     if (last?.month === month && last.budget === b!.v && (last.level === level || last.level === "depasse")) return;
     const users = await membersWith(tx, c.organizationId, "marketing.manage", est);
     await settleNotifications(tx, c.organizationId, { kinds: ["publicite_budget"], href });
-    await dispatchNotification(tx, c.organizationId, users, {
+    const r = await dispatchNotification(tx, c.organizationId, users, {
       category: "publicite",
       kind: "publicite_budget",
       title:
@@ -425,6 +430,8 @@ async function alertBudget(
       href,
       establishmentId: est,
     });
+    // Sujet coupé par tous (C16-127) : rien n'est noté, l'alerte partira s'il est rallumé dans le mois.
+    if (!reachedSomeone(r)) return;
     await tx
       .update(IC)
       .set({
