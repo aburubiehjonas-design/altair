@@ -10,6 +10,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import {
   TRADE_CODES,
   companyKey,
+  addressGaps,
   formatPhone,
   tradeFromApe,
   tradeFromDocument,
@@ -61,7 +62,7 @@ export const contactSchema = z
       c.addIssue({
         code: "custom",
         path: ["phone"],
-        message: "Téléphone illisible : écrivez par exemple 01 23 45 67 89.",
+        message: "Téléphone illisible ou incomplet : écrivez par exemple 01 23 45 67 89.",
       });
     if (!v.phone && !v.email)
       c.addIssue({ code: "custom", path: ["phone"], message: "Indiquez un téléphone ou un e-mail." });
@@ -231,7 +232,16 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
   for (const d of documents)
     if ((levels as string[]).includes(d.sensitivity)) lead(d.name, tradeFromDocument(d.category), "vos documents");
   for (const x of [...interventions, ...quotes]) lead(x.name, "materiel", "la maintenance");
-  return { contacts, linked, leads };
+  return {
+    contacts,
+    linked,
+    leads,
+    // Ce qui rendrait la fiche urgences fausse une fois imprimée.
+    sheetGaps: {
+      address: addressGaps(est),
+      phones: contacts.filter((c) => c.urgent && c.phone && !formatPhone(c.phone)).map((c) => c.name),
+    },
+  };
 }
 
 /** Nombres de la vue d'ensemble. */
@@ -250,6 +260,7 @@ export async function emergencySheet(ctx: AccessContext, establishmentId: string
   return {
     establishment: est.name,
     address: [est.addressLine, [est.postalCode, est.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null,
+    missing: addressGaps(est),
     contacts,
   };
 }
