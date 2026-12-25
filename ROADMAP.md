@@ -9,6 +9,10 @@
 **25/12/2026 (v0.2100)** : Cybersécurité, audit 360°, tour 48 : le même geste fait deux fois au même instant, essayé sur 694 fonctions (C13-127 à C13-129).
 
 - v0.2106.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 44. Secouristes et formations à la sécurité au registre, avec rappels sans nom (C06-153).
+**25/12/2026 (v0.2107)** : Aide, tour 41 : la recherche compare le sens de la question à environ 700 phrases de tous les jours, sans service extérieur.
+
+**25/12/2026 (v0.2135)** : Aide, tour 40 : le sujet de la question compte plus que le verbe, mot inconnu dit franchement, « œuf » et « bœuf » bien lus.
+
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
 **25/12/2026 (v0.2057)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.
