@@ -7,7 +7,7 @@
 import { allFor } from "@/lib/db/concurrency";
 import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   FORECAST_MAX_DAYS,
   computeBreakEven,
@@ -26,6 +26,7 @@ import { missingSales, salesHoles, type LateSales, type SalesHole } from "@/lib/
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { listSalesTotals } from "@/lib/services/finance/sales";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -96,6 +97,35 @@ export async function lateSalesOn(
   dbx: DB = defaultDb,
 ): Promise<LateSales[]> {
   return (await salesArrivals(ctx, establishmentIds, period, today, dbx)).late;
+}
+
+/** La même lecture avec le seul droit de voir les ventes : pages et réponses de ventes, sans accès à la finance (C19-177). */
+export async function lateSalesSeen(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  today: string,
+): Promise<LateSales[]> {
+  if (!hasPermission(ctx, "sales.view") || !establishmentIds.length) return [];
+  const yesterday = addDays(today, -1);
+  const closed = { from: period.from, to: period.to < yesterday ? period.to : yesterday };
+  if (closed.to < closed.from) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id);
+  const totals = await listSalesTotals(ctx, establishmentIds, {
+    from: addDays(closed.to, -LATE_SALES_DAYS),
+    to: yesterday,
+  });
+  const rows = totals.map((r) => ({
+    establishmentId: r.establishmentId,
+    date: r.businessDate,
+    amountHt: r.amountHt,
+    covers: r.covers,
+    status: r.dataStatus,
+  }));
+  // Rien en retard sans même compter les fermetures notées : pas de seconde lecture.
+  if (!missingSales(rows, establishmentIds, closed, []).length) return [];
+  const noted = await enteredClosuresUnchecked(ctx, establishmentIds, closed, defaultDb);
+  return missingSales(rows, establishmentIds, closed, noted);
 }
 
 /** Ventes en retard et trous au milieu des ventes (C19-128), lus ensemble. */

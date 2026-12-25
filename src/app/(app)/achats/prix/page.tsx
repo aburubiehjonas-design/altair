@@ -12,7 +12,7 @@ import { FigureInline } from "@/components/finance/figure";
 import { Button, Card, CardTitle, EmptyState, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { pageParam, param } from "@/lib/web/params";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Historique des prix" };
@@ -30,7 +30,7 @@ export default async function PricesPage({
   const q = param(sp.q).trim();
   const [tracked, rises] = await Promise.all([listTrackedItems(s.ctx), organizationPriceRises(s.ctx, todayParis())]);
   const { control } = rises;
-  const items = q ? tracked.filter((i) => trouve(i.name, q) || trouve(i.last.supplier, q)) : tracked;
+  const items = q ? tracked.filter((i) => trouveMots(`${i.name} ${i.last.supplier ?? ""}`, q)) : tracked;
   const pages = Math.max(1, Math.ceil(items.length / PAGE));
   const page = pageParam(sp.p, pages);
   const shown = items.slice((page - 1) * PAGE, page * PAGE);

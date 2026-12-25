@@ -274,6 +274,16 @@ describe("lien d'un e-mail pour une personne de plusieurs sociétés", () => {
     for (const same of [`${site}/bienvenue#jeton=x`, "https://exemple.fr/haccp", `${site}/`, site])
       expect(linksToCompany(same, site, org)).toBe(same);
   });
+  it("lien vers un endroit de la page : il ouvre aussi la bonne société, et l'alerte devient lue", () => {
+    const id = "77777777-2222-4333-8444-555555555555";
+    const page = "/administratif/pannes/1?noter=1#interventions";
+    const said = linksToNotice(`Voir ${site}${page}.`, site, page, id);
+    expect(said).toBe(`Voir ${site}/administratif/pannes/1?noter=1&avis=${id}#interventions.`);
+    expect(linksToCompany(`${site}/facebook#en-echec`, site, org)).toBe(`${site}/facebook?${soc}#en-echec`);
+    // Après une connexion : la page, son ancre et l'alerte.
+    const back = companyReturnPath(null, "/facebook#en-echec", id)!;
+    expect(returnTarget(back.split("/").at(-1)!)).toEqual({ to: "/facebook#en-echec", notice: id });
+  });
   it("l'adresse reçue ouvre la société puis la même page", () => {
     const u = new URL(linksToCompany(`${site}/planning?d=2026-12-24`, site, org));
     const q = new URL(companySwitchUrl(u.pathname, u.searchParams)!, site).searchParams;

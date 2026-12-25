@@ -31,6 +31,8 @@ import {
   saveOrderDraft,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { supplierUsage } from "@/lib/services/purchasing/supplier-usage";
+import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -425,5 +427,53 @@ describe("Brouillon chez un fournisseur archivé (audits, tour 40)", () => {
     await setSupplierArchived(A.ctx, ferme, false);
     expect(await proposes()).toBe(true);
     expect(await sendOrder(A.ctx, id)).toMatch(/^BC-/);
+  });
+});
+
+describe("Archiver un fournisseur encore utilisé (appli Commande, tour 48)", () => {
+  it("compte ce qui est en cours, sans rien voir d'une autre société ; l'attendu se reçoit encore après", async () => {
+    const primeur = (await createSupplier(A.ctx, { name: "Primeur du Test" })).id;
+    expect(await supplierUsage(A.ctx, primeur)).toEqual({ pending: 0, drafts: 0, recurring: 0, onlyHere: 0 });
+    const poire = (
+      await createProduct(A.ctx, {
+        name: "Poire du test",
+        unit: "kg",
+        category: "food",
+        defaultSupplierId: primeur,
+        catalogPriceHt: "3",
+      })
+    ).id;
+    const order = async () => {
+      const id = (await createOrder(A.ctx, { establishmentId: est, supplierId: primeur, expectedDate: "2026-12-28" }))
+        .id;
+      await saveOrderDraft(A.ctx, id, {
+        expectedDate: "2026-12-28",
+        lines: [{ itemId: poire, amount: "2", unitPriceHt: "3" }],
+      });
+      return id;
+    };
+    const sent = await order();
+    await sendOrder(A.ctx, sent);
+    await order();
+    const template = (name: string, weekdays: number[]) =>
+      saveOrderTemplate(A.ctx, null, {
+        establishmentId: est,
+        supplierId: primeur,
+        name,
+        weekdays,
+        lines: [{ itemId: poire, amount: "2" }],
+      });
+    await template("Fruits du lundi", [1]);
+    // Modèle sans jour : jamais préparé tout seul, rien ne s'arrête.
+    await template("Fruits à la demande", []);
+    expect(await supplierUsage(A.ctx, primeur)).toEqual({ pending: 1, drafts: 1, recurring: 1, onlyHere: 1 });
+    expect(await supplierUsage(B.ctx, primeur)).toEqual({ pending: 0, drafts: 0, recurring: 0, onlyHere: 0 });
+    await setSupplierArchived(A.ctx, primeur, true);
+    const o = (await getOrder(A.ctx, sent))!;
+    await receiveOrder(A.ctx, sent, {
+      receivedDate: "2026-11-21",
+      lines: o.lines.map((l) => ({ lineId: l.line.id, receivedQuantity: "2", receivedUnitPriceHt: "3" })),
+    });
+    expect((await getOrder(A.ctx, sent))!.order.status).toBe("received");
   });
 });

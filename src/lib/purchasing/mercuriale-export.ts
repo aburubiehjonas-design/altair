@@ -7,6 +7,7 @@
  * `buildMercurialeExport`. Montants : chaînes décimales venues de la base, jamais de flottant ; prix comparé absent →
  * « Donnée manquante » (jamais 0).
  */
+import { searchRank } from "@/lib/purchasing/product-search";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
@@ -110,13 +111,16 @@ export function buildMercurialeExport(
   req: ExportRequest,
   ctx: { today: string; establishment: string },
 ): ExportTable | null {
-  const q = req.q?.toLowerCase() ?? "";
+  // Même recherche que la page Mercuriales : le fichier contient les lignes qu'elle montrait, ni plus ni moins.
+  const q = req.q?.trim() ?? "";
   let rows = all.filter(
     (r) =>
       !q ||
-      `${r.itemName} ${r.supplierName} ${r.offer.supplierRef ?? ""} ${r.offer.label ?? ""} ${r.family ?? ""}`
-        .toLowerCase()
-        .includes(q),
+      searchRank(
+        r.itemName,
+        `${r.supplierName} ${r.offer.supplierRef ?? ""} ${r.offer.label ?? ""} ${r.family ?? ""}`,
+        q,
+      ) !== null,
   );
   let what = "Toutes les mercuriales",
     target = "tout";

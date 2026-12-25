@@ -136,15 +136,16 @@ function CheckSheet({
         dispatch(f);
       }}
       data-thermo-sheet
+      className="flex max-h-[calc(100dvh-2.5rem)] flex-col"
     >
       <input type="hidden" name="thermometerId" value={thermometer.id} />
       <input type="hidden" name="measured" value={signedTemperature(neg, digits)} />
       <input type="hidden" name="performedBy" value={preparer} />
       <input type="hidden" name="action" value={bad ? action : ""} />
-      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4 [@media(max-height:480px)]:py-2">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Vérification dans l&apos;eau glacée</p>
-          <h2 className="text-xl font-bold leading-tight">{thermometer.name}</h2>
+          <h2 className="wrap-anywhere text-xl font-bold leading-tight">{thermometer.name}</h2>
         </div>
         <button
           type="button"
@@ -155,7 +156,7 @@ function CheckSheet({
           <X className="h-5 w-5" />
         </button>
       </div>
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
         <ol className="space-y-1.5 rounded-2xl bg-sky-500/[0.07] p-4 text-sm">
           {ICE_BATH_STEPS.map((t, i) => (
             <li key={i} className="flex gap-2">
@@ -272,7 +273,7 @@ function CheckSheet({
         </div>
         {s.status === "error" && <Alert tone="danger" title={s.message ?? "Erreur"} />}
       </div>
-      <div className="border-t border-border px-5 py-4">
+      <div className="shrink-0 border-t border-border px-5 py-4 [@media(max-height:480px)]:py-2">
         <button
           type="submit"
           disabled={pending || bad === null || (bad && !action) || needPreparer}

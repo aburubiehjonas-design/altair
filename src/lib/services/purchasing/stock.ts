@@ -5,7 +5,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { anyUuid } from "@/lib/db/uuid-list";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -358,13 +358,24 @@ export async function accessibleEstablishmentIds(ctx: AccessContext, dbx: DB) {
   return (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
 }
 
-/** Articles actifs de l'organisation (base des inventaires et des fiches techniques). */
-export async function listItems(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Articles actifs de l'organisation (base des inventaires et des fiches techniques). `keep` : articles à montrer même
+ * archivés, par exemple ceux déjà comptés dans un inventaire en cours, dont la valeur sera validée avec le reste.
+ */
+export async function listItems(ctx: AccessContext, dbx: DB = defaultDb, keep: readonly string[] = []) {
   assertPermission(ctx, "stock.view");
   return dbx
     .select()
     .from(schema.purchaseItems)
-    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
+    .where(
+      and(
+        eq(schema.purchaseItems.organizationId, ctx.organizationId),
+        or(
+          isNull(schema.purchaseItems.archivedAt),
+          keep.length ? inArray(schema.purchaseItems.id, [...keep]) : undefined,
+        ),
+      ),
+    )
     .orderBy(asc(schema.purchaseItems.category), asc(sql`lower(${schema.purchaseItems.name})`));
 }
 

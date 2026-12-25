@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paperMap } from "@/lib/pdf-engine/ocr-light";
+import { paperMap, whiteFrom } from "@/lib/pdf-engine/ocr-light";
 import { unreadLines, whereOn } from "@/lib/pdf-engine/ocr-unread";
 import { isBlankScan } from "@/lib/pdf-engine/page-raster";
 
@@ -33,6 +33,18 @@ describe("éclairage d'une page", () => {
     )!;
     expect(m.map[0]!).toBeLessThan(130);
     expect(m.map[m.w - 1]!).toBeGreaterThan(200);
+  });
+});
+
+describe("page surtout dans l'ombre", () => {
+  // Lettres et trois quarts de la page sous une ombre régulière : la même clarté partout, comme une carte noire.
+  const under = (ink: number) => page((x, y) => (y < 100 ? 238 : x % 40 < 8 && y % 40 < 10 ? ink : 50));
+  it("elle est éclaircie, une carte noire à lettres claires ne l'est pas", () => {
+    expect(paperMap(under(6), W, H)).not.toBeNull();
+    expect(paperMap(under(230), W, H)).toBeNull();
+  });
+  it("le grain n'est ramené au blanc que dans les zones très éclaircies", () => {
+    expect([1, 2, 4, 5, 12].map((g) => Number(whiteFrom(g).toFixed(2)))).toEqual([1, 1, 0.8, 0.7, 0.7]);
   });
 });
 

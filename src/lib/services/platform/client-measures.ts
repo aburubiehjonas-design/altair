@@ -17,7 +17,7 @@ export type ClientMetric = (typeof CLIENT_METRICS)[number];
 
 /** Chemin d'un écran sans identifiants : `/rh/salaries/3f2a…` → `/rh/salaries/:id`. Sans « ?… » ni « #… ». */
 export function normalizeRoute(path: string): string {
-  const bare = (path.split(/[?#]/)[0] || "/").slice(0, 400);
+  const bare = (path.replaceAll("\0", "").split(/[?#]/)[0] || "/").slice(0, 400);
   const segs = bare.split("/").map((s) => {
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return ":id";
     if (/^\d+$/.test(s)) return ":n";
@@ -39,6 +39,7 @@ export function clientPlatform(ua: string | null): { platform: "web" | "ios" | "
 /** Message d'erreur sans donnée personnelle reconnaissable : e-mails, numéros longs et identifiants masqués. */
 export function cleanErrorMessage(m: string): string {
   return m
+    .replaceAll("\0", " ") // refusé par PostgreSQL : un seul message perdait tout l'envoi (C14-114)
     .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "<e-mail>")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id")
     .replace(/\d[\d .-]{5,}\d/g, "<nombre>")
@@ -197,7 +198,8 @@ export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx
         message: C.message,
         route: C.route,
         platform: C.platform,
-        appVersion: sql<string | null>`max(${C.appVersion})`,
+        // Celle de la dernière erreur : comparée comme du texte, « 1.9 » passait devant « 1.10 » (C14-115).
+        appVersion: sql<string | null>`(array_agg(${C.appVersion} ORDER BY ${C.createdAt} DESC))[1]`,
         n: sql<number>`count(*)::int`,
         last: sql<Date>`max(${C.createdAt})`,
       })

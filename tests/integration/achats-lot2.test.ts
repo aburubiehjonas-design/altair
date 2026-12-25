@@ -78,6 +78,21 @@ describe("Habitudes de commande (A-14, A-15)", () => {
 });
 
 describe("Panier partagé par établissement (A-16)", () => {
+  it("premier panier ouvert sur deux appareils en même temps : un seul gagne, l'autre reçoit son contenu (C03-192)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Lot2 Bis SAS" });
+    const other = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Bis" })).id;
+    const save = (amount: string) =>
+      saveSharedCart(A.ctx, {
+        establishmentId: other,
+        baseVersion: 0,
+        lines: [{ itemId: tomate, supplierId: sup, amount }],
+      });
+    const r = await Promise.all([save("1"), save("2"), save("3")]);
+    const won = r.filter((x) => x.saved);
+    expect(won).toHaveLength(1);
+    for (const x of r) expect(x.cart.lines).toEqual(won[0]!.cart.lines);
+  });
+
   it("la tablette enregistre, le téléphone relit le même panier", async () => {
     expect((await getSharedCart(A.ctx, est)).lines).toEqual([]);
     const r = await saveSharedCart(A.ctx, {

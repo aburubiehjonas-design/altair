@@ -1,3 +1,4 @@
+import { SHIFTS, STAFF, WEEK } from "@/lib/site/demo-semaine";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -760,10 +761,54 @@ describe("conseils pratiques illustrés (audit 360°, tour 20)", () => {
 describe("pages des modules au téléphone (audit 360°, tour 21)", () => {
   it("fonctions en une carte, écrans à glisser, zone accessible au clavier", () => {
     const page = readFileSync("src/app/decouvrir/modules/[slug]/page.tsx", "utf8");
-    expect(page).toContain("st-fonctions");
+    expect(page).toContain("st-bloc st-fonctions");
+    // Accueil et Écosystème (tour 22) : mêmes cartes réunies, écrans coupés en haut.
+    expect(readFileSync("src/app/decouvrir/page.tsx", "utf8").match(/st-bloc st-icones/g)).toHaveLength(2);
+    expect(readFileSync("src/app/decouvrir/ecosysteme/page.tsx", "utf8")).toContain("st-coupe");
     expect(page).toMatch(/st-ecrans[\s\S]{0,120}tabIndex=\{0\}[\s\S]{0,80}aria-label="Écrans du module"/);
     expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
       /\.st-ecrans \{[^}]*scroll-snap-type: x mandatory/,
     );
   });
+});
+
+it("captures de téléphone : fichier à la bonne taille, et celle d'ordinateur jamais téléchargée pour rien (tour 22)", () => {
+  const parts = readFileSync("src/components/site/parts.tsx", "utf8");
+  expect(parts.match(/w-\[68%\] max-w-\[280px\]/g)).toHaveLength(1);
+  expect(parts).toMatch(/max-w-\[280px\] sm:hidden"\s+sizes="280px"/);
+  expect(parts).toContain('horsDe={eager ? "(width < 40rem)" : undefined}');
+});
+
+it("démonstration : la semaine d'exemple respecte les contrats et onze heures de repos (tour 23)", () => {
+  const minutes = (h: string) => {
+    const [a, b] = h.split("h").map(Number);
+    return a! * 60 + b!;
+  };
+  for (const s of SHIFTS.filter((x) => x !== null)) {
+    const duree = s.hours.reduce((n, h) => {
+      const [de, a] = h.split(" – ");
+      return n + minutes(a!) - minutes(de!);
+    }, 0);
+    expect(duree, s.label).toBe(s.minutes);
+  }
+  STAFF.forEach((p, r) => {
+    // Il ne manque que le matin du jeudi de Lou : c'est le geste demandé au visiteur.
+    const semaine = WEEK[r]!.map((v) => (v === 0 ? 1 : v));
+    expect(WEEK[r]!.filter((v) => v === 0)).toHaveLength(p.name === "Lou Essai" ? 1 : 0);
+    expect(semaine.reduce((n, v) => n + (SHIFTS[v]?.minutes ?? 0), 0)).toBe(p.contract * 60);
+    expect(semaine.filter((v) => SHIFTS[v]?.label === "Repos")).toHaveLength(2);
+    semaine.slice(1).forEach((v, d) => {
+      const fin = SHIFTS[semaine[d]!]?.hours.at(-1)?.split(" – ")[1];
+      const debut = SHIFTS[v]?.hours[0]?.split(" – ")[0];
+      if (fin && debut)
+        expect(minutes(debut) + 1440 - minutes(fin), `${p.name}, jour ${d + 1}`).toBeGreaterThanOrEqual(660);
+    });
+  });
+});
+
+it("démonstration : la semaine tient au téléphone, et le focus suit le geste (tour 23)", () => {
+  const demo = readFileSync("src/components/site/demo.tsx", "utf8");
+  expect(demo).toMatch(/lg:hidden">\s*<table className="st-semaine/);
+  expect(demo.match(/id=\{`demo-releve-\$\{e\.id\}`\}/g)).toHaveLength(2);
+  expect(demo).toContain("Suivant : {suivant.label}");
 });

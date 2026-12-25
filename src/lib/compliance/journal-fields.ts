@@ -9,6 +9,8 @@ export const FIELD: Record<string, string> = {
   firstName: "prénom",
   lastName: "nom de famille",
   fullName: "nom complet",
+  personName: "personne concernée",
+  recordNo: "numéro au registre",
   label: "libellé",
   title: "titre",
   subject: "objet",
