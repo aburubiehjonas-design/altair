@@ -59,6 +59,8 @@ export interface PageRender {
   heightPt: number;
   /** Lignes de texte déjà écrites (« Modifier le texte »), lues par Poppler. */
   lines: TextLine[];
+  /** Du texte existe, mais aucune ligne droite : il est affiché couché et ne se corrige pas ainsi. */
+  sideways?: boolean;
   /** Images et champs de formulaire de la page (vides si la structure du PDF ne se laisse pas lire). */
   images: PageImage[];
   fields: PageField[];
@@ -109,10 +111,17 @@ export async function renderPage(f: InputFile, page: number, reading = false): P
         const lines = (await readTextLines(dir, p.viewPath, n)).filter(
           (l) => l.x + l.w > 0 && l.y + l.h > 0 && l.x < 1 && l.y < 1,
         );
-        return { ...shown, lines, ...(await readObjects(dir, p, n)) };
+        const sideways = !lines.length && (await hasText(dir, p.viewPath, n));
+        return { ...shown, lines, ...(sideways ? { sideways } : {}), ...(await readObjects(dir, p, n)) };
       }),
     "court",
   );
+}
+
+/** Du texte existe-t-il sur cette page ? Sans aucune ligne droite, il est affiché couché. */
+async function hasText(dir: string, path: string, n: number): Promise<boolean> {
+  const r = await runEngine("pdftotext", ["-q", "-f", String(n), "-l", String(n), path, "-"], { cwd: dir });
+  return r.code === 0 && /[\p{L}\d]{2}/u.test(r.stdout.toString("utf8"));
 }
 
 /** Images et champs d'une page, lus sur un extrait d'une page (rapide même sur un gros document). */

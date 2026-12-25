@@ -26,7 +26,7 @@ const FORMULE = toute(
   "c est quoi(?: ca)?|ca veut dire quoi|(?:tu peux )?(?:m )?(?:explique\\w*|detaille\\w*)(?: moi)?(?: (?:ca|le calcul|ce chiffre))?|(?:c est quoi|quelle est|donne)(?: moi)? (?:la |ta )?(?:formule|source|methode)|comment (?:tu |c est |est ce |as tu )?(?:calcules?|calcule|trouves?|obtenu)(?: (?:ca|ce chiffre))?|d ou (?:vient|sort|viennent|sortent)(?: (?:ce|ces|ca|le|tes))?(?: (?:chiffres?|calcul))?|tu es sur|c est (?:sur|fiable|exact)",
 );
 const MEME = toute(
-  "combien|c est quoi (?:le|la|les) plus \\w+|(?:qu est ce qu il|qu est ce qui) y a dedans|et (?:le|la|les) prochaine?s?|qui(?: (?:ca|donc|exactement))?|(?:le|la|les)?(?:quels?|quelles?)|lequel|laquelle|lesquels|lesquelles|(?:montre|donne|affiche|liste)(?: (?:moi|les|la|le))+|(?:le |la )?(?:detail|liste)|a quelle heure|(?:le|la) plus (?:vieux|vieille|ancien|ancienne|recente?|grosse?|grande?|haute?|chere?|urgente?)|(?:lequel|laquelle|lesquels|lesquelles) (?:est|sont) .+|(?:chez|avec|pour|a|de) qui(?: surtout| exactement| d autre)?|(?:chez qui|ou) (?:c est|est ce)(?: le)? moins cher|(?:ca|cela) (?:fait|represente) (?:quelle part|combien de (?:mon|mes|ma) \\w+|quel pourcentage)|quelle part|(?:a )?quel prix|(?:(?:et )?(?:ca|cela) )?(?:c est )?(?:(?:en )?ht ou (?:en )?ttc|en (?:ht|ttc|pourcentage|pourcent))|(?:qui|lequel|laquelle) en (?:a |fait |ont )?(?:\\w+ )?(?:le )?(?:plus|moins)|(?:lequel|laquelle|lesquels|lesquelles) (?:se |s )?(?:vend|marche|part|sort|vendent|marchent)(?: \\w+){0,2}|(?:a (?:faire|payer|rendre) )?avant quand|(?:c est )?pour quand|(?:le|la) (?:deuxieme|second|seconde|troisieme|dernier|derniere)|quel(?:le)?s? (?:frigo|appareil|congelateur|produit|plat|fournisseur|facture|charge|document|personne)s?|(?:il|elle|ca|c est) (?:date|remonte)(?: a)?(?: de)? quand|(?:j ai|on a) (?:deja )?(?:repondu|paye|regle|commande)|(?:j |on |je )?en (?:suis|est|sommes)(?: je| on)? ou|ca (?:represente|fait) combien|quoi(?: exactement)?|(?:combien )?(?:en tout|au total)|(?:tu peux )?(?:dis m en|m en dire|en dire) plus|(?:je |on )?(?:l |y )(?:ai |a |est |suis )?(?:deja )?atteinte?|c est atteint|(?:combien )?(?:en (?:cuisine|salle)|au bar|a la plonge)|(?:faut il|je dois|dois je|il faut) en (?:re)?(?:commander|racheter|prendre)|(?:je vais|on va|vais je) y arriver|c est tout|(?:et )?apres|quand|depuis quand|jusqu a quand|(?:pour|de) combien|c est (?:urgent|souvent|frequent)|(?:en |plus de )(?:detail|details|precis)|en resume|resume|(?:qui (?:doit|peut) le faire)|(?:ca|je) (?:va |vais )?ten(?:ir|dra|iendra)(?: jusqu a quand)?|et si je paie tout",
+  "combien|(?:combien )?en euros|les dernier(?:e)?s|c est quoi (?:le|la|les) plus \\w+|(?:qu est ce qu il|qu est ce qui) y a dedans|et (?:le|la|les) prochaine?s?|qui(?: (?:ca|donc|exactement))?|(?:le|la|les)?(?:quels?|quelles?)|lequel|laquelle|lesquels|lesquelles|(?:montre|donne|affiche|liste)(?: (?:moi|les|la|le))+|(?:le |la )?(?:detail|liste)|a quelle heure|(?:le|la) plus (?:vieux|vieille|ancien|ancienne|recente?|gros|grosse|grande?|haute?|chere?|urgente?)|(?:lequel|laquelle|lesquels|lesquelles) (?:est|sont) .+|(?:chez|avec|pour|a|de) qui(?: surtout| exactement| d autre)?|(?:chez qui|ou) (?:c est|est ce)(?: le)? moins cher|(?:ca|cela) (?:fait|represente) (?:quelle part|combien de (?:mon|mes|ma) \\w+|quel pourcentage)|quelle part|(?:a )?quel prix|(?:(?:et )?(?:ca|cela) )?(?:c est )?(?:(?:en )?ht ou (?:en )?ttc|en (?:ht|ttc|pourcentage|pourcent))|(?:qui|lequel|laquelle) en (?:a |fait |ont )?(?:\\w+ )?(?:le )?(?:plus|moins)|(?:lequel|laquelle|lesquels|lesquelles) (?:se |s )?(?:vend|marche|part|sort|vendent|marchent)(?: \\w+){0,2}|(?:a (?:faire|payer|rendre) )?avant quand|(?:c est )?pour quand|(?:le|la) (?:deuxieme|second|seconde|troisieme|dernier|derniere)|quel(?:le)?s? (?:frigo|appareil|congelateur|produit|plat|fournisseur|facture|charge|document|personne)s?|(?:il|elle|ca|c est) (?:date|remonte)(?: a)?(?: de)? quand|(?:j ai|on a) (?:deja )?(?:repondu|paye|regle|commande)|(?:j |on |je )?en (?:suis|est|sommes)(?: je| on)? ou|ca (?:represente|fait) combien|quoi(?: exactement)?|(?:combien )?(?:en tout|au total)|(?:tu peux )?(?:dis m en|m en dire|en dire) plus|(?:je |on )?(?:l |y )(?:ai |a |est |suis )?(?:deja )?atteinte?|c est atteint|(?:combien )?(?:en (?:cuisine|salle)|au bar|a la plonge)|(?:faut il|je dois|dois je|il faut) en (?:re)?(?:commander|racheter|prendre)|(?:je vais|on va|vais je) y arriver|c est tout|(?:et )?apres|quand|depuis quand|jusqu a quand|(?:pour|de) combien|c est (?:urgent|souvent|frequent)|(?:en |plus de )(?:detail|details|precis)|en resume|resume|(?:qui (?:doit|peut) le faire)|(?:ca|je) (?:va |vais )?ten(?:ir|dra|iendra)(?: jusqu a quand)?|et si je paie tout",
 );
 /** Sujets dont la réponse est un classement ou des ventes : « et le moins bien ? » en demande le bas. */
 const DE_VENTES: readonly IntentionId[] = ["ca", "meilleures_ventes"];
@@ -44,9 +44,16 @@ const AUTRES: readonly {
   question?: string;
   sujets?: IntentionId[];
 }[] = [
+  {
+    mots: toute(
+      "(?:(?:la |les |le |juste |seulement )*(?:nourriture|boissons?|bar|cuisine|solide|liquide))(?: seulement| seule| seules)?",
+    ),
+    apres: ["matiere"],
+    question: "",
+  },
   // « C'est plus que le mois dernier ? », « et par rapport à l'an dernier ? » : le même chiffre, comparé.
   {
-    mots: /^(?:et )?(?:par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|on est|est ce) (?:plus ou moins|plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
+    mots: /^(?:(?:mais )?pourquoi )?(?:et )?(?:(?:il|elle|ils|elles) (?:est|sont|a ete|etait) (?:si |aussi |bien )?(?:plus|moins|mieux|pire)(?: \w+)? (?:que|qu)|par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|on est|est ce) (?:plus ou moins|plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
   },
   {
     mots: toute("(?:dans |de )?(?:quel|quelle|chaque|par) (?:restaurant|etablissement|site|adresse)"),
@@ -159,6 +166,12 @@ const AUTRES: readonly {
     sujets: ["charges"],
   },
   {
+    mots: toute("(?:hors|sans|sauf)(?: compter)? (?:les |la |le |mes )?(?:salaires?|personnel|masse salariale|paies?)"),
+    apres: ["charges", "resultat", "seuil"],
+    question: "mes plus grosses charges hors salaires",
+    sujets: ["charges"],
+  },
+  {
     mots: toute("(?:il |est ce qu il )?(?:me |nous )?manque (?:quelqu un|du monde|des gens|personne)"),
     apres: ["equipe_jour"],
     question: "assez de monde au planning",
@@ -209,6 +222,13 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
   if (POURQUOI.test(ecrit)) return { genre: "pourquoi" };
   if (JUGER.test(ecrit) || HABITUDE.test(ecrit)) return { genre: "juger" };
   if (FORMULE.test(ecrit)) return { genre: "formule" };
+  if (
+    sujets.includes("resultat") &&
+    toute("(?:quelles?|(?:le |la )?(?:detail|liste) des|(?:les |mes )?(?:plus )?grosses) (?:charges?|depenses?)").test(
+      ecrit,
+    )
+  )
+    return { genre: "autre", question: "mes plus grosses charges", sujets: ["charges"] };
   if (MEME.test(ecrit) && !(sujets.includes("ventes_detail") && /quelle heure/.test(ecrit))) return { genre: "meme" };
   if (
     sujets.includes("objectif") &&
@@ -224,7 +244,9 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
     return { genre: "autre", question: "assez de monde au planning", sujets: ["planning_propose"] };
   if (
     sujets.some((s) => DE_VENTES.includes(s)) &&
-    toute("(?:le |la |les )?moins (?:bien|bon|vendus?)|le pire").test(ecrit)
+    toute(
+      "(?:le |la |les )?(?:moins (?:bien|bon|bonne|bons|bonnes|vendue?s?)|pires?|flops?)(?: ventes?| produits?| plats?)?",
+    ).test(ecrit)
   )
     return { genre: "autre", question: "produits les moins vendus", sujets: ["meilleures_ventes"] };
   const autre = AUTRES.find((a) => a.mots.test(ecrit) && (!a.apres || a.apres.some((s) => sujets.includes(s))));

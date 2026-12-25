@@ -23,6 +23,7 @@ import { signatureFileCategory } from "@/lib/services/team/signatures";
 import { cancelPendingSignatures, seesCivilStatus, syncTeamsFromContracts } from "@/lib/services/team/team";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { connu } from "@/lib/format/dictionnaire";
 
 export class EmployeeFileError extends DomainError {}
 
@@ -905,7 +906,7 @@ export async function generateToEmployeeFiles(
 ) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
-  if (!(input.kind in HR_DOC_LABELS)) throw new EmployeeFileError("Modèle inconnu.");
+  if (!connu(HR_DOC_LABELS, input.kind)) throw new EmployeeFileError("Modèle inconnu.");
   const title = input.title.trim().slice(0, 120) || HR_DOC_LABELS[input.kind];
   const { bytes, fileName } = await generateHrDocument(
     ctx,

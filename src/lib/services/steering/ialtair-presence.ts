@@ -925,6 +925,7 @@ export const heuresTravail: Reponseur = async (d) => {
   });
 };
 
+const GRANDE_TABLE = 8;
 export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
@@ -935,9 +936,11 @@ export const reservations: Reponseur = async (d) => {
   const annulees = /(?<= |^)annul\w*(?= |$)/.test(d.texte);
   // « Combien de no-shows » : les tables réservées qui ne sont pas venues, depuis le début du mois.
   const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
+  // « Des groupes cette semaine ? » : les grandes tables seulement.
+  const groupes = /(?<= |^)(?:groupes?|(?<!plus )grandes? tables?)(?= |$)/.test(d.texte);
   const lue = d.periode
     ? d.periode
-    : cherche
+    : cherche || groupes
       ? lirePeriode("90 prochains jours", d.today, true)!
       : annulees || absents
         ? { ...lirePeriode("ce mois ci", d.today)!, parDefaut: true }
@@ -962,7 +965,8 @@ export const reservations: Reponseur = async (d) => {
     )
     .orderBy(R.day, R.time);
   const duNom = (r: { name: string }) => cherche!.split(" ").every((w) => normaliser(r.name).includes(w));
-  const toutes = cherche ? lues.filter(duNom) : lues;
+  const duGroupe = groupes ? lues.filter((r) => r.covers >= GRANDE_TABLE) : lues;
+  const toutes = cherche ? duGroupe.filter(duNom) : duGroupe;
   const service = serviceDemande(d.texte) ?? (momentDemande(d.texte) === "soir" ? "soir" : null);
   const xs = (service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : [...toutes]).sort(
     (a, b) => (grosse ? b.covers - a.covers : 0),
@@ -972,6 +976,7 @@ export const reservations: Reponseur = async (d) => {
   const nom = new Map(d.sites.map((s) => [s.id, s.name]));
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
+    ...(groupes ? { titre: `Tables de ${GRANDE_TABLE} couverts et plus` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
       ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
@@ -981,7 +986,9 @@ export const reservations: Reponseur = async (d) => {
           ? "Aucune table notée « non venue » sur cette période."
           : annulees
             ? "Aucune réservation notée annulée sur cette période."
-            : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
+            : groupes
+              ? `Aucune table de ${GRANDE_TABLE} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
+              : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
     chiffres: [],
     certitude: xs.length ? "sure" : "partielle",
     sources: ["Réservations enregistrées dans ALTAIR"],

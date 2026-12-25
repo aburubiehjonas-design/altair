@@ -147,3 +147,25 @@ it("virgule perdue au scan : la bonne lecture est proposée, rien n'est corrigé
   ]);
   expect(r.lines).toHaveLength(0);
 });
+
+describe("C19-195 : une TVA mal lue ne laisse plus passer un total faux", () => {
+  const wine = (foot: string) => check(`Vin 2 50,00 100,00\nTotal HT 100,00\n${foot}`);
+  it("montant de TVA égal au taux (100 € HT à 20 %)", () => {
+    expect(wine("TVA 20,00 % 20,00\nTotal TTC 120,00")).toMatchObject({ verdict: "ok", totals: { tva: "20.00" } });
+    expect(wine("TVA 20,00 % 20,00\nTotal TTC 125,00").verdict).toBe("incoherent");
+    expect(wine("TVA (5,50 %) 5,50\nTotal TTC 105,50").totals.tva).toBe("5.50");
+  });
+  it("TVA écrite sans son taux", () => {
+    for (const line of ["TVA 20,00", "Montant TVA : 20,00 €", "Montant de la TVA 20,00 EUR"]) {
+      expect(wine(`${line}\nTotal TTC 120,00`)).toMatchObject({ verdict: "ok", totals: { tva: "20.00" } });
+      expect(wine(`${line}\nTotal TTC 130,00`).verdict).toBe("incoherent");
+    }
+    expect(wine("N° TVA FR 12 345 678 901\nTVA 20 % 20,00\nTotal TTC 120,00").verdict).toBe("ok");
+  });
+  it("TVA introuvable : à vérifier, jamais « tout est juste »", () => {
+    const r = wine("Total TTC 125,00");
+    expect(r.verdict).toBe("a_verifier");
+    expect(r.says).toContain("Montant de TVA non lu : le passage de 100,00 HT à 125,00 TTC");
+    expect(wine("Prix nets, TVA comprise 12,00\nTotal TTC 120,00").verdict).toBe("a_verifier");
+  });
+});

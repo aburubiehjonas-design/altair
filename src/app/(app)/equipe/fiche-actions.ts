@@ -27,6 +27,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { logged } from "@/lib/fallback";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { asForm } from "@/lib/web/action-args";
+import { connu } from "@/lib/format/dictionnaire";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -214,7 +215,7 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   const [kind, modelContract] = str(f, "model").split("~") as [HrDocKind, string | undefined];
-  if (!(kind in HR_DOC_LABELS)) return { status: "error", message: "Choisissez un modèle." };
+  if (!connu(HR_DOC_LABELS, kind)) return { status: "error", message: "Choisissez un modèle." };
   const options = Object.fromEntries(DOC_OPTION_KEYS.map((k) => [k, f.get(k) ? String(f.get(k)) : undefined]));
   if (str(f, "intent") === "signer") {
     // « Envoyer pour signature » depuis la même fenêtre : le document part par e-mail ; l'exemplaire signé sera rangé dans le dossier.

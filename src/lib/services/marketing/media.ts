@@ -14,6 +14,7 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
+import { connu } from "@/lib/format/dictionnaire";
 
 export class MediaError extends DomainError {}
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
@@ -174,7 +175,7 @@ export async function listMedia(
           : isNull(M.establishmentId),
         opts.archived ? sql`${M.archivedAt} IS NOT NULL` : isNull(M.archivedAt),
         tag ? sql`${tag} = ANY(${M.tags})` : undefined,
-        opts.source && opts.source in MEDIA_SOURCES ? eq(M.source, opts.source) : undefined,
+        opts.source && connu(MEDIA_SOURCES, opts.source) ? eq(M.source, opts.source) : undefined,
       ),
     )
     .orderBy(desc(M.createdAt))

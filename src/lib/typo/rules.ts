@@ -6,6 +6,7 @@
  */
 import { STANDARD_WIDTHS, WINANSI_CHARS } from "./standard-widths";
 import { CUSTOM_FONTS, FONT_CHARS, type CustomFontCode } from "./fonts";
+import { connu } from "@/lib/format/dictionnaire";
 
 /* ──────────────── Impression : fond perdu et traits de coupe ──────────────── */
 
@@ -47,9 +48,9 @@ export const POSTER_FONTS: Record<PosterFont, { label: string; css: string }> = 
     Object.entries(CUSTOM_FONTS).map(([code, f]) => [code, { label: f.label, css: `'altair-${code}', ${f.fallback}` }]),
   ) as Record<CustomFontCode, { label: string; css: string }>),
 };
-export const isPosterFont = (v: unknown): v is PosterFont => typeof v === "string" && v in POSTER_FONTS;
+export const isPosterFont = (v: unknown): v is PosterFont => typeof v === "string" && connu(POSTER_FONTS, v);
 export type FontFace = { family: PosterFont; bold: boolean };
-const isCustom = (f: PosterFont): f is CustomFontCode => f in CUSTOM_FONTS;
+const isCustom = (f: PosterFont): f is CustomFontCode => connu(CUSTOM_FONTS, f);
 /** Fichier de la police gratuite (servi depuis `public/`), ou null pour une police standard du PDF. */
 export function fontFile(face: FontFace): string | null {
   if (!isCustom(face.family)) return null;
