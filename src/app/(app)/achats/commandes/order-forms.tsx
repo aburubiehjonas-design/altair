@@ -3,7 +3,7 @@ import { HolidayDelivery } from "./holiday-delivery";
 import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
 import { pluriel } from "@/lib/format/pluriel";
 import { unitCount } from "@/lib/format/quantite";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
@@ -334,7 +334,8 @@ export function OrderEditor({
       })),
   });
   const shown = rows.filter(
-    (r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
+    (r) =>
+      (!q || trouveMots(`${r.name} ${r.supplierRef ?? ""}`, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
   );
   // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
   const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
