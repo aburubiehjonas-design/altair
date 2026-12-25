@@ -8,6 +8,21 @@ import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
 
+const VIDE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+/**
+ * Une capture chargée tout de suite l'est même cachée (`display: none`) : le téléphone téléchargeait d'abord celle de
+ * l'ordinateur. Sur les écrans `horsDe`, une image vide la remplace.
+ */
+function SelonEcran({ horsDe, children }: { horsDe?: string; children: ReactNode }) {
+  if (!horsDe) return children;
+  return (
+    <picture className="contents">
+      <source media={horsDe} srcSet={VIDE} />
+      {children}
+    </picture>
+  );
+}
+
 /**
  * `eager` : capture chargée tout de suite (haut de page). `priority` (par défaut = `eager`) : demandée en priorité
  * haute, avant la police et la feuille de style. v0.686 : l'accueil la retire, sa capture étant sous le titre (élément le
@@ -18,11 +33,14 @@ export function Browser({
   eager = false,
   priority = eager,
   className = "",
+  horsDe,
 }: {
   shot: Shot;
   eager?: boolean;
   priority?: boolean;
   className?: string;
+  /** Écrans où la capture est cachée : une image vide y prend sa place, rien n'est téléchargé pour rien. */
+  horsDe?: string;
 }) {
   return (
     <figure className={`st-browser ${className}`}>
@@ -32,17 +50,19 @@ export function Browser({
         <i />
         <span>altair.paris</span>
       </div>
-      <Img
-        src={shot.src}
-        srcSet={shotSrcSet(shot.src)}
-        sizes="(max-width: 1120px) 94vw, 1080px"
-        alt={shot.alt}
-        width={1600}
-        height={1000}
-        loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager && priority ? "high" : undefined}
-        decoding="async"
-      />
+      <SelonEcran horsDe={horsDe}>
+        <Img
+          src={shot.src}
+          srcSet={shotSrcSet(shot.src)}
+          sizes="(max-width: 1120px) 94vw, 1080px"
+          alt={shot.alt}
+          width={1600}
+          height={1000}
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager && priority ? "high" : undefined}
+          decoding="async"
+        />
+      </SelonEcran>
     </figure>
   );
 }
@@ -64,20 +84,36 @@ export function Tablet({ shot, className = "" }: { shot: Shot; className?: strin
     </figure>
   );
 }
-export function Phone({ shot, className = "" }: { shot: Shot; className?: string }) {
+/** Capture de téléphone. `sizes` : sa largeur réelle, sinon le navigateur prend un fichier trop petit et l'image est floue. */
+export function Phone({
+  shot,
+  className = "",
+  sizes = "(max-width: 1120px) 24vw, 260px",
+  eager = false,
+  horsDe,
+}: {
+  shot: Shot;
+  className?: string;
+  sizes?: string;
+  eager?: boolean;
+  horsDe?: string;
+}) {
   return (
     <figure className={`st-phone ${className}`}>
       <div>
-        <Img
-          src={shot.src}
-          srcSet={shotSrcSet(shot.src)}
-          sizes="(max-width: 1120px) 24vw, 260px"
-          alt={shot.alt}
-          width={560}
-          height={1212}
-          loading="lazy"
-          decoding="async"
-        />
+        <SelonEcran horsDe={horsDe}>
+          <Img
+            src={shot.src}
+            srcSet={shotSrcSet(shot.src)}
+            sizes={sizes}
+            alt={shot.alt}
+            width={560}
+            height={1212}
+            loading={eager ? "eager" : "lazy"}
+            fetchPriority={eager ? "high" : undefined}
+            decoding="async"
+          />
+        </SelonEcran>
       </div>
     </figure>
   );
@@ -92,8 +128,14 @@ export function AdaptiveShot({ shot, eager = false }: { shot: Shot; eager?: bool
   if (!phoneSrc) return <Browser shot={shot} eager={eager} />;
   return (
     <>
-      <Browser shot={shot} eager={eager} className="hidden sm:block" />
-      <Phone shot={{ src: phoneSrc, alt: shot.alt }} className="mx-auto w-[68%] max-w-[280px] sm:hidden" />
+      <Browser shot={shot} eager={eager} className="hidden sm:block" horsDe={eager ? "(width < 40rem)" : undefined} />
+      <Phone
+        shot={{ src: phoneSrc, alt: shot.alt }}
+        className="mx-auto w-[68%] max-w-[280px] sm:hidden"
+        sizes="280px"
+        eager={eager}
+        horsDe={eager ? "(width >= 40rem)" : undefined}
+      />
     </>
   );
 }

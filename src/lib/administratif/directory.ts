@@ -156,3 +156,35 @@ export const tradeFromDocument = (category: string): TradeCode =>
       : category === "banque"
         ? "banque"
         : "autre";
+
+/** Métiers qui dépannent un équipement (type HACCP), le plus probable d'abord. */
+const KIND_TRADES: Readonly<Record<string, readonly TradeCode[]>> = {
+  refrigerateur: ["froid"],
+  chambre_positive: ["froid"],
+  congelateur: ["froid"],
+  chambre_negative: ["froid"],
+  vitrine: ["froid"],
+  saladette: ["froid"],
+  cellule: ["froid"],
+  machine_glacons: ["froid"],
+  climatisation: ["froid"],
+  maintien_chaud: ["materiel", "electricite"],
+  friteuse: ["materiel", "gaz"],
+  four: ["materiel", "gaz"],
+  cuisson: ["gaz", "materiel"],
+  lave_vaisselle: ["materiel", "plomberie"],
+  hotte: ["hotte"],
+  securite: ["incendie", "alarme"],
+};
+export const tradesForEquipment = (kind: string): readonly TradeCode[] => KIND_TRADES[kind] ?? ["materiel"];
+
+/** Contrôle du registre de sécurité → métier de l'organisme. */
+const TOPIC_TRADES: Readonly<Record<string, TradeCode>> = {
+  extincteurs: "incendie",
+  alarme: "incendie",
+  eclairage_securite: "incendie",
+  electricite: "electricite",
+  gaz: "gaz",
+  hotte: "hotte",
+};
+export const tradeFromTopic = (topic: string): TradeCode => TOPIC_TRADES[topic] ?? "autre";

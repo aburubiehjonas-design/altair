@@ -38,6 +38,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const Q = schema.maintenanceQuotes,
   I = schema.maintenanceInvoices,
   P = schema.maintenanceIssues,
+  V = schema.maintenanceInterventions,
   R = schema.pennylaneRecords;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -1011,7 +1012,7 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
   ]);
   const active = invoices.filter((i) => !i.cancelledAt);
   const validated = quotes.find((q) => q.status === "valide") ?? null;
-  // Propositions : factures Pennylane du réparateur (devis validé, sinon dernier devis, sinon société d'entretien de l'équipement).
+  // Propositions : factures Pennylane du réparateur (devis validé, dernier devis, visite notée, sinon dépanneur de l'équipement).
   let suggestions: {
     id: string;
     thirdParty: string | null;
@@ -1028,7 +1029,23 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
       .from(schema.equipment)
       .where(eq(schema.equipment.id, issue.equipmentId));
     const ref = validated ?? quotes[0] ?? null;
-    const repairer = ref?.repairer ?? eqp?.partner ?? null;
+    // Sans devis, la société de la visite notée sur cette panne est la meilleure piste (C06-132).
+    const [visit] = ref
+      ? []
+      : await dbx
+          .select({ provider: V.provider })
+          .from(V)
+          .where(
+            and(
+              eq(V.organizationId, ctx.organizationId),
+              eq(V.issueId, issue.id),
+              isNull(V.cancelledAt),
+              isNotNull(V.provider),
+            ),
+          )
+          .orderBy(desc(V.performedOn), desc(V.createdAt))
+          .limit(1);
+    const repairer = ref?.repairer ?? visit?.provider ?? eqp?.partner ?? null;
     if (repairer) {
       const pool = await pennylaneCandidates(
         dbx,

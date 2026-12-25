@@ -1,3 +1,4 @@
+import { uneLigne } from "@/lib/platform/texte";
 import { trouve } from "@/lib/format/sans-accent";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -54,7 +55,7 @@ export default async function PlatformPage({
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
-  const typed = param(sp.q).trim().slice(0, 100);
+  const typed = uneLigne(param(sp.q)).slice(0, 100);
   const q = typed.toLowerCase();
   const filter = parseClientFilter(param(sp.filtre));
   const sort = parseClientSort(param(sp.tri));
