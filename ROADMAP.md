@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2035)** : Cybersécurité, audit 360°, tour 46 : les coordonnées des clients n'entrent plus dans le journal d'audit (C13-124).
+**25/12/2026 (v0.2065)** : Cybersécurité, audit 360°, tour 46 : les coordonnées des clients n'entrent plus dans le journal d'audit (C13-124).
 
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 
