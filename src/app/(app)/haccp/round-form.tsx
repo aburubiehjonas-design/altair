@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
 import { HACCP_WAIT_MS, flushReadings, personOnScreen, protegerStockage, useRepriseEnvoi } from "./offline-sync";
+import { usePret } from "@/lib/react/use-pret";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { CORRECTIVE_ACTIONS, correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import {
@@ -67,11 +68,7 @@ export function RoundForm({
   const [openingIds] = useState(() => rows.map((r) => r.id));
   const offline = useOfflineQueue(establishmentId);
   // Tournée interrompue (appel, bouton retour, page rechargée) : les températures déjà tapées reviennent pendant 30 minutes.
-  const ready = useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
+  const ready = usePret();
   const draftKey = roundDraftKey(establishmentId);
   const kept = useMemo(
     () =>
@@ -311,7 +308,7 @@ export function RoundForm({
         )}
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !ready}
           className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : "Enregistrer les relevés"}
@@ -411,8 +408,6 @@ function useOfflineQueue(establishmentId: string) {
     refused: mine.filter((b) => b.error),
   };
 }
-
-const never = () => () => {};
 
 function Row({
   r,
@@ -549,7 +544,12 @@ function Row({
           )}
         </div>
       )}
-      <div className="mt-3 flex items-center gap-2" hidden={mode === "sonde" || folded}>
+      <div
+        role="group"
+        aria-label={`Saisie de ${r.name}`}
+        className="mt-3 flex items-center gap-2"
+        hidden={mode === "sonde" || folded}
+      >
         <TemperatureInput
           neg={neg}
           digits={digits}
@@ -588,7 +588,10 @@ function Row({
         </div>
       )}
       <details className="mt-2" hidden={folded} open={draft?.c ? true : undefined}>
-        <summary className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">
+        <summary
+          aria-label={`Ajouter un commentaire : ${r.name}`}
+          className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted"
+        >
           Ajouter un commentaire
         </summary>
         <input

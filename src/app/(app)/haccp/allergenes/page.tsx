@@ -46,7 +46,7 @@ export default async function HaccpAllergensPage({
       <PageHeader eyebrow="ALTAIR HACCP" title="Allergènes" description="Touchez ce que le client ne mange pas." />
       {!dishes.length ? (
         <EmptyState title="Aucun plat à la carte">
-          {sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
+          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
           {canFix && (
             <>
               {" "}

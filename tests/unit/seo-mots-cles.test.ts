@@ -5,9 +5,9 @@ import {
   keywordPlan,
   localScore,
   searchesText,
-  textCovers,
   type KeywordPlanInput,
 } from "@/lib/seo/keyword-plan";
+import { textCovers } from "@/lib/seo/words";
 
 const base: KeywordPlanInput = {
   name: "Le Lion d'Argent",

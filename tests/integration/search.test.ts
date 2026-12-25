@@ -173,13 +173,13 @@ describe("recherche globale", () => {
     expect(await items(A.ctx, "1200,00", "factures")).toEqual([]);
   });
 
-  it("le nom exact d'abord, puis ceux qui commencent ainsi : « riz » avant six noms qui le contiennent", async () => {
+  it("le nom exact d'abord, puis ceux qui commencent ainsi : « riz » sans les six « chorizo » (CA08-02)", async () => {
     const row = (name: string) => ({ organizationId: A.org.id, name, unit: "kg" as const, category: "food" as const });
     const others = ["A", "B", "C", "D", "E", "F"].map((x) => row(`${x} chorizo`));
     await db.insert(schema.purchaseItems).values([...others, row("Farine de riz"), row("Riz rond"), row("Riz")]);
     const { groups } = await globalSearch(A.ctx, "riz", TODAY);
     const names = groups.find((g) => g.key === "produits")!.items.map((x) => x.title);
-    expect(names.slice(0, 4)).toEqual(["Riz", "Riz rond", "Farine de riz", "A chorizo"]);
+    expect(names).toEqual(["Riz", "Riz rond", "Farine de riz"]);
     // Un caractère spécial tapé reste un caractère.
     expect((await globalSearch(A.ctx, "riz%", TODAY)).groups).toEqual([]);
   });

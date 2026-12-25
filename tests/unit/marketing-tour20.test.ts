@@ -57,6 +57,12 @@ describe("prénom de l'auteur d'un avis (C04-137)", () => {
     ["La gourmande", null],
     ["Famille Petit", null],
     ["Client Google", null],
+    ["عبد الرحمن", null],
+    ["Abd El Karim", null],
+    ["محمد علي", "محمد"],
+    ["Abdelkader B.", "Abdelkader"],
+    ["Abou Diallo", "Abou"],
+    ["王小明", "王小明"],
     ["", null],
     [null, null],
   ])("%s → %s", (author, first) => expect(firstNameOf(author)).toBe(first));

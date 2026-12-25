@@ -393,3 +393,9 @@ export function homeBrief(i: BriefInput): BriefLine[] {
  */
 export const expectedBriefLines = (known: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">) =>
   Math.min(BRIEF_MAX, homeBrief({ ...known, tiles: [], monthName: "" }).length + 2);
+
+/** Les jours comparés, dits en clair : IA.LTAIR compare les mêmes dates et donnait un autre pourcentage (contre-audit CA08-01). */
+export const comparedDays = (f: { period: { from: string }; previous: { from: string } }): string =>
+  f.period.from.slice(5) === f.previous.from.slice(5)
+    ? "comparé aux mêmes dates l'an dernier"
+    : "comparé aux mêmes jours de la semaine l'an dernier";

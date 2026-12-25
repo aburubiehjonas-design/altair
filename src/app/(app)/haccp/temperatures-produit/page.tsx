@@ -11,7 +11,7 @@ import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
+import { aMoment, fmtDateTime } from "@/lib/format/date-heure";
 import { FinishForm, StartForm } from "./product-temp-forms";
 
 export const metadata: Metadata = { title: "Températures produit" };
@@ -94,7 +94,7 @@ export default async function ProductTempPage({
                         <span className="text-xs font-normal text-muted">· {productTempKindLabel(p.kind)}</span>
                       </p>
                       <p className="mb-2 text-xs text-muted">
-                        Départ {formatTemperature(p.startTemp)} à {fmtTime(p.startAt)} par {by}
+                        Départ {formatTemperature(p.startTemp)} {aMoment(p.startAt)} par {by}
                       </p>
                       {canRecord ? (
                         <FinishForm
@@ -109,7 +109,11 @@ export default async function ProductTempPage({
                       )}
                       {canManage && (
                         <div className="mt-2">
-                          <CancelForm id={p.id} action={cancelProductTempAction} />
+                          <CancelForm
+                            id={p.id}
+                            action={cancelProductTempAction}
+                            quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                          />
                         </div>
                       )}
                     </li>
@@ -189,7 +193,13 @@ export default async function ProductTempPage({
                             {by}
                           </td>
                           <td data-coin className="text-right">
-                            {canManage && !p.cancelledAt && <CancelForm id={p.id} action={cancelProductTempAction} />}
+                            {canManage && !p.cancelledAt && (
+                              <CancelForm
+                                id={p.id}
+                                action={cancelProductTempAction}
+                                quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                              />
+                            )}
                           </td>
                         </tr>
                       ))}

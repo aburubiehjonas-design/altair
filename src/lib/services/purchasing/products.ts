@@ -1,4 +1,5 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { moveRecipeDosesUnchecked } from "./recipe-doses";
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { lossQuantityInStock } from "@/lib/purchasing/loss-units";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -320,6 +321,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
         })
         .where(eq(schema.purchaseItems.id, id))
         .returning();
+      let recipeLines = 0;
       if (relabel) {
         const O = schema.supplierOffers;
         const moved = await tx
@@ -340,6 +342,8 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
                 eq(schema.supplierOfferPrices.contentUnit, before.unit),
               ),
             );
+        // « 1 bouteille » dans une fiche technique devient « 1 fût », même nombre : le coût du plat reste connu et inchangé.
+        recipeLines = await moveRecipeDosesUnchecked(tx, ctx.organizationId, id, before.unit, data.unit, (q) => q);
       }
       if (priceChanged)
         await tx.insert(schema.catalogPriceChanges).values({
@@ -359,7 +363,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
         entityType: "purchase_item",
         entityId: id,
         before,
-        after: row,
+        after: recipeLines ? { ...row, recipeLines } : row,
         ...(supplierChanged ? { reason: "Nouveau fournisseur principal : allergènes à revérifier" } : {}),
       });
       return row!;

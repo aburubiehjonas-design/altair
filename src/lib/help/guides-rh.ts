@@ -435,6 +435,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Fin de mois",
     needs: ["team.view", "team.manage", "clock.manage", "team.sensitive"],
     words: [
+      "exporter les heures",
       "jours fériés payés",
       "payer les salaires",
       "salaire du mois",

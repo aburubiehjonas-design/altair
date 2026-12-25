@@ -835,6 +835,9 @@ export async function attachInvoice(
   } else {
     const file = await takeDocument(doc);
     const read = file?.read ?? null;
+    // Même règle que pour une pièce Pennylane : un remboursement ne se compte pas comme une dépense (C06-126).
+    if (read?.creditNote)
+      throw new MaintenanceError("Ce document est un avoir, pas une facture : déposez la facture de la réparation.");
     const amountHt = d.amountHt ?? read?.totalHt ?? null;
     const amountTtc = d.amountTtc ?? (d.amountHt ? null : (read?.totalTtc ?? null));
     if (!amountHt && !amountTtc) {

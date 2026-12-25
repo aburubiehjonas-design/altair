@@ -1,5 +1,5 @@
 /** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
-import { and, asc, between, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
@@ -390,7 +390,7 @@ export const livraisons: Reponseur = async (d) => {
   const p = d.periode;
   // « J'ai reçu quoi aujourd'hui ? » : les commandes réceptionnées, gardées 14 jours par la page.
   if (
-    /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)/.test(
+    /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)|(?<= |^)derniere?s? (?:livraisons?|receptions?)(?= |$)/.test(
       d.texte,
     )
   ) {
@@ -1208,12 +1208,13 @@ export const avis: Reponseur = async (d) => {
             eq(V.organizationId, d.ctx.organizationId),
             inArray(V.establishmentId, d.ids),
             ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
+            ...(cites === "dernier_mauvais" ? [lte(V.rating, 2)] : []),
           ),
         )
         .orderBy(
           ...(cites === "meilleur" ? [desc(V.rating)] : cites === "pire" ? [asc(V.rating)] : []),
           // À note égale, l'avis le plus récent qui dit quelque chose passe avant une note sans texte.
-          ...(cites === "derniers" ? [] : [sql`(coalesce(${V.text}, '') = '')`]),
+          ...(cites.startsWith("dernier") ? [] : [sql`(coalesce(${V.text}, '') = '')`]),
           desc(V.reviewedOn),
         )
         .limit(cites === "derniers" ? 5 : 3)
@@ -1236,7 +1237,7 @@ export const avis: Reponseur = async (d) => {
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =
     cites && textes[0]
-      ? `${{ meilleur: "Le meilleur avis", pire: "Le plus mauvais avis", derniers: "Le dernier avis" }[cites]} : ${textes[0].note} sur 5, le ${frDate(textes[0].le)}. `
+      ? `${{ meilleur: "Le meilleur avis", pire: "Le plus mauvais avis", derniers: "Le dernier avis", dernier_mauvais: "Le dernier mauvais avis" }[cites]} : ${textes[0].note} sur 5, le ${frDate(textes[0].le)}. `
       : cites
         ? vide
         : "";

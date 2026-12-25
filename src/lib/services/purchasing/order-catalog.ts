@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
@@ -785,7 +786,7 @@ export async function receptionsByDate(
       supplierName: r.supplierName,
       establishmentName: r.establishmentName,
       lines: r.lines,
-      totalHt: r.o.status === "received" ? (r.o.receivedHt ?? r.o.totalHt) : r.o.totalHt,
+      totalHt: orderAmountHt(r.o).toFixed(),
       state,
       confirmed: r.o.status === "confirmed",
       emailed: !!r.o.emailedTo,

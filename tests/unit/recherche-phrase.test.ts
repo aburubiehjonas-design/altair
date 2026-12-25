@@ -15,6 +15,8 @@ describe("phrase tapée dans la recherche", () => {
     ["température frigo hier", "frigo", ["haccp"]],
     ["l'avis d'Élodie", "Élodie", ["avis"]],
     ["qui travaille aujourd'hui", "aujourd'hui", ["equipe"]],
+    ["facture n° F-130", "F-130", ["factures", "pennylane"]],
+    ["virement de 4883,39", "4883,39", ["operations", "pennylane"]],
     ["qui est en repos demain", "demain", ["equipe"]],
   ])("« %s » cherche « %s »", (q, name, families) => expect(namedPart(q)).toEqual({ name, families }));
 

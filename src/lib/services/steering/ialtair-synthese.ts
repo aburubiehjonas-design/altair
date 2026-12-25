@@ -27,6 +27,7 @@ import {
   achatsIncomplets,
   absent,
   blocChiffres,
+  dernieresVentes,
   lienPeriode,
   lienSite,
   partMarchandises,
@@ -256,7 +257,7 @@ export async function anomalies(d: DemandeVue): Promise<Bloc> {
 
 export async function rentabilite(d: DemandeVue): Promise<Bloc> {
   // Sans période dite, le dernier mois terminé : ses factures et ses salaires sont connus, ceux du mois en cours rarement.
-  const p = d.periode ?? { ...lirePeriode("mois dernier", d.today)!, parDefaut: true };
+  const p = d.periode ? periodeDe(d, "rentabilite") : { ...lirePeriode("mois dernier", d.today)!, parDefaut: true };
   const rates: string[] = [];
   let incomplets = false;
   const jours = nbJours(p.period);
@@ -441,6 +442,12 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
     getOperatingResult(d.ctx, d.ids, c.an),
     laborAlertThresholds(d.ctx, d.ids, d.today),
   ]);
+  // « Quoi de neuf ce matin ? » : la journée commence, le dernier jour de ventes reçu répond.
+  const recu = p.nature === "jour" && p.period.from === d.today && absent(r.revenueHt) ? dernieresVentes(d, p) : null;
+  if (recu) {
+    const j = { from: recu, to: recu };
+    return compteRendu({ ...d, periode: { ...p, period: j, entiere: j, dit: periodeTexte(j) } });
+  }
   // Le seuil choisi par la personne passe avant le repère du métier, comme dans les autres réponses (C19-111).
   const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
   const k = (

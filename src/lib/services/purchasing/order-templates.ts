@@ -233,9 +233,16 @@ export async function templateItemOptions(ctx: AccessContext, dbx: DB = defaultD
 /**
  * Prépare le brouillon d'une commande récurrente (bouton « Préparer maintenant » ou planificateur) : livraison = prochain jour
  * de livraison du fournisseur, prix du jour. Produits archivés depuis : ignorés. Retourne le brouillon existant s'il y en a déjà
- * un pour ce modèle et cette livraison.
+ * un pour ce modèle et cette livraison. Le planificateur (`auto`) ne prépare rien si ce modèle est déjà commandé pour cette
+ * livraison : deux jours cochés avant la même livraison, ou bouton utilisé la veille, faisaient commander deux fois (C03-183).
  */
-export async function prepareFromTemplate(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
+export async function prepareFromTemplate(
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  auto = false,
+) {
   assertPermission(ctx, "purchases.manage");
   const t = await getOrderTemplate(ctx, id, dbx);
   if (!t) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
@@ -268,10 +275,11 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
           and(
             eq(O.organizationId, ctx.organizationId),
             eq(O.templateId, t.id),
-            eq(O.status, "draft"),
+            inArray(O.status, auto ? ["draft", "sent", "confirmed", "received"] : ["draft"]),
             eq(O.expectedDate, expectedDate),
           ),
         )
+        .limit(1)
     )[0];
   const existing = await existingDraft(dbx);
   if (existing) return { id: existing.id, created: false, skipped: 0 };
@@ -414,7 +422,10 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
           );
         continue;
       }
-      const r = await prepareFromTemplate(ctx, t.id, now, dbx);
+      const r = await prepareFromTemplate(ctx, t.id, now, dbx, true);
+      // Déjà préparée ou commandée : c'est fait pour aujourd'hui. Sinon, l'heure limite passée, la livraison suivante était
+      // préparée en plus le même jour (C03-184).
+      if (!r.created) await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
       if (r.created) {
         prepared++;
         const to = await recipients(t);

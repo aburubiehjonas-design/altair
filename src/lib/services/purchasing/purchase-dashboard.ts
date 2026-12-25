@@ -92,6 +92,8 @@ export async function purchaseDashboard(
         gte(schema.purchaseOrders.receivedDate, periods.from),
         lte(schema.purchaseOrders.receivedDate, today),
         sql`${schema.purchaseOrders.deliveryFeeHt} <> 0`,
+        // Rien de livré : pas de frais (même règle que `orderAmountHt`).
+        sql`${schema.purchaseOrders.receivedHt} IS DISTINCT FROM 0`,
       ),
     );
   const [pending] = await dbx

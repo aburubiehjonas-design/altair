@@ -145,10 +145,10 @@ const ALWAYS_PERSONAL =
 
 /**
  * Nombres et codes qui parlent d'une seule personne : salaire, prime, acompte, motif d'absence, mutuelle, dossier rangé en
- * « Santé », carte de fidélité (son code ouvre la carte du client). Le type de la colonne ne les protège pas (C13-049).
+ * « Santé », numéro au registre du personnel, note d'un candidat, niveau d'un salarié, carte de fidélité (son code ouvre la carte du client). Le type de la colonne ne les protège pas (C13-049).
  */
 const PERSONAL_COLUMNS =
-  /^(employee_contracts\.(hourly_rate_gross|monthly_gross)|payroll_bonuses\.amount_gross|payroll_deductions\.(amount|kind)|(planning_absences|absence_requests)\.kind|employee_health_coverages\.(kind|employee_share|employer_share)|employee_files\.category|employee_transport_(allowances|passes)\.(amount|monthly_amount)|loyalty_cards\.code)$/;
+  /^(employee_contracts\.(hourly_rate_gross|monthly_gross)|payroll_bonuses\.amount_gross|payroll_deductions\.(amount|kind)|(planning_absences|absence_requests)\.kind|employee_health_coverages\.(kind|employee_share|employer_share)|employee_files\.category|employee_transport_(allowances|passes)\.(amount|monthly_amount)|loyalty_cards\.code|employees\.registry_number|candidates\.rating|employee_skills\.level)$/;
 
 export type ColumnClass = "secret" | "personnel" | "normal";
 /** Types qui ne portent jamais une donnée personnelle à eux seuls (oui/non, nombres, identifiants, horodatages). */

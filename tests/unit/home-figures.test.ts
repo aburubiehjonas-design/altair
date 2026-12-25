@@ -3,6 +3,7 @@ import type { DailyActual, Figure } from "@/lib/finance";
 import { computeRevenueForecast } from "@/lib/finance";
 import {
   closedWeekdays,
+  comparedDays,
   dayFigure,
   goalShare,
   homeBrief,
@@ -62,6 +63,15 @@ describe("Accueil › affichage des chiffres", () => {
   it("après une perte l'an dernier, l'évolution est en euros", () => {
     expect(plain(tileChange(fig("500"), fig("-1000")))).toEqual({ text: "+1 500 €", tone: "good", direction: "up" });
   });
+});
+
+describe("Accueil › jours comparés à l'an dernier (contre-audit CA08-01)", () => {
+  it.each([
+    ["2026-12-01", "2025-12-02", "comparé aux mêmes jours de la semaine l'an dernier"],
+    ["2026-11-01", "2025-11-01", "comparé aux mêmes dates l'an dernier"],
+  ])("du %s face au %s", (now, before, text) =>
+    expect(comparedDays({ period: { from: now }, previous: { from: before } })).toBe(text),
+  );
 });
 
 describe("Accueil › dernier jour reçu", () => {

@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { DIRECTORY_CATALOG } from "./directories";
-import { textCovers } from "./keyword-plan";
+import { textCovers } from "./words";
 
 /** Catalogue complet des sites (v0.153) : voir directories.ts. */
 export const DIRECTORIES = DIRECTORY_CATALOG;
@@ -283,7 +283,8 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "social",
       label: "Au moins un réseau social relié",
-      ok: Object.values(i.links).some(Boolean),
+      // Un lien Google Maps, Tripadvisor ou TheFork n'est pas un réseau social.
+      ok: ["instagram", "facebook", "tiktok"].some((k) => i.links[k]),
       weight: 1,
       advice: "Ajoutez vos liens Instagram, Facebook ou TikTok.",
     },

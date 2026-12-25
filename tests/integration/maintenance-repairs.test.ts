@@ -235,6 +235,9 @@ describe("cycle complet d'une panne", () => {
   });
   it("facture déposée en PDF (Factur-X) ; une seule facture active par panne", async () => {
     const fx = `<rsm:CrossIndustryInvoice xmlns:rsm="a" xmlns:ram="b" xmlns:udt="c"><rsm:ExchangedDocument><ram:ID>FS-555</ram:ID><ram:IssueDateTime><udt:DateTimeString format="102">20261209</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument><ram:SellerTradeParty><ram:Name>Froid Service 75</ram:Name></ram:SellerTradeParty><ram:TaxBasisTotalAmount>450.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount>90.00</ram:TaxTotalAmount><ram:GrandTotalAmount>540.00</ram:GrandTotalAmount></rsm:CrossIndustryInvoice>`;
+    // Un avoir a la même forme et des montants positifs : ce n'est pas le prix de la réparation (C06-126).
+    const avoir = fx.replace("</ram:ID>", "</ram:ID><ram:TypeCode>381</ram:TypeCode>");
+    await expect(attachInvoice(chef, { issueId: issue }, await pdf(["Avoir"], avoir), now)).rejects.toThrow(/un avoir/);
     const row = await attachInvoice(chef, { issueId: issue }, await pdf(["Facture"], fx), now);
     expect(row).toMatchObject({ source: "document", amountHt: "450.0000", amountTtc: "540.0000" });
     const [inv] = await db.select().from(schema.maintenanceInvoices).where(eq(schema.maintenanceInvoices.id, row.id));
@@ -836,4 +839,11 @@ describe("audit 360°, chantier 06, tour 15", () => {
     );
     expect((await issueRepairs(A.ctx, id)).suggestions.map((x) => x.id)).toEqual([bill]);
   });
+});
+
+it("C06-123 : une facture déjà réglée se dépose en PDF à son vrai montant, pas à 0 €", async () => {
+  const lines = ["Facture n° FS-900", "Total HT 100,00", "TVA 20 % 20,00", "Total TTC 120,00", "Net à payer 0,00"];
+  const row = await attachInvoice(chef, { equipmentId: oven, kind: "entretien" }, await pdf(lines), now);
+  expect(row).toMatchObject({ amountHt: "100.0000", amountTtc: "120.0000" });
+  await detachInvoice(chef, row.id, "Essai terminé");
 });
