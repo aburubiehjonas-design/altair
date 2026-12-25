@@ -598,35 +598,32 @@ export async function updateEmployee(
   inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "team.manage");
-  const before = await loadEmployee(ctx, id, dbx);
-  if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-  const data = employeeSchema.parse(fusionner(input, before as Partial<EmployeeInput>, inchanges));
-  await requireEstablishment(ctx, data.establishmentId, dbx);
-  // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
-  const sensitive = seesHrSensitive(ctx);
-  if (inAssistance()) {
-    data.socialSecurity = undefined;
-    data.iban = undefined;
-    data.medicalVisitNextDue = undefined;
-  }
-  if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined))
-    throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
-  if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
-  const nir = sealSensitive("nir", data.socialSecurity),
-    iban = sealSensitive("iban", data.iban);
-  const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...all } = data;
-  // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
-  const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
+  const vu = await loadEmployee(ctx, id, dbx);
+  if (!vu) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
-    // Fiche tenue : deux changements d'établissement passent l'un après l'autre, chacun depuis l'établissement réel.
-    const [held] = await tx
-      .select({ establishmentId: schema.employees.establishmentId })
-      .from(schema.employees)
-      .where(eq(schema.employees.id, id))
-      .for("no key update");
-    if (!held) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-    const now = held.establishmentId;
-    const seen = etablissementVu || before.establishmentId;
+    // Fiche tenue : deux changements d'établissement passent l'un après l'autre, chacun depuis l'établissement réel, et les
+    // cases non touchées gardent ce qu'un collègue vient d'enregistrer (C12-100).
+    const [before] = await tx.select().from(schema.employees).where(eq(schema.employees.id, id)).for("no key update");
+    if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
+    const data = employeeSchema.parse(fusionner(input, before as Partial<EmployeeInput>, inchanges));
+    await requireEstablishment(ctx, data.establishmentId, tx as unknown as DB);
+    // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
+    const sensitive = seesHrSensitive(ctx);
+    if (inAssistance()) {
+      data.socialSecurity = undefined;
+      data.iban = undefined;
+      data.medicalVisitNextDue = undefined;
+    }
+    if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined))
+      throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
+    if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
+    const nir = sealSensitive("nir", data.socialSecurity),
+      iban = sealSensitive("iban", data.iban);
+    const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...all } = data;
+    // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
+    const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
+    const now = before.establishmentId;
+    const seen = etablissementVu || vu.establishmentId;
     const movedSince = seen !== now && data.establishmentId !== now;
     if (movedSince && data.establishmentId !== seen)
       throw new TeamError(
@@ -642,14 +639,7 @@ export async function updateEmployee(
     const access =
       fields.establishmentId === now
         ? null
-        : await moveEmployee(
-            tx,
-            ctx,
-            { ...before, establishmentId: now },
-            fields.establishmentId,
-            todayParis(),
-            (m) => new TeamError(m),
-          );
+        : await moveEmployee(tx, ctx, before, fields.establishmentId, todayParis(), (m) => new TeamError(m));
     const [row] = await tx
       .update(schema.employees)
       .set({

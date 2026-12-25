@@ -408,6 +408,8 @@ function Preview({
       itemId: x.itemId,
       priceHt: x.newPrice,
       ref: x.ref,
+      unit: x.unit,
+      packSize: x.packSize,
       offerPriceHt: state.basis === "pack" ? x.filePrice : null,
     })),
   );

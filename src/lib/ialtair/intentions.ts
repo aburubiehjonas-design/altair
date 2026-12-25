@@ -760,6 +760,10 @@ export const INTENTIONS: readonly Intention[] = [
       [13, "(?:peux|peut|pouvons|pourrai|pourrais|assez pour|de quoi)(?: je| on| nous)? payer"],
       [13, "(?:reste|ai je|j ai|a t on|on a|y a)(?: \\w+){0,3} sur (?:le|mon|les|mes|nos) comptes?"],
       [
+        16,
+        "(?:argent|sous) (?:\\w+ ){0,3}(?:sort|sorte|sortir|partir|sortira|partira)|sorties? d argent|sorties? (?:de tresorerie |bancaires? )?(?:prevues?|a venir)|prochaines? sorties?",
+      ],
+      [
         12,
         "tresorerie|solde(?:s)?(?: bancaires?| en banque| du compte)?|(?:en|a la|compte en|comptes?) (?:banque|bancaires?)|decouvert|argent (?:disponible|en banque|sur le compte)",
       ],

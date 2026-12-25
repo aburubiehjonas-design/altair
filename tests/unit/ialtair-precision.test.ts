@@ -4,6 +4,7 @@ import {
   documentDemande,
   lieuDemande,
   moisAClasser,
+  priseDemandee,
   produitsQuiBougentDans,
   momentDemande,
   nonPrisEnCompte,
@@ -160,5 +161,19 @@ describe("produitsQuiBougentDans", () => {
       "mes ventes ont baisse",
     ])
       expect(produitsQuiBougentDans(q), q).toBeNull();
+  });
+});
+
+describe("priseDemandee", () => {
+  it("lit la famille rapportée aux clients", () => {
+    for (const [q, f] of [
+      ["combien de desserts pour 100 clients", "desserts"],
+      ["quelle part des clients prend un dessert", "dessert"],
+      ["taux de prise des vins", "vins"],
+      ["combien de clients prennent un cafe", "cafe"],
+    ])
+      expect(priseDemandee(q!), q).toBe(f);
+    for (const q of ["combien de serveurs pour 100 couverts", "combien de desserts vendus", "combien de clients hier"])
+      expect(priseDemandee(q), q).toBeNull();
   });
 });
