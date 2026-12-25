@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { kitchenLabels, purchaseItems, shifts } from "@/lib/db/schema";
-import { db, pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -138,11 +138,36 @@ afterAll(async () => {
 
 describe("étiquettes cuisine", () => {
   it("étiqueteuse v0.319 : préparateur choisi imprimé, équipe du jour en premier, impression signée limitée à l'organisation", async () => {
+    // C01-217 : la durée remplacée reste au journal.
+    await saveShelfLife(A.ctx, { target: "recipe", id: plat, days: "4" });
     await saveShelfLife(A.ctx, { target: "recipe", id: plat, days: "2" });
+    const saved = await db
+      .select({ before: schema.auditLog.before, after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "kitchen_label.shelf_life"), eq(schema.auditLog.entityId, plat)));
+    expect(
+      saved.map((x) => [(x.before as { days: number | null }).days, (x.after as { days: number }).days]),
+    ).toContainEqual([4, 2]);
     await db.insert((await import("@/lib/db/schema")).shifts).values({
       organizationId: A.ctx.organizationId,
       establishmentId: est,
       employeeId: max,
+      team: "Cuisine",
+      date: "2026-12-11",
+      startTime: "09:00",
+      endTime: "15:00",
+      createdBy: A.ctx.userId,
+    });
+    // C01-216 : planifiée ce jour-là dans un autre restaurant, elle n'est pas « du jour » ici.
+    const [{ companyId }] = (await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est))) as [{ companyId: string }];
+    const ailleurs = (await createEstablishment(A.ctx, { companyId, name: "Ailleurs" })).id;
+    await db.insert(schema.shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: ailleurs,
+      employeeId: eva,
       team: "Cuisine",
       date: "2026-12-11",
       startTime: "09:00",
