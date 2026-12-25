@@ -832,3 +832,15 @@ describe("site : ce qui marche sans Internet", () => {
     expect(readFileSync("src/app/(app)/pointeuse/actions.ts", "utf8")).toContain("kioskOfflineAction");
   });
 });
+
+// Tour 32 (25/12) : la page Groupes annonçait « Bientôt » une comparaison déjà en service depuis des semaines.
+describe("site : la page Groupes dit vrai sur la comparaison des restaurants", () => {
+  it("la comparaison est présentée en service, et les deux tableaux existent dans l'application", () => {
+    const page = readFileSync("src/app/decouvrir/groupes/page.tsx", "utf8");
+    const [today, soon] = page.split("const SOON");
+    expect(today).toContain("Comparaison des établissements");
+    expect(soon).not.toContain("Comparaison des établissements");
+    for (const p of ["haccp/groupe", "achats/etablissements"])
+      expect(readFileSync(`src/app/(app)/${p}/page.tsx`, "utf8").length).toBeGreaterThan(0);
+  });
+});
