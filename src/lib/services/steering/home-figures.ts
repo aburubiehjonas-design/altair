@@ -3,7 +3,7 @@
  * argent »), pack Finance, filtrage par organisation et contrôle de chaque établissement dans les services appelés. Aucun
  * calcul financier nouveau : mêmes services, même comparaison que « Mon argent », donc les mêmes montants à période égale.
  */
-import { and, eq, inArray, min } from "drizzle-orm";
+import { and, eq, inArray, max, min } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
@@ -19,7 +19,7 @@ import {
 } from "@/lib/finance";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { closedDaysPeriod } from "@/lib/web/scope";
-import { deMois, frDate } from "@/lib/home/dates";
+import { deMois, frDate, pastDay } from "@/lib/home/dates";
 import {
   closedWeekdays,
   dayFigure,
@@ -50,6 +50,8 @@ export interface HomeFigures {
   monthName: string;
   /** Aucune vente connue : l'accueil propose de relier la caisse au lieu de huit « Donnée manquante ». */
   noSales: boolean;
+  /** Dernier jour de vente connu quand plus rien n'arrive depuis six semaines ; null si la caisse n'a jamais rien envoyé. */
+  lastSale: string | null;
 }
 
 /** L'accueil montre-t-il des chiffres à cette personne ? */
@@ -105,7 +107,7 @@ export async function homeFigures(
     const partial = last.establishmentIds.length < establishmentIds.length;
     tiles.push({
       key: "ca-jour",
-      label: last.date === addDaysIso(today, -1) ? "Ventes d'hier" : `Ventes du ${frDate(last.date, "jour")}`,
+      label: last.date === addDaysIso(today, -1) ? "Ventes d'hier" : `Ventes du ${pastDay(last.date, today)}`,
       figure: last.figure,
       second: null,
       change: comparable ? tileChange(last.figure, dayFigure(lastYear, ref, meta)) : null,
@@ -249,7 +251,10 @@ export async function homeFigures(
     href: goals === null ? `/finance/budget?e=${establishmentIds[0]}` : `/finance/previsions?e=${e}`,
   });
 
-  return { tiles, period, previous, monthName, noSales: !last && revenue.value === null };
+  const noSales = !last && revenue.value === null;
+  // Des ventes existent mais elles se sont arrêtées : ce n'est pas un nouveau restaurant, l'accueil dit depuis quand.
+  const lastSale = noSales && first.size ? await latestSale(ctx, [...first.keys()], dbx) : null;
+  return { tiles, period, previous, monthName, noSales, lastSale };
 }
 
 const trim = (pct: string) => toDecimal(pct, "seuil").toDecimalPlaces(1).toString();
@@ -337,6 +342,16 @@ async function firstSales(ctx: AccessContext, ids: string[], dbx: DB): Promise<M
   // Un restaurant à la fois : PostgreSQL lit alors la première ligne de l'index au lieu de toutes les ventes.
   const found = await Promise.all(ids.map(async (id) => [id, await one(id)] as const));
   return new Map(found.flatMap(([id, d]) => (d ? [[id, String(d)] as const] : [])));
+}
+
+/** Dernier jour de vente connu, tous restaurants demandés confondus. */
+async function latestSale(ctx: AccessContext, ids: string[], dbx: DB): Promise<string | null> {
+  const S = schema.salesEntries;
+  const [row] = await dbx
+    .select({ last: max(S.businessDate) })
+    .from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids)));
+  return row?.last ? String(row.last) : null;
 }
 
 /** Objectif de CA HT du mois, additionné ; null si un seul des restaurants n'en a pas (une somme partielle tromperait). */

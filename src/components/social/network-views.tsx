@@ -1200,7 +1200,7 @@ export async function NetworkConnection({
               action={disconnectMetaAction}
               hidden={{ establishmentId: est.id }}
               submit="Délier"
-              confirm="Délier Facebook et Instagram ? L'accès est effacé."
+              confirm="Délier Facebook et Instagram ? Les publications prévues ne partiront plus tant qu'un compte n'est pas relié."
               buttonClass={`${small} mt-3 text-danger`}
               className="space-y-0"
             />

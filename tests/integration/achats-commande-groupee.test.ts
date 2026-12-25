@@ -7,9 +7,17 @@ import { acceptInvite } from "@/lib/services/team/employee-space";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { cancelOrder, getOrder, orderEmailText, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import {
+  cancelOrder,
+  deleteDraftOrder,
+  getOrder,
+  orderEmailText,
+  saveOrderDraft,
+  sendOrder,
+} from "@/lib/services/purchasing/orders";
 import {
   addGroupEstablishment,
+  cancelOrderGroup,
   confirmOrderGroup,
   canOpenOrderGroup,
   createOrderGroup,
@@ -254,6 +262,44 @@ describe("Commande groupée, tour 12", () => {
     await cancelOrder(A.ctx, b!.order.id, "Fermeture exceptionnelle");
     expect((await row()).status).toBe("cancelled");
     expect((await getOrderGroup(A.ctx, gid)).status).toBe("cancelled");
+  });
+});
+
+describe("Commande groupée, envoi interrompu (tour 25)", () => {
+  /** Trois établissements à 50 €, 10 € de livraison en tout ; le bon du premier est parti, puis l'envoi s'est arrêté. */
+  const interrupted = async () => {
+    const { id } = await createOrderGroup(A.ctx, {
+      supplierId: second,
+      expectedDate: DAY,
+      establishmentIds: [e1, e2, e3],
+      prefill: false,
+    });
+    const orders = (await getOrderGroup(A.ctx, id)).orders;
+    for (const o of orders) await fill(o.order.id, "10");
+    await sendOrder(A.ctx, orders[0]!.order.id, db, { fromGroup: true });
+    return { id, orders };
+  };
+
+  it("les frais de la livraison unique ne sont pas comptés deux fois", async () => {
+    const { id, orders } = await interrupted();
+    await fill(orders[1]!.order.id, "20");
+    expect((await getOrderGroup(A.ctx, id)).totals.feeHt.toFixed()).toBe("10.00");
+    await deleteDraftOrder(A.ctx, orders[2]!.order.id);
+    await sendOrderGroup(A.ctx, id, DAY);
+    const g = await getOrderGroup(A.ctx, id);
+    expect([g.status, g.orders.length, g.totals.feeHt.toFixed()]).toEqual(["sent", 2, "10.00"]);
+  });
+
+  it("annuler le reste garde le bon déjà envoyé : la commande n'est pas dite annulée, sa date ne change plus", async () => {
+    const { id, orders } = await interrupted();
+    await expect(setOrderGroupDate(A.ctx, id, "2027-01-20")).rejects.toThrow(/déjà envoyé/);
+    expect(await cancelOrderGroup(A.ctx, id, DAY)).toBe(1);
+    const g = await getOrderGroup(A.ctx, id);
+    expect([g.status, g.group.number !== null, g.orders.map((o) => o.order.id)]).toEqual([
+      "sent",
+      true,
+      [orders[0]!.order.id],
+    ]);
   });
 });
 

@@ -9,6 +9,8 @@
  *   sans modifier ce fichier. Filtre organization_id explicite, en plus de l'isolation RLS de la session.
  * - Jamais exportés : sessions, invitations, abonnements push, et toute colonne de secret (mot de passe, jeton, code, clé
  *   chiffrée). Exception : l'IBAN et le n° de sécurité sociale des salariés, déchiffrés (ce sont les données du restaurant).
+ *   Les textes scellés (registre des accidents bénins, allergies) sortent en clair aussi : les tables sont lues sans passer
+ *   par Drizzle, et sans la clé d'ALTAIR l'archive serait illisible, alors que ce registre se garde 5 ans (C06-133).
  * - Valeurs telles qu'en base (texte PostgreSQL, aucun flottant) ; nombres décimaux avec une virgule ; CSV « ; » en UTF-8.
  * - Archive produite en flux (src/lib/files/zip.ts) : chaque fichier est lu au moment de l'ajouter.
  * - Chaque export est tracé au journal d'audit avant le premier octet. Le journal des téléchargements (source
@@ -21,6 +23,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { open } from "@/lib/auth/secret-box";
+import { SEALED_TEXT_COLUMNS, openText } from "@/lib/db/sealed-text";
 import { csvCell, csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
@@ -39,6 +42,8 @@ const SECRET_COLUMN = /(password|secret|totp|token)|_enc$|(pin|code)_hash$/;
 const DECRYPT: Record<string, Record<string, string>> = {
   employees: { iban_enc: "iban", social_security_enc: "numero_securite_sociale" },
 };
+
+const SEALED_TEXT = new Set(SEALED_TEXT_COLUMNS.map((x) => `${x.table}.${x.column}`));
 
 interface Col {
   name: string;
@@ -158,6 +163,7 @@ async function tableEntries(
           return "illisible (clé de chiffrement)";
         }
       }
+      if (SEALED_TEXT.has(`${t.name}.${c.name}`)) return openText(v);
       if (c.udt === "bytea") {
         const key = t.pk ? r[t.pk] : null;
         if (!key) return "fichier non exporté";
