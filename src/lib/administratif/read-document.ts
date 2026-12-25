@@ -161,7 +161,10 @@ function controlDate(body: string): string | null {
 }
 
 export function guessDocument(text: string, fileName: string): DocumentGuess {
-  const body = plain(text).trim(),
+  // « 2027-05-04 », la date des logiciels : remise dans l'ordre français, sauf dans un numéro (« F-2026-12-01 »).
+  const body = plain(text)
+      .replace(/(?<![\w./-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])/g, "$3/$2/$1")
+      .trim(),
     name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
   const title = titlePiece(body);
   let best: { piece: string; score: number } | null = null;

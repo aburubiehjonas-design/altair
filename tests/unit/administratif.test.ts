@@ -292,6 +292,13 @@ describe("lecture d'un document déposé", () => {
     expect(issued("Huiles alimentaires usagées. Date d'enlèvement : 12/02/2026")).toBe("2026-02-12");
     expect(issued("Biodéchets, collecte du 05/01/2026")).toBe("2026-01-05");
   });
+  it("une date écrite « 2027-05-04 » est lue, pas celle d'un numéro (C05-082)", () => {
+    const read = (t: string) => guessDocument(t, "scan.pdf");
+    expect(read("Attestation d'assurance. Valable du 2026-05-05 au 2027-05-04.").expiresOn).toBe("2027-05-04");
+    expect(read("Extrait Kbis à jour au 2026-11-12").issuedOn).toBe("2026-11-12");
+    expect(read("Contrat. Échéance réf. F-2026-12-01").expiresOn).toBeNull();
+    expect(read("Contrat. Échéance : 2026-13-45").expiresOn).toBeNull();
+  });
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",
