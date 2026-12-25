@@ -100,7 +100,6 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "safety_device",
     "safety_training",
     "accident",
-    "accident_stop",
     "duerp",
     "posting",
     "compliance",
