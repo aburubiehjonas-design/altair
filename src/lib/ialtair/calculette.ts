@@ -46,7 +46,7 @@ function coutHeures(q: string): Calcul | null {
   const n = h && prendre(`${N} (?:${QUI})`);
   if (!aLHeure || !h || !n) return null;
   if (
-    !/^(?: |a|et|si|je|on|paie|paye|prends?|combien|coutent?|ca|cela|fait|payee?s?|pendant|pour|sur|avec|de|en|tout|total|au|me|x|fois|chacune?)*$/.test(
+    !/^(?: |a|et|si|je|on|paie|prends?|combien|coutent?|ca|cela|fait|payee?s?|pendant|pour|sur|avec|de|en|tout|total|au|me|x|fois|chacune?)*$/.test(
       reste,
     )
   )

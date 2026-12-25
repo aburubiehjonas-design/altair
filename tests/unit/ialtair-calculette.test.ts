@@ -198,4 +198,10 @@ describe("tour 37 : verres, salaires du mois et ventes répétées", () => {
     expect(prix("Mon menu à 22 € est-il rentable s'il coûte 7 € ?")).toContain("13,00 € HT par portion, soit 65 %");
     expect(prix("Un tartare à 6,50 € de matière, je le vends combien ?")).toContain("21,67 € HT, soit 23,84 € TTC");
   });
+
+  it.each(["paye", "payes", "et", "ca fait", "au total"])("un mot répété se lit d'un trait : « %s »", (motRepete) => {
+    const debut = performance.now();
+    dire(`3 extras 6 heures à 14 € ${`${motRepete} `.repeat(40)}!x`);
+    expect(performance.now() - debut).toBeLessThan(1_000);
+  });
 });
