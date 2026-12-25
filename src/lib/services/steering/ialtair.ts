@@ -601,6 +601,19 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
   },
   {
+    mots: /^(?:quand|a quel moment)(?: est ce que| est ce qu)? (?:.* )?(?:faire|compter|refaire) (?:l |mon |un |le )?(?:inventaire|stock)$/,
+    titre: "Quand faire l'inventaire",
+    texte:
+      "Le plus simple est le dernier soir du mois, après le service : le coût matière du mois est alors juste. Je ne tiens pas de calendrier d'inventaire.",
+    lien: { href: "/stocks", label: "Voir le stock" },
+  },
+  {
+    mots: /(?<= |^)si (?:j |je |on |nous )?(?:ouvre|ouvrais|ouvrait|ouvrons|ferme|fermais|reste ouvert)(?: \w+){0,2} (?:une|deux|1|2) heures? (?:de plus|plus (?:tot|tard)|en plus)(?= |$)/,
+    titre: "Changer vos horaires",
+    texte:
+      "Je ne peux pas deviner les ventes d'une heure où vous étiez fermé. Demandez « Ventes par heure » : si votre première ou dernière heure est déjà forte, une heure de plus peut valoir l'essai. Comparez ensuite avec le coût du personnel de cette heure.",
+  },
+  {
     mots: /(?<= |^)quand (?:est ce que )?(?:je |on )?(?:peux|peut|puis|pourrais|dois|doit) (?:je |on )?(?:\w+ )?(?:prendre|poser|partir|fermer)(?: \w+){0,3} (?:vacances|conges?|fermeture)(?= |$)|(?<= |^)partir en vacances(?= |$)/,
     titre: "Choisir vos dates de vacances",
     texte:
@@ -1097,6 +1110,9 @@ const sansSites = (texte: string, sites: readonly { name: string }[]): string =>
 const VENTES = "(?:ca|chiffres?(?: d affaires)?|recettes?|couverts?|clients?|ticket moyen|panier moyen)";
 /** Tournures où un mot courant (« le café ») désigne une adresse ; le mot est le premier groupe. */
 const LIEUX_DITS = [
+  // « Le café gagne combien par mois », « combien gagne le café » : une adresse gagne ou vend, un café se vend.
+  /^(?:et )?(?:le|la|l) ([a-z]{4,}) (?=(?:gagne|perd|vend|fait|marche)(?: t (?:il|elle))? (?:combien|comment|bien|quel))/,
+  /^combien (?:gagne|perd|vend|fait) (?:le|la|l) ([a-z]{4,})(?= |$)/,
   /(?<= |^)(?:sans|hors|sauf|hormis|excepte)(?: compter)? (?:le|la|l) ([a-z]{4,})(?=$| (?:en|hier|avant|aujourd|ce|cet|cette|la|le|l|de|du|au|sur|depuis|pendant|entre|combien|c|\d+|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
   /(?<= |^)(?:masse salariale|resultats?|benefices?|personnel|couverts?|charges|restaurants?|planning) (?:\w+ ){0,3}(?:sans|hors|sauf|hormis|excepte) (?:(?:le|la|l) )?([a-z]{4,})(?= |$)/,
   /(?<= |^)(?:parts?|poids|pourcentages?|%) (?:du ca |du chiffre )?(?:du|de la|de l|fait la|fait le|represente la|represente le) ([a-z]{4,})(?= |$)/,
@@ -1429,6 +1445,8 @@ const FACETTES = [
   // « Ce qui va sortir la semaine prochaine », puis « et la semaine d'après ? ».
   (t: string) => finance.SORTIES_PREVUES.test(t) || finance.RENTREES_PREVUES.test(t),
   (t: string) => finance.QUEL_JOUR_SERA.test(t),
+  // « Le café gagne combien par mois », puis « et la brasserie ? ».
+  (t: string) => /(?<= |^)(?:resultat|benefices?|gagne|perd)(?= |$).*(?<= )par mois(?= |$)/.test(t),
   demandeAlertesPlanning,
   demandeCongesEnAttente,
   demandeHuile,
@@ -1776,6 +1794,9 @@ export async function repondre(
   // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
   const classe = moisAClasser(l.texte);
   if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  // « Combien de nouveaux salariés cette année » : les arrivées, et non la masse salariale.
+  if (demandeNouveaux(l.texte) && l.intentions[0] === "personnel")
+    l = { ...l, intentions: ["equipe_jour"], autres: [], devine: false };
   // « Résultat de novembre sans le loyer » : le résultat, ce poste remis, et non le loyer.
   if (finance.resultatSansPoste(l.texte)) l = { ...l, intentions: ["resultat"], autres: [], devine: false };
   else if (

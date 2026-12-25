@@ -58,6 +58,17 @@ describe("relireSuite (C15-231)", () => {
     expect(apres("charges", "mes charges", "")("si je baisse de 10 %")).toBe("si mes charges baissent de 10 %");
     expect(apres("personnel", "masse salariale")("si on baisse de 5 %")).toBe("si le personnel baisse de 5 % novembre");
   });
+  it("après une marge, des couverts ou un compte rendu (tour 28)", () => {
+    expect(apres("plats", "marge sur le vin", "")("et sur la biere")).toBe("marge sur biere");
+    expect(apres("couverts", "combien de couverts hier", "hier")("et de boissons")).toBe("ventes de boissons hier");
+    expect(apres("compte_rendu", "resume l annee", "l annee")("les points faibles")).toBe(
+      "comment etre plus rentable l annee",
+    );
+    expect(apres("retards", "qui est le plus souvent en retard", "")("combien de fois")).toBe(
+      "qui est le plus souvent en retard",
+    );
+    expect(apres("ca", "ca de novembre")("et sur la biere")).toBeNull();
+  });
   it("laisse passer ce qui se comprend seul", () => {
     for (const q of ["combien de couverts hier", "et la semaine derniere", "pourquoi", "stock de beurre"])
       expect(apres("ca", "ca de novembre")(q), q).toBeNull();

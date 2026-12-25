@@ -173,6 +173,44 @@ const SUITES: readonly Suite[] = [
     question: (a, m) =>
       `${/^(?:meilleur|plus (?:fort|gros))/.test(m[1]!) ? "meilleur" : "pire"} jour ${duMois(a.quand)}`.trim(),
   },
+  // « Qui est le plus souvent en retard ? », puis « combien de fois ? ».
+  { mots: seule("(?:de )?combien(?: de (?:fois|minutes|temps))?"), apres: ["retards"], question: pareil },
+  // « Mes plus gros fournisseurs », puis « combien chez le premier ? ».
+  { mots: seule("combien (?:chez |pour )(?:le |la )?(?:premiere?|plus gros)"), apres: ["achats"], question: pareil },
+  // « Réservations du 31 », puis « il reste de la place ? ».
+  {
+    mots: seule(
+      "(?:il |est ce qu il )?reste (?:t il )?(?:de la place|des (?:places|tables))|on est complets?|c est complet",
+    ),
+    apres: ["reservations"],
+    question: pareil,
+  },
+  // « Résume-moi l'année », puis « les points faibles ? ».
+  {
+    mots: seule(
+      "(?:(?:quels sont )?(?:les |mes )?)?(?:points? (?:faibles?|noirs?|a ameliorer)|faiblesses|ce qui (?:ne va pas|va mal|cloche))",
+    ),
+    apres: ["compte_rendu", "resultat", "ca"],
+    question: avec("comment etre plus rentable"),
+  },
+  // « Marge sur le vin », puis « et sur la bière ? » ; « couverts hier », puis « et de boissons ? ».
+  {
+    mots: seule("sur (?:le |la |les |l )?([a-z]{3,}(?: [a-z]{3,})?)"),
+    dite: /(?<= |^)marges? (?:sur|du|de)(?= )/,
+    question: (a, m) => `marge sur ${m[1]} ${a.quand}`.trim(),
+  },
+  {
+    mots: seule("(?:de |des |d )(boissons?|desserts?|entrees?|vins?|bieres?|cafes?|cocktails?|menus?)"),
+    apres: ["couverts"],
+    question: (a, m) => `ventes de ${m[1]} ${a.quand}`.trim(),
+  },
+  // « Mon jour le plus rentable », puis « et le moins rentable ? ».
+  {
+    mots: seule("(?:le |quel est le )?(plus|moins) rentable"),
+    apres: ["resultat"],
+    dite: /(?<= |^)quel jour(?= |$)/,
+    question: (a, m) => `quel jour je gagne le ${m[1]} d argent ${a.quand}`.trim(),
+  },
   // « Température des frigos », puis « un problème ? ».
   {
     mots: seule(
