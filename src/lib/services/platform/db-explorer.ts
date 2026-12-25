@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
+import { auditChannel } from "@/lib/services/platform/data-room";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import {
   DB_DOMAINS,
@@ -424,8 +425,8 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
       tx,
       sql`
       SELECT source, sum(c)::int AS n, count(organization_id)::int AS orgs
-      FROM (SELECT source, organization_id, count(*) AS c FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
-        GROUP BY source, organization_id) x
+      FROM (SELECT ${auditChannel("audit_log")} AS source, organization_id, count(*) AS c FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
+        GROUP BY 1, organization_id) x
       GROUP BY source ORDER BY n DESC`,
     );
     const tablets = await rows<{ n: number }>(

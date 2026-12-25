@@ -326,7 +326,7 @@ export function showWithout(parts: NonNullable<TextShow["parts"]>, gone: Set<unk
 }
 
 /** Contenu décompressé d'une page (plusieurs morceaux possibles). */
-function contentOf(page: PDFPage): Uint8Array {
+export function pageContentBytes(page: PDFPage): Uint8Array {
   const c = page.node.Contents();
   const streams = c instanceof PDFArray ? c.asArray().map((r) => page.doc.context.lookup(r)) : c ? [c] : [];
   // Le plafond vaut pour toute la page, même si elle cite cent fois le même morceau.
@@ -462,7 +462,7 @@ const bounds = (pts: [number, number][]) => {
 /** Images de la page que l'on peut déplacer, remplacer ou retirer, avec leur cadre affiché. */
 export function listImages(page: PDFPage): PageImage[] {
   const { box, rot } = pageView(page);
-  return imageSpots(page, contentOf(page)).flatMap(({ ctm }, k) => {
+  return imageSpots(page, pageContentBytes(page)).flatMap(({ ctm }, k) => {
     const corner = (u: number, v: number) => {
       const [x, y] = mul([1, 0, 0, 1, u, v], ctm).slice(4) as [number, number];
       return toShownPoint(x, y, box, rot);
@@ -646,7 +646,7 @@ function replaceParts(bytes: Uint8Array, cuts: { start: number; end: number; tex
  */
 export function cutText(page: PDFPage, lines: FracBox[]): number {
   const { box, rot, shown } = pageView(page);
-  const bytes = contentOf(page);
+  const bytes = pageContentBytes(page);
   const [mx, my] = [2 / shown.w, 1 / shown.h];
   const inside = (p: { x: number; y: number }, side: number) => {
     const [x, y] = toShownPoint(p.x, p.y, box, rot);
@@ -757,7 +757,7 @@ function rewrite(
  */
 export function changeImages(page: PDFPage, changes: ImageChange[]): PDFRef[] {
   const doc = page.doc;
-  const bytes = contentOf(page);
+  const bytes = pageContentBytes(page);
   const all = imageSpots(page, bytes);
   const { box, rot, shown } = pageView(page);
   const before = page.node.Resources();
@@ -826,7 +826,7 @@ export function changeImages(page: PDFPage, changes: ImageChange[]): PDFRef[] {
 
 /** Page dont un bloc réutilisable se sert directement des images de la page : on ne peut rien en retirer sans risque. */
 const lendsResources = (page: PDFPage, x: PDFDict) =>
-  scanPlacements(contentOf(page)).items.some((p) => {
+  scanPlacements(pageContentBytes(page)).items.some((p) => {
     const o = x.lookup(PDFName.of(p.name));
     return (
       o instanceof PDFStream &&
@@ -881,7 +881,7 @@ export function dropImages(doc: PDFDocument, gone: PDFRef[]): number {
     if (!res || !cites(res)) continue;
     const x = res.lookup(X, PDFDict);
     if (lendsResources(page, x)) continue;
-    const used = new Set(scanPlacements(contentOf(page)).items.map((p) => PDFName.of(p.name)));
+    const used = new Set(scanPlacements(pageContentBytes(page)).items.map((p) => PDFName.of(p.name)));
     const own = x.clone();
     for (const [name, v] of x.entries()) if (refs.has(v as PDFRef) && !used.has(name)) own.delete(name);
     const copy = res.clone();

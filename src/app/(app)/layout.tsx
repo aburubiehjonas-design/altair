@@ -83,6 +83,7 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { IdeaLink } from "@/components/shell/idea-link";
+import { MY_HELP } from "@/components/help/open";
 import { HelpTrigger, PageHelp } from "@/components/help/page-help";
 import { QuickSearch } from "@/components/shell/quick-search";
 import { switchRestaurantAction } from "./restaurant-actions";
@@ -551,12 +552,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <HelpTrigger variant="line" />
               </div>
             )}
+            {/* Tour 37 : le salarié qui pointe dans l'application POINTEUSE n'avait aucune aide sur son seul écran. */}
+            {planningOnly && <HelpTrigger variant="line" mine />}
           </main>
           {/* Jamais de numéro de version en bas des pages (demande de Jonas, v0.508) : il reste seulement dans le menu « Nouveautés » du super-admin. */}
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
-      {!planningOnly && <PageHelp />}
+      <PageHelp all={planningOnly ? (storeApp?.code === "pointeuse" ? null : MY_HELP) : undefined} />
       {platformConsole ? (
         <TabBar tabs={[]} />
       ) : (
