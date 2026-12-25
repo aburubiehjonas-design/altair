@@ -331,6 +331,7 @@ describe("registres d'hygiène", () => {
     for (const q of [
       "il y a eu une température anormale cette semaine",
       "une température anormale cette semaine",
+      "des soucis de froid ces derniers jours ?",
       "le frigo a eu un problème",
     ])
       expect(plat((await un(q)).texte)).toMatch(/hors limites\. Le dernier : Frigo bar, 7,5 °C/);

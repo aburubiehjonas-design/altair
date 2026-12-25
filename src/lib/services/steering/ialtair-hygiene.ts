@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR tirées des registres d'hygiène : dernier nettoyage d'un poste, températures relevées. */
+import { todayParis } from "@/lib/web/scope";
 import { toDecimal } from "@/lib/finance";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -23,7 +24,7 @@ import {
 const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
 const nonLus = (d: Demande) =>
   d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
-const le = (at: Date) => `le ${nomJour(serviceDay(at))} ${frDate(at)} à ${fmtTime(at)}`;
+const le = (at: Date) => `le ${nomJour(todayParis(at))} ${frDate(at)} à ${fmtTime(at)}`;
 const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
