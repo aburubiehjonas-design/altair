@@ -575,7 +575,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/stocks/ecarts", label: "Voir les écarts" },
   },
   {
-    mots: /^(?:mais )?(?:non )?(?:c est|ton chiffre est|ta reponse est|le chiffre est|tu dis) (?:faux|pas (?:ca|juste|vrai|bon)|n importe quoi|errone)(?: (?:ton|ta|ce|le|ces) \w+)?$|^(?:t es|tu es|c est) (?:trop |vraiment )?(?:nul(?:le)?|bete|mauvaise?)$|^(?:tu te trompes?|j ai (?:rien|pas) compris|je (?:n ai |ne )?comprends? (?:rien|pas))$/,
+    mots: /^(?:mais )?(?:non )?(?:c est|ton chiffre est|ta reponse est|le chiffre est|tu dis) (?:faux|pas (?:ca|juste|vrai|bon)|n importe quoi|errone)(?: (?:ton|ta|ce|le|ces) \w+)?$|^(?:t es|tu es|c est) (?:trop |vraiment )?(?:nul(?:le)?|bete|mauvaise?)$|^(?:tu te trompes?|(?:j ai |je n ai )?(?:rien|pas) compris(?: (?:a )?(?:ta|la|votre|cette) reponse)?|(?:explique|expliquez)(?: moi)? (?:ta|la|votre|cette) reponse|je (?:n ai |ne )?comprends? (?:rien|pas))$/,
     titre: "Vérifier une réponse",
     texte:
       "Chaque réponse dit d'où vient le chiffre, la période lue et ce qui manque : lisez « À savoir » sous la réponse. Reposez la question avec d'autres mots, par exemple « CA de novembre ». Si le chiffre reste faux, écrivez-le à l'équipe ALTAIR.",
@@ -802,7 +802,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "ALTAIR ne connaît pas la surface de votre salle : je ne peux pas calculer un chiffre au mètre carré. Demandez votre CA, puis divisez-le par la surface.",
   },
   {
-    mots: /^(?!.*(?<= |^)(?:combien|fournisseurs?|avoirs?|total|montant)(?= |$)).*(?<= |^)clients? .*(?<= )rembours\w+(?= |$)|^(?:comment )?rembourser (?:un|le|la|une) clients?e?(?= |$)/,
+    mots: /^(?!.*(?<= |^)(?:combien|fournisseurs?|avoirs?|total|montant)(?= |$)).*(?<= |^)client(?:e?s?) .*(?<= )rembours\w+(?= |$)|^(?:comment )?rembourser (?:un|le|la|une) clients?e?(?= |$)/,
     titre: "Rembourser un client",
     texte:
       "Un remboursement se fait sur votre caisse, avec le même moyen de paiement que la note : ALTAIR ne touche jamais aux données de la caisse. Le montant sortira ensuite de vos ventes.",
@@ -910,6 +910,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte:
       "Je ne convertis pas un salaire entre net, brut et coût pour l'entreprise : cela dépend des cotisations, des repas et des réductions du mois. Le simulateur officiel de l'Urssaf le fait, sur mon-entreprise.urssaf.fr.",
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /^(?:est ce que )?(?:le |les )?prix (?:du |de la |de l |des |de ).+ (?:va|vont) (?:encore )?(?:augmenter|monter|baisser|descendre|flamber)/,
+    titre: "Les prix à venir",
+    texte:
+      "Je ne peux pas prévoir les prix de demain. Je lis ceux que vous avez payés : demandez « Quels prix ont augmenté ? » ou « Prix du beurre » pour voir l'évolution de vos factures.",
+    lien: { href: "/achats/prix/hausses", label: "Voir les hausses de prix" },
   },
   {
     mots: /(?<= |^)combien (?:de |d )(?:portions?|assiettes?) (?:\w+ ){0,5}(?:avec|dans|pour|a partir) (?:\w+ ){0,2}\d/,
@@ -1149,7 +1156,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe/nouveau", label: "Ajouter un salarié" },
   },
   {
-    mots: /(?<= |^)repas (?:du |des |de l |(?:\w+ ){0,3}(?:a l |au |aux ))?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
+    mots: /(?<= |^)repas (?:du |des |de l |(?:\w+ ){0,3}(?:a l |au |aux |pour l |pour le |pour les ))?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
     titre: "Repas du personnel",
     texte: "Je ne compte pas les repas du personnel ici. Ils sont dans leur page, avec leur coût.",
     lien: { href: "/menus/repas-personnel", label: "Repas du personnel" },
@@ -1293,6 +1300,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je n'estime pas la valeur de votre restaurant : elle dépend du bail, du fonds et du marché. Votre expert-comptable peut la calculer.",
   },
   {
+    mots: /^(?:le |la |mon |ma )(?:nouveau|nouvelle)(?: \w+)? (?:commence|arrive|demarre|debute) (?:quand|quel jour|a quelle (?:date|heure))$|^quand (?:est ce que )?(?:commence|arrive|demarre|debute) (?:le |la |mon |ma )(?:nouveau|nouvelle)(?: \w+)?$/,
+    titre: "L'arrivée d'un salarié",
+    texte:
+      "Donnez-moi son prénom, par exemple « Quand commence Camille ? » : je lis la date de son contrat. Ses horaires sont dans le planning.",
+    lien: { href: "/planning", label: "Ouvrir le planning" },
+  },
+  {
     mots: /(?<= |^)(?:exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
     titre: "Exporter des données",
     texte:
@@ -1306,7 +1320,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
   },
   {
-    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
+    mots: /(?<= |^)(?:combien|quelle quantite) (?:de |d )(?!tables?|places?|chaises?|couverts?|clients?|personnes?)[a-z]+ (?:\w+ ){0,3}par table(?= |$)|(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",

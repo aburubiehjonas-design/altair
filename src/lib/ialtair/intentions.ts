@@ -859,7 +859,7 @@ export const INTENTIONS: readonly Intention[] = [
       // « Quelle pause doit avoir un salarié » : le verbe, et non la note de crédit d'un fournisseur.
       [
         12,
-        "(?<!(?:doit|dois|doivent|peut|peux|puis|pour|va|vais|faut) )avoirs?(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?",
+        "(?:(?<=^|(?:un|cet|mon|l|d|de|quel|en|par|son|notre|dernier|gros|vieil) )avoir|avoirs)(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?",
       ],
     ],
     exemples: ["Quels avoirs fournisseurs sont en attente ?"],

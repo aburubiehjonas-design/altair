@@ -131,7 +131,7 @@ const REGLES: readonly Regle[] = [
   // « Mon loyer est de 4 500 €, c'est trop ? » : les ventes qu'il faut pour que ce loyer reste au repère.
   [
     new RegExp(
-      `^(?=.*(?<= |^)(?:trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup)(?= |$))(?:je (?:paie|paye) |j ai )?(?:un |mon |le )?(?:loyer (?:est |a )?(?:de |a )?${N} ?(?:€|euros?)|${N} ?(?:€|euros?) (?:de |d )loyer)(?: par mois| mensuel| ht)*(?: (?:c est|est ce que c est|est ce|trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|un peu))*$`,
+      `^(?=.*(?<= |^)(?:trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|vende|vendre|faire)(?= |$))(?:je (?:paie|paye) |j ai )?(?:un |mon |le )?(?:loyer (?:est |a )?(?:de |a )?${N} ?(?:€|euros?)|${N} ?(?:€|euros?) (?:de |d )loyer)(?: par mois| mensuel| ht)*(?: (?:c est|est ce que c est|est ce|trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|un peu|(?:(?:il )?(?:faut|faudrait) (?:que )?(?:je |on )?|(?:je|on) (?:dois|doit) )?(?:vende?|vendre|faire|fasse) combien(?: (?:par mois|de (?:ventes|ca)))?|combien (?:je dois|il faut|faut il|dois je) (?:vendre|faire)))*$`,
     ),
     (m) => {
       const loyer = lire((m[1] ?? m[2])!);

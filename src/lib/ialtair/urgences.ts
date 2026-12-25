@@ -261,7 +261,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:prend|pris|prennent|en) feu|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
+        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
       ),
       mots(
         "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire",
@@ -315,7 +315,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:plafond|murs?|plancher|escalier|balcon|enseigne|facade|toit|immeuble|batiment|poutre|mezzanine|lustre|hotte)(?= ).*(?<= )(?:menace|s effondre\\w*|s ecroule\\w*|effondree?|ecroulee?|(?:va|risque de|en train de|commence a|pret a) (?:tomber|ceder|s effondrer|s ecrouler|lacher)|est tombee?|se detache|craque)",
+        "(?:plafond|murs?|plancher|escalier|balcon|enseigne|facade|toit|immeuble|batiment|poutre|mezzanine|lustre|hotte)(?= ).*(?<= )(?:menace|s effondre\\w*|s ecroule\\w*|effondree?|ecroulee?|(?:va|risque de|en train de|commence a|pret a) (?:tomber|ceder|s effondrer|s ecrouler|lacher)|est tombee?|se detach\\w*|se decroch\\w*|decrochee?|craque)",
       ),
     ],
     sauf: mots("combien|en panne|heures?|salaires?|factures?|prix"),
@@ -353,7 +353,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|clients?|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipe|quelqu un|qui fume|terrasse|saumon|cigarettes?|fumee?s? (?:maison|a froid)|jambon|recettes?",
+      "combien|clients?|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipe|quelqu un|qui fume|terrasse|saumon|cigarettes?|fumee?s? (?:maison|a froid)|respir\\w*|inhal\\w*|intoxiqu\\w*|jambon|recettes?",
     ),
     dit: {
       titre: "De la fumée ou une odeur de brûlé",
@@ -383,11 +383,11 @@ export function urgenceDemandee(texte: string): Definition | null {
 }
 
 const PERSONNE = mots(
-  "^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)",
+  "^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|cyclistes?|pietons?|motards?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)",
 );
 /** Des mots qui ne disent presque jamais autre chose qu'une blessure ou un malaise. */
 const MAL = mots(
-  "blesse\\w*|assomme\\w*|vomi\\w*|malaises?|vertiges?|nausees?|(?:ne |n )?(?:peut|arrive|peux) (?:plus|pas) (?:a )?(?:se relever|se lever|bouger|marcher|tenir debout)|fievre|entorse|fracture\\w*|foul(?:e|ee)|entaill\\w*|poignard\\w*|mordu\\w*|(?:fait|faire) mordre|douleurs?|tetanis\\w*|(?:se sent|va|vont|sens) (?:tres |vraiment )?mal|mal (?:au|aux|a la|a l|partout)|souffre\\w*|(?:renverse\\w*|percute\\w*|ecrase\\w*)(?= ).*(?<= )(?:scooter|moto|velo|voiture|camion)|tombee? (?:dans (?:l |les )?escaliers?|de (?:l |une )?(?:echelle|escabeau)|sur (?:un |une |le |la |mon |ma )?(?:cliente?|salariee?|serveu\\w+|commis|cuisini\\w+|chef|enfant|tete|dos))",
+  "blesse\\w*|(?:fait|a ete|ont ete) renvers(?:er|ee?s?)|(?:s est|vient de se) (?:jete\\w*|jeter) (?:du|de|dans|sous|par)|(?:respir\\w*|inhal\\w*)(?= ).*(?<= )fumees?|assomme\\w*|vomi\\w*|malaises?|vertiges?|nausees?|(?:ne |n )?(?:peut|arrive|peux) (?:plus|pas) (?:a )?(?:se relever|se lever|bouger|marcher|tenir debout)|fievre|entorse|fracture\\w*|foul(?:e|ee)|entaill\\w*|poignard\\w*|mordu\\w*|(?:fait|faire) mordre|douleurs?|tetanis\\w*|(?:se sent|va|vont|sens) (?:tres |vraiment )?mal|mal (?:au|aux|a la|a l|partout)|souffre\\w*|(?:renverse\\w*|percute\\w*|ecrase\\w*)(?= ).*(?<= )(?:scooter|moto|velo|voiture|camion)|tombee? (?:dans (?:l |les )?escaliers?|de (?:l |une )?(?:echelle|escabeau)|sur (?:un |une |le |la |mon |ma )?(?:cliente?|salariee?|serveu\\w+|commis|cuisini\\w+|chef|enfant|tete|dos))",
 );
 const CORPS = mots(
   "(?:l |la |le |les |sa |son |ses |ma |mon |mes |au |aux |un |une |deux |d )(?:mains?|doigts?|pouces?|paume|poignets?|bras|avant bras|coudes?|epaules?|cou|gorge|tete|crane|front|visage|nez|oreilles?|oeil|yeux|dents?|machoire|dos|ventre|thorax|poitrine|hanches?|jambes?|cuisses?|genoux?|tibia|mollets?|chevilles?|pieds?|orteils?|peau)",
