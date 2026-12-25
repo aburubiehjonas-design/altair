@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] **25/12/2026 (v0.1460)** : Aide, audit 360°, tour 31 : le module d'un geste masqué est dit, guides revus avec 12 rôles.
 - [x] **25/12/2026 (v0.1450)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] **25/12/2026 (v0.1440)** : Aide, audit 360°, tour 29 : 5 guides, nouveautés 0.1371 à 0.1390 relues.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
