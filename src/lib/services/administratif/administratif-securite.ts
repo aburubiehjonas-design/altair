@@ -220,11 +220,11 @@ export async function safetyTodos(
 const REMIND_EVERY_DAYS = 7;
 
 /**
- * Planificateur : une notification par établissement et par semaine au plus, entre 9 h et 20 h. Un document
+ * Planificateur : une notification par établissement et par semaine au plus, entre 8 h et 20 h. Un document
  * « restreint » n'est jamais nommé dans la cloche.
  */
 export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
-  if (hour < 9 || hour >= 20) return 0;
+  if (hour < 8 || hour >= 20) return 0; // 8 h : avec les autres rappels du jour
   const today = todayParis(now);
   const B = schema.businessDocuments,
     R = schema.duerpRisks,

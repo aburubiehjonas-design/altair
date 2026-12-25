@@ -234,9 +234,9 @@ export async function maintenanceTodos(
   }));
 }
 
-/** Planificateur : au plus une notification par établissement et par semaine, entre 9 h et 20 h. Aucun montant dans la cloche. */
+/** Planificateur : au plus une notification par établissement et par semaine, entre 8 h et 20 h. Aucun montant dans la cloche. */
 export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
-  if (hour < 9 || hour >= 20) return 0;
+  if (hour < 8 || hour >= 20) return 0; // 8 h : avec les autres rappels du jour
   const today = todayParis(now);
   const T = schema.establishments,
     D = schema.notificationDeliveries;

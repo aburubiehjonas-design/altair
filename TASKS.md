@@ -273,6 +273,7 @@
 - [x] Audit 360°, chantier 12, tour 2 (v0.956) : une saisie de gestion envoyée deux fois n'est enregistrée qu'une fois (11 services), garde-fou des sous-requêtes comparées à elles-mêmes.
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Audit 360°, chantier 16, notifications, tour 45 (v0.1820) : les rappels du jour ne font sonner le téléphone qu'une fois.
 - [x] Audit 360°, chantier 16, notifications, tour 44 (v0.1790) : hausses de prix et recyclage de la formation hygiène annoncés ; textes sur le stock corrigés.
 - [x] Audit 360°, chantier 16, notifications, tour 43 (v0.1760) : budget de publicité à 80 % et 100 %, Club des restaurants et publicité Meta coupés signalés.
 - [x] Audit 360°, chantier 16, notifications, tour 42 (v0.1720) : seuil de trésorerie, TVA proche et factures en retard annoncés, sans montant.
