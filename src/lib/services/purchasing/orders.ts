@@ -1422,6 +1422,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
         eq(schema.purchaseInvoices.supplierId, o.supplierId),
+        isNull(schema.purchaseInvoices.cancelledAt),
         sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
       ),
     );
