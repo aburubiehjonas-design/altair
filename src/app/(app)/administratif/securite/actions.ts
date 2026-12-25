@@ -76,6 +76,44 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
   );
 }
 
+export async function addGearAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Équipement noté.", (ctx) =>
+    addRegisterEntry(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        kind: "epi",
+        topic: str(f, "topic"),
+        title: str(f, "title"),
+        employeeId: str(f, "employeeId"),
+        performedOn: str(f, "performedOn"),
+        nextDueOn: str(f, "nextDueOn"),
+        quantity: str(f, "quantity") as RegisterEntryInput["quantity"],
+        size: str(f, "size"),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+export async function addVigilanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Attestation notée.", (ctx) =>
+    addRegisterEntry(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        kind: "vigilance",
+        topic: "urssaf",
+        supplierId: str(f, "supplierId"),
+        performedOn: str(f, "performedOn"),
+      },
+      todayParis(),
+    ),
+  );
+}
+
 export async function correctEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Ligne corrigée. L'ancienne reste au registre, annulée.", (ctx) =>

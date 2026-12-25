@@ -653,6 +653,7 @@ const EXACT: Record<string, string> = {
   "accident.correct": "Accident bénin corrigé",
   "accident.cancel": "Accident bénin annulé",
   "accident.restore": "Accident bénin remis au registre",
+  "register.export": "Fiches de remise d'équipements imprimées",
   "accident.export": "Registre des accidents bénins imprimé",
   "rh.inspection_dossier": "Dossier pour l'inspection du travail",
 };

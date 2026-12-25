@@ -82,4 +82,34 @@ describe("historique mensuel des ventes", () => {
     const none = await budgetFromHistory(A.ctx, est, "2027-03", "last_year", "10");
     expect(none.base).toMatchObject({ revenueHt: null, revenueFrom: "ventes" });
   });
+
+  it("C19-205 : deux lignes du même nom s'additionnent, deux totaux du même mois sont refusés", async () => {
+    const menu = { month: "2025-06-01", kind: "product" as const, category: "MENUS", label: "Menu midi" };
+    const r = await importSalesHistory(A.ctx, {
+      establishmentId: est,
+      fileName: "produits.xlsx",
+      data: data([
+        row({ ...menu, quantity: "10", amountHt: "150.10" }),
+        row({ ...menu, quantity: "2.5", amountHt: "30.20" }),
+      ]),
+    });
+    expect(r.rows).toBe(1);
+    const saved = (await getSalesHistory(A.ctx, est)).filter((x) => x.month === "2025-06-01");
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ quantity: "12.5000", amountHt: "180.3000" });
+    const twice = data([row({ amountHt: "1" }), row({ amountHt: "2" })]);
+    await expect(importSalesHistory(A.ctx, { establishmentId: est, fileName: "x.xlsx", data: twice })).rejects.toThrow(
+      /01\/2026 est présent deux fois/,
+    );
+  });
+
+  it("C19-206 : un mois importé avant sa fin ne sert pas de base au budget", async () => {
+    const H = schema.salesMonthHistory;
+    await db
+      .update(H)
+      .set({ importedAt: new Date("2026-01-15T09:00:00Z") })
+      .where(eq(H.month, "2026-01-01"));
+    const p = await budgetFromHistory(A.ctx, est, "2027-01", "last_year", "10");
+    expect(p.base.revenueHt).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -327,6 +327,69 @@ describe("préparation automatique", () => {
       expect(await prepareXhsPosts(new Date("2027-02-08T09:00:00Z"))).toBe(1);
     } finally {
       await db.delete(schema.setMenus);
+    }
+  });
+  it("grande photothèque (tour 36) : une photo ancienne se reprend d'Instagram, et reste proposée avec son plat", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoInstagram: true }, NOW);
+    const M = schema.mediaAssets,
+      old = await photo(est, "Tartare de bœuf"),
+      lost = await photo(est, "Terrasse");
+    await db
+      .update(M)
+      .set({ createdAt: new Date("2025-01-01T09:00:00Z") })
+      .where(inArray(M.id, [old, lost]));
+    const data = Buffer.from("x");
+    const many = await db
+      .insert(M)
+      .values(
+        Array.from({ length: 230 }, (_, i) => ({
+          organizationId: A.org.id,
+          establishmentId: est,
+          title: `Salle ${i}`,
+          source: "upload",
+          mime: "image/jpeg",
+          data,
+          size: 1,
+          sha256: `tour36-${i}`,
+        })),
+      )
+      .returning({ id: M.id });
+    const [dish] = await db
+      .insert(schema.recipes)
+      .values({ organizationId: A.org.id, name: "Tartare de bœuf", sellingPriceTtc: "19.00", createdBy: A.ctx.userId })
+      .returning({ id: schema.recipes.id });
+    const [insta] = await db
+      .insert(schema.socialPosts)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        publicToken: "tour36",
+        kind: "post",
+        networks: ["instagram"],
+        caption: "Le tartare",
+        mediaIds: [old],
+        status: "publie",
+        scheduledAt: later(1),
+        publishedAt: later(1),
+        createdBy: A.ctx.userId,
+      })
+      .returning({ id: schema.socialPosts.id });
+    try {
+      const c = await xhsComposer(A.ctx, est, NOW);
+      const ids = c.photos.map((p) => p.id);
+      expect(ids).toContain(old);
+      expect(ids).not.toContain(lost);
+      expect(c.photosTotal).toBeGreaterThan(c.photos.length);
+      expect(await prepareXhsPosts(later(2))).toBe(1);
+      const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+      expect(waiting.map((p) => [p.source, p.mediaIds])).toEqual([["instagram", [old]]]);
+    } finally {
+      await db.delete(schema.socialPosts).where(eq(schema.socialPosts.id, insta!.id));
+      await db.delete(P);
+      await db.delete(schema.recipes).where(eq(schema.recipes.id, dish!.id));
+      await db.delete(M).where(inArray(M.id, [old, lost, ...many.map((m) => m.id)]));
     }
   });
 });
