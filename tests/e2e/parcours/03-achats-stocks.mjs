@@ -188,6 +188,11 @@ export default async function parcours({ step, shot, owner, state }) {
         .locator("[data-supplier-control]")
         .getByText(/lu sur le serveur ALTAIR/)
         .waitFor();
+      // La photo du bon se revoit sur place, sans quitter la page (Jonas, 25/12) : l'application des stores perdait le lien.
+      await p.locator("[data-note-photos] [data-photo-open]").click();
+      await p.locator("[data-photo-viewer][open]").waitFor();
+      await p.locator("[data-photo-viewer] [aria-label='Fermer']").click();
+      await p.locator("[data-photo-viewer][open]").waitFor({ state: "detached" });
       // v0.257 : on touche le produit, la fenêtre s'ouvre au centre (quantité, prix, commentaire, date limite, lot).
       await p.locator('[data-reception-line="Tomates E2E"]').click();
       const modal = p.locator("[data-reception-modal]");

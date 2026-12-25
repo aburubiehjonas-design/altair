@@ -156,6 +156,50 @@ describe("aide : contenu exact", () => {
     expect(missing).toEqual([]);
   }, 60_000);
 
+  it("tour 53 : un bouton d'envoi cité ne laisse pas de champ obligatoire sous silence", () => {
+    // « Publier une nouvelle version » sans motif ne publie rien : le guide doit parler de chaque case obligatoire.
+    // Relus à la main : la case est déjà remplie, ou le guide la dit avec d'autres mots (« un nom », « les dates »).
+    const known = new Set([
+      "suivre-les-nuisibles",
+      "noter-une-saisie-sur-salaire",
+      "ajouter-une-charge-fixe",
+      "noter-une-depense-a-venir",
+      "demander-une-absence",
+      "demander-un-acompte",
+    ]);
+    const key = (x: string) =>
+      plain(x)
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[^a-z0-9 ]/g, "");
+    const missing = HELP_GUIDES.flatMap((g) => {
+      const said = key([...g.steps, g.tip ?? ""].join(" "));
+      const files = new Set(pagesUnder(dirname(pageFile(g.href)!)).flatMap((f) => [f, ...load(f).imports]));
+      const forms = [...files].flatMap((f) => [
+        ...withoutComments(readFileSync(f, "utf8")).matchAll(/<ActionForm\b[\s\S]*?(?:<\/ActionForm>|\n\s*\/>)/g),
+      ]);
+      return g.steps.flatMap(quotedLabels).flatMap((l) => {
+        const lost = forms
+          .filter(([f]) => f.includes(`submit="${l}"`) || f.includes(`submit="${l.replaceAll("'", "&apos;")}"`))
+          .map(([f]) =>
+            [...f.matchAll(/<Label[^>]*\brequired\b[^>]*>\s*([^<{]+)/g)]
+              .map((m) => m[1]!.trim())
+              .filter(
+                (r) =>
+                  !key(r)
+                    .split(" ")
+                    .some((w) => w.length > 2 && said.includes(w.slice(0, 5))),
+              ),
+          );
+        // Deux formulaires au même bouton : il suffit que le guide en décrive un.
+        return lost.length && lost.every((x) => x.length) && !known.has(g.slug)
+          ? [`${g.slug} : « ${l} » demande aussi ${lost[0]!.join(", ")}`]
+          : [];
+      });
+    });
+    expect(missing).toEqual([]);
+  }, 60_000);
+
   it("chaque guide mène à une vraie page et demande le droit de cette page", () => {
     for (const g of HELP_GUIDES) {
       const f = pageFile(g.href);

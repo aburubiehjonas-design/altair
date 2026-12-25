@@ -4,6 +4,7 @@
  * code coloré pour une absence (« AM » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import { logged } from "@/lib/fallback";
 import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { souffleur } from "@/lib/web/souffleur";
@@ -304,8 +305,8 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     if (r.signature?.png) {
       try {
         sigImages.set(r, await embedPngSafe(doc, r.signature.png));
-      } catch {
-        /* image illisible : texte seul */
+      } catch (e) {
+        logged("signature absente du planning du mois", null)(e); // image illisible : texte seul
       }
     }
   const sigPages = hasSignature ? 1 : 0;

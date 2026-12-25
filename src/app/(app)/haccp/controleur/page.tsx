@@ -76,7 +76,10 @@ export default async function HaccpInspectorPage({
                     data-share={x.state}
                   >
                     <span className="min-w-0">
-                      <span className="font-medium">{x.label ?? "Sans destinataire"}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{x.label ?? "Sans destinataire"}</span>
+                        <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
+                      </span>
                       <span className="block text-xs text-muted">
                         Relevés du {fr(x.periodFrom!)} au {fr(x.periodTo!)} · créé le {dt(x.createdAt)} par{" "}
                         {x.createdByName}
@@ -86,10 +89,7 @@ export default async function HaccpInspectorPage({
                         {x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}
                       </span>
                     </span>
-                    <span className="flex items-center gap-2">
-                      <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
-                      {x.state === "actif" && <RevokeShare establishmentId={est.id} id={x.id} />}
-                    </span>
+                    {x.state === "actif" && <RevokeShare establishmentId={est.id} id={x.id} />}
                   </li>
                 ))}
               </ul>

@@ -7,13 +7,17 @@ import { PhoneTable } from "@/components/ui/phone-table";
 import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 const card = (cards: MoneyCard[], key: MoneyCard["key"]) => cards.find((c) => c.key === key);
-/** Achats bien plus bas que l'an dernier dans ce restaurant : sa hausse de bénéfice ne s'affiche pas en vert (C19-232). */
+/** Achats bien plus bas que l'an dernier, ou coût pas encore connu : la hausse de bénéfice ne s'affiche pas en vert (C19-232, C19-237). */
 const purchasesMissing = (r: { current: MoneyCard[]; previous: MoneyCard[] }) => {
   const side = (cards: MoneyCard[]) => ({
     purchasesHt: card(cards, "purchases")?.amount.value ?? null,
     revenueHt: card(cards, "revenue")?.amount.value ?? null,
   });
-  return purchasesGap(side(r.current), side(r.previous)) !== null;
+  const value = (cards: MoneyCard[], key: MoneyCard["key"]) => card(cards, key)?.amount.value ?? null;
+  return (
+    (["purchases", "payroll"] as const).some((k) => value(r.current, k) === null && value(r.previous, k) !== null) ||
+    purchasesGap(side(r.current), side(r.previous)) !== null
+  );
 };
 const missing = <span className="whitespace-nowrap text-xs text-muted">Donnée manquante</span>;
 

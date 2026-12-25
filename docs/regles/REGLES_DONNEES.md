@@ -350,3 +350,11 @@ personne qui l'a demandé.
   unique refuse la seconde. Un service « lire, puis créer ou modifier » est enveloppé par `recommenceSiDoublon`
   (`src/lib/db/deux-personnes.ts`), ou écrit avec `onConflictDoUpdate`.
 - Essai : `premier-reglage-deux-personnes.test.ts`, à compléter à chaque nouveau réglage.
+
+## 34. Un document signé dit seulement ce qui s'est passé (C12-130, C12-131)
+
+- Une image tracée reçue du navigateur passe par `parseDrawnSignature` (bloc par bloc, somme de contrôle comprise) : lire
+  l'en-tête ne prouve pas qu'elle est arrivée entière. Une image refusée par un PDF laisse une trace (`logged`), jamais un
+  `catch(() => null)`.
+- `sealSignedPdf` reçoit la preuve réelle (`proof`). Une nouvelle façon de signer ajoute sa phrase au certificat.
+- Une liste coupée faute de place garde les lignes les plus récentes et dit combien manquent.

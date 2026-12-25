@@ -260,6 +260,10 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
   });
   const g = await grantEmployeeAccess(boss.ctx, fiche);
   const { userId } = await acceptInvite(g.token!, PW, meta);
+  // C18-051 : la fiche garde l'ancienne adresse, la personne est prévenue que ses documents y partent encore.
+  const change = (email: string) => changeLogin(userId, { current: PW, email, username: "" }, meta);
+  expect(await change("lina.perso@exemple.test")).toMatchObject({ emailChanged: true, ficheAutreAdresse: true });
+  expect(await change("lina@exemple.test")).toMatchObject({ emailChanged: true, ficheAutreAdresse: false });
   await db.insert(schema.aiConversations).values({ organizationId: boss.org.id, userId, title: "Conversation vide" });
   const [conv] = await db
     .insert(schema.aiConversations)

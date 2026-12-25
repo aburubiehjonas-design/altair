@@ -63,7 +63,7 @@ export async function ContractTramesCard({
           </p>
         </ActionForm>
       )}
-      {/* 21 postes : au téléphone, la liste est repliée et son titre dit où en est l'établissement (audit 360° C07-014). */}
+      {/* Une vingtaine de postes : au téléphone, la liste est repliée et son titre dit où en est l'établissement (audit 360° C07-014). */}
       <PhoneFold label={`Les ${rows.length} postes : ${done} avec votre trame`} className="mt-4">
         <PhoneMore count={rows.length} step={10}>
           <div className="overflow-x-auto">

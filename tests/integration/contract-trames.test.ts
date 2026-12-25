@@ -77,7 +77,7 @@ const pdfText = async (bytes: Uint8Array) => {
 describe("trames de contrat de l'établissement (v0.656)", () => {
   it("sans trame déposée : modèle ALTAIR, rien n'est partagé", async () => {
     const rows = await listTrames(A.ctx, est);
-    expect(rows).toHaveLength(21);
+    expect(rows).toHaveLength(23);
     expect(rows.every((r) => r.trame === null)).toBe(true);
     const doc = (await availableDocuments(A.ctx, emp)).find((d) => d.kind === "contrat")!;
     expect(doc.docx).toBeFalsy();

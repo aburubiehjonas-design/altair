@@ -4,7 +4,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { evolutionText } from "@/lib/finance/compare";
-import { linesPurchasesGap } from "@/lib/finance/purchases-check";
+import { linesPurchasesGap, missingCosts } from "@/lib/finance/purchases-check";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -167,7 +167,7 @@ export default async function ProfitPage({
 }) {
   const s = await requirePage("finance.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { closedDays: true });
   const granularity = isProfitGranularity(one(sp.maille))
     ? (one(sp.maille) as "hour" | "day" | "week" | "month")
     : "day";
@@ -255,6 +255,7 @@ export default async function ProfitPage({
     !!data && !data.hourly && allMissing([data.total.line, n1, n2].flatMap((l) => (l ? Object.values(l) : [])));
   // C-02 (audit 21/12) : achats bien plus bas que sur la période comparée = factures pas encore arrivées.
   const gap = t ? linesPurchasesGap(t.line, t.compare?.line) : null;
+  const incomplete = !!gap || (!!t && missingCosts(t.line, t.compare?.line).length > 0);
 
   return (
     <>
@@ -264,6 +265,7 @@ export default async function ProfitPage({
         description="Estimation de gestion. La comptabilité officielle reste Pennylane."
         actions={
           <ScopeFilter
+            closedDays
             action="/finance/benefice"
             establishments={scope.establishments}
             selected={scope.selection}
@@ -362,7 +364,7 @@ export default async function ProfitPage({
                 <FigureCard
                   compact
                   figure={t.line.profitBeforeTax}
-                  incomplete={!!gap}
+                  incomplete={incomplete}
                   previous={n1?.profitBeforeTax}
                   previousLabel={n1Label}
                   previous2={n2?.profitBeforeTax}
@@ -371,7 +373,7 @@ export default async function ProfitPage({
                 <FigureCard
                   compact
                   figure={t.line.tax}
-                  incomplete={!!gap}
+                  incomplete={incomplete}
                   previous={n1?.tax}
                   previousLabel={n1Label}
                   previous2={n2?.tax}
@@ -381,7 +383,7 @@ export default async function ProfitPage({
                 <FigureCard
                   compact
                   figure={t.line.profitAfterTax}
-                  incomplete={!!gap}
+                  incomplete={incomplete}
                   previous={n1?.profitAfterTax}
                   previousLabel={n1Label}
                   previous2={n2?.profitAfterTax}
@@ -440,7 +442,7 @@ export default async function ProfitPage({
                               return (
                                 <tr key={r.hour} data-hour={r.hour}>
                                   <td className="whitespace-nowrap">{r.label}</td>
-                                  {lineCells({ incomplete: !!gap, line: r.line, prev: prev })}
+                                  {lineCells({ incomplete, line: r.line, prev: prev })}
                                 </tr>
                               );
                             })}
@@ -456,7 +458,7 @@ export default async function ProfitPage({
                             <tr className="font-semibold">
                               <td>Journée complète</td>
                               {lineCells({
-                                incomplete: !!gap,
+                                incomplete,
                                 line: data.rows[0]!.line,
                                 prev: data.rows[0]!.compare?.line,
                               })}
@@ -515,12 +517,12 @@ export default async function ProfitPage({
                                     </span>
                                   )}
                                 </td>
-                                {lineCells({ incomplete: !!gap, line: r.line, prev: r.compare?.line })}
+                                {lineCells({ incomplete, line: r.line, prev: r.compare?.line })}
                               </tr>
                             ))}
                             <tr className="font-semibold">
                               <td>{t.label}</td>
-                              {lineCells({ incomplete: !!gap, line: t.line, prev: t.compare?.line })}
+                              {lineCells({ incomplete, line: t.line, prev: t.compare?.line })}
                             </tr>
                           </tbody>
                         </PhoneTable>
