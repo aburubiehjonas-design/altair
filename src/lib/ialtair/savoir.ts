@@ -209,14 +209,28 @@ export const demandeSmic = (texte: string): boolean =>
   /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
     texte,
   );
+/** « Salaire minimum pour 35 heures », « SMIC 24 h » : les heures par semaine demandées. */
+const SMIC_HEURES =
+  /^(?:(?:quel est|c est quoi|combien|est|fait|le|du|un) )*(?:smic|salaire (?:minimum|minimal|mini))(?: (?:mensuel|brut|legal|par mois|horaire))*(?: (?:pour|a|sur|de|au|en) (?:un (?:contrat|temps plein|temps partiel) (?:de |a )?)?)? ?(\d{1,2}) ?h(?:eures?)?(?: (?:par|la) semaine| par mois| combien)*$/;
+const SMIC_MENSUEL =
+  /^(?:(?:quel est|c est quoi|combien|est|fait|le|du) )*(?:smic|salaire (?:minimum|minimal|mini)) (?:brut )?(?:mensuel|par mois)(?: brut)?$/;
+export const heuresDuSmic = (texte: string): number | null =>
+  SMIC_MENSUEL.test(texte) ? 35 : Number(SMIC_HEURES.exec(texte)?.[1] ?? 0) || null;
+
 /** SMIC horaire en vigueur aujourd'hui, avec la date de départ du montant et celle de sa vérification. */
-export function smicDuJour(today: string): Definition | null {
+export function smicDuJour(today: string, heures: number | null = null): Definition | null {
   const smic = SMIC_HISTORY.filter((s) => s.from <= today).at(-1);
   if (!smic) return null;
   const fr = (d: string) => d.split("-").reverse().join("/");
+  // 52 semaines sur 12 mois, comme le SMIC mensuel officiel. Au-delà de 35 h, les heures sont majorées : pas de total.
+  const base = heures ? Math.min(heures, 35) : 0;
+  const mois = base ? Money.of(smic.hourlyGross).mul(toDecimal(base).times(52).div(12)).round() : null;
+  const mensuel = mois
+    ? `Environ ${formatEUR(mois)} brut par mois pour ${base} heures par semaine${heures! > 35 ? ", plus les heures au-delà de 35, qui sont majorées" : ""}. Soit `
+    : "";
   return {
     titre: "SMIC",
-    texte: `${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
+    texte: `${mensuel}${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
   };
 }
 const MINEURS: Definition = {

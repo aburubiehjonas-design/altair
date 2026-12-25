@@ -163,6 +163,11 @@ describe("tour 32 : pertes, paiements, métiers et sens d'une évolution (CA15-4
       /^Vos ventes sont en hausse : \+4,0 %/,
     );
   });
+  it("la nuit n'est pas le relevé de la veille au soir", () => {
+    const releve = dit("haccp", "Températures : chambre", "2,5 °C, relevé hier à 18:48. C'est dans les limites.");
+    expect(motsOublies("la chambre froide a tenu cette nuit", [releve])).toEqual(["cette nuit"]);
+    expect(motsOublies("la chambre froide a tenu hier", [releve])).toEqual([]);
+  });
   it("un métier que la réponse ne sépare pas est dit", () => {
     const tous = dit("personnel", "Masse salariale", "Le personnel a coûté 1 000 €.");
     expect(motsOublies("combien me coutent les serveurs", [tous])).toEqual(["serveurs"]);

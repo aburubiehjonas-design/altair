@@ -26,6 +26,8 @@ const NOTIONS: readonly Notion[] = [
     repris: /frigo|froid|congel|temperature|refriger|panne|materiel/,
     sansTableau: true,
   },
+  // Le dernier relevé date souvent de la veille au soir : il ne dit rien de la nuit.
+  { mots: /(?<= |^)(?:frigos?|froide?s?|congelateurs?|temperatures?) .*?(cette nuit)(?= |$)/, repris: /(?<= |^)nuit/ },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
   {

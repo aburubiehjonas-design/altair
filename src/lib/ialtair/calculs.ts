@@ -476,7 +476,7 @@ export const relireRaccourci = (texte: string): string =>
     )
     // « Si j'embauche un serveur à 2 500 € » : ce qu'il faut vendre en plus pour le payer.
     .replace(
-      /^si (?:j |je |on |nous )?(?:embauche\w*|recrute\w*|prends?) (?:quelqu un|(?:une? |\d )?(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|apprenti\w*|extra|salariee?|employee?|personne)) (?:\w+ ){0,3}?a (\d{3,5})(?: ?(?:€|euros?))?(?: net| brut)?(?: par mois)?(?: (?:ca (?:donne|fait|change) quoi|combien (?:il faut|je dois) .*))?$/,
+      /^(?:et )?(?:si )?(?:j |je |on |nous )?(?:embauche\w*|recrute\w*|prends?) (?:quelqu un|(?:une? |\d )?(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|apprenti\w*|extra|salariee?|employee?|personne)) (?:\w+ ){0,3}?a (\d{3,5})(?: ?(?:€|euros?))?(?: net| brut)?(?: par mois)?(?: (?:ca (?:donne|fait|change) quoi|ca (?:me |nous )?coute combien|combien (?:il faut|je dois) .*))?$/,
       "combien de ventes pour payer un salarie a $1 euros",
     )
     // « À quelle date mon seuil est atteint » : le seuil, et non l'objectif de vente.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { relireRaccourci } from "@/lib/ialtair/calculs";
 import type { IntentionId } from "@/lib/ialtair/intentions";
-import { vacancesScolaires } from "@/lib/ialtair/savoir";
+import { heuresDuSmic, smicDuJour, vacancesScolaires } from "@/lib/ialtair/savoir";
 import { demandeJoursDeCouverts } from "@/lib/ialtair/precision";
 import { relireSuite } from "@/lib/ialtair/suites";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -169,5 +169,50 @@ describe("suites et écriture au son (tour 33)", () => {
     ["couverts de novembre", false],
   ])("jours comptés en couverts : « %s » %s", (q, oui) => {
     expect(demandeJoursDeCouverts(q)).toBe(oui);
+  });
+});
+
+describe("réponses signalées par le contre-audit de la v0.2060 (C15-268)", () => {
+  it.each([
+    ["salaire minimum pour 35 heures", 35],
+    ["smic 24h", 24],
+    ["smic 39 heures", 39],
+    ["smic mensuel", 35],
+    ["quel est le smic", null],
+    ["combien de salaries au smic", null],
+  ])("SMIC : « %s »", (q, heures) => {
+    expect(heuresDuSmic(q)).toBe(heures);
+  });
+  it("le SMIC du mois : l'heure × heures par semaine × 52 ÷ 12", () => {
+    const dit = (h: number) => smicDuJour("2026-12-24", h)!.texte.replace(/[\u202f\u00a0]/g, " ");
+    // 12,51 × 35 × 52 ÷ 12 = 1 897,35.
+    expect(dit(35)).toMatch(/^Environ 1 897,35 € brut par mois pour 35 heures par semaine\./);
+    // Au-delà de 35 h, les heures majorées ne sont pas chiffrées : elles sont dites.
+    expect(dit(39)).toMatch(/^Environ 1 897,35 € .*plus les heures au-delà de 35, qui sont majorées\./);
+    expect(smicDuJour("2026-12-24")!.texte).toMatch(/^12,51 €/);
+  });
+  it("le coût des heures d'une personne reste dans sa fiche", () => {
+    for (const q of ["combien a travaille lou cette semaine", "lou a travaille combien cette semaine", "heures de lou"])
+      expect(apres("equipe_jour", q)("ca represente quel cout"), q).toBe("salaire de lou");
+    expect(apres("equipe_jour", "qui travaille demain", "demain")("ca represente quel cout")).toBe(
+      "combien coute le planning demain",
+    );
+  });
+  it.each(["et si je prends un cuisinier a 2300 euros", "je prends un serveur a 2300 € ca me coute combien"])(
+    "« %s »",
+    (q) => expect(relireRaccourci(q)).toBe("combien de ventes pour payer un salarie a 2300 euros"),
+  );
+  it.each([
+    [
+      "est ce que la chambre froide est restee au froid cette semaine",
+      "temperature de la chambre froide cette semaine",
+    ],
+    ["mes frigos ont bien tenu la temperature hier", "temperatures des frigos hier"],
+    ["le congelateur est trop chaud", "temperature du congelateur"],
+    ["la chambre froide est en panne", null],
+    ["mon frigo a coute combien", null],
+  ])("froid : « %s »", (q, attendu) => {
+    if (attendu) expect(relireRaccourci(q)).toBe(attendu);
+    else expect(relireRaccourci(q)).not.toMatch(/^temperature/);
   });
 });

@@ -121,6 +121,7 @@ import {
   demandeSmic,
   jourFerie,
   regleDuTravail,
+  heuresDuSmic,
   smicDuJour,
   type Definition,
 } from "@/lib/ialtair/savoir";
@@ -2117,8 +2118,8 @@ export async function repondre(
   const def =
     compte?.genre === "feries" || compte?.genre === "fermer"
       ? null
-      : demandeSmic(l.texte)
-        ? smicDuJour(today)
+      : demandeSmic(l.texte) || heuresDuSmic(l.texte)
+        ? smicDuJour(today, heuresDuSmic(l.texte))
         : (jourFerie(l.texte) ?? vacancesScolaires(l.texte, today) ?? definir(l.texte));
   if (def) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))

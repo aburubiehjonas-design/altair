@@ -48,6 +48,14 @@ const septJoursAvant = (quand: string) => {
 
 const MOIS =
   /(?<= |^)(?:mois|annee|an|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/;
+/** « Ça coûte combien ? », « ça représente quel coût ? » après des heures ou un planning. */
+const CA_COUTE = seule(
+  "(?:ca |cela |il |elle )?(?:m |me |nous |on )?(?:a |ont )?coute(?:nt)? combien|combien (?:ca |cela |il |elle )?(?:m |me |nous )?(?:a |ont )?coute|(?:(?:ca|cela) (?:me |nous )?(?:fait|represente|donne) |pour )?(?:quel (?:cout|montant|budget)|combien (?:d euros|d argent|en euros))",
+);
+/** Des heures demandées pour une seule personne : « heures de Lou », « combien a travaillé Lou », « Lou a travaillé combien ». */
+const HEURES_DE =
+  /(?<= |^)(?:heures? (?:de |d )|(?:a|aura) (?:travaille|bosse) |horaires? (?:de |d ))(?!travail|service|cuisine|salle|l |la |le |les |mes |mon |ouverture|combien|hier|cette|ce |en |plus|moins|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)([a-z]{3,})|^([a-z]{3,}) (?<!(?:qui|equipe|personne|salarie|serveur) )a (?:travaille|bosse) combien/;
+
 const VENTES: readonly IntentionId[] = ["ca", "meilleures_ventes", "ventes_detail"];
 const JOUR_CLASSE = /(?<= |^)(meilleure?|pire|plus (?:grosse?|forte?|faible|calme)) (jour|journee|semaine|mois)(?= |$)/;
 const ENVERS = seule(
@@ -354,16 +362,17 @@ const SUITES: readonly Suite[] = [
   },
   // « Heures de Lou en décembre », puis « ça m'a coûté combien ? » : son salaire ne se dit pas ici (CA15-35).
   {
-    mots: seule(
-      "(?:ca |cela |il |elle )?(?:m |me |nous |on )?(?:a |ont )?coute(?:nt)? combien|combien (?:ca |cela |il |elle )?(?:m |me |nous )?(?:a |ont )?coute",
-    ),
+    mots: CA_COUTE,
     apres: ["absences", "personnel", "equipe_jour"],
-    dite: /(?<= |^)heures? (?:de |d )(?!travail|service|cuisine|salle|l |la |mes |ouverture)[a-z]{3,}/,
-    question: (a) => `salaire de ${/(?<= |^)heures? (?:de |d )([a-z]{3,})/.exec(a.question)![1]}`,
+    dite: HEURES_DE,
+    question: (a) => {
+      const m = HEURES_DE.exec(a.question)!;
+      return `salaire de ${m[1] ?? m[2]}`;
+    },
   },
   // « Combien d'heures samedi ? », puis « ça coûte combien ? ».
   {
-    mots: seule("(?:ca |cela )?(?:me |nous )?coute combien|combien (?:ca |cela )?(?:me |nous )?coute"),
+    mots: CA_COUTE,
     apres: ["equipe_jour", "absences", "personnel"],
     dite: /(?<= |^)(?:heures?|qui travaill\w*|plannings?)(?= |$)/,
     // Un mois entier n'a pas de coût de planning : il se lit à la semaine.
