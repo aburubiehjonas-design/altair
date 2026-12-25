@@ -131,7 +131,13 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                 <div>
                   <dt className="text-meta text-muted">Hausse</dt>
                   <dd className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <ChangeBadge pct={rise.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} />
+                    {rise.measure.pct ? (
+                      <ChangeBadge pct={rise.measure.pct.toFixed(1)} thresholdPct={threshold} />
+                    ) : (
+                      <span className="text-sm text-muted" title={rise.measure.method}>
+                        Donnée manquante
+                      </span>
+                    )}
                     {rise.alert && <Badge tone="danger">alerte</Badge>}
                   </dd>
                 </div>
