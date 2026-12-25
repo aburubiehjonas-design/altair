@@ -18,7 +18,6 @@ import {
   Label,
   PageHeader,
   Select,
-  tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { archiveSensorAction, createSensorAction, rotateSensorAction, simulateSensorAction } from "../auto-actions";
@@ -42,7 +41,7 @@ const PROMESSES = [
   {
     icon: Plug,
     title: "Matériel à vérifier",
-    text: "Aucun modèle de sonde n'a encore été testé avec ALTAIR. Avant d'acheter, vérifiez avec le fabricant que la sonde sait envoyer ses mesures (voir l'encadré plus bas).",
+    text: "Aucun modèle de sonde n'a encore été testé avec ALTAIR. Avant d'acheter, vérifiez avec le fabricant que la sonde sait envoyer ses mesures (voir « Connecteur prêt »).",
   },
   {
     icon: BellRing,
@@ -156,103 +155,101 @@ export default async function SensorsPage({
                   Sans sonde, l&apos;équipe fait les relevés sur téléphone (HACCP › Aujourd&apos;hui).
                 </EmptyState>
               ) : (
-                <div className="overflow-x-auto">
-                  <table data-cartes className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th>Sonde</th>
-                        <th>Équipement</th>
-                        <th>Dernière mesure</th>
-                        <th>État</th>
-                        {canManage && (
-                          <th>
-                            <span className="sr-only">Actions</span>
-                          </th>
+                <ul className="divide-y divide-border" data-sondes>
+                  {sensors.map(({ sensor: x, equipmentName, range, refused, silent, lastConform }) => (
+                    <li
+                      key={x.id}
+                      className={`py-4 first:pt-0 last:pb-0 ${x.archivedAt ? "ligne-annulee rounded-btn px-3" : ""}`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h3 className="min-w-0 break-words text-body font-semibold text-fg">{x.name}</h3>
+                        {x.archivedAt ? (
+                          <Badge>Archivée</Badge>
+                        ) : refused ? (
+                          <Badge tone="warning" className="whitespace-normal!">
+                            Équipement plus suivi, mesures refusées
+                          </Badge>
+                        ) : silent ? (
+                          <Badge tone="danger">Muette</Badge>
+                        ) : lastConform === false ? (
+                          <Badge tone="danger">Hors plage</Badge>
+                        ) : !x.lastSeenAt ? (
+                          <Badge tone="warning">En attente de mesure</Badge>
+                        ) : (
+                          <Badge tone="success">Active</Badge>
                         )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sensors.map(({ sensor: x, equipmentName, range, refused, silent, lastConform }) => (
-                        <tr key={x.id} className={x.archivedAt ? "ligne-annulee" : undefined}>
-                          <td className="font-medium">
-                            {x.name}
-                            <p className="text-xs font-normal text-muted">
-                              clé …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
-                            </p>
-                          </td>
-                          <td data-label="Équipement" className="text-sm">
-                            {equipmentName}
-                            <p className="text-xs text-muted">{range}</p>
-                          </td>
-                          <td data-label="Dernière mesure" className="text-sm">
-                            {x.lastSeenAt ? (
-                              <>
+                      </div>
+                      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted">Dernière mesure</dt>
+                          {x.lastSeenAt ? (
+                            <dd className="text-fg">
+                              <strong className="text-lead font-semibold">
                                 {x.lastTemperature?.replace(".", ",")} °C
-                                <p className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</p>
-                              </>
-                            ) : (
-                              <span className="text-muted">jamais reçue</span>
-                            )}
-                          </td>
-                          <td data-label="État">
-                            {x.archivedAt ? (
-                              <Badge>Archivée</Badge>
-                            ) : refused ? (
-                              <Badge tone="warning">Équipement plus suivi, mesures refusées</Badge>
-                            ) : silent ? (
-                              <Badge tone="danger">Muette</Badge>
-                            ) : lastConform === false ? (
-                              <Badge tone="danger">Hors plage</Badge>
-                            ) : !x.lastSeenAt ? (
-                              <Badge tone="warning">En attente de mesure</Badge>
-                            ) : (
-                              <Badge tone="success">Active</Badge>
-                            )}
-                          </td>
-                          {canManage && (
-                            <td className="space-y-2 text-right">
-                              {!x.archivedAt && demo && (
-                                <ActionForm
-                                  action={simulateSensorAction}
-                                  hidden={{ id: x.id }}
-                                  submit="Envoyer une mesure de démonstration"
-                                  buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                                >
-                                  <Input
-                                    name="temperature"
-                                    aria-label="Température de démonstration"
-                                    placeholder="Ex. 3,5"
-                                    className="h-11 w-24 text-sm"
-                                  />
-                                </ActionForm>
-                              )}
-                              {!x.archivedAt && (
-                                <ActionForm
-                                  action={rotateSensorAction}
-                                  hidden={{ id: x.id }}
-                                  submit="Nouvelle clé"
-                                  confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglée."
-                                  buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                                />
-                              )}
-                              <ActionForm
-                                action={archiveSensorAction}
-                                hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
-                                submit={x.archivedAt ? "Réactiver" : "Archiver"}
-                                confirm={
-                                  x.archivedAt
-                                    ? undefined
-                                    : "Archiver cette sonde ? Ses températures ne seront plus enregistrées. Les relevés déjà faits sont gardés et vous pourrez la réactiver."
-                                }
-                                buttonClass="min-h-11 rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
-                              />
-                            </td>
+                              </strong>{" "}
+                              <span className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</span>
+                            </dd>
+                          ) : (
+                            <dd className="text-muted">jamais reçue</dd>
                           )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted">Équipement</dt>
+                          <dd className="break-words text-fg">
+                            {equipmentName} <span className="whitespace-nowrap text-xs text-muted">({range})</span>
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted">Réglage</dt>
+                          <dd className="text-fg">
+                            1 relevé conforme gardé / {x.keepEveryMinutes} min{" "}
+                            <span className="whitespace-nowrap text-xs text-muted">(clé …{x.tokenHint})</span>
+                          </dd>
+                        </div>
+                      </dl>
+                      {canManage && (
+                        <div className="mt-3 flex flex-wrap items-start gap-2">
+                          {!x.archivedAt && (
+                            <ActionForm
+                              action={rotateSensorAction}
+                              hidden={{ id: x.id }}
+                              submit="Nouvelle clé"
+                              confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglée."
+                              buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                            />
+                          )}
+                          <ActionForm
+                            action={archiveSensorAction}
+                            hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
+                            submit={x.archivedAt ? "Réactiver" : "Archiver"}
+                            confirm={
+                              x.archivedAt
+                                ? undefined
+                                : "Archiver cette sonde ? Ses températures ne seront plus enregistrées. Les relevés déjà faits sont gardés et vous pourrez la réactiver."
+                            }
+                            buttonClass="min-h-11 rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                          />
+                          {!x.archivedAt && demo && (
+                            <ActionForm
+                              action={simulateSensorAction}
+                              hidden={{ id: x.id }}
+                              submit="Envoyer une mesure de démonstration"
+                              className="flex flex-wrap items-center gap-2 space-y-0"
+                              buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                            >
+                              <Input
+                                name="temperature"
+                                aria-label="Température de démonstration"
+                                placeholder="Ex. 3,5"
+                                className="h-11 w-24 text-sm"
+                              />
+                            </ActionForm>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </Card>
             {canManage && (

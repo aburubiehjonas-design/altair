@@ -79,28 +79,30 @@ export async function LegalPage({
           Version du {LEGAL_VERSION_LABEL}
         </p>
       )}
-      {outline.length >= SUMMARY_FROM && (
-        <details className="group mb-8 rounded-lg border border-border px-4 py-2" data-legal-summary>
-          <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-fg">
-            Sommaire ({outline.length} articles)
-            <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <ul className="grid gap-x-6 pb-2 sm:grid-cols-2">
-            {outline.map((o) => (
-              <li key={o.id}>
-                <a
-                  href={`#${o.id}`}
-                  className="inline-flex min-h-8 items-center text-sm text-accent hover:underline pointer-coarse:min-h-11"
-                >
-                  {o.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <div className="space-y-7 text-base leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-lg [&_section]:scroll-mt-6 [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg [&_:is(p,ul)+:is(p,ul)]:mt-3">
-        {body}
+      <div className="rounded-xl border border-border bg-surface p-5 sm:p-8" data-legal-sheet>
+        {outline.length >= SUMMARY_FROM && (
+          <details className="group mb-8 rounded-lg border border-border px-4 py-2" data-legal-summary>
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-fg">
+              Sommaire ({outline.length} articles)
+              <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <ul className="grid gap-x-6 pb-2 sm:grid-cols-2">
+              {outline.map((o) => (
+                <li key={o.id}>
+                  <a
+                    href={`#${o.id}`}
+                    className="inline-flex min-h-8 items-center text-sm text-accent hover:underline pointer-coarse:min-h-11"
+                  >
+                    {o.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <div className="space-y-7 text-base leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-lg [&_section]:scroll-mt-6 [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg [&_:is(p,ul)+:is(p,ul)]:mt-3">
+          {body}
+        </div>
       </div>
       <p className="mt-10 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-4 text-xs text-muted">
         <Link href="/mentions-legales" className={FOOT_LINK}>

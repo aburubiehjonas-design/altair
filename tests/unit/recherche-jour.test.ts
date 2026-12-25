@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openSearchGroups } from "@/lib/search/visible";
 import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
+import { namedPart } from "@/lib/search/phrase";
 
 // Audit 360°, chantier 08, tour 15 : une date tapée dans la recherche ouvre la journée.
 const TODAY = "2026-12-24";
@@ -140,5 +141,12 @@ describe("recherche › période dite sans date (tour 29)", () => {
     expect(label("ventes novembre")).toBe("Novembre 2026");
     expect(label("ventes 2025")).toBe("Année 2025");
     expect(label("planning samedi")).toBe("Samedi 26 décembre 2026");
+  });
+
+  it("une question posée avec « ai-je » ou « a-t-on » ouvre la bonne journée (tour 41)", () => {
+    for (const q of ["combien ai-je vendu hier", "combien a-t-on vendu hier ?", "avons-nous vendu hier"])
+      expect(namedPart(q)?.name).toBe("hier");
+    expect(first("combien ai-je vendu la semaine dernière")).toBe(first("ventes semaine dernière"));
+    expect(namedPart("rendez-vous Metro")).toBeNull();
   });
 });

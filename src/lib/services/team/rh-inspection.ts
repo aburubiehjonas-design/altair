@@ -66,6 +66,7 @@ import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class RhInspectionError extends DomainError {}
 
@@ -611,7 +612,7 @@ export async function rhInspectionDossier(
 
   const logged = planned.map((p) => ({
     organizationId: ctx.organizationId,
-    userId: external ? null : ctx.userId,
+    userId: external ? null : lecteurReel(ctx),
     source: "employee_file",
     entityId: p.f.id,
     fileName: p.path.slice(-200),

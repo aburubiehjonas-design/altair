@@ -149,7 +149,10 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
       redirect("/login?expire=1");
     }
     if (r.reason === "throttled") return { error: "Code refusé. Réessayez plus tard." };
-    return { error: "Code incorrect." };
+    const left = r.attemptsLeft ?? 1;
+    return {
+      error: `Code incorrect. ${left > 1 ? `Encore ${left} essais` : "Dernier essai"} avant de vous reconnecter.`,
+    };
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);

@@ -1419,6 +1419,21 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "lire-les-risques-au-travail",
+    area: "salarie",
+    title: "Lire les risques de mon travail",
+    steps: [
+      "Dans Documents, touchez « Risques au travail ».",
+      "Le document unique du restaurant s'ouvre, dans sa dernière version.",
+      "Une question sur un risque ? Parlez-en à votre responsable.",
+    ],
+    tip: "Vous ne voyez pas cette ligne ? Votre restaurant n'a pas encore publié ce document : demandez-le à votre responsable.",
+    href: "/mon-planning/documents",
+    open: "Documents",
+    needs: ["self.view"],
+    words: ["risques au travail", "document unique", "DUERP", "sécurité au travail", "danger", "prévention"],
+  },
+  {
     slug: "voir-mon-contrat",
     area: "salarie",
     title: "Voir mon contrat et mes dates",

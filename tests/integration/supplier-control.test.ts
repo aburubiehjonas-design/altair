@@ -327,6 +327,27 @@ describe("Bon de livraison photographié", () => {
     expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
   });
 
+  it("page ajoutée : une seule alerte non lue, celle du bon complet", async () => {
+    const unread = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "ecart_fournisseur"))).filter(
+        (n) => n.userId === M.userId && !n.readAt,
+      );
+    const first = await scanDeliveryNote(A.ctx, po, note({ ...BL, lignes: BL.lignes.slice(0, 1) }));
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringContaining("2 manquants")]);
+    const second = await scanDeliveryNote(
+      A.ctx,
+      po,
+      note({ ...BL, lignes: BL.lignes.slice(1) }),
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringContaining("1 manquant,")]);
+    for (const s of [second, first]) await removeDeliveryNoteScan(A.ctx, po, s.scanId);
+    expect(await unread()).toEqual([]);
+  });
+
   it("page suivante sans première page : refusée", async () => {
     const o = (await getOrder(A.ctx, po))!;
     const other = (

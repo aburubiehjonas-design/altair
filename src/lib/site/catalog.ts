@@ -772,7 +772,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Dois-je utiliser tous les modules ?",
-    a: "Non. À l'inscription, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard.",
+    a: "Non. À votre première connexion, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard.",
   },
   {
     q: "Faut-il installer quelque chose ?",
@@ -813,9 +813,30 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
 ]);
 
+/** Page FAQ : les questions rangées par thème (début de chaque question). Un test vérifie qu'aucune n'est oubliée. */
+export const FAQ_THEMES: { title: string; id: string; starts: string[] }[] = [
+  {
+    id: "commencer",
+    title: "Commencer",
+    starts: ["Que dois-je prévoir", "Faut-il installer", "Les applications sont", "Comment apprendre"],
+  },
+  {
+    id: "modules",
+    title: "Les modules",
+    starts: ["Quels modules", "Dois-je utiliser", "Puis-je gérer plusieurs", "Que veut dire"],
+  },
+  {
+    id: "quotidien",
+    title: "Avec vos outils et vos données",
+    starts: ["ALTAIR remplace", "ALTAIR fait-il la paie", "Que se passe-t-il si Internet", "Mes données"],
+  },
+  { id: "altair", title: "ALTAIR", starts: ["Pourquoi ALTAIR", "Qui est derrière"] },
+];
+export const faqOf = (starts: readonly string[]) => starts.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
+
 /** Les cinq questions montrées sur l'accueil : celles qui décident un restaurateur (début de la question). */
 const HOME_QUESTIONS = ["Quels modules", "Dois-je utiliser", "ALTAIR remplace", "Faut-il installer", "Mes données"];
-export const HOME_FAQ = HOME_QUESTIONS.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
+export const HOME_FAQ = faqOf(HOME_QUESTIONS);
 
 /**
  * IA.LTAIR sur l'accueil (v0.948). Des règles et des calculs, aucun service d'intelligence artificielle : le site le dit.

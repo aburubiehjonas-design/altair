@@ -81,6 +81,11 @@ export default async function GuidePage({ params }: Props) {
                   ))}
                 </ul>
               )}
+              {s.shot && (
+                <div className="mt-8">
+                  <AdaptiveShot shot={s.shot} />
+                </div>
+              )}
             </section>
           ))}
           <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-muted shadow-xs">
