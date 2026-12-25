@@ -100,7 +100,7 @@ export default async function SalesSettingsPage({
                     <>
                       <ActionForm
                         action={saveFamilyAction}
-                        hidden={{ id: f.id, sortOrder: String(f.sortOrder) }}
+                        hidden={{ id: f.id }}
                         submit="Renommer"
                         className="flex flex-1 basis-48 items-end gap-2 space-y-0"
                         buttonClass={small}
